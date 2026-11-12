@@ -43,7 +43,7 @@ struct PlanReviewView: View {
                             }
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(maxHeight: 250)
+                }.frame(height: min(260, max(80, CGFloat(result.ops.count) * 64)))
                 Text("About \(DiskFormat.bytes(result.freed)) processed. Items moved to Trash can be put back from Activity; their disk space is freed when Trash is emptied.")
                     .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
             } else if finished {
@@ -76,7 +76,7 @@ struct PlanReviewView: View {
                                 .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
                         }
                     }
-                }.frame(minHeight: 160, maxHeight: 320)
+                }.frame(height: min(360, max(120, CGFloat(plan.items.count) * 100)))
                 if plan.needsApproval {
                     HStack(spacing: 10) {
                         EbbCheckBox(title: "I reviewed the items and understand that some cannot be rebuilt", isOn: $confirmed)

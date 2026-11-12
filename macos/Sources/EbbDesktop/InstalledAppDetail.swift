@@ -14,7 +14,7 @@ struct InstalledAppDetail: View {
     private var removable: Set<String> {
         guard !app.apple else { return [] }
         var paths = Set(app.leftovers.map(\.path)).subtracting(app.sharedPaths)
-        if !app.rootOwned { paths.insert(app.path) }
+        if !app.requiresAuthorization { paths.insert(app.path) }
         return paths
     }
 
@@ -44,6 +44,12 @@ struct InstalledAppDetail: View {
                         }
                         Spacer(minLength: 0)
                     }.controlSize(.large)
+                    if !store.supportsAppRemovalSelection {
+                        HStack(spacing: 12) {
+                            Text("App removal needs the updated ebb engine. Restart older ebb apps or the background service, then refresh.").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                            Button("Refresh") { Task { await store.refresh() } }
+                        }.padding(14).background(EbbTheme.paleOrange, in: RoundedRectangle(cornerRadius: 10))
+                    }
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
                             Text("Review related files").font(.system(size: 16, weight: .semibold))
@@ -54,7 +60,7 @@ struct InstalledAppDetail: View {
                         Text("Files are matched by bundle identifier or exact app name within the last scan. Shared containers stay. Nothing moves until you review the plan.")
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
                     }
-                    AppRemovalFileRow(title: "Application", path: app.path, bytes: app.bytes, symbol: "app.dashed", selected: selection(app.path), locked: app.apple || app.rootOwned, note: app.apple ? "Included with Apple software" : app.rootOwned ? "Installed for all users. Remove this bundle in Finder when macOS requests authorization." : nil) { store.reveal(app.path) }
+                    AppRemovalFileRow(title: "Application", path: app.path, bytes: app.bytes, symbol: "app.dashed", selected: selection(app.path), locked: app.apple || app.requiresAuthorization, note: app.apple ? "Included with Apple software" : app.requiresAuthorization ? "macOS requires authorization for this bundle. Remove it in Finder; related files can be reviewed here." : nil) { store.reveal(app.path) }
                     ForEach(AppFileGroup.allCases) { group in
                         let targets = app.leftovers.filter { AppFileGroup.containing($0.path) == group }
                         if !targets.isEmpty {
@@ -86,7 +92,7 @@ struct InstalledAppDetail: View {
                 Spacer()
                 Button("Review removal…") { Task { await store.plan(.init(app: app.path, appPaths: selected.sorted(), source: "native-apps")) } }
                     .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
-                    .disabled(selected.isEmpty || store.working || running || app.apple)
+                    .disabled(selected.isEmpty || store.working || running || app.apple || !store.supportsAppRemovalSelection)
             }.padding(22).background(EbbTheme.panel)
         }
         .onAppear { selected = removable }

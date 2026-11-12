@@ -284,23 +284,25 @@ type watcher struct {
 
 // sync hands the set every event so far: the stream delivers them up to a
 // second late, and a scan right after a change must see it.
-func (w *watcher) sync(ctx context.Context) {
+func (w *watcher) sync(ctx context.Context) bool {
 	done := make(chan struct{})
 	timeout := time.After(5 * time.Second)
 	select {
 	case w.flush <- done:
 	case <-w.ended:
-		return
+		return false
 	case <-ctx.Done():
-		return
+		return false
 	case <-timeout:
-		return
+		return false
 	}
 	select {
 	case <-done:
+		return ctx.Err() == nil
 	case <-ctx.Done():
 	case <-timeout:
 	}
+	return false
 }
 
 // pathMapper turns FSEvents paths (firmlinked display form, /Users/…) into
@@ -431,7 +433,7 @@ func (a *App) rewatch(r *ScanResult) {
 // changesSince finds what changed after the last scan: from the live watcher
 // when one runs, otherwise by replaying the history once. ok is false when
 // only a full scan can be trusted.
-func (a *App) changesSince(ctx context.Context, last *ScanResult) (changeSet, *changes, bool) {
+func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool) (changeSet, *changes, bool) {
 	root := last.Tree.RootPath()
 	if last.Meta.EventID == 0 || last.Meta.FSEvents == "" {
 		return changeSet{}, nil, false
@@ -446,13 +448,21 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult) (changeSet, *c
 	set := w.set
 	// A drop can come in with the flush; then the set is incomplete again
 	// until the replay that fills the gap is done.
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	// Interactive scans should read the disk rather than wait up to a minute
+	// for a dropped/backlogged journal to recover. Background scans can wait.
+	wait := time.Second
+	if gentle {
+		wait = time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	for {
 		if !set.waitReady(ctx) {
 			return changeSet{}, nil, false
 		}
-		w.sync(ctx)
+		if !w.sync(ctx) {
+			return changeSet{}, nil, false
+		}
 		if s, ok, wait := set.takeSettled(); !wait {
 			return s, set, ok
 		}

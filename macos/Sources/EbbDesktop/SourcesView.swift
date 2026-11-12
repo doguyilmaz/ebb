@@ -65,6 +65,7 @@ struct SourcesView: View {
                             Text(DiskFormat.bytes(graph.total)).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
                             ChartExpandButton(chart: .sources) { store.expandedChart = .sources }
                         }
+                        Text("Open a folder from Places. Hover a group to trace its links.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         SourceFlowView(graph: graph) { path in Task { await store.openFolder(path) } }.frame(height: max(430, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 64 + 50))
                     }
                     EbbCard {

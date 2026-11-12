@@ -237,8 +237,8 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 		quit = []string{a.Executable}
 	}
 	bundle := Item{Path: a.Path, Title: a.Name, Bytes: a.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}}
-	if a.RootOwned {
-		bundle.Action = finding.Action{Kind: "manual", Hint: "It was installed for every user (the App Store does this): drag it to the Trash in Finder, which asks for your password."}
+	if a.RootOwned && !apps.CanTrashBundle(a.Path) {
+		bundle.Action = finding.Action{Kind: "manual", Hint: "macOS requires authorization to remove this bundle. Move it to the Trash in Finder, which can request the required permission."}
 	}
 	items := []Item{bundle}
 	for _, t := range a.Leftovers {

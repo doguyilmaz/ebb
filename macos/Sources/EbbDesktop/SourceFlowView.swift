@@ -20,19 +20,13 @@ struct SourceFlowView: View {
                 }.accessibilityHidden(true)
                 ForEach(layout.nodes) { placement in
                     let node = placement.node
-                    Button { if let path = node.path, !path.isEmpty { open(path) } } label: {
-                        HStack(spacing: 10) {
-                            Capsule().fill(EbbTheme.palette[placement.colorIndex % 8]).frame(width: 3, height: max(12, placement.flowHeight))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(node.column == 2 ? EbbCategory.title(node.label) : node.label).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                                Text(DiskFormat.bytes(node.bytes)).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
-                            }
-                            Spacer(minLength: 0)
-                        }.padding(.horizontal, 8).frame(width: placement.rect.width, height: placement.rect.height)
-                            .background(hovered == node.id ? EbbTheme.selected : EbbTheme.panel, in: RoundedRectangle(cornerRadius: 6))
-                    }.buttonStyle(.plain).position(x: placement.rect.midX, y: placement.rect.midY)
+                    Group {
+                        if let path = node.path, !path.isEmpty {
+                            Button { open(path) } label: { nodeContent(placement) }.buttonStyle(.plain)
+                        } else { nodeContent(placement) }
+                    }.position(x: placement.rect.midX, y: placement.rect.midY)
                         .onHover { hovered = $0 ? node.id : nil }
-                        .help("\(node.label) · \(DiskFormat.bytes(node.bytes))")
+                        .help("\(node.label) · \(DiskFormat.bytes(node.bytes))" + (node.path.map { " · " + $0 } ?? ""))
                         .accessibilityLabel("\(node.column == 2 ? EbbCategory.title(node.label) : node.label), \(DiskFormat.bytes(node.bytes))")
                 }
                 ForEach(0..<3, id: \.self) { column in
@@ -44,4 +38,18 @@ struct SourceFlowView: View {
             }.animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
         }
     }
+    private func nodeContent(_ placement: FlowNodePlacement) -> some View {
+        let node = placement.node
+        return HStack(spacing: 10) {
+            Capsule().fill(EbbTheme.palette[placement.colorIndex % 8]).frame(width: 3, height: max(12, placement.flowHeight))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(node.column == 2 ? EbbCategory.title(node.label) : node.label).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text(DiskFormat.bytes(node.bytes)).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 0)
+            if node.path != nil { Image(systemName: "arrow.up.right").font(.system(size: 12)).foregroundStyle(EbbTheme.muted).accessibilityHidden(true) }
+        }.padding(.horizontal, 8).frame(width: placement.rect.width, height: placement.rect.height)
+            .background(hovered == node.id ? EbbTheme.selected : EbbTheme.panel, in: RoundedRectangle(cornerRadius: 6))
+    }
+
 }

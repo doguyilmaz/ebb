@@ -76,7 +76,7 @@ final class DiskMapNSView: NSView {
                 let key = "\(region.part.node.kind):" + region.part.path
                 let existing = previous[key]
                 let shape = existing ?? DiskMapLayer()
-                let presented = (shape.presentation() as? CAShapeLayer)?.path ?? shape.path
+                let presented = shape.presentation()?.path ?? shape.path
                 shape.frame = bounds
                 shape.path = region.shape
                 shape.fillColor = color(region.part, configuration: configuration).cgColor
@@ -182,7 +182,7 @@ final class DiskMapNSView: NSView {
 
     private func region(at point: CGPoint) -> Int? {
         regions.indices.reversed().first { index in
-            let rendered = (regionLayers[index].presentation() as? CAShapeLayer)?.path ?? regions[index].shape
+            let rendered = regionLayers[index].presentation()?.path ?? regions[index].shape
             return rendered.contains(point)
         }
     }

@@ -691,7 +691,7 @@ func TestUninstallPlan(t *testing.T) {
 		t.Fatalf("Apple apps are never uninstalled: %v", err)
 	}
 	if p, err := pl.Plan(Request{App: "com.example.store"}); err == nil && p.Items[0].Action.Kind != "manual" {
-		t.Fatalf("an app installed for every user goes through Finder: %+v", p.Items[0])
+		t.Fatalf("a privileged bundle whose permissions cannot be verified stays manual: %+v", p.Items[0])
 	}
 	busy = true
 	p, err := pl.Plan(Request{App: "Notely"})
@@ -846,5 +846,21 @@ func TestSelectiveUninstallUsesExactApplicationAndKeepsSharedData(t *testing.T) 
 		if it.Path == shared && it.Action.Kind != "manual" {
 			t.Fatal("shared app data scheduled for removal")
 		}
+	}
+}
+
+func TestRootOwnershipFlagDoesNotOverrideNativeDeletePermissions(t *testing.T) {
+	env, home := sandboxEnv(t)
+	bundle := filepath.Join(home, "Applications", "Accessible.app")
+	mkfile(t, filepath.Join(bundle, "Contents", "MacOS", "Accessible"), 1024)
+	if !apps.CanTrashBundle(bundle) {
+		t.Skip("native platform cannot verify deletion rights")
+	}
+	pl := planner(env)
+	pl.Tree = scanTree(t, home)
+	pl.Apps = []apps.App{{Name: "Accessible", BundleID: "com.example.Accessible", Path: bundle, RootOwned: true}}
+	plan, err := pl.Plan(Request{App: bundle})
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Action.Kind != "trash" || !plan.NeedsApproval {
+		t.Fatalf("accessible bundle: %+v %v", plan, err)
 	}
 }

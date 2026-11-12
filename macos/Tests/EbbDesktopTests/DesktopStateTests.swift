@@ -172,4 +172,15 @@ final class DesktopStateTests: XCTestCase {
         state.accept(state.draft, force: true)
         XCTAssertFalse(state.dirty)
     }
+    func testSelectiveRemovalRefusesAnOlderSharedEngineBeforePostingAPlan() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        await store.plan(.init(app: "/Applications/Example.app", appPaths: ["/Applications/Example.app"], source: "native-apps"))
+        let plans = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(plans, 0)
+        XCTAssertFalse(store.supportsAppRemovalSelection)
+        XCTAssertTrue(store.error?.contains("updated ebb engine") == true)
+        XCTAssertNil(store.reviewPlan)
+    }
+
 }

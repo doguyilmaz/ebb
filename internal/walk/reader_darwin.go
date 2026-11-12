@@ -7,6 +7,7 @@ package walk
 import "C"
 
 import (
+	"context"
 	"os"
 	"strings"
 	"sync"
@@ -90,7 +91,7 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	if err := r.read(fd, path, b); err != nil {
+	if err := r.readContext(s.ctx, fd, path, b); err != nil {
 		syscall.Close(fd)
 		return err
 	}
@@ -103,9 +104,16 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 }
 
 func (r *bulkReader) read(fd int, path string, b *batch) error {
+	return r.readContext(context.Background(), fd, path, b)
+}
+
+func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch) error {
 	sc := r.scratch.Get().(*scratch)
 	defer r.scratch.Put(sc)
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		var used C.size_t
 		wantClone := C.int(1)
 		if r.noClones.Load() {

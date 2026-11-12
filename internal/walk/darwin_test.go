@@ -3,11 +3,14 @@
 package walk
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
@@ -177,5 +180,22 @@ func TestOwnTrashLinkIsNotFollowed(t *testing.T) {
 	res := scan(t, root, Options{})
 	if _, ok := res.Tree.Lookup(filepath.Join(trashes, strconv.Itoa(os.Getuid()), "doc")); ok {
 		t.Fatal("followed a link in .Trashes")
+	}
+}
+
+func TestBulkReadHonorsCancellationBeforeTheNextNativeBatch(t *testing.T) {
+	root, err := filepath.EvalSymlinks(fixture(t))
+    if err != nil { t.Fatal(err) }
+	fd, err := syscall.Open(root, openFlags, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	batch := &batch{}
+	err = newBulkReader().readContext(ctx, fd, root, batch)
+	if !errors.Is(err, context.Canceled) || len(batch.entries) != 0 {
+		t.Fatalf("canceled read continued: %d entries, %v", len(batch.entries), err)
 	}
 }

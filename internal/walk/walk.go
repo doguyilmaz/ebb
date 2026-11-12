@@ -31,6 +31,7 @@ type Options struct {
 }
 
 type Progress struct {
+	Phase                        string
 	Dirs, Files, Bytes, Problems uint64
 	Path                         string
 	Elapsed                      time.Duration

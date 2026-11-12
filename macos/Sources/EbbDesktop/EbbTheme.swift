@@ -14,13 +14,13 @@ enum EbbTheme {
     static let line = color(0xdce4ef, 0x2c394a)
     static let strongLine = color(0xc3cede, 0x40516a)
     static let control = color(0x97a6ba, 0x65768e)
-    static let tide = color(0x078f83, 0x49d4b2)
+    static let tide = color(0x078276, 0x49d4b2)
     static let green = tide
     static let warning = color(0xa76813, 0xf0b86b)
-    static let orange = color(0xc36d39, 0xf0a074)
+    static let orange = color(0xac5928, 0xf0a074)
     static let paleOrange = warning.opacity(0.1)
-    static let blue = color(0x4c7ee7, 0x76acff)
-    static let violet = color(0x8371d9, 0xb1a0ff)
+    static let blue = color(0x356acb, 0x76acff)
+    static let violet = color(0x7260c1, 0xb1a0ff)
     static let rose = color(0xcc667f, 0xf18fa6)
     static let nativePalette = [native(0x5d8be9, 0x79abff), native(0x37a99d, 0x58cdb9), native(0x9380d7, 0xb09beb), native(0xd7a15b, 0xeab878), native(0xd77e94, 0xf19bb0), native(0x64a7bc, 0x81c6d9), native(0x89ad73, 0xadc993), native(0x8193b0, 0xa2b2ce)]
     static let palette = nativePalette.map { Color(nsColor: $0) }

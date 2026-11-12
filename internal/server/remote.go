@@ -44,7 +44,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) health(_ http.ResponseWriter, r *http.Request) (any, error) {
-	h := api.Health{OK: true, Version: s.version, Allowed: true}
+	h := api.Health{OK: true, Version: s.version, Allowed: true, Capabilities: []string{"selective-app-removal-v1"}}
 	if a, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
 		h.Port = a.Port
 	}

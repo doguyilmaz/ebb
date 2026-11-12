@@ -14,6 +14,9 @@ struct ExplorerChartSurface: View {
     var body: some View {
         VStack(spacing: 14) {
             Group {
+                if (unique ? root.unique : root.alloc) == 0 {
+                    EmptyState(title: root.files == 0 ? "No file data to draw" : (unique ? "No unique space to draw" : "No allocated space to draw"), message: root.files == 0 ? "This folder and its subfolders have no file data in this scan." : "This folder contains \(root.files.formatted()) \(root.files == 1 ? "file" : "files") with no \(unique ? "unique" : "allocated") bytes in this view.", symbol: "folder") { EmptyView() }
+                } else {
                 switch mode {
                 case .sunburst:
                     SunburstChart(root: root, base: store.path, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, select: store.togglePath, inspect: inspect, escape: escape)
@@ -22,6 +25,7 @@ struct ExplorerChartSurface: View {
                 case .icicle:
                     IcicleChart(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape)
                 default: EmptyView()
+                }
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack(spacing: 6) {

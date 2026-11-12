@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="${1:-0.2.0}"
+version="${1:-0.3.0}"
 build="${2:-${BUILD_NUMBER:-$(git rev-list --count HEAD)}}"
 if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo "version must be MAJOR.MINOR.PATCH: $version" >&2
@@ -21,6 +21,7 @@ case "$variant" in
   desktop) app="$root/dist/native-web/ebb Desktop.app" ;;
   craft) app="$root/dist/native-craft/ebb Native.app" ;;
   studio) app="$root/dist/native-studio/ebb Studio.app" ;;
+  preview) app="$root/dist/native-preview/ebb Preview.app" ;;
   *) echo "unknown native variant: $variant" >&2; exit 2 ;;
 esac
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
@@ -46,6 +47,11 @@ if [[ "$variant" == studio ]]; then
   plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.studio "$app/Contents/Info.plist"
   plutil -replace CFBundleName -string 'ebb Studio' "$app/Contents/Info.plist"
   plutil -replace CFBundleDisplayName -string 'ebb Studio' "$app/Contents/Info.plist"
+fi
+if [[ "$variant" == preview ]]; then
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.preview "$app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Preview' "$app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Preview' "$app/Contents/Info.plist"
 fi
 plutil -lint -s "$app/Contents/Info.plist"
 codesign --force --sign - "$app/Contents/Helpers/ebb"

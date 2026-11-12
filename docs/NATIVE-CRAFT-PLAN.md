@@ -24,7 +24,6 @@ Owner request: a readable, spacious, coherent native desktop tool with useful ch
 | Scan actions hidden behind an icon/menu; progress is tiny toolbar text | Visible scan/choose-folder actions and a dedicated live progress surface | Location, progress, cancellation and completion should be understandable |
 | Overlay scrollers can cover trailing content | Native scroll containers reserve a scroller gutter or provide safe trailing content space | Actions and values must remain readable while scrolling |
 | Disk label text uses a rough brightness threshold | Contrast selected from relative luminance; labels drawn only when they fit | Readability matters more than putting text in every region |
-
 | History joins snapshots of different roots into one trend | Choose one scanned root; timeline and comparisons use only its snapshots | Different folders are not a meaningful single growth series |
 | Apps expands dense rows and always plans the full bundle ID | Native inventory/detail split and exact application/related-file selection | Duplicate installs and personal Library data need deliberate selection |
 | Shared name/group-container matches treated as exclusive app data | Shared targets stay and explain why | Matching a name does not prove exclusive ownership |
@@ -49,5 +48,25 @@ Separate correctness, UI presentation and performance evidence. A passing data t
 - Apps now uses a native selection list and a separate grouped file review. Exact app paths and individual related paths survive API encoding. Duplicate installations and shared/group data are kept conservative.
 - Disposable Aurora Studio bundle + support + preferences moved to Trash and restored through native UI. Deselected cache and shared container remained present. No real apps were removed.
 - Live restore verification exposed a missing tree refresh; targeted native re-enumeration and finding refresh added after Undo, serialized against scans/cleanup.
-- 175,000-file disposable fixture prepared. First warm scan completed before the UI observation; do not claim the progress/cancel surface has been validated under a long-running scan yet.
-- Benchmark and final packaged UI validation pending.
+- 175,000-file and separate one-million-file disposable fixtures exercised. The latter exposed a journal-recovery wait of up to one minute before file enumeration. Interactive replay now waits at most one second, then falls back to a full scan; an unacknowledged flush cannot be trusted. Background/gentle scans retain the longer recovery window.
+- Native bulk reads check cancellation between batches. Live QA displayed 175,074 examined files during the million-file scan and returned to the retained snapshot after Stop, within the next 0.65-second tool observation. This is observed interaction evidence, not a formal latency percentile.
+- Updated Undo re-tested through the UI: Lumen moved to Trash and returned to the inventory without a full scan. Long app names, shared-data locks, both themes and in-pane chart expansion inspected.
+- Older shared engines are capability-checked before selective removal is submitted; they cannot silently ignore the selected-item contract.
+- Native/service benchmarks recorded in `docs/NATIVE-ENGINE-DECISION.md`; measured Foundation plist improvement implemented. Final packaged checks completed; `ebb Preview.app` 0.3.0 (194) is separate from preserved `ebb Studio.app` 0.2.0 (193).
+
+## Final verification
+
+- Go: 370 tests across 33 packages; `go vet ./...` passed.
+- Go race checks: 178 tests across app/apps/plist/clean/walk/server passed.
+- Swift release: 47 tests passed.
+- Web: TypeScript check and 70 tests passed; generated API types current. Web layouts unchanged.
+- Native integration smoke: authentication/discovery, scan, findings/volume/apps/history, charts/sources/packages/search/details/notes, cleanup approval/Trash/undo, duplicates, settings and SSE passed in a fresh disposable home.
+- Live native QA: light/dark, 1380-wide and minimum 1200-wide windows; custom navigation, table rows, scroll gutters, age labels, sunburst/treemap/icicle, in-pane expansion and Escape, grouped app selection, removal and restore, large scan progress/cancellation, duplicate search and keeper selection.
+- Strict deep package signature verified. CLI helper reports 0.3.0.
+- Comparison branch: `feat/native-polish`; baseline: `compare/native-studio-193`.
+
+## Compatibility and remaining release limits
+
+The live shared engine on this machine was observed at 0.1.6. It was left running for the existing apps. Restart those older ebb windows/background service before opening Preview to use the bundled 0.3.0 engine. The native removal screen explicitly detects an older engine and disables selective removal until it supports the contract.
+
+Privileged bundles that macOS does not permit this user to delete remain a Finder action. No privileged helper, entitlement grant, actual root-owned app removal, notarized distribution or universal whole-disk/frame-rate guarantee is claimed. Removal testing touched only generated apps and files. Native keyboard focus feedback remains available for accessibility.

@@ -21,18 +21,19 @@ import (
 )
 
 type App struct {
-	Name          string           `json:"name"`
-	BundleID      string           `json:"bundleId"`
-	Version       string           `json:"version,omitempty"`
-	Path          string           `json:"path"`
-	Bytes         uint64           `json:"bytes"`
-	Alloc         uint64           `json:"alloc"`
-	Apple         bool             `json:"apple"`     // made by Apple: ebb never uninstalls it
-	RootOwned     bool             `json:"rootOwned"` // installed as root (App Store, installers): Finder asks for a password
-	Executable    string           `json:"executable"`
-	Leftovers     []finding.Target `json:"leftovers"`
-	LeftoverBytes uint64           `json:"leftoverBytes"`
-	SharedPaths   []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
+	Name                  string           `json:"name"`
+	BundleID              string           `json:"bundleId"`
+	Version               string           `json:"version,omitempty"`
+	Path                  string           `json:"path"`
+	Bytes                 uint64           `json:"bytes"`
+	Alloc                 uint64           `json:"alloc"`
+	Apple                 bool             `json:"apple"`     // made by Apple: ebb never uninstalls it
+	RootOwned             bool             `json:"rootOwned"` // installed by root; deletion depends on parent permissions, ACLs and flags
+	RequiresAuthorization bool             `json:"requiresAuthorization"`
+	Executable            string           `json:"executable"`
+	Leftovers             []finding.Target `json:"leftovers"`
+	LeftoverBytes         uint64           `json:"leftoverBytes"`
+	SharedPaths           []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }
@@ -178,6 +179,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 		}
 		a := App{Name: in.name, BundleID: in.id, Version: in.version, Executable: in.exec, Path: s.Links.Display(b),
 			Apple: strings.HasPrefix(strings.ToLower(in.id), "com.apple."), RootOwned: rootOwned(b)}
+		a.RequiresAuthorization = a.RootOwned && !CanTrashBundle(b)
 		if t, ok := s.target(b); ok {
 			a.Bytes, a.Alloc = t.Bytes, t.Alloc
 		}

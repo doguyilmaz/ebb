@@ -20,6 +20,7 @@ final class EbbStore: ObservableObject {
     @Published var path = ""
     @Published var pendingFolderPath: String?
     @Published var apps: [InstalledApp] = []
+    @Published var supportsAppRemovalSelection = false
     @Published var duplicates: DuplicatesState?
     @Published var history: [Meta] = []
     @Published var operations: [EbbCore.Operation] = []
@@ -169,6 +170,14 @@ final class EbbStore: ObservableObject {
         busyAction = "Preparing cleanup…"
         defer { busyAction = nil }
         do {
+            if request.appPaths != nil {
+                let health: Health = try await client.get("/health")
+                supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
+                guard supportsAppRemovalSelection else {
+                    error = "App removal needs the updated ebb engine. Restart older ebb apps or the background service, then refresh."
+                    return
+                }
+            }
             reviewOnly = false
             reviewPlan = try await client.post("/plans", body: request)
         } catch { self.error = error.localizedDescription }

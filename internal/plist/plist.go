@@ -44,6 +44,9 @@ func JSON(ctx context.Context, env sys.Env, data []byte) ([]byte, error) {
 // which plutil writes for every plist (JSON fails on dates and data, which
 // some Info.plist files hold).
 func Strings(ctx context.Context, env sys.Env, path string, keys ...string) (map[string]string, error) {
+	if values, handled, err := nativeStringsFile(ctx, path, keys); handled {
+		return values, err
+	}
 	out, err := env.Run(ctx, "", "plutil", "-convert", "xml1", "-o", "-", path)
 	if err != nil {
 		return nil, err

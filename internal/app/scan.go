@@ -64,6 +64,9 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	}
 	wopt := walk.Options{Root: root, Threads: threads, Gentle: opt.Gentle}
 	if !opt.Full {
+		if progress != nil {
+			progress(walk.Progress{Phase: "checking-changes", Path: root})
+		}
 		if out, ok, err := a.update(ctx, root, wopt, progress); ok {
 			return out, err
 		}
@@ -71,11 +74,17 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	// Taken before the walk, so whatever changes while it runs is replayed by the next update.
 	eventID, uuid := fsevents.Current(), fsevents.UUID(root)
 	started := a.Env.Now()
+	if progress != nil {
+		progress(walk.Progress{Phase: "reading-files", Path: root})
+	}
 	res, err := walk.Scan(ctx, wopt, 100*time.Millisecond, progress)
 	if err != nil {
 		return nil, err
 	}
 	meta := history.Meta{Elapsed: res.Elapsed, Dirs: res.Dirs, Files: res.Files, EventID: eventID, FSEvents: uuid}
+	if progress != nil {
+		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
+	}
 	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta)
 	if err != nil {
 		return nil, err
@@ -92,7 +101,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 	if err != nil || last.Tree.RootPath() != root {
 		return nil, false, nil
 	}
-	set, from, ok := a.changesSince(ctx, last)
+	set, from, ok := a.changesSince(ctx, last, opt.Gentle)
 	if !ok {
 		return nil, false, nil
 	}
@@ -105,6 +114,9 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		problems := append(slices.Clone(last.Problems), res.Problems...)
 		meta := history.Meta{Elapsed: res.Elapsed, Dirs: last.Meta.Dirs, Files: uint64(last.Tree.Node(last.Tree.Root()).Files),
 			EventID: max(set.last, last.Meta.EventID), FSEvents: last.Meta.FSEvents, Incremental: true, Changed: res.Dirs}
+		if progress != nil {
+			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
+		}
 		return a.conclude(ctx, root, last.Tree, problems, started, meta)
 	}()
 	if err != nil {

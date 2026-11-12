@@ -20,6 +20,7 @@ import (
 )
 
 type Progress struct {
+	Phase     string `json:"phase,omitempty"`
 	Dirs      uint64 `json:"dirs"`
 	Files     uint64 `json:"files"`
 	Bytes     uint64 `json:"bytes"`
@@ -279,11 +280,12 @@ type PairResponse struct {
 }
 
 type Health struct {
-	OK      bool   `json:"ok"`
-	Version string `json:"version"`
-	Allowed bool   `json:"allowed"`
-	Device  string `json:"device,omitempty"`
-	Port    int    `json:"port,omitempty"` // the port this ebb listens on, also behind a dev proxy
+	Capabilities []string `json:"capabilities,omitempty"`
+	OK           bool     `json:"ok"`
+	Version      string   `json:"version"`
+	Allowed      bool     `json:"allowed"`
+	Device       string   `json:"device,omitempty"`
+	Port         int      `json:"port,omitempty"` // the port this ebb listens on, also behind a dev proxy
 }
 
 type Error struct {

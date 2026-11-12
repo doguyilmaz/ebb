@@ -38,7 +38,7 @@ extension EbbStore {
                 async let age: AgeDistribution = client.get("/ages")
                 async let quick: [CleanupPreset] = client.get("/presets")
                 async let changes: DiffResponse? = try? client.get("/history/diff")
-                async let map: DiskSlice = client.get("/tree?depth=3&maxNodes=100&minShare=0.01")
+                async let map: DiskSlice = client.get("/tree?depth=3&maxNodes=100&minShare=0")
                 let values = try await (disk, found, age, quick, changes, map)
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
@@ -53,7 +53,7 @@ extension EbbStore {
                 guard status?.last != nil else { return }
                 let query = DiskFormat.query("/children", ["path": requestedPath, "limit": "2000"])
                 async let items: ChildrenResponse = client.get(query)
-                let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0.005"])
+                let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0"])
                 async let chart: DiskSlice = client.get(chartQuery)
                 let (response, tree) = try await (items, chart)
                 try Task.checkCancellation()
@@ -74,10 +74,13 @@ extension EbbStore {
                 selectedFindings.formIntersection(Set(findings.map(\.id)))
             case .apps:
                 guard status?.last != nil else { return }
-                let response: AppsResponse = try await client.get("/apps")
+                async let appList: AppsResponse = client.get("/apps")
+                async let engine: Health = client.get("/health")
+                let (response, health) = try await (appList, engine)
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 apps = response.apps
+                supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
             case .duplicates:
                 let value: DuplicatesState = try await client.get("/duplicates")
                 try Task.checkCancellation()

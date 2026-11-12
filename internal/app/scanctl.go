@@ -61,7 +61,7 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 	go func() {
 		defer cancel()
 		res, err := a.scan(ctx, opt, func(p walk.Progress) {
-			ap := api.Progress{Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}
+			ap := api.Progress{Phase: p.Phase, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}
 			a.mu.Lock()
 			a.progress = &ap
 			a.mu.Unlock()

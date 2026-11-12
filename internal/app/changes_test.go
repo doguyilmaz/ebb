@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/fsevents"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func TestChangesCollectsFoldersUnderTheRoot(t *testing.T) {
@@ -538,4 +539,45 @@ func TestWatcherRestartsAfterTheLongestWaitWhenDropsNeverStop(t *testing.T) {
 		<-w.ended
 	})
 	eventually(t, "the second stream", func() bool { return len(f.sinces()) == 2 })
+}
+
+func TestInteractiveScanFallsBackInsteadOfWaitingForJournalRecovery(t *testing.T) {
+	a, home := cleanApp(t)
+	last, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	last.Meta.EventID = 123
+	last.Meta.FSEvents = "fixture-volume"
+	set := newChanges(func(path string) (string, bool) { return path, true }, "")
+	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
+	defer cancel()
+	var phases []string
+	result, err := a.Scan(ctx, ScanOptions{Root: home}, func(p walk.Progress) {
+		if p.Phase != "" {
+			phases = append(phases, p.Phase)
+		}
+	})
+	if err != nil || result == nil {
+		t.Fatalf("interactive scan did not fall back before the caller's deadline: %v", err)
+	}
+	if !slices.Contains(phases, "checking-changes") || !slices.Contains(phases, "reading-files") || !slices.Contains(phases, "analyzing") {
+		t.Fatalf("scan phases: %v", phases)
+	}
+}
+
+func TestChangeSetIsNotUsedWhenTheFlushWasNotAcknowledged(t *testing.T) {
+	a, _ := cleanApp(t)
+	last, _ := a.Last()
+	last.Meta.EventID = 123
+	last.Meta.FSEvents = "fixture-volume"
+	set := newChanges(func(path string) (string, bool) { return path, true }, "")
+	set.add([]fsevents.Event{{ID: 124, Flags: fsevents.HistoryDone}})
+	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if _, _, ok := a.changesSince(ctx, last, false); ok {
+		t.Fatal("unflushed change set was trusted")
+	}
 }

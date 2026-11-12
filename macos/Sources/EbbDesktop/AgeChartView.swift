@@ -20,7 +20,7 @@ struct AgeChartView: View {
                     .font(EbbTheme.body(12)).foregroundStyle(EbbTheme.secondary)
                 AgeChartPlot(buckets: buckets, expanded: expanded)
             } else {
-                Text("Age information appears after a scan.").foregroundStyle(EbbTheme.muted).frame(height: 145)
+                Text("No allocated file data to compare in this scan.").foregroundStyle(EbbTheme.muted).frame(height: 145)
             }
         }.frame(maxWidth: .infinity)
     }

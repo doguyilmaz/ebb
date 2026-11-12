@@ -27,6 +27,7 @@ actor DesktopTransport {
         }
         let object: [String: Any]
         switch endpoint {
+        case "health": object = ["ok": true, "version": "0.2.0", "allowed": true]
         case "children": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "tree": object = ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]
