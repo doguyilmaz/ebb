@@ -13,8 +13,9 @@ let package = Package(
     targets: [
         .target(name: "EbbCore"),
         .target(name: "EbbRuntime", dependencies: ["EbbCore"]),
-        .executableTarget(name: "EbbDesktop", dependencies: ["EbbCore", "EbbRuntime"]),
+        .executableTarget(name: "EbbDesktop", dependencies: ["EbbCore", "EbbRuntime"], resources: [.process("Resources")]),
         .executableTarget(name: "EbbNativeSmoke", dependencies: ["EbbCore", "EbbRuntime"]),
+        .testTarget(name: "EbbDesktopTests", dependencies: ["EbbDesktop", "EbbCore"]),
         .testTarget(name: "EbbCoreTests", dependencies: ["EbbCore"]),
         .testTarget(name: "EbbRuntimeTests", dependencies: ["EbbCore", "EbbRuntime"]),
     ]

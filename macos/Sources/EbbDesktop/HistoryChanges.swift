@@ -1,0 +1,33 @@
+import EbbCore
+import SwiftUI
+
+struct HistoryChanges: View {
+    let diff: DiffResponse
+    let open: (String) -> Void
+
+    var body: some View {
+        let rows = Array(diff.changes.filter { $0.path != diff.to.root && $0.delta != 0 }.prefix(40))
+        let maximum = Double(max(1, rows.map { $0.delta.magnitude }.max() ?? 1))
+        if rows.isEmpty {
+            Text("Nothing changed by more than 10 MB between these scans.").foregroundStyle(EbbTheme.muted).padding(.vertical, 16)
+        } else {
+            ForEach(rows, id: \.path) { change in
+                Button { open(change.path) } label: {
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(URL(fileURLWithPath: change.path).lastPathComponent).font(EbbTheme.medium(12))
+                            Text(change.path).font(EbbTheme.mono(9)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                        GeometryReader { geometry in
+                            RoundedRectangle(cornerRadius: 2).fill(change.delta > 0 ? EbbTheme.orange : EbbTheme.green)
+                                .frame(width: geometry.size.width * Double(change.delta.magnitude) / maximum)
+                        }.frame(width: 120, height: 5)
+                        Text("\(change.delta > 0 ? "+" : "−")\(DiskFormat.bytes(change.delta.magnitude))")
+                            .monospacedDigit().frame(width: 85, alignment: .trailing)
+                            .foregroundStyle(change.delta > 0 ? EbbTheme.orange : EbbTheme.green)
+                    }.padding(.vertical, 7).contentShape(Rectangle())
+                }.buttonStyle(.plain).help("\(DiskFormat.bytes(change.before)) → \(DiskFormat.bytes(change.after))")
+            }
+        }
+    }
+}

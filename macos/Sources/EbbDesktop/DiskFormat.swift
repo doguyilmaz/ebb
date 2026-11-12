@@ -3,19 +3,30 @@ import Foundation
 @MainActor
 enum DiskFormat {
     static func bytes<T: BinaryInteger>(_ count: T) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(clamping: count), countStyle: .decimal)
+        count == 0 ? "0 B" : ByteCountFormatter.string(fromByteCount: Int64(clamping: count), countStyle: .decimal)
+    }
+
+    private static let fractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let standard = ISO8601DateFormatter()
+    private static let display: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter
+    }()
+
+    static func timestamp(_ value: String?) -> Double {
+        guard let value, let date = fractional.date(from: value) ?? standard.date(from: value) else { return Date().timeIntervalSince1970 }
+        return date.timeIntervalSince1970
     }
 
     static func date(_ value: String) -> String {
-        let parser = ISO8601DateFormatter()
-        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var date = parser.date(from: value)
-        if date == nil {
-            parser.formatOptions = [.withInternetDateTime]
-            date = parser.date(from: value)
-        }
-        guard let date else { return value }
-        return DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
+        guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
+        return display.string(from: date)
     }
 
     static func query(_ path: String, _ values: [String: String]) -> String {

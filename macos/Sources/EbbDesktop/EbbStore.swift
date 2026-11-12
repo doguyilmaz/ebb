@@ -13,6 +13,7 @@ final class EbbStore: ObservableObject {
     @Published var findings: [FindingView] = []
     @Published var reclaimable: UInt64 = 0
     @Published var children: [FileItem] = []
+    @Published var overviewChildren: [FileItem] = []
     @Published var path = ""
     @Published var apps: [InstalledApp] = []
     @Published var duplicates: DuplicatesState?
@@ -20,17 +21,42 @@ final class EbbStore: ObservableObject {
     @Published var operations: [EbbCore.Operation] = []
     @Published var pendingPlans: [Plan] = []
     @Published var settings: EbbCore.Settings?
-    @Published var progress: EbbCore.Progress?
+    let liveScan = LiveScanState()
+    let liveOperations = LiveOperationState()
+    var progress: EbbCore.Progress? {
+        get { liveScan.progress }
+        set { liveScan.progress = newValue }
+    }
     @Published var selectedFindings: Set<String> = []
+    @Published var selectedPaths: Set<String> = []
+    @Published var busyAction: String?
+    let exploreState = ExploreState()
+    let findingsState = FindingsState()
+    let historyState = HistoryState()
+    let preferencesState = PreferencesState()
+    let duplicateChoices = DuplicateChoices()
     @Published var reviewPlan: Plan?
     @Published var reviewOnly = false
     @Published var cleaning = false
     @Published var loading = false
     @Published var error: String?
     @Published var eventWarning: String?
+    @Published var slice: DiskSlice?
+    @Published var ages: AgeDistribution?
+    @Published var latestDiff: DiffResponse?
+    @Published var presets: [CleanupPreset] = []
+    @Published var sources: SourceGraph?
+    @Published var packages: PackageInventory?
+    @Published var findingCategory: String?
+    @Published var showCommands = false
+    @Published var showHelp = false
+    @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
     private var eventsTask: Task<Void, Never>?
     private var pollingTask: Task<Void, Never>?
+    let pages = PageLoadState()
+    private var refreshing = false
+    private var refreshAgain = false
 
     var client: EbbClient? {
         if case .ready(let client) = connection { return client }
@@ -39,7 +65,7 @@ final class EbbStore: ObservableObject {
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
     var duplicateRunning: Bool { duplicates?.running == true }
-    var working: Bool { scanRunning || duplicateRunning || cleaning }
+    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil }
 
     func connect() async {
         guard client == nil else { return }
@@ -51,7 +77,6 @@ final class EbbStore: ObservableObject {
             connection = .ready(client)
             let pending: PendingPlans = try await client.get("/plans")
             pendingPlans = pending.plans
-            await load()
             observe(client)
         } catch is CancellationError {
             await launcher.stop()
@@ -67,72 +92,29 @@ final class EbbStore: ObservableObject {
     func stop() async {
         eventsTask?.cancel()
         pollingTask?.cancel()
+        pages.task?.cancel()
         await launcher.stop()
     }
 
     func refresh() async {
         guard let client else { return }
-        do {
-            accept(try await client.get("/status"))
-            let pending: PendingPlans = try await client.get("/plans")
-            pendingPlans = pending.plans
-        } catch {
-            if !Task.isCancelled { self.error = error.localizedDescription }
-        }
-        await load()
-    }
-
-    func load() async {
-        guard let client else { return }
-        let requested = section
-        loading = true
-        defer { loading = false }
-        do {
-            switch requested {
-            case .overview:
-                guard status?.last != nil else { return }
-                async let disk: StorageBreakdown = client.get("/volume")
-                async let found: FindingsResponse = client.get("/findings")
-                async let top: ChildrenResponse = client.get("/children?limit=10")
-                let values = try await (disk, found, top)
-                volume = values.0
-                findings = values.1.findings
-                reclaimable = values.1.reclaimable
-                if section == requested { children = values.2.items }
-            case .explore:
-                guard status?.last != nil else { return }
-                let requestedPath = path
-                let query = path.isEmpty ? "/children?limit=2000" : DiskFormat.query("/children", ["path": path, "limit": "2000"])
-                let response: ChildrenResponse = try await client.get(query)
-                if section == requested && path == requestedPath {
-                    path = response.path
-                    children = response.items
-                }
-            case .findings:
-                guard status?.last != nil else { return }
-                let response: FindingsResponse = try await client.get("/findings")
-                findings = response.findings
-                reclaimable = response.reclaimable
-                selectedFindings.formIntersection(Set(findings.map(\.id)))
-            case .apps:
-                guard status?.last != nil else { return }
-                let response: AppsResponse = try await client.get("/apps")
-                apps = response.apps
-            case .duplicates:
-                duplicates = try await client.get("/duplicates")
-            case .history:
-                let response: HistoryResponse = try await client.get("/history")
-                history = response.snapshots
-            case .activity:
-                let response: OpsResponse = try await client.get("/ops?limit=500")
-                operations = response.ops
-            case .settings:
-                await loadSettings()
+        if refreshing { refreshAgain = true; return }
+        refreshing = true
+        defer { refreshing = false }
+        repeat {
+            refreshAgain = false
+            do {
+                async let current: Status = client.get("/status")
+                async let pending: PendingPlans = client.get("/plans")
+                let values = try await (current, pending)
+                accept(values.0)
+                if pendingPlans != values.1.plans { pendingPlans = values.1.plans }
+                if duplicateRunning { duplicates = try await client.get("/duplicates") }
+                await load(force: true)
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
             }
-        } catch is CancellationError {
-        } catch {
-            if !Task.isCancelled { self.error = error.localizedDescription }
-        }
+        } while refreshAgain && !Task.isCancelled
     }
 
     func loadSettings() async {
@@ -141,16 +123,20 @@ final class EbbStore: ObservableObject {
         catch { self.error = error.localizedDescription }
     }
 
-    func scan(root: String? = nil) async {
+    func scan(root: String? = nil, full: Bool = false) async {
         guard let client, !working else { return }
+        busyAction = "Starting scan…"
+        defer { busyAction = nil }
         do {
-            let _: ScanState = try await client.post("/scans", body: ScanRequest(root: root))
-            status = try await client.get("/status")
+            let _: ScanState = try await client.post("/scans", body: ScanRequest(root: root, full: full))
+            await reconcile(try await client.get("/status"))
         } catch { self.error = error.localizedDescription }
     }
 
     func stopScan() async {
-        guard let client else { return }
+        guard let client, busyAction == nil else { return }
+        busyAction = "Stopping scan…"
+        defer { busyAction = nil }
         do {
             let _: ScanState = try await client.delete("/scans/current")
             await refresh()
@@ -168,13 +154,20 @@ final class EbbStore: ObservableObject {
     }
 
     func openFolder(_ path: String) async {
-        section = .explore
+        let alreadyExploring = section == .explore
+        if self.path != path && pages.folders[path] == nil {
+            slice = nil
+            children = []
+        }
         self.path = path
-        await load()
+        section = .explore
+        if alreadyExploring { await load() }
     }
 
     func plan(_ request: PlanRequest) async {
         guard let client, !working else { return }
+        busyAction = "Preparing cleanup…"
+        defer { busyAction = nil }
         do {
             reviewOnly = false
             reviewPlan = try await client.post("/plans", body: request)
@@ -189,6 +182,7 @@ final class EbbStore: ObservableObject {
     func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanResult? {
         guard let client else { throw URLError(.notConnectedToInternet) }
         cleaning = true
+        liveOperations.cleanup = nil
         defer { cleaning = false }
         let _: Plan = try await client.post("/plans/\(plan.id)/approve")
         if approveOnly {
@@ -197,35 +191,48 @@ final class EbbStore: ObservableObject {
         }
         let result: PlanResult = try await client.post("/plans/\(plan.id)/execute")
         selectedFindings.removeAll()
+        selectedPaths.removeAll()
+        invalidateResults()
         await refresh()
         return result
     }
 
     func findDuplicates(minSize: UInt64) async {
         guard let client, !working else { return }
+        busyAction = "Starting duplicate search…"
+        liveOperations.duplicates = nil
+        defer { busyAction = nil }
         do {
             duplicates = try await client.post("/duplicates", body: DuplicatesRequest(minSize: minSize))
         } catch { self.error = error.localizedDescription }
     }
 
     func stopDuplicates() async {
-        guard let client else { return }
+        guard let client, busyAction == nil else { return }
+        busyAction = "Stopping duplicate search…"
+        defer { busyAction = nil }
         do { duplicates = try await client.delete("/duplicates/current") }
         catch { self.error = error.localizedDescription }
     }
 
     func undo(_ operation: EbbCore.Operation) async {
         guard let client, !working else { return }
+        busyAction = "Restoring files…"
+        defer { busyAction = nil }
         do {
             let _: EmptyResponse = try await client.post("/ops/\(operation.id)/undo")
+            invalidateResults()
             await refresh()
         } catch { self.error = error.localizedDescription }
     }
 
-    func saveSettings(_ settings: EbbCore.Settings) async {
-        guard let client else { return }
-        do { self.settings = try await client.post("/settings", body: settings) }
-        catch { self.error = error.localizedDescription }
+    @discardableResult
+    func saveSettings(_ settings: EbbCore.Settings) async -> Bool {
+        guard let client else { return false }
+        do {
+            self.settings = try await client.post("/settings", body: settings)
+            return true
+        } catch { self.error = error.localizedDescription; return false }
     }
 
     func reveal(_ path: String) {
@@ -248,12 +255,8 @@ final class EbbStore: ObservableObject {
                     eventWarning = nil
                     for try await event in events {
                         try Task.checkCancellation()
-                        if event.name == "scan.progress" {
-                            progress = try event.decode(EbbCore.Progress.self)
-                        } else if ["scan.done", "findings.changed", "plan.done", "plans.changed", "duplicates.done", "history.changed"].contains(event.name) {
-                            if event.name == "scan.done" { progress = nil }
-                            await refresh()
-                        }
+                        try await receive(event)
+
                     }
                 } catch is CancellationError {
                     return
@@ -270,7 +273,8 @@ final class EbbStore: ObservableObject {
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(nanoseconds: 10_000_000_000)
-                    accept(try await client.get("/status"))
+                    await reconcile(try await client.get("/status"))
+                    if duplicateRunning { duplicates = try await client.get("/duplicates") }
                 } catch is CancellationError { return }
                 catch { eventWarning = "ebb is not answering. Reconnect to try again." }
             }
@@ -280,16 +284,36 @@ final class EbbStore: ObservableObject {
     func reconnect() async {
         eventsTask?.cancel()
         pollingTask?.cancel()
+        pages.task?.cancel()
         connection = .opening
         await connect()
     }
 
-    private func accept(_ newStatus: Status) {
+    func accept(_ newStatus: Status) {
+        if status?.last != newStatus.last { invalidateResults() }
+        if !newStatus.scan.running { progress = nil }
+        if let message = newStatus.scan.error, !message.isEmpty, message != status?.scan.error { error = message }
         if status?.last?.root != newStatus.last?.root {
             path = ""
             children = []
+            slice = nil
+            volume = nil
+            sources = nil
+            packages = nil
+            overviewChildren = []
             selectedFindings.removeAll()
+            selectedPaths.removeAll()
+            exploreState.reset()
         }
-        status = newStatus
+        if status != newStatus { status = newStatus }
     }
+    func togglePath(_ path: String) {
+        if selectedPaths.contains(path) { selectedPaths.remove(path) } else { selectedPaths.insert(path) }
+    }
+
+    func reviewSelection() async {
+        await plan(.init(findingIds: selectedFindings.sorted(), paths: selectedPaths.sorted(), source: "ui"))
+    }
+
+
 }

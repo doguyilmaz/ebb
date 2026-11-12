@@ -4,31 +4,46 @@ struct ActivityView: View {
     @ObservedObject var store: EbbStore
 
     private var undone: Set<String> {
-        Set(store.operations.filter { $0.action == "undo" && $0.result == "done" }
-            .map { String($0.id.dropFirst("undo-".count)) })
+        Set(store.operations.filter { $0.action == "undo" && $0.result == "done" }.map { String($0.id.dropFirst("undo-".count)) })
     }
 
     var body: some View {
-        List(store.operations) { operation in
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Text(operation.action.capitalized).font(.headline)
-                    Text(operation.result).foregroundStyle(operation.result == "done" ? Color.secondary : Color.red)
-                    Spacer()
-                    Text(DiskFormat.bytes(operation.bytes)).monospacedDigit()
-                    if operation.action == "trash" && operation.result == "done" && !undone.contains(operation.id) {
-                        Button("Put back") { Task { await store.undo(operation) } }.disabled(store.working)
-                    }
-                }
-                Text(operation.path).font(.caption.monospaced()).textSelection(.enabled)
-                if let error = operation.error, !error.isEmpty { Text(error).font(.caption).foregroundStyle(.red) }
-                Text(DiskFormat.date(operation.time)).font(.caption).foregroundStyle(.secondary)
-            }.padding(.vertical, 8)
-        }
-        .overlay {
+        VStack(spacing: 0) {
+            EbbPageHeading(title: "Activity", subtitle: "What changed, when it changed, and what you can put back.").padding(22)
             if store.operations.isEmpty && !store.loading {
-                EmptyState(title: "Nothing cleaned yet", message: "Cleanup results and items you can put back appear here.",
-                           symbol: "list.bullet.rectangle") { EmptyView() }
+                EmptyState(title: "Nothing cleaned yet", message: "Your cleanup receipts will appear here. Items moved to the Trash can be restored from this view.", symbol: "arrow.uturn.backward") { EmptyView() }
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(store.operations) { operation in
+                            HStack(alignment: .top, spacing: 17) {
+                                Image(systemName: operation.action == "undo" ? "arrow.uturn.backward" : "arrow.down.right")
+                                    .font(.system(size: 15)).foregroundStyle(EbbTheme.orange).frame(width: 25).padding(.top, 6)
+                                VStack(alignment: .leading, spacing: 9) {
+                                    HStack {
+                                        Text(operation.action == "undo" ? "Put back" : operation.action.capitalized).font(EbbTheme.strong(16))
+                                        EbbBadge(text: operation.result, color: operation.result == "done" ? EbbTheme.green : EbbTheme.orange)
+                                        Spacer()
+                                        Text(DiskFormat.bytes(operation.bytes)).font(EbbTheme.number(17))
+                                    }
+                                    Text(operation.path).font(EbbTheme.mono(10)).lineLimit(2).textSelection(.enabled)
+                                    HStack {
+                                        Text(DiskFormat.date(operation.time)).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
+                                        Spacer()
+                                        if operation.action == "trash" && operation.result == "done" && !undone.contains(operation.id) {
+                                            Button("Put back ↩") { Task { await store.undo(operation) } }.disabled(store.working)
+                                        }
+                                        if undone.contains(operation.id) { EbbBadge(text: "Restored") }
+                                    }
+                                    if let error = operation.error, !error.isEmpty {
+                                        Text(error).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.orange)
+                                    }
+                                }
+                            }.padding(.vertical, 20)
+                                .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
+                        }
+                    }.padding(.horizontal, 30)
+                }
             }
         }
     }

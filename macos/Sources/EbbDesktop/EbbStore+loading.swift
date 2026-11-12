@@ -1,0 +1,134 @@
+import EbbCore
+import Foundation
+
+extension EbbStore {
+    func load(force: Bool = false) async {
+        pages.task?.cancel()
+        let request = UUID()
+        pages.request = request
+        let requested = section
+        let folder = path.isEmpty ? (status?.last?.root ?? "") : path
+        if requested == .explore, !force, let cached = pages.folders[folder] {
+            children = cached.children
+            slice = cached.slice
+            path = folder
+            loading = false
+            return
+        }
+        if !force && requested != .explore && pages.loadedSections.contains(requested) {
+            loading = false
+            return
+        }
+        loading = true
+        let task = Task { await fetchPage(requested, path: folder, request: request) }
+        pages.task = task
+        await task.value
+        if pages.request == request { loading = false; pages.task = nil }
+    }
+
+    private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID) async {
+        guard let client else { return }
+        do {
+            switch requested {
+            case .overview:
+                guard status?.last != nil else { return }
+                async let disk: StorageBreakdown = client.get("/volume")
+                async let found: FindingsResponse = client.get("/findings")
+                async let top: ChildrenResponse = client.get("/children?limit=10")
+                async let age: AgeDistribution = client.get("/ages")
+                async let quick: [CleanupPreset] = client.get("/presets")
+                async let changes: DiffResponse? = try? client.get("/history/diff")
+                let values = try await (disk, found, top, age, quick, changes)
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                volume = values.0
+                findings = values.1.findings
+                reclaimable = values.1.reclaimable
+                ages = values.3
+                presets = values.4
+                latestDiff = values.5
+                overviewChildren = values.2.items
+            case .explore:
+                guard status?.last != nil else { return }
+                let query = DiskFormat.query("/children", ["path": requestedPath, "limit": "2000"])
+                async let items: ChildrenResponse = client.get(query)
+                let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0.005"])
+                async let chart: DiskSlice = client.get(chartQuery)
+                let (response, tree) = try await (items, chart)
+                try Task.checkCancellation()
+                if pages.request == request && section == requested {
+                    cacheFolder(response.path, children: response.items, slice: tree)
+                    path = response.path
+                    children = response.items
+                    slice = tree
+                }
+            case .findings:
+                guard status?.last != nil else { return }
+                let response: FindingsResponse = try await client.get(findingsState.showIgnored ? "/findings?ignored=1" : "/findings")
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                findingsState.all = response.findings
+                findings = response.findings.filter { !$0.ignored }
+                reclaimable = response.reclaimable
+                selectedFindings.formIntersection(Set(findings.map(\.id)))
+            case .apps:
+                guard status?.last != nil else { return }
+                let response: AppsResponse = try await client.get("/apps")
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                apps = response.apps
+            case .duplicates:
+                let value: DuplicatesState = try await client.get("/duplicates")
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                duplicates = value
+            case .sources:
+                guard status?.last != nil else { return }
+                async let graph: SourceGraph = client.get("/sources")
+                async let inventory: PackageInventory = client.get("/packages")
+                let values = try await (graph, inventory)
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                sources = values.0
+                packages = values.1
+            case .history:
+                let response: HistoryResponse = try await client.get("/history")
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                history = response.snapshots
+            case .activity:
+                let response: OpsResponse = try await client.get("/ops?limit=500")
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                operations = response.ops
+            case .settings:
+                let value: EbbCore.Settings = try await client.get("/settings")
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                settings = value
+            }
+            if pages.request == request { pages.loadedSections.insert(requested) }
+        } catch is CancellationError {
+        } catch {
+            if !Task.isCancelled { self.error = error.localizedDescription }
+        }
+    }
+
+    func invalidateResults() {
+        pages.task?.cancel()
+        pages.task = nil
+        pages.request = UUID()
+        loading = false
+        resultsRevision += 1
+        pages.loadedSections.removeAll()
+        pages.folders.removeAll()
+        pages.folderOrder.removeAll()
+    }
+
+    private func cacheFolder(_ path: String, children: [FileItem], slice: DiskSlice) {
+        pages.folders[path] = FolderSnapshot(children: children, slice: slice)
+        pages.folderOrder.removeAll { $0 == path }
+        pages.folderOrder.append(path)
+        if pages.folderOrder.count > 12 { pages.folders.removeValue(forKey: pages.folderOrder.removeFirst()) }
+    }
+}

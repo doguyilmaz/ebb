@@ -1,0 +1,130 @@
+import Combine
+import EbbCore
+import Foundation
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class DesktopStateTests: XCTestCase {
+    private func store() throws -> EbbStore {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DesktopURLProtocol.self]
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47340/api/v1")!, token: "fixture", session: URLSession(configuration: configuration))
+        let store = EbbStore()
+        store.connection = .ready(client)
+        store.status = Status(version: "0.2.0", scan: ScanState(running: false), last: Meta(id: "scan-1", time: "2026-11-12T10:00:00Z", root: "/scan"), defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        store.section = .explore
+        return store
+    }
+
+    func testLateFolderResponseCannotReplaceNewerNavigation() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        let slow = Task { await store.openFolder("/scan/slow") }
+        await DesktopTransport.shared.waitUntilHeld()
+        await store.openFolder("/scan/fast")
+        await DesktopTransport.shared.release()
+        await slow.value
+        XCTAssertEqual(store.path, "/scan/fast")
+        XCTAssertEqual(store.slice?.path, "/scan/fast")
+        XCTAssertEqual(store.children.first?.path, "/scan/fast/item")
+        XCTAssertFalse(store.loading)
+        XCTAssertNil(store.error)
+    }
+
+    func testRevisitingFolderUsesCacheAndPreservesSelection() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        await store.openFolder("/scan/first")
+        store.togglePath("/scan/first/item")
+        await store.openFolder("/scan/second")
+        await store.openFolder("/scan/first")
+        let requests = await DesktopTransport.shared.count("children")
+        XCTAssertEqual(requests, 2)
+        XCTAssertEqual(store.children.first?.path, "/scan/first/item")
+        XCTAssertTrue(store.selectedPaths.contains("/scan/first/item"))
+        XCTAssertFalse(store.loading)
+        store.invalidateResults()
+        await store.load()
+        let refreshed = await DesktopTransport.shared.count("children")
+        XCTAssertEqual(refreshed, 3)
+    }
+
+    func testCachedSectionDoesNotRefetchUntilExplicitRefresh() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        store.section = .history
+        await store.load()
+        store.section = .activity
+        await store.load()
+        store.section = .history
+        await store.load()
+        let before = await DesktopTransport.shared.count("history")
+        XCTAssertEqual(before, 1)
+        await store.load(force: true)
+        let after = await DesktopTransport.shared.count("history")
+        XCTAssertEqual(after, 2)
+    }
+
+    func testProgressDoesNotInvalidateTheWholeWorkspace() throws {
+        let store = try store()
+        var workspaceUpdates = 0
+        var progressUpdates = 0
+        let first = store.objectWillChange.sink { workspaceUpdates += 1 }
+        let second = store.liveScan.objectWillChange.sink { progressUpdates += 1 }
+        for count in 1...100 { store.liveScan.progress = EbbCore.Progress(files: UInt64(count)) }
+        XCTAssertEqual(workspaceUpdates, 0)
+        XCTAssertEqual(progressUpdates, 100)
+        withExtendedLifetime((first, second)) {}
+    }
+
+    func testCompletedScanInvalidatesAllCachedSectionsAndFiles() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        store.section = .history
+        await store.load()
+        let old = try XCTUnwrap(store.status)
+        store.accept(Status(version: old.version, scan: ScanState(running: false), last: Meta(id: "scan-2", time: "2026-11-12T11:00:00Z", root: "/scan"), defaultRoot: old.defaultRoot, fullDiskAccess: true, access: old.access, askAvailable: false, sandboxed: true))
+        XCTAssertEqual(store.resultsRevision, 1)
+        await store.load()
+        let requests = await DesktopTransport.shared.count("history")
+        XCTAssertEqual(requests, 2)
+    }
+
+    func testPollingLoadsNewSnapshotWhenTheEventStreamMissesIt() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        store.section = .history
+        await store.load()
+        let old = try XCTUnwrap(store.status)
+        let newer = Status(version: old.version, scan: ScanState(running: false), last: Meta(id: "scan-2", time: "2026-11-12T11:00:00Z", root: "/scan"), defaultRoot: old.defaultRoot, fullDiskAccess: true, access: old.access, askAvailable: false, sandboxed: true)
+        await store.reconcile(newer)
+        await store.reconcile(newer)
+        let requests = await DesktopTransport.shared.count("history")
+        XCTAssertEqual(requests, 2)
+    }
+
+    func testDuplicateProgressAndCompletionWorkOutsideDuplicateSection() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        store.section = .history
+        try await store.receive(EbbEvent(name: "duplicates.progress", data: Data(#"{"phase":"hashing","done":2,"total":10}"#.utf8)))
+        XCTAssertTrue(store.duplicateRunning)
+        XCTAssertEqual(store.liveOperations.duplicates?.done, 2)
+        try await store.receive(EbbEvent(name: "duplicates.done", data: Data()))
+        XCTAssertFalse(store.duplicateRunning)
+        XCTAssertNil(store.liveOperations.duplicates)
+    }
+
+    func testSettingsRefreshPreservesUnsavedDraft() {
+        let state = PreferencesState()
+        let initial = EbbCore.Settings(root: "/first", threads: 0, staleDays: 90, largeFile: "1GB", backgroundScans: true, lowSpaceGb: 20)
+        state.accept(initial)
+        state.root = "/my-draft"
+        state.accept(initial)
+        XCTAssertEqual(state.root, "/my-draft")
+        XCTAssertTrue(state.dirty)
+        state.accept(state.draft, force: true)
+        XCTAssertFalse(state.dirty)
+    }
+}

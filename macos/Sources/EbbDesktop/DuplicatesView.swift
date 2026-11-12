@@ -3,57 +3,77 @@ import SwiftUI
 
 struct DuplicatesView: View {
     @ObservedObject var store: EbbStore
-    @State private var minimum = 10
+    @AppStorage("duplicates.minimum") private var minimum = 10
+    @ObservedObject private var choices: DuplicateChoices
+
+    init(store: EbbStore) {
+        self.store = store
+        choices = store.duplicateChoices
+    }
 
     private var groups: [DuplicateGroup] { store.duplicates?.result?.groups ?? [] }
-    private var extras: [String] { groups.flatMap { $0.copies.dropFirst().map(\.path) } }
+    private var extras: [String] { groups.flatMap { $0.extraPaths(keeping: choices.kept[$0.id]) } }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Picker("Minimum file size", selection: $minimum) {
-                    Text("1 MB").tag(1)
-                    Text("10 MB").tag(10)
-                    Text("100 MB").tag(100)
-                }.frame(width: 250)
+            EbbPageHeading(title: "Duplicates", subtitle: "Find identical files. Keep one copy and review the rest.").padding(22)
+            HStack(spacing: 8) {
+                EbbLabel(text: "Files above").padding(.trailing, 7)
+                ForEach([1, 10, 100], id: \.self) { size in
+                    Button("\(size) MB") { minimum = size }
+                        .buttonStyle(EbbButtonStyle(tone: minimum == size ? .primary : .secondary))
+                        .disabled(store.duplicateRunning)
+                }
                 Spacer()
                 if store.duplicateRunning {
-                    ProgressView().controlSize(.small)
+                    OperationProgressView(state: store.liveOperations)
                     Button("Stop search") { Task { await store.stopDuplicates() } }
                 } else {
-                    Button("Find duplicates") {
-                        Task { await store.findDuplicates(minSize: UInt64(minimum) * 1_000_000) }
-                    }.disabled(store.working || store.status?.last == nil)
+                    Button("Find duplicates") { Task { await store.findDuplicates(minSize: UInt64(minimum) * 1_000_000) } }
+                        .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || store.status?.last == nil)
                 }
-            }.padding(18)
+            }.padding(.horizontal, 30).padding(.bottom, 20)
             if let message = store.duplicates?.error, !message.isEmpty {
-                Text(message).foregroundStyle(.red).padding()
+                Text(message).foregroundStyle(EbbTheme.orange).padding(15)
             }
-            if let result = store.duplicates?.result {
-                HStack {
-                    Text("\(groups.count) groups · \(DiskFormat.bytes(result.wasted)) in extra copies")
-                    Spacer()
-                    Button("Review extra copies…") {
-                        Task { await store.plan(.init(paths: extras, source: "ui")) }
-                    }.disabled(extras.isEmpty || store.working)
-                }.padding(.horizontal, 18).padding(.bottom, 12)
-            }
-            List(Array(groups.enumerated()), id: \.offset) { _, group in
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(DiskFormat.bytes(group.size)) each · \(group.copies.count) copies").font(.headline)
-                    ForEach(Array(group.copies.enumerated()), id: \.element.path) { index, copy in
-                        HStack {
-                            Text(index == 0 ? "Keep" : "Extra copy")
-                                .font(.caption).foregroundStyle(index == 0 ? Color.green : Color.secondary).frame(width: 75, alignment: .leading)
-                            Text(copy.path).font(.caption.monospaced()).textSelection(.enabled)
-                            Spacer()
-                            Button("Finder") { store.reveal(copy.path) }
+            if groups.isEmpty {
+                EmptyState(title: store.duplicateRunning ? "Searching for duplicates…" : store.duplicates?.result == nil ? "Find identical files" : "No duplicates found",
+                    message: store.duplicateRunning ? "Comparing file content from your last scan." : store.duplicates?.result == nil ? "Choose a minimum size and search your last scan. Matches are based on file content." : "No identical files were found above this size.", symbol: "doc.on.doc") { EmptyView() }
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 25) {
+                        ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+                            VStack(alignment: .leading, spacing: 15) {
+                                HStack {
+                                    EbbLabel(text: "Group \(index + 1)")
+                                    Text("\(group.copies.count) identical copies").font(EbbTheme.strong(14))
+                                    Spacer()
+                                    Text("\(DiskFormat.bytes(group.size)) each").font(EbbTheme.mono(11))
+                                }
+                                ForEach(Array(group.copies.enumerated()), id: \.element.path) { position, copy in
+                                    let keep = (choices.kept[group.id] ?? group.copies.first?.path) == copy.path
+                                    HStack(spacing: 14) {
+                                        Button { choices.kept[group.id] = copy.path } label: {
+                                            Label(keep ? "Keep" : "Keep this", systemImage: keep ? "largecircle.fill.circle" : "circle")
+                                                .font(EbbTheme.body(11)).foregroundStyle(keep ? EbbTheme.green : EbbTheme.muted)
+                                        }.buttonStyle(.plain).frame(width: 90, alignment: .leading)
+                                            .accessibilityLabel("Keep \(copy.path)").accessibilityValue(keep ? "Selected" : "Not selected")
+                                        Text(copy.path).font(EbbTheme.mono(10)).lineLimit(2).textSelection(.enabled)
+                                        Spacer()
+                                        Button { store.reveal(copy.path) } label: { Image(systemName: "arrow.up.forward.square") }
+                                            .buttonStyle(EbbButtonStyle(tone: .quiet)).accessibilityLabel("Show copy in Finder")
+                                    }
+                                }
+                            }.padding(20).background(EbbTheme.panel)
+                                .overlay(Rectangle().stroke(EbbTheme.line, lineWidth: 1))
                         }
-                    }
-                }.padding(.vertical, 8)
+                    }.padding(.horizontal, 30).padding(.bottom, 25)
+                }
             }
-            Text("Searches your own files in the last scan. Reviewing extras keeps the first copy in every group.")
-                .font(.caption).foregroundStyle(.secondary).padding(14)
-        }
+            EbbSelectionFooter(summary: "\(groups.count) \(groups.count == 1 ? "group" : "groups") · \(DiskFormat.bytes(store.duplicates?.result?.wasted ?? 0)) in extra copies",
+                actionTitle: "Review extra copies", disabled: extras.isEmpty || store.working) {
+                Task { await store.plan(.init(paths: extras, source: "ui")) }
+            }
+        }.onChange(of: store.duplicates?.result) { _ in choices.kept.removeAll() }
     }
 }

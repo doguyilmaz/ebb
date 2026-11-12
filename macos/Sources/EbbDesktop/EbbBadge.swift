@@ -1,0 +1,33 @@
+import SwiftUI
+
+struct EbbBadge: View {
+    let text: String
+    var color: Color = EbbTheme.muted
+    private var label: String {
+        ["regenerable": "Rebuilds itself", "caution": "Check first", "user-data": "Your data", "system": "System"][text] ?? text
+    }
+    private var tone: Color {
+        switch text {
+        case "regenerable": EbbTheme.green
+        case "caution": EbbTheme.warning
+        case "user-data", "system": EbbTheme.orange
+        default: color
+        }
+    }
+    private var icon: String? {
+        switch text.lowercased() {
+        case "regenerable": "arrow.clockwise"
+        case "caution", "low on space", "failed", "refused": "exclamationmark.circle"
+        case "system": "lock"
+        case "done", "saved", "restored": "checkmark.circle"
+        default: nil
+        }
+    }
+    var body: some View {
+        HStack(spacing: 4) {
+            if let icon { Image(systemName: icon).font(.system(size: 10)) }
+            Text(label).font(EbbTheme.body(11))
+        }.padding(.horizontal, 7).padding(.vertical, 3)
+            .foregroundStyle(tone).background(tone.opacity(0.09)).clipShape(Capsule()).fixedSize()
+    }
+}

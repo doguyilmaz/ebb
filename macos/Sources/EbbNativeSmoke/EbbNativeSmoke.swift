@@ -62,6 +62,33 @@ struct EbbNativeSmoke {
         try check(children.items.contains { $0.name == "report#1.bin" }, "Special characters did not survive the request")
         print("ok    findings, volume, apps, history and escaped folder requests")
 
+        let tree: DiskSlice = try await client.get("/tree?depth=4&maxNodes=250&minShare=0.005")
+        try check(tree.root != nil, "The explorer chart is missing")
+        let _: AgeDistribution = try await client.get("/ages")
+        let _: SourceGraph = try await client.get("/sources")
+        let _: PackageInventory = try await client.get("/packages")
+        let _: [CleanupPreset] = try await client.get("/presets")
+        let files: FilesResponse = try await client.get("/files?minSize=1048576&olderThanDays=0&limit=2000")
+        try check(!files.items.isEmpty, "The files view is missing fixture files")
+        let search: SearchResponse = try await client.get("/search?q=report&limit=30")
+        try check(search.items.contains { $0.path.hasSuffix("report#1.bin") }, "File search missed the fixture")
+        var explain = URLComponents()
+        explain.path = "/explain"
+        explain.queryItems = [URLQueryItem(name: "path", value: unusual.path)]
+        explain.percentEncodedQuery = explain.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        let details: PathExplanation = try await client.get(explain.string!)
+        try check(details.item.path == unusual.path, "Path details returned a different folder")
+        let key = "path:" + unusual.path
+        let _: EmptyResponse = try await client.post("/notes", body: ["key": key, "text": "Native smoke note"])
+        let notes: [String: String] = try await client.get("/notes")
+        try check(notes[key] == "Native smoke note", "The note was not saved")
+        let _: EmptyResponse = try await client.post("/notes", body: ["key": key, "text": ""])
+        let _: WebAccess = try await client.get("/web")
+        let _: DaemonState = try await client.get("/daemon")
+        let _: [MountedDisk] = try await client.get("/volumes")
+        if history.snapshots.count > 1 { let _: DiffResponse = try await client.get("/history/diff") }
+        print("ok    native charts, sources, packages, file search, details, notes, history diff and service settings")
+
         let installer = root.appendingPathComponent("Downloads/Setup-2.3.dmg").path
         let plan: Plan = try await client.post("/plans", body: PlanRequest(paths: [installer], source: "ui"))
         try check(plan.needsApproval, "Personal files must need approval")
