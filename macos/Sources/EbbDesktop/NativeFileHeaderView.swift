@@ -10,11 +10,11 @@ final class NativeFileHeaderView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let table else { return }
         for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty {
-            let rect = table.rect(ofColumn: index).offsetBy(dx: 10, dy: 0)
+            let rect = convert(table.rect(ofColumn: index), from: table)
             let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor, .kern: 0.5]
             let title = NSAttributedString(string: column.title.uppercased(), attributes: attributes)
             let trailing = ["size", "files"].contains(column.identifier.rawValue)
-            let x = index == 0 ? rect.minX + 72 : trailing ? rect.maxX - title.size().width - 20 : rect.minX + 4
+            let x = index == 0 ? rect.minX + 72 : trailing ? rect.maxX - title.size().width - 20 : rect.minX + 14
             title.draw(at: CGPoint(x: x, y: 10))
             if column.identifier.rawValue == sortColumn {
                 NSImage(systemSymbolName: ascending ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
@@ -27,7 +27,7 @@ final class NativeFileHeaderView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         guard let table else { return }
-        let x = convert(event.locationInWindow, from: nil).x - 10
+        let x = table.convert(event.locationInWindow, from: nil).x
         let index = table.column(at: NSPoint(x: x, y: 0))
         guard table.tableColumns.indices.contains(index), table.tableColumns[index].identifier.rawValue != "finder" else { return }
         onSort(table.tableColumns[index])
@@ -46,8 +46,8 @@ final class NativeFileHeaderView: NSView {
             element.setAccessibilityLabel("Sort by " + column.title)
             element.setAccessibilityEnabled(true)
             element.setAccessibilityParent(self)
-            let rect = table.rect(ofColumn: index)
-            element.setAccessibilityFrameInParentSpace(CGRect(x: rect.minX + 10, y: 0, width: rect.width, height: 32))
+            let rect = convert(table.rect(ofColumn: index), from: table)
+            element.setAccessibilityFrameInParentSpace(CGRect(x: rect.minX, y: 0, width: rect.width, height: 38))
             return element
         }
         setAccessibilityChildren(elements)

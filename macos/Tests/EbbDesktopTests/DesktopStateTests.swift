@@ -169,6 +169,33 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertEqual(requests, 2)
     }
 
+    func testNewScanRootClearsActionsAndFiguresFromThePreviousRoot() throws {
+        let store = try store()
+        store.apps = [.init(name: "Old app", bundleId: "com.example.old", path: "/scan/Old.app", bytes: 100, alloc: 100, apple: false, rootOwned: false, executable: "Old")]
+        store.supportsAppRemovalSelection = true
+        let finding = FindingView(id: "old", ruleId: "old", title: "Old data", category: "cache", safety: "caution", bytes: 100, alloc: 100, why: "Fixture", impact: "Fixture")
+        store.findings = [finding]
+        store.findingsState.all = [finding]
+        store.reclaimable = 100
+        store.ages = try JSONDecoder().decode(AgeDistribution.self, from: Data(#"{"path":"/scan","buckets":[]}"#.utf8))
+        let old = try XCTUnwrap(store.status)
+        store.accept(Status(version: old.version, scan: ScanState(running: false), last: Meta(id: "other", time: "2026-11-12T11:00:00Z", root: "/other"), defaultRoot: old.defaultRoot, fullDiskAccess: true, access: old.access, askAvailable: false, sandboxed: true))
+        XCTAssertTrue(store.apps.isEmpty)
+        XCTAssertFalse(store.supportsAppRemovalSelection)
+        XCTAssertTrue(store.findings.isEmpty)
+        XCTAssertTrue(store.findingsState.all.isEmpty)
+        XCTAssertEqual(store.reclaimable, 0)
+        XCTAssertNil(store.ages)
+    }
+
+    func testNewSnapshotClearsThePreviousHistoryComparisonBeforeReloading() throws {
+        let store = try store()
+        let old = try XCTUnwrap(store.status)
+        store.latestDiff = DiffResponse(to: try XCTUnwrap(old.last))
+        store.accept(Status(version: old.version, scan: ScanState(running: false), last: Meta(id: "scan-2", time: "2026-11-12T11:00:00Z", root: "/scan"), defaultRoot: old.defaultRoot, fullDiskAccess: true, access: old.access, askAvailable: false, sandboxed: true))
+        XCTAssertNil(store.latestDiff)
+    }
+
     func testPollingLoadsNewSnapshotWhenTheEventStreamMissesIt() async throws {
         await DesktopTransport.shared.reset()
         let store = try store()

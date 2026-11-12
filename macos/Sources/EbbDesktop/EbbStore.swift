@@ -303,26 +303,6 @@ final class EbbStore: ObservableObject {
         await connect()
     }
 
-    func accept(_ newStatus: Status) {
-        if status?.last != newStatus.last { invalidateResults() }
-        if !newStatus.scan.running { progress = nil }
-        if let message = newStatus.scan.error, !message.isEmpty, message != status?.scan.error { error = message }
-        if status?.last?.root != newStatus.last?.root {
-            expandedChart = nil
-            path = ""
-            pendingFolderPath = nil
-            children = []
-            slice = nil
-            volume = nil
-            sources = nil
-            packages = nil
-            overviewSlice = nil
-            selectedFindings.removeAll()
-            selectedPaths.removeAll()
-            exploreState.reset()
-        }
-        if status != newStatus { status = newStatus }
-    }
     func togglePath(_ path: String) {
         if selectedPaths.contains(path) { selectedPaths.remove(path) } else { selectedPaths.insert(path) }
     }

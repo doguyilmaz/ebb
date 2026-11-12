@@ -38,6 +38,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             header.sortColumn = state.tableSortColumn
             header.ascending = state.tableSortAscending
             header.needsDisplay = true
+            header.needsLayout = true
         }
     }
 
@@ -78,6 +79,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
+        cell.leadingInset = id.rawValue == "modified" ? 14 : 4
         cell.share = id.rawValue == "size" ? Double(item.alloc) / listedBytes : nil
         cell.toolTip = id.rawValue == "size" ? "\(Int(Double(item.alloc) / listedBytes * 100))% of listed allocated space" : nil
         let field = cell.value
@@ -132,6 +134,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             header.ascending = state.tableSortAscending
             header.needsDisplay = true
         }
+    }
+
+    func tableViewColumnDidResize(_ notification: Notification) {
+        header?.needsDisplay = true
+        header?.needsLayout = true
     }
 
     private func sorted(_ items: [FileItem]) -> [FileItem] {
