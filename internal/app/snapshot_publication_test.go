@@ -46,7 +46,7 @@ func TestIncrementalScanDoesNotEditThePublishedSnapshot(t *testing.T) {
 	a, home, previous := incrementalFixture(t)
 	before := previous.Tree.Node(previous.Tree.Root())
 	folder := filepath.Join(home, "w")
-	write(t, filepath.Join(folder, "new.bin"), 4<<20)
+	write(t, filepath.Join(folder, "new-folder", "new.bin"), 4<<20)
 	observed := false
 	result, err := a.Scan(context.Background(), ScanOptions{Root: home}, func(p walk.Progress) {
 		if p.Phase != "analyzing" {
@@ -75,6 +75,9 @@ func TestIncrementalScanDoesNotEditThePublishedSnapshot(t *testing.T) {
 	}
 	if result.Tree.Node(result.Tree.Root()).Alloc <= before.Alloc {
 		t.Fatal("new snapshot did not include the new file")
+	}
+	if result.Meta.Dirs != previous.Meta.Dirs+1 {
+		t.Errorf("incremental scan kept old folder count: before=%d after=%d", previous.Meta.Dirs, result.Meta.Dirs)
 	}
 }
 
@@ -142,6 +145,9 @@ func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
 	root := current.Tree.Node(current.Tree.Root())
 	if current.Meta.Scanned != root.Alloc || current.Meta.Files != uint64(root.Files) || current.Volume.Scanned != root.Unique {
 		t.Errorf("cleanup published old totals: metadata=%d/%d volume=%d tree=%d/%d/%d", current.Meta.Scanned, current.Meta.Files, current.Volume.Scanned, root.Alloc, root.Files, root.Unique)
+	}
+	if current.Meta.Dirs != held.Meta.Dirs-1 {
+		t.Errorf("cleanup kept old folder count: before=%d after=%d", held.Meta.Dirs, current.Meta.Dirs)
 	}
 	if _, ok := held.Tree.Lookup(cache); !ok {
 		t.Fatal("already-running response lost its published cache node")

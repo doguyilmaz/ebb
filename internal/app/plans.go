@@ -202,6 +202,7 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	r.Tree.Compact()
 	root := r.Tree.Node(r.Tree.Root())
 	r.Meta.Scanned, r.Meta.Files = root.Alloc, uint64(root.Files)
+	r.Meta.Dirs = r.Tree.DirectoryCount()
 	if r.Tree.RootPath() == dataVolume || r.Tree.RootPath() == "/" {
 		r.Volume.Attribute(root.Unique)
 	} else {

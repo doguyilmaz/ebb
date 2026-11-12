@@ -153,6 +153,7 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 		errText = append(errText, e.Error())
 	}
 	meta.Time, meta.Root, meta.Used, meta.Free, meta.Scanned = started, a.Links.Display(root), vol.Used, vol.Free, scanned
+	meta.Dirs = t.DirectoryCount()
 	out := &ScanResult{Meta: meta, Tree: t, Volume: vol, Findings: findings, Problems: problems, ProblemCount: len(problems), Errors: errText}
 	if len(out.Problems) > keepProblems {
 		out.Problems = out.Problems[:keepProblems]

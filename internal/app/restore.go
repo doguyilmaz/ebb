@@ -34,6 +34,7 @@ func (a *App) refreshRestoredPath(path string) error {
 		updated.Volume.Scanned = root.Unique
 	}
 	updated.Meta.Scanned, updated.Meta.Files = root.Alloc, uint64(root.Files)
+	updated.Meta.Dirs = updated.Tree.DirectoryCount()
 	findings, _ := a.inspectFindings(ctx, updated.Tree, updated.Volume, a.Env.Now())
 	updated.Findings = findings
 	saved, err := a.saveLast(&updated)

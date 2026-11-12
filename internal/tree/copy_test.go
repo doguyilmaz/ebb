@@ -73,4 +73,5 @@ func BenchmarkWorkingCopy1M(b *testing.B) {
 			b.Fatal("lost nodes")
 		}
 	}
+	b.ReportMetric(float64(source.Len()), "nodes")
 }
