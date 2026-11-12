@@ -200,6 +200,13 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	a.mu.Unlock()
 	a.forgetCopies(gone)
 	r.Tree.Compact()
+	root := r.Tree.Node(r.Tree.Root())
+	r.Meta.Scanned, r.Meta.Files = root.Alloc, uint64(root.Files)
+	if r.Tree.RootPath() == dataVolume || r.Tree.RootPath() == "/" {
+		r.Volume.Attribute(root.Unique)
+	} else {
+		r.Volume.Scanned = root.Unique
+	}
 	saved, err := a.saveLast(r)
 	if err != nil {
 		return err

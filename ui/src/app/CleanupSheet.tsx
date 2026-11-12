@@ -133,11 +133,12 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
                 .map((op) => (
                   <li key={op.id}>
                     <span className={op.result === "done" ? "muted" : "error"}>{op.result === "done" ? "In the Trash" : op.result}</span>
-                    {op.trashUrl && (
+                    {op.trashUrl && op.trashIdentity && (
                       <button className="btn small" disabled={undo.isPending} onClick={() => undo.mutate(op.id)}>
                         <Undo2 size={13} aria-hidden /> Put back
                       </button>
                     )}
+                    {op.trashUrl && !op.trashIdentity && <span className="pi-note">Restore this item in the Trash using your system file manager.</span>}
                     <span className="mono pi-path">{op.path}</span>
                     {op.error && <span className="pi-note error">{op.error}</span>}
                   </li>

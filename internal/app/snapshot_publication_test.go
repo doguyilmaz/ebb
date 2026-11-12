@@ -139,6 +139,10 @@ func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
 	if _, ok := current.Tree.Lookup(cache); ok {
 		t.Fatal("new working snapshot still includes removed cache")
 	}
+	root := current.Tree.Node(current.Tree.Root())
+	if current.Meta.Scanned != root.Alloc || current.Meta.Files != uint64(root.Files) || current.Volume.Scanned != root.Unique {
+		t.Errorf("cleanup published old totals: metadata=%d/%d volume=%d tree=%d/%d/%d", current.Meta.Scanned, current.Meta.Files, current.Volume.Scanned, root.Alloc, root.Files, root.Unique)
+	}
 	if _, ok := held.Tree.Lookup(cache); !ok {
 		t.Fatal("already-running response lost its published cache node")
 	}

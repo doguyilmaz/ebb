@@ -471,6 +471,7 @@ export interface Op {
   result: string;
   error?: string;
   trashUrl?: string;
+  trashIdentity?: string;
 }
 
 export interface PlanResult {

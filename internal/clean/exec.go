@@ -98,6 +98,9 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			res.Done++
 			res.Freed += it.Bytes
 			op.Result, op.TrashURL = "done", trashURL
+			if trashURL != "" {
+				op.TrashIdentity, _ = trashIdentity(trashURL)
+			}
 			fn(Event{Item: i, Path: it.Path, State: "done", Bytes: it.Bytes})
 		}
 		if err := e.Log.Append(op); err != nil {

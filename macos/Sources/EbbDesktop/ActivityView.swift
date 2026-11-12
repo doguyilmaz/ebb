@@ -26,17 +26,22 @@ struct ActivityView: View {
                                         Spacer()
                                         Text(DiskFormat.bytes(operation.bytes)).font(EbbTheme.number(17))
                                     }
-                                    Text(operation.path).font(EbbTheme.mono(10)).lineLimit(2).textSelection(.enabled)
+                                    Text(operation.path).font(EbbTheme.mono(12)).lineLimit(2).textSelection(.enabled)
                                     HStack {
-                                        Text(DiskFormat.date(operation.time)).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
+                                        Text(DiskFormat.date(operation.time)).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
                                         Spacer()
                                         if operation.action == "trash" && operation.result == "done" && !undone.contains(operation.id) {
-                                            Button("Put back ↩") { Task { await store.undo(operation) } }.disabled(store.working)
+                                            if let identity = operation.trashIdentity, !identity.isEmpty {
+                                                Button("Put back ↩") { Task { await store.undo(operation) } }.disabled(store.working)
+                                            } else if let trash = operation.trashUrl {
+                                                Button("Show in Trash") { store.reveal(trash) }
+                                                    .help("Restore this older item in Finder. Its receipt has no file identity.")
+                                            }
                                         }
                                         if undone.contains(operation.id) { EbbBadge(text: "Restored") }
                                     }
                                     if let error = operation.error, !error.isEmpty {
-                                        Text(error).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.orange)
+                                        Text(error).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.orange)
                                     }
                                 }
                             }.padding(.vertical, 20)

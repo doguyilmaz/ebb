@@ -22,6 +22,9 @@ type Op struct {
 	Result   string    `json:"result"` // done | failed | refused
 	Error    string    `json:"error,omitempty"`
 	TrashURL string    `json:"trashUrl,omitempty"`
+	// Identity belongs to the final Trash entry, including cross-volume moves.
+	// Older receipts deliberately cannot authorize an automatic restore.
+	TrashIdentity string `json:"trashIdentity,omitempty"`
 }
 
 type OpLog struct {

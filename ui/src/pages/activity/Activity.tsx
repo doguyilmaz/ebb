@@ -24,10 +24,13 @@ export default function Activity() {
             <span className={op.result === "done" ? "" : "error"}>{op.result === "done" ? verbs[op.action] ?? op.action : `${op.result}: ${op.error ?? ""}`}</span>
             <span className="num">{bytes(op.bytes)}</span>
             <span className="mono ellipsis" title={op.path}>{op.path}</span>
-            {op.trashUrl && op.result === "done" && !undone.has(op.id) && (
+            {op.trashUrl && op.trashIdentity && op.result === "done" && !undone.has(op.id) && (
               <button className="btn small" disabled={undo.isPending} onClick={() => undo.mutate(op.id)} data-tip="Moves it back from the Trash to where it was.">
                 <Undo2 size={13} aria-hidden /> Put back
               </button>
+            )}
+            {op.trashUrl && !op.trashIdentity && op.result === "done" && !undone.has(op.id) && (
+              <span className="faint" title="This older receipt has no file identity. Restore the item in your system file manager.">Restore in Trash</span>
             )}
           </li>
         ))}
