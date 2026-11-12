@@ -152,6 +152,9 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 
 // afterClean removes what is gone from the tree and the findings.
 func (a *App) afterClean(r *ScanResult, res clean.Result) error {
+	updated := *r
+	updated.Tree = r.Tree.Copy()
+	r = &updated
 	var gone []string
 	for _, op := range res.Ops {
 		if op.Result != "done" {
@@ -201,9 +204,10 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	if err != nil {
 		return err
 	}
-	// r is the result in memory: Last reloads nothing while a cleanup runs.
+	// Publish the completed working copy after it is durable. Existing readers
+	// retain their coherent pre-cleanup result and stable node IDs.
 	a.mu.Lock()
-	a.curFile = saved
+	a.cur, a.curFile, a.curGen = r, saved, a.curGen+1
 	a.mu.Unlock()
 	return nil
 }

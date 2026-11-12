@@ -21,7 +21,7 @@ func (a *App) refreshRestoredPath(path string) error {
 		return nil
 	}
 	ctx := context.Background()
-	out, err := walk.Update(ctx, last.Tree, []string{filepath.Dir(real)}, nil, walk.Options{Root: last.Tree.RootPath(), Threads: a.Config().Scan.Threads})
+	out, err := walk.Update(ctx, last.Tree.Copy(), []string{filepath.Dir(real)}, nil, walk.Options{Root: last.Tree.RootPath(), Threads: a.Config().Scan.Threads})
 	if err != nil {
 		return fmt.Errorf("restored %s, but could not refresh its scan: %w", path, err)
 	}

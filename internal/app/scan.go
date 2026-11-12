@@ -106,28 +106,27 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		return nil, false, nil
 	}
 	started := a.Env.Now()
+	working := last.Tree
+	if len(set.dirs)+len(set.subtrees) > 0 {
+		working = last.Tree.Copy()
+	}
 	out, err := func() (*ScanResult, error) {
-		res, err := walk.UpdateWith(ctx, last.Tree, set.dirs, set.subtrees, opt, 100*time.Millisecond, progress)
+		res, err := walk.UpdateWith(ctx, working, set.dirs, set.subtrees, opt, 100*time.Millisecond, progress)
 		if err != nil {
 			return nil, err
 		}
 		problems := append(slices.Clone(last.Problems), res.Problems...)
-		meta := history.Meta{Elapsed: res.Elapsed, Dirs: last.Meta.Dirs, Files: uint64(last.Tree.Node(last.Tree.Root()).Files),
+		meta := history.Meta{Elapsed: res.Elapsed, Dirs: last.Meta.Dirs, Files: uint64(working.Node(working.Root()).Files),
 			EventID: max(set.last, last.Meta.EventID), FSEvents: last.Meta.FSEvents, Incremental: true, Changed: res.Dirs}
 		if progress != nil {
 			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 		}
-		return a.conclude(ctx, root, last.Tree, problems, started, meta)
+		return a.conclude(ctx, root, working, problems, started, meta)
 	}()
 	if err != nil {
-		// The tree was edited in place and is now half updated: go back to the
-		// saved scan, and keep the changes for the next try.
+		// The published result stays intact. Retry the same changed paths on
+		// the next scan instead of reloading the full saved arena after failure.
 		from.putBack(set)
-		a.mu.Lock()
-		if a.cur == last {
-			a.cur, a.curGen = nil, a.curGen+1
-		}
-		a.mu.Unlock()
 	}
 	return out, true, err
 }

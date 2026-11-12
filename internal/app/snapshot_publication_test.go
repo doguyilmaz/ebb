@@ -1,0 +1,148 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/clean"
+	"github.com/doguyilmaz/ebb/internal/fsevents"
+	"github.com/doguyilmaz/ebb/internal/walk"
+)
+
+// A response that already holds the published result must remain a coherent
+// snapshot while the next scan is enumerated, analyzed and committed.
+func incrementalFixture(t *testing.T) (*App, string, *ScanResult) {
+	t.Helper()
+	a, home := cleanApp(t)
+	previous, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous.Meta.EventID = 123
+	previous.Meta.FSEvents = "fixture-volume"
+	set := newChanges(func(path string) (string, bool) { return path, true }, a.statePath(""))
+	folder := filepath.Join(home, "w")
+	set.add([]fsevents.Event{{ID: 124, Path: folder, Flags: 0}, {ID: 125, Flags: fsevents.HistoryDone}})
+	watcher := &watcher{root: previous.Tree.RootPath(), set: set, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	a.watch = watcher
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() {
+		for {
+			select {
+			case done := <-watcher.flush:
+				close(done)
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return a, home, previous
+}
+
+func TestIncrementalScanDoesNotEditThePublishedSnapshot(t *testing.T) {
+	a, home, previous := incrementalFixture(t)
+	before := previous.Tree.Node(previous.Tree.Root())
+	folder := filepath.Join(home, "w")
+	write(t, filepath.Join(folder, "new.bin"), 4<<20)
+	observed := false
+	result, err := a.Scan(context.Background(), ScanOptions{Root: home}, func(p walk.Progress) {
+		if p.Phase != "analyzing" {
+			return
+		}
+		observed = true
+		published, e := a.Last()
+		if e != nil {
+			t.Error(e)
+			return
+		}
+		actual := published.Tree.Node(published.Tree.Root())
+		if actual.Alloc != before.Alloc || actual.Files != before.Files {
+			t.Errorf("published tree changed before commit: before=%d/%d current=%d/%d", before.Alloc, before.Files, actual.Alloc, actual.Files)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !observed || !result.Meta.Incremental {
+		t.Fatal("fixture did not exercise an incremental scan")
+	}
+	held := previous.Tree.Node(previous.Tree.Root())
+	if held.Alloc != before.Alloc || held.Files != before.Files {
+		t.Error("existing response still points to a mutated tree")
+	}
+	if result.Tree.Node(result.Tree.Root()).Alloc <= before.Alloc {
+		t.Fatal("new snapshot did not include the new file")
+	}
+}
+
+func TestCancelledIncrementalScanKeepsSnapshotAndRetriesChanges(t *testing.T) {
+	a, home, previous := incrementalFixture(t)
+	before := previous.Tree.Node(previous.Tree.Root())
+	newPath := filepath.Join(home, "w", "new.bin")
+	write(t, newPath, 4<<20)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := a.Scan(ctx, ScanOptions{Root: home}, func(p walk.Progress) {
+		if p.Phase == "analyzing" {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation: %v", err)
+	}
+	held, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held != previous || held.Tree.Node(held.Tree.Root()) != before {
+		t.Fatal("cancellation changed the published snapshot")
+	}
+	if _, ok := held.Tree.Lookup(newPath); ok {
+		t.Fatal("cancelled file became visible")
+	}
+	retry, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := retry.Tree.Lookup(newPath); !ok || !retry.Meta.Incremental {
+		t.Fatal("retry lost the cancelled scan's changes")
+	}
+}
+
+func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
+	a, home := cleanApp(t)
+	held, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(home, "w", "cache")
+	id, ok := held.Tree.Lookup(cache)
+	if !ok {
+		t.Fatal("fixture has no cache")
+	}
+	node := held.Tree.Node(id)
+	plan, err := a.Plan(clean.Request{FindingIDs: []string{"test.cache"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := a.Execute(context.Background(), plan.ID, nil)
+	if err != nil || result.Done != 1 {
+		t.Fatalf("cleanup: %+v %v", result, err)
+	}
+	current, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := current.Tree.Lookup(cache); ok {
+		t.Fatal("new working snapshot still includes removed cache")
+	}
+	if _, ok := held.Tree.Lookup(cache); !ok {
+		t.Fatal("already-running response lost its published cache node")
+	}
+	if got := held.Tree.Node(id); got != node {
+		t.Fatalf("existing node ID was changed: %+v", got)
+	}
+}

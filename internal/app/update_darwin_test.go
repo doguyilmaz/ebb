@@ -50,7 +50,7 @@ func TestScanAgainListsOnlyWhatChanged(t *testing.T) {
 	}
 }
 
-func TestFailedUpdateGoesBackToTheSavedScan(t *testing.T) {
+func TestFailedUpdateKeepsThePublishedScan(t *testing.T) {
 	a, root := testApp(t)
 	ctx := context.Background()
 	first, err := a.Scan(ctx, ScanOptions{Root: root}, nil)
@@ -74,8 +74,8 @@ func TestFailedUpdateGoesBackToTheSavedScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if back == first || back.Tree.Node(back.Tree.Root()).Alloc != before {
-		t.Fatal("after a failed update the saved scan is what counts, not the half-edited tree")
+	if back != first || back.Tree.Node(back.Tree.Root()).Alloc != before {
+		t.Fatal("after a failed update the published snapshot remains unchanged")
 	}
 	again, err := a.Scan(ctx, ScanOptions{Root: root}, nil)
 	if err != nil {

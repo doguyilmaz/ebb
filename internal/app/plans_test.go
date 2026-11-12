@@ -288,8 +288,19 @@ func TestUndoRefreshesTheWorkingTreeAndFindings(t *testing.T) {
 	if err != nil || result.Done != 1 {
 		t.Fatalf("%+v %v", result, err)
 	}
+	held, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := held.Tree.Node(held.Tree.Root())
 	if err = a.Undo(result.Ops[0].ID); err != nil {
 		t.Fatal(err)
+	}
+	if held.Tree.Node(held.Tree.Root()) != before {
+		t.Fatal("restore changed an existing reader's snapshot")
+	}
+	if _, ok := held.Tree.Lookup(path); ok {
+		t.Fatal("restore mutated the pre-restore tree")
 	}
 	last, err := a.Last()
 	if err != nil {
