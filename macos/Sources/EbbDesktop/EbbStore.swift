@@ -7,7 +7,10 @@ import Foundation
 @MainActor
 final class EbbStore: ObservableObject {
     @Published var connection: EbbConnection = .opening
-    @Published var section: SidebarSection = .overview
+    @Published var section: SidebarSection = .overview {
+        didSet { if oldValue != section, expandedChart != nil { expandedChart = nil } }
+    }
+    @Published var expandedChart: WorkspaceChart?
     @Published var status: Status?
     @Published var volume: StorageBreakdown?
     @Published var findings: [FindingView] = []
@@ -294,6 +297,7 @@ final class EbbStore: ObservableObject {
         if !newStatus.scan.running { progress = nil }
         if let message = newStatus.scan.error, !message.isEmpty, message != status?.scan.error { error = message }
         if status?.last?.root != newStatus.last?.root {
+            expandedChart = nil
             path = ""
             children = []
             slice = nil

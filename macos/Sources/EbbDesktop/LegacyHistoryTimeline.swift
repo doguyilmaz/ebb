@@ -6,6 +6,7 @@ struct LegacyHistoryTimeline: View {
     let from: String
     let to: String
     let pick: (Meta) -> Void
+    var height: CGFloat = 195
 
     var body: some View {
         let ordered = Array(snapshots.reversed())
@@ -32,7 +33,7 @@ struct LegacyHistoryTimeline: View {
                         .accessibilityLabel("Scan \(DiskFormat.date(snapshot.time)), \(DiskFormat.bytes(snapshot.scanned))")
                         .accessibilityValue(snapshot.id == from ? "From" : snapshot.id == to ? "To" : "")
                 }
-            }.frame(height: 170)
+            }.frame(height: max(80, height - 32))
             HStack {
                 Text(ordered.first.map { DiskFormat.date($0.time) } ?? "")
                 Spacer()

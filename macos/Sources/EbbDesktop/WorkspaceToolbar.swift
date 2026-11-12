@@ -6,15 +6,12 @@ struct WorkspaceToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            HStack(spacing: 9) {
-                Image(systemName: "internaldrive").font(.system(size: 19, weight: .regular)).foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(store.status?.last.map { URL(fileURLWithPath: $0.root).lastPathComponent } ?? "ebb").font(.headline)
-                    if let last = store.status?.last {
-                        Text("Scanned \(DiskFormat.date(last.time))").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }.help(store.status?.last?.root ?? "This Mac")
+            HStack(spacing: 7) {
+                Image(systemName: "internaldrive").font(.system(size: 14)).foregroundStyle(.secondary)
+                Text(store.status?.last.map { $0.root == "/" ? "This Mac" : URL(fileURLWithPath: $0.root).lastPathComponent } ?? "ebb")
+                    .font(.system(size: 12, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+            }.frame(maxWidth: 260).frame(height: 22)
+                .help(store.status?.last.map { "\($0.root)\nScanned \(DiskFormat.date($0.time))" } ?? "This Mac")
         }
         ToolbarItem(placement: .principal) { Spacer() }
         ToolbarItem(placement: .status) {

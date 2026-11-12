@@ -10,7 +10,7 @@ Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go 
 EBB_NATIVE_VARIANT=studio scripts/native-app.sh
 ```
 
-This creates `dist/native-studio/ebb Studio.app` with the separate identifier `com.doguyilmaz.ebb.desktop.studio`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.2.0`; the build number is a separate integer. Explicit values can be passed as `scripts/native-app.sh 0.2.0 192`.
+This creates `dist/native-studio/ebb Studio.app` with the separate identifier `com.doguyilmaz.ebb.desktop.studio`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.2.0`; the build number is a separate integer. Explicit values can be passed as `scripts/native-app.sh 0.2.0 193`.
 
 The `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -20,13 +20,17 @@ The interface uses San Francisco and system text rendering, with rounded numeric
 
 A compact custom tool rail leaves the workspace open. The overview pairs a volume-capacity ring with a separate cleanup estimate, a clickable scanned-folder treemap, age distribution, category actions and recent changes. Volume capacity and scanned-folder bytes are explicitly separate. The rebuildable-items action prepares only those findings for review; it does not silently add the global selection.
 
+The native toolbar uses a bounded single-line location label. Scan time is shown in the status bar and the location tooltip, so a two-line title cannot collide with compact window chrome.
+
+Capacity, overview map, age, cleanup-category, explorer-map, history and source charts can expand inside the current workspace pane. The tool rail and window stay in place. Restore layout or Escape returns to the mounted page with its scroll position intact. Folder drill-down, map mode, allocated/unique display and selection remain usable in expanded maps. Changing section or scan root dismisses the expanded chart. The native map forwards Escape even when it owns keyboard input.
+
 The map workspace groups its five views in one compact mode strip. Breadcrumbs, display options and an inspector with proportional folder bars support drill-down without repeating the same large metric in the inspector. The workspace navigation has its own animated selection surface. File lists use AppKit’s virtualized table engine with custom column headings, two-line cells, file symbols, hover and selection drawing. They do not use the default striped Finder table. Size bars compare each item against the listed allocated space. Sorting, keyboard multiselection, cleanup checkboxes and folder-specific scroll positions preserve path identity.
 
 Finding filters show color-coded size/count summaries for each safety category. App rows show real local icons loaded by a caching actor (96-pixel thumbnails, at most 256 entries), along with separate bundle/Library sizes and composition bars. These retain native list virtualization under custom row surfaces.
 
 Disk maps retain Core Animation shape/text layers. Geometry is rebuilt for data or viewport changes, not pointer movement. Hover only changes layer opacity and the center readout; labels render at the current display’s backing scale. Shapes expose native accessibility actions. Folder transitions, tab selection and progress changes respect Reduce Motion.
 
-Age distribution uses native SwiftUI bars with fixed label and value columns to keep narrow cards readable. History uses Swift Charts on macOS 13 and newer with a native SwiftUI fallback on macOS 12. Source flows use filled ribbons whose thickness follows one consistent byte scale across columns. The UI does not infer that the existing Go scanner becomes faster because the interface uses Swift.
+Age distribution uses native SwiftUI bars with fixed label and value columns to keep narrow cards readable. History uses Swift Charts on macOS 13 and newer with a native SwiftUI fallback on macOS 12. Its date axis switches from clock time to calendar dates for scans spanning multiple days. Source flows use filled ribbons whose thickness follows one consistent byte scale across columns. The UI does not infer that the existing Go scanner becomes faster because the interface uses Swift.
 
 ## Engine lifecycle
 
@@ -53,8 +57,10 @@ See [NATIVE-PARITY.md](NATIVE-PARITY.md) for the workflow map.
 
 ## Recorded validation for this branch
 
-All 36 release tests passed, including a regression check that age colors resolve using the window appearance even when the color was created under the opposite appearance.
+All 39 release tests passed, including a regression check that age colors resolve using the window appearance even when the color was created under the opposite appearance.
 
-Live review used the packaged release executable in a separately identified demo app. Open/light and dark themes were checked, including the age map/legend match, readable overview age rows, five explorer modes, 1 MB large-file filtering, native map drill-down, breadcrumbs, custom size bars, app icons and Library disclosures, and safety/category filters. A Downloads selection survived sorting and section changes. The rebuildable-items preview contained the same five demo findings while that unrelated path was selected. Both previews were cancelled; no cleanup ran. The QA app was then closed.
+Live review used the packaged release executable in a separately identified demo app. Open/light and dark themes were checked, including the age map/legend match, readable overview age rows, five explorer modes, 1 MB large-file filtering, native map drill-down, breadcrumbs, custom size bars, app icons and Library disclosures, and safety/category filters. A Downloads selection survived sorting and section changes. The rebuildable-items preview contained the same five demo findings while that unrelated path was selected. Both previews were cancelled; no cleanup ran.
 
-The package is version `0.2.0`, build `192`, with a macOS 12.0 minimum and weak-linked Charts. Both release and QA bundles passed strict signature verification. These checks cover behavior and visible layout, not a measured frame-rate claim.
+The pane expansion follow-up was checked for all seven chart targets. Expanded folder drill-down kept its path when restored, Escape restored the layout, section navigation dismissed focus, and an overview scrolled to the bottom returned to the same scroll position. Toolbar location/scan time now occupy separate single lines. The test suite also covers focus invalidation on a new root and native-map Escape handling. The packaged release was additionally checked in the light theme for expanded treemap/icicle switching and the map context menu: Details opened the expected sheet, and Escape closed the sheet while retaining the expanded map. The QA app was then closed.
+
+The package is version `0.2.0`, build `193`, with a macOS 12.0 minimum and weak-linked Charts. Both release and QA bundles passed strict signature verification. These checks cover behavior and visible layout, not a measured frame-rate claim.

@@ -27,7 +27,7 @@ struct OverviewView: View {
                         }
                         HStack(alignment: .top, spacing: 16) {
                             DashboardMapView(store: store, snapshot: snapshot).frame(width: max(300, (geometry.size.width - 60) * 0.61))
-                            AgeChartView(buckets: store.ages?.buckets ?? [])
+                            AgeChartView(buckets: store.ages?.buckets ?? [], expand: { store.expandedChart = .ages })
                         }
                         HStack(alignment: .top, spacing: 16) {
                             DashboardCategoriesView(store: store)

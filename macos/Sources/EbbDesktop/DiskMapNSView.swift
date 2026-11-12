@@ -7,6 +7,7 @@ final class DiskMapNSView: NSView {
     var select: (String) -> Void = { _ in }
     var inspect: (String) -> Void = { _ in }
     var hover: (DiskChartPart?) -> Void = { _ in }
+    var escape: (() -> Void)?
     private(set) var geometryBuilds = 0
     private(set) var regions: [DiskMapRegion] = []
     private var configuration: DiskMapConfiguration?
@@ -200,7 +201,7 @@ final class DiskMapNSView: NSView {
         case 123, 126: highlight(max(0, (hovered ?? 1) - 1))
         case 124, 125: if !regions.isEmpty { highlight(min(regions.count - 1, (hovered ?? -1) + 1)) }
         case 36: if let hovered { activate(regions[hovered].part) }
-        case 53: highlight(nil)
+        case 53: if let escape { escape() } else { highlight(nil) }
         default: super.keyDown(with: event)
         }
     }

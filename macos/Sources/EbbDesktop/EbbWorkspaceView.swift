@@ -29,8 +29,17 @@ struct EbbWorkspaceView: View {
                         }.fixedSize()
                     }.padding(.horizontal, 22).padding(.vertical, 8).background(EbbTheme.panel)
                 }
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .id(store.section).transition(.opacity)
+                ZStack {
+                    content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .id(store.section)
+                        .opacity(store.expandedChart == nil ? 1 : 0)
+                        .allowsHitTesting(store.expandedChart == nil)
+                        .accessibilityHidden(store.expandedChart != nil)
+                    if let chart = store.expandedChart {
+                        ExpandedChartPane(store: store, chart: chart).transition(.opacity)
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: store.expandedChart)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: store.section)
                 if !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty { EbbSelectionTray(store: store) }
                 statusBar
@@ -48,7 +57,9 @@ struct EbbWorkspaceView: View {
                 .font(EbbTheme.mono(10)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
             Spacer()
             if let last = store.status?.last {
-                Text("\(last.files.formatted()) files").font(EbbTheme.body(10))
+                Text("Scanned \(DiskFormat.date(last.time))").font(EbbTheme.body(10)).fixedSize()
+                Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
+                Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.body(10)).fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
                 Text("\(DiskFormat.bytes(last.free)) free").font(EbbTheme.body(10)).monospacedDigit()
             }

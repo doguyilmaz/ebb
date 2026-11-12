@@ -60,6 +60,17 @@ final class NativeMapTests: XCTestCase {
         XCTAssertLessThan(brightness(recent, in: dark), brightness(old, in: dark))
     }
 
+    func testEscapeRestoresThePaneWhileTheNativeMapOwnsKeyboardInput() throws {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        view.configure(try configuration())
+        view.layoutSubtreeIfNeeded()
+        var restored = false
+        view.escape = { restored = true }
+        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 53))
+        view.keyDown(with: event)
+        XCTAssertTrue(restored)
+    }
+
     func testAccessibleRegionsCanOpenFolders() async throws {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.configure(try configuration())

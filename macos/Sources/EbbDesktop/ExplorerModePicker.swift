@@ -2,12 +2,13 @@ import SwiftUI
 
 struct ExplorerModePicker: View {
     @Binding var selection: ExplorerMode
+    var modes: [ExplorerMode] = ExplorerMode.allCases
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var highlight
 
     var body: some View {
         HStack(spacing: 3) {
-            ForEach(ExplorerMode.allCases) { mode in
+            ForEach(modes) { mode in
                 Button {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { selection = mode }
                 } label: {

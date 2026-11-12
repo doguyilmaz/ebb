@@ -45,11 +45,8 @@ struct ExploreView: View {
                     ExplorerModePicker(selection: $mode)
                     Spacer(minLength: 0)
                     if graphMode {
-                        Menu {
-                            Picker("Space", selection: $unique) { Text("Allocated size").tag(false); Text("Unique size").tag(true) }
-                            Divider()
-                            Picker("Color", selection: $age) { Text("Color by folder").tag(false); Text("Color by age").tag(true) }
-                        } label: { Label("Display", systemImage: "slider.horizontal.3") }.fixedSize()
+                        ExplorerDisplayMenu(unique: $unique, age: $age)
+                        ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(store.slice == nil)
                     } else {
                         EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
                     }
@@ -58,30 +55,7 @@ struct ExploreView: View {
             if graphMode, let root = store.slice?.root {
                 HStack(alignment: .top, spacing: 14) {
                     EbbCard {
-                        Group {
-                            switch mode {
-                            case .sunburst:
-                                SunburstChart(root: root, base: store.path, unique: unique, age: age, now: scanTime, canGoUp: !atRoot, open: open, select: toggle, inspect: { state.inspectedPath = $0 })
-                            case .treemap:
-                                DiskTreemapView(root: root, base: store.path, unique: unique, age: age, now: scanTime, open: open, select: toggle, inspect: { state.inspectedPath = $0 })
-                            case .icicle:
-                                IcicleChart(root: root, base: store.path, unique: unique, age: age, now: scanTime, open: open, select: toggle, inspect: { state.inspectedPath = $0 })
-                            default: EmptyView()
-                            }
-                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        HStack(spacing: 6) {
-                            if age {
-                                Circle().fill(EbbTheme.ageColor(modified: nowTimestamp, now: scanTime)).frame(width: 6, height: 6)
-                                Text("Recent")
-                                LinearGradient(colors: [EbbTheme.ageColor(modified: nowTimestamp, now: scanTime), EbbTheme.ageColor(modified: Int64(scanTime - 731 * 86_400), now: scanTime)], startPoint: .leading, endPoint: .trailing).frame(width: 65, height: 4).clipShape(Capsule())
-                                Text("2+ years")
-                            } else {
-                                Image(systemName: "cursorarrow.rays")
-                                Text("Click to explore · Right-click for actions")
-                            }
-                            Spacer()
-                            Text(unique ? "Unique bytes" : "Allocated bytes")
-                        }.font(.system(size: 10)).foregroundStyle(EbbTheme.muted)
+                        ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
                 }.padding(.horizontal, 22).padding(.bottom, 16)
@@ -125,8 +99,6 @@ struct ExploreView: View {
                 }
             }
     }
-
-    private var nowTimestamp: Int64 { Int64(scanTime) }
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }
     private func toggle(_ path: String) {

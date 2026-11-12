@@ -3,16 +3,22 @@ import SwiftUI
 
 struct AgeChartView: View {
     let buckets: [AgeBucket]
+    var expanded = false
+    var expand: (() -> Void)? = nil
     private var total: UInt64 { buckets.reduce(0) { $0 + $1.bytes } }
     private var old: UInt64 { buckets.filter { $0.days == 0 || $0.days > 365 }.reduce(0) { $0 + $1.bytes } }
 
     var body: some View {
         EbbCard {
-            Text("How old the data is").font(EbbTheme.strong(15))
+            HStack {
+                Text("How old the data is").font(EbbTheme.strong(15))
+                Spacer()
+                if let expand { ChartExpandButton(chart: .ages, expand: expand) }
+            }
             if total > 0 {
                 Text("\(Int(Double(old) / Double(total) * 100))% has not changed in over a year")
                     .font(EbbTheme.body(12)).foregroundStyle(EbbTheme.secondary)
-                AgeChartPlot(buckets: buckets)
+                AgeChartPlot(buckets: buckets, expanded: expanded)
             } else {
                 Text("Age information appears after a scan.").foregroundStyle(EbbTheme.muted).frame(height: 145)
             }

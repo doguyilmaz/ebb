@@ -33,7 +33,7 @@ struct SourceFlowView: View {
                     }.buttonStyle(.plain).position(x: placement.rect.midX, y: placement.rect.midY)
                         .onHover { hovered = $0 ? node.id : nil }
                         .help("\(node.label) · \(DiskFormat.bytes(node.bytes))")
-                        .accessibilityLabel("\(node.label), \(DiskFormat.bytes(node.bytes))")
+                        .accessibilityLabel("\(node.column == 2 ? EbbCategory.title(node.label) : node.label), \(DiskFormat.bytes(node.bytes))")
                 }
                 ForEach(0..<3, id: \.self) { column in
                     if let item = layout.nodes.first(where: { $0.node.column == column }) {

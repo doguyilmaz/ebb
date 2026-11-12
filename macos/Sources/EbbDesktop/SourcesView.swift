@@ -63,6 +63,7 @@ struct SourcesView: View {
                             Text("Where the space comes from").font(EbbTheme.strong(15))
                             Spacer()
                             Text(DiskFormat.bytes(graph.total)).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
+                            ChartExpandButton(chart: .sources) { store.expandedChart = .sources }
                         }
                         SourceFlowView(graph: graph) { path in Task { await store.openFolder(path) } }.frame(height: max(430, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 48 + 50))
                     }

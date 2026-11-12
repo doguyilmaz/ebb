@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DashboardCategoriesView: View {
     @ObservedObject var store: EbbStore
+    var expanded = false
     private var categories: [(name: String, bytes: UInt64)] {
         Dictionary(grouping: store.findings.filter(\.canReview), by: \.category)
             .map { (name: $0.key, bytes: $0.value.reduce(0) { $0 + $1.bytes }) }.sorted { $0.bytes > $1.bytes }
@@ -10,8 +11,13 @@ struct DashboardCategoriesView: View {
 
     var body: some View {
         EbbCard {
-            HStack { Text("Cleanup by kind").font(.system(size: 14, weight: .semibold)); Spacer(); Text("\(store.findings.filter(\.canReview).count) findings").font(.caption).foregroundStyle(EbbTheme.muted) }
-            ForEach(Array(categories.prefix(6).enumerated()), id: \.element.name) { index, category in
+            HStack {
+                Text(expanded ? "Reviewable findings by category" : "Cleanup by kind").font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Text("\(store.findings.filter(\.canReview).count) findings").font(.caption).foregroundStyle(EbbTheme.muted)
+                if !expanded { ChartExpandButton(chart: .categories) { store.expandedChart = .categories } }
+            }
+            ForEach(Array(categories.prefix(expanded ? categories.count : 6).enumerated()), id: \.element.name) { index, category in
                 Button { store.findingsState.safety = "all"; store.findingsState.filter = ""; store.findingCategory = category.name; store.section = .findings } label: {
                     VStack(spacing: 7) {
                         HStack {

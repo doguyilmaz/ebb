@@ -4,6 +4,7 @@ struct CapacityRingView: View {
     let used: UInt64
     let free: UInt64
     let capacity: UInt64
+    var diameter: CGFloat = 180
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var fraction: Double { min(1, max(0, Double(used) / Double(max(1, capacity)))) }
 
@@ -18,10 +19,10 @@ struct CapacityRingView: View {
                     .stroke(EbbTheme.tide, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
             }
             VStack(spacing: 5) {
-                Text(DiskFormat.bytes(free)).font(EbbTheme.number(28)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                Text(DiskFormat.bytes(free)).font(EbbTheme.number(diameter * 0.155)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 Text("available").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
             }.padding(20)
-        }.padding(10).frame(width: 180, height: 180)
+        }.padding(10).frame(width: diameter, height: diameter)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: used)
             .accessibilityElement(children: .ignore).accessibilityLabel("Disk space")
             .accessibilityValue("\(DiskFormat.bytes(used)) used, \(DiskFormat.bytes(free)) available of \(DiskFormat.bytes(capacity))")

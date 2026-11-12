@@ -6,7 +6,7 @@ Branch: `feat/native-studio`, based on `feat/native-craft`. Base comparison: `fe
 | --- | --- |
 | Overview capacity, cleanup estimate and volume composition | Capacity ring, separate cleanup panel, interactive overview treemap, category bars and readable horizontal age chart |
 | Quick cleanups and latest changes | Preset review and latest-scan diff rows |
-| Explore sunburst, treemap, icicle, list and files | Retained Core Animation disk maps, nested treemap and custom AppKit table cells |
+| Explore sunburst, treemap, icicle, list and files | Retained Core Animation disk maps, nested treemap, custom AppKit table cells and in-pane chart expansion |
 | Folder drill, parent/root navigation, allocated/unique and age coloring | Compact custom mode strip, breadcrumbs, display menu, proportional folder inspector and bounded folder cache |
 | Large/old file filters | Persistent 1 MB/100 MB/1 GB and any/6 month/1 year/2 year filters |
 | Picked item, Finder, metadata, related findings, ages and notes | Native path detail sheet, Finder integration, finding details and note editor |
@@ -26,6 +26,8 @@ Branch: `feat/native-studio`, based on `feat/native-craft`. Base comparison: `fe
 | Cross-screen cleanup tray | Shared finding/path selection, inspect/remove/clear and review |
 | Approval, warnings, blocked/manual items, receipts and undo guidance | Native plan/result sheets using the same approve/execute endpoints |
 | Assistant/CLI pending plans | Native pending-plan banner and approve-only review |
+
+Charts expand within the workspace and restore with Escape; underlying scroll positions and shared selections remain intact. The compact native toolbar keeps location and scan time on separate lines of the interface.
 
 The interface keeps custom navigation and table presentation with native typography, input and scrolling. The native guide replaces the web-only guided overlays. Finder and folder picking use AppKit. There is no embedded web view or HTML chart renderer.
 

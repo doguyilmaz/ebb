@@ -18,7 +18,8 @@ struct HistoryView: View {
                         HStack {
                             Text("Visible in each scan").font(EbbTheme.strong(15))
                             Spacer()
-                            Text("\(store.history.count) scans").foregroundStyle(EbbTheme.muted)
+                            Text("\(store.history.count) \(store.history.count == 1 ? "scan" : "scans")").foregroundStyle(EbbTheme.muted)
+                            ChartExpandButton(chart: .history) { store.expandedChart = .history }.disabled(store.history.isEmpty)
                         }
                         HistoryTimeline(snapshots: store.history, from: state.from, to: state.to, pick: pick)
                     }
@@ -55,11 +56,7 @@ struct HistoryView: View {
         }
     }
 
-    private func pick(_ snapshot: Meta) {
-        if snapshot.id == state.from || snapshot.id == state.to { return }
-        let end = store.history.first(where: { $0.id == state.to })?.time ?? ""
-        if snapshot.time > end { state.to = snapshot.id } else { state.from = snapshot.id }
-    }
+    private func pick(_ snapshot: Meta) { state.pick(snapshot, in: store.history) }
 
     private func compare() async {
         guard !state.from.isEmpty, !state.to.isEmpty, let client = store.client else { return }

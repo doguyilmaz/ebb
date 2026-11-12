@@ -116,6 +116,32 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertNil(store.liveOperations.duplicates)
     }
 
+    func testExpandedExplorerKeepsItsNavigationAndSelection() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        store.expandedChart = .explorer
+        store.selectedPaths = ["/scan/keep"]
+        await store.openFolder("/scan/nested")
+        XCTAssertEqual(store.expandedChart, .explorer)
+        XCTAssertEqual(store.path, "/scan/nested")
+        XCTAssertEqual(store.slice?.path, "/scan/nested")
+        XCTAssertEqual(store.selectedPaths, ["/scan/keep"])
+    }
+
+    func testSectionAndScanRootChangesDismissExpandedCharts() throws {
+        let store = try store()
+        store.expandedChart = .explorer
+        store.section = .findings
+        XCTAssertNil(store.expandedChart)
+        store.section = .overview
+        store.expandedChart = .ages
+        store.section = .overview
+        XCTAssertEqual(store.expandedChart, .ages)
+        let old = try XCTUnwrap(store.status)
+        store.accept(Status(version: old.version, scan: ScanState(running: false), last: Meta(id: "another-root", time: "2026-11-12T11:00:00Z", root: "/other"), defaultRoot: old.defaultRoot, fullDiskAccess: true, access: old.access, askAvailable: false, sandboxed: true))
+        XCTAssertNil(store.expandedChart)
+    }
+
     func testSettingsRefreshPreservesUnsavedDraft() {
         let state = PreferencesState()
         let initial = EbbCore.Settings(root: "/first", threads: 0, staleDays: 90, largeFile: "1GB", backgroundScans: true, lowSpaceGb: 20)

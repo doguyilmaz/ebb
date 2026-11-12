@@ -8,6 +8,12 @@ struct HistoryChartPlot: View {
     let from: String
     let to: String
     let pick: (Meta) -> Void
+    var height: CGFloat = 195
+
+    private var timeSpan: Double {
+        let times = snapshots.map { DiskFormat.timestamp($0.time) }
+        return (times.max() ?? 0) - (times.min() ?? 0)
+    }
 
     var body: some View {
         Chart(Array(snapshots.reversed())) { snapshot in
@@ -29,7 +35,13 @@ struct HistoryChartPlot: View {
                 AxisValueLabel { if let bytes = value.as(Double.self) { Text(DiskFormat.bytes(Int64(bytes))).font(.caption2) } }
             }
         }
-        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.hour().minute()).font(.caption2) } }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) {
+                if timeSpan > 31_536_000 { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.caption2) }
+                else if timeSpan > 86_400 { AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.caption2) }
+                else { AxisValueLabel(format: .dateTime.hour().minute()).font(.caption2) }
+            }
+        }
         .chartOverlay { proxy in
             GeometryReader { geometry in
                 Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onEnded { value in
@@ -38,6 +50,6 @@ struct HistoryChartPlot: View {
                 })
             }
         }
-        .frame(height: 195)
+        .frame(height: height)
     }
 }
