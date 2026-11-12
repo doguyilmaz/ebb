@@ -108,14 +108,8 @@ struct ExploreView: View {
     private func loadFiles() async {
         guard let client = store.client else { return }
         let key = "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(store.path)|\(fileMinimum)|\(fileAge)"
-        guard state.filesKey != key else { return }
-        state.filesLoading = true
-        defer { if !Task.isCancelled { state.filesLoading = false } }
         do {
-            let response: FilesResponse = try await client.get(DiskFormat.query("/files", ["path": store.path, "minSize": String(fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20), "olderThanDays": String(fileAge), "limit": "2000"]))
-            try Task.checkCancellation()
-            state.files = response.items
-            state.filesKey = key
+            try await state.loadFiles(client: client, key: key, query: DiskFormat.query("/files", ["path": store.path, "minSize": String(fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20), "olderThanDays": String(fileAge), "limit": "2000"]))
         } catch { if !Task.isCancelled { store.error = error.localizedDescription } }
     }
 }

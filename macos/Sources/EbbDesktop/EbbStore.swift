@@ -8,7 +8,12 @@ import Foundation
 final class EbbStore: ObservableObject {
     @Published var connection: EbbConnection = .opening
     @Published var section: SidebarSection = .overview {
-        didSet { if oldValue != section, expandedChart != nil { expandedChart = nil } }
+        didSet {
+            guard oldValue != section else { return }
+            expandedChart = nil
+            cancelPageLoad()
+            if section != .explore { pendingFolderPath = nil }
+        }
     }
     @Published var expandedChart: WorkspaceChart?
     @Published var status: Status?

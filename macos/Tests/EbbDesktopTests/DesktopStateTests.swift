@@ -69,6 +69,65 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertNil(store.pendingFolderPath)
     }
 
+    func testLeavingPendingFolderForCachedPageClearsTheOpeningState() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        store.section = .history
+        await store.load()
+        store.section = .explore
+        await store.openFolder("/scan/first")
+        let pending = Task { await store.openFolder("/scan/slow") }
+        await DesktopTransport.shared.waitUntilHeld()
+        store.section = .history
+        await store.load()
+        XCTAssertNil(store.pendingFolderPath)
+        XCTAssertFalse(store.loading)
+        await DesktopTransport.shared.release()
+        await pending.value
+        store.section = .explore
+        await store.load()
+        XCTAssertEqual(store.path, "/scan/first")
+        XCTAssertEqual(store.slice?.path, "/scan/first")
+        XCTAssertNil(store.error)
+    }
+
+    func testOverviewBecomesUsableBeforeOptionalHistoryComparisonFinishes() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdComparison()
+        let store = try store()
+        store.section = .overview
+        let ready = expectation(description: "Overview storage is published")
+        let subscription = store.$volume.compactMap { $0 }.first().sink { _ in ready.fulfill() }
+        let page = Task { await store.load() }
+        await DesktopTransport.shared.waitUntilHeld()
+        await fulfillment(of: [ready], timeout: 1)
+        XCTAssertNotNil(store.overviewSlice)
+        XCTAssertNotNil(store.ages)
+        XCTAssertNil(store.latestDiff)
+        await DesktopTransport.shared.release()
+        await page.value
+        XCTAssertNotNil(store.latestDiff)
+        XCTAssertFalse(store.loading)
+        withExtendedLifetime(subscription) {}
+    }
+
+    func testCancelledLargeFileFilterDoesNotLeaveTheCachedTableDisabled() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        let client = try XCTUnwrap(store.client)
+        let state = store.exploreState
+        try await state.loadFiles(client: client, key: "first", query: "/files?path=/scan/first")
+        let pending = Task { try await state.loadFiles(client: client, key: "slow", query: "/files?path=/scan/slow") }
+        await DesktopTransport.shared.waitUntilHeld()
+        pending.cancel()
+        await DesktopTransport.shared.release()
+        _ = await pending.result
+        try await state.loadFiles(client: client, key: "first", query: "/files?path=/scan/first")
+        XCTAssertFalse(state.filesLoading)
+        XCTAssertEqual(state.filesKey, "first")
+        XCTAssertEqual(state.files.first?.path, "/scan/first/item")
+    }
+
     func testCachedSectionDoesNotRefetchUntilExplicitRefresh() async throws {
         await DesktopTransport.shared.reset()
         let store = try store()

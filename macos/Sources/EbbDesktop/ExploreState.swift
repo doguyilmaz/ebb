@@ -11,9 +11,13 @@ final class ExploreState: ObservableObject {
     @Published var files: [FileItem] = []
     @Published var filesKey = ""
     @Published var filesLoading = false
+    var filesRequest = UUID()
     @Published var inspectedPath: String?
 
     func reset() {
+        filesRequest = UUID()
+        filesLoading = false
+        tablePositions.removeAll()
         filter = ""
         files = []
         filesKey = ""

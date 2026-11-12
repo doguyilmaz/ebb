@@ -3,9 +3,9 @@ import Foundation
 
 extension EbbStore {
     func load(force: Bool = false) async {
-        pages.task?.cancel()
-        let request = UUID()
-        pages.request = request
+        guard !Task.isCancelled else { return }
+        cancelPageLoad()
+        let request = pages.request
         let requested = section
         let folder = pendingFolderPath ?? (path.isEmpty ? (status?.last?.root ?? "") : path)
         if requested == .explore, !force, let cached = pages.folders[folder] {
@@ -23,7 +23,11 @@ extension EbbStore {
         loading = true
         let task = Task { await fetchPage(requested, path: folder, request: request) }
         pages.task = task
-        await task.value
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
         if pages.request == request { loading = false; pages.task = nil; pendingFolderPath = nil }
     }
 
@@ -39,7 +43,7 @@ extension EbbStore {
                 async let quick: [CleanupPreset] = client.get("/presets")
                 async let changes: DiffResponse? = try? client.get("/history/diff")
                 async let map: DiskSlice = client.get("/tree?depth=3&maxNodes=100&minShare=0")
-                let values = try await (disk, found, age, quick, changes, map)
+                let values = try await (disk, found, age, quick, map)
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 volume = values.0
@@ -47,8 +51,13 @@ extension EbbStore {
                 reclaimable = values.1.reclaimable
                 ages = values.2
                 presets = values.3
-                latestDiff = values.4
-                overviewSlice = values.5
+                overviewSlice = values.4
+                // History is optional and can read older snapshots from disk.
+                // Publish the usable dashboard before waiting for that work.
+                let comparison = await changes
+                try Task.checkCancellation()
+                guard pages.request == request else { return }
+                latestDiff = comparison
             case .explore:
                 guard status?.last != nil else { return }
                 let query = DiskFormat.query("/children", ["path": requestedPath, "limit": "2000"])
@@ -114,15 +123,19 @@ extension EbbStore {
             if pages.request == request { pages.loadedSections.insert(requested) }
         } catch is CancellationError {
         } catch {
-            if !Task.isCancelled { self.error = error.localizedDescription }
+            if !Task.isCancelled, pages.request == request, section == requested { self.error = error.localizedDescription }
         }
     }
 
-    func invalidateResults() {
+    func cancelPageLoad() {
         pages.task?.cancel()
         pages.task = nil
         pages.request = UUID()
         loading = false
+    }
+
+    func invalidateResults() {
+        cancelPageLoad()
         resultsRevision += 1
         pages.loadedSections.removeAll()
         pages.folders.removeAll()

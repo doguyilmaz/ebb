@@ -38,6 +38,7 @@ struct OverviewView: View {
                                     Button { store.section = .history } label: { Image(systemName: "arrow.up.right") }.buttonStyle(.borderless).foregroundStyle(EbbTheme.rose).accessibilityLabel("View scan history")
                                 }
                                 if let diff = store.latestDiff { HistoryChanges(diff: diff, open: { path in Task { await store.openFolder(path) } }) }
+                                else if store.loading { Text("Comparing with the previous scan…").font(.callout).foregroundStyle(EbbTheme.muted) }
                                 else { Text("A second scan will show what grew and what shrank.").font(.callout).foregroundStyle(EbbTheme.muted) }
                             }
                         }
