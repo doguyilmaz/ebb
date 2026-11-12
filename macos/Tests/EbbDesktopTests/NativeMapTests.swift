@@ -1,0 +1,53 @@
+import AppKit
+import EbbCore
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class NativeMapTests: XCTestCase {
+    private func configuration(mode: ExplorerMode = .sunburst, reduceMotion: Bool = true) throws -> DiskMapConfiguration {
+        let json = #"{"id":0,"name":"scan","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":1,"name":"Work","kind":0,"alloc":60,"unique":60,"files":1,"children":[{"id":3,"name":"file.bin","kind":1,"alloc":60,"unique":60,"files":1}]},{"id":2,"name":"Media","kind":0,"alloc":40,"unique":40,"files":1}]}"#
+        return DiskMapConfiguration(root: try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8)), base: "/scan", mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: reduceMotion)
+    }
+
+    func testHoverRetainsAllGeometryAndLayers() throws {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let config = try configuration()
+        view.configure(config)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertFalse(view.regions.isEmpty)
+        let builds = view.geometryBuilds
+        let shape = try XCTUnwrap(view.regions.first?.shape)
+        for index in 0..<100 { view.highlight(index % view.regions.count) }
+        view.configure(config)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.geometryBuilds, builds)
+        XCTAssertTrue(view.regions.first?.shape === shape)
+        XCTAssertNil(view.layer?.animation(forKey: "folder"))
+    }
+
+    func testSunburstHoleDoesNotHitAnySectorAndEmptyBoundsAreSafe() throws {
+        let config = try configuration()
+        let regions = DiskMapGeometry.regions(config, size: CGSize(width: 800, height: 600))
+        XCTAssertTrue(regions.allSatisfy { !$0.shape.contains(CGPoint(x: 400, y: 300)) })
+        XCTAssertTrue(DiskMapGeometry.regions(config, size: CGSize(width: 1, height: 1)).isEmpty)
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let regions = DiskMapGeometry.regions(try configuration(mode: mode), size: CGSize(width: 800, height: 600))
+            XCTAssertFalse(regions.isEmpty)
+            XCTAssertTrue(regions.allSatisfy { !$0.shape.boundingBoxOfPath.isInfinite && !$0.shape.boundingBoxOfPath.isNull })
+        }
+    }
+
+    func testAccessibleRegionsCanOpenFolders() async throws {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        view.configure(try configuration())
+        view.layoutSubtreeIfNeeded()
+        let element = try XCTUnwrap(view.accessibilityChildren()?.first as? DiskMapAccessibilityElement)
+        XCTAssertTrue(element.isAccessibilityEnabled())
+        let result: String = await withCheckedContinuation { continuation in
+            view.open = { continuation.resume(returning: $0) }
+            XCTAssertTrue(element.accessibilityPerformPress())
+        }
+        XCTAssertEqual(result, "/scan/Work")
+    }
+}

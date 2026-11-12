@@ -19,6 +19,7 @@ variant="${EBB_NATIVE_VARIANT:-default}"
 case "$variant" in
   default) app="$root/dist/native/ebb.app" ;;
   desktop) app="$root/dist/native-web/ebb Desktop.app" ;;
+  craft) app="$root/dist/native-craft/ebb Native.app" ;;
   *) echo "unknown native variant: $variant" >&2; exit 2 ;;
 esac
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
@@ -28,14 +29,17 @@ MACOSX_DEPLOYMENT_TARGET=12.0 \
   CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
   go build -ldflags "-X github.com/doguyilmaz/ebb/internal/cli.Version=$version" -o "$app/Contents/Helpers/ebb" ./cmd/ebb
 cp assets/brand/ebb-spectrum.icns "$app/Contents/Resources/AppIcon.icns"
-if [[ -d "$swift_bin/Ebb_EbbDesktop.bundle" ]]; then
-  ditto "$swift_bin/Ebb_EbbDesktop.bundle" "$app/Contents/Resources/Ebb_EbbDesktop.bundle"
-fi
+
 sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$app/Contents/Info.plist"
 if [[ "$variant" == desktop ]]; then
   plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.webui "$app/Contents/Info.plist"
   plutil -replace CFBundleName -string 'ebb Desktop' "$app/Contents/Info.plist"
   plutil -replace CFBundleDisplayName -string 'ebb Desktop' "$app/Contents/Info.plist"
+fi
+if [[ "$variant" == craft ]]; then
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.craft "$app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Native' "$app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Native' "$app/Contents/Info.plist"
 fi
 plutil -lint -s "$app/Contents/Info.plist"
 codesign --force --sign - "$app/Contents/Helpers/ebb"

@@ -7,8 +7,6 @@ struct EbbDesktopApp: App {
     @StateObject private var store = EbbStore()
     @NSApplicationDelegateAdaptor(EbbAppDelegate.self) private var delegate
 
-    init() { NativeFonts.register() }
-
     var body: some Scene {
         WindowGroup("ebb") {
             DesktopView(store: store)
@@ -18,7 +16,14 @@ struct EbbDesktopApp: App {
                 .task { await store.connect() }
         }
         .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unifiedCompact)
         .commands {
+            CommandMenu("Navigate") {
+                ForEach(Array(SidebarSection.allCases.enumerated()), id: \.element) { index, section in
+                    Button(section.rawValue) { store.section = section }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Refresh") { Task { await store.refresh() } }
                     .keyboardShortcut("r")

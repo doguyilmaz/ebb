@@ -8,36 +8,7 @@ struct HistoryTimeline: View {
     let pick: (Meta) -> Void
 
     var body: some View {
-        let ordered = Array(snapshots.reversed())
-        let maxValue = Double(max(1, ordered.map(\.scanned).max() ?? 1))
-        VStack {
-            GeometryReader { geometry in
-                let width = max(1, geometry.size.width - 28)
-                let height = geometry.size.height - 32
-                let points = ordered.enumerated().map { index, snapshot in
-                    CGPoint(x: 14 + width * Double(index) / Double(max(1, ordered.count - 1)), y: 14 + height * (1 - Double(snapshot.scanned) / maxValue))
-                }
-                Path { path in
-                    for (index, point) in points.enumerated() {
-                        if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                    }
-                }.stroke(EbbTheme.tide, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                ForEach(Array(ordered.enumerated()), id: \.element.id) { index, snapshot in
-                    let selected = snapshot.id == from || snapshot.id == to
-                    Button { pick(snapshot) } label: {
-                        Circle().fill(selected ? EbbTheme.ink : EbbTheme.tide).frame(width: selected ? 10 : 6, height: selected ? 10 : 6)
-                            .frame(width: 28, height: 28).contentShape(Rectangle())
-                    }.buttonStyle(.plain).position(points[index])
-                        .help("\(DiskFormat.date(snapshot.time)) · \(DiskFormat.bytes(snapshot.scanned)) · \(snapshot.root)")
-                        .accessibilityLabel("Scan \(DiskFormat.date(snapshot.time)), \(DiskFormat.bytes(snapshot.scanned))")
-                        .accessibilityValue(snapshot.id == from ? "From" : snapshot.id == to ? "To" : "")
-                }
-            }.frame(height: 170)
-            HStack {
-                Text(ordered.first.map { DiskFormat.date($0.time) } ?? "")
-                Spacer()
-                Text(ordered.last.map { DiskFormat.date($0.time) } ?? "")
-            }.font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
-        }
+        if #available(macOS 13.0, *) { HistoryChartPlot(snapshots: snapshots, from: from, to: to, pick: pick) }
+        else { LegacyHistoryTimeline(snapshots: snapshots, from: from, to: to, pick: pick) }
     }
 }

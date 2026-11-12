@@ -24,15 +24,14 @@ struct InstalledAppsView: View {
                         .buttonStyle(EbbButtonStyle(tone: sort == value ? .primary : .secondary))
                 }
             }.padding(.horizontal, 22).padding(.bottom, 16)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(visible, id: \.path) { app in InstalledAppRow(store: store, app: app) }
-                    if visible.isEmpty && !store.loading {
-                        Text(store.apps.isEmpty ? "Apps appear after a scan includes your Applications folders." : "No matching apps.")
-                            .foregroundStyle(EbbTheme.muted).padding(40)
-                    }
-                }.padding(.horizontal, 22)
-            }
+            List {
+                ForEach(visible, id: \.path) { app in InstalledAppRow(store: store, app: app) }
+                if visible.isEmpty && !store.loading {
+                    Text(store.apps.isEmpty ? "Apps appear after a scan includes your Applications folders." : "No matching apps.")
+                        .foregroundStyle(.secondary).padding(24)
+                }
+            }.listStyle(.inset)
+
         }
     }
 }

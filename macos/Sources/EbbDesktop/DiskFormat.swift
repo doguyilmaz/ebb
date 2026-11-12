@@ -29,6 +29,17 @@ enum DiskFormat {
         return display.string(from: date)
     }
 
+    private static let fileDisplay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.doesRelativeDateFormatting = true
+        return formatter
+    }()
+
+    static func fileDate(_ value: Int64) -> String {
+        value > 0 ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"
+    }
+
     static func query(_ path: String, _ values: [String: String]) -> String {
         var url = URLComponents()
         url.path = path

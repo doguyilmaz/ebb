@@ -42,21 +42,20 @@ struct FindingsView: View {
                 Spacer()
                 Text("\(visible.count) findings").font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
             }.padding(.horizontal, 22).padding(.bottom, 16)
-            HStack(spacing: 5) {
-                ForEach(["all", "regenerable", "caution", "user-data"], id: \.self) { level in
-                    Button(["all": "All", "regenerable": "Rebuilds itself", "caution": "Check first", "user-data": "Your data"][level]!) { state.safety = level }
-                        .buttonStyle(EbbButtonStyle(tone: state.safety == level ? .primary : .secondary))
-                }
+            HStack {
+                Picker("Safety", selection: $state.safety) {
+                    Text("All").tag("all")
+                    Text("Rebuilds itself").tag("regenerable")
+                    Text("Check first").tag("caution")
+                    Text("Your data").tag("user-data")
+                }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 510)
                 Spacer()
             }.padding(.horizontal, 22).padding(.bottom, 12)
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(visible) { finding in row(finding) }
-                    if visible.isEmpty && !store.loading { Text("No matching findings.").foregroundStyle(EbbTheme.muted).padding(35) }
-                }.background(EbbTheme.panel).clipShape(RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(EbbTheme.line, lineWidth: 1))
-                    .padding(.horizontal, 22).padding(.bottom, 18)
-            }
+            List {
+                ForEach(visible) { finding in row(finding) }
+                if visible.isEmpty && !store.loading { Text("No matching findings.").foregroundStyle(.secondary).padding(24) }
+            }.listStyle(.inset)
+
 
         }
     }
@@ -87,7 +86,6 @@ struct FindingsView: View {
                     FindingDetailView(store: store, finding: finding)
                 }.padding(.leading, 54).padding(.trailing, 18).padding(.bottom, 17)
             }
-        }.background(store.selectedFindings.contains(finding.id) ? EbbTheme.raised : EbbTheme.panel)
-            .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
+        }
     }
 }

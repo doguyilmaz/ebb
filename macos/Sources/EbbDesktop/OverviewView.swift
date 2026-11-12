@@ -18,7 +18,7 @@ struct OverviewView: View {
                                 Text("Free on this Mac").font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
                                 if Double(disk.free) / Double(max(1, disk.capacity)) < 0.1 { EbbBadge(text: "Low on space", color: EbbTheme.warning) }
                             }
-                            Text(DiskFormat.bytes(disk.free)).font(EbbTheme.number(48)).tracking(-1.8).monospacedDigit()
+                            Text(DiskFormat.bytes(disk.free)).font(EbbTheme.number(40)).tracking(-0.8).monospacedDigit()
                             Text("of \(DiskFormat.bytes(disk.capacity)) · \(Int((1 - Double(disk.free) / Double(max(1, disk.capacity))) * 100))% used")
                                 .font(EbbTheme.body(12)).foregroundStyle(EbbTheme.secondary)
                         }
@@ -31,7 +31,7 @@ struct OverviewView: View {
                                 .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
                         }
                     }
-                    HStack(spacing: 12) {
+                    HStack(spacing: 24) {
                         kpi("Used", value: DiskFormat.bytes(disk.used), detail: "Space on this disk")
                         kpi("Can be cleaned", value: DiskFormat.bytes(store.reclaimable), detail: "Rebuilds itself or you check first", swatch: true)
                         kpi("Not visible", value: DiskFormat.bytes(disk.notVisible), detail: disk.fullDiskAccess ? "Full Disk Access is on" : "Full Disk Access shows more")
@@ -127,8 +127,6 @@ struct OverviewView: View {
                 Text(value).font(EbbTheme.number(25)).lineLimit(1).minimumScaleFactor(0.7).monospacedDigit()
             }
             Text(detail).font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted).lineLimit(1)
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(EbbTheme.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(EbbTheme.line, lineWidth: 1))
+        }.padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

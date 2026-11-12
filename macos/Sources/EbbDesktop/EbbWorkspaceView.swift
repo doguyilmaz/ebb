@@ -3,11 +3,11 @@ import SwiftUI
 
 struct EbbWorkspaceView: View {
     @ObservedObject var store: EbbStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
-            chrome
-            tabs
+            WorkspaceNavigation(selection: $store.section)
             if let warning = store.eventWarning {
                 HStack {
                     Image(systemName: "wifi.exclamationmark")
@@ -29,76 +29,14 @@ struct EbbWorkspaceView: View {
                 }.padding(.horizontal, 22).padding(.vertical, 8).background(EbbTheme.panel)
             }
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(store.section).transition(.opacity)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: store.section)
             if !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty { EbbSelectionTray(store: store) }
             statusBar
         }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
-            .buttonStyle(EbbButtonStyle()).tint(EbbTheme.ink)
-    }
-
-    private var chrome: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 7) {
-                Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 22, height: 22)
-                Text("ebb").font(EbbTheme.strong(16))
-            }
-            Rectangle().fill(EbbTheme.line).frame(width: 1, height: 18)
-            Text(store.status?.last.map { URL(fileURLWithPath: $0.root).lastPathComponent } ?? "This Mac")
-                .font(EbbTheme.strong(12)).lineLimit(1).truncationMode(.middle)
-            if store.scanRunning {
-                ScanIndicator(state: store.liveScan)
-            } else if let last = store.status?.last {
-                Text("Scanned \(DiskFormat.date(last.time))").font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted).lineLimit(1)
-            }
-            Spacer(minLength: 5)
-            if let action = store.busyAction {
-                ProgressView().controlSize(.small)
-                Text(action).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
-            }
-            Button { store.showCommands.toggle() } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                    Text("Go to…").foregroundStyle(EbbTheme.muted)
-                    Text("⌘K").font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted)
-                }
-            }.popover(isPresented: $store.showCommands, arrowEdge: .bottom) { EbbCommandPalette(store: store) }
-            Button { store.showHelp = true } label: { Image(systemName: "questionmark.circle") }
-                .buttonStyle(EbbButtonStyle(tone: .quiet)).accessibilityLabel("Help and Full Disk Access")
-            Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
-                .buttonStyle(EbbButtonStyle(tone: .quiet)).help("Refresh · ⌘R").accessibilityLabel("Refresh")
-            if store.scanRunning {
-                Button("Stop scan") { Task { await store.stopScan() } }
-            } else {
-                Menu {
-                    Button("Scan this Mac") { Task { await store.scan() } }
-                    Button("Scan everything again") { Task { await store.scan(root: store.status?.last?.root, full: true) } }
-                    Button("Choose a folder…") { Task { await store.browseForScan() } }
-                } label: { Label(store.status?.last == nil ? "Scan this Mac" : "Scan again", systemImage: "arrow.clockwise") }
-                    .menuStyle(.borderlessButton).font(EbbTheme.strong(12)).fixedSize().disabled(store.working)
-            }
-        }.padding(.leading, 80).padding(.trailing, 20).frame(height: 52).background(EbbTheme.panel)
-    }
-
-    private var tabs: some View {
-        HStack(spacing: 2) {
-            ForEach(Array(SidebarSection.allCases.enumerated()), id: \.element) { index, section in
-                Button { store.section = section } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: section.symbol).font(.system(size: 12))
-                        Text(section.rawValue).font(EbbTheme.body(12))
-                        if section == .findings && !store.findings.isEmpty {
-                            Text("\(store.findings.count)").font(EbbTheme.mono(9)).foregroundStyle(EbbTheme.muted)
-                        }
-                    }.padding(.horizontal, 11).frame(height: 36)
-                        .foregroundStyle(store.section == section ? EbbTheme.ink : EbbTheme.muted)
-                        .background(store.section == section ? EbbTheme.panel : .clear)
-                        .overlay(alignment: .bottom) { Rectangle().fill(store.section == section ? EbbTheme.ink : .clear).frame(height: 2) }
-                }.buttonStyle(.plain).keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
-                    .accessibilityValue(store.section == section ? "Selected" : "")
-            }
-            Spacer(minLength: 0)
-        }.padding(.horizontal, 14).background(EbbTheme.raised)
-            .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
-            .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
+            .buttonStyle(EbbButtonStyle())
+            .navigationTitle(store.section.rawValue)
+            .toolbar { WorkspaceToolbar(store: store) }
     }
 
     private var statusBar: some View {

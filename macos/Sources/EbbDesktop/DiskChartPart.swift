@@ -1,7 +1,7 @@
 import EbbCore
 import Foundation
 
-struct DiskChartPart: Identifiable {
+struct DiskChartPart: Identifiable, Sendable {
     let node: DiskNode
     let path: String
     let start: Double

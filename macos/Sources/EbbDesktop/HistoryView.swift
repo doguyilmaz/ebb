@@ -16,7 +16,7 @@ struct HistoryView: View {
                 } else {
                     EbbCard {
                         HStack {
-                            Text("Used space").font(EbbTheme.strong(15))
+                            Text("Visible in each scan").font(EbbTheme.strong(15))
                             Spacer()
                             Text("\(store.history.count) scans").foregroundStyle(EbbTheme.muted)
                         }

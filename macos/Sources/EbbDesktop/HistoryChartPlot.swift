@@ -1,0 +1,43 @@
+import Charts
+import EbbCore
+import SwiftUI
+
+@available(macOS 13.0, *)
+struct HistoryChartPlot: View {
+    let snapshots: [Meta]
+    let from: String
+    let to: String
+    let pick: (Meta) -> Void
+
+    var body: some View {
+        Chart(Array(snapshots.reversed())) { snapshot in
+            let date = Date(timeIntervalSince1970: DiskFormat.timestamp(snapshot.time))
+            AreaMark(x: .value("Scan", date), y: .value("Visible", Double(snapshot.scanned)))
+                .interpolationMethod(.monotone)
+                .foregroundStyle(LinearGradient(colors: [EbbTheme.tide.opacity(0.16), EbbTheme.tide.opacity(0.01)], startPoint: .top, endPoint: .bottom))
+            LineMark(x: .value("Scan", date), y: .value("Visible", Double(snapshot.scanned)))
+                .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2)).foregroundStyle(EbbTheme.tide)
+            PointMark(x: .value("Scan", date), y: .value("Visible", Double(snapshot.scanned)))
+                .symbolSize(snapshot.id == from || snapshot.id == to ? 55 : 18)
+                .foregroundStyle(snapshot.id == from || snapshot.id == to ? EbbTheme.tide : EbbTheme.tide.opacity(0.5))
+                .accessibilityLabel(DiskFormat.date(snapshot.time)).accessibilityValue(DiskFormat.bytes(snapshot.scanned))
+        }
+        .chartYScale(domain: 0...max(1, Double(snapshots.map(\.scanned).max() ?? 1)) * 1.15)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(EbbTheme.line)
+                AxisValueLabel { if let bytes = value.as(Double.self) { Text(DiskFormat.bytes(Int64(bytes))).font(.caption2) } }
+            }
+        }
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisValueLabel(format: .dateTime.hour().minute()).font(.caption2) } }
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                    let offset = value.location.x - geometry[proxy.plotAreaFrame].origin.x
+                    if let date: Date = proxy.value(atX: offset), let nearest = snapshots.min(by: { abs(DiskFormat.timestamp($0.time) - date.timeIntervalSince1970) < abs(DiskFormat.timestamp($1.time) - date.timeIntervalSince1970) }) { pick(nearest) }
+                })
+            }
+        }
+        .frame(height: 195)
+    }
+}

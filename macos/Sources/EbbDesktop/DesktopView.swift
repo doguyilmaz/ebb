@@ -21,7 +21,7 @@ struct DesktopView: View {
                 EbbWorkspaceView(store: store).task(id: store.section) { await store.load() }
             }
         }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
-            .buttonStyle(EbbButtonStyle()).tint(EbbTheme.ink)
+            .buttonStyle(EbbButtonStyle())
             .sheet(item: $store.reviewPlan) { plan in PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly) }
             .sheet(isPresented: $store.showHelp) { NativeHelpView(store: store) }
             .alert("Could not finish", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {

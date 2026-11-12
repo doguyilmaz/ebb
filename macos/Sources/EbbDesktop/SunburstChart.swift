@@ -11,42 +11,23 @@ struct SunburstChart: View {
     let open: (String) -> Void
     let select: (String) -> Void
     let inspect: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered: DiskChartPart?
 
     var body: some View {
         GeometryReader { geometry in
-            let parts = SunburstLayout.parts(root: root, base: base, unique: unique)
-            let radius = max(1, min(geometry.size.width, geometry.size.height) / 2 - 8)
-            let hole = min(62, radius * 0.3)
-            let band = (radius - hole) / CGFloat(max(1, parts.map(\.depth).max() ?? 1))
+            let hole = max(1, min(geometry.size.width, geometry.size.height) / 2 - 18) * 0.34
             ZStack {
-                ForEach(parts) { part in
-                    let sector = SunburstSector(start: part.start, end: part.end, inner: hole + CGFloat(part.depth - 1) * band, outer: hole + CGFloat(part.depth) * band)
-                    Button { if part.node.kind == 0 { open(part.path) } else if part.node.kind < 3 { inspect(part.path) } } label: {
-                        sector.fill(DiskChartColor.fill(part, age: age, now: now))
-                            .overlay(sector.stroke(EbbTheme.panel, lineWidth: hovered?.id == part.id ? 2.5 : 1))
-                            .contentShape(sector)
-                    }.buttonStyle(.plain).onHover { hovered = $0 ? part : nil }
-                        .help("\(part.node.name) · \(DiskFormat.bytes(unique ? part.node.unique : part.node.alloc))")
-                        .accessibilityLabel("\(part.node.name), \(DiskFormat.bytes(unique ? part.node.unique : part.node.alloc))")
-                        .contextMenu {
-                            if part.node.kind < 3 {
-                                Button("Select for cleanup") { select(part.path) }
-                                if part.node.kind == 0 { Button("Open folder") { open(part.path) } }
-                            }
-                        }
-                }
-                Button {
-                    open(URL(fileURLWithPath: base).deletingLastPathComponent().path)
-                } label: {
-                    VStack(spacing: 5) {
-                        Text(hovered?.node.name ?? root.name).font(EbbTheme.strong(12)).lineLimit(1).truncationMode(.middle)
-                        Text(DiskFormat.bytes(hovered.map { unique ? $0.node.unique : $0.node.alloc } ?? (unique ? root.unique : root.alloc)))
-                            .font(EbbTheme.strong(17)).monospacedDigit()
-                        Text(hovered.map { "\($0.node.files.formatted()) files" } ?? (canGoUp ? "Go up" : "Current folder")).font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
-                    }.frame(width: hole * 2 - 8, height: hole * 2 - 8).background(EbbTheme.panel).clipShape(Circle())
-                }.buttonStyle(.plain).disabled(!canGoUp).accessibilityLabel("Go to parent folder")
+                NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .sunburst, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, select: select, inspect: inspect, hover: { hovered = $0 })
+                VStack(spacing: 6) {
+                    Text(hovered?.node.name ?? URL(fileURLWithPath: base).lastPathComponent)
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(DiskFormat.bytes(hovered.map { unique ? $0.node.unique : $0.node.alloc } ?? (unique ? root.unique : root.alloc)))
+                        .font(.system(size: 25, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    if let hovered { Text("\(Int(100 * Double(unique ? hovered.node.unique : hovered.node.alloc) / Double(max(1, unique ? root.unique : root.alloc))))% of this folder").font(.caption).foregroundStyle(.secondary) }
+                    else if canGoUp { Image(systemName: "arrow.up").font(.caption).foregroundStyle(.tertiary) }
+                }.frame(width: hole * 1.7).allowsHitTesting(false)
             }
-        }
+        }.onChange(of: base) { _ in hovered = nil }
     }
 }

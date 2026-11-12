@@ -38,22 +38,20 @@ struct ExploreView: View {
                 EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
                 Spacer(minLength: 0)
                 if graphMode {
-                    segment {
-                        Button("Allocated") { unique = false }.buttonStyle(EbbButtonStyle(tone: unique ? .quiet : .secondary))
-                        Button("Unique") { unique = true }.buttonStyle(EbbButtonStyle(tone: unique ? .secondary : .quiet))
-                    }
-                    segment {
-                        Button("Folders") { age = false }.buttonStyle(EbbButtonStyle(tone: age ? .quiet : .secondary))
-                        Button("Age") { age = true }.buttonStyle(EbbButtonStyle(tone: age ? .secondary : .quiet))
-                    }
+                    Picker("Space", selection: $unique) {
+                        Text("Allocated").tag(false)
+                        Text("Unique").tag(true)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 165)
+                    Picker("Color", selection: $age) {
+                        Text("Folders").tag(false)
+                        Text("Age").tag(true)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 140)
                 }
-                segment {
+                Picker("View", selection: $mode) {
                     ForEach(ExplorerMode.allCases) { item in
-                        Button { mode = item } label: {
-                            Image(systemName: item.symbol).frame(width: 16).help(item.rawValue).accessibilityLabel(item.rawValue)
-                        }.buttonStyle(EbbButtonStyle(tone: mode == item ? .secondary : .quiet))
+                        Image(systemName: item.symbol).tag(item).help(item.rawValue).accessibilityLabel(item.rawValue)
                     }
-                }
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 210)
             }.padding(.horizontal, 20).padding(.bottom, 14)
             if graphMode, let root = store.slice?.root {
                 HStack(alignment: .top, spacing: 14) {
@@ -77,18 +75,17 @@ struct ExploreView: View {
             } else if !graphMode {
                 if mode == .files {
                     HStack {
-                        segment {
-                            ForEach([1, 100, 1000], id: \.self) { minimum in
-                                Button(minimum == 1000 ? "1 GB+" : "\(minimum) MB+") { fileMinimum = minimum }
-                                    .buttonStyle(EbbButtonStyle(tone: fileMinimum == minimum ? .secondary : .quiet))
-                            }
-                        }
-                        segment {
-                            ForEach([0, 182, 365, 730], id: \.self) { days in
-                                Button([0: "Any age", 182: "6 months+", 365: "1 year+", 730: "2 years+"][days]!) { fileAge = days }
-                                    .buttonStyle(EbbButtonStyle(tone: fileAge == days ? .secondary : .quiet))
-                            }
-                        }.fixedSize()
+                        Picker("Minimum size", selection: $fileMinimum) {
+                            Text("1 MB+").tag(1)
+                            Text("100 MB+").tag(100)
+                            Text("1 GB+").tag(1000)
+                        }.pickerStyle(.segmented).labelsHidden().frame(width: 230)
+                        Picker("Age", selection: $fileAge) {
+                            Text("Any age").tag(0)
+                            Text("6 months+").tag(182)
+                            Text("1 year+").tag(365)
+                            Text("2 years+").tag(730)
+                        }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
                         Spacer()
                         Text(state.filesLoading ? "Updating…" : "\(state.files.count) \(state.files.count == 1 ? "file" : "files")").font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
                     }.padding(.horizontal, 22).padding(.bottom, 12)
@@ -107,42 +104,13 @@ struct ExploreView: View {
     }
 
     private var fileList: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                HStack {
-                    Text("Name").frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 36)
-                    Text("On disk").frame(width: 100, alignment: .trailing)
-                    Text("Files").frame(width: 75, alignment: .trailing)
-                    Spacer().frame(width: 42)
-                }.font(EbbTheme.strong(11)).foregroundStyle(EbbTheme.muted).padding(12)
-                ForEach(visible) { item in
-                    HStack(spacing: 10) {
-                        EbbCheckBox(title: "Select \(item.name)", isOn: Binding(get: { store.selectedPaths.contains(item.path) }, set: { _ in toggle(item.path) }))
-                        Image(systemName: item.kind == "dir" ? "folder" : "doc").foregroundStyle(EbbTheme.muted)
-                        VStack(alignment: .leading, spacing: 3) {
-                            if item.kind == "dir" {
-                                Button(item.name) { open(item.path) }.buttonStyle(.plain).font(EbbTheme.strong(12))
-                            } else { Button(item.name) { state.inspectedPath = item.path }.buttonStyle(.plain).font(EbbTheme.body(12)) }
-                            if mode == .files { Text(item.path).font(EbbTheme.mono(9)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle) }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                        Text(DiskFormat.bytes(item.alloc)).font(EbbTheme.body(12)).monospacedDigit().frame(width: 100, alignment: .trailing)
-                        Text(item.files.formatted()).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted).frame(width: 75, alignment: .trailing)
-                        Button { store.reveal(item.path) } label: { Image(systemName: "arrow.up.forward.square") }
-                            .buttonStyle(EbbButtonStyle(tone: .quiet)).accessibilityLabel("Show \(item.name) in Finder")
-                    }.contextMenu {
-                        Button("Details") { state.inspectedPath = item.path }
-                        Button("Show in Finder") { store.reveal(item.path) }
-                        Button(store.selectedPaths.contains(item.path) ? "Remove from cleanup" : "Add to cleanup") { toggle(item.path) }
-                    }.disabled(state.filesLoading && mode == .files)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(store.selectedPaths.contains(item.path) ? EbbTheme.selected : EbbTheme.panel)
-                    Divider()
+        NativeFileTable(items: visible, state: state, contextKey: store.path + "|" + mode.rawValue, selection: $store.selectedPaths, open: open, inspect: { state.inspectedPath = $0 }, reveal: store.reveal)
+            .disabled(state.filesLoading && mode == .files)
+            .overlay {
+                if visible.isEmpty && !store.loading && !state.filesLoading {
+                    Text("No matching files in this folder.").foregroundStyle(.secondary)
                 }
-                if visible.isEmpty && !store.loading { Text("No matching files in this folder.").foregroundStyle(EbbTheme.muted).padding(30) }
-            }.background(EbbTheme.panel).clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(EbbTheme.line, lineWidth: 1))
-                .padding(.horizontal, 20).padding(.bottom, 12)
-        }
+            }
     }
 
     private func inspector(_ root: DiskNode) -> some View {
@@ -171,10 +139,6 @@ struct ExploreView: View {
                 }
             }
         }.frame(width: 260, alignment: .topLeading)
-    }
-
-    private func segment<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 1, content: content).padding(2).background(EbbTheme.selected).clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }

@@ -1,0 +1,55 @@
+import AppKit
+
+final class NativeFileHeaderView: NSView {
+    weak var table: NSTableView?
+    var onSort: (NSTableColumn) -> Void = { _ in }
+    var sortColumn = "size"
+    var ascending = false
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let table else { return }
+        for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty {
+            let rect = table.rect(ofColumn: index).offsetBy(dx: 10, dy: 0)
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor, .kern: 0.5]
+            let title = NSAttributedString(string: column.title.uppercased(), attributes: attributes)
+            let trailing = ["size", "files"].contains(column.identifier.rawValue)
+            let x = index == 0 ? rect.minX + 72 : trailing ? rect.maxX - title.size().width - 20 : rect.minX + 4
+            title.draw(at: CGPoint(x: x, y: 10))
+            if column.identifier.rawValue == sortColumn {
+                NSImage(systemSymbolName: ascending ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
+                    .draw(in: CGRect(x: x + title.size().width + 6, y: 13, width: 8, height: 8))
+            }
+        }
+        NSColor.separatorColor.withAlphaComponent(0.25).setFill()
+        CGRect(x: 20, y: bounds.height - 0.5, width: max(0, bounds.width - 40), height: 0.5).fill()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let table else { return }
+        let x = convert(event.locationInWindow, from: nil).x - 10
+        let index = table.column(at: NSPoint(x: x, y: 0))
+        guard table.tableColumns.indices.contains(index), table.tableColumns[index].identifier.rawValue != "finder" else { return }
+        onSort(table.tableColumns[index])
+    }
+
+    override func layout() {
+        super.layout()
+        guard let table else { return }
+        let elements: [DiskMapAccessibilityElement] = table.tableColumns.enumerated().compactMap { index, column in
+            guard !column.title.isEmpty else { return nil }
+            let element = DiskMapAccessibilityElement { [weak self, id = column.identifier] in
+                guard let self, let column = self.table?.tableColumns.first(where: { $0.identifier == id }) else { return }
+                self.onSort(column)
+            }
+            element.setAccessibilityRole(.button)
+            element.setAccessibilityLabel("Sort by " + column.title)
+            element.setAccessibilityEnabled(true)
+            element.setAccessibilityParent(self)
+            let rect = table.rect(ofColumn: index)
+            element.setAccessibilityFrameInParentSpace(CGRect(x: rect.minX + 10, y: 0, width: rect.width, height: 32))
+            return element
+        }
+        setAccessibilityChildren(elements)
+    }
+}
