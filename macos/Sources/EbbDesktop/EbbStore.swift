@@ -13,7 +13,7 @@ final class EbbStore: ObservableObject {
     @Published var findings: [FindingView] = []
     @Published var reclaimable: UInt64 = 0
     @Published var children: [FileItem] = []
-    @Published var overviewChildren: [FileItem] = []
+    @Published var overviewSlice: DiskSlice?
     @Published var path = ""
     @Published var apps: [InstalledApp] = []
     @Published var duplicates: DuplicatesState?
@@ -300,7 +300,7 @@ final class EbbStore: ObservableObject {
             volume = nil
             sources = nil
             packages = nil
-            overviewChildren = []
+            overviewSlice = nil
             selectedFindings.removeAll()
             selectedPaths.removeAll()
             exploreState.reset()

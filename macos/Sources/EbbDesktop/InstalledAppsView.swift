@@ -15,7 +15,8 @@ struct InstalledAppsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            EbbPageHeading(title: "Apps", subtitle: "\(store.apps.count) installed apps and the data they keep in your Library.").padding(22)
+            EbbPageHeading(title: "Apps", subtitle: "\(store.apps.count) installed \(store.apps.count == 1 ? "app" : "apps") and the data they keep in your Library.").padding(22)
+            if !store.apps.isEmpty { AppsStorageSummary(apps: store.apps).padding(.horizontal, 22).padding(.bottom, 18) }
             HStack {
                 EbbSearchField(prompt: "Find an app", text: $filter).frame(maxWidth: 380)
                 Spacer()
@@ -25,12 +26,15 @@ struct InstalledAppsView: View {
                 }
             }.padding(.horizontal, 22).padding(.bottom, 16)
             List {
-                ForEach(visible, id: \.path) { app in InstalledAppRow(store: store, app: app) }
+                ForEach(visible, id: \.path) { app in
+                    InstalledAppRow(store: store, app: app).padding(.vertical, 4).modifier(EbbListRowSurface())
+                        .listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)).listRowBackground(Color.clear)
+                }
                 if visible.isEmpty && !store.loading {
                     Text(store.apps.isEmpty ? "Apps appear after a scan includes your Applications folders." : "No matching apps.")
                         .foregroundStyle(.secondary).padding(24)
                 }
-            }.listStyle(.inset)
+            }.listStyle(.plain).modifier(EbbListSurface())
 
         }
     }

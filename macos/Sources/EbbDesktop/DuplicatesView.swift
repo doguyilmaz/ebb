@@ -32,7 +32,7 @@ struct DuplicatesView: View {
                     Button("Find duplicates") { Task { await store.findDuplicates(minSize: UInt64(minimum) * 1_000_000) } }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || store.status?.last == nil)
                 }
-            }.padding(.horizontal, 30).padding(.bottom, 20)
+            }.padding(.horizontal, 22).padding(.bottom, 20)
             if let message = store.duplicates?.error, !message.isEmpty {
                 Text(message).foregroundStyle(EbbTheme.orange).padding(15)
             }
@@ -41,7 +41,7 @@ struct DuplicatesView: View {
                     message: store.duplicateRunning ? "Comparing file content from your last scan." : store.duplicates?.result == nil ? "Choose a minimum size and search your last scan. Matches are based on file content." : "No identical files were found above this size.", symbol: "doc.on.doc") { EmptyView() }
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 25) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                             VStack(alignment: .leading, spacing: 15) {
                                 HStack {
@@ -64,10 +64,10 @@ struct DuplicatesView: View {
                                             .buttonStyle(EbbButtonStyle(tone: .quiet)).accessibilityLabel("Show copy in Finder")
                                     }
                                 }
-                            }.padding(20).background(EbbTheme.panel)
-                                .overlay(Rectangle().stroke(EbbTheme.line, lineWidth: 1))
+                            }.padding(20).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13))
+                                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(EbbTheme.line.opacity(0.5), lineWidth: 0.5))
                         }
-                    }.padding(.horizontal, 30).padding(.bottom, 25)
+                    }.padding(.horizontal, 22).padding(.bottom, 25)
                 }
             }
             EbbSelectionFooter(summary: "\(groups.count) \(groups.count == 1 ? "group" : "groups") · \(DiskFormat.bytes(store.duplicates?.result?.wasted ?? 0)) in extra copies",

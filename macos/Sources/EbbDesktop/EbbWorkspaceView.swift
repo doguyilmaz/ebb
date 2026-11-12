@@ -6,33 +6,35 @@ struct EbbWorkspaceView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: 0) {
+        HStack(spacing: 0) {
             WorkspaceNavigation(selection: $store.section)
-            if let warning = store.eventWarning {
-                HStack {
-                    Image(systemName: "wifi.exclamationmark")
-                    Text(warning).font(EbbTheme.body(12))
-                    Spacer()
-                    Button("Reconnect") { Task { await store.reconnect() } }
-                }.padding(.horizontal, 22).padding(.vertical, 8).background(EbbTheme.paleOrange)
+            VStack(spacing: 0) {
+                if let warning = store.eventWarning {
+                    HStack {
+                        Image(systemName: "wifi.exclamationmark")
+                        Text(warning).font(EbbTheme.body(12))
+                        Spacer()
+                        Button("Reconnect") { Task { await store.reconnect() } }
+                    }.padding(.horizontal, 22).padding(.vertical, 8).background(EbbTheme.paleOrange)
+                }
+                if !store.pendingPlans.isEmpty {
+                    HStack {
+                        Image(systemName: "checklist")
+                        Text("\(store.pendingPlans.count) cleanup \(store.pendingPlans.count == 1 ? "plan is" : "plans are") waiting for approval")
+                        Spacer()
+                        Menu("Review") {
+                            ForEach(store.pendingPlans) { plan in
+                                Button(DiskFormat.bytes(plan.bytes)) { store.reviewExternal(plan) }
+                            }
+                        }.fixedSize()
+                    }.padding(.horizontal, 22).padding(.vertical, 8).background(EbbTheme.panel)
+                }
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(store.section).transition(.opacity)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: store.section)
+                if !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty { EbbSelectionTray(store: store) }
+                statusBar
             }
-            if !store.pendingPlans.isEmpty {
-                HStack {
-                    Image(systemName: "checklist")
-                    Text("\(store.pendingPlans.count) cleanup \(store.pendingPlans.count == 1 ? "plan is" : "plans are") waiting for approval")
-                    Spacer()
-                    Menu("Review") {
-                        ForEach(store.pendingPlans) { plan in
-                            Button(DiskFormat.bytes(plan.bytes)) { store.reviewExternal(plan) }
-                        }
-                    }.fixedSize()
-                }.padding(.horizontal, 22).padding(.vertical, 8).background(EbbTheme.panel)
-            }
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .id(store.section).transition(.opacity)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: store.section)
-            if !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty { EbbSelectionTray(store: store) }
-            statusBar
         }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
             .navigationTitle(store.section.rawValue)

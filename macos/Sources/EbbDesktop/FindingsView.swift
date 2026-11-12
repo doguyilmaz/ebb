@@ -20,9 +20,10 @@ struct FindingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
-                EbbPageHeading(title: "Findings", subtitle: "Why it is large, what removing it costs, and what can be cleaned.")
-                Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.number(26)).monospacedDigit()
+                EbbPageHeading(title: "Make some room", subtitle: "Understand the tradeoff. Review every change before cleanup.")
             }.padding(22)
+            FindingsSafetyPicker(findings: state.showIgnored ? state.all : store.findings, selection: $state.safety)
+                .padding(.horizontal, 22).padding(.bottom, 18)
             HStack(spacing: 12) {
                 EbbSearchField(prompt: "Filter findings", text: $state.filter).frame(width: 270)
                 Menu {
@@ -40,21 +41,14 @@ struct FindingsView: View {
                     Button("Clear findings selection") { store.selectedFindings.removeAll() }
                 }.fixedSize()
                 Spacer()
-                Text("\(visible.count) findings").font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
+                Text("\(visible.count) \(visible.count == 1 ? "finding" : "findings")").font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
             }.padding(.horizontal, 22).padding(.bottom, 16)
-            HStack {
-                Picker("Safety", selection: $state.safety) {
-                    Text("All").tag("all")
-                    Text("Rebuilds itself").tag("regenerable")
-                    Text("Check first").tag("caution")
-                    Text("Your data").tag("user-data")
-                }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 510)
-                Spacer()
-            }.padding(.horizontal, 22).padding(.bottom, 12)
             List {
-                ForEach(visible) { finding in row(finding) }
+                ForEach(visible) { finding in
+                    row(finding).padding(.vertical, 4).modifier(EbbListRowSurface()).listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 8, trailing: 14)).listRowBackground(Color.clear)
+                }
                 if visible.isEmpty && !store.loading { Text("No matching findings.").foregroundStyle(.secondary).padding(24) }
-            }.listStyle(.inset)
+            }.listStyle(.plain).modifier(EbbListSurface())
 
 
         }
@@ -70,6 +64,7 @@ struct FindingsView: View {
                     if state.expanded.contains(finding.id) { state.expanded.remove(finding.id) } else { state.expanded.insert(finding.id) }
                 } label: {
                     HStack(spacing: 11) {
+                        RoundedRectangle(cornerRadius: 2).fill(finding.safetyColor).frame(width: 3, height: 27)
                         Image(systemName: state.expanded.contains(finding.id) ? "chevron.down" : "chevron.right").font(.system(size: 9)).foregroundStyle(EbbTheme.muted)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(finding.title).font(EbbTheme.strong(13)).lineLimit(1)
@@ -86,6 +81,7 @@ struct FindingsView: View {
                     FindingDetailView(store: store, finding: finding)
                 }.padding(.leading, 54).padding(.trailing, 18).padding(.bottom, 17)
             }
-        }
+        }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(store.selectedFindings.contains(finding.id) ? finding.safetyColor.opacity(0.55) : EbbTheme.line.opacity(0.5), lineWidth: 0.6))
     }
 }

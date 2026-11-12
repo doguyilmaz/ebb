@@ -25,34 +25,36 @@ struct ExploreView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Button { Task { await store.openFolder(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } } label: { Image(systemName: "arrow.up") }
-                    .disabled(atRoot).accessibilityLabel("Parent folder")
-                Button("Scan root") { if let root = store.status?.last?.root { Task { await store.openFolder(root) } } }.buttonStyle(EbbButtonStyle(tone: .quiet))
-                Image(systemName: "chevron.right").font(.system(size: 9)).foregroundStyle(EbbTheme.muted)
-                Text(store.path.isEmpty ? (store.status?.last?.root ?? "No scan") : store.path)
-                    .font(EbbTheme.mono(11)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                Spacer(minLength: 0)
-            }.padding(.horizontal, 20).padding(.top, 15).padding(.bottom, 10)
-            HStack(spacing: 10) {
-                EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
-                Spacer(minLength: 0)
-                if graphMode {
-                    Picker("Space", selection: $unique) {
-                        Text("Allocated").tag(false)
-                        Text("Unique").tag(true)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 165)
-                    Picker("Color", selection: $age) {
-                        Text("Folders").tag(false)
-                        Text("Age").tag(true)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 140)
-                }
-                Picker("View", selection: $mode) {
-                    ForEach(ExplorerMode.allCases) { item in
-                        Image(systemName: item.symbol).tag(item).help(item.rawValue).accessibilityLabel(item.rawValue)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(mode == .files ? "Large files" : "Folder map").font(.system(size: 23, weight: .semibold))
+                        FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path, open: open)
                     }
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 210)
-            }.padding(.horizontal, 20).padding(.bottom, 14)
+                    Spacer(minLength: 15)
+                    if let root = store.slice?.root {
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(DiskFormat.bytes(unique && graphMode ? root.unique : root.alloc)).font(EbbTheme.number(24)).foregroundStyle(EbbTheme.blue).monospacedDigit()
+                            Text("\(root.files.formatted()) files in this folder").font(.system(size: 11)).foregroundStyle(EbbTheme.muted)
+                        }
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Image(systemName: "arrow.up") }
+                        .disabled(atRoot).accessibilityLabel("Parent folder")
+                    ExplorerModePicker(selection: $mode)
+                    Spacer(minLength: 0)
+                    if graphMode {
+                        Menu {
+                            Picker("Space", selection: $unique) { Text("Allocated size").tag(false); Text("Unique size").tag(true) }
+                            Divider()
+                            Picker("Color", selection: $age) { Text("Color by folder").tag(false); Text("Color by age").tag(true) }
+                        } label: { Label("Display", systemImage: "slider.horizontal.3") }.fixedSize()
+                    } else {
+                        EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
+                    }
+                }
+            }.padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 16)
             if graphMode, let root = store.slice?.root {
                 HStack(alignment: .top, spacing: 14) {
                     EbbCard {
@@ -67,11 +69,22 @@ struct ExploreView: View {
                             default: EmptyView()
                             }
                         }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        Text(mode == .sunburst ? "Click a slice to open it; the middle goes back. Right-click to select." : "Click a folder to open it. Right-click to add it to cleanup.")
-                            .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
+                        HStack(spacing: 6) {
+                            if age {
+                                Circle().fill(EbbTheme.ageColor(modified: nowTimestamp, now: scanTime)).frame(width: 6, height: 6)
+                                Text("Recent")
+                                LinearGradient(colors: [EbbTheme.ageColor(modified: nowTimestamp, now: scanTime), EbbTheme.ageColor(modified: Int64(scanTime - 731 * 86_400), now: scanTime)], startPoint: .leading, endPoint: .trailing).frame(width: 65, height: 4).clipShape(Capsule())
+                                Text("2+ years")
+                            } else {
+                                Image(systemName: "cursorarrow.rays")
+                                Text("Click to explore · Right-click for actions")
+                            }
+                            Spacer()
+                            Text(unique ? "Unique bytes" : "Allocated bytes")
+                        }.font(.system(size: 10)).foregroundStyle(EbbTheme.muted)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    inspector(root)
-                }.padding(.horizontal, 20).padding(.bottom, 14)
+                    ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
+                }.padding(.horizontal, 22).padding(.bottom, 16)
             } else if !graphMode {
                 if mode == .files {
                     HStack {
@@ -91,7 +104,7 @@ struct ExploreView: View {
                     }.padding(.horizontal, 22).padding(.bottom, 12)
                         .task(id: "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(store.path)|\(fileMinimum)|\(fileAge)") { await loadFiles() }
                 }
-                fileList
+                fileList.padding(.top, 5).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13)).padding(.horizontal, 22).padding(.bottom, 16)
             } else if store.loading {
                 ProgressView("Reading the scan…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -113,33 +126,7 @@ struct ExploreView: View {
             }
     }
 
-    private func inspector(_ root: DiskNode) -> some View {
-        EbbCard {
-            Text(root.name.contains("/") ? URL(fileURLWithPath: root.name).lastPathComponent : root.name).font(EbbTheme.strong(16)).lineLimit(1).truncationMode(.middle)
-            Text(DiskFormat.bytes(unique ? root.unique : root.alloc)).font(EbbTheme.number(27)).monospacedDigit()
-            Text("\(root.files.formatted()) files · \(unique ? "unique" : "allocated") space").font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
-            Button("Folder details") { state.inspectedPath = store.path }
-            Divider()
-            Text("Inside this folder").font(EbbTheme.strong(12))
-            ScrollView {
-                LazyVStack(spacing: 10) {
-                    ForEach(Array((root.children ?? []).filter { $0.kind < 3 }.enumerated()), id: \.element.id) { index, node in
-                        let path = URL(fileURLWithPath: store.path).appendingPathComponent(node.name).path
-                        HStack(spacing: 7) {
-                            EbbCheckBox(title: "Select \(node.name)", isOn: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in toggle(path) }))
-                            Circle().fill(EbbTheme.palette[index % 8]).frame(width: 6, height: 6)
-                            Button { if node.kind == 0 { open(path) } else { state.inspectedPath = path } } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(node.name).font(EbbTheme.strong(11)).lineLimit(1).truncationMode(.middle)
-                                    Text(DiskFormat.bytes(unique ? node.unique : node.alloc)).font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
-                                }.frame(maxWidth: .infinity, alignment: .leading)
-                            }.buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-        }.frame(width: 260, alignment: .topLeading)
-    }
+    private var nowTimestamp: Int64 { Int64(scanTime) }
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }
     private func toggle(_ path: String) {

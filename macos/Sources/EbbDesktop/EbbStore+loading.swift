@@ -34,20 +34,20 @@ extension EbbStore {
                 guard status?.last != nil else { return }
                 async let disk: StorageBreakdown = client.get("/volume")
                 async let found: FindingsResponse = client.get("/findings")
-                async let top: ChildrenResponse = client.get("/children?limit=10")
                 async let age: AgeDistribution = client.get("/ages")
                 async let quick: [CleanupPreset] = client.get("/presets")
                 async let changes: DiffResponse? = try? client.get("/history/diff")
-                let values = try await (disk, found, top, age, quick, changes)
+                async let map: DiskSlice = client.get("/tree?depth=3&maxNodes=100&minShare=0.01")
+                let values = try await (disk, found, age, quick, changes, map)
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 volume = values.0
                 findings = values.1.findings
                 reclaimable = values.1.reclaimable
-                ages = values.3
-                presets = values.4
-                latestDiff = values.5
-                overviewChildren = values.2.items
+                ages = values.2
+                presets = values.3
+                latestDiff = values.4
+                overviewSlice = values.5
             case .explore:
                 guard status?.last != nil else { return }
                 let query = DiskFormat.query("/children", ["path": requestedPath, "limit": "2000"])

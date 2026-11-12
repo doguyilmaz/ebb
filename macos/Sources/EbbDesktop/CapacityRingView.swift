@@ -1,0 +1,29 @@
+import SwiftUI
+
+struct CapacityRingView: View {
+    let used: UInt64
+    let free: UInt64
+    let capacity: UInt64
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var fraction: Double { min(1, max(0, Double(used) / Double(max(1, capacity)))) }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(EbbTheme.line.opacity(0.45), lineWidth: 14)
+            Circle().trim(from: 0, to: max(0, fraction - 0.003))
+                .stroke(AngularGradient(colors: [EbbTheme.blue.opacity(0.7), EbbTheme.blue], center: .center), style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            if fraction < 0.995 {
+                Circle().trim(from: min(1, fraction + 0.005), to: 0.995)
+                    .stroke(EbbTheme.tide, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
+            }
+            VStack(spacing: 5) {
+                Text(DiskFormat.bytes(free)).font(EbbTheme.number(28)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                Text("available").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+            }.padding(20)
+        }.padding(10).frame(width: 180, height: 180)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: used)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Disk space")
+            .accessibilityValue("\(DiskFormat.bytes(used)) used, \(DiskFormat.bytes(free)) available of \(DiskFormat.bytes(capacity))")
+    }
+}

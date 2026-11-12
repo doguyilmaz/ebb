@@ -72,7 +72,7 @@ final class DiskMapNSView: NSView {
                 shape.frame = bounds
                 shape.path = region.shape
                 shape.fillColor = color(region.part, configuration: configuration).cgColor
-                shape.strokeColor = NSColor.controlBackgroundColor.withAlphaComponent(0.25).cgColor
+                shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.25).cgColor
                 shape.lineWidth = 0.5
                 shape.contentsScale = scale
                 layer.addSublayer(shape)
@@ -94,15 +94,12 @@ final class DiskMapNSView: NSView {
     private func color(_ part: DiskChartPart, configuration: DiskMapConfiguration) -> NSColor {
         guard part.node.kind < 3 else { return .tertiaryLabelColor }
         let base: NSColor
-        if configuration.age, let modified = part.node.modified, modified > 0 {
-            let days = max(0, (configuration.now - Double(modified)) / 86_400)
-            let old = min(1, log10(days + 1) / log10(731))
-            base = NSColor.systemTeal.blended(withFraction: 0.65 * (1 - old), of: .controlBackgroundColor) ?? .systemTeal
+        if configuration.age {
+            base = EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now)
         } else {
-            let colors: [NSColor] = [.systemBlue, .systemTeal, .systemIndigo, .systemOrange, .systemPurple, .systemGreen, .systemPink, .systemBrown]
-            base = colors[part.colorIndex % colors.count]
+            base = EbbTheme.nativePalette[part.colorIndex % EbbTheme.nativePalette.count]
         }
-        return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: .controlBackgroundColor) ?? base
+        return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
 
     private func addLabels(_ region: DiskMapRegion, shape: CAShapeLayer, scale: CGFloat, configuration: DiskMapConfiguration) {

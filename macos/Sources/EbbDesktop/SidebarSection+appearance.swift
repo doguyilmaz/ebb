@@ -1,0 +1,23 @@
+import SwiftUI
+
+extension SidebarSection {
+    var accent: Color {
+        switch self {
+        case .overview, .sources: EbbTheme.tide
+        case .explore, .apps: EbbTheme.blue
+        case .findings: EbbTheme.warning
+        case .duplicates: EbbTheme.violet
+        case .history: EbbTheme.rose
+        case .activity, .settings: EbbTheme.muted
+        }
+    }
+    var shortTitle: String {
+        switch self {
+        case .overview: "Home"
+        case .explore: "Map"
+        case .findings: "Clean"
+        case .duplicates: "Copies"
+        default: rawValue
+        }
+    }
+}

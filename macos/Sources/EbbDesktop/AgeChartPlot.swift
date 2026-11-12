@@ -1,30 +1,21 @@
-import Charts
 import EbbCore
 import SwiftUI
 
-@available(macOS 13.0, *)
 struct AgeChartPlot: View {
     let buckets: [AgeBucket]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        Chart(Array(buckets.enumerated()), id: \.offset) { index, bucket in
-            BarMark(x: .value("Changed", bucket.label), y: .value("Size", Double(bucket.bytes)), width: .ratio(0.55))
-                .foregroundStyle(LinearGradient(colors: [EbbTheme.tide, EbbTheme.tide.opacity(0.55)], startPoint: .top, endPoint: .bottom))
-                .cornerRadius(4)
-                .accessibilityLabel(bucket.label).accessibilityValue(DiskFormat.bytes(bucket.bytes))
-        }
-        .chartYScale(domain: 0...max(1, Double(buckets.map(\.bytes).max() ?? 1)) * 1.12)
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(EbbTheme.line)
-                AxisValueLabel {
-                    if let bytes = value.as(Double.self) { Text(DiskFormat.bytes(Int64(bytes))).font(.caption2) }
-                }
+        VStack(spacing: 14) {
+            ForEach(Array(buckets.enumerated()), id: \.offset) { index, bucket in
+                HStack(spacing: 8) {
+                    Text(bucket.label).font(.system(size: 10)).foregroundStyle(EbbTheme.muted).frame(width: 72, alignment: .trailing)
+                    GeometryReader { geometry in
+                        Capsule().fill(EbbTheme.tide.opacity(0.1))
+                        Capsule().fill(EbbTheme.tide.opacity(0.5 + Double(index) * 0.08))
+                            .frame(width: geometry.size.width * Double(bucket.bytes) / Double(max(1, buckets.map(\.bytes).max() ?? 1)))
+                    }.frame(height: 7)
+                    Text(DiskFormat.bytes(bucket.bytes)).font(.system(size: 10)).foregroundStyle(EbbTheme.muted).monospacedDigit().frame(width: 50, alignment: .trailing)
+                }.accessibilityElement(children: .combine)
             }
-        }
-        .chartXAxis { AxisMarks { _ in AxisValueLabel().font(.caption2) } }
-        .frame(height: 165)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: buckets)
+        }.frame(height: 190)
     }
 }

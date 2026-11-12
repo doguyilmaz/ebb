@@ -10,7 +10,7 @@ struct EbbBadge: View {
         switch text {
         case "regenerable": EbbTheme.green
         case "caution": EbbTheme.warning
-        case "user-data", "system": EbbTheme.orange
+        case "user-data", "system": EbbTheme.rose
         default: color
         }
     }

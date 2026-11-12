@@ -38,6 +38,28 @@ final class NativeMapTests: XCTestCase {
         }
     }
 
+    func testAgeColorsFollowTheWindowAppearanceAfterCreation() throws {
+        let light = try XCTUnwrap(NSAppearance(named: .aqua))
+        let dark = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        let now = 1_800_000_000.0
+        var recent: NSColor = .clear
+        var old: NSColor = .clear
+        dark.performAsCurrentDrawingAppearance {
+            recent = EbbTheme.nativeAgeColor(modified: Int64(now), now: now)
+            old = EbbTheme.nativeAgeColor(modified: Int64(now - 800 * 86_400), now: now)
+        }
+        func brightness(_ color: NSColor, in appearance: NSAppearance) -> CGFloat {
+            var result: CGFloat = 0
+            appearance.performAsCurrentDrawingAppearance {
+                if let rgb = color.usingColorSpace(.sRGB) { result = (rgb.redComponent + rgb.greenComponent + rgb.blueComponent) / 3 }
+            }
+            return result
+        }
+        XCTAssertGreaterThan(brightness(recent, in: light), brightness(recent, in: dark) + 0.2)
+        XCTAssertGreaterThan(brightness(recent, in: light), brightness(old, in: light))
+        XCTAssertLessThan(brightness(recent, in: dark), brightness(old, in: dark))
+    }
+
     func testAccessibleRegionsCanOpenFolders() async throws {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.configure(try configuration())

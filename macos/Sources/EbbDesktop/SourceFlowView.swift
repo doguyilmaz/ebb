@@ -15,7 +15,7 @@ struct SourceFlowView: View {
                     for ribbon in layout.ribbons {
                         let active = hovered == nil || hovered == ribbon.from || hovered == ribbon.to
                         let color = EbbTheme.palette[ribbon.colorIndex % 8]
-                        context.fill(ribbon.path, with: .linearGradient(Gradient(colors: [color.opacity(active ? 0.3 : 0.035), color.opacity(active ? 0.17 : 0.025)]), startPoint: ribbon.start, endPoint: ribbon.end))
+                        context.fill(ribbon.path, with: .linearGradient(Gradient(colors: [color.opacity(active ? 0.38 : 0.12), color.opacity(active ? 0.25 : 0.08)]), startPoint: ribbon.start, endPoint: ribbon.end))
                     }
                 }.accessibilityHidden(true)
                 ForEach(layout.nodes) { placement in

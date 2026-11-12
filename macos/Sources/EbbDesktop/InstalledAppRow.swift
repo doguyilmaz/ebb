@@ -12,7 +12,7 @@ struct InstalledAppRow: View {
                 Button { expanded.toggle() } label: {
                     HStack(spacing: 10) {
                         Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.system(size: 10))
-                        Text(String(app.name.prefix(1))).font(EbbTheme.strong(15)).frame(width: 32, height: 32).background(EbbTheme.selected).clipShape(RoundedRectangle(cornerRadius: 8))
+                        InstalledAppIcon(path: app.path, name: app.name)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(app.name).font(EbbTheme.strong(14))
                             Text(app.bundleId + (app.version.map { " · " + $0 } ?? "")).font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted).lineLimit(1)
@@ -22,7 +22,12 @@ struct InstalledAppRow: View {
                 if app.apple || app.rootOwned { EbbBadge(text: app.apple ? "Apple" : "System installed") }
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.strong(14)).monospacedDigit()
-                    Text("\(DiskFormat.bytes(app.leftoverBytes)) Library data").font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
+                    Text("\(DiskFormat.bytes(app.leftoverBytes)) Library data").font(EbbTheme.body(10)).foregroundStyle(EbbTheme.violet)
+                    HStack(spacing: 2) {
+                        let fraction = Double(app.bytes) / Double(max(1, app.bytes + app.leftoverBytes))
+                        Capsule().fill(EbbTheme.blue).frame(width: 90 * fraction)
+                        Capsule().fill(EbbTheme.violet).frame(width: 90 * (1 - fraction))
+                    }.frame(height: 3)
                 }
                 Button { store.reveal(app.path) } label: { Image(systemName: "arrow.up.forward.square") }.accessibilityLabel("Show \(app.name) in Finder")
                 Button("Review uninstall") { Task { await store.plan(.init(app: app.bundleId, source: "ui")) } }
@@ -39,6 +44,7 @@ struct InstalledAppRow: View {
                     }.padding(.leading, 55)
                 }
             }
-        }.padding(.vertical, 14).overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
+        }.padding(16).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(EbbTheme.line.opacity(0.5), lineWidth: 0.5))
     }
 }

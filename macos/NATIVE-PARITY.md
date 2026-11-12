@@ -1,19 +1,19 @@
 # Native desktop coverage
 
-Branch: `feat/native-craft`, based on `feat/native-web-ui`. Base comparison: `feat/native-macos`. The rejected editorial experiment remains on `feat/ebb-disk-atlas`. This branch changes the native client and its packaging, not the web UI.
+Branch: `feat/native-studio`, based on `feat/native-craft`. Base comparison: `feat/native-macos`. The rejected editorial experiment remains on `feat/ebb-disk-atlas`. This branch changes the native client and its packaging, not the web UI.
 
 | Web capability | Native counterpart |
 | --- | --- |
-| Overview capacity, cleanup estimate and volume composition | SF numeric metrics, native capacity gauge, composition legend, category bars and native age chart |
+| Overview capacity, cleanup estimate and volume composition | Capacity ring, separate cleanup panel, interactive overview treemap, category bars and readable horizontal age chart |
 | Quick cleanups and latest changes | Preset review and latest-scan diff rows |
 | Explore sunburst, treemap, icicle, list and files | Retained Core Animation disk maps, nested treemap and custom AppKit table cells |
-| Folder drill, parent/root navigation, allocated/unique and age coloring | Native controls, contextual folder inspector and bounded folder cache |
+| Folder drill, parent/root navigation, allocated/unique and age coloring | Compact custom mode strip, breadcrumbs, display menu, proportional folder inspector and bounded folder cache |
 | Large/old file filters | Persistent 1 MB/100 MB/1 GB and any/6 month/1 year/2 year filters |
 | Picked item, Finder, metadata, related findings, ages and notes | Native path detail sheet, Finder integration, finding details and note editor |
 | Cmd-K sections, paths, scans, disks and cleanup presets | Keyboard command palette with cancellable index search |
-| Findings safety/category filters, selection and easy bulk selection | Native filters, cleanable-only checkboxes and bulk-selection menu |
+| Findings safety/category filters, selection and easy bulk selection | Colored size/count safety filters, cleanable-only checkboxes and bulk-selection menu |
 | Why/cost/evidence/manual action, shared bytes, note and ignore | Expanded native finding details; ignored findings can be restored |
-| App size/library/name sorting and leftover details | Native sorted inventory, expandable Library paths and uninstall review |
+| App size/library/name sorting and leftover details | Custom native inventory rows, real cached app icons, bundle/Library composition, expandable paths and uninstall review |
 | Duplicate search, stop, preferred original and extra-copy review | Native search/progress, per-copy Keep control and reviewed extra paths |
 | Sources flow and package/project/cache inventory | Native flow canvas, clickable folders, package disclosures and cache versions |
 | History timeline and two-scan comparison | Native Charts timeline, snapshot selectors and growing/shrinking path rows |

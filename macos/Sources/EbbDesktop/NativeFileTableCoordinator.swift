@@ -15,6 +15,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var rows: [FileItem] = []
     private var source: [FileItem] = []
     private var key = ""
+    private var listedBytes = 1.0
     private var updating = false
 
     init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
@@ -24,6 +25,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let position = self.key == key ? (scroll?.contentView.bounds.minY ?? 0) : (state.tablePositions[key] ?? 0)
             updating = true
             source = items
+            listedBytes = max(1, items.reduce(0.0) { $0 + Double($1.alloc) })
             self.key = key
             rows = sorted(items)
             table?.reloadData()
@@ -76,6 +78,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
+        cell.share = id.rawValue == "size" ? Double(item.alloc) / listedBytes : nil
+        cell.toolTip = id.rawValue == "size" ? "\(Int(Double(item.alloc) / listedBytes * 100))% of listed allocated space" : nil
         let field = cell.value
         field.font = id.rawValue == "size" ? .monospacedDigitSystemFont(ofSize: 12, weight: .medium) : .systemFont(ofSize: 12)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor
