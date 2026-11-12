@@ -81,7 +81,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         cell.share = id.rawValue == "size" ? Double(item.alloc) / listedBytes : nil
         cell.toolTip = id.rawValue == "size" ? "\(Int(Double(item.alloc) / listedBytes * 100))% of listed allocated space" : nil
         let field = cell.value
-        field.font = id.rawValue == "size" ? .monospacedDigitSystemFont(ofSize: 12, weight: .medium) : .systemFont(ofSize: 12)
+        field.font = id.rawValue == "size" ? .monospacedDigitSystemFont(ofSize: 14, weight: .medium) : .systemFont(ofSize: 14)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor
         field.alignment = id.rawValue == "modified" ? .left : .right
         field.lineBreakMode = .byTruncatingTail

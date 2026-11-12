@@ -11,7 +11,8 @@ struct EbbDesktopApp: App {
         WindowGroup("ebb") {
             DesktopView(store: store)
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
-                .frame(minWidth: 1080, idealWidth: 1200, minHeight: 700, idealHeight: 820)
+                .frame(minWidth: 1200, idealWidth: 1380, minHeight: 740, idealHeight: 900)
+                .background(WorkspaceWindowAnchor().frame(width: 0, height: 0))
                 .onAppear { delegate.store = store }
                 .task { await store.connect() }
         }

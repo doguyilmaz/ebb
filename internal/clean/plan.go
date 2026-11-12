@@ -51,11 +51,12 @@ type Plan struct {
 }
 
 type Request struct {
-	FindingIDs []string `json:"findingIds,omitempty"`
-	Paths      []string `json:"paths,omitempty"`
-	Preset     string   `json:"preset,omitempty"`
-	App        string   `json:"app,omitempty"`
-	Source     string   `json:"source,omitempty"`
+	FindingIDs []string  `json:"findingIds,omitempty"`
+	Paths      []string  `json:"paths,omitempty"`
+	Preset     string    `json:"preset,omitempty"`
+	App        string    `json:"app,omitempty"`
+	AppPaths   *[]string `json:"appPaths,omitempty"` // nil selects the full app; an explicit list selects exact app-owned items
+	Source     string    `json:"source,omitempty"`
 }
 
 var ErrEmptyPlan = errors.New("nothing to clean: pick findings, a preset or paths")
@@ -81,6 +82,9 @@ func newID() string {
 // Plan resolves a request to items with an action each, checks every item
 // against the disk and the guard, and decides whether it needs approval.
 func (p *Planner) Plan(req Request) (*Plan, error) {
+	if req.AppPaths != nil && req.App == "" {
+		return nil, errors.New("appPaths requires an application identity")
+	}
 	var items []Item
 	byID := map[string]finding.Finding{}
 	for _, f := range p.Findings {
@@ -108,7 +112,7 @@ func (p *Planner) Plan(req Request) (*Plan, error) {
 		items = append(items, p.pathItem(path))
 	}
 	if req.App != "" {
-		its, err := p.appItems(req.App)
+		its, err := p.appItems(req.App, req.AppPaths)
 		if err != nil {
 			return nil, err
 		}
@@ -213,10 +217,16 @@ func (p *Planner) pathItem(path string) Item {
 
 // appItems uninstalls an app: the bundle and everything it keeps in the
 // Library go to the Trash, its launch agents stopped first.
-func (p *Planner) appItems(name string) ([]Item, error) {
-	i := slices.IndexFunc(p.Apps, func(a apps.App) bool { return strings.EqualFold(a.BundleID, name) || strings.EqualFold(a.Name, name) })
+func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
+	matches := func(a apps.App) bool {
+		return a.Path == name || strings.EqualFold(a.BundleID, name) || strings.EqualFold(a.Name, name)
+	}
+	i := slices.IndexFunc(p.Apps, matches)
 	if i < 0 {
 		return nil, fmt.Errorf("no app %q in Applications (see ebb apps)", name)
+	}
+	if slices.ContainsFunc(p.Apps[i+1:], matches) {
+		return nil, fmt.Errorf("more than one app matches %q: select its exact application path", name)
 	}
 	a := p.Apps[i]
 	if a.Apple {
@@ -233,11 +243,28 @@ func (p *Planner) appItems(name string) ([]Item, error) {
 	items := []Item{bundle}
 	for _, t := range a.Leftovers {
 		it := Item{Path: t.Path, Title: a.Name + " data", Bytes: t.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}}
+		if slices.Contains(a.SharedPaths, t.Path) {
+			it.Action = finding.Action{Kind: "manual", Hint: "This data may be shared with another app or extension. It is kept when uninstalling this app."}
+		}
 		if filepath.Base(filepath.Dir(t.Path)) == "LaunchAgents" {
 			it.Action.Unload = true
 			it.Warnings = append(it.Warnings, "A background helper: it is stopped first, so it does not start again.")
 		}
 		items = append(items, it)
+	}
+	if selected != nil {
+		allowed := map[string]Item{}
+		for _, it := range items {
+			allowed[it.Path] = it
+		}
+		items = nil
+		for _, path := range *selected {
+			it, ok := allowed[path]
+			if !ok {
+				return nil, fmt.Errorf("%s is not a related item of %s", path, a.Name)
+			}
+			items = append(items, it)
+		}
 	}
 	return items, nil
 }

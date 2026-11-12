@@ -18,6 +18,7 @@ final class EbbStore: ObservableObject {
     @Published var children: [FileItem] = []
     @Published var overviewSlice: DiskSlice?
     @Published var path = ""
+    @Published var pendingFolderPath: String?
     @Published var apps: [InstalledApp] = []
     @Published var duplicates: DuplicatesState?
     @Published var history: [Meta] = []
@@ -158,11 +159,7 @@ final class EbbStore: ObservableObject {
 
     func openFolder(_ path: String) async {
         let alreadyExploring = section == .explore
-        if self.path != path && pages.folders[path] == nil {
-            slice = nil
-            children = []
-        }
-        self.path = path
+        pendingFolderPath = path
         section = .explore
         if alreadyExploring { await load() }
     }
@@ -299,6 +296,7 @@ final class EbbStore: ObservableObject {
         if status?.last?.root != newStatus.last?.root {
             expandedChart = nil
             path = ""
+            pendingFolderPath = nil
             children = []
             slice = nil
             volume = nil

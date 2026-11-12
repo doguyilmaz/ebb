@@ -9,10 +9,10 @@ final class NativeFileCell: NSTableCellView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         check.controlSize = .small
-        name.font = .systemFont(ofSize: 13, weight: .medium)
+        name.font = .systemFont(ofSize: 15, weight: .medium)
         name.lineBreakMode = .byTruncatingMiddle
         name.textColor = .labelColor
-        detail.font = .systemFont(ofSize: 11)
+        detail.font = .systemFont(ofSize: 13)
         detail.textColor = .secondaryLabelColor
         detail.lineBreakMode = .byTruncatingMiddle
         symbol.imageScaling = .scaleProportionallyDown
@@ -21,9 +21,9 @@ final class NativeFileCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     override func layout() {
         super.layout()
-        check.frame = CGRect(x: 14, y: 14, width: 18, height: 18)
-        symbol.frame = CGRect(x: 41, y: 12, width: 20, height: 20)
-        name.frame = CGRect(x: 72, y: 23, width: max(0, bounds.width - 82), height: 17)
-        detail.frame = CGRect(x: 72, y: 6, width: max(0, bounds.width - 82), height: 15)
+        check.frame = CGRect(x: 14, y: 20, width: 18, height: 18)
+        symbol.frame = CGRect(x: 41, y: 19, width: 20, height: 20)
+        name.frame = CGRect(x: 72, y: 31, width: max(0, bounds.width - 82), height: 20)
+        detail.frame = CGRect(x: 72, y: 9, width: max(0, bounds.width - 82), height: 18)
     }
 }

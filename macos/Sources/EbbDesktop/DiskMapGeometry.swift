@@ -10,7 +10,7 @@ enum DiskMapGeometry {
             return NestedTreemapLayout.tiles(root: configuration.root, base: configuration.base, unique: configuration.unique, bounds: bounds.insetBy(dx: 4, dy: 4)).compactMap { tile in
                 let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
                 guard rect.width > 1, rect.height > 1 else { return nil }
-                let label = tile.hasChildren ? CGRect(x: rect.minX + 8, y: rect.minY + 5, width: max(0, rect.width - 16), height: 17) : rect.insetBy(dx: 10, dy: 9)
+                let label = tile.hasChildren ? CGRect(x: rect.minX + 8, y: rect.minY + 5, width: max(0, rect.width - 16), height: 20) : rect.insetBy(dx: 10, dy: 9)
                 return DiskMapRegion(part: tile.part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: label, showsSize: !tile.hasChildren)
             }
         }
@@ -36,14 +36,11 @@ enum DiskMapGeometry {
             let gap = min((part.end - part.start) * 0.12, 1.3 / Double(radius))
             let start = part.start + gap
             let end = part.end - gap
-            let path = CGMutablePath()
-            path.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
-            path.addArc(center: center, radius: inner, startAngle: end, endAngle: start, clockwise: true)
-            path.closeSubpath()
+            let path = SunburstArc.path(center: center, inner: inner, outer: radius, start: start, end: end)
             let middle = (start + end) / 2
             let distance = (inner + radius) / 2
             let width = min(110, max(0, (end - start) * distance - 16))
-            let label = width > 44 && radius - inner > 24 ? CGRect(x: center.x + cos(middle) * distance - width / 2, y: center.y + sin(middle) * distance - 8, width: width, height: 16) : .zero
+            let label = width > 60 && radius - inner > 29 ? CGRect(x: center.x + cos(middle) * distance - width / 2, y: center.y + sin(middle) * distance - 10, width: width, height: 20) : .zero
             var rotation = middle + .pi / 2
             if cos(rotation) < 0 { rotation += .pi }
             return DiskMapRegion(part: part, shape: path, labelRect: label, showsSize: false, rotation: rotation)

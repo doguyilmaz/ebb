@@ -6,11 +6,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/doguyilmaz/ebb/internal/detect"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/fsevents"
 	"github.com/doguyilmaz/ebb/internal/history"
-	"github.com/doguyilmaz/ebb/internal/rules"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/volume"
 	"github.com/doguyilmaz/ebb/internal/walk"
@@ -135,12 +133,7 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	} else {
 		vol.Scanned = rootNode.Unique
 	}
-	cfg := a.Config()
-	var large rules.Size
-	_ = large.UnmarshalText([]byte(cfg.Scan.LargeFile))
-	dc := &detect.Context{Tree: t, Volume: vol, Env: a.Env, Rules: a.Rules, History: a.History, Links: a.Links,
-		Now: started, StaleAfter: time.Duration(cfg.Scan.StaleDays) * 24 * time.Hour, LargeFile: uint64(large)}
-	findings, errs := detect.Run(ctx, dc)
+	findings, errs := a.inspectFindings(ctx, t, vol, started)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -11,7 +11,7 @@ struct NativeHelpView: View {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            ScrollView {
+            WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     EbbCard {
                         Text("Scan, explore, review").font(EbbTheme.strong(15))

@@ -13,16 +13,17 @@ struct PlanReviewView: View {
     @State private var error: String?
 
     private var runnable: Int { plan.items.filter { $0.blocked == nil && $0.action.kind != "manual" }.count }
+    private var appRemoval: Bool { plan.source == "native-apps" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack {
-                EbbLabel(text: finished ? "Cleanup result" : "Cleanup plan")
+                EbbLabel(text: finished ? (appRemoval ? "Removal result" : "Cleanup result") : (appRemoval ? "Application removal" : "Cleanup plan"))
                 Spacer()
                 Image(systemName: "checklist").foregroundStyle(EbbTheme.muted)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text(finished ? (approveOnly ? "Plan approved." : "Cleanup finished") : "Review the cleanup")
+                Text(finished ? (approveOnly ? "Plan approved." : (appRemoval ? "Removal finished" : "Cleanup finished")) : (appRemoval ? "Review the removal" : "Review the cleanup"))
                     .font(EbbTheme.strong(23)).tracking(-0.8)
                 Spacer()
             }
@@ -91,7 +92,7 @@ struct PlanReviewView: View {
                 Spacer()
                 Button(finished ? "Close" : "Go back") { dismiss() }.disabled(running).keyboardShortcut(.cancelAction)
                 if !finished {
-                    Button(approveOnly ? "Approve this plan" : "Clean \(DiskFormat.bytes(plan.bytes))") { Task { await run() } }
+                    Button(approveOnly ? "Approve this plan" : (appRemoval ? "Move \(runnable) \(runnable == 1 ? "item" : "items") to Trash" : "Clean \(DiskFormat.bytes(plan.bytes))")) { Task { await run() } }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
                         .disabled(running || runnable == 0 || (plan.needsApproval && !confirmed))
                 }

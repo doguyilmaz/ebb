@@ -36,7 +36,7 @@ struct ExplorerChartSurface: View {
                 }
                 Spacer()
                 Text(unique ? "Unique bytes" : "Allocated bytes")
-            }.font(.system(size: 10)).foregroundStyle(EbbTheme.muted)
+            }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
         }
     }
 

@@ -32,14 +32,14 @@ struct HistoryChartPlot: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(EbbTheme.line)
-                AxisValueLabel { if let bytes = value.as(Double.self) { Text(DiskFormat.bytes(Int64(bytes))).font(.caption2) } }
+                AxisValueLabel { if let bytes = value.as(Double.self) { Text(DiskFormat.bytes(Int64(bytes))).font(.system(size: 12)) } }
             }
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) {
-                if timeSpan > 31_536_000 { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.caption2) }
-                else if timeSpan > 86_400 { AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.caption2) }
-                else { AxisValueLabel(format: .dateTime.hour().minute()).font(.caption2) }
+                if timeSpan > 31_536_000 { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.system(size: 12)) }
+                else if timeSpan > 86_400 { AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.system(size: 12)) }
+                else { AxisValueLabel(format: .dateTime.hour().minute()).font(.system(size: 12)) }
             }
         }
         .chartOverlay { proxy in

@@ -71,6 +71,25 @@ final class NativeMapTests: XCTestCase {
         XCTAssertTrue(restored)
     }
 
+    func testFolderDrillDownReusesNativeLayersInsteadOfCrossfadingTheWholeView() throws {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let config = try configuration(reduceMotion: false)
+        view.configure(config)
+        view.layoutSubtreeIfNeeded()
+        let previous = try XCTUnwrap(view.renderingLayer(for: "/scan/Work/file.bin"))
+        let child = try XCTUnwrap(config.root.children?.first)
+        view.configure(DiskMapConfiguration(root: child, base: "/scan/Work", mode: .sunburst, unique: false, age: false, now: 0, canGoUp: true, reduceMotion: false))
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(view.renderingLayer(for: "/scan/Work/file.bin") === previous)
+        XCTAssertNil(view.layer?.animation(forKey: "folder"))
+        XCTAssertNotNil(previous.animation(forKey: "folderPath"))
+    }
+
+    func testChartLabelContrastChoosesReadableInkOnLightAndDarkFills() {
+        XCTAssertEqual(DiskMapInk.color(on: NSColor(srgbRed: 0.36, green: 0.55, blue: 0.91, alpha: 1)), .black)
+        XCTAssertEqual(DiskMapInk.color(on: NSColor(srgbRed: 0.1, green: 0.17, blue: 0.27, alpha: 1)), .white)
+    }
+
     func testAccessibleRegionsCanOpenFolders() async throws {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.configure(try configuration())

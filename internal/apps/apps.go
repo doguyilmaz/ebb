@@ -32,6 +32,7 @@ type App struct {
 	Executable    string           `json:"executable"`
 	Leftovers     []finding.Target `json:"leftovers"`
 	LeftoverBytes uint64           `json:"leftoverBytes"`
+	SharedPaths   []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }
@@ -185,6 +186,23 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 			a.LeftoverBytes += t.Bytes
 		}
 		out = append(out, a)
+	}
+	// An exact name/identifier match is evidence of a relationship, not exclusive
+	// ownership. Preserve data claimed by multiple installed bundles, including
+	// duplicate installations. Group containers may also be used by extensions
+	// or apps outside the scanned roots, so they always require separate review.
+	owners := map[string]int{}
+	for _, a := range out {
+		for _, t := range a.Leftovers {
+			owners[t.Path]++
+		}
+	}
+	for i := range out {
+		for _, t := range out[i].Leftovers {
+			if owners[t.Path] > 1 || filepath.Base(filepath.Dir(t.Path)) == "Group Containers" {
+				out[i].SharedPaths = append(out[i].SharedPaths, t.Path)
+			}
+		}
 	}
 	slices.SortFunc(out, func(x, y App) int { return cmp.Or(cmp.Compare(y.Total(), x.Total()), cmp.Compare(x.Name, y.Name)) })
 	return out, complete

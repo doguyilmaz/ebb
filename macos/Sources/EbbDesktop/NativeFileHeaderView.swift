@@ -11,7 +11,7 @@ final class NativeFileHeaderView: NSView {
         guard let table else { return }
         for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty {
             let rect = table.rect(ofColumn: index).offsetBy(dx: 10, dy: 0)
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 10, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor, .kern: 0.5]
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor, .kern: 0.5]
             let title = NSAttributedString(string: column.title.uppercased(), attributes: attributes)
             let trailing = ["size", "files"].contains(column.identifier.rawValue)
             let x = index == 0 ? rect.minX + 72 : trailing ? rect.maxX - title.size().width - 20 : rect.minX + 4

@@ -10,7 +10,7 @@ struct PreferencesView: View {
     init(store: EbbStore) { self.store = store; state = store.preferencesState }
 
     var body: some View {
-        ScrollView {
+        WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 EbbPageHeading(title: "Settings", subtitle: "Where to look, what to keep, and when to let you know.")
                 EbbLabel(text: "Scanning").padding(.top, 8)

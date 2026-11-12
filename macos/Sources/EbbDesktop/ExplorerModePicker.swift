@@ -13,8 +13,8 @@ struct ExplorerModePicker: View {
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { selection = mode }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: mode.symbol).font(.system(size: 12, weight: .medium))
-                        Text(mode.rawValue).font(.system(size: 11, weight: .medium))
+                        Image(systemName: mode.symbol).font(.system(size: 13, weight: .medium))
+                        Text(mode.rawValue).font(.system(size: 13, weight: .medium))
                     }.padding(.horizontal, 10).frame(height: 30)
                         .foregroundStyle(selection == mode ? EbbTheme.blue : EbbTheme.muted)
                         .background {

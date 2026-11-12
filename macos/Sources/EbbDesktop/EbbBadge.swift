@@ -25,7 +25,7 @@ struct EbbBadge: View {
     }
     var body: some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon).font(.system(size: 10)) }
+            if let icon { Image(systemName: icon).font(.system(size: 13)) }
             Text(label).font(EbbTheme.body(11))
         }.padding(.horizontal, 7).padding(.vertical, 3)
             .foregroundStyle(tone).background(tone.opacity(0.09)).clipShape(Capsule()).fixedSize()

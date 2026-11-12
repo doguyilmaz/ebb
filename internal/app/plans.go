@@ -78,7 +78,7 @@ func (a *App) Pending() []clean.Plan {
 	now := a.Env.Now()
 	out := []clean.Plan{}
 	for _, e := range a.plans {
-		if p := *e.plan; p.NeedsApproval && !p.Approved && !e.ran && p.Source != "ui" && now.Before(p.Expires) {
+		if p := *e.plan; p.NeedsApproval && !p.Approved && !e.ran && p.Source != "ui" && p.Source != "native-apps" && now.Before(p.Expires) {
 			out = append(out, p)
 		}
 	}
@@ -213,11 +213,27 @@ func (a *App) Ops(limit int) ([]clean.Op, error) { return a.OpLog().List(limit) 
 // Undo puts a trashed item back; the empty op ID means the latest one not
 // put back yet.
 func (a *App) Undo(opID string) error {
+	a.mu.Lock()
+	switch {
+	case a.running:
+		a.mu.Unlock()
+		return ErrScanRunning
+	case a.cleaning:
+		a.mu.Unlock()
+		return ErrCleaning
+	case a.dupes.running:
+		a.mu.Unlock()
+		return ErrSearching
+	}
+	a.cleaning = true
+	a.mu.Unlock()
+	defer func() { a.mu.Lock(); a.cleaning = false; a.mu.Unlock() }()
+	ops, err := a.Ops(0)
+	if err != nil {
+		return err
+	}
+
 	if opID == "" {
-		ops, err := a.Ops(0)
-		if err != nil {
-			return err
-		}
 		// A put back is logged as an op of its own, newer than the one it undid.
 		undone := map[string]bool{}
 		for _, op := range ops {
@@ -233,7 +249,15 @@ func (a *App) Undo(opID string) error {
 			return errors.New("nothing to undo")
 		}
 	}
-	return clean.Undo(a.Env, a.OpLog(), opID)
+	if err := clean.Undo(a.Env, a.OpLog(), opID); err != nil {
+		return err
+	}
+	for _, op := range ops {
+		if op.ID == opID {
+			return a.refreshRestoredPath(op.Path)
+		}
+	}
+	return nil
 }
 
 // Presets lists the built-in and custom presets with what each would free now.

@@ -7,12 +7,12 @@ struct OverviewView: View {
     var body: some View {
         if let snapshot = store.status?.last, let disk = store.volume {
             GeometryReader { geometry in
-                ScrollView {
+                WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Space overview").font(.system(size: 24, weight: .semibold))
-                                Text("See what is here. Decide what stays.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                                Text("See what is here. Decide what stays.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                             }
                             Spacer()
                             Menu {
@@ -22,11 +22,11 @@ struct OverviewView: View {
                             } label: { Label("Quick cleanups", systemImage: "sparkles") }.fixedSize().disabled(store.working || store.presets.allSatisfy { $0.bytes == 0 })
                         }.padding(.bottom, 2)
                         HStack(alignment: .top, spacing: 16) {
-                            DashboardStorageView(store: store, disk: disk, snapshot: snapshot).frame(height: 280)
-                            DashboardCleanupView(store: store).frame(height: 280)
+                            DashboardStorageView(store: store, disk: disk, snapshot: snapshot).frame(height: 320)
+                            DashboardCleanupView(store: store).frame(height: 320)
                         }
                         HStack(alignment: .top, spacing: 16) {
-                            DashboardMapView(store: store, snapshot: snapshot).frame(width: max(300, (geometry.size.width - 60) * 0.61))
+                            DashboardMapView(store: store, snapshot: snapshot).frame(width: max(300, (geometry.size.width - 60) * 0.56))
                             AgeChartView(buckets: store.ages?.buckets ?? [], expand: { store.expandedChart = .ages })
                         }
                         HStack(alignment: .top, spacing: 16) {

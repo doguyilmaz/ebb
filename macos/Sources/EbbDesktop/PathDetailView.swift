@@ -17,7 +17,7 @@ struct PathDetailView: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(22)
             Divider()
-            ScrollView {
+            WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(path).font(EbbTheme.mono(11)).textSelection(.enabled)
                     if let details {

@@ -203,3 +203,36 @@ func TestSpotlightKnowsMakersOutsideApplications(t *testing.T) {
 		t.Fatal("without Spotlight nothing counts as left behind")
 	}
 }
+
+func TestInstalledAppsMarkAmbiguousAndGroupDataAsShared(t *testing.T) {
+	s, home := fixture(t)
+	bundle(t, filepath.Join(home, "Applications", "Notely Copy.app"), "com.example.Notely", "Notely", "Notely")
+	res, err := walk.Scan(context.Background(), walk.Options{Root: home}, time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Tree = res.Tree
+	installed, _ := s.Installed(context.Background())
+	count := 0
+	for _, a := range installed {
+		if a.BundleID != "com.example.Notely" {
+			continue
+		}
+		count++
+		if len(a.SharedPaths) != len(a.Leftovers) {
+			t.Fatalf("duplicate app data is not all marked shared: %+v", a)
+		}
+	}
+	if count != 2 {
+		t.Fatalf("lost a duplicate installation: %d", count)
+	}
+	s, _ = fixture(t)
+	installed, _ = s.Installed(context.Background())
+	for _, a := range installed {
+		for _, target := range a.Leftovers {
+			if filepath.Base(filepath.Dir(target.Path)) == "Group Containers" && !slices.Contains(a.SharedPaths, target.Path) {
+				t.Fatal("group data assumed exclusive")
+			}
+		}
+	}
+}

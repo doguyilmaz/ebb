@@ -10,16 +10,16 @@ struct SourceFlowLayout {
         let rows = max(1, columns.map(\.count).max() ?? 1)
         let width = min(170, size.width * 0.24)
         let maximum = max(1, columns.map { $0.reduce(Double(0)) { $0 + Double($1.bytes) } }.max() ?? 1)
-        let scale = max(0, size.height - 42 - CGFloat(rows) * 28 - CGFloat(rows - 1) * 8) / maximum
+        let scale = max(0, size.height - 42 - CGFloat(rows) * 44 - CGFloat(rows - 1) * 10) / maximum
         let x: [CGFloat] = [0, (size.width - width) / 2, size.width - width]
         var placed: [FlowNodePlacement] = []
         for column in 0..<3 {
             var y: CGFloat = 32
             for (index, node) in columns[column].enumerated() {
                 let flowHeight = CGFloat(node.bytes) * scale
-                let height = 28 + flowHeight
+                let height = 44 + flowHeight
                 placed.append(FlowNodePlacement(node: node, rect: CGRect(x: x[column], y: y, width: width, height: height), flowHeight: flowHeight, colorIndex: index % 8))
-                y += height + 8
+                y += height + 10
             }
         }
         nodes = placed

@@ -14,16 +14,16 @@ struct DashboardCategoriesView: View {
             HStack {
                 Text(expanded ? "Reviewable findings by category" : "Cleanup by kind").font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Text("\(store.findings.filter(\.canReview).count) findings").font(.caption).foregroundStyle(EbbTheme.muted)
+                Text("\(store.findings.filter(\.canReview).count) findings").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 if !expanded { ChartExpandButton(chart: .categories) { store.expandedChart = .categories } }
             }
             ForEach(Array(categories.prefix(expanded ? categories.count : 6).enumerated()), id: \.element.name) { index, category in
                 Button { store.findingsState.safety = "all"; store.findingsState.filter = ""; store.findingCategory = category.name; store.section = .findings } label: {
                     VStack(spacing: 7) {
                         HStack {
-                            Text(EbbCategory.title(category.name)).font(.system(size: 12))
+                            Text(EbbCategory.title(category.name)).font(.system(size: 13))
                             Spacer()
-                            Text(DiskFormat.bytes(category.bytes)).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                            Text(DiskFormat.bytes(category.bytes)).font(.system(size: 13, weight: .medium)).monospacedDigit()
                         }
                         GeometryReader { geometry in
                             Capsule().fill(EbbTheme.palette[index % 8].opacity(0.1))

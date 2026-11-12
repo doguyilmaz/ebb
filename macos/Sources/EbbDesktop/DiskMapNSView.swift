@@ -11,7 +11,9 @@ final class DiskMapNSView: NSView {
     private(set) var geometryBuilds = 0
     private(set) var regions: [DiskMapRegion] = []
     private var configuration: DiskMapConfiguration?
-    private var regionLayers: [CAShapeLayer] = []
+    private var regionLayers: [DiskMapLayer] = []
+    private var layersByPath: [String: DiskMapLayer] = [:]
+    private var renderedMode: ExplorerMode?
     private var accessibleRegions: [DiskMapAccessibilityElement] = []
     private var tracking: NSTrackingArea?
     private var hovered: Int?
@@ -56,40 +58,59 @@ final class DiskMapNSView: NSView {
 
     private func rebuild() {
         guard let configuration, let layer else { return }
-        let animate = dataChanged && !regionLayers.isEmpty && !configuration.reduceMotion
+        let animate = dataChanged && !regionLayers.isEmpty && lastSize == bounds.size && renderedMode == configuration.mode && !configuration.reduceMotion
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         lastSize = bounds.size
+        renderedMode = configuration.mode
         dataChanged = false
         geometryBuilds += 1
         hovered = nil
         regions = DiskMapGeometry.regions(configuration, size: bounds.size)
+        let previous = layersByPath
+        layersByPath.removeAll(keepingCapacity: true)
+        regionLayers.removeAll(keepingCapacity: true)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.sublayers?.forEach { $0.removeFromSuperlayer() }
-        regionLayers.removeAll(keepingCapacity: true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for region in regions {
-                let shape = CAShapeLayer()
+                let key = "\(region.part.node.kind):" + region.part.path
+                let existing = previous[key]
+                let shape = existing ?? DiskMapLayer()
+                let presented = (shape.presentation() as? CAShapeLayer)?.path ?? shape.path
                 shape.frame = bounds
                 shape.path = region.shape
                 shape.fillColor = color(region.part, configuration: configuration).cgColor
-                shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.25).cgColor
-                shape.lineWidth = 0.5
+                shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
+                shape.lineWidth = 0.6
                 shape.contentsScale = scale
-                layer.addSublayer(shape)
+                shape.opacity = 1
+                if shape.superlayer == nil { layer.addSublayer(shape) }
+                shape.zPosition = CGFloat(regionLayers.count)
+                layersByPath[key] = shape
                 regionLayers.append(shape)
-                addLabels(region, shape: shape, scale: scale, configuration: configuration)
+                CATransaction.begin()
+                CATransaction.setDisableActions(!animate || existing == nil)
+                CATransaction.setAnimationDuration(0.22)
+                updateLabels(region, shape: shape, scale: scale, configuration: configuration)
+                CATransaction.commit()
+                if animate, let presented, existing != nil {
+                    let morph = CABasicAnimation(keyPath: "path")
+                    morph.fromValue = presented
+                    morph.toValue = region.shape
+                    morph.duration = 0.22
+                    morph.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    shape.add(morph, forKey: "folderPath")
+                } else { shape.removeAnimation(forKey: "folderPath") }
             }
         }
+        for (path, shape) in previous where layersByPath[path] == nil { shape.removeFromSuperlayer() }
         CATransaction.commit()
-        if animate {
-            let fade = CATransition()
-            fade.type = .fade
-            fade.duration = 0.18
-            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            layer.add(fade, forKey: "folder")
-        }
         updateAccessibility()
+    }
+
+    func renderingLayer(for path: String) -> CALayer? {
+        guard let region = regions.first(where: { $0.part.path == path && $0.part.node.kind < 3 }) else { return nil }
+        return layersByPath["\(region.part.node.kind):" + path]
     }
 
     private func color(_ part: DiskChartPart, configuration: DiskMapConfiguration) -> NSColor {
@@ -103,36 +124,30 @@ final class DiskMapNSView: NSView {
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
 
-    private func addLabels(_ region: DiskMapRegion, shape: CAShapeLayer, scale: CGFloat, configuration: DiskMapConfiguration) {
+    private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, scale: CGFloat, configuration: DiskMapConfiguration) {
         let rect = region.labelRect
-        guard rect.width > 44, rect.height > 15 else { return }
-        let fill = color(region.part, configuration: configuration).usingColorSpace(.sRGB) ?? .systemBlue
-        let luminance = 0.2126 * fill.redComponent + 0.7152 * fill.greenComponent + 0.0722 * fill.blueComponent
-        let ink: NSColor = luminance > 0.58 ? .black : .white
-        let label = CATextLayer()
+        let visible = rect.width > 60 && rect.height >= 19
+        shape.nameText.isHidden = !visible
+        shape.sizeText.isHidden = !visible || !region.showsSize || rect.height < 44
+        guard visible else { return }
+        let ink = DiskMapInk.color(on: color(region.part, configuration: configuration))
+        let label = shape.nameText
         label.string = region.part.node.name
-        label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
-        label.fontSize = 12
-        label.foregroundColor = ink.withAlphaComponent(0.95).cgColor
+        label.font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        label.fontSize = 13
+        label.foregroundColor = ink.cgColor
         label.contentsScale = scale
-        label.truncationMode = .end
-        label.frame = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 17)
-        if configuration.mode == .sunburst {
-            label.alignmentMode = .center
-            label.fontSize = 11
-            label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation))
-        }
-        shape.addSublayer(label)
-        if region.showsSize && rect.height > 36 {
-            let value = CATextLayer()
-            value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
-            value.font = NSFont.systemFont(ofSize: 11)
-            value.fontSize = 11
-            value.foregroundColor = ink.withAlphaComponent(0.75).cgColor
-            value.contentsScale = scale
-            value.frame = CGRect(x: rect.minX, y: rect.minY + 19, width: rect.width, height: 16)
-            shape.addSublayer(value)
-        }
+        label.setAffineTransform(.identity)
+        label.frame = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 20)
+        label.alignmentMode = configuration.mode == .sunburst ? .center : .left
+        if configuration.mode == .sunburst { label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation)) }
+        let value = shape.sizeText
+        value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
+        value.font = NSFont.systemFont(ofSize: 12)
+        value.fontSize = 12
+        value.foregroundColor = ink.cgColor
+        value.contentsScale = scale
+        value.frame = CGRect(x: rect.minX, y: rect.minY + 23, width: rect.width, height: 19)
     }
 
     override func updateTrackingAreas() {
@@ -165,8 +180,14 @@ final class DiskMapNSView: NSView {
         if part?.node.kind ?? 3 < 3 { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
     }
 
-    private func region(at point: CGPoint) -> Int? { regions.indices.reversed().first { regions[$0].shape.contains(point) } }
+    private func region(at point: CGPoint) -> Int? {
+        regions.indices.reversed().first { index in
+            let rendered = (regionLayers[index].presentation() as? CAShapeLayer)?.path ?? regions[index].shape
+            return rendered.contains(point)
+        }
+    }
     override func mouseDown(with event: NSEvent) {
+        guard event.clickCount <= 1 else { return }
         window?.makeFirstResponder(self)
         let point = convert(event.locationInWindow, from: nil)
         if let index = region(at: point) { activate(regions[index].part) }

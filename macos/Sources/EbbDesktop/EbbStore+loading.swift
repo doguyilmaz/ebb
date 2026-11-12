@@ -7,11 +7,12 @@ extension EbbStore {
         let request = UUID()
         pages.request = request
         let requested = section
-        let folder = path.isEmpty ? (status?.last?.root ?? "") : path
+        let folder = pendingFolderPath ?? (path.isEmpty ? (status?.last?.root ?? "") : path)
         if requested == .explore, !force, let cached = pages.folders[folder] {
             children = cached.children
             slice = cached.slice
             path = folder
+            pendingFolderPath = nil
             loading = false
             return
         }
@@ -23,7 +24,7 @@ extension EbbStore {
         let task = Task { await fetchPage(requested, path: folder, request: request) }
         pages.task = task
         await task.value
-        if pages.request == request { loading = false; pages.task = nil }
+        if pages.request == request { loading = false; pages.task = nil; pendingFolderPath = nil }
     }
 
     private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID) async {

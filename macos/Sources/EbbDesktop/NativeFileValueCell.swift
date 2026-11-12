@@ -12,7 +12,7 @@ final class NativeFileValueCell: NSTableCellView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard let share else { return }
-        let track = CGRect(x: 4, y: 11, width: max(0, bounds.width - 8), height: 3)
+        let track = CGRect(x: 4, y: 15, width: max(0, bounds.width - 8), height: 3)
         EbbTheme.nativePalette[0].withAlphaComponent(0.12).setFill()
         NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).fill()
         EbbTheme.nativePalette[0].withAlphaComponent(0.8).setFill()
@@ -20,6 +20,6 @@ final class NativeFileValueCell: NSTableCellView {
     }
     override func layout() {
         super.layout()
-        value.frame = CGRect(x: 4, y: share == nil ? floor((bounds.height - 17) / 2) : 23, width: max(0, bounds.width - 8), height: 17)
+        value.frame = CGRect(x: 4, y: share == nil ? floor((bounds.height - 20) / 2) : 31, width: max(0, bounds.width - 8), height: 20)
     }
 }

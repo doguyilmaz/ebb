@@ -24,8 +24,8 @@ struct VolumeBarView: View {
                     HStack(spacing: 6) {
                         Circle().fill(segment.color).frame(width: 6, height: 6)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(segment.title).font(.caption).foregroundStyle(.secondary)
-                            Text(DiskFormat.bytes(segment.bytes)).font(.system(size: 12, weight: .medium)).monospacedDigit()
+                            Text(segment.title).font(.system(size: 13)).foregroundStyle(.secondary)
+                            Text(DiskFormat.bytes(segment.bytes)).font(.system(size: 13, weight: .medium)).monospacedDigit()
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }

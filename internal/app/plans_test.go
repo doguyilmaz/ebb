@@ -273,3 +273,55 @@ func TestProtectBlocksPlan(t *testing.T) {
 		t.Fatalf("%+v", p.Items[0])
 	}
 }
+
+func TestUndoRefreshesTheWorkingTreeAndFindings(t *testing.T) {
+	a, home := cleanApp(t)
+	path := filepath.Join(home, "w", "old.dmg")
+	p, err := a.Plan(clean.Request{FindingIDs: []string{"test.dl"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = a.Approve(p.ID); err != nil {
+		t.Fatal(err)
+	}
+	result, err := a.Execute(context.Background(), p.ID, nil)
+	if err != nil || result.Done != 1 {
+		t.Fatalf("%+v %v", result, err)
+	}
+	if err = a.Undo(result.Ops[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	last, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := last.Tree.Lookup(path); !ok {
+		t.Fatal("restored file missing from working tree")
+	}
+	found := false
+	for _, f := range last.Findings {
+		if f.ID == "test.dl" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("restored file missing from findings")
+	}
+	fresh, err := New(a.Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := fresh.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := saved.Tree.Lookup(path); !ok {
+		t.Fatal("restore tree not persisted")
+	}
+	a.mu.Lock()
+	a.running = true
+	a.mu.Unlock()
+	if err := a.Undo(result.Ops[0].ID); !errors.Is(err, ErrScanRunning) {
+		t.Fatalf("undo must serialize with scans: %v", err)
+	}
+}

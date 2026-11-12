@@ -18,10 +18,10 @@ struct ExploreFolderList: View {
             HStack {
                 Text("Inside this folder").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Text("\(children.count)").font(.system(size: 11)).foregroundStyle(EbbTheme.muted)
+                Text("\(children.count)").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }
             EbbSearchField(prompt: "Find a folder or file", text: $state.filter)
-            ScrollView {
+            WorkspaceScrollView {
                 LazyVStack(spacing: 5) {
                     ForEach(children, id: \.element.id) { index, node in
                         let path = URL(fileURLWithPath: store.path).appendingPathComponent(node.name).path
@@ -36,27 +36,27 @@ struct ExploreFolderList: View {
                                 VStack(alignment: .leading, spacing: 7) {
                                     HStack(spacing: 6) {
                                         Circle().fill(color).frame(width: 6, height: 6)
-                                        Text(node.name).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                                        Text(node.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
                                         Spacer(minLength: 4)
-                                        Text(DiskFormat.bytes(value)).font(.system(size: 11)).foregroundStyle(EbbTheme.muted).monospacedDigit()
+                                        Text(DiskFormat.bytes(value)).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).monospacedDigit()
                                     }
                                     GeometryReader { geometry in
                                         Capsule().fill(color.opacity(0.1))
                                         Capsule().fill(color.opacity(0.75)).frame(width: geometry.size.width * min(1, max(0, fraction)))
                                     }.frame(height: 3)
-                                    Text("\(Int(fraction * 100))% · \(node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File")")
-                                        .font(.system(size: 10)).foregroundStyle(EbbTheme.muted)
+                                    Text("\(fraction.formatted(.percent.precision(.fractionLength(0...1)))) · \(node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File")")
+                                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                                 }.padding(.vertical, 7).contentShape(Rectangle())
                             }.buttonStyle(.plain).help(path)
                         }
                     }
                     if children.isEmpty { Text("No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }
-                }
+                }.padding(.trailing, 20)
             }
             Button { state.inspectedPath = store.path } label: {
-                HStack { Label("Folder details", systemImage: "info.circle"); Spacer(); Image(systemName: "arrow.up.right") }.font(.system(size: 12))
+                HStack { Label("Folder details", systemImage: "info.circle"); Spacer(); Image(systemName: "arrow.up.right") }.font(.system(size: 13))
             }.buttonStyle(.borderless).foregroundStyle(EbbTheme.blue)
-        }.padding(17).frame(width: 274, alignment: .topLeading).frame(maxHeight: .infinity)
+        }.padding(17).frame(width: 312, alignment: .topLeading).frame(maxHeight: .infinity)
             .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13))
     }
 }

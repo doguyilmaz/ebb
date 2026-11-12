@@ -9,6 +9,8 @@ struct EbbWorkspaceView: View {
         HStack(spacing: 0) {
             WorkspaceNavigation(selection: $store.section)
             VStack(spacing: 0) {
+                WorkspaceContextBar(store: store)
+                if store.scanRunning { ScanProgressPanel(store: store).padding(.horizontal, 24).padding(.vertical, 16) }
                 if let warning = store.eventWarning {
                     HStack {
                         Image(systemName: "wifi.exclamationmark")
@@ -40,20 +42,20 @@ struct EbbWorkspaceView: View {
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: store.expandedChart)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: store.section)
+
                 if !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty { EbbSelectionTray(store: store) }
                 statusBar
             }
         }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
-            .navigationTitle(store.section.rawValue)
+            .navigationTitle("ebb")
             .toolbar { WorkspaceToolbar(store: store) }
     }
 
     private var statusBar: some View {
         HStack(spacing: 8) {
             if store.loading { ProgressView().controlSize(.mini) }
-            Text(store.section == .explore ? store.path : store.status?.last?.root ?? "Ready to scan")
+            Text(store.pendingFolderPath.map { "Opening " + $0 } ?? (store.section == .explore ? store.path : store.status?.last?.root ?? "Ready to scan"))
                 .font(EbbTheme.mono(10)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
             Spacer()
             if let last = store.status?.last {
@@ -64,7 +66,7 @@ struct EbbWorkspaceView: View {
                 Text("\(DiskFormat.bytes(last.free)) free").font(EbbTheme.body(10)).monospacedDigit()
             }
             if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(10)).foregroundStyle(EbbTheme.tide) }
-        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 27).background(EbbTheme.panel)
+        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 32).background(EbbTheme.panel)
             .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
     }
 

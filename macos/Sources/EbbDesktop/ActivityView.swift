@@ -13,7 +13,7 @@ struct ActivityView: View {
             if store.operations.isEmpty && !store.loading {
                 EmptyState(title: "Nothing cleaned yet", message: "Your cleanup receipts will appear here. Items moved to the Trash can be restored from this view.", symbol: "arrow.uturn.backward") { EmptyView() }
             } else {
-                ScrollView {
+                WorkspaceScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(store.operations) { operation in
                             HStack(alignment: .top, spacing: 17) {

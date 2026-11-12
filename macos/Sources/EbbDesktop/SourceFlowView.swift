@@ -24,8 +24,8 @@ struct SourceFlowView: View {
                         HStack(spacing: 10) {
                             Capsule().fill(EbbTheme.palette[placement.colorIndex % 8]).frame(width: 3, height: max(12, placement.flowHeight))
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(node.column == 2 ? EbbCategory.title(node.label) : node.label).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                Text(DiskFormat.bytes(node.bytes)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                                Text(node.column == 2 ? EbbCategory.title(node.label) : node.label).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                                Text(DiskFormat.bytes(node.bytes)).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
                             }
                             Spacer(minLength: 0)
                         }.padding(.horizontal, 8).frame(width: placement.rect.width, height: placement.rect.height)
@@ -37,7 +37,7 @@ struct SourceFlowView: View {
                 }
                 ForEach(0..<3, id: \.self) { column in
                     if let item = layout.nodes.first(where: { $0.node.column == column }) {
-                        Text(["Places", "Owners", "Kinds"][column]).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        Text(["Places", "Owners", "Kinds"][column]).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                             .position(x: item.rect.midX, y: 10)
                     }
                 }

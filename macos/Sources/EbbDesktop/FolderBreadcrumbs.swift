@@ -17,12 +17,12 @@ struct FolderBreadcrumbs: View {
                 .buttonStyle(.borderless).foregroundStyle(EbbTheme.muted)
             if descendants.count > 3 { Image(systemName: "ellipsis").foregroundStyle(EbbTheme.muted) }
             ForEach(Array(descendants.enumerated().suffix(3)), id: \.offset) { index, name in
-                Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(EbbTheme.control)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.control)
                 Button(name) { open(URL(fileURLWithPath: root).appendingPathComponent(descendants.prefix(index + 1).joined(separator: "/")).path) }
                     .buttonStyle(.borderless).foregroundStyle(index == descendants.count - 1 ? EbbTheme.ink : EbbTheme.muted)
                     .lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 0)
-        }.font(.system(size: 11)).help(path)
+        }.font(.system(size: 13)).help(path)
     }
 }

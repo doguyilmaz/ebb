@@ -9,7 +9,7 @@ struct AgeChartView: View {
     private var old: UInt64 { buckets.filter { $0.days == 0 || $0.days > 365 }.reduce(0) { $0 + $1.bytes } }
 
     var body: some View {
-        EbbCard {
+        EbbCard(minimumHeight: expanded ? nil : 368) {
             HStack {
                 Text("How old the data is").font(EbbTheme.strong(15))
                 Spacer()

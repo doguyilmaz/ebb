@@ -14,7 +14,7 @@ struct ExpandedChartPane: View {
                         .font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Button { store.expandedChart = nil } label: {
-                    Label("Restore layout", systemImage: "arrow.down.right.and.arrow.up.left").font(.system(size: 12, weight: .medium))
+                    Label("Restore layout", systemImage: "arrow.down.right.and.arrow.up.left").font(.system(size: 13, weight: .medium))
                 }.keyboardShortcut(.cancelAction).help("Restore layout · Esc")
             }
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -32,14 +32,14 @@ struct ExpandedChartPane: View {
             if let disk = store.volume, let snapshot = store.status?.last { DashboardStorageView(store: store, disk: disk, snapshot: snapshot, expanded: true) }
         case .ages: AgeChartView(buckets: store.ages?.buckets ?? [], expanded: true)
         case .categories:
-            ScrollView { DashboardCategoriesView(store: store, expanded: true) }
+            WorkspaceScrollView { DashboardCategoriesView(store: store, expanded: true) }
         case .history: ExpandedHistoryChart(store: store)
         case .sources:
             if let graph = store.sources {
                 GeometryReader { geometry in
-                    ScrollView {
+                    WorkspaceScrollView {
                         SourceFlowView(graph: graph) { path in Task { await store.openFolder(path) } }
-                            .frame(height: max(geometry.size.height - 36, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 48 + 50))
+                            .frame(height: max(geometry.size.height - 36, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 64 + 50))
                             .padding(18)
                     }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13))
                 }

@@ -20,7 +20,7 @@ struct CapacityRingView: View {
             }
             VStack(spacing: 5) {
                 Text(DiskFormat.bytes(free)).font(EbbTheme.number(diameter * 0.155)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-                Text("available").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                Text("available").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }.padding(20)
         }.padding(10).frame(width: diameter, height: diameter)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: used)

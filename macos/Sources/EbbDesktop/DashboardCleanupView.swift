@@ -15,7 +15,7 @@ struct DashboardCleanupView: View {
                 Text("Potential cleanup").font(.system(size: 13, weight: .semibold))
                 Spacer()
             }
-            Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.number(33)).monospacedDigit()
+            Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.number(38)).monospacedDigit()
             GeometryReader { geometry in
                 let total = Double(max(1, safeBytes + cautionBytes))
                 Capsule().fill(EbbTheme.line.opacity(0.6))
@@ -31,15 +31,15 @@ struct DashboardCleanupView: View {
             Button {
                 Task { await store.plan(.init(findingIds: safe.map(\.id), source: "ui")) }
             } label: {
-                HStack { Text("Review rebuildable items"); Spacer(); Image(systemName: "arrow.right") }.font(.system(size: 12, weight: .semibold))
-            }.buttonStyle(.borderedProminent).tint(EbbTheme.tide).disabled(safe.isEmpty || store.working)
+                HStack { Text("Review rebuildable items"); Spacer(); Image(systemName: "arrow.right") }.font(.system(size: 13, weight: .semibold))
+            }.buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tide).disabled(safe.isEmpty || store.working)
             HStack {
-                Text("Nothing runs before review.").font(.system(size: 10)).foregroundStyle(EbbTheme.muted)
+                Text("Nothing runs before review.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 Spacer()
                 Button("All findings") { store.findingsState.safety = "all"; store.findingsState.filter = ""; store.findingCategory = nil; store.section = .findings }
-                    .buttonStyle(.borderless).font(.system(size: 11)).foregroundStyle(EbbTheme.tide)
+                    .buttonStyle(.borderless).font(.system(size: 13)).foregroundStyle(EbbTheme.tide)
             }
-        }.padding(19).frame(width: 284, alignment: .leading)
+        }.padding(19).frame(width: 340, alignment: .leading)
             .background(EbbTheme.tide.opacity(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(EbbTheme.tide.opacity(0.18), lineWidth: 0.7))
     }
@@ -47,9 +47,9 @@ struct DashboardCleanupView: View {
     private func summary(_ title: String, bytes: UInt64, color: Color) -> some View {
         HStack(spacing: 7) {
             Circle().fill(color).frame(width: 5, height: 5)
-            Text(title).font(.system(size: 11)).foregroundStyle(EbbTheme.muted)
+            Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             Spacer()
-            Text(DiskFormat.bytes(bytes)).font(.system(size: 12, weight: .medium)).monospacedDigit()
+            Text(DiskFormat.bytes(bytes)).font(.system(size: 13, weight: .medium)).monospacedDigit()
         }
     }
 }

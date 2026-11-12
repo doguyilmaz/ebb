@@ -50,6 +50,25 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertEqual(refreshed, 3)
     }
 
+    func testUncachedNavigationKeepsThePresentedFolderUntilTheResponseIsReady() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        await store.openFolder("/scan/first")
+        let previous = store.slice
+        let children = store.children
+        let pending = Task { await store.openFolder("/scan/slow") }
+        await DesktopTransport.shared.waitUntilHeld()
+        XCTAssertEqual(store.path, "/scan/first")
+        XCTAssertEqual(store.slice, previous)
+        XCTAssertEqual(store.children, children)
+        XCTAssertEqual(store.pendingFolderPath, "/scan/slow")
+        await DesktopTransport.shared.release()
+        await pending.value
+        XCTAssertEqual(store.path, "/scan/slow")
+        XCTAssertEqual(store.slice?.path, "/scan/slow")
+        XCTAssertNil(store.pendingFolderPath)
+    }
+
     func testCachedSectionDoesNotRefetchUntilExplicitRefresh() async throws {
         await DesktopTransport.shared.reset()
         let store = try store()

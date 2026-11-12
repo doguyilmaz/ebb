@@ -803,3 +803,48 @@ func TestCommandFailureSaysWhatTheToolSaid(t *testing.T) {
 		t.Fatalf("failure reads %q", failed)
 	}
 }
+
+func TestSelectiveUninstallUsesExactApplicationAndKeepsSharedData(t *testing.T) {
+	env, home := sandboxEnv(t)
+	bundle := filepath.Join(home, "Applications", "Notely.app")
+	second := filepath.Join(home, "Applications", "Other Notely.app")
+	support := filepath.Join(home, "Library", "Application Support", "Notely")
+	shared := filepath.Join(home, "Library", "Group Containers", "group.com.example.Notely")
+	for _, p := range []string{bundle, second, support, shared} {
+		mkfile(t, filepath.Join(p, "data"), 10)
+	}
+	pl := planner(env)
+	pl.Tree = scanTree(t, home)
+	pl.Apps = []apps.App{
+		{Name: "Notely", BundleID: "com.example.Notely", Path: bundle, Leftovers: []finding.Target{{Path: support}, {Path: shared}}, SharedPaths: []string{shared}},
+		{Name: "Notely", BundleID: "com.example.Notely", Path: second},
+	}
+	if _, err := pl.Plan(Request{App: "com.example.Notely"}); err == nil {
+		t.Fatal("ambiguous bundle identity accepted")
+	}
+	selected := []string{support}
+	plan, err := pl.Plan(Request{App: bundle, AppPaths: &selected})
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Path != support || !plan.NeedsApproval {
+		t.Fatalf("selective uninstall: %+v %v", plan, err)
+	}
+	outside := []string{second}
+	if _, err := pl.Plan(Request{App: bundle, AppPaths: &outside}); err == nil {
+		t.Fatal("unrelated application path accepted")
+	}
+	empty := []string{}
+	if _, err := pl.Plan(Request{App: bundle, AppPaths: &empty}); !errors.Is(err, ErrEmptyPlan) {
+		t.Fatalf("explicit empty selection became full uninstall: %v", err)
+	}
+	if _, err := pl.Plan(Request{AppPaths: &selected}); err == nil {
+		t.Fatal("selection without app identity accepted")
+	}
+	plan, err = pl.Plan(Request{App: bundle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range plan.Items {
+		if it.Path == shared && it.Action.Kind != "manual" {
+			t.Fatal("shared app data scheduled for removal")
+		}
+	}
+}

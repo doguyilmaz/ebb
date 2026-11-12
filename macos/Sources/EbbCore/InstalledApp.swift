@@ -12,10 +12,11 @@ public struct InstalledApp: Codable, Sendable, Equatable, Identifiable {
     public let executable: String
     public let leftovers: [Target]
     public let leftoverBytes: UInt64
+    public let sharedPaths: [String]
 
-    public var id: String { bundleId.isEmpty ? path : bundleId }
+    public var id: String { path }
 
-    public init(name: String, bundleId: String, version: String? = nil, path: String, bytes: UInt64, alloc: UInt64, apple: Bool, rootOwned: Bool, executable: String, leftovers: [Target] = [], leftoverBytes: UInt64 = 0) {
+    public init(name: String, bundleId: String, version: String? = nil, path: String, bytes: UInt64, alloc: UInt64, apple: Bool, rootOwned: Bool, executable: String, leftovers: [Target] = [], leftoverBytes: UInt64 = 0, sharedPaths: [String] = []) {
         self.name = name
         self.bundleId = bundleId
         self.version = version
@@ -27,9 +28,10 @@ public struct InstalledApp: Codable, Sendable, Equatable, Identifiable {
         self.executable = executable
         self.leftovers = leftovers
         self.leftoverBytes = leftoverBytes
+        self.sharedPaths = sharedPaths
     }
 
-    private enum CodingKeys: String, CodingKey { case name, bundleId, version, path, bytes, alloc, apple, rootOwned, executable, leftovers, leftoverBytes }
+    private enum CodingKeys: String, CodingKey { case name, bundleId, version, path, bytes, alloc, apple, rootOwned, executable, leftovers, leftoverBytes, sharedPaths }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -44,5 +46,6 @@ public struct InstalledApp: Codable, Sendable, Equatable, Identifiable {
         executable = try c.decode(String.self, forKey: .executable)
         leftovers = try decodeArray(Target.self, from: c, forKey: .leftovers)
         leftoverBytes = try c.decode(UInt64.self, forKey: .leftoverBytes)
+        sharedPaths = try decodeArray(String.self, from: c, forKey: .sharedPaths)
     }
 }

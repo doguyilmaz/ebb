@@ -18,14 +18,14 @@ struct FindingsSafetyPicker: View {
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(spacing: 7) {
                             Image(systemName: symbols[index]).foregroundStyle(colors[index])
-                            Text(titles[index]).font(.system(size: 11, weight: .medium))
+                            Text(titles[index]).font(.system(size: 13, weight: .medium))
                             Spacer(minLength: 0)
-                            if selection == kind { Image(systemName: "checkmark.circle.fill").foregroundStyle(colors[index]).font(.system(size: 11)) }
+                            if selection == kind { Image(systemName: "checkmark.circle.fill").foregroundStyle(colors[index]).font(.system(size: 13)) }
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(DiskFormat.bytes(items.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number(21)).monospacedDigit()
                             Spacer(minLength: 0)
-                            Text("\(items.count) items").font(.system(size: 10)).foregroundStyle(EbbTheme.muted)
+                            Text("\(items.count) items").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         }
                     }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
                         .background(selection == kind ? colors[index].opacity(0.09) : EbbTheme.panel, in: RoundedRectangle(cornerRadius: 11))

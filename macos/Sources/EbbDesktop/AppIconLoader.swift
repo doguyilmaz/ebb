@@ -11,7 +11,7 @@ actor AppIconLoader {
               let source = CGImageSourceCreateWithData(original as CFData, nil),
               let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: 96
+                kCGImageSourceThumbnailMaxPixelSize: 192
               ] as CFDictionary),
               let data = NSBitmapImageRep(cgImage: thumbnail).representation(using: .png, properties: [:]) else { return nil }
         if cache.count >= 256 { cache.removeAll(keepingCapacity: true) }

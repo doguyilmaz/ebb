@@ -35,7 +35,7 @@ struct ExploreView: View {
                     if let root = store.slice?.root {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text(DiskFormat.bytes(unique && graphMode ? root.unique : root.alloc)).font(EbbTheme.number(24)).foregroundStyle(EbbTheme.blue).monospacedDigit()
-                            Text("\(root.files.formatted()) files in this folder").font(.system(size: 11)).foregroundStyle(EbbTheme.muted)
+                            Text("\(root.files.formatted()) \(root.files == 1 ? "file" : "files") in this folder").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         }
                     }
                 }

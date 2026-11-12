@@ -65,7 +65,7 @@ struct FindingsView: View {
                 } label: {
                     HStack(spacing: 11) {
                         RoundedRectangle(cornerRadius: 2).fill(finding.safetyColor).frame(width: 3, height: 27)
-                        Image(systemName: state.expanded.contains(finding.id) ? "chevron.down" : "chevron.right").font(.system(size: 9)).foregroundStyle(EbbTheme.muted)
+                        Image(systemName: state.expanded.contains(finding.id) ? "chevron.down" : "chevron.right").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(finding.title).font(EbbTheme.strong(13)).lineLimit(1)
                             Text(EbbCategory.title(finding.category)).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)

@@ -40,7 +40,7 @@ struct DuplicatesView: View {
                 EmptyState(title: store.duplicateRunning ? "Searching for duplicates…" : store.duplicates?.result == nil ? "Find identical files" : "No duplicates found",
                     message: store.duplicateRunning ? "Comparing file content from your last scan." : store.duplicates?.result == nil ? "Choose a minimum size and search your last scan. Matches are based on file content." : "No identical files were found above this size.", symbol: "doc.on.doc") { EmptyView() }
             } else {
-                ScrollView {
+                WorkspaceScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                             VStack(alignment: .leading, spacing: 15) {

@@ -5,17 +5,19 @@ public struct PlanRequest: Codable, Sendable, Equatable {
     public let paths: [String]
     public let preset: String?
     public let app: String?
+    public let appPaths: [String]?
     public let source: String?
 
-    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, source: String? = nil) {
+    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, source: String? = nil) {
         self.findingIds = findingIds
         self.paths = paths
         self.preset = preset
         self.app = app
+        self.appPaths = appPaths
         self.source = source
     }
 
-    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, source }
+    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, appPaths, source }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -23,6 +25,7 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         if !paths.isEmpty { try c.encode(paths, forKey: .paths) }
         try c.encodeIfPresent(preset, forKey: .preset)
         try c.encodeIfPresent(app, forKey: .app)
+        try c.encodeIfPresent(appPaths, forKey: .appPaths)
         try c.encodeIfPresent(source, forKey: .source)
     }
 
@@ -32,6 +35,7 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         paths = try decodeArray(String.self, from: c, forKey: .paths)
         preset = try c.decodeIfPresent(String.self, forKey: .preset)
         app = try c.decodeIfPresent(String.self, forKey: .app)
+        appPaths = try c.decodeIfPresent([String].self, forKey: .appPaths)
         source = try c.decodeIfPresent(String.self, forKey: .source)
     }
 }

@@ -6,7 +6,7 @@ struct SourcesView: View {
     @AppStorage("sources.packages") private var packages = false
 
     var body: some View {
-        ScrollView {
+        WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
                     EbbPageHeading(title: "Sources", subtitle: "Which folders hold the space, which tool or app put it there, and what kind it is.")
@@ -65,7 +65,7 @@ struct SourcesView: View {
                             Text(DiskFormat.bytes(graph.total)).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
                             ChartExpandButton(chart: .sources) { store.expandedChart = .sources }
                         }
-                        SourceFlowView(graph: graph) { path in Task { await store.openFolder(path) } }.frame(height: max(430, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 48 + 50))
+                        SourceFlowView(graph: graph) { path in Task { await store.openFolder(path) } }.frame(height: max(430, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 64 + 50))
                     }
                     EbbCard {
                         HStack {
