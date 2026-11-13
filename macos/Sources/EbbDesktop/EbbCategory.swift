@@ -5,7 +5,13 @@ enum EbbCategory {
          "logs": "Logs & reports", "installer": "Installers", "large-file": "Large files", "trash": "Trash",
          "leftover": "App leftovers", "duplicate": "Duplicates", "snapshot": "Time Machine",
          "growth": "Recent growth", "user-data": "Your data", "yours": "Your files",
-         "apps": "Applications", "unclaimed": "Everything else"][key] ?? key
+         "apps": "Applications", "unclaimed": "Everything else", "developer": "Developer files"][key] ?? key
+    }
+
+    static func matches(_ category: String, filter: String?) -> Bool {
+        guard let filter else { return true }
+        if filter == "developer" { return ["package-cache", "build-artifact", "simulator", "sdk", "stale-project"].contains(category) }
+        return category == filter
     }
 
     static func symbol(_ key: String) -> String {

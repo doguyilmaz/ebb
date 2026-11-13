@@ -25,13 +25,16 @@ struct EbbCommandPalette: View {
             },
             PaletteCommand(id: "choose", title: "Scan a folder…", symbol: "folder.badge.plus") { Task { await store.browseForScan() } },
         ]
+        result += WorkspaceQuickAction.allCases.map { action in
+            PaletteCommand(id: "action:" + action.rawValue, title: action.title, symbol: action.symbol) { action.perform(in: store) }
+        }
         result += disks.filter { $0.path != store.status?.last?.root }.map { disk in
             PaletteCommand(id: "disk:\(disk.path)", title: "Scan \(disk.name)", symbol: "externaldrive", hint: "\(DiskFormat.bytes(disk.free)) free") {
                 Task { await store.scan(root: disk.path) }
             }
         }
         result += store.presets.filter { $0.bytes > 0 }.map { preset in
-            PaletteCommand(id: "preset:\(preset.id)", title: "Clean: \(preset.title)", symbol: "checklist", hint: DiskFormat.bytes(preset.bytes)) {
+            PaletteCommand(id: "preset:\(preset.id)", title: "Review: \(preset.title)", symbol: "checklist", hint: DiskFormat.bytes(preset.bytes)) {
                 Task { await store.plan(.init(preset: preset.id, source: "ui")) }
             }
         }

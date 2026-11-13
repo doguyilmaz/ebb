@@ -6,6 +6,7 @@ struct PreferencesView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: PreferencesState
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("showMenuBar") private var showMenuBar = true
 
     init(store: EbbStore) { self.store = store; state = store.preferencesState }
 
@@ -21,6 +22,9 @@ struct PreferencesView: View {
                             Text("Light").tag("light")
                             Text("Dark").tag("dark")
                         }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 300)
+                    }
+                    EbbSettingRow(title: "Menu bar", detail: "Quick access while ebb is open.") {
+                        Toggle("Show ebb in the menu bar", isOn: $showMenuBar).labelsHidden().toggleStyle(.switch).tint(EbbTheme.tide)
                     }
                     Divider()
                     VStack(spacing: 4) {

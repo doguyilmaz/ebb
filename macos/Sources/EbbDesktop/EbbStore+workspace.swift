@@ -1,0 +1,34 @@
+import AppKit
+
+extension EbbStore {
+    func activateWorkspace() {
+        if let window = workspaceWindow {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] _, error in
+                if let message = error?.localizedDescription {
+                    DispatchQueue.main.async { self?.error = message }
+                }
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func showLargeFiles() {
+        UserDefaults.standard.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+        UserDefaults.standard.set(0, forKey: "explore.fileAge")
+        exploreState.filter = ""
+        Task { await openFolder(status?.last?.root ?? path) }
+    }
+
+    func showCleanup(category: String? = nil) {
+        findingCategory = category
+        findingsState.safety = "all"
+        findingsState.filter = ""
+        findingsState.showIgnored = false
+        section = .findings
+    }
+}

@@ -1,0 +1,58 @@
+# Native product coverage and remaining work
+
+Working branch: `feat/native-workspace`. Work stays in this checkout; no worktrees. Primary app icon and existing comparison packages are preserved. Build intermediates and completed, owned QA artifacts are removed when no longer needed.
+
+## Agreed product scope
+
+Native macOS disk, app and system maintenance. Features and detailed screens stay available; ordinary tasks get clearer entry points and progressive disclosure. No WebView. No paid Mole for Mac fan, camera/microphone or general control-center expansion. Mac App Store is a later distribution option, not a claim of current submission readiness.
+
+## Reference inventory
+
+Read-only reference review, pinned on 2026-11-14:
+
+- [Pearcleaner source](https://github.com/alienator88/Pearcleaner/tree/7724df7111bff82ae243301cf701992ef05ecf19), release 5.4.3. Source paths inspected include app/file commands, Library locations, file selection/removal UI, app updater orchestration and Sentinel. Its fair-code/source-available terms are recorded; no source or assets are imported.
+- [Mole CLI source](https://github.com/tw93/Mole/tree/4abf1058879572bb4c073685efc3572b552bf248), release V1.71.0. README, command inventory, optimize catalog/maintenance/tasks, project purge, binary slimming and security design inspected. GPL code is not imported or executed.
+- [CleanMyMac](https://macpaw.com/cleanmymac): task/result presentation and progressive disclosure reference, not a requirement to copy branding or every unrelated module.
+
+This is a capability inventory and focused source review. It does not claim exhaustive review of every reference file or behavioral parity with those products.
+
+| Capability | ebb status | Remaining work |
+| --- | --- | --- |
+| Disk map, drill-down, multiple chart forms, in-pane expansion | Implemented | Continue hit-testing/edge-case and motion QA; avoid replacing the entire map on selection |
+| Full scan vs explicit change check, cancellation, saved results | Implemented and fixture-verified | Native engine comparison remains a separate measured decision |
+| Large/old files and duplicate review | Implemented | Empty/large result and selection UX checks continue |
+| Cache/log/installer/developer artifact cleanup | Implemented through typed findings and presets | Compare individual rule coverage with reference categories; avoid blanket cache deletion |
+| Installed apps with exact related-file selection | Implemented | Wider real app/vendor naming coverage and additional app roots |
+| App reset keeping the bundle; cache-only selection | New native flow | Final UI and actual Trash/undo fixture verification pending; cookies/web data excluded from cache-only shortcut |
+| Shared app data and protected/authorization-requiring bundles | Kept or manual in UI/planner | Continue execution-time revalidation review |
+| Orphaned app data | Implemented detector/review | Broader matching coverage, app discovery completeness and external roots remain audit items |
+| Trash and operation history/restore | Implemented | Exercise app-data-only removal and restore on an isolated fixture |
+| Quick task entry points and menu bar | New native implementation | Active-window, close/reopen, setting and menu interaction QA pending |
+| App drag/drop and Finder handoff | Missing | Native URL intake and exact scanned-app identity validation |
+| App/file inventory export | Missing | User-chosen local JSON/CSV export without auto-upload |
+| Homebrew-aware package/app lifecycle | Partial package attribution | Package inventory is not a package updater/uninstaller; dedicated reviewed actions needed |
+| App updates (Sparkle/Homebrew/App Store) | Missing | Public API/distribution feasibility; do not import private App Store updater APIs |
+| Universal binary slimming | Missing | Signature/resource integrity and recoverability need a dedicated design |
+| System maintenance (DNS/QuickLook/Spotlight/diagnostics) | Missing | Bounded native actions, availability, effects, privilege and cancellation models; do not run reference shell recipes blindly |
+| Startup/background helper review | Partial app-related LaunchAgents | Separate inventory, provenance and safe controls needed |
+| Automatic watch for removed apps | Missing | Optional local event monitoring with explicit lifecycle and privacy behavior |
+| Onboarding/contextual help | First-scan welcome and inline hints | More concise first-use hints where they resolve an actual decision, no forced tour |
+
+## Presentation follow-up
+
+| Before | After | Why |
+| --- | --- | --- |
+| Hundreds of nested related-file cards with repeated controls | Native virtual outline, category selection and exact locations | All files remain accessible while visible cells are reused |
+| Long app names change the file list's vertical position | Reserved two-line app heading | Selection does not shift the file list |
+| Generic cleanup label for app-data reset | App-reset context and explicit Trash action | The review explains the task and its consequence |
+| Same long app name repeated on every review row | File name leads, full location stays selectable | Differences between files are visible |
+| Primary tasks buried behind technical pages | Quick actions in toolbar, search and menu bar | Users can start with what they want to do |
+| Full app icon becomes tiny and muddy in the menu bar | Original central crescent/wave as a native template image | Readable at 18 points, follows menu bar appearance |
+
+## Distribution boundary
+
+[Apple's Mac App Store requirements](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility) require appropriate sandboxing and prohibit root escalation and separate app update mechanisms. The trailing slash is Apple's redirected canonical URL. [App Sandbox](https://developer.apple.com/documentation/security/app-sandbox) makes file access a deliberate boundary. The current unrestricted direct-distribution helper is not represented as App Store ready. A later store build needs user-selected security-scoped roots, compatible helper packaging/entitlements and capability-based maintenance actions. The direct build's features must not silently disappear from the product roadmap.
+
+## Verification boundary
+
+Unit/transport checks establish specific invariants, not visual quality, zero leaks or total security. UI is exercised in an isolated app/home/port. No real cleanup is used for design QA. Reference code is never run. Record measured memory/CPU and exact operation outcomes separately; do not infer frame rate from screenshots or a leak-free lifetime from RSS alone.

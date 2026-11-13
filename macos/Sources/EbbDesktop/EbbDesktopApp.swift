@@ -13,7 +13,7 @@ struct EbbDesktopApp: App {
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 .frame(minWidth: 1200, idealWidth: 1380, minHeight: 740, idealHeight: 900)
                 .background(WorkspaceWindowAnchor(store: store).frame(width: 0, height: 0))
-                .onAppear { delegate.store = store }
+                .onAppear { delegate.configure(store: store) }
                 .task { await store.connect() }
         }
         .windowStyle(.hiddenTitleBar)

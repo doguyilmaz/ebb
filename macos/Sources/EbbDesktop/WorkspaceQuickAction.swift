@@ -1,0 +1,37 @@
+import Foundation
+
+enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
+    case cleanup, apps, largeFiles, developer, leftovers, duplicates
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .cleanup: "Review cleanup"
+        case .apps: "Remove or reset an app"
+        case .largeFiles: "Find large files"
+        case .developer: "Review developer files"
+        case .leftovers: "Review app leftovers"
+        case .duplicates: "Find duplicate files"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .cleanup: "sparkles"
+        case .apps: "square.grid.2x2"
+        case .largeFiles: "doc"
+        case .developer: "hammer"
+        case .leftovers: "shippingbox"
+        case .duplicates: "doc.on.doc"
+        }
+    }
+
+    @MainActor func perform(in store: EbbStore) {
+        switch self {
+        case .cleanup: store.showCleanup()
+        case .apps: store.section = .apps
+        case .largeFiles: store.showLargeFiles()
+        case .developer: store.showCleanup(category: "developer")
+        case .leftovers: store.showCleanup(category: "leftover")
+        case .duplicates: store.section = .duplicates
+        }
+    }
+}

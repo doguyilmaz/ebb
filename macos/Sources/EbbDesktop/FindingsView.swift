@@ -12,7 +12,7 @@ struct FindingsView: View {
     private var visible: [FindingView] {
         (state.showIgnored ? state.all : store.findings).filter {
             (state.safety == "all" || $0.safety == state.safety || (state.safety == "user-data" && $0.safety == "system")) &&
-            (store.findingCategory == nil || $0.category == store.findingCategory) &&
+            EbbCategory.matches($0.category, filter: store.findingCategory) &&
             (state.filter.isEmpty || $0.title.localizedCaseInsensitiveContains(state.filter))
         }
     }

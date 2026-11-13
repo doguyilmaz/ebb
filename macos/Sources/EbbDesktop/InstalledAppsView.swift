@@ -43,12 +43,7 @@ struct InstalledAppsView: View {
                                 Text("Name").tag("name")
                             }.labelsHidden().frame(width: 130)
                         }.font(.system(size: 13)).padding(.horizontal, 18)
-                        List(selection: $selectedPath) {
-                            ForEach(visible) { app in
-                                InstalledAppRow(app: app, running: activity.runningPaths.contains(app.path))
-                                    .tag(app.path).listRowInsets(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 18))
-                            }
-                        }.listStyle(.plain).modifier(EbbListSurface())
+                        InstalledAppsList(apps: visible, running: activity.runningPaths, selection: $selectedPath)
                     }.frame(width: 330)
                     Divider()
                     if let selected {

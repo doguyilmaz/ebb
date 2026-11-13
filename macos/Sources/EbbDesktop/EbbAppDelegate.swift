@@ -3,6 +3,14 @@ import AppKit
 @MainActor
 final class EbbAppDelegate: NSObject, NSApplicationDelegate {
     weak var store: EbbStore?
+    private var menuBar: EbbMenuBarController?
+
+    func configure(store: EbbStore) {
+        self.store = store
+        if menuBar == nil { menuBar = EbbMenuBarController(store: store) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { menuBar?.invalidate() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let store else { return .terminateNow }

@@ -85,3 +85,7 @@ The native menu trigger uses a custom-drawn AppKit NSPopUpButton, preserving the
 The follow-up also clears obsolete rail focus when a secondary page is chosen, rather than retaining a focus surface on the old primary destination. Empty note editors in finding details open only on request; existing notes remain visible. Removal methods use plain consequences such as “Delete permanently”, rather than raw action identifiers.
 
 Validation for 0.4.1 / 210: 62 release Swift tests passed after the final menu drawing and note disclosure changes. The signed package was built successfully. No engine code changed in this style follow-up.
+
+## Apps and native task entry — 0.5.0 / 213
+
+Related-file cards became a virtualized native outline, with App data / Caches selection, app reset review and exact path access. The native app list owns its overlay scroller and quiet row treatment. The original icon remains; transparent native brand variants supply a readable rail mark and 18-point menu template. Quick actions expose existing tasks without removing pages. See [coverage and remaining work](NATIVE-COVERAGE.md), [UI/validation record](qa/native-apps-0.5.0.md), and [focused change review](qa/native-apps-review-2026-11-14.md). Memory attribution remains open and is explicitly recorded.

@@ -6,6 +6,7 @@ import Foundation
 
 @MainActor
 final class EbbStore: ObservableObject {
+    weak var workspaceWindow: NSWindow?
     @Published var connection: EbbConnection = .opening
     @Published var section: SidebarSection = .overview {
         didSet {

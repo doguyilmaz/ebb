@@ -1,0 +1,151 @@
+import AppKit
+import EbbCore
+import SwiftUI
+
+@MainActor
+final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
+    var selection: Binding<Set<String>>
+    var reveal: (String) -> Void = { _ in }
+    weak var table: NSOutlineView?
+    private var roots: [AppFileNode] = []
+
+    init(selection: Binding<Set<String>>) { self.selection = selection }
+
+    func update(_ inventory: AppFileInventory) {
+        if roots.map(\.key) != inventory.roots.map(\.key) || roots.elementsEqual(inventory.roots, by: { $0 === $1 }) == false {
+            let collapsed = Set(roots.filter { !($0.children.isEmpty) && table?.isItemExpanded($0) == false }.map(\.key))
+            roots = inventory.roots
+            table?.reloadData()
+            for node in roots where !collapsed.contains(node.key) { table?.expandItem(node) }
+        }
+        refreshChecks()
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? AppFileNode)?.children.count ?? roots.count }
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? AppFileNode)?.children ?? roots)[index] }
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { !(item as! AppFileNode).children.isEmpty }
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { NativeFileRowView() }
+
+    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+        guard let node = item as? AppFileNode, let tableColumn else { return nil }
+        let id = tableColumn.identifier
+        if id.rawValue == "name" {
+            let cell = outlineView.makeView(withIdentifier: id, owner: self) as? AppFileNameCell ?? AppFileNameCell()
+            cell.identifier = id
+            cell.node = node
+            cell.name.stringValue = node.title
+            cell.name.font = .systemFont(ofSize: 14, weight: node.children.isEmpty ? .medium : .semibold)
+            cell.detail.stringValue = node.keptReason ?? node.detail
+            cell.detail.textColor = node.keptReason == nil ? .secondaryLabelColor : .tertiaryLabelColor
+            cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
+            cell.symbol.contentTintColor = node.keptReason == nil ? .secondaryLabelColor : .tertiaryLabelColor
+            cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
+            configure(cell.check, node: node)
+            cell.check.target = self
+            cell.check.action = #selector(toggleCheck(_:))
+            return cell
+        }
+        if id.rawValue == "finder" {
+            guard node.path != nil else { return nil }
+            let cell = outlineView.makeView(withIdentifier: id, owner: self) as? AppFileRevealCell ?? AppFileRevealCell()
+            cell.identifier = id
+            cell.node = node
+            cell.button.target = self
+            cell.button.action = #selector(revealFile(_:))
+            cell.button.setAccessibilityLabel("Show \(node.title) in Finder")
+            return cell
+        }
+        let cell = outlineView.makeView(withIdentifier: id, owner: self) as? NSTableCellView ?? NSTableCellView()
+        cell.identifier = id
+        if cell.textField == nil {
+            let field = NSTextField(labelWithString: "")
+            field.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
+            field.alignment = .right
+            field.translatesAutoresizingMaskIntoConstraints = false
+            cell.addSubview(field)
+            cell.textField = field
+            NSLayoutConstraint.activate([field.leadingAnchor.constraint(equalTo: cell.leadingAnchor), field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4), field.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
+        }
+        cell.textField?.stringValue = DiskFormat.bytes(node.bytes)
+        cell.textField?.textColor = node.keptReason == nil ? .labelColor : .secondaryLabelColor
+        return cell
+    }
+
+    private func configure(_ check: NSButton, node: AppFileNode) {
+        let picked = selection.wrappedValue.intersection(node.removablePaths)
+        check.isEnabled = !node.removablePaths.isEmpty
+        check.allowsMixedState = true
+        check.state = picked.isEmpty ? .off : picked == node.removablePaths ? .on : .mixed
+        check.setAccessibilityLabel("Select \(node.title) for removal")
+        check.toolTip = node.keptReason
+    }
+
+    private func refreshChecks() {
+        guard let table else { return }
+        let visible = table.rows(in: table.visibleRect)
+        guard visible.location != NSNotFound else { return }
+        for row in visible.location..<visible.upperBound {
+            if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? AppFileNameCell, let node = cell.node { configure(cell.check, node: node) }
+        }
+    }
+
+    func toggle(_ node: AppFileNode) {
+        guard !node.removablePaths.isEmpty else { return }
+        var next = selection.wrappedValue
+        if node.removablePaths.isSubset(of: next) { next.subtract(node.removablePaths) }
+        else { next.formUnion(node.removablePaths) }
+        selection.wrappedValue = next
+        refreshChecks()
+    }
+
+    func toggleCurrent() {
+        guard let table, let node = table.item(atRow: table.selectedRow) as? AppFileNode else { return }
+        toggle(node)
+    }
+
+    func copyCurrent() {
+        guard let table, let path = (table.item(atRow: table.selectedRow) as? AppFileNode)?.path else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+    }
+
+    func menu(row: Int) -> NSMenu? {
+        guard let node = table?.item(atRow: row) as? AppFileNode else { return nil }
+        let menu = NSMenu()
+        if let path = node.path {
+            let copy = NSMenuItem(title: "Copy location", action: #selector(copyLocation(_:)), keyEquivalent: "")
+            copy.representedObject = path
+            copy.target = self
+            menu.addItem(copy)
+            let finder = NSMenuItem(title: "Show in Finder", action: #selector(revealLocation(_:)), keyEquivalent: "")
+            finder.representedObject = path
+            finder.target = self
+            menu.addItem(finder)
+        }
+        if !node.removablePaths.isEmpty {
+            let selected = node.removablePaths.isSubset(of: selection.wrappedValue)
+            let check = NSMenuItem(title: selected ? "Keep these files" : "Select for removal", action: #selector(selectNode(_:)), keyEquivalent: "")
+            check.representedObject = node
+            check.target = self
+            menu.addItem(check)
+        }
+        return menu.items.isEmpty ? nil : menu
+    }
+
+    @objc private func selectNode(_ item: NSMenuItem) { if let node = item.representedObject as? AppFileNode { toggle(node) } }
+    @objc private func copyLocation(_ item: NSMenuItem) {
+        guard let path = item.representedObject as? String else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+    }
+    @objc private func revealLocation(_ item: NSMenuItem) { if let path = item.representedObject as? String { reveal(path) } }
+
+    @objc private func toggleCheck(_ sender: NSButton) {
+        guard let node = (sender.superview as? AppFileNameCell)?.node else { return }
+        toggle(node)
+    }
+
+    @objc private func revealFile(_ sender: NSButton) {
+        if let path = (sender.superview as? AppFileRevealCell)?.node?.path { reveal(path) }
+    }
+}

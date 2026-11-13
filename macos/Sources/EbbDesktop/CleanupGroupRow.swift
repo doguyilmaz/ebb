@@ -7,6 +7,7 @@ struct CleanupGroupRow: View {
     let group: CleanupGroup
     @State private var hovered = false
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var expanded: Bool { state.expandedGroups.contains(group.id) }
     private var selection: CleanupGroupSelection { group.selection(in: store.selectedFindings) }
     private var uniformSafety: String? { Set(group.findings.map(\.safety)).count == 1 ? group.findings.first?.safety : nil }
@@ -19,7 +20,9 @@ struct CleanupGroupRow: View {
                     group.toggle(in: &store.selectedFindings)
                 }.frame(width: 18, height: 18)
                 Button {
-                    if expanded { state.expandedGroups.remove(group.id) } else { state.expandedGroups.insert(group.id) }
+                    EbbMotion.disclose(reduceMotion: reduceMotion) {
+                        if expanded { state.expandedGroups.remove(group.id) } else { state.expandedGroups.insert(group.id) }
+                    }
                 } label: {
                     HStack(spacing: 15) {
                         Image(systemName: EbbCategory.symbol(group.category)).font(.system(size: 19, weight: .regular)).foregroundStyle(EbbTheme.blue)

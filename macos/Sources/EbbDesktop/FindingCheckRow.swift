@@ -8,6 +8,7 @@ struct FindingCheckRow: View {
     var showsSafety = true
     @State private var hovered = false
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -16,7 +17,9 @@ struct FindingCheckRow: View {
                     if $0 { store.selectedFindings.insert(finding.id) } else { store.selectedFindings.remove(finding.id) }
                 })).disabled(!finding.canReview)
                 Button {
-                    if state.expanded.contains(finding.id) { state.expanded.remove(finding.id) } else { state.expanded.insert(finding.id) }
+                    EbbMotion.disclose(reduceMotion: reduceMotion) {
+                        if state.expanded.contains(finding.id) { state.expanded.remove(finding.id) } else { state.expanded.insert(finding.id) }
+                    }
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: state.expanded.contains(finding.id) ? "chevron.down" : "chevron.right").font(.system(size: 11)).foregroundStyle(EbbTheme.muted)

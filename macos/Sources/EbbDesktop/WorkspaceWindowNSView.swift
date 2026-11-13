@@ -8,6 +8,7 @@ final class WorkspaceWindowNSView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window else { return }
+        store?.workspaceWindow = window
         if scanAccessory == nil, let store {
             let accessory = NSTitlebarAccessoryViewController()
             accessory.layoutAttribute = .left

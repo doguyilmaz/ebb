@@ -9,7 +9,7 @@ struct WorkspaceNavigation: View {
     var body: some View {
         VStack(spacing: 5) {
             VStack(spacing: 6) {
-                Image(nsImage: NSApplication.shared.applicationIconImage).resizable().interpolation(.high).frame(width: 46, height: 46)
+                Image(nsImage: EbbBrandMark.image(size: 46, bands: true, monochrome: false)).frame(width: 46, height: 46)
                 Text("ebb").font(.system(size: 17, weight: .semibold))
             }.padding(.top, 14).padding(.bottom, 20).accessibilityElement(children: .ignore).accessibilityLabel("ebb")
             ForEach(primary) { section in item(section) }

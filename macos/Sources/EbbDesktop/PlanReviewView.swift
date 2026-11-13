@@ -14,16 +14,19 @@ struct PlanReviewView: View {
 
     private var runnable: Int { plan.items.filter { $0.blocked == nil && $0.action.kind != "manual" }.count }
     private var appRemoval: Bool { plan.source == "native-apps" }
+    private var appReset: Bool { plan.source == "native-app-reset" }
+    private var appContext: Bool { appRemoval || appReset }
+    private var uniformSafety: String? { Set(plan.items.map(\.safety)).count == 1 ? plan.items.first?.safety : nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack {
-                EbbLabel(text: finished ? (appRemoval ? "Removal result" : "Cleanup result") : (appRemoval ? "Application removal" : "Cleanup plan"))
+                EbbLabel(text: finished ? (appContext ? "Removal result" : "Cleanup result") : (appReset ? "Application data" : appRemoval ? "Application removal" : "Cleanup plan"))
                 Spacer()
                 Image(systemName: "checklist").foregroundStyle(EbbTheme.muted)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text(finished ? (approveOnly ? "Plan approved." : (appRemoval ? "Removal finished" : "Cleanup finished")) : (appRemoval ? "Review the removal" : "Review the cleanup"))
+                Text(finished ? (approveOnly ? "Plan approved." : (appContext ? "Removal finished" : "Cleanup finished")) : (appReset ? "Review the app reset" : appRemoval ? "Review the removal" : "Review the cleanup"))
                     .font(EbbTheme.strong(23)).tracking(-0.8)
                 Spacer()
             }
@@ -50,31 +53,15 @@ struct PlanReviewView: View {
                 Text("Nothing has been touched. The client that made this plan can now execute it.").font(EbbTheme.body(13))
             } else {
                 HStack {
-                    EbbBadge(text: "\(runnable) \(runnable == 1 ? "item" : "items") to review")
+                    Text("\(runnable.formatted()) \(runnable == 1 ? "item" : "items")\(appContext ? " · Move to Trash" : " to review")").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+                    if let safety = uniformSafety { EbbBadge(text: safety) }
                     Spacer()
                     Text(DiskFormat.bytes(plan.bytes)).font(EbbTheme.number(28)).foregroundStyle(EbbTheme.ink)
                 }
                 WorkspaceScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
-                            HStack(alignment: .top, spacing: 16) {
-                                Text(String(format: "%02d", index + 1)).font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted).padding(.top, 5)
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack {
-                                        Text(item.title ?? URL(fileURLWithPath: item.path).lastPathComponent).font(.system(size: 15, weight: .semibold))
-                                        EbbBadge(text: item.safety, color: item.safety == "regenerable" ? EbbTheme.green : EbbTheme.orange)
-                                        Spacer()
-                                        Text(DiskFormat.bytes(item.bytes)).font(EbbTheme.mono(11))
-                                    }
-                                    Text(item.action.kind == "trash" ? "Move to Trash" : item.action.kind == "delete" ? "Delete permanently" : item.action.kind == "command" ? "Run the app’s cleanup tool" : "Handle in the app that owns it").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                                    Text(item.path).font(EbbTheme.mono(10)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                    if let blocked = item.blocked { Text(blocked).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.orange) }
-                                    ForEach(item.warnings, id: \.self) { Text($0).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted) }
-                                    if !item.command.isEmpty { Text(item.command.joined(separator: " ")).font(EbbTheme.mono(10)) }
-                                    if let hint = item.action.hint { Text(hint).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted) }
-                                }
-                            }.padding(.vertical, 16)
-                                .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
+                            PlanReviewItemRow(item: item, index: index, appContext: appContext, showsSafety: uniformSafety == nil)
                         }
                     }
                 }.frame(height: min(360, max(120, CGFloat(plan.items.count) * 100)))
@@ -93,7 +80,7 @@ struct PlanReviewView: View {
                 Spacer()
                 Button(finished ? "Close" : "Go back") { dismiss() }.disabled(running).keyboardShortcut(.cancelAction)
                 if !finished {
-                    Button(approveOnly ? "Approve this plan" : (appRemoval ? "Move \(runnable) \(runnable == 1 ? "item" : "items") to Trash" : "Remove selected files")) { Task { await run() } }
+                    Button(approveOnly ? "Approve this plan" : (appContext ? "Move \(runnable) \(runnable == 1 ? "item" : "items") to Trash" : "Remove selected files")) { Task { await run() } }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
                         .disabled(running || runnable == 0 || (plan.needsApproval && !confirmed))
                 }
