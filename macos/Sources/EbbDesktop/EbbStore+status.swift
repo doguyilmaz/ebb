@@ -29,6 +29,7 @@ extension EbbStore {
             reclaimable = 0
             presets = []
             apps = []
+            appsState.selectedPath = nil
             supportsAppRemovalSelection = false
             selectedFindings.removeAll()
             selectedPaths.removeAll()

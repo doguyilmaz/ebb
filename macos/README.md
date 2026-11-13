@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.5.1 214
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.6.0 218
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.3.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.6.0`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -76,6 +76,14 @@ Page cancellation preserves the presented folder, clears abandoned navigation in
 This preview still reuses an existing engine when one is running. The installed service was observed at `0.1.6` and has deliberately not been restarted. The new helper behavior is verified with an isolated QA engine. Fully automatic selective app removal requires `selective-app-removal-v1`; an older engine is detected and the action is disabled.
 
 
-## Current workspace validation (0.5.1 / 214)
+## Earlier workspace validation
 
 The current release Swift suite passes 62 tests. Go passes 386 tests across 33 packages, plus 140 focused race tests and `go vet`. The native integration smoke passes against a fresh generated home. Native GUI QA covers full scan, unchanged checks, cancellation while navigating, fixed selection/review, chart drill-down/expansion, readable small ring labels, settings disclosures, light/dark appearance and narrow-window layout. See [the design and verification record](../docs/NATIVE-WORKSPACE-DESIGN.md) for measured scope and limitations. The existing Preview app and installed daemon remain untouched.
+
+## Current apps workflow (0.6.0 / 218)
+
+The release Swift suite passes 85 tests. Apps now supports a native application chooser, a single-app file-URL drop, Finder/Open With URL intake, persistent selection across navigation, and local export of the visible list. CSV contains one summary row per app; JSON retains exact related-file locations and scan provenance. Encoding and atomic file writing run on an actor. Choosing an app only selects a scanned app; it never creates a removal plan.
+
+Native GUI QA on build 216 exercised chooser selection, JSON export, filtered CSV export, clearing an incompatible filter when another app is chosen, and selection retained after visiting Storage. The saved files were parsed and checked, then removed. Build 217 verified scrolling to a programmatically chosen offscreen row and exposed concurrent chooser panels; build 218 guards that operation. The file-provider bridge is unit-tested; direct Finder pointer dragging and Launch Services Open With delivery remain manual QA gaps. See [the intake/export record](../docs/qa/native-app-intake-export.md).
+
+The installed `0.1.6` engine is still reused when present. The new helper and selective app-data removal/restore were tested in isolated fixtures; no installed daemon was replaced and no real app was removed. [Coverage and remaining work](../docs/NATIVE-COVERAGE.md) tracks the reference capabilities without claiming full parity.

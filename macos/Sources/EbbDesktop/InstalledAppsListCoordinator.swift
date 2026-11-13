@@ -23,6 +23,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let index = apps.firstIndex { $0.path == selection.wrappedValue } ?? -1
         if table?.selectedRow != index {
             table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false)
+            if index >= 0 { table?.scrollRowToVisible(index) }
         }
     }
 

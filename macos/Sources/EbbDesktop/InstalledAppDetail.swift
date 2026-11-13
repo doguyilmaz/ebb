@@ -26,7 +26,7 @@ struct InstalledAppDetail: View {
                         Text(app.name).font(.system(size: 23, weight: .semibold)).lineLimit(2).help(app.name)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(app.version.map { "Version " + $0 } ?? "Application")
-                            .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(app.bundleId)
+                            .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(app.bundleId).textSelection(.enabled)
                     }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 80)
                     VStack(alignment: .trailing, spacing: 5) {
                         Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.number(24)).monospacedDigit().fixedSize()

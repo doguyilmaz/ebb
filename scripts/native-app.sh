@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="${1:-0.3.1}"
+version="${1:-0.6.0}"
 build="${2:-${BUILD_NUMBER:-$(git rev-list --count HEAD)}}"
 if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo "version must be MAJOR.MINOR.PATCH: $version" >&2

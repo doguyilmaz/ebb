@@ -26,10 +26,10 @@ This is a capability inventory and focused source review. It does not claim exha
 | App reset keeping the bundle; cache-only selection | New native flow | Active light/dark UI and packaged-engine data-only Trash/undo fixture passed; cookies/web data excluded from cache-only shortcut |
 | Shared app data and protected/authorization-requiring bundles | Kept or manual in UI/planner | Continue execution-time revalidation review |
 | Orphaned app data | Implemented detector/review | Broader matching coverage, app discovery completeness and external roots remain audit items |
-| Trash and operation history/restore | Implemented | Exercise app-data-only removal and restore on an isolated fixture |
+| Trash and operation history/restore | Implemented and fixture-verified | App-data-only Trash/undo retained the bundle and restored exact file bytes; continue execution-time identity checks |
 | Quick task entry points and menu bar | New native implementation | Active window, Launch Services reopen and preference checks passed; direct status-menu traversal remains a tooling gap |
-| App drag/drop and Finder handoff | Missing | Native URL intake and exact scanned-app identity validation |
-| App/file inventory export | Missing | User-chosen local JSON/CSV export without auto-upload |
+| App drag/drop and Finder handoff | Native chooser, single-app URL drop and Open With handler implemented | Chooser GUI and file-provider bridge verified; direct Finder dragging and Launch Services file-event delivery remain manual QA gaps. Intake selects only known scanned apps |
+| App/file inventory export | Visible app list exports to user-chosen JSON/CSV | GUI save panels and parsed output verified. JSON includes related-file locations; other inventories remain separate work |
 | Homebrew-aware package/app lifecycle | Partial package attribution | Package inventory is not a package updater/uninstaller; dedicated reviewed actions needed |
 | App updates (Sparkle/Homebrew/App Store) | Missing | Public API/distribution feasibility; do not import private App Store updater APIs |
 | Universal binary slimming | Missing | Signature/resource integrity and recoverability need a dedicated design |

@@ -14,6 +14,7 @@ final class EbbStore: ObservableObject {
             expandedChart = nil
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
+            if section != .apps { appsState.pendingURL = nil }
         }
     }
     @Published var expandedChart: WorkspaceChart?
@@ -43,6 +44,7 @@ final class EbbStore: ObservableObject {
     @Published var busyAction: String?
     let exploreState = ExploreState()
     let findingsState = FindingsState()
+    let appsState: InstalledAppsState
     let historyState = HistoryState()
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
@@ -68,6 +70,8 @@ final class EbbStore: ObservableObject {
     let pages = PageLoadState()
     private var refreshing = false
     private var refreshAgain = false
+
+    init(appsState: InstalledAppsState? = nil) { self.appsState = appsState ?? InstalledAppsState() }
 
     var client: EbbClient? {
         if case .ready(let client) = connection { return client }

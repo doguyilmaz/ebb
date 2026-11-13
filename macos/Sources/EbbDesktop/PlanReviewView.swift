@@ -71,7 +71,7 @@ struct PlanReviewView: View {
                         Text("I understand what will be removed.").font(EbbTheme.strong(14))
                     }.padding(12).background(EbbTheme.paleOrange)
                 }
-                Text("Moving to Trash can be undone. Deleting or running a tool cannot. Every item is checked again before it is touched.")
+                Text(appContext ? "These files move to Trash. Restore them from Removed files if needed." : "Trashed files can be restored. Permanent deletion and cleanup tool actions cannot be undone.")
                     .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
             }
             if let error { Text(error).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.orange).textSelection(.enabled) }

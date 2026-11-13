@@ -1,30 +1,41 @@
 import EbbCore
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct InstalledAppsView: View {
     @ObservedObject var store: EbbStore
+    @ObservedObject private var state: InstalledAppsState
     @StateObject private var activity = AppActivity()
-    @AppStorage("apps.filter") private var filter = ""
-    @AppStorage("apps.sort") private var sort = "total"
-    @State private var selectedPath: String?
+    @State private var dropTarget = false
+    @State private var exporting = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(store: EbbStore) { self.store = store; state = store.appsState }
 
     private var visible: [InstalledApp] {
-        store.apps.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) || $0.bundleId.localizedCaseInsensitiveContains(filter) }.sorted {
-            if sort == "name" { return $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            if sort == "library", $0.leftoverBytes != $1.leftoverBytes { return $0.leftoverBytes > $1.leftoverBytes }
+        store.apps.filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) || $0.bundleId.localizedCaseInsensitiveContains(state.filter) }.sorted {
+            if state.sort == "name" { return $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            if state.sort == "library", $0.leftoverBytes != $1.leftoverBytes { return $0.leftoverBytes > $1.leftoverBytes }
             if $0.bytes + $0.leftoverBytes != $1.bytes + $1.leftoverBytes { return $0.bytes + $0.leftoverBytes > $1.bytes + $1.leftoverBytes }
             return $0.path < $1.path
         }
     }
 
-    private var selected: InstalledApp? { visible.first { $0.path == selectedPath } ?? visible.first }
-
     var body: some View {
+        let listed = visible
+        let selected = listed.first { $0.path == state.selectedPath } ?? listed.first
         VStack(spacing: 0) {
             HStack {
-                EbbPageHeading(title: "Apps", subtitle: "Applications and their related files. Review what goes; keep what matters.")
+                EbbPageHeading(title: "Apps", subtitle: "Choose an app or drop one here. Review its files before removing anything.")
                 Spacer(minLength: 20)
                 Text("\(store.apps.count) in this scan").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+                Button("Choose app…") { Task { await store.chooseApplication() } }.fixedSize().disabled(state.choosingApplication)
+                Menu(exporting ? "Exporting…" : "Export…") {
+                    ForEach(AppExportFormat.allCases, id: \.self) { format in
+                        Button(format.title) { Task { await export(format, apps: listed) } }
+                    }
+                }.frame(width: 100).disabled(exporting || listed.isEmpty)
             }.padding(24)
             if store.apps.isEmpty {
                 EmptyState(title: store.loading ? "Reading applications…" : "Include your apps in a scan", message: "Scan your home folder for personal apps and Library data, or scan this Mac to include /Applications.", symbol: "square.grid.2x2") {
@@ -33,17 +44,17 @@ struct InstalledAppsView: View {
             } else {
                 HStack(spacing: 0) {
                     VStack(spacing: 12) {
-                        EbbSearchField(prompt: "Find an app", text: $filter).padding(.horizontal, 16).padding(.top, 16)
+                        EbbSearchField(prompt: "Find an app", text: $state.filter).padding(.horizontal, 16).padding(.top, 16)
                         HStack {
-                            Text("\(visible.count) \(visible.count == 1 ? "app" : "apps")").foregroundStyle(EbbTheme.muted)
+                            Text("\(listed.count) \(listed.count == 1 ? "app" : "apps")").foregroundStyle(EbbTheme.muted)
                             Spacer()
-                            Picker("Sort", selection: $sort) {
+                            Picker("Sort", selection: $state.sort) {
                                 Text("Size").tag("total")
                                 Text("Library data").tag("library")
                                 Text("Name").tag("name")
                             }.labelsHidden().frame(width: 130)
                         }.font(.system(size: 13)).padding(.horizontal, 18)
-                        InstalledAppsList(apps: visible, running: activity.runningPaths, selection: $selectedPath)
+                        InstalledAppsList(apps: listed, running: activity.runningPaths, selection: $state.selectedPath)
                     }.frame(width: 330)
                     Divider()
                     if let selected {
@@ -54,8 +65,38 @@ struct InstalledAppsView: View {
                 }.background(EbbTheme.panel.opacity(0.35))
             }
         }
-        .onChange(of: filter) { _ in if !visible.contains(where: { $0.path == selectedPath }) { selectedPath = visible.first?.path } }
-        .onChange(of: visible.map(\.path)) { paths in if !paths.contains(selectedPath ?? "") { selectedPath = paths.first } }
-        .onAppear { if selectedPath == nil { selectedPath = visible.first?.path } }
+        .overlay {
+            RoundedRectangle(cornerRadius: 14).stroke(EbbTheme.tide, lineWidth: 2).padding(12).opacity(dropTarget ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: dropTarget).allowsHitTesting(false)
+        }
+        .onDrop(of: [UTType.fileURL], isTargeted: $dropTarget) { providers in
+            ApplicationDropReceiver.receive(providers) { [weak store] result in
+                switch result {
+                case .success(let url): store?.openApplication(url)
+                case .failure(let error): store?.error = error.localizedDescription
+                }
+            }
+        }
+        .onChange(of: listed.map(\.path)) { paths in keepSelectionVisible(paths) }
+        .onAppear { keepSelectionVisible(listed.map(\.path)) }
+    }
+
+    private func keepSelectionVisible(_ paths: [String]) {
+        if !paths.contains(state.selectedPath ?? "") { state.selectedPath = paths.first }
+    }
+
+    private func export(_ format: AppExportFormat, apps: [InstalledApp]) async {
+        guard !exporting else { return }
+        exporting = true
+        defer { exporting = false }
+        let scan = store.status?.last
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = format == .csv ? [.commaSeparatedText] : [.json]
+        panel.nameFieldStringValue = "ebb-apps." + format.rawValue
+        panel.prompt = "Export"
+        panel.message = format == .csv ? "One row per visible app, including its location and size." : "Visible apps and their related file locations from this scan."
+        guard await panel.begin() == .OK, let url = panel.url else { return }
+        do { try await AppInventoryExporter.shared.write(apps: apps, scan: scan, format: format, to: url) }
+        catch { store.error = error.localizedDescription }
     }
 }

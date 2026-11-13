@@ -82,7 +82,7 @@ extension EbbStore {
                 reclaimable = response.reclaimable
                 selectedFindings.formIntersection(Set(findings.map(\.id)))
             case .apps:
-                guard status?.last != nil else { return }
+                guard status?.last != nil else { resolvePendingApplication(); return }
                 async let appList: AppsResponse = client.get("/apps")
                 async let engine: Health = client.get("/health")
                 let (response, health) = try await (appList, engine)
@@ -90,6 +90,7 @@ extension EbbStore {
                 guard pages.request == request else { return }
                 apps = response.apps
                 supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
+                resolvePendingApplication()
             case .duplicates:
                 let value: DuplicatesState = try await client.get("/duplicates")
                 try Task.checkCancellation()
