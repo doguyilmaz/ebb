@@ -55,7 +55,9 @@ enum DiskFormat {
 
     private static let scanDisplay: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.dateStyle = .medium
         formatter.timeStyle = .medium
+        formatter.doesRelativeDateFormatting = true
         return formatter
     }()
 

@@ -9,7 +9,7 @@ struct DashboardCleanupView: View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Ready to review", systemImage: "sparkles").font(.system(size: 14, weight: .semibold)).foregroundStyle(EbbTheme.tide)
             Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.number(36)).monospacedDigit()
-            Text(groups == 0 ? "No removable groups were found in the files included in this scan." : "\(groups) groups of files, from app caches to old installers. You choose what goes.")
+            Text(groups == 0 ? "No removable files were found in this scan." : "Choose what to remove. You will see the exact files and locations before anything changes.")
                 .font(.system(size: 14)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button {

@@ -44,7 +44,7 @@ The installed engine reports `0.1.6`. Its saved scan inspected during this pass 
 Fast completions show a brief non-blocking checkmark acknowledgement in the fixed-size Scan control. This is presentation feedback only: no scan work or subsequent input waits for it. The toolbar keeps the completed scan mode/time after the acknowledgement ends.
 
 
-## Final native QA — 0.4.0 / 205
+## Final native QA — 0.4.0 / 206
 
 - The fixed titlebar shows the selected location, current phase/file count, persistent completion mode/time, and an explicit stopped state. Its spinner does not replace the button's accessibility role. Scan/Stop share one fixed-size control. No progress or selection panel is inserted into page content.
 - A full scan was started on a generated fixture with 502,500 additional empty folders. Browse remained usable while the toolbar showed live progress and Stop. Stopping preserved the prior map, totals and path; the titlebar said “Scan stopped · previous results kept”. No alert or result replacement occurred.
@@ -59,6 +59,8 @@ Validation: 62 release Swift tests; 386 Go tests across 33 packages; 140 focused
 
 ## Comparison package
 
-Build: `EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.4.0 205`.
+Build: `EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.4.0 206`.
 
 New app: `dist/native-refined/ebb Refined.app`, identifier `com.doguyilmaz.ebb.desktop.refined`. Preview 0.3.1 / 197 remains at `dist/native-preview/ebb Preview.app`; Preview 0.3.0 / 194 and Studio 0.2.0 / 193 remain preserved. The refined app still follows existing engine ownership: a running engine is reused, and only an app-owned helper is stopped on quit. The installed daemon is still 0.1.6; bundled 0.4.0 engine changes were verified separately rather than replacing that daemon during design QA.
+
+The final real-data pass opened the Refined package against the existing saved scan without starting a scan or cleanup. The titlebar uses a relative calendar day plus time so yesterday's saved result is not presented as a time-only result today. The overview review panel avoids exposing the detector-group count as a product-level category count.

@@ -7,7 +7,7 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.4.0 205
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.4.0 206
 ```
 
 This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.3.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
@@ -76,6 +76,6 @@ Page cancellation preserves the presented folder, clears abandoned navigation in
 This preview still reuses an existing engine when one is running. The installed service was observed at `0.1.6` and has deliberately not been restarted. The new helper behavior is verified with an isolated QA engine. Fully automatic selective app removal requires `selective-app-removal-v1`; an older engine is detected and the action is disabled.
 
 
-## Current workspace validation (0.4.0 / 205)
+## Current workspace validation (0.4.0 / 206)
 
 The current release Swift suite passes 62 tests. Go passes 386 tests across 33 packages, plus 140 focused race tests and `go vet`. The native integration smoke passes against a fresh generated home. Native GUI QA covers full scan, unchanged checks, cancellation while navigating, fixed selection/review, chart drill-down/expansion, readable small ring labels, settings disclosures, light/dark appearance and narrow-window layout. See [the design and verification record](../docs/NATIVE-WORKSPACE-DESIGN.md) for measured scope and limitations. The existing Preview app and installed daemon remain untouched.
