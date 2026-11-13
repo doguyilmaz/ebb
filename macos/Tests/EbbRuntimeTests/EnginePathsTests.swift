@@ -3,6 +3,21 @@ import XCTest
 @testable import EbbRuntime
 
 final class EnginePathsTests: XCTestCase {
+    func testCustomStateDirectoryMatchesTheEngine() throws {
+        let custom = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-xdg-state-" + UUID().uuidString, isDirectory: true)
+        let paths = try EnginePaths.resolve(environment: ["XDG_STATE_HOME": custom.path])
+        let state = custom.appendingPathComponent("ebb", isDirectory: true)
+        XCTAssertEqual(paths.stateDirectory, state)
+        XCTAssertEqual(paths.serverRecord, state.appendingPathComponent("server.json"))
+        XCTAssertEqual(paths.token, state.appendingPathComponent("ui-token"))
+        XCTAssertEqual(paths.port, 47_340)
+    }
+
+    func testEmptyStateOverrideKeepsTheDefault() throws {
+        let paths = try EnginePaths.resolve(environment: ["XDG_STATE_HOME": ""])
+        XCTAssertEqual(paths.stateDirectory, FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/state/ebb", isDirectory: true))
+    }
+
     func testSandboxRequiresAnIsolatedHomeAndExplicitPort() throws {
         let home = FileManager.default.temporaryDirectory
             .appendingPathComponent("ebb-runtime-\(UUID().uuidString)", isDirectory: true)
@@ -13,6 +28,7 @@ final class EnginePathsTests: XCTestCase {
             "EBB_SANDBOX": "1",
             "EBB_HOME": home.path,
             "EBB_PORT": "47431",
+            "XDG_STATE_HOME": "/ignored-in-sandbox",
         ]
         let paths = try EnginePaths.resolve(environment: environment)
         XCTAssertEqual(paths.port, 47_431)

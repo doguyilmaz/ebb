@@ -38,7 +38,7 @@ struct InstalledAppsView: View {
                 }.frame(width: 100).disabled(exporting || listed.isEmpty)
             }.padding(24)
             if store.apps.isEmpty {
-                EmptyState(title: store.loading ? "Reading applications…" : "Include your apps in a scan", message: "Scan your home folder for personal apps and Library data, or scan this Mac to include /Applications.", symbol: "square.grid.2x2") {
+                EmptyState(title: store.loading ? "Reading applications…" : "Include your apps in a scan", message: "Scan a folder containing apps, your home folder for personal apps and Library data, or this Mac for /Applications.", symbol: "square.grid.2x2") {
                     Button("Scan this Mac") { Task { await store.scan(full: true) } }.disabled(store.working)
                 }
             } else {

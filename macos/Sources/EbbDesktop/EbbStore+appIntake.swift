@@ -38,7 +38,7 @@ extension EbbStore {
             appsState.filter = ""
             appsState.selectedPath = path
         case .notScanned:
-            error = "This app is not in the scan. Include your home folder or scan this Mac, then choose it again."
+            error = "This app is not in the scan. Scan its containing folder, then choose it again."
         case .invalid:
             error = "Choose one local application bundle (.app)."
         }

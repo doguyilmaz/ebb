@@ -103,7 +103,12 @@ func (s Source) library(dir string) string { return filepath.Join(s.Env.Home(), 
 func (s Source) entries() map[string][]string {
 	out := map[string][]string{}
 	for _, p := range places {
-		des, _ := os.ReadDir(s.library(p.dir))
+		dir := s.library(p.dir)
+		id, ok := s.Tree.Lookup(s.Links.Real(dir))
+		if !ok || s.Tree.Node(id).Flags&(tree.FlagDenied|tree.FlagMount) != 0 {
+			continue
+		}
+		des, _ := os.ReadDir(dir)
 		for _, de := range des {
 			out[p.dir] = append(out[p.dir], de.Name())
 		}
@@ -119,44 +124,39 @@ func (s Source) target(path string) (finding.Target, bool) {
 		t.Bytes, t.Alloc = s.Tree.Reclaimable(id), s.Tree.Node(id).Alloc
 		return t, true
 	}
-	// A folder the scan did not see is not vouched for; a small file was only counted in its folder.
+	// Only a scanned, readable directory can vouch for a folded small file.
+	// In particular, scanning Applications alone must not pull unrelated
+	// Library files into the removal UI. Larger or newly created files need
+	// their own scan node, matching the planner's small-file fallback.
+	parent, ok := s.Tree.Lookup(filepath.Dir(s.Links.Real(path)))
+	if !ok {
+		return t, false
+	}
+	n := s.Tree.Node(parent)
+	if n.Kind != tree.KindDir || n.Flags&(tree.FlagDenied|tree.FlagMount) != 0 {
+		return t, false
+	}
 	fi, err := os.Lstat(path)
 	if err != nil || !fi.Mode().IsRegular() {
 		return t, false
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		if st.Blocks*512 >= 1<<20 {
+			return t, false
+		}
 		t.Bytes = uint64(st.Blocks) * 512
 		t.Alloc = t.Bytes
+		return t, true
 	}
-	return t, true
+	return t, false
 }
 
-// Installed lists the apps in /Applications and ~/Applications (and one
-// folder deep, for Setapp and vendor folders) as the scan saw them, biggest
+// Installed lists apps in standard app locations and the chosen scan folder
+// (and one folder deep, for vendor folders) as the scan saw them, biggest
 // first. complete is false when an app could not be identified: then what
 // other apps left behind cannot be told apart from what it uses.
 func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
-	var bundles []string
-	for _, d := range []string{"/Applications", filepath.Join(s.Env.Home(), "Applications")} {
-		id, ok := s.Tree.Lookup(s.Links.Real(d))
-		if !ok {
-			continue
-		}
-		for _, c := range s.Tree.Children(id) {
-			n := s.Tree.Node(c)
-			switch {
-			case n.Kind != tree.KindDir:
-			case strings.HasSuffix(n.Name, ".app"):
-				bundles = append(bundles, s.Tree.Path(c))
-			default:
-				for _, cc := range s.Tree.Children(c) {
-					if nn := s.Tree.Node(cc); nn.Kind == tree.KindDir && strings.HasSuffix(nn.Name, ".app") {
-						bundles = append(bundles, s.Tree.Path(cc))
-					}
-				}
-			}
-		}
-	}
+	bundles := s.scannedBundles()
 	infos := make([]info, len(bundles))
 	errs := make([]error, len(bundles))
 	sem := make(chan struct{}, 4)

@@ -44,7 +44,14 @@ struct EnginePaths {
             port = 47_340
         }
 
-        let stateDirectory = home.appendingPathComponent(".local/state/ebb", isDirectory: true)
+        let stateDirectory: URL
+        if !sandbox, let stateHome = environment["XDG_STATE_HOME"], !stateHome.isEmpty {
+            // Match internal/sys.StateDir: the helper receives this same
+            // environment, so discovery and token reads must use its location.
+            stateDirectory = URL(fileURLWithPath: stateHome, isDirectory: true).appendingPathComponent("ebb", isDirectory: true)
+        } else {
+            stateDirectory = home.appendingPathComponent(".local/state/ebb", isDirectory: true)
+        }
         return EnginePaths(
             stateDirectory: stateDirectory,
             serverRecord: stateDirectory.appendingPathComponent("server.json"),

@@ -223,7 +223,7 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 	}
 	i := slices.IndexFunc(p.Apps, matches)
 	if i < 0 {
-		return nil, fmt.Errorf("no app %q in Applications (see ebb apps)", name)
+		return nil, fmt.Errorf("no app %q in the scan (see ebb apps)", name)
 	}
 	if slices.ContainsFunc(p.Apps[i+1:], matches) {
 		return nil, fmt.Errorf("more than one app matches %q: select its exact application path", name)

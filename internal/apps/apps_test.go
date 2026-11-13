@@ -139,6 +139,36 @@ func TestInstalledAppsAndTheirLeftovers(t *testing.T) {
 	}
 }
 
+func TestAppOnlyScanDoesNotOfferUnscannedLibraryFiles(t *testing.T) {
+	s, home := fixture(t)
+	res, err := walk.Scan(context.Background(), walk.Options{Root: filepath.Join(home, "Applications")}, time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Tree = res.Tree
+	installed, complete := s.Installed(context.Background())
+	if !complete || len(installed) != 2 {
+		t.Fatalf("app inventory missing: complete=%v apps=%d", complete, len(installed))
+	}
+	for _, app := range installed {
+		if len(app.Leftovers) != 0 || app.LeftoverBytes != 0 {
+			t.Fatalf("offered unscanned Library files for %s: %+v", app.Name, app.Leftovers)
+		}
+	}
+}
+
+func TestAppTargetsDoNotTreatNewLargeFilesAsFoldedSmallFiles(t *testing.T) {
+	s, home := fixture(t)
+	path := filepath.Join(home, "Library", "Preferences", "com.example.Notely.large.plist")
+	put(t, path, 2<<20)
+	if target, ok := s.target(path); ok {
+		t.Fatalf("new large file was absent from the scan: %+v", target)
+	}
+	if _, ok := s.target(filepath.Join(home, "Library", "Preferences", "com.example.Notely.plist")); !ok {
+		t.Fatal("small file in a scanned folder should remain available")
+	}
+}
+
 func TestOrphansAreConservative(t *testing.T) {
 	s, _ := fixture(t)
 	installed, _ := s.Installed(context.Background())
