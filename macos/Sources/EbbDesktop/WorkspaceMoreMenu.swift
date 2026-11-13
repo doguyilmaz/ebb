@@ -1,21 +1,31 @@
+import AppKit
 import SwiftUI
 
-struct WorkspaceMoreMenu: View {
+struct WorkspaceMoreMenu: NSViewRepresentable {
     @Binding var selection: SidebarSection
-    @Binding var showing: Bool
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach([SidebarSection.sources, .history, .activity]) { section in
-                Button { selection = section; showing = false } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: section.symbol).font(.system(size: 16)).frame(width: 22)
-                        Text(section.rawValue).font(.system(size: 14))
-                        Spacer()
-                        if selection == section { Image(systemName: "checkmark").foregroundStyle(EbbTheme.tide) }
-                    }.padding(11).contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
-        }.padding(7).frame(width: 210).foregroundStyle(EbbTheme.ink)
+    func makeCoordinator() -> WorkspaceMoreMenuCoordinator { WorkspaceMoreMenuCoordinator(selection: $selection) }
+
+    func makeNSView(context: Context) -> WorkspaceMoreButton {
+        let button = WorkspaceMoreButton(frame: NSRect(x: 0, y: 0, width: 74, height: 54), pullsDown: true)
+        button.removeAllItems()
+        button.addItem(withTitle: "More")
+        for section in [SidebarSection.sources, .history, .activity] {
+            button.addItem(withTitle: section.rawValue)
+            button.lastItem?.representedObject = section.rawValue
+            button.lastItem?.image = NSImage(systemSymbolName: section.symbol, accessibilityDescription: nil)
+        }
+        button.target = context.coordinator
+        button.action = #selector(WorkspaceMoreMenuCoordinator.choose(_:))
+        button.setAccessibilityLabel("More")
+        button.setAccessibilityHelp("Insights, scan history and removed files")
+        return button
+    }
+
+    func updateNSView(_ button: WorkspaceMoreButton, context: Context) {
+        context.coordinator.selection = $selection
+        button.hasSelectedSection = [.sources, .history, .activity].contains(selection)
+        for item in button.itemArray { item.state = item.representedObject as? String == selection.rawValue ? .on : .off }
+        button.needsDisplay = true
     }
 }

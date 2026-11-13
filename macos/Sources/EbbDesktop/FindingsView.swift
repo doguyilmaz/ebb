@@ -44,15 +44,15 @@ struct FindingsView: View {
                 let count = CleanupGroup.grouped(visible).count
                 Text("\(count) \(count == 1 ? "group" : "groups")").font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
             }.padding(.horizontal, 22).padding(.bottom, 16)
-            List {
-                ForEach(CleanupGroup.grouped(visible)) { group in
-                    CleanupGroupRow(store: store, state: state, group: group)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 22, bottom: 10, trailing: 22)).listRowBackground(Color.clear)
+            WorkspaceScrollView {
+                LazyVStack(spacing: 14) {
+                    ForEach(CleanupGroup.grouped(visible)) { group in
+                        CleanupGroupRow(store: store, state: state, group: group)
+                    }
+                    if visible.isEmpty && !store.loading { Text("No matching files to review.").foregroundStyle(.secondary).padding(24) }
                 }
-                if visible.isEmpty && !store.loading { Text("No matching files to review.").foregroundStyle(.secondary).padding(24) }
-            }.listStyle(.plain).modifier(EbbListSurface())
-
-
+                .padding(.horizontal, 22).padding(.bottom, 22)
+            }
         }
     }
 

@@ -5,6 +5,9 @@ struct FindingCheckRow: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: FindingsState
     let finding: FindingView
+    var showsSafety = true
+    @State private var hovered = false
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -17,15 +20,17 @@ struct FindingCheckRow: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: state.expanded.contains(finding.id) ? "chevron.down" : "chevron.right").font(.system(size: 11)).foregroundStyle(EbbTheme.muted)
-                        Text(finding.title).font(.system(size: 14, weight: .medium)).lineLimit(2)
+                        Text(finding.title).underline(focused).font(.system(size: 14, weight: .medium)).lineLimit(2)
+                            .foregroundStyle(hovered || focused ? EbbTheme.tide : EbbTheme.ink)
                         Spacer()
-                        EbbBadge(text: finding.safety)
+                        if showsSafety { EbbBadge(text: finding.safety) }
                         Text(DiskFormat.bytes(finding.bytes)).font(.system(size: 14)).monospacedDigit().frame(width: 84, alignment: .trailing)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Details for " + finding.title)
+                }.buttonStyle(.plain).focused($focused).modifier(QuietFocusStyle()).onHover { hovered = $0 }
+                    .accessibilityLabel("Details for " + finding.title).accessibilityValue(state.expanded.contains(finding.id) ? "Expanded" : "Collapsed")
             }.padding(.vertical, 15).padding(.leading, 50).padding(.trailing, 18)
             if state.expanded.contains(finding.id) {
-                FindingDetailView(store: store, finding: finding).padding(.leading, 82).padding(.trailing, 22).padding(.bottom, 18)
+                FindingDetailView(store: store, finding: finding).padding(.leading, 100).padding(.trailing, 22).padding(.bottom, 20)
             }
         }
     }

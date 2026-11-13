@@ -6,6 +6,7 @@ struct FindingDetailView: View {
     let finding: FindingView
     @State private var ignoring = false
     @State private var ignored: Bool
+    @State private var showsNote = false
 
     init(store: EbbStore, finding: FindingView) {
         self.store = store
@@ -19,7 +20,7 @@ struct FindingDetailView: View {
             Text("If you remove it").font(EbbTheme.strong(12))
             Text(finding.impact).foregroundStyle(EbbTheme.secondary)
             if let action = finding.actions.first {
-                Text(action.kind == "manual" ? "What to do yourself" : "How: \(action.kind)").font(EbbTheme.strong(12))
+                Text(action.kind == "manual" ? "Handle in the owning app" : action.kind == "trash" ? "Move to Trash" : action.kind == "delete" || action.kind == "empty-trash" ? "Delete permanently" : "Run the app’s cleanup tool").font(EbbTheme.strong(12))
                 if let hint = action.hint, !hint.isEmpty { Text(hint).font(EbbTheme.mono(11)).textSelection(.enabled) }
             }
             if finding.alloc > finding.bytes {
@@ -38,10 +39,15 @@ struct FindingDetailView: View {
                 }
             }
             if store.status?.askAvailable == true { AskView(client: store.client, target: ["findingId": finding.id]) }
-            NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "")
-            Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore finding") {
-                Task { ignoring = true; if await store.ignore(finding, undo: ignored) { ignored.toggle() }; ignoring = false }
-            }.disabled(ignoring)
+            if showsNote || !(finding.userNote ?? "").isEmpty {
+                NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "")
+            }
+            HStack(spacing: 18) {
+                Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore these files") {
+                    Task { ignoring = true; if await store.ignore(finding, undo: ignored) { ignored.toggle() }; ignoring = false }
+                }.disabled(ignoring)
+                if !showsNote && (finding.userNote ?? "").isEmpty { Button("Add a note…") { showsNote = true } }
+            }.buttonStyle(.borderless).foregroundStyle(EbbTheme.muted)
         }.font(EbbTheme.body(12))
     }
 }

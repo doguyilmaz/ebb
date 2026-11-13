@@ -64,3 +64,24 @@ Build: `EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.4.0 206`.
 New app: `dist/native-refined/ebb Refined.app`, identifier `com.doguyilmaz.ebb.desktop.refined`. Preview 0.3.1 / 197 remains at `dist/native-preview/ebb Preview.app`; Preview 0.3.0 / 194 and Studio 0.2.0 / 193 remain preserved. The refined app still follows existing engine ownership: a running engine is reused, and only an app-owned helper is stopped on quit. The installed daemon is still 0.1.6; bundled 0.4.0 engine changes were verified separately rather than replacing that daemon during design QA.
 
 The final real-data pass opened the Refined package against the existing saved scan without starting a scan or cleanup. The titlebar uses a relative calendar day plus time so yesterday's saved result is not presented as a time-only result today. The overview review panel avoids exposing the detector-group count as a product-level category count.
+
+
+## Active-window style follow-up — 0.4.1 / 210
+
+The previous visual pass accepted the adjoining cleanup cards and did not inspect More while the window was active. In an active window, pointer-opening More reproduced a large automatic blue focus rectangle around Insights. Passing transport/unit tests did not establish the visual quality of those states.
+
+| Before | After | Why |
+| --- | --- | --- |
+| macOS List ignored the intended vertical row insets; custom category cards touched | Native scroll view with lazy sections and an actual 14-point layout gap | Space belongs to the laid-out row, rather than an unreliable list inset |
+| Rounded icon tiles, selected parent surface and repeated child pills competed | One surface per category, plain category icons, selection stays on its checkboxes | The section and its children read as one hierarchy |
+| A one-finding category required opening a second near-identical row | Category opens its finding details directly | Removes redundant nesting |
+| A custom More popover automatically focused its first SwiftUI button | Platform-native menu handles pointer and keyboard selection | Removes the popover's automatic focus frame and restores menu behavior |
+| Custom row/map controls inherited an oversized focus effect | Text-level focus indication on those custom controls | Keyboard position remains visible without a frame around the entire row |
+
+The original focus defect was reproduced with an active window (colored traffic-light controls). Follow-up screenshots cover light/dark layout and mixed-safety, collapsed, expanded, partial-selection and direct-detail states; several of those windows were inactive. Therefore this pass does not establish every active keyboard-focus state. Only generated fixture files were selected, and no cleanup was executed.
+
+The native menu trigger uses a custom-drawn AppKit NSPopUpButton, preserving the rail's vertical icon/caption layout. SwiftUI's standard Menu label flattened that layout during the first visual pass and was replaced before shipping. Mouse selection of History navigated successfully. The automation tool dismissed the menu when sending a Down key, so full keyboard menu traversal remains a manual verification item; this is not recorded as an application failure.
+
+The follow-up also clears obsolete rail focus when a secondary page is chosen, rather than retaining a focus surface on the old primary destination. Empty note editors in finding details open only on request; existing notes remain visible. Removal methods use plain consequences such as “Delete permanently”, rather than raw action identifiers.
+
+Validation for 0.4.1 / 210: 62 release Swift tests passed after the final menu drawing and note disclosure changes. The signed package was built successfully. No engine code changed in this style follow-up.
