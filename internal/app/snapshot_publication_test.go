@@ -115,6 +115,21 @@ func TestCancelledIncrementalScanKeepsSnapshotAndRetriesChanges(t *testing.T) {
 	}
 }
 
+func TestUnchangedIncrementalScanReportsNoChangedFolders(t *testing.T) {
+	a, home, previous := incrementalFixture(t)
+	a.watch.set.takeSettled()
+	result, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Meta.Incremental || result.Meta.Changed != 0 {
+		t.Fatalf("unchanged scan should report journal-only verification: %+v", result.Meta)
+	}
+	if result.Tree != previous.Tree {
+		t.Fatal("unchanged scan copied the arena unnecessarily")
+	}
+}
+
 func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
 	a, home := cleanApp(t)
 	held, err := a.Last()

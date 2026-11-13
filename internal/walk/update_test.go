@@ -90,3 +90,33 @@ func TestUpdateKeepsHardlinksCountedOnce(t *testing.T) {
 	update(t, before, []string{filepath.Join(root, "linked")}, nil)
 	sameTree(t, before, scan(t, root, Options{}).Tree)
 }
+
+func TestEmptyUpdateReportsNoDirectoryWork(t *testing.T) {
+	root := fixture(t)
+	before := scan(t, root, Options{}).Tree
+	res, err := Update(context.Background(), before, nil, nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Dirs != 0 || res.Files != 0 {
+		t.Fatalf("empty changes read no folders or files, got %d/%d", res.Dirs, res.Files)
+	}
+}
+
+func TestUpdateCountsEveryInitialFolderJob(t *testing.T) {
+	root := t.TempDir()
+	first, second := filepath.Join(root, "first"), filepath.Join(root, "second")
+	for _, path := range []string{first, second} {
+		if err := os.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := scan(t, root, Options{}).Tree
+	res, err := Update(context.Background(), before, []string{first, second}, nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Dirs != 2 {
+		t.Fatalf("two initial folder jobs should report two, got %d", res.Dirs)
+	}
+}

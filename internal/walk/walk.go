@@ -189,6 +189,7 @@ type Session struct {
 	openFDs      atomic.Int64
 	fdBudget     int64
 	pending      int
+	initialDirs  uint64 // actual initial jobs, including zero for an unchanged update
 	problems     []Problem
 	done         chan struct{}
 	elapsed      time.Duration
@@ -243,6 +244,7 @@ func (s *Session) run(jobs []job) {
 	setIOPolicy(s.opt.Gentle)
 	r := newReader(s.opt.Reader)
 	s.pending = len(jobs)
+	s.initialDirs = uint64(len(jobs))
 	for _, j := range jobs {
 		s.q.push(j)
 	}
@@ -548,7 +550,7 @@ func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool) {
 func (s *Session) Tree() *tree.Tree { return s.t }
 
 func (s *Session) Progress() Progress {
-	p := Progress{Dirs: s.dirs.Load() + 1, Files: s.files.Load(), Bytes: s.bytes.Load(), Problems: s.nproblems.Load(), Elapsed: time.Since(s.start)}
+	p := Progress{Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load(), Bytes: s.bytes.Load(), Problems: s.nproblems.Load(), Elapsed: time.Since(s.start)}
 	if c := s.current.Load(); c != nil {
 		p.Path = *c
 	}
@@ -563,7 +565,7 @@ func (s *Session) Progress() Progress {
 // Wait blocks until the scan ends; it returns ctx.Err() when it was cancelled.
 func (s *Session) Wait() (*Result, error) {
 	<-s.done
-	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + 1, Files: s.files.Load()}
+	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load()}
 	return res, s.ctx.Err()
 }
 
