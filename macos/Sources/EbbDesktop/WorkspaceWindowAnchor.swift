@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct WorkspaceWindowAnchor: NSViewRepresentable {
-    func makeNSView(context: Context) -> WorkspaceWindowNSView { WorkspaceWindowNSView() }
+    var store: EbbStore
+
+    func makeNSView(context: Context) -> WorkspaceWindowNSView {
+        let view = WorkspaceWindowNSView()
+        view.store = store
+        return view
+    }
     func updateNSView(_ view: WorkspaceWindowNSView, context: Context) {}
 }

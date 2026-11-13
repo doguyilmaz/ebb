@@ -10,8 +10,11 @@ struct ExpandedChartPane: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(chart.title).font(.system(size: 18, weight: .semibold))
-                    Text(chart == .explorer ? store.path : store.status?.last?.root ?? "")
-                        .font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
+                    if chart != .explorer {
+                        Text(DiskFormat.locationName(store.status?.last?.root ?? ""))
+                            .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+                            .help(store.status?.last?.root ?? "")
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Button { store.expandedChart = nil } label: {
                     Label("Restore layout", systemImage: "arrow.down.right.and.arrow.up.left").font(.system(size: 13, weight: .medium))

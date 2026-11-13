@@ -22,6 +22,7 @@ case "$variant" in
   craft) app="$root/dist/native-craft/ebb Native.app" ;;
   studio) app="$root/dist/native-studio/ebb Studio.app" ;;
   preview) app="$root/dist/native-preview/ebb Preview.app" ;;
+  refined) app="$root/dist/native-refined/ebb Refined.app" ;;
   *) echo "unknown native variant: $variant" >&2; exit 2 ;;
 esac
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
@@ -52,6 +53,11 @@ if [[ "$variant" == preview ]]; then
   plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.preview "$app/Contents/Info.plist"
   plutil -replace CFBundleName -string 'ebb Preview' "$app/Contents/Info.plist"
   plutil -replace CFBundleDisplayName -string 'ebb Preview' "$app/Contents/Info.plist"
+fi
+if [[ "$variant" == refined ]]; then
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.refined "$app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Refined' "$app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Refined' "$app/Contents/Info.plist"
 fi
 plutil -lint -s "$app/Contents/Info.plist"
 codesign --force --sign - "$app/Contents/Helpers/ebb"

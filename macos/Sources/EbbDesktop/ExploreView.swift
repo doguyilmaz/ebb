@@ -27,21 +27,18 @@ struct ExploreView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text(mode == .files ? "Large files" : "Folder map").font(.system(size: 23, weight: .semibold))
-                        FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path, open: open)
-                    }
+                    Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Image(systemName: "chevron.left") }
+                        .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder")
+                    FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path, open: open)
                     Spacer(minLength: 15)
                     if let root = store.slice?.root {
                         VStack(alignment: .trailing, spacing: 4) {
-                            Text(DiskFormat.bytes(unique && graphMode ? root.unique : root.alloc)).font(EbbTheme.number(24)).foregroundStyle(EbbTheme.blue).monospacedDigit()
-                            Text("\(root.files.formatted()) \(root.files == 1 ? "file" : "files") in this folder").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                            Text(DiskFormat.bytes(unique && graphMode ? root.unique : root.alloc)).font(EbbTheme.number(22)).monospacedDigit()
+                            Text("\(root.files.formatted()) \(root.files == 1 ? "file" : "files")").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         }
                     }
                 }
                 HStack(spacing: 10) {
-                    Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Image(systemName: "arrow.up") }
-                        .disabled(atRoot).accessibilityLabel("Parent folder")
                     ExplorerModePicker(selection: $mode)
                     Spacer(minLength: 0)
                     if graphMode {
@@ -54,9 +51,8 @@ struct ExploreView: View {
             }.padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 16)
             if graphMode, let root = store.slice?.root {
                 HStack(alignment: .top, spacing: 14) {
-                    EbbCard {
-                        ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
+                        .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity)
                     ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
                 }.padding(.horizontal, 22).padding(.bottom, 16)
             } else if !graphMode {
@@ -91,7 +87,7 @@ struct ExploreView: View {
     }
 
     private var fileList: some View {
-        NativeFileTable(items: visible, state: state, contextKey: store.path + "|" + mode.rawValue, selection: $store.selectedPaths, open: open, inspect: { state.inspectedPath = $0 }, reveal: store.reveal)
+        NativeFileTable(items: visible, state: state, contextKey: store.path + "|" + mode.rawValue, basePath: store.path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { state.inspectedPath = $0 }, reveal: store.reveal)
             .disabled(state.filesLoading && mode == .files)
             .overlay {
                 if visible.isEmpty && !store.loading && !state.filesLoading {

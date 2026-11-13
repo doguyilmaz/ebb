@@ -16,7 +16,7 @@ struct ExploreFolderList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Inside this folder").font(.system(size: 13, weight: .semibold))
+                Text("Contents").font(.system(size: 14, weight: .semibold))
                 Spacer()
                 Text("\(children.count)").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }
@@ -33,17 +33,13 @@ struct ExploreFolderList: View {
                             Button {
                                 if node.kind == 0 { open(path) } else { state.inspectedPath = path }
                             } label: {
-                                VStack(alignment: .leading, spacing: 7) {
+                                VStack(alignment: .leading, spacing: 6) {
                                     HStack(spacing: 6) {
                                         Circle().fill(color).frame(width: 6, height: 6)
-                                        Text(node.name).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                                        Text(node.name).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
                                         Spacer(minLength: 4)
                                         Text(DiskFormat.bytes(value)).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).monospacedDigit()
                                     }
-                                    GeometryReader { geometry in
-                                        Capsule().fill(color.opacity(0.1))
-                                        Capsule().fill(color.opacity(0.75)).frame(width: geometry.size.width * min(1, max(0, fraction)))
-                                    }.frame(height: 3)
                                     Text("\(fraction.formatted(.percent.precision(.fractionLength(0...1)))) · \(node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File")")
                                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                                 }.padding(.vertical, 7).contentShape(Rectangle())
@@ -56,7 +52,8 @@ struct ExploreFolderList: View {
             Button { state.inspectedPath = store.path } label: {
                 HStack { Label("Folder details", systemImage: "info.circle"); Spacer(); Image(systemName: "arrow.up.right") }.font(.system(size: 13))
             }.buttonStyle(.borderless).foregroundStyle(EbbTheme.blue)
-        }.padding(17).frame(width: 312, alignment: .topLeading).frame(maxHeight: .infinity)
-            .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13))
+        }.padding(18).frame(width: 326, alignment: .topLeading).frame(maxHeight: .infinity)
+            .background(EbbTheme.panel.opacity(0.45))
+            .overlay(alignment: .leading) { Rectangle().fill(EbbTheme.line.opacity(0.6)).frame(width: 0.5) }
     }
 }

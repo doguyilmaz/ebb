@@ -5,6 +5,15 @@ enum ExplorerMode: String, CaseIterable, Identifiable {
     case list = "List"
     case files = "Files"
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .sunburst: "Rings"
+        case .treemap: "Blocks"
+        case .icicle: "Columns"
+        case .list: "List"
+        case .files: "Large files"
+        }
+    }
     var symbol: String {
         switch self {
         case .sunburst: "chart.pie"

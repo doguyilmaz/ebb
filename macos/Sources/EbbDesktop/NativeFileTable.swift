@@ -6,6 +6,8 @@ struct NativeFileTable: NSViewRepresentable {
     let items: [FileItem]
     let state: ExploreState
     let contextKey: String
+    let basePath: String
+    let showsFileCount: Bool
     @Binding var selection: Set<String>
     let open: (String) -> Void
     let inspect: (String) -> Void
@@ -50,12 +52,13 @@ struct NativeFileTable: NSViewRepresentable {
         table.contextMenuProvider = { [weak coordinator = context.coordinator] row in coordinator?.menu(row: row) }
         let scroll = container.scroll
         scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        scroll.contentInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 18)
         scroll.borderType = .noBorder
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = false
-        scroll.scrollerStyle = .legacy
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.verticalScroller?.controlSize = .small
         scroll.documentView = table
         context.coordinator.table = table
         context.coordinator.header = header
@@ -65,6 +68,8 @@ struct NativeFileTable: NSViewRepresentable {
     }
 
     func updateNSView(_ container: NativeFileTableContainer, context: Context) {
+        context.coordinator.basePath = basePath
+        context.coordinator.table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden = !showsFileCount
         context.coordinator.selection = $selection
         context.coordinator.open = open
         context.coordinator.inspect = inspect

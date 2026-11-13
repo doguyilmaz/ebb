@@ -14,13 +14,13 @@ struct ExplorerModePicker: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: mode.symbol).font(.system(size: 13, weight: .medium))
-                        Text(mode.rawValue).font(.system(size: 13, weight: .medium))
+                        Text(mode.title).font(.system(size: 13, weight: .medium))
                     }.padding(.horizontal, 10).frame(height: 30)
                         .foregroundStyle(selection == mode ? EbbTheme.blue : EbbTheme.muted)
                         .background {
                             if selection == mode { RoundedRectangle(cornerRadius: 8).fill(EbbTheme.blue.opacity(0.13)).matchedGeometryEffect(id: "mode", in: highlight) }
                         }.contentShape(RoundedRectangle(cornerRadius: 8))
-                }.buttonStyle(.plain).accessibilityLabel(mode.rawValue).accessibilityAddTraits(selection == mode ? [.isSelected] : [])
+                }.buttonStyle(.plain).accessibilityLabel(mode.title).accessibilityAddTraits(selection == mode ? [.isSelected] : [])
             }
         }.padding(3).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 11))
             .accessibilityElement(children: .contain).accessibilityLabel("Map view")

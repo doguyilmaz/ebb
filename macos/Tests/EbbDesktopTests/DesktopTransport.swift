@@ -8,8 +8,12 @@ actor DesktopTransport {
     private var started: CheckedContinuation<Void, Never>?
     private var isHeld = false
     private var holdsComparison = false
+    private var scanRequest: ScanRequest?
+    private var retainsOldScan = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; retainsOldScan = false }
+    func retainOldScan() { retainsOldScan = true }
+    func lastScanRequest() -> ScanRequest? { scanRequest }
     func holdComparison() { holdsComparison = true }
     func count(_ endpoint: String) -> Int { counts[endpoint, default: 0] }
     func waitUntilHeld() async {
@@ -30,6 +34,27 @@ actor DesktopTransport {
         }
         let object: [String: Any]
         switch endpoint {
+        case "current": return try JSONEncoder().encode(ScanState(running: false))
+        case "scans":
+            if let body = request.httpBody { scanRequest = try JSONDecoder().decode(ScanRequest.self, from: body) }
+            else if let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var data = Data(); var buffer = [UInt8](repeating: 0, count: 4096)
+                while stream.hasBytesAvailable {
+                    let count = stream.read(&buffer, maxLength: buffer.count)
+                    guard count > 0 else { break }
+                    data.append(buffer, count: count)
+                }
+                scanRequest = try JSONDecoder().decode(ScanRequest.self, from: data)
+            }
+            return try JSONEncoder().encode(ScanState(running: false))
+        case "status":
+            if retainsOldScan {
+                return try JSONEncoder().encode(Status(version: "0.4.0", scan: ScanState(running: false), last: Meta(id: "old-scan", time: "2026-11-12T10:00:00Z", root: "/scan"), defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true))
+            }
+            let full = scanRequest?.full ?? true
+            return try JSONEncoder().encode(Status(version: "0.4.0", scan: ScanState(running: false), last: Meta(id: "new-scan", time: "2026-11-13T12:00:00Z", root: "/scan", files: 42, incremental: !full, changed: 0), defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true))
+        case "plans": return try JSONEncoder().encode(PendingPlans())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
         case "findings": return try JSONEncoder().encode(FindingsResponse())
         case "presets": return Data("[]".utf8)

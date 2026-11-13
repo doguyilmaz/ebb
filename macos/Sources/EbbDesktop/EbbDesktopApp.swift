@@ -12,12 +12,12 @@ struct EbbDesktopApp: App {
             DesktopView(store: store)
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 .frame(minWidth: 1200, idealWidth: 1380, minHeight: 740, idealHeight: 900)
-                .background(WorkspaceWindowAnchor().frame(width: 0, height: 0))
+                .background(WorkspaceWindowAnchor(store: store).frame(width: 0, height: 0))
                 .onAppear { delegate.store = store }
                 .task { await store.connect() }
         }
         .windowStyle(.hiddenTitleBar)
-        .windowToolbarStyle(.unifiedCompact)
+        .windowToolbarStyle(.unified)
         .commands {
             CommandMenu("Navigate") {
                 ForEach(Array(SidebarSection.allCases.enumerated()), id: \.element) { index, section in
@@ -28,9 +28,10 @@ struct EbbDesktopApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Refresh") { Task { await store.refresh() } }
                     .keyboardShortcut("r")
-                Button("Scan again") { Task { await store.scan() } }
+                Button("Scan every folder") { Task { await store.scan(root: store.status?.last?.root, full: true) } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(store.working)
+                Button("Check for changes") { Task { await store.scan(root: store.status?.last?.root, full: false) } }.disabled(store.working || store.status?.last == nil)
                 Button("Go to…") { store.showCommands.toggle() }
                     .keyboardShortcut("k")
                     .disabled(store.reviewPlan != nil)

@@ -1,26 +1,26 @@
 enum SidebarSection: String, CaseIterable, Identifiable {
-    case overview = "Overview"
-    case explore = "Explore"
-    case findings = "Findings"
+    case overview = "Storage"
+    case explore = "Browse"
+    case findings = "Clean up"
     case apps = "Apps"
     case duplicates = "Duplicates"
-    case sources = "Sources"
+    case sources = "Insights"
     case history = "History"
-    case activity = "Activity"
+    case activity = "Removed files"
     case settings = "Settings"
 
     var id: Self { self }
 
     var symbol: String {
         switch self {
-        case .overview: "chart.pie"
-        case .explore: "folder"
-        case .findings: "sparkle.magnifyingglass"
+        case .overview: "circle.lefthalf.filled"
+        case .explore: "chart.pie"
+        case .findings: "sparkles"
         case .apps: "square.grid.2x2"
         case .duplicates: "doc.on.doc"
-        case .sources: "point.3.connected.trianglepath.dotted"
+        case .sources: "chart.xyaxis.line"
         case .history: "clock.arrow.circlepath"
-        case .activity: "list.bullet.rectangle"
+        case .activity: "arrow.uturn.backward"
         case .settings: "gearshape"
         }
     }

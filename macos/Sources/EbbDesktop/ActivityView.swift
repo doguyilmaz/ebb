@@ -9,7 +9,7 @@ struct ActivityView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            EbbPageHeading(title: "Activity", subtitle: "What changed, when it changed, and what you can put back.").padding(22)
+            EbbPageHeading(title: "Removed files", subtitle: "Your cleanup history. Put trashed items back when you need them.").padding(22)
             if store.operations.isEmpty && !store.loading {
                 EmptyState(title: "Nothing cleaned yet", message: "Your cleanup receipts will appear here. Items moved to the Trash can be restored from this view.", symbol: "arrow.uturn.backward") { EmptyView() }
             } else {

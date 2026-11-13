@@ -4,7 +4,7 @@ struct EbbBadge: View {
     let text: String
     var color: Color = EbbTheme.muted
     private var label: String {
-        ["regenerable": "Rebuilds itself", "caution": "Check first", "user-data": "Your data", "system": "System"][text] ?? text
+        ["regenerable": "App-generated", "caution": "Review first", "user-data": "Personal files", "system": "Managed by macOS"][text] ?? text
     }
     private var tone: Color {
         switch text {

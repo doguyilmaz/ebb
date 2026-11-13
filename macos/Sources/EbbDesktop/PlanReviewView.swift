@@ -33,7 +33,7 @@ struct PlanReviewView: View {
                     EbbMetric(title: "Refused", value: "\(result.refused)", detail: "left untouched")
                     EbbMetric(title: "Failed", value: "\(result.failed)", detail: "check details below", accent: result.failed > 0)
                 }
-                ScrollView {
+                WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 15) {
                         ForEach(result.ops) { operation in
                             VStack(alignment: .leading, spacing: 5) {
@@ -44,7 +44,7 @@ struct PlanReviewView: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(height: min(260, max(80, CGFloat(result.ops.count) * 64)))
-                Text("About \(DiskFormat.bytes(result.freed)) processed. Items moved to Trash can be put back from Activity; their disk space is freed when Trash is emptied.")
+                Text("About \(DiskFormat.bytes(result.freed)) processed. Trashed items can be restored from Removed files. Their space is freed when Trash is emptied.")
                     .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
             } else if finished {
                 Text("Nothing has been touched. The client that made this plan can now execute it.").font(EbbTheme.body(13))
@@ -54,18 +54,19 @@ struct PlanReviewView: View {
                     Spacer()
                     Text(DiskFormat.bytes(plan.bytes)).font(EbbTheme.number(28)).foregroundStyle(EbbTheme.ink)
                 }
-                ScrollView {
+                WorkspaceScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
                             HStack(alignment: .top, spacing: 16) {
                                 Text(String(format: "%02d", index + 1)).font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted).padding(.top, 5)
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
-                                        Text(item.action.kind == "trash" ? "Move to Trash" : item.action.kind.capitalized).font(EbbTheme.strong(14))
+                                        Text(item.title ?? URL(fileURLWithPath: item.path).lastPathComponent).font(.system(size: 15, weight: .semibold))
                                         EbbBadge(text: item.safety, color: item.safety == "regenerable" ? EbbTheme.green : EbbTheme.orange)
                                         Spacer()
                                         Text(DiskFormat.bytes(item.bytes)).font(EbbTheme.mono(11))
                                     }
+                                    Text(item.action.kind == "trash" ? "Move to Trash" : item.action.kind == "delete" ? "Delete permanently" : item.action.kind == "command" ? "Run the app’s cleanup tool" : "Handle in the app that owns it").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                                     Text(item.path).font(EbbTheme.mono(10)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                     if let blocked = item.blocked { Text(blocked).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.orange) }
                                     ForEach(item.warnings, id: \.self) { Text($0).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted) }
@@ -80,7 +81,7 @@ struct PlanReviewView: View {
                 if plan.needsApproval {
                     HStack(spacing: 10) {
                         EbbCheckBox(title: "I reviewed the items and understand that some cannot be rebuilt", isOn: $confirmed)
-                        Text("I reviewed these items. Some cannot be rebuilt by a tool.").font(EbbTheme.strong(12))
+                        Text("I understand what will be removed.").font(EbbTheme.strong(14))
                     }.padding(12).background(EbbTheme.paleOrange)
                 }
                 Text("Moving to Trash can be undone. Deleting or running a tool cannot. Every item is checked again before it is touched.")
@@ -92,7 +93,7 @@ struct PlanReviewView: View {
                 Spacer()
                 Button(finished ? "Close" : "Go back") { dismiss() }.disabled(running).keyboardShortcut(.cancelAction)
                 if !finished {
-                    Button(approveOnly ? "Approve this plan" : (appRemoval ? "Move \(runnable) \(runnable == 1 ? "item" : "items") to Trash" : "Clean \(DiskFormat.bytes(plan.bytes))")) { Task { await run() } }
+                    Button(approveOnly ? "Approve this plan" : (appRemoval ? "Move \(runnable) \(runnable == 1 ? "item" : "items") to Trash" : "Remove selected files")) { Task { await run() } }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
                         .disabled(running || runnable == 0 || (plan.needsApproval && !confirmed))
                 }

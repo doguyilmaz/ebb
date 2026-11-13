@@ -9,10 +9,10 @@ final class NativeFileHeaderView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let table else { return }
-        for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty {
+        for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty && !column.isHidden {
             let rect = convert(table.rect(ofColumn: index), from: table)
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor, .kern: 0.5]
-            let title = NSAttributedString(string: column.title.uppercased(), attributes: attributes)
+            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor]
+            let title = NSAttributedString(string: column.title, attributes: attributes)
             let trailing = ["size", "files"].contains(column.identifier.rawValue)
             let x = index == 0 ? rect.minX + 72 : trailing ? rect.maxX - title.size().width - 20 : rect.minX + 14
             title.draw(at: CGPoint(x: x, y: 10))
@@ -37,7 +37,7 @@ final class NativeFileHeaderView: NSView {
         super.layout()
         guard let table else { return }
         let elements: [DiskMapAccessibilityElement] = table.tableColumns.enumerated().compactMap { index, column in
-            guard !column.title.isEmpty else { return nil }
+            guard !column.title.isEmpty && !column.isHidden else { return nil }
             let element = DiskMapAccessibilityElement { [weak self, id = column.identifier] in
                 guard let self, let column = self.table?.tableColumns.first(where: { $0.identifier == id }) else { return }
                 self.onSort(column)

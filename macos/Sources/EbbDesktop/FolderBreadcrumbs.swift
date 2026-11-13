@@ -13,7 +13,7 @@ struct FolderBreadcrumbs: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Button { open(root) } label: { Image(systemName: "internaldrive"); Text(root == "/" ? "This Mac" : URL(fileURLWithPath: root).lastPathComponent) }
+            Button { open(root) } label: { Text(DiskFormat.locationName(root)) }
                 .buttonStyle(.borderless).foregroundStyle(EbbTheme.muted)
             if descendants.count > 3 { Image(systemName: "ellipsis").foregroundStyle(EbbTheme.muted) }
             ForEach(Array(descendants.enumerated().suffix(3)), id: \.offset) { index, name in

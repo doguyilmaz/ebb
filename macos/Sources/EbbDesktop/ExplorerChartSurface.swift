@@ -36,10 +36,10 @@ struct ExplorerChartSurface: View {
                     Text("2+ years")
                 } else {
                     Image(systemName: "cursorarrow.rays")
-                    Text(mode == .sunburst ? "Click to explore · Center goes back · Right-click for actions" : "Click to explore · Right-click for actions")
+                    Text(mode == .sunburst && !atRoot ? "Choose a folder · Center goes back" : "Choose a folder to look inside")
                 }
                 Spacer()
-                Text(unique ? "Unique bytes" : "Allocated bytes")
+                Text(unique ? "Unique data" : "On-disk size")
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
         }
     }

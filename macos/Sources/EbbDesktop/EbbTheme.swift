@@ -27,7 +27,7 @@ enum EbbTheme {
     static func body(_ size: CGFloat = 14) -> Font { .system(size: max(13, size)) }
     static func strong(_ size: CGFloat = 14) -> Font { .system(size: max(13, size), weight: .semibold) }
     static func medium(_ size: CGFloat = 14) -> Font { .system(size: max(13, size), weight: .medium) }
-    static func number(_ size: CGFloat = 28) -> Font { .system(size: size, weight: .semibold, design: .rounded) }
+    static func number(_ size: CGFloat = 28) -> Font { .system(size: size, weight: .medium) }
     static func mono(_ size: CGFloat = 12) -> Font { .system(size: max(12, size), design: .monospaced) }
 
     static func ageColor(modified: Int64?, now: Double) -> Color { Color(nsColor: nativeAgeColor(modified: modified, now: now)) }

@@ -2,27 +2,51 @@ import SwiftUI
 
 struct WorkspaceContextBar: View {
     @ObservedObject var store: EbbStore
-    private var root: String { store.status?.last?.root ?? store.status?.defaultRoot ?? "" }
-    private var name: String { root == "/" || root.isEmpty ? "This Mac" : URL(fileURLWithPath: root).lastPathComponent }
+    @ObservedObject private var live: LiveScanState
+    @State private var showingDetails = false
+
+    init(store: EbbStore) { self.store = store; live = store.liveScan }
+
+    private var active: Bool { store.scanRunning || live.command.isPending }
+    private var root: String {
+        if case .starting(_, let root) = live.command { return root }
+        return (store.status?.scan.running == true ? store.status?.scan.root : nil) ?? store.status?.last?.root ?? store.status?.defaultRoot ?? ""
+    }
+    private var subtitle: String {
+        if live.command == .stopping { return "Stopping scan…" }
+        if active {
+            switch live.progress?.phase {
+            case "checking-changes": return "Checking for changes…"
+            case "analyzing": return "Preparing your results…"
+            default:
+                if let progress = live.progress { return "Scanning · \(progress.files.formatted()) files" }
+                if case .starting(.changes, _) = live.command { return "Checking for changes…" }
+                return "Starting full scan…"
+            }
+        }
+        if live.stopped { return store.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
+        if let last = store.status?.last { return ScanSummary(last).title + " · " + DiskFormat.scanTime(last.time) }
+        return "Scan to see what is taking up space"
+    }
 
     var body: some View {
-        HStack(spacing: 16) {
-            Image(systemName: "internaldrive").font(.system(size: 23, weight: .regular)).foregroundStyle(EbbTheme.muted)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(name).font(.system(size: 16, weight: .semibold)).lineLimit(1).truncationMode(.middle)
-                if let last = store.status?.last {
-                    Text("Last scan \(DiskFormat.date(last.time))").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
-                } else { Text("Choose where to look for space.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
-            }.help(root)
-            Spacer(minLength: 20)
-            Button { Task { await store.browseForScan() } } label: { Label("Choose folder…", systemImage: "folder") }
-                .controlSize(.large).disabled(store.working)
-            if !store.scanRunning {
-                Button { Task { await store.scan(root: store.status?.last?.root) } } label: { Label(store.status?.last == nil ? "Scan this Mac" : "Scan again", systemImage: "viewfinder") }
-                    .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tide).disabled(store.working)
-            }
-        }.padding(.horizontal, 26).padding(.vertical, 16)
-            .background(EbbTheme.panel.opacity(0.35))
-            .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line.opacity(0.5)).frame(height: 0.5) }
+        Button { showingDetails.toggle() } label: {
+            HStack(spacing: 11) {
+                ZStack {
+                    if active { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                    else { Circle().fill(store.status?.last == nil ? EbbTheme.control : EbbTheme.tide).frame(width: 6, height: 6) }
+                }.frame(width: 18, height: 24)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 7) {
+                        Text(DiskFormat.locationName(root)).font(.system(size: 15, weight: .semibold))
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.muted)
+                    }
+                    Text(subtitle).font(.system(size: 12)).foregroundStyle(EbbTheme.muted).monospacedDigit()
+                }.lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+            }.frame(width: 390, height: 38).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("Scan details and location")
+            .accessibilityLabel(DiskFormat.locationName(root) + ". " + subtitle)
+            .popover(isPresented: $showingDetails, arrowEdge: .bottom) { ScanDetailsView(store: store, root: root) }
     }
 }

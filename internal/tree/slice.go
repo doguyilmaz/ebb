@@ -46,7 +46,11 @@ func (t *Tree) Slice(id ID, depth int, minShare float64, maxNodes int) *SliceNod
 			}
 		}
 		if n := t.smallCount[it.id]; n > 0 {
-			small := &SliceNode{ID: it.id, Name: fmt.Sprintf("%d small files", n), Kind: KindSmall, Alloc: t.smallAlloc[it.id], Unique: t.smallAlloc[it.id], Files: n}
+			name := fmt.Sprintf("%d small files", n)
+			if n == 1 {
+				name = "1 small file"
+			}
+			small := &SliceNode{ID: it.id, Name: name, Kind: KindSmall, Alloc: t.smallAlloc[it.id], Unique: t.smallAlloc[it.id], Files: n}
 			if float64(small.Alloc)/parentAlloc >= minShare {
 				keep = append(keep, small)
 			} else {

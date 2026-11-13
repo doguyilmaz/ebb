@@ -9,6 +9,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     var open: (String) -> Void = { _ in }
     var inspect: (String) -> Void = { _ in }
     var reveal: (String) -> Void = { _ in }
+    var basePath = ""
     weak var table: NativeFileTableView?
     weak var header: NativeFileHeaderView?
     weak var scroll: NativeFileScrollView?
@@ -53,7 +54,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileCell ?? NativeFileCell()
             cell.identifier = id
             cell.name.stringValue = item.name
-            cell.detail.stringValue = item.kind == "dir" ? "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")" : URL(fileURLWithPath: item.path).deletingLastPathComponent().path
+            let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent().path
+            let location = parent == basePath ? DiskFormat.locationName(basePath)
+                : !basePath.isEmpty && parent.hasPrefix(basePath + "/") ? String(parent.dropFirst(basePath.count + 1))
+                : (parent as NSString).abbreviatingWithTildeInPath
+            cell.detail.stringValue = item.kind == "dir" ? "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")" : location
             cell.symbol.image = NSImage(systemSymbolName: item.kind == "dir" ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: item.kind)
             cell.symbol.contentTintColor = item.kind == "dir" ? .systemBlue : .secondaryLabelColor
             cell.check.target = self

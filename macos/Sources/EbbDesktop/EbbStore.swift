@@ -133,22 +133,33 @@ final class EbbStore: ObservableObject {
         catch { self.error = error.localizedDescription }
     }
 
-    func scan(root: String? = nil, full: Bool = false) async {
+    func scan(root: String? = nil, full: Bool = true) async {
         guard let client, !working else { return }
         busyAction = "Starting scan…"
-        defer { busyAction = nil }
+        let location = root ?? status?.defaultRoot ?? "/System/Volumes/Data"
+        let previous = status?.last
+        liveScan.stopped = false
+        liveScan.stopRequested = false
+        liveScan.command = .starting(full ? .full : .changes, root: location)
+        defer { busyAction = nil; liveScan.command = .idle }
         do {
-            let _: ScanState = try await client.post("/scans", body: ScanRequest(root: root, full: full))
-            await reconcile(try await client.get("/status"))
+            let _: ScanState = try await client.post("/scans", body: ScanRequest(root: location, full: full))
+            let current: Status = try await client.get("/status")
+            await reconcile(current)
+            if full, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
+                error = "The engine did not confirm a new scan. Reconnect and try again."
+            }
         } catch { self.error = error.localizedDescription }
     }
 
     func stopScan() async {
         guard let client, busyAction == nil else { return }
         busyAction = "Stopping scan…"
-        defer { busyAction = nil }
+        liveScan.command = .stopping
+        defer { busyAction = nil; liveScan.command = .idle }
         do {
             let _: ScanState = try await client.delete("/scans/current")
+            liveScan.stopRequested = true
             await refresh()
         } catch { self.error = error.localizedDescription }
     }

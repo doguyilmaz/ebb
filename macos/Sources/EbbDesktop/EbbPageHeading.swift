@@ -6,7 +6,7 @@ struct EbbPageHeading: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(EbbTheme.strong(24)).tracking(-0.4)
+            Text(title).font(EbbTheme.strong(22))
             Text(subtitle).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading)

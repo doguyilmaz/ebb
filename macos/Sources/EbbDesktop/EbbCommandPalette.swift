@@ -17,8 +17,8 @@ struct EbbCommandPalette: View {
         }
         result += [
             PaletteCommand(id: "help", title: "Help and Full Disk Access", symbol: "questionmark.circle") { store.showHelp = true },
-            PaletteCommand(id: "scan", title: "Scan again", symbol: "arrow.clockwise", hint: "Only what changed") {
-                Task { await store.scan(root: store.status?.last?.root) }
+            PaletteCommand(id: "scan", title: "Check for changes", symbol: "arrow.clockwise", hint: "Changed folders only") {
+                Task { await store.scan(root: store.status?.last?.root, full: false) }
             },
             PaletteCommand(id: "full", title: "Scan everything again", symbol: "internaldrive", hint: "Every folder") {
                 Task { await store.scan(root: store.status?.last?.root, full: true) }

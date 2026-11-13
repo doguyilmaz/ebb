@@ -8,9 +8,9 @@ struct EbbSettingRow<Content: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: 22) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(EbbTheme.strong(12))
-                Text(detail).font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
-            }.frame(width: 205, alignment: .leading)
+                Text(title).font(.system(size: 14, weight: .medium))
+                Text(detail).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            }.frame(width: 215, alignment: .leading)
             content().frame(maxWidth: .infinity, alignment: .leading)
         }.padding(.vertical, 12)
     }

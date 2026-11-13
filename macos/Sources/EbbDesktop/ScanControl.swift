@@ -1,0 +1,62 @@
+import SwiftUI
+
+struct ScanControl: View {
+    @ObservedObject var store: EbbStore
+    @ObservedObject private var live: LiveScanState
+    @State private var acknowledgedReceipt: String?
+    @State private var previousReceipt: String?
+    @State private var awaitingReceipt = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(store: EbbStore) { self.store = store; live = store.liveScan }
+
+    var body: some View {
+        Button {
+            Task {
+                if store.scanRunning { await store.stopScan() }
+                else { await store.scan(root: store.status?.last?.root ?? store.status?.defaultRoot, full: true) }
+            }
+        } label: {
+            HStack(spacing: 7) {
+                if store.scanRunning { Image(systemName: "stop.fill").font(.system(size: 8, weight: .semibold)) }
+                else if acknowledgedReceipt != nil { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)) }
+                Text(live.command == .stopping ? "Stopping…" : store.scanRunning ? "Stop" : live.command.isPending ? "Starting…" : acknowledgedReceipt != nil ? "Scanned" : "Scan")
+                    .font(.system(size: 13, weight: .semibold))
+            }.frame(width: 78, height: 20)
+        }.buttonStyle(.borderedProminent).controlSize(.regular).tint(store.scanRunning ? EbbTheme.orange : EbbTheme.tide)
+            .disabled(live.command.isPending || (!store.scanRunning && store.working))
+            .help(store.scanRunning ? "Stop this scan. Completed results stay available." : "Read every folder again · ⇧⌘R")
+            .accessibilityLabel(store.scanRunning ? "Stop scan" : "Start full scan")
+            .onChange(of: live.command) { command in
+                if case .starting = command { observeScan() }
+                if command == .idle, !store.scanRunning, store.error != nil { awaitingReceipt = false }
+            }
+            .onChange(of: store.status?.last?.time) { _ in acknowledgeCompletion() }
+            .onChange(of: store.scanRunning) { running in
+                if running { observeScan() } else { acknowledgeCompletion() }
+            }
+            .onChange(of: live.stopped) { stopped in if stopped { awaitingReceipt = false; acknowledgedReceipt = nil } }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: acknowledgedReceipt != nil)
+            .task(id: acknowledgedReceipt) {
+                guard acknowledgedReceipt != nil else { return }
+                // Acknowledgement stays visible briefly; the scan is already
+                // complete and the button remains usable throughout.
+                do { try await Task.sleep(nanoseconds: 1_600_000_000) }
+                catch { return }
+                acknowledgedReceipt = nil
+            }
+    }
+
+    private func observeScan() {
+        if !awaitingReceipt { previousReceipt = store.status?.last?.time }
+        awaitingReceipt = true
+        acknowledgedReceipt = nil
+    }
+
+    private func acknowledgeCompletion() {
+        guard awaitingReceipt, !store.scanRunning, !live.stopped,
+              let receipt = store.status?.last?.time, receipt != previousReceipt else { return }
+        acknowledgedReceipt = receipt
+        awaitingReceipt = false
+    }
+}

@@ -6,6 +6,23 @@ enum DiskFormat {
         count == 0 ? "0 B" : ByteCountFormatter.string(fromByteCount: Int64(clamping: count), countStyle: .decimal)
     }
 
+    private static let countDisplay: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .decimal
+        formatter.includesUnit = false
+        formatter.allowsNonnumericFormatting = false
+        return formatter
+    }()
+    private static let unitDisplay: ByteCountFormatter = {
+        let formatter = ByteCountFormatter()
+        formatter.countStyle = .decimal
+        formatter.includesCount = false
+        formatter.allowsNonnumericFormatting = false
+        return formatter
+    }()
+    static func byteNumber(_ count: UInt64) -> String { count == 0 ? "0" : countDisplay.string(fromByteCount: Int64(clamping: count)) }
+    static func byteUnit(_ count: UInt64) -> String { count == 0 ? "B" : unitDisplay.string(fromByteCount: Int64(clamping: count)) }
+
     private static let fractional: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -35,6 +52,21 @@ enum DiskFormat {
         formatter.doesRelativeDateFormatting = true
         return formatter
     }()
+
+    private static let scanDisplay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.timeStyle = .medium
+        return formatter
+    }()
+
+    static func scanTime(_ value: String) -> String {
+        guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
+        return scanDisplay.string(from: date)
+    }
+
+    static func locationName(_ path: String) -> String {
+        path.isEmpty || path == "/" || path == "/System/Volumes/Data" ? "This Mac" : URL(fileURLWithPath: path).lastPathComponent
+    }
 
     static func fileDate(_ value: Int64) -> String {
         value > 0 ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"

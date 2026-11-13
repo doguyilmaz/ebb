@@ -26,7 +26,7 @@ struct InstalledAppDetail: View {
                         InstalledAppIcon(path: app.path, name: app.name, size: 72)
                         VStack(alignment: .leading, spacing: 7) {
                             Text(app.name).font(.system(size: 25, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                            Text([app.version, app.bundleId].compactMap { $0 }.joined(separator: " · "))
+                            Text(app.version.map { "Version " + $0 } ?? "Application")
                                 .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
                             if app.apple { EbbBadge(text: "Apple app · kept", color: EbbTheme.blue) }
                             else if running { EbbBadge(text: "Running", color: EbbTheme.green) }
@@ -57,7 +57,7 @@ struct InstalledAppDetail: View {
                             Button(selected.isEmpty ? "Select removable" : "Deselect all") { selected = selected.isEmpty ? removable : [] }
                                 .buttonStyle(.borderless).disabled(app.apple)
                         }
-                        Text("Files are matched by bundle identifier or exact app name within the last scan. Shared containers stay. Nothing moves until you review the plan.")
+                        Text("Choose the app and related files to remove. Shared data stays on your Mac.")
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
                     }
                     AppRemovalFileRow(title: "Application", path: app.path, bytes: app.bytes, symbol: "app.dashed", selected: selection(app.path), locked: app.apple || app.requiresAuthorization, note: app.apple ? "Included with Apple software" : app.requiresAuthorization ? "macOS requires authorization for this bundle. Remove it in Finder; related files can be reviewed here." : nil) { store.reveal(app.path) }
@@ -87,7 +87,7 @@ struct InstalledAppDetail: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("\(selected.count) selected · \(DiskFormat.bytes(selectedBytes))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                    Text("Move to Trash · restore from Activity").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                    Text("Move to Trash · you can put items back").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 }
                 Spacer()
                 Button("Review removal…") { Task { await store.plan(.init(app: app.path, appPaths: selected.sorted(), source: "native-apps")) } }

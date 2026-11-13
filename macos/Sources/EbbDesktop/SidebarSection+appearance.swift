@@ -13,10 +13,10 @@ extension SidebarSection {
     }
     var shortTitle: String {
         switch self {
-        case .overview: "Home"
-        case .explore: "Map"
-        case .findings: "Clean"
-        case .duplicates: "Copies"
+        case .overview: "Storage"
+        case .explore: "Browse"
+        case .findings: "Clean up"
+        case .activity: "Removed"
         default: rawValue
         }
     }

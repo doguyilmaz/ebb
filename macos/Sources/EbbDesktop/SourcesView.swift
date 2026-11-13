@@ -9,7 +9,7 @@ struct SourcesView: View {
         WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    EbbPageHeading(title: "Sources", subtitle: "Which folders hold the space, which tool or app put it there, and what kind it is.")
+                    EbbPageHeading(title: "Storage insights", subtitle: "See how folders, apps and file types use your space.")
                     HStack(spacing: 2) {
                         Button("Flows") { packages = false }.buttonStyle(EbbButtonStyle(tone: packages ? .quiet : .secondary))
                         Button("Packages") { packages = true }.buttonStyle(EbbButtonStyle(tone: packages ? .secondary : .quiet))

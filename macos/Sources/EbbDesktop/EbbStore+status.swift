@@ -2,10 +2,14 @@ import EbbCore
 
 extension EbbStore {
     func accept(_ newStatus: Status) {
+        if status?.last != newStatus.last { liveScan.stopped = false; liveScan.stopRequested = false }
+        if newStatus.scan.running && !liveScan.stopRequested { liveScan.stopped = false }
+        if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
+        if newStatus.scan.error == "context canceled" { liveScan.stopped = true }
         if status?.last != newStatus.last { invalidateResults() }
         if status?.last?.id != newStatus.last?.id { latestDiff = nil }
         if !newStatus.scan.running { progress = nil }
-        if let message = newStatus.scan.error, !message.isEmpty, message != status?.scan.error { error = message }
+        if let message = newStatus.scan.error, !message.isEmpty, message != "context canceled", message != status?.scan.error { error = message }
         if status?.last?.root != newStatus.last?.root {
             expandedChart = nil
             path = ""
@@ -20,6 +24,7 @@ extension EbbStore {
             findings = []
             findingsState.all = []
             findingsState.expanded.removeAll()
+            findingsState.expandedGroups.removeAll()
             findingCategory = nil
             reclaimable = 0
             presets = []
