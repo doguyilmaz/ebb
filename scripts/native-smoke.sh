@@ -3,24 +3,28 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-swift build --package-path macos --product EbbNativeSmoke
-swift_bin="$(swift build --package-path macos --show-bin-path)"
-mkdir -p bin/native-smoke
-go build -o bin/native-smoke/ebb ./cmd/ebb
-demo="$(mktemp -d)"
-log="$(mktemp)"
+swift build --package-path macos -c release --product EbbNativeSmoke
+swift_bin="$(swift build --package-path macos -c release --show-bin-path)"
+scratch="$(mktemp -d)"
+demo="$scratch/home"
+log="$scratch/engine.log"
 pid=""
 cleanup() {
   if [[ -n "$pid" ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" 2>/dev/null || true
   fi
-  rm -rf "$demo" "$log"
+  rm -rf "$scratch"
 }
 trap cleanup EXIT
+engine="${NATIVE_SMOKE_ENGINE:-$scratch/ebb}"
+if [[ -z "${NATIVE_SMOKE_ENGINE:-}" ]]; then
+  go build -o "$engine" ./cmd/ebb
+fi
+[[ -x "$engine" ]] || { echo "native smoke engine is not executable" >&2; exit 1; }
 scripts/demo-home.sh "$demo" >/dev/null
 port="${NATIVE_SMOKE_PORT:-47432}"
-EBB_HOME="$demo" EBB_SANDBOX=1 bin/native-smoke/ebb serve --port "$port" > "$log" 2>&1 &
+EBB_HOME="$demo" EBB_SANDBOX=1 "$engine" serve --port "$port" > "$log" 2>&1 &
 pid=$!
 for _ in $(seq 1 100); do
   [[ -f "$demo/.local/state/ebb/server.json" ]] && break

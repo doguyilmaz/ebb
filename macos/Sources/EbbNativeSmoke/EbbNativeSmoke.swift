@@ -110,6 +110,8 @@ struct EbbNativeSmoke {
         try check(FileManager.default.fileExists(atPath: installer), "Undo did not restore the file")
         print("ok    plan, approval boundary, Trash, operation log and undo")
 
+        try await checkAppDataRemoval(client: client, apps: apps.apps, root: root)
+
         let _: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(minSize: 1 << 20))
         let deadline = Date().addingTimeInterval(30)
         var duplicates: DuplicatesState = try await client.get("/duplicates")
@@ -140,6 +142,32 @@ struct EbbNativeSmoke {
         try check(name == "hello", "The event stream did not send hello")
         print("ok    authenticated live event stream")
         print("all native integration checks passed")
+    }
+
+    private static func checkAppDataRemoval(client: EbbClient, apps: [InstalledApp], root: URL) async throws {
+        guard let app = apps.first(where: { $0.bundleId == "com.example.Sketchpad" }),
+              let target = app.leftovers.first(where: { $0.path.contains("/Library/Preferences/") && !app.sharedPaths.contains($0.path) }) else {
+            throw failure("The app-data reset fixture is missing")
+        }
+        let url = URL(fileURLWithPath: target.path).resolvingSymlinksInPath()
+        try check(url.path.hasPrefix(root.path + "/"), "App data is outside the fixture")
+        let original = try Data(contentsOf: url)
+        let plan: Plan = try await client.post("/plans", body: PlanRequest(app: app.path, appPaths: [target.path], source: "native-app-reset"))
+        try check(plan.items.map(\.path) == [target.path], "App reset selected more than the requested data")
+        let _: Plan = try await client.post("/plans/\(plan.id)/approve")
+        let result: PlanResult = try await client.post("/plans/\(plan.id)/execute")
+        try check(result.done == 1 && result.failed == 0 && result.refused == 0, "App data did not move to Trash")
+        try check(!FileManager.default.fileExists(atPath: target.path), "App data is still at its original location")
+        try check(FileManager.default.fileExists(atPath: app.path), "App reset removed the application bundle")
+        for other in app.leftovers where other.path != target.path {
+            try check(FileManager.default.fileExists(atPath: other.path), "App reset changed an unselected location")
+        }
+        guard let operation = result.ops.first(where: { $0.path == target.path && $0.action == "trash" }) else {
+            throw failure("App reset did not record its Trash operation")
+        }
+        let _: EmptyResponse = try await client.post("/ops/\(operation.id)/undo")
+        try check(try Data(contentsOf: url) == original, "App-data undo did not restore the original contents")
+        print("ok    app-data-only Trash and undo preserve the bundle and unselected locations")
     }
 
     private static func waitForScan(_ client: EbbClient) async throws -> Status {

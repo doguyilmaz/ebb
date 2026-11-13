@@ -23,11 +23,11 @@ This is a capability inventory and focused source review. It does not claim exha
 | Large/old files and duplicate review | Implemented | Empty/large result and selection UX checks continue |
 | Cache/log/installer/developer artifact cleanup | Implemented through typed findings and presets | Compare individual rule coverage with reference categories; avoid blanket cache deletion |
 | Installed apps with exact related-file selection | Implemented | Wider real app/vendor naming coverage and additional app roots |
-| App reset keeping the bundle; cache-only selection | New native flow | Final UI and actual Trash/undo fixture verification pending; cookies/web data excluded from cache-only shortcut |
+| App reset keeping the bundle; cache-only selection | New native flow | Active light/dark UI and packaged-engine data-only Trash/undo fixture passed; cookies/web data excluded from cache-only shortcut |
 | Shared app data and protected/authorization-requiring bundles | Kept or manual in UI/planner | Continue execution-time revalidation review |
 | Orphaned app data | Implemented detector/review | Broader matching coverage, app discovery completeness and external roots remain audit items |
 | Trash and operation history/restore | Implemented | Exercise app-data-only removal and restore on an isolated fixture |
-| Quick task entry points and menu bar | New native implementation | Active-window, close/reopen, setting and menu interaction QA pending |
+| Quick task entry points and menu bar | New native implementation | Active window, Launch Services reopen and preference checks passed; direct status-menu traversal remains a tooling gap |
 | App drag/drop and Finder handoff | Missing | Native URL intake and exact scanned-app identity validation |
 | App/file inventory export | Missing | User-chosen local JSON/CSV export without auto-upload |
 | Homebrew-aware package/app lifecycle | Partial package attribution | Package inventory is not a package updater/uninstaller; dedicated reviewed actions needed |

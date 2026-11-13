@@ -16,10 +16,12 @@ Isolated `ebb Refined QA.app`, its own generated home and loopback port. The use
 
 ## Validation
 
-73 release Swift tests passed. Signed 0.5.0 / 213 package built with the macOS 12 deployment target. Execution on macOS 12 itself remains unverified. No engine source changed in this wave.
+73 release Swift tests passed. Signed 0.5.0 / 213 package built with the macOS 12 deployment target. Execution on macOS 12 itself remains unverified. No engine source changed in this wave. The expanded native integration smoke also passed against the packaged helper: selected app data moved to Trash, the bundle and other locations stayed present, and undo restored the exact original contents. The smoke runner now builds release products and removes its temporary helper/home/log together, avoiding a separate debug cache and leftover binary.
 
-## Memory follow-up remains open
+## Memory follow-up
 
 RSS: 183.5 MiB after warming the UI, 170.4 MiB after 25 page changes, 170.6 MiB after 50. [Raw samples](native-apps-memory-213.json). This short sequence did not show continuing RSS growth; it cannot establish a leak-free lifetime.
 
 `leaks` on the ad-hoc release process reported that the process is not debuggable and only readonly memory contents were available. It reported 4,758 blocks / 248,064 bytes, including SwiftUI tag/binding cycles around the Findings safety picker, accessibility arrays/actions and system XPC connections. These restricted results need attribution with a debuggable, instrumented QA-only package and a before/after workload. They are neither dismissed as framework noise nor reported as a confirmed product leak. The release/comparison package is not given debugger entitlements.
+
+The subsequent [instrumented comparison](native-picker-memory.md) isolated and removed the picker tag/binding cycle in 0.5.1 / 214. Broader system/accessibility reports are described separately; no blanket leak-free claim is made.

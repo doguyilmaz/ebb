@@ -89,3 +89,7 @@ Validation for 0.4.1 / 210: 62 release Swift tests passed after the final menu d
 ## Apps and native task entry — 0.5.0 / 213
 
 Related-file cards became a virtualized native outline, with App data / Caches selection, app reset review and exact path access. The native app list owns its overlay scroller and quiet row treatment. The original icon remains; transparent native brand variants supply a readable rail mark and 18-point menu template. Quick actions expose existing tasks without removing pages. See [coverage and remaining work](NATIVE-COVERAGE.md), [UI/validation record](qa/native-apps-0.5.0.md), and [focused change review](qa/native-apps-review-2026-11-14.md). Memory attribution remains open and is explicitly recorded.
+
+## Picker lifetime follow-up — 0.5.1 / 214
+
+A debuggable QA-only before/after workload isolated persistent tag/binding cycles in the Cleanup safety picker. Replacing its tagged SwiftUI ForEach with a native segmented control and explicit teardown removed those cycles in the same workload. All filters remain, and 75 release tests pass. See [the measured comparison and limits](qa/native-picker-memory.md). Full memory graphs and QA debug settings were removed after collection.
