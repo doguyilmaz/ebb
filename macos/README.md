@@ -1,32 +1,32 @@
 # Native macOS client
 
-The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, approval and undo rules. There is no embedded web view. The `feat/native-polish` branch reorganizes the native workspace around storage decisions rather than copying the web layout. It retains system typography, real window chrome and custom navigation, tables and disk maps. Previous comparisons remain on `feat/native-macos`, `feat/native-web-ui` and `feat/native-craft`.
+The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, approval and undo rules. There is no embedded web view. The `feat/native-workspace` branch reorganizes the native workspace around storage decisions rather than copying the web layout. It retains system typography, real window chrome and custom navigation, tables and disk maps. Previous comparisons remain on `feat/native-macos`, `feat/native-web-ui` and `feat/native-craft`.
 
 ## Local comparison build
 
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=preview scripts/native-app.sh 0.3.1 197
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.4.0 205
 ```
 
-This creates `dist/native-preview/ebb Preview.app` with the separate identifier `com.doguyilmaz.ebb.desktop.preview`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.3.1`; the build number is a separate integer. The previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.3.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
 ## Native behavior and custom presentation
 
-The interface uses San Francisco and system text rendering, with rounded numeric figures and monospaced technical metadata. It does not bundle web fonts. Window controls, toolbar, input, focus, contextual menus and scrolling keep platform behavior.
+The interface uses San Francisco and system text rendering, with standard numeric figures and monospaced technical metadata. It does not bundle web fonts. Window controls, toolbar, input, focus, contextual menus and scrolling keep platform behavior.
 
-A compact custom tool rail leaves the workspace open. The overview pairs a volume-capacity ring with a separate cleanup estimate, a clickable scanned-folder treemap, age distribution, category actions and recent changes. Volume capacity and scanned-folder bytes are explicitly separate. The rebuildable-items action prepares only those findings for review; it does not silently add the global selection.
+A compact custom tool rail leaves the workspace open. The overview pairs a volume-capacity ring with a separate cleanup estimate, a clickable scanned-folder ring map, age distribution, category actions and recent changes. Volume capacity and scanned-folder bytes are explicitly separate. The review action opens understandable cleanup categories; extra category/history analysis stays under a disclosure.
 
-A dedicated context bar below the window toolbar shows the scanned folder and last scan time, with separate Choose folder and Scan again actions. Live scanning uses its own progress panel. The minimum content size is 1200 × 740 points, with 14–15-point body text and 12–13-point metadata.
+An AppKit titlebar accessory shows the selected location, live scan phase and persistent completion/stopped result. Choose folder, Scan/Stop, Search and More stay in the native toolbar. Primary Scan requests full enumeration; Check for changes is separate and explains reused results. Selection and pending-review actions share a fixed footer, so content never moves when scanning or selecting. The minimum content size is 1200 × 740 points, with 14–15-point body text and 12–13-point metadata.
 
 Capacity, overview map, age, cleanup-category, explorer-map, history and source charts can expand inside the current workspace pane. The tool rail and window stay in place. Restore layout or Escape returns to the mounted page with its scroll position intact. Folder drill-down, map mode, allocated/unique display and selection remain usable in expanded maps. Changing section or scan root dismisses the expanded chart. The native map forwards Escape even when it owns keyboard input.
 
-The map workspace groups its five views in one compact mode strip. Breadcrumbs, display options and an inspector with proportional folder bars support drill-down without repeating the same large metric in the inspector. The workspace navigation has its own animated selection surface. File lists use AppKit’s virtualized table engine with custom column headings, two-line cells, file symbols, hover and selection drawing. They do not use the default striped Finder table. Size bars compare each item against the listed allocated space. Sorting, keyboard multiselection, cleanup checkboxes and folder-specific scroll positions preserve path identity.
+The map workspace groups its five views in one compact mode strip. Breadcrumbs, display options and a readable folder list support drill-down without repeating the same large metric in the inspector. The workspace navigation has five primary tasks and a More menu for secondary analysis/history tools. File lists use AppKit’s virtualized table engine with custom column headings, two-line cells, file symbols, hover and selection drawing. They do not use the default striped Finder table. Size bars compare each item against the listed allocated space. Sorting, keyboard multiselection, cleanup checkboxes and folder-specific scroll positions preserve path identity.
 
-Finding filters show color-coded size/count summaries for each safety category. App rows show real local icons loaded by a caching actor (96-pixel thumbnails, at most 256 entries), along with separate bundle/Library sizes and composition bars. These retain native list virtualization under custom row surfaces.
+Finding filters use a compact native segmented control. Cleanup categories lead to individual detections, evidence and exact paths; native group checkboxes support mixed selection and exclude ignored/manual-only items. App rows show real local icons loaded by a caching actor (96-pixel thumbnails, at most 256 entries), along with separate bundle/Library sizes and composition bars. These retain native list virtualization under custom row surfaces.
 
 Disk maps retain Core Animation shape/text layers. Geometry is rebuilt for data or viewport changes, not pointer movement. Hover only changes layer opacity and the center readout; labels render at the current display’s backing scale. Shapes expose native accessibility actions. Folder transitions, tab selection and progress changes respect Reduce Motion.
 
@@ -65,7 +65,7 @@ The pane expansion follow-up was checked for all seven chart targets. Expanded f
 
 The package is version `0.2.0`, build `193`, with a macOS 12.0 minimum and weak-linked Charts. Both release and QA bundles passed strict signature verification. These checks cover behavior and visible layout, not a measured frame-rate claim.
 
-## Current native polish validation (0.3.1 / 197)
+## Previous native polish validation (0.3.1 / 197)
 
 The release Swift suite passes 52 tests. Go passes 383 tests across 33 packages, plus 209 race tests across the changed engine/server packages; `go vet` passes. Web typecheck, production build and 70 tests pass. The native integration smoke passes against a fresh generated home. See [the overnight development record](../docs/OVERNIGHT-2026-11-13.md) for reproduced failures, measured working-tree cost and live native QA coverage.
 
@@ -74,3 +74,8 @@ Published scan trees remain stable during incremental scanning, cleanup and rest
 Page cancellation preserves the presented folder, clears abandoned navigation intent and leaves cached large-file filters usable. Optional history comparison no longer blocks the overview's core content. Native table headers convert their geometry from the actual AppKit table and update after column resizing; dates have room beside numeric counts.
 
 This preview still reuses an existing engine when one is running. The installed service was observed at `0.1.6` and has deliberately not been restarted. The new helper behavior is verified with an isolated QA engine. Fully automatic selective app removal requires `selective-app-removal-v1`; an older engine is detected and the action is disabled.
+
+
+## Current workspace validation (0.4.0 / 205)
+
+The current release Swift suite passes 62 tests. Go passes 386 tests across 33 packages, plus 140 focused race tests and `go vet`. The native integration smoke passes against a fresh generated home. Native GUI QA covers full scan, unchanged checks, cancellation while navigating, fixed selection/review, chart drill-down/expansion, readable small ring labels, settings disclosures, light/dark appearance and narrow-window layout. See [the design and verification record](../docs/NATIVE-WORKSPACE-DESIGN.md) for measured scope and limitations. The existing Preview app and installed daemon remain untouched.
