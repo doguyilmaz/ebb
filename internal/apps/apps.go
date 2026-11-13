@@ -249,9 +249,11 @@ type cacheKey struct {
 	path  string
 	mtime time.Time
 	size  int64
+	dev   uint64
+	ino   uint64
 }
 
-var infoCache sync.Map
+var infoCache = newBundleInfoCache(1024)
 
 // readInfo reads a bundle's Info.plist (iOS apps keep theirs in WrappedBundle),
 // remembered while the file stays the same.
@@ -268,9 +270,12 @@ func readInfo(ctx context.Context, env sys.Env, bundle string) (info, error) {
 	if p == "" {
 		return info{}, err
 	}
-	key := cacheKey{p, fi.ModTime(), fi.Size()}
-	if v, ok := infoCache.Load(key); ok {
-		return v.(info), nil
+	key := cacheKey{path: p, mtime: fi.ModTime(), size: fi.Size()}
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		key.dev, key.ino = uint64(st.Dev), st.Ino
+	}
+	if v, ok := infoCache.load(key); ok {
+		return v, nil
 	}
 	m, err := plist.Strings(ctx, env, p, "CFBundleIdentifier", "CFBundleName", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleExecutable")
 	if err != nil {
@@ -278,6 +283,6 @@ func readInfo(ctx context.Context, env sys.Env, bundle string) (info, error) {
 	}
 	in := info{id: m["CFBundleIdentifier"], name: cmp.Or(m["CFBundleDisplayName"], m["CFBundleName"], strings.TrimSuffix(filepath.Base(bundle), ".app")),
 		version: m["CFBundleShortVersionString"], exec: m["CFBundleExecutable"]}
-	infoCache.Store(key, in)
+	infoCache.store(key, in)
 	return in, nil
 }
