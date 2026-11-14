@@ -13,6 +13,7 @@ struct WorkspaceQuickActionsMenu: View {
                 .disabled(store.working || store.status?.last == nil)
             Button("Refresh results") { Task { await store.refresh() } }
             Divider()
+            Button("Background service…") { store.showServiceSettings = true }.disabled(store.reviewPlan != nil)
             Button("Help") { store.showHelp = true }
         } label: { Label("Quick actions", systemImage: "bolt").labelStyle(.titleAndIcon) }
         .help("Cleanup, app removal, large files and more")

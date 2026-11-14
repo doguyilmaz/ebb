@@ -1,6 +1,7 @@
 package svc
 
 import (
+	"encoding/hex"
 	"errors"
 	"os"
 	"os/exec"
@@ -18,6 +19,12 @@ import (
 func (s Service) StartChange(action string) (api.ServiceChange, error) {
 	if action != "install" && action != "restart" && action != "uninstall" && action != "recover" {
 		return api.ServiceChange{}, errors.New("invalid service action")
+	}
+	if s.ReviewToken != "" {
+		decoded, err := hex.DecodeString(s.ReviewToken)
+		if err != nil || len(decoded) != 32 {
+			return api.ServiceChange{}, ErrReviewChanged
+		}
 	}
 	if s.Env.OS() != "darwin" {
 		return api.ServiceChange{}, ErrUnsupported
@@ -54,6 +61,9 @@ func (s Service) StartChange(action string) (api.ServiceChange, error) {
 		return change, err
 	}
 	command := exec.Command(s.Exe, "daemon", action, "--change-id", change.ID, "--transition-fd", "3")
+	if s.ReviewToken != "" {
+		command.Args = append(command.Args, "--expected-review", s.ReviewToken)
+	}
 	command.ExtraFiles = []*os.File{childFile}
 	command.Env = []string{"HOME=" + s.Env.Home(), "TMPDIR=" + os.TempDir(), "PATH=/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"}
 	for _, key := range []string{sys.HomeEnv, sys.SandboxEnv, "XDG_STATE_HOME", "XDG_CONFIG_HOME"} {

@@ -27,6 +27,7 @@ func newDaemonCmd(g *globals) *cobra.Command {
 	}
 	act := func(use, short, done string, fn func(svc.Service, context.Context) (string, error)) *cobra.Command {
 		var changeID string
+		var expectedReview string
 		var transitionFD int
 		action := &cobra.Command{
 			Use:   use,
@@ -35,6 +36,7 @@ func newDaemonCmd(g *globals) *cobra.Command {
 			RunE: func(cmd *cobra.Command, _ []string) error {
 				service := svc.Local(sys.Real())
 				service.ChangeID, service.TransitionFD = changeID, transitionFD
+				service.ReviewToken = expectedReview
 				note, err := fn(service, cmd.Context())
 				if err != nil {
 					return err
@@ -51,8 +53,10 @@ func newDaemonCmd(g *globals) *cobra.Command {
 		}
 		action.Flags().StringVar(&changeID, "change-id", "", "internal service change identifier")
 		action.Flags().IntVar(&transitionFD, "transition-fd", 0, "inherited service transition descriptor")
+		action.Flags().StringVar(&expectedReview, "expected-review", "", "reviewed service setup fingerprint")
 		_ = action.Flags().MarkHidden("change-id")
 		_ = action.Flags().MarkHidden("transition-fd")
+		_ = action.Flags().MarkHidden("expected-review")
 		return action
 	}
 	status := &cobra.Command{
@@ -127,13 +131,27 @@ func newDaemonCmd(g *globals) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.AddCommand(
-		&cobra.Command{Use: "change <install|restart|uninstall|recover>", Hidden: true, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
-			change, err := svc.Local(sys.Real()).StartChange(args[0])
+	var expectedReview string
+	changeCommand := &cobra.Command{Use: "change <install|restart|uninstall|recover>", Hidden: true, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		service := svc.Local(sys.Real())
+		service.ReviewToken = expectedReview
+		change, err := service.StartChange(args[0])
+		if err != nil {
+			return err
+		}
+		return emitJSON(cmd.OutOrStdout(), change)
+	}}
+	changeCommand.Flags().StringVar(&expectedReview, "expected-review", "", "reviewed service setup fingerprint")
+	_ = changeCommand.Flags().MarkHidden("expected-review")
+	cmd.AddCommand(changeCommand,
+		&cobra.Command{Use: "review <install|restart|uninstall|recover>", Hidden: true, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			review, err := svc.Local(sys.Real()).Review(ctx, args[0])
 			if err != nil {
 				return err
 			}
-			return emitJSON(cmd.OutOrStdout(), change)
+			return emitJSON(cmd.OutOrStdout(), review)
 		}},
 		&cobra.Command{Use: "validate-service", Hidden: true, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { _, err := g.app(); return err }},
 		&cobra.Command{Use: "candidate", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {

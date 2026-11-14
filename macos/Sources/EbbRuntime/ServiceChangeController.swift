@@ -11,7 +11,7 @@ public actor ServiceChangeController {
         let output: URL
         let errors: URL
         let handles: [FileHandle]
-        let completion: CheckedContinuation<ServiceChange, Error>
+        let completion: CheckedContinuation<Data, Error>
         var deadline: Task<Void, Never>?
         var escalation: Task<Void, Never>?
         var stop: Error?
@@ -19,17 +19,48 @@ public actor ServiceChangeController {
     private let bundleURL: URL
     private let environment: [String: String]
     private let handshakeTimeout: TimeInterval
+    private let reviewTimeout: TimeInterval
     private var active: Running?
 
     public init(bundleURL: URL = Bundle.main.bundleURL,
                 environment: [String: String] = ProcessInfo.processInfo.environment,
-                handshakeTimeout: TimeInterval = 5) {
+                handshakeTimeout: TimeInterval = 5, reviewTimeout: TimeInterval = 12) {
         self.bundleURL = bundleURL
         self.environment = environment
         self.handshakeTimeout = max(0.05, min(handshakeTimeout, 5))
+        self.reviewTimeout = max(0.05, min(reviewTimeout, 15))
     }
 
-    public func start(_ action: ServiceAction) async throws -> ServiceChange {
+    public func review(_ action: ServiceAction) async throws -> ServiceReview {
+        if environment["EBB_SANDBOX"] == "1" { return ServiceReview(action: action.rawValue, available: false, reason: "sample-workspace", message: "Service changes are unavailable in the sample workspace.") }
+        let data = try await run(arguments: ["daemon", "review", action.rawValue], timeout: reviewTimeout)
+        let review = try JSONDecoder().decode(ServiceReview.self, from: data)
+        guard review.action == action.rawValue, !review.message.isEmpty,
+              !review.available || Self.validReviewToken(review.token) else { throw ServiceChangeLaunchError.invalidResponse }
+        return review
+    }
+
+    public func status() async throws -> DaemonState {
+        if environment["EBB_SANDBOX"] == "1" { return DaemonState(supported: true, installed: false, running: false) }
+        return try JSONDecoder().decode(DaemonState.self, from: await run(arguments: ["daemon", "status", "--json"], timeout: reviewTimeout))
+    }
+
+    public func start(_ action: ServiceAction, expectedReview: String? = nil) async throws -> ServiceChange {
+        if let expectedReview, !Self.validReviewToken(expectedReview) { throw ServiceChangeLaunchError.invalidResponse }
+        var arguments = ["daemon", "change", action.rawValue]
+        if let expectedReview { arguments += ["--expected-review", expectedReview] }
+        let data = try await run(arguments: arguments, timeout: handshakeTimeout)
+        let change = try JSONDecoder().decode(ServiceChange.self, from: data)
+        guard !change.id.isEmpty, change.phase == "queued", change.action == action.rawValue else { throw ServiceChangeLaunchError.invalidResponse }
+        return change
+    }
+
+    private static func validReviewToken(_ token: String?) -> Bool {
+        guard let token, token.utf8.count == 64 else { return false }
+        return token.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+    }
+
+    private func run(arguments: [String], timeout: TimeInterval) async throws -> Data {
         guard active == nil else { throw ServiceChangeLaunchError.busy }
         guard environment["EBB_SANDBOX"] != "1" else { throw ServiceChangeLaunchError.sampleWorkspace }
         _ = try EnginePaths.resolve(environment: environment)
@@ -38,15 +69,15 @@ public actor ServiceChangeController {
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             return try await withCheckedThrowingContinuation { completion in
-                launch(action, helper: helper, id: id, completion: completion)
+                launch(arguments, helper: helper, id: id, timeout: timeout, completion: completion)
             }
         } onCancel: {
             Task { await self.stop(id: id, error: CancellationError()) }
         }
     }
 
-    private func launch(_ action: ServiceAction, helper: URL, id: UUID,
-                        completion: CheckedContinuation<ServiceChange, Error>) {
+    private func launch(_ arguments: [String], helper: URL, id: UUID, timeout: TimeInterval,
+                        completion: CheckedContinuation<Data, Error>) {
         let directory = FileManager.default.temporaryDirectory
         let output = directory.appendingPathComponent("ebb-service-start-\(id).json")
         let errors = directory.appendingPathComponent("ebb-service-start-\(id).stderr")
@@ -60,7 +91,7 @@ public actor ServiceChangeController {
             }
             let process = Process()
             process.executableURL = helper
-            process.arguments = ["daemon", "change", action.rawValue]
+            process.arguments = arguments
             process.environment = environment
             process.standardInput = FileHandle.nullDevice
             process.standardOutput = handles[0]
@@ -72,8 +103,8 @@ public actor ServiceChangeController {
             active = Running(id: id, process: process, output: output, errors: errors, handles: handles, completion: completion)
             do { try process.run() }
             catch { active = nil; process.terminationHandler = nil; throw error }
-            active?.deadline = Task { [weak self, handshakeTimeout] in
-                do { try await Task.sleep(nanoseconds: UInt64(handshakeTimeout * 1_000_000_000)) }
+            active?.deadline = Task { [weak self, timeout] in
+                do { try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000)) }
                 catch { return }
                 await self?.stop(id: id, error: ServiceChangeLaunchError.timedOut)
             }
@@ -117,9 +148,7 @@ public actor ServiceChangeController {
                 let message = String(decoding: try read(current.errors, limit: 4_096), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
                 throw ServiceChangeLaunchError.failed(message)
             }
-            let change = try JSONDecoder().decode(ServiceChange.self, from: read(current.output, limit: 65_536))
-            guard !change.id.isEmpty, change.phase == "queued" else { throw ServiceChangeLaunchError.invalidResponse }
-            current.completion.resume(returning: change)
+            current.completion.resume(returning: try read(current.output, limit: 65_536))
         } catch { current.completion.resume(throwing: error) }
     }
 

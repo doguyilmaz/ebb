@@ -314,7 +314,7 @@ const (
 var Types = []any{
 	Status{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
 	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
-	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, DirectoryResponse{},
+	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, ServiceReview{}, DirectoryResponse{},
 }
 
 // Names gives types from other packages their API name in TypeScript.

@@ -81,6 +81,7 @@ final class EbbStore: ObservableObject {
     weak var commandSearchOwner: NSWindow?
     var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false
+    @Published var showServiceSettings = false
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
     private let connectionProvider: (() async throws -> EbbClient)?
@@ -163,6 +164,7 @@ final class EbbStore: ObservableObject {
         guard !stopping else { return }
         stopping = true
         defer { stopping = false }
+        showServiceSettings = false
         pendingPaletteDestination = nil
         commandSearchOwner = nil
         showCommands = false

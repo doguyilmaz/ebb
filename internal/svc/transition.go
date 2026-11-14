@@ -216,6 +216,9 @@ func (s Service) transition(ctx context.Context, action string, control transiti
 			return "", errors.New("the loaded service differs from its saved definition; repair it before changing it")
 		}
 	}
+	if err := s.matchReview(action, candidate, target, backup.Definition, backup.Mode, backup.Existed, backup.Wanted, backup.Disabled, nil); err != nil {
+		return "", err
+	}
 	ticket, err := control.prepare(ctx, target)
 	if err != nil {
 		return "", err

@@ -10,4 +10,8 @@ public struct DaemonState: Decodable, Sendable, Equatable {
     public let version: String?
     public let capabilities: [String]?
     public let change: ServiceChange?
+    public init(supported: Bool, installed: Bool, running: Bool, waiting: Bool = false, started: String = "", lastWorkAt: String = "", error: String = "", log: String = "", version: String? = nil, capabilities: [String]? = nil, change: ServiceChange? = nil) {
+        self.supported = supported; self.installed = installed; self.running = running; self.waiting = waiting
+        self.started = started; self.lastWorkAt = lastWorkAt; self.error = error; self.log = log; self.version = version; self.capabilities = capabilities; self.change = change
+    }
 }

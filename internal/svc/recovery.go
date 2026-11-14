@@ -103,6 +103,15 @@ func (s Service) recover(ctx context.Context, control transitionControl) (note s
 	if target.Process.PID == os.Getpid() {
 		return "", ErrExternalController
 	}
+	if s.ReviewToken != "" {
+		review, err := s.review(ctx, "recover", control)
+		if err != nil {
+			return "", err
+		}
+		if !review.Available || review.Token != s.ReviewToken {
+			return "", ErrReviewChanged
+		}
+	}
 	ticket, err := control.prepare(ctx, target)
 	if err != nil {
 		return "", err

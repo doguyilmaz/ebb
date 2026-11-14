@@ -1,0 +1,47 @@
+# Native service review and status lifecycle — 0.8.23 / 269
+
+This wave adds a native review before install, restart/update, turn off and recovery. It extends the coordinated controller from build 253; it does not migrate the installed legacy daemon, perform a real host launchd change, or complete the broader artifact-update/security audit.
+
+## Product flow
+
+Service controls open a fixed native sheet before queuing a change. It checks the app and saved service setup using this app's fixed bundled helper, shows the current and included/previous versions when known, and states the action's consequence. Version changes confirm the exact included version. Files are not cleaned by a service change. Failure text and long diagnostics remain selectable under Details in a bounded scroll area; the action row stays outside it.
+
+The CLI review is advisory: it does not acquire a lasting lease, reserve the live engine or promise that work is still idle later. Active work or pending reviews may prevent the actual change. A running legacy service without the handoff protocol returns a blocked review before queuing/stopping anything. The sheet tells the user to finish work and stop that service from the older app before checking again. There is no force-stop fallback or claim of automatic legacy migration.
+
+Confirmation carries a fingerprint of the action, verified candidate path/version/digest/capabilities, current target process/record, saved definition/mode, wanted/login state and recovery backup as applicable. The detached worker revalidates that fingerprint under its transition lease before preparing/stopping the current service. A changed app, service target, definition, permissions, preference, action or recovery backup requires a fresh review. The fingerprint is **not authentication or permission**; existing local authentication/process ownership and idle handoff guards remain authoritative. Older CLI/HTTP callers keep their existing path and checks; the fingerprint is enforced when supplied by the new native flow.
+
+Recovery continues to support a partially restored definition; it does not apply the normal replacement-only definition/loaded-program equality check to that recovery case. Recovery still checks the retained private backup and available original executable through the existing controller. The definition/launch-state rollback remains distinct from retaining a complete old app/executable after an external installer has overwritten it.
+
+The native review validates its action/message/fingerprint response, belongs to its captured connection context and can be confirmed only once. A cancelled/older inspection cannot replace a newer one, and an old dismissal cannot close a new request. Retry and the transition to recovery keep the sheet's identity instead of reopening it; an inspection generation retires old work even for that same sheet. Disconnected recovery is allowed, but a connection appearing/replacing the captured context requires another review. Closing a review cancels its bounded read-only helper; a confirmed service worker remains detached and continues independently.
+
+A **Background service…** entry in Quick actions and the connection-failure screen opens service management independently of settings/HTTP availability. Local status and progress use the bundled helper/readers, so a dead endpoint does not itself hide recovery controls. Existing web grants, ignored findings and disk actions remain in the expanded Settings section; the dedicated service window shows only the service. Late remote loads/denials are guarded by client ownership. Progress/error/details slots retain their height, and a long background-check error goes to Details rather than inserting a large paragraph.
+
+## Reproduced status defect
+
+The service journal holds the latest change, not a history of changes. The prior monitor requested only its old change ID. If another accepted change replaced the journal before that monitor observed its finish, `ServiceChangeReader.read(id:)` returned nil and the UI continued toward a false timeout.
+
+A behavior-preserving extraction of that ID-waiting path was checked with a **real ServiceChangeReader** over a disposable Demo status file containing a newer ID. An injected clock avoided waiting 70 physical seconds. One baseline function failed with **three assertions**: timed out rather than superseded, no newer progress published, and a wait occurred. The corrected monitor reads the latest journal when its requested ID disappears, adopts that newer change and returns for tracking under its new identity. Normal completion, mismatched requested reads and cancellation after a held read are also checked. This is a UI/state correctness defect, not a claimed trust-boundary vulnerability.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Service action starts before presenting app/setup compatibility | Native review with action, versions and explicit confirmation | Let the user assess a concrete change |
+| Setup/app can change between review and execution | Fingerprint revalidated before prepare/commit under the lease | Refuse an outdated confirmation |
+| Legacy incompatibility appears only after trying restart | Blocked review explains the one-time stop in the older app | Preserve active work and give a clear next step |
+| Service controls sit behind a working settings connection | Dedicated window reachable from the connection-failure screen | Keep local recovery reachable when HTTP is unavailable |
+| Rechecking can replace the sheet item | Stable sheet identity plus inspection generation | Preserve the dialog while retiring old results |
+| A newer journal ID leaves the old monitor waiting | Explicit latest-journal handoff | Follow actual progress instead of a false timeout |
+| Long background error adds a paragraph and moves controls | Reserved summary/details slots and bounded diagnostics | Keep layout stable without losing the full error |
+
+## Verification and limits
+
+[Machine-readable record](native-service-review.json) contains logs, final package hashes, counts and cleanup. All target service operations in tests use injected launchctl/process controls or owned dummy helper scripts. No real host service is installed, unloaded, restarted or recovered.
+
+Eight new Go root functions cover read-only review, unchanged confirmation, candidate/version/definition/mode/process/wanted/login/action changes, legacy/recovery blockers, changed/unchanged recovery backups, partially restored definitions, Demo CLI output and malformed review flags. The detached-worker fixture now covers both reviewed and unreviewed child launches and verifies exact fingerprint propagation while retaining the inherited exclusion lease. Existing service transition/rollback tests remain in the suite.
+
+The native release suite passes **213 XCTest + 131 Swift Testing functions** (344 total), including sixteen new functions. Owned script fixtures check the fixed review/status commands, confirmed fingerprint arguments, malformed review refusal and no helper launch for Demo status/review. Model checks cover one-time confirmation, connection change, disconnected recovery, cancelled/late inspections, client release and stable retry identity. The monitor checks use the real local reader where the journal ID changes.
+
+Fifty-two nonvisible AppKit/SwiftUI renders cover thirteen review states and thirteen service-card states in light/dark. Review sheets remain **520×390** with a **243-point** scroll area; service cards remain **612×278**, including long background errors, active progress and recovery. These are component geometry invariants, not live motion/FPS measurements. Retained examples: [version review](native-service-review-update-dark.png), [legacy](native-service-review-legacy-light.png), [long expanded details](native-service-review-long-dark.png), [recovery needed](native-service-review-recovery-required-light.png), [recovery review](native-service-review-recover-dark.png), [failed/recovery card](native-service-card-failed-light.png), [background error](native-service-card-background-error-dark.png) and [progress](native-service-card-verifying-dark.png). Web tests/typecheck/build also pass; web service controls are preserved.
+
+The exact packaged `0.8.23` helper passes the full native integration and foreground-process handoff probes. A separate packaged CLI check confirms all four Demo review refusals without invoking its launchctl stub or changing fixture definitions, wanted marker, journal or recovery backup. Strict deep ad hoc signatures pass for the candidate and the closed isolated QA copy. The preserved 7 MiB installer fixture remains byte-identical. Package hashes are recorded in JSON; the installed app/service and running Preview remain untouched.
+
+Computer use returned **“Sky Computer Use native pipe startup failed”** and **“The browser access host is unavailable”**. No external UI was driven through shell events or AppleScript. Actual pointer/focus/menu traversal, trackpad and perceived motion remain pending. A dedicated macOS login/service is still needed for live KeepAlive, interrupted activation and recovery before release. Full old-artifact retention/rollback, atomic migration of uncooperative legacy engines and abandoned legacy-review UX remain wider product work. No universal zero-leak, full-security, reference-parity or App Store readiness claim is made.

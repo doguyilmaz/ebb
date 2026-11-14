@@ -7,6 +7,9 @@ public struct ServiceChange: Decodable, Sendable, Equatable {
     public let error: String?
     public let recovery: Bool?
     public let log: String?
+    public init(id: String, action: String, phase: String, error: String? = nil, recovery: Bool? = nil, log: String? = nil) {
+        self.id = id; self.action = action; self.phase = phase; self.error = error; self.recovery = recovery; self.log = log
+    }
 
     public var isFinished: Bool { ["complete", "failed", "restored"].contains(phase) }
 

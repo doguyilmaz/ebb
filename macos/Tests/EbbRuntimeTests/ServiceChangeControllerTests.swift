@@ -54,4 +54,51 @@ struct ServiceChangeControllerTests {
             catch ServiceChangeLaunchError.timedOut { }
         }
     }
+    @Test func reviewsWithTheFixedCommandAndForwardsTheConfirmedFingerprint() async throws {
+        let token = String(repeating: "a", count: 64)
+        let script = """
+        printf '%s\\n' "$@" > "$EBB_TEST_ARGS"
+        if [ "$2" = review ]; then
+          printf '%s\\n' '{"action":"restart","available":true,"message":"Ready for review","currentVersion":"0.8.22","candidateVersion":"0.8.23","token":"\(token)"}'
+        else
+          printf '%s\\n' '{"id":"reviewed-fixture","action":"restart","phase":"queued"}'
+        fi
+        """
+        try await withHelper(script) { bundle, environment, arguments in
+            let controller = ServiceChangeController(bundleURL: bundle, environment: environment)
+            let review = try await controller.review(.restart)
+            #expect(review.available && review.token == token)
+            #expect(try String(contentsOf: arguments, encoding: .utf8) == "daemon\nreview\nrestart\n")
+            let queued = try await controller.start(.restart, expectedReview: review.token)
+            #expect(queued.id == "reviewed-fixture")
+            #expect(try String(contentsOf: arguments, encoding: .utf8) == "daemon\nchange\nrestart\n--expected-review\n\(token)\n")
+        }
+    }
+    @Test func localStatusUsesTheFixedHelperWithoutAnHTTPConnection() async throws {
+        try await withHelper(#"""
+        printf '%s\n' "$@" > "$EBB_TEST_ARGS"
+        printf '%s\n' '{"supported":true,"installed":true,"running":false,"waiting":false,"started":"","lastWorkAt":"","error":"","log":"","version":"0.8.23"}'
+        """#) { bundle, environment, arguments in
+            let status = try await ServiceChangeController(bundleURL: bundle, environment: environment).status()
+            #expect(status.installed && !status.running && status.version == "0.8.23")
+            #expect(try String(contentsOf: arguments, encoding: .utf8) == "daemon\nstatus\n--json\n")
+        }
+    }
+    @Test func malformedOrMismatchedReviewsCannotAuthorizeAChange() async throws {
+        for payload in [#"{"action":"uninstall","available":false,"message":"Different action"}"#, #"{"action":"restart","available":true,"message":"Missing fingerprint"}"#, #"{"action":"restart","available":true,"message":"Bad fingerprint","token":"not-a-review"}"#, #"{"action":"restart","available":false,"message":""}"#] {
+            try await withHelper("printf '%s\\n' '\(payload)'") { bundle, environment, _ in
+                do { _ = try await ServiceChangeController(bundleURL: bundle, environment: environment).review(.restart); Issue.record("malformed review accepted") }
+                catch ServiceChangeLaunchError.invalidResponse {}
+            }
+        }
+    }
+    @Test func sampleReviewAndStatusDoNotLaunchTheHelper() async throws {
+        try await withHelper("touch \"$EBB_TEST_ARGS\"") { bundle, environment, arguments in
+            var sample = environment; sample["EBB_SANDBOX"] = "1"
+            let controller = ServiceChangeController(bundleURL: bundle, environment: sample)
+            let review = try await controller.review(.restart), status = try await controller.status()
+            #expect(!review.available && review.reason == "sample-workspace" && !status.running)
+            #expect(!FileManager.default.fileExists(atPath: arguments.path))
+        }
+    }
 }

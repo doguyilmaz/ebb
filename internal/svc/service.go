@@ -27,6 +27,7 @@ type Service struct {
 	UID          int
 	ChangeID     string
 	TransitionFD int
+	ReviewToken  string
 }
 
 // Local describes the service for the running binary.

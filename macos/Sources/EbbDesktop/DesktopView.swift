@@ -16,6 +16,7 @@ struct DesktopView: View {
             case .failed(let message):
                 EmptyState(title: "ebb could not open", message: message, symbol: "exclamationmark.triangle") {
                     Button("Try again") { Task { await store.connect() } }.buttonStyle(EbbButtonStyle(tone: .primary))
+                    Button("Background service…") { store.showServiceSettings = true }.disabled(store.reviewPlan != nil)
                 }
             case .ready:
                 EbbWorkspaceView(store: store).task(id: store.section) { await store.load() }
@@ -24,6 +25,7 @@ struct DesktopView: View {
             .buttonStyle(EbbButtonStyle())
             .sheet(item: $store.reviewPlan) { plan in PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly) }
             .sheet(isPresented: $store.showHelp) { NativeHelpView(store: store) }
+            .sheet(isPresented: $store.showServiceSettings) { ServiceManagementView(store: store) }
             .alert("Could not finish", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                 Button("OK") { store.error = nil }
             } message: { Text(store.error ?? "") }

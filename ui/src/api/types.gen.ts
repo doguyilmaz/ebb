@@ -566,6 +566,17 @@ export interface RestoreFailure {
   result: RestoreResult;
 }
 
+export interface ServiceReview {
+  action: string;
+  available: boolean;
+  reason?: string;
+  message: string;
+  detail?: string;
+  currentVersion?: string;
+  candidateVersion?: string;
+  token?: string;
+}
+
 export interface DirectoryResponse {
   path: string;
   items: Item[] | null;
