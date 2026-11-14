@@ -30,38 +30,48 @@ int ebb_fse_uuid(const char *path, char *out, int cap) {
 static void callback(ConstFSEventStreamRef stream, void *info, size_t n, void *paths, const FSEventStreamEventFlags flags[],
                      const FSEventStreamEventId ids[]) {
 	ebb_watch *w = info;
-	uint32_t *f = malloc(n * sizeof *f);
-	uint64_t *id = malloc(n * sizeof *id);
-	if (!f || !id) {
-		free(f);
-		free(id);
-		return;
-	}
-	for (size_t i = 0; i < n; i++) {
-		f[i] = flags[i];
-		id[i] = ids[i];
-	}
-	ebbFSEvents(w->handle, n, paths, f, id);
-	free(f);
-	free(id);
+	/* Go copies the batch before this callback returns. */
+	_Static_assert(sizeof(FSEventStreamEventFlags) == sizeof(uint32_t), "event flag width");
+	_Static_assert(sizeof(FSEventStreamEventId) == sizeof(uint64_t), "event ID width");
+	ebbFSEvents(w->handle, n, paths, (uint32_t *)flags, (uint64_t *)ids);
 }
 
-ebb_watch *ebb_watch_start(const char *root, uint64_t since, double latency, uintptr_t handle) {
+ebb_watch *ebb_watch_start(const char *root, const char *fence, uint64_t since, double latency, uintptr_t handle) {
 	ebb_watch *w = calloc(1, sizeof *w);
 	if (!w) return NULL;
 	w->handle = handle;
 	CFStringRef path = CFStringCreateWithCString(NULL, root, kCFStringEncodingUTF8);
-	CFArrayRef paths = CFArrayCreate(NULL, (const void **)&path, 1, &kCFTypeArrayCallBacks);
+	CFStringRef marker = CFStringCreateWithCString(NULL, fence, kCFStringEncodingUTF8);
+	if (!path || !marker) {
+		if (path) CFRelease(path);
+		if (marker) CFRelease(marker);
+		free(w);
+		return NULL;
+	}
+	const void *watched[] = { path, marker };
+	CFArrayRef paths = CFArrayCreate(NULL, watched, 2, &kCFTypeArrayCallBacks);
+	if (!paths) {
+		CFRelease(path);
+		CFRelease(marker);
+		free(w);
+		return NULL;
+	}
 	FSEventStreamContext ctx = {0, w, NULL, NULL, NULL};
 	w->stream = FSEventStreamCreate(NULL, callback, &ctx, paths, since ? since : kFSEventStreamEventIdSinceNow, latency,
-	                                kFSEventStreamCreateFlagNoDefer);
+	                                kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagWatchRoot);
 	CFRelease(paths);
 	CFRelease(path);
+	CFRelease(marker);
 	if (!w->stream) {
 		free(w);
 		return NULL;
 	}
 	w->queue = dispatch_queue_create("ebb.fsevents", DISPATCH_QUEUE_SERIAL);
+	if (!w->queue) {
+		FSEventStreamRelease(w->stream);
+		free(w);
+		return NULL;
+	}
 	FSEventStreamSetDispatchQueue(w->stream, w->queue);
 	if (!FSEventStreamStart(w->stream)) {
 		FSEventStreamInvalidate(w->stream);

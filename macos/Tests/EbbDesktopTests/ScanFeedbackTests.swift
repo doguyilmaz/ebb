@@ -33,7 +33,7 @@ final class ScanFeedbackTests: XCTestCase {
         await store.scan(full: false)
         let request = await DesktopTransport.shared.lastScanRequest()
         XCTAssertEqual(request?.full, false)
-        XCTAssertEqual(ScanSummary(try XCTUnwrap(store.status?.last)).title, "No changes found")
+        XCTAssertEqual(ScanSummary(try XCTUnwrap(store.status?.last)).title, "No changes reported")
         XCTAssertNil(store.error)
     }
 
@@ -45,7 +45,9 @@ final class ScanFeedbackTests: XCTestCase {
 
     func testOmittedZeroChangedCountExplainsAnUnchangedScan() throws {
         let meta = try JSONDecoder().decode(Meta.self, from: Data(#"{"id":"quick","time":"2026-11-13T12:00:00Z","root":"/scan","incremental":true,"used":0,"free":0,"scanned":0,"elapsed":0,"dirs":0,"files":0}"#.utf8))
-        XCTAssertEqual(ScanSummary(meta).title, "No changes found")
+        XCTAssertEqual(ScanSummary(meta).title, "No changes reported")
+        XCTAssertTrue(ScanSummary(meta).explanation.contains("Use Scan"))
+        XCTAssertFalse(ScanSummary(meta).explanation.contains("still current"))
     }
 
     func testFullScanWithoutANewResultReportsTheMissingAcknowledgement() async throws {

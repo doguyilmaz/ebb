@@ -40,7 +40,7 @@ struct ScanDetailsView: View {
             Divider()
             Button("Check for changes") { Task { await store.scan(root: root, full: false) } }
                 .disabled(store.working || store.status?.last == nil)
-            Text("A quicker check of folders that changed since the last scan.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            Text("Checks folders reported as changed by macOS. Scan reads the whole location.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
         }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
     }
 }

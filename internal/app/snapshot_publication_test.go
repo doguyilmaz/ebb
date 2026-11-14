@@ -25,7 +25,7 @@ func incrementalFixture(t *testing.T) (*App, string, *ScanResult) {
 	set := newChanges(func(path string) (string, bool) { return path, true }, a.statePath(""))
 	folder := filepath.Join(home, "w")
 	set.add([]fsevents.Event{{ID: 124, Path: folder, Flags: 0}, {ID: 125, Flags: fsevents.HistoryDone}})
-	watcher := &watcher{root: previous.Tree.RootPath(), set: set, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	watcher := &watcher{root: previous.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
 	a.watch = watcher
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -33,7 +33,7 @@ func incrementalFixture(t *testing.T) (*App, string, *ScanResult) {
 		for {
 			select {
 			case done := <-watcher.flush:
-				close(done)
+				done.Done <- true
 			case <-ctx.Done():
 				return
 			}

@@ -1,5 +1,16 @@
 package fsevents
 
+import "context"
+
+// FlushRequest asks to observe a private synchronization marker. Done receives
+// true only after that marker's batch has reached the consumer. Callers must
+// provide a cancellable context and a buffered response channel.
+// FSEvents is advisory, so this does not prove a globally current snapshot.
+type FlushRequest struct {
+	Context context.Context
+	Done    chan bool
+}
+
 // Event says that something in the folder at Path changed.
 type Event struct {
 	Path  string

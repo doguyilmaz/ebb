@@ -41,7 +41,8 @@ const (
 	recoveryWindow = 10 * time.Minute
 )
 
-// phase says whether what the stream delivered so far is the whole truth.
+// phase tracks whether journal replay/recovery is complete. Live FSEvents
+// delivery remains advisory; even a marker is not a global filesystem snapshot.
 type phase int
 
 const (
@@ -278,29 +279,27 @@ type watcher struct {
 	root  string
 	set   *changes
 	stop  context.CancelFunc
-	flush chan chan struct{}
+	flush chan fsevents.FlushRequest
 	ended chan struct{}
 }
 
-// sync hands the set every event so far: the stream delivers them up to a
-// second late, and a scan right after a change must see it.
+// sync asks for a positive delivery boundary. A timeout or negative response
+// never authorizes publishing an incomplete incremental update.
 func (w *watcher) sync(ctx context.Context) bool {
-	done := make(chan struct{})
-	timeout := time.After(5 * time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	done := make(chan bool, 1)
 	select {
-	case w.flush <- done:
+	case w.flush <- fsevents.FlushRequest{Context: ctx, Done: done}:
 	case <-w.ended:
 		return false
 	case <-ctx.Done():
 		return false
-	case <-timeout:
-		return false
 	}
 	select {
-	case <-done:
-		return ctx.Err() == nil
+	case verified := <-done:
+		return verified && ctx.Err() == nil
 	case <-ctx.Done():
-	case <-timeout:
 	}
 	return false
 }
@@ -323,7 +322,7 @@ func (a *App) pathMapper(root string) func(string) (string, bool) {
 }
 
 // watchFunc is fsevents.Watch; tests play scripted streams instead.
-type watchFunc func(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]fsevents.Event), flush <-chan chan struct{}) error
+type watchFunc func(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]fsevents.Event), flush <-chan fsevents.FlushRequest) error
 
 // run feeds the set from a stream of events under root, starting after the
 // event ID since. When the stream reports dropped events it is replaced, once
@@ -336,7 +335,7 @@ func (w *watcher) run(ctx context.Context, since uint64, watch watchFunc) {
 	for {
 		sctx, cancel := context.WithCancel(ctx)
 		end := make(chan error, 1)
-		go func() { end <- watch(sctx, w.root, since, time.Second, w.set.add, w.flush) }()
+		go func() { end <- watch(sctx, w.root, since, 100*time.Millisecond, w.set.add, w.flush) }()
 		var calm <-chan time.Time
 	stream:
 		for {
@@ -388,12 +387,15 @@ func (a *App) follow(ctx context.Context, root string, since uint64, uuid string
 	default:
 		set.good = since
 	}
-	return startWatcher(ctx, root, since, set, fsevents.Watch)
+	nativeWatch := func(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]fsevents.Event), flush <-chan fsevents.FlushRequest) error {
+		return fsevents.WatchWithFence(ctx, root, since, latency, fn, flush, a.statePath("fsevents"))
+	}
+	return startWatcher(ctx, root, since, set, nativeWatch)
 }
 
 func startWatcher(ctx context.Context, root string, since uint64, set *changes, watch watchFunc) *watcher {
 	wctx, stop := context.WithCancel(ctx)
-	w := &watcher{root: root, set: set, stop: stop, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	w := &watcher{root: root, set: set, stop: stop, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
 	go w.run(wctx, since, watch)
 	return w
 }
@@ -449,7 +451,7 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool) (
 	a.mu.Unlock()
 	if w == nil || w.root != root {
 		w = a.follow(ctx, root, last.Meta.EventID, last.Meta.FSEvents)
-		defer w.stop()
+		defer func() { w.stop(); <-w.ended }()
 	}
 	set := w.set
 	// A drop can come in with the flush; then the set is incomplete again

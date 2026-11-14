@@ -248,7 +248,7 @@ type fakeStreams struct {
 	stopped int
 }
 
-func (f *fakeStreams) watch(ctx context.Context, _ string, since uint64, _ time.Duration, fn func([]fsevents.Event), flush <-chan chan struct{}) error {
+func (f *fakeStreams) watch(ctx context.Context, _ string, since uint64, _ time.Duration, fn func([]fsevents.Event), flush <-chan fsevents.FlushRequest) error {
 	f.mu.Lock()
 	i := len(f.since)
 	f.since = append(f.since, since)
@@ -273,7 +273,7 @@ func (f *fakeStreams) watch(ctx context.Context, _ string, since uint64, _ time.
 			f.mu.Lock()
 			f.flushed++
 			f.mu.Unlock()
-			close(done)
+			done.Done <- true
 		}
 	}
 }
@@ -550,7 +550,7 @@ func TestInteractiveScanFallsBackInsteadOfWaitingForJournalRecovery(t *testing.T
 	last.Meta.EventID = 123
 	last.Meta.FSEvents = "fixture-volume"
 	set := newChanges(func(path string) (string, bool) { return path, true }, "")
-	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
 	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
 	defer cancel()
 	var phases []string
@@ -574,7 +574,7 @@ func TestChangeSetIsNotUsedWhenTheFlushWasNotAcknowledged(t *testing.T) {
 	last.Meta.FSEvents = "fixture-volume"
 	set := newChanges(func(path string) (string, bool) { return path, true }, "")
 	set.add([]fsevents.Event{{ID: 124, Flags: fsevents.HistoryDone}})
-	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan chan struct{}), ended: make(chan struct{})}
+	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	if _, _, ok := a.changesSince(ctx, last, false); ok {

@@ -30,6 +30,8 @@ The 0.8.11 final race run exposed a real intermittent freshness observation: the
 
 The receipt test now requests an explicit full scan, so it independently verifies a completed Trash receipt when history saving fails. Native toolbar full scans, native Trash/Undo and both packaged smoke flows passed. **The incremental freshness issue remains open**, with its original failure evidence retained in the local QA log; changing the receipt fixture does not count as fixing it.
 
+0.8.12 /258 adds a positive private-marker acknowledgement, context-bound failure/cancellation, per-file notifications normalized to folders and watched-root replacement detection. The independent reproduction first failed 6/30 times; 30 cold and 30 live cases then passed while remaining incremental, and content-only/burst changes matched full enumeration. The native copy no longer promises that an unchanged journal result proves the previous scan current. [Exact tests, comparisons and native renders](qa/native-scan-freshness.md) record the scope. FSEvents has no universal ordering guarantee, so stronger synchronization remains open. Live toolbar/popover QA of this candidate is also pending because the native computer-use host failed to start; component renders do not substitute for that interaction check.
+
 ## Small-file detail layout
 
 The new small-file detail flow works, but its fixed 720×650 sheet leaves substantial blank space for a file with no findings. Review a bounded, stable detail layout with useful metadata and appropriate sizing. Avoid a loading-to-result resize or removing notes/actions just to shorten the sheet.

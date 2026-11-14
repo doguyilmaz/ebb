@@ -13,14 +13,19 @@ import "C"
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"runtime/cgo"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 	"unsafe"
 )
 
-// Current is the volume-wide event ID now; a later Watch from it misses nothing.
+// Current is the most recently generated system-wide event ID. A stream still
+// needs a delivery boundary before treating its pending change set as current.
 func Current() uint64 { return uint64(C.ebb_fse_current()) }
 
 // UUID names the FSEvents history of the volume holding path. Event IDs only
@@ -38,45 +43,118 @@ func UUID(path string) string {
 // Watch reports folders that change under root until ctx ends. With since set
 // it first replays history after that ID, then marks the end with a
 // HistoryDone event, then goes on live. fn runs on the stream's own thread,
-// one batch at a time. A request on flush hands fn everything that happened
-// so far, latency or not, and is answered by closing it.
-func Watch(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]Event), flush <-chan chan struct{}) error {
-	var last atomic.Int64
+// one batch at a time. A flush is acknowledged after a private filesystem
+// marker reaches that same stream, not after a guessed quiet interval.
+func Watch(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]Event), flush <-chan FlushRequest) error {
+	return WatchWithFence(ctx, root, since, latency, fn, flush, "")
+}
+
+// WatchWithFence keeps its private marker directory in the consumer's own
+// state, so historical marker events are ignored by that consumer as well.
+func WatchWithFence(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]Event), flush <-chan FlushRequest, fenceParent string) error {
+	if fenceParent != "" {
+		if err := os.MkdirAll(fenceParent, 0700); err != nil {
+			return err
+		}
+	}
+	fenceDir, err := os.MkdirTemp(fenceParent, "ebb-fsevents-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(fenceDir)
+	fenceDir, err = filepath.EvalSymlinks(fenceDir)
+	if err != nil {
+		return err
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		return err
+	}
+	fenceInfo, err := os.Stat(fenceDir)
+	if err != nil {
+		return err
+	}
+	sameVolume := rootInfo.Sys().(*syscall.Stat_t).Dev == fenceInfo.Sys().(*syscall.Stat_t).Dev
+	var pending atomic.Pointer[deliveryFence]
 	h := cgo.NewHandle(func(evs []Event) {
-		fn(evs)
-		last.Store(time.Now().UnixNano())
+		active := pending.Load()
+		seen := false
+		visible := evs[:0]
+		for _, e := range evs {
+			if e.Path == fenceDir || strings.HasPrefix(e.Path, fenceDir+"/") {
+				seen = seen || (active != nil && e.Path == active.path)
+				if e.Flags&HistoryDone == 0 && !Lost(e.Flags) {
+					continue
+				}
+			}
+			// File events give the fence an exact identity. Scan consumers still
+			// receive directories, so thousands of edits in one folder coalesce.
+			if e.Flags&(itemIsFile|itemIsSymlink) != 0 {
+				e.Path = filepath.Dir(e.Path)
+			}
+			visible = append(visible, e)
+		}
+		fn(visible)
+		if seen && pending.CompareAndSwap(active, nil) {
+			close(active.seen)
+		}
 	})
 	defer h.Delete()
 	croot := C.CString(root)
 	defer C.free(unsafe.Pointer(croot))
-	w := C.ebb_watch_start(croot, C.uint64_t(since), C.double(latency.Seconds()), C.uintptr_t(h))
+	cfence := C.CString(fenceDir)
+	defer C.free(unsafe.Pointer(cfence))
+	w := C.ebb_watch_start(croot, cfence, C.uint64_t(since), C.double(latency.Seconds()), C.uintptr_t(h))
 	if w == nil {
 		return errors.New("fsevents: could not watch " + root)
 	}
+	defer C.ebb_watch_stop(w)
+	var sequence uint64
 	for {
 		select {
 		case <-ctx.Done():
-			C.ebb_watch_stop(w)
 			return nil
-		case done := <-flush:
-			C.ebb_watch_flush(w)
-			settle(&last)
-			close(done)
+		case request, open := <-flush:
+			if !open {
+				flush = nil
+				continue
+			}
+			sequence++
+			fence := &deliveryFence{path: filepath.Join(fenceDir, fmt.Sprintf("boundary-%d", sequence)), seen: make(chan struct{})}
+			pending.Store(fence)
+			err := request.Context.Err()
+			if err == nil && sameVolume {
+				err = os.WriteFile(fence.path, []byte{0}, 0600)
+			}
+			verified := false
+			if err == nil && sameVolume {
+				C.ebb_watch_flush(w)
+				select {
+				case <-fence.seen:
+					verified = true
+				case <-request.Context.Done():
+				case <-ctx.Done():
+				}
+			}
+			pending.CompareAndSwap(fence, nil)
+			removeErr := os.Remove(fence.path)
+			select {
+			case request.Done <- verified:
+			case <-request.Context.Done():
+			case <-ctx.Done():
+			}
+			if removeErr != nil && !os.IsNotExist(removeErr) {
+				return fmt.Errorf("fsevents: removing delivery marker: %w", removeErr)
+			}
 		}
 	}
 }
 
-// settle waits for the events a flush released: the stream hands them over
-// a moment after the flush returns, so wait until it has been quiet briefly.
-func settle(last *atomic.Int64) {
-	start := time.Now()
-	for time.Since(start) < 250*time.Millisecond {
-		time.Sleep(10 * time.Millisecond)
-		if time.Since(start) >= 30*time.Millisecond && time.Since(time.Unix(0, last.Load())) >= 20*time.Millisecond {
-			return
-		}
-	}
-}
+// Native FSEventStreamEventFlags: only leaf events map to their parent folder.
+const (
+	itemIsFile    = 0x10000
+	itemIsSymlink = 0x40000
+)
 
 //export ebbFSEvents
 func ebbFSEvents(handle C.uintptr_t, n C.size_t, paths **C.char, flags *C.uint32_t, ids *C.uint64_t) {
