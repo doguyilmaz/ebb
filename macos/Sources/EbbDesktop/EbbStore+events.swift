@@ -23,7 +23,7 @@ extension EbbStore {
             if event.name == "scan.done" { progress = nil }
             invalidateResults()
             await refresh()
-        case "plans.changed": await refresh()
+        case "plans.changed": await refreshReviews()
         default: break
         }
     }

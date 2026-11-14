@@ -18,6 +18,9 @@ type protectedRoute struct {
 // plan are safe to exercise with no token.
 var protectedRoutes = []protectedRoute{
 	{"GET", "/api/v1/daemon/change"},
+	{"GET", "/api/v1/reviews"},
+	{"GET", "/api/v1/reviews/nope"},
+	{"POST", "/api/v1/plans/nope/discard"},
 	{"POST", "/api/v1/engine/handoff/prepare"},
 	{"POST", "/api/v1/engine/handoff/abort"},
 	{"POST", "/api/v1/engine/handoff/commit"},
@@ -103,6 +106,9 @@ func TestPairedTokenCannotCallMachineOnlyRoutes(t *testing.T) {
 	token := pairedToken(t, c)
 	for _, tc := range []protectedRoute{
 		{"GET", "/api/v1/daemon/change"},
+		{"GET", "/api/v1/reviews"},
+		{"GET", "/api/v1/reviews/nope"},
+		{"POST", "/api/v1/plans/nope/discard"},
 		{"POST", "/api/v1/engine/handoff/prepare"},
 		{"POST", "/api/v1/engine/handoff/abort"},
 		{"POST", "/api/v1/engine/handoff/commit"},

@@ -38,24 +38,19 @@ struct EbbWorkspaceView: View {
             if let warning = store.eventWarning {
                 Button("Reconnect") { Task { await store.reconnect() } }.help(warning)
                     .disabled(store.cleaning || store.busyAction != nil)
-            } else if !store.pendingPlans.isEmpty {
-                Menu("\(store.pendingPlans.count) awaiting review") {
-                    ForEach(store.pendingPlans) { plan in
-                        Button(DiskFormat.bytes(plan.bytes)) { store.reviewExternal(plan) }
-                    }
-                }.fixedSize()
             }
+            ReviewQueueButton(store: store).fixedSize()
             let selected = store.selectedPaths.count + store.selectedFindings.count
             if selected > 0 {
                 Button("Review \(selected) selected") { Task { await store.reviewSelection() } }
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide).disabled(store.working)
             } else if let last = store.status?.last {
-                Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.body(10)).fixedSize()
+                Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.body(12)).fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
-                Text("\(DiskFormat.bytes(last.free)) free").font(EbbTheme.body(10)).monospacedDigit()
+                Text("\(DiskFormat.bytes(last.free)) free").font(EbbTheme.body(12)).monospacedDigit()
             }
-            if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(10)).foregroundStyle(EbbTheme.tide) }
-        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 32).background(EbbTheme.panel).buttonStyle(.borderless)
+            if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(12)).foregroundStyle(EbbTheme.tide) }
+        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36).background(EbbTheme.panel).buttonStyle(.borderless)
             .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
     }
 

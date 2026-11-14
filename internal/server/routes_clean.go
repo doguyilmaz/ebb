@@ -10,6 +10,20 @@ import (
 )
 
 func (s *Server) cleanRoutes() {
+	s.local("GET /api/v1/reviews", func(http.ResponseWriter, *http.Request) (any, error) {
+		return api.ReviewsResponse{Reviews: s.app.Reviews()}, nil
+	})
+	s.local("GET /api/v1/reviews/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		p, err := s.app.Review(r.PathValue("id"))
+		return p, planError(err)
+	})
+	s.local("POST /api/v1/plans/{id}/discard", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if err := s.app.DiscardPlan(r.PathValue("id")); err != nil {
+			return nil, planError(err)
+		}
+		s.Notify(api.EventPlansChanged, nil)
+		return nil, nil
+	})
 	s.api("POST /api/v1/plans", s.makePlan)
 	s.api("GET /api/v1/plans", func(http.ResponseWriter, *http.Request) (any, error) {
 		return api.PendingPlans{Plans: s.app.Pending()}, nil
@@ -20,7 +34,7 @@ func (s *Server) cleanRoutes() {
 	})
 	s.api("POST /api/v1/plans/{id}/approve", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		p, err := s.app.Approve(r.PathValue("id"))
-		if err == nil && p.Source != "ui" {
+		if err == nil {
 			s.Notify(api.EventPlansChanged, nil)
 		}
 		return p, planError(err)
@@ -80,6 +94,10 @@ func planError(err error) error {
 	switch {
 	case errors.Is(err, app.ErrNoPlan):
 		return coded(http.StatusNotFound, "no-plan", err.Error())
+	case errors.Is(err, app.ErrPlanRunning):
+		return coded(http.StatusConflict, "plan-running", err.Error())
+	case errors.Is(err, app.ErrPlanFinished):
+		return coded(http.StatusConflict, "plan-finished", err.Error())
 	case errors.Is(err, clean.ErrNeedsApproval):
 		return coded(http.StatusConflict, "needs-approval", err.Error())
 	case errors.Is(err, clean.ErrExpired):
@@ -108,7 +126,7 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		return nil, badRequest(err.Error())
 	}
-	if err == nil && p.NeedsApproval && p.Source != "ui" {
+	if err == nil {
 		s.Notify(api.EventPlansChanged, nil)
 	}
 	return p, err
@@ -121,7 +139,14 @@ func operationUnavailable(err error) bool {
 // execute runs a plan and streams each item over the event stream; the
 // response carries the result once everything ran.
 func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
-	res, err := s.app.Execute(r.Context(), r.PathValue("id"), func(e clean.Event) { s.Notify(api.EventPlanProgress, e) })
+	started := false
+	res, err := s.app.Execute(r.Context(), r.PathValue("id"), func(e clean.Event) {
+		if !started {
+			started = true
+			s.Notify(api.EventPlansChanged, nil)
+		}
+		s.Notify(api.EventPlanProgress, e)
+	})
 	if err != nil && res.PlanID == "" {
 		return nil, planError(err)
 	}

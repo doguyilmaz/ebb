@@ -531,5 +531,14 @@ export interface OpsResponse {
   ops: Op[] | null;
 }
 
+export interface PlanReview {
+  plan: Plan;
+  state: string;
+}
+
+export interface ReviewsResponse {
+  reviews: PlanReview[] | null;
+}
+
 export const EVENTS = ["hello", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done"] as const;
 export type EventName = (typeof EVENTS)[number];

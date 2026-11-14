@@ -29,11 +29,17 @@ final class EbbStore: ObservableObject {
     @Published var apps: [InstalledApp] = []
     @Published var supportsAppRemovalSelection = false
     @Published var supportsVerifiedDuplicateRemoval = false
+    var engineCapabilities: Set<String> = []
     @Published var staleDuplicateResultTime: String?
     @Published var duplicates: DuplicatesState?
     @Published var history: [Meta] = []
     @Published var operations: [EbbCore.Operation] = []
-    @Published var pendingPlans: [Plan] = []
+    @Published var reviews: [PendingReview] = []
+    @Published var supportsReviewLifecycle = false
+    @Published var showReviews = false
+    @Published var reviewQueueError: String?
+    var reviewAfterPopover: PendingReview?
+    weak var reviewQueueOwner: NSWindow?
     @Published var settings: EbbCore.Settings?
     let liveScan = LiveScanState()
     let liveOperations = LiveOperationState()
@@ -114,20 +120,24 @@ final class EbbStore: ObservableObject {
             if let connectionProvider { client = try await connectionProvider() }
             else { client = try await launcher.connect() }
             async let duplicateState: DuplicatesState? = try? client.get("/duplicates/current")
+            async let engineHealth: Health? = try? client.get("/health")
             let initial: Status = try await client.get("/status")
             let currentDuplicates = await duplicateState
+            let health = await engineHealth
             try Task.checkCancellation()
             invalidateResults()
+            engineCapabilities = Set(health?.capabilities ?? [])
             supportsAppRemovalSelection = false
             supportsVerifiedDuplicateRemoval = false
+            supportsReviewLifecycle = health?.capabilities?.contains("review-lifecycle-v1") == true
+            reviews = []
             eventWarning = nil
             liveScan.notice = nil
             liveOperations.duplicates = nil
             accept(initial)
             duplicates = currentDuplicates
             connection = .ready(client)
-            let pending: PendingPlans = try await client.get("/plans")
-            pendingPlans = pending.plans
+            reviews = try await fetchReviews(client)
             observe(client)
         } catch is CancellationError {
             await launcher.stop()
@@ -147,6 +157,9 @@ final class EbbStore: ObservableObject {
         pendingPaletteDestination = nil
         commandSearchOwner = nil
         showCommands = false
+        reviewAfterPopover = nil
+        showReviews = false
+        reviewQueueOwner = nil
         eventsTask?.cancel()
         pollingTask?.cancel()
         pages.task?.cancel()
@@ -167,11 +180,11 @@ final class EbbStore: ObservableObject {
             refreshAgain = false
             do {
                 async let current: Status = client.get("/status")
-                async let pending: PendingPlans = client.get("/plans")
+                async let pending = fetchReviews(client)
                 let values = try await (current, pending)
                 guard self.client === client else { return }
                 accept(values.0)
-                if pendingPlans != values.1.plans { pendingPlans = values.1.plans }
+                if reviews != values.1 { reviews = values.1 }
                 if duplicateRunning {
                     let state: DuplicatesState = try await client.get("/duplicates")
                     guard self.client === client else { return }
@@ -265,29 +278,30 @@ final class EbbStore: ObservableObject {
                 }
             }
             reviewOnly = false
-            reviewPlan = try await client.post("/plans", body: request)
+            let prepared: Plan = try await client.post("/plans", body: request)
+            guard self.client === client else { return }
+            reviewPlan = prepared
+            reviews.removeAll { $0.id == prepared.id }
+            reviews.append(PendingReview(plan: prepared))
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "duplicates-changed" && request.duplicates != nil {
             staleDuplicateResultTime = request.duplicates?.resultTime
             reviewPlan = nil
         } catch { self.error = error.localizedDescription }
     }
 
-    func reviewExternal(_ plan: Plan) {
-        reviewOnly = true
-        reviewPlan = plan
-    }
-
     func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanResult? {
+        guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
         cleaning = true
         liveOperations.cleanup = nil
         defer { cleaning = false }
         let _: Plan = try await client.post("/plans/\(plan.id)/approve")
         if approveOnly {
-            await refresh()
+            await refreshReviews()
             return nil
         }
         let result: PlanResult = try await client.post("/plans/\(plan.id)/execute")
+        reviews.removeAll { $0.id == plan.id }
         selectedFindings.removeAll()
         selectedPaths.removeAll()
         invalidateResults()

@@ -8,95 +8,139 @@ struct PlanReviewView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmed = false
     @State private var running = false
+    @State private var discarding = false
     @State private var finished = false
+    @State private var invalidReview = false
     @State private var result: PlanResult?
     @State private var error: String?
+    @State private var detailedPath: String?
 
     private var appRemoval: Bool { plan.source == "native-apps" }
     private var appReset: Bool { plan.source == "native-app-reset" }
-    private var appContext: Bool { appRemoval || appReset }
     private var uniformSafety: String? { Set(plan.items.map(\.safety)).count == 1 ? plan.items.first?.safety : nil }
+    private var approvedElsewhere: Bool { approveOnly && plan.approved }
+    private var busy: Bool { running || discarding }
+    private var reviewHeight: CGFloat { min(640, 340 + CGFloat(max(1, plan.items.count)) * 110) }
+    private var title: String {
+        if finished { return approveOnly ? "Review approved" : "Cleanup result" }
+        if approvedElsewhere { return "Waiting for the client" }
+        return appReset ? "Review the app reset" : appRemoval ? "Review the removal" : "Review the cleanup"
+    }
+    private var subtitle: String {
+        if finished { return approveOnly ? "The requesting client can now run this approved review." : "The result for each selected item is shown below." }
+        if approvedElsewhere { return "This review is approved. The requesting client can run it until it expires." }
+        return approveOnly ? "Approval lets the requesting client run these actions. Every item is checked again first." : "Check the files and locations before anything changes."
+    }
 
     var body: some View {
         let actions = PlanActionSummary(plan: plan)
-        VStack(alignment: .leading, spacing: 22) {
-            HStack {
-                EbbLabel(text: finished ? (appContext ? "Removal result" : "Cleanup result") : (appReset ? "Application data" : appRemoval ? "Application removal" : "Cleanup plan"))
-                Spacer()
-                Image(systemName: "checklist").foregroundStyle(EbbTheme.muted)
-            }
-            HStack(alignment: .firstTextBaseline) {
-                Text(finished ? (approveOnly ? "Plan approved." : (appContext ? "Removal finished" : "Cleanup finished")) : (appReset ? "Review the app reset" : appRemoval ? "Review the removal" : "Review the cleanup"))
-                    .font(EbbTheme.strong(23)).tracking(-0.8)
-                Spacer()
-            }
-            if let result {
-                HStack(spacing: 25) {
-                    EbbMetric(title: "Done", value: "\(result.done)", detail: "items processed")
-                    EbbMetric(title: "Refused", value: "\(result.refused)", detail: "left untouched")
-                    EbbMetric(title: "Failed", value: "\(result.failed)", detail: "check details below", accent: result.failed > 0)
-                }
-                WorkspaceScrollView {
-                    VStack(alignment: .leading, spacing: 15) {
-                        ForEach(result.ops) { operation in
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(operation.path).font(EbbTheme.mono(10)).textSelection(.enabled)
-                                Text(operation.result + (operation.error.map { ": " + $0 } ?? ""))
-                                    .font(EbbTheme.body(12)).foregroundStyle(operation.result == "done" ? EbbTheme.green : EbbTheme.orange)
-                            }
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(height: min(260, max(80, CGFloat(result.ops.count) * 64)))
-                Text("About \(DiskFormat.bytes(result.freed)) processed. Trashed items can be restored from Removed files. Their space is freed when Trash is emptied.")
-                    .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
-            } else if finished {
-                Text("Nothing has been touched. The client that made this plan can now execute it.").font(EbbTheme.body(13))
-            } else {
-                HStack {
-                    Text("\(actions.runnableCount.formatted()) \(actions.runnableCount == 1 ? "item" : "items")\(actions.movesToTrash ? " · Move to Trash" : " to review")").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
-                    if let safety = uniformSafety { EbbBadge(text: safety) }
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(.system(size: 24, weight: .semibold)).tracking(-0.4)
                     Spacer()
-                    Text(DiskFormat.bytes(plan.bytes)).font(EbbTheme.number(28)).foregroundStyle(EbbTheme.ink)
+                    Image(systemName: finished ? "checkmark.circle" : "checklist").font(.system(size: 23)).foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
                 }
-                WorkspaceScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
-                            PlanReviewItemRow(item: item, index: index, appContext: appContext, showsSafety: uniformSafety == nil)
+                Text(subtitle)
+                    .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+            }.padding(24)
+
+            HStack(spacing: 12) {
+                if let result {
+                    Text("\(result.done) done · \(result.refused + result.manual) kept · \(result.failed) failed").font(.system(size: 14, weight: .medium))
+                } else {
+                    Text("\(actions.runnableCount.formatted()) \(actions.runnableCount == 1 ? "item" : "items")\(actions.movesToTrash ? " · Move to Trash" : " to review")").font(.system(size: 14))
+                    if let safety = uniformSafety { EbbBadge(text: safety) }
+                }
+                Spacer()
+                Text(DiskFormat.bytes(result?.freed ?? plan.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
+            }.padding(.horizontal, 24).padding(.vertical, 16).background(EbbTheme.panel)
+
+            WorkspaceScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if let result {
+                        ForEach(result.ops) { operation in PlanResultRow(operation: operation) }
+                        ForEach(plan.items.filter { $0.action.kind == "manual" }, id: \.path) { item in
+                            PlanReviewItemRow(item: item, showsSafety: true, detailedPath: $detailedPath)
+                        }
+                    } else {
+                        ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
+                            PlanReviewItemRow(item: item, showsSafety: uniformSafety == nil, detailedPath: $detailedPath)
                         }
                     }
-                }.frame(height: min(360, max(120, CGFloat(plan.items.count) * 100)))
-                if plan.needsApproval {
-                    HStack(spacing: 10) {
-                        EbbCheckBox(title: "I reviewed the items and understand that some cannot be rebuilt", isOn: $confirmed)
-                        Text("I understand what will be removed.").font(EbbTheme.strong(14))
-                    }.padding(12).background(EbbTheme.paleOrange)
+                }.padding(.horizontal, 24)
+            }.frame(maxHeight: .infinity)
+
+            VStack(alignment: .leading, spacing: 12) {
+                Group {
+                    if running {
+                        OperationProgressView(state: store.liveOperations, cleanup: true)
+                    } else if discarding {
+                        Text("Discarding review…")
+                    } else if let error {
+                        Text(error).foregroundStyle(EbbTheme.orange).textSelection(.enabled).help(error)
+                    } else if approvedElsewhere || (finished && approveOnly) {
+                        Text("No files changed here. The requesting client can run the approved review.")
+                    } else if finished {
+                        Text(actions.movesToTrash ? "Items in Trash can be restored from Removed files. Space is freed when Trash is emptied." : actions.recoveryNote)
+                    } else {
+                        Text(actions.recoveryNote)
+                    }
+                }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(2).frame(height: 36, alignment: .leading)
+
+                HStack(spacing: 10) {
+                    if !finished && !approvedElsewhere && plan.needsApproval {
+                        EbbCheckBox(title: "I reviewed these items and understand what will be removed", isOn: $confirmed).disabled(busy)
+                        Text("I reviewed these items and understand what will be removed.").font(.system(size: 14)).lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                }.frame(height: 36)
+
+                HStack(spacing: 10) {
+                    if !finished {
+                        Button("Discard review") { Task { await discard() } }
+                            .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
+                            .help("Forget this review. Files and your selections stay unchanged.")
+                    }
+                    Spacer()
+                    Button(finished ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                    if !finished && !approvedElsewhere {
+                        Button(approveOnly ? "Approve for client" : actions.actionTitle) { Task { await run() } }
+                            .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
+                            .disabled(busy || store.cleaning || invalidReview || !plan.isUnexpired || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
+                    }
                 }
-                Text(actions.recoveryNote)
-                    .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
+            }.padding(20).background(EbbTheme.panel)
+        }.frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
+            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || detailedPath != nil)
+            .onExitCommand {
+                if detailedPath != nil { detailedPath = nil }
+                else if !busy { dismiss() }
             }
-            if let error { Text(error).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.orange).textSelection(.enabled) }
-            HStack {
-                if running { OperationProgressView(state: store.liveOperations, cleanup: true) }
-                Spacer()
-                Button(finished ? "Close" : "Go back") { dismiss() }.disabled(running).keyboardShortcut(.cancelAction)
-                if !finished {
-                    Button(approveOnly ? "Approve this plan" : actions.actionTitle) { Task { await run() } }
-                        .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                        .disabled(running || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
-                }
-            }
-        }.padding(22).frame(width: 740).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink)
-            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
-            .interactiveDismissDisabled(running)
     }
 
     private func run() async {
+        guard !busy, !finished else { return }
         running = true
         error = nil
+        defer { running = false }
         do {
             result = try await store.execute(plan, approveOnly: approveOnly)
             finished = true
+        } catch EbbClientError.http(_, let message, let code) {
+            error = message
+            invalidReview = ["no-plan", "plan-expired", "plan-finished", "plan-running"].contains(code ?? "")
+            await store.refreshReviews()
         } catch { self.error = error.localizedDescription }
-        running = false
+    }
+
+    private func discard() async {
+        guard !busy, !finished else { return }
+        discarding = true
+        error = nil
+        defer { discarding = false }
+        do { try await store.discardReview(plan) }
+        catch { self.error = error.localizedDescription; await store.refreshReviews() }
     }
 }

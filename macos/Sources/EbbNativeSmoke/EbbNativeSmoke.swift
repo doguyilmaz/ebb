@@ -110,6 +110,8 @@ struct EbbNativeSmoke {
         try check(FileManager.default.fileExists(atPath: installer), "Undo did not restore the file")
         print("ok    plan, approval boundary, Trash, operation log and undo")
 
+        try await checkReviewLifecycle(client: client, path: installer)
+
         try await checkAppDataRemoval(client: client, apps: apps.apps, root: root)
 
         let duplicates = try await searchFixtureDuplicates(client)

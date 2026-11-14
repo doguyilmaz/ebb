@@ -1,6 +1,6 @@
 # Native engine replacement — implementation plan
 
-Current checkpoint: 2026-11-14, `0.8.7` / `253`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
+Current checkpoint: 2026-11-14, `0.8.8` / `254`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
 
 ## Completed building blocks
 
@@ -29,7 +29,7 @@ Use a dedicated macOS QA login/account or isolated labelled test service to vali
 
 ## Native update and review lifecycle
 
-Model owned helper, another ebb app, terminal process, launchd service and unknown owner explicitly. The bundled-helper service controls and progress/recovery presentation now exist; refine owner-specific version/update explanations and validate the live transition before release. Separate review preparation from commit; no silent loss of pending plans. Add explicit discard for an abandoned local review, with execution ownership so a sheet dismiss cannot erase a running plan. Preserve agent/other-client reviews and show a route back to them. Native progress/recovery belongs in the fixed context/status area; do not add scan-page layout jumps or generic modals for expected contention.
+Model owned helper, another ebb app, terminal process, launchd service and unknown owner explicitly. The bundled-helper service controls and progress/recovery presentation now exist; refine owner-specific version/update explanations and validate the live transition before release. Separate review preparation from commit; no silent loss of pending plans. Saved reviews, explicit discard and per-plan execution ownership now exist in 0.8.8 /254; approved external requests remain reachable and another live review still blocks handoff. Native popover/sheet return and detail Escape behavior were exercised with generated app/data. [Review lifecycle evidence](qa/native-review-lifecycle.md). Durable review transfer across engine shutdown remains open. Native progress/recovery belongs in the fixed context/status area; do not add scan-page layout jumps or generic modals for expected contention.
 
 Verify retry, abort, timeout, failed candidate start, old/new process identity, stale responses, pending review, app quit and rollback with generated homes. Then inspect the native flow in active light/dark windows and keep the real Preview and installed daemon unchanged. Clean owned build intermediates after each completed verification wave.
 

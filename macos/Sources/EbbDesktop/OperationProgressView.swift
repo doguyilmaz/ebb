@@ -19,6 +19,6 @@ struct OperationProgressView: View {
                 } else { ProgressView().controlSize(.small) }
                 Text("\(progress.phase.capitalized) · \(progress.done.formatted()) of \(progress.total.formatted())").monospacedDigit()
             } else { ProgressView().controlSize(.small); Text("Comparing files…") }
-        }.font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
+        }.font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
     }
 }

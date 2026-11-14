@@ -83,22 +83,18 @@ extension EbbStore {
                 selectedFindings.formIntersection(Set(findings.map(\.id)))
             case .apps:
                 guard status?.last != nil else { resolvePendingApplication(); return }
-                async let appList: AppsResponse = client.get("/apps")
-                async let engine: Health = client.get("/health")
-                let (response, health) = try await (appList, engine)
+                let response: AppsResponse = try await client.get("/apps")
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 apps = response.apps
-                supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
+                supportsAppRemovalSelection = engineCapabilities.contains("selective-app-removal-v1")
                 resolvePendingApplication()
             case .duplicates:
-                async let state: DuplicatesState = client.get("/duplicates")
-                async let engine: Health = client.get("/health")
-                let (value, health) = try await (state, engine)
+                let value: DuplicatesState = try await client.get("/duplicates")
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 duplicates = value
-                supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
+                supportsVerifiedDuplicateRemoval = engineCapabilities.contains("verified-duplicate-removal-v1")
             case .sources:
                 guard status?.last != nil else { return }
                 async let graph: SourceGraph = client.get("/sources")

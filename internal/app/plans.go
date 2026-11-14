@@ -17,8 +17,9 @@ import (
 )
 
 type planEntry struct {
-	plan *clean.Plan
-	ran  bool
+	plan    *clean.Plan
+	ran     bool
+	running bool
 }
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")
@@ -72,7 +73,7 @@ func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
 	}
 	now := a.Env.Now()
 	for id, e := range a.plans {
-		if now.After(e.plan.Expires) {
+		if !e.running && !now.Before(e.plan.Expires) {
 			delete(a.plans, id)
 		}
 	}
@@ -99,7 +100,7 @@ func (a *App) Pending() []clean.Plan {
 	now := a.Env.Now()
 	out := []clean.Plan{}
 	for _, e := range a.plans {
-		if p := *e.plan; p.NeedsApproval && !p.Approved && !e.ran && p.Source != "ui" && p.Source != "native-apps" && now.Before(p.Expires) {
+		if p := *e.plan; p.NeedsApproval && !p.Approved && !e.ran && !e.running && p.Source != "ui" && p.Source != "native-apps" && p.Source != "native-app-reset" && now.Before(p.Expires) {
 			out = append(out, p)
 		}
 	}
@@ -122,6 +123,15 @@ func (a *App) Approve(id string) (*clean.Plan, error) {
 	e, ok := a.plans[id]
 	if !ok {
 		return nil, ErrNoPlan
+	}
+	if e.running {
+		return nil, ErrPlanRunning
+	}
+	if e.ran {
+		return nil, ErrPlanFinished
+	}
+	if !a.Env.Now().Before(e.plan.Expires) {
+		return nil, clean.ErrExpired
 	}
 	e.plan.Approved = true
 	p := *e.plan
@@ -146,9 +156,12 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	case !ok:
 		a.mu.Unlock()
 		return clean.Result{}, ErrNoPlan
+	case e.running:
+		a.mu.Unlock()
+		return clean.Result{}, ErrPlanRunning
 	case e.ran:
 		a.mu.Unlock()
-		return clean.Result{}, fmt.Errorf("plan %s already ran", id)
+		return clean.Result{}, ErrPlanFinished
 	case a.running:
 		a.mu.Unlock()
 		return clean.Result{}, fmt.Errorf("%w: clean when it is done", ErrScanRunning)
@@ -165,13 +178,15 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		return clean.Result{}, err
 	}
 	a.cleaning = true
+	e.running = true
 	defer finish()
-	// Approve can still write the plan while it runs: the executor reads a copy.
+	// Approval and discard cannot change a plan once its execution is claimed.
 	plan := *e.plan
 	a.mu.Unlock()
 	defer func() {
 		a.mu.Lock()
 		a.cleaning = false
+		e.running = false
 		a.mu.Unlock()
 	}()
 	r, err := a.refreshWorkSnapshot()

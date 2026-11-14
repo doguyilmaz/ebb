@@ -31,6 +31,12 @@ final class EngineReconnectTests: XCTestCase {
             let healthRequests = await DesktopTransport.shared.count("health")
             XCTAssertEqual(healthRequests, 1)
             XCTAssertEqual(store.supportsAppRemovalSelection, supported)
+            store.accept(Status(version: "0.8.8", scan: ScanState(running: false), last: Meta(id: "next-root", time: "2026-11-14T03:00:00Z", root: "/next"), defaultRoot: "/next", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true))
+            XCTAssertFalse(store.supportsAppRemovalSelection)
+            await store.load()
+            XCTAssertEqual(store.supportsAppRemovalSelection, supported)
+            let afterRootChange = await DesktopTransport.shared.count("health")
+            XCTAssertEqual(afterRootChange, 1)
             await store.stop()
         }
     }
