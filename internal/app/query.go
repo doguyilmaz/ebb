@@ -192,16 +192,24 @@ func (a *App) Children(path string, limit int, small bool) (api.ChildrenResponse
 	return out, nil
 }
 
-func (a *App) Search(q string, limit int) (api.SearchResponse, error) {
+func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return api.SearchResponse{}, err
+	}
 	r, err := a.Last()
 	if err != nil {
 		return api.SearchResponse{}, err
 	}
 	out := api.SearchResponse{Items: []api.Item{}}
-	ids := r.Tree.Find(q, 100000)
-	slices.SortFunc(ids, func(x, y tree.ID) int { return cmp.Compare(r.Tree.Node(y).Alloc, r.Tree.Node(x).Alloc) })
+	ids, err := r.Tree.FindLargest(ctx, q, limit)
+	if err != nil {
+		return api.SearchResponse{}, err
+	}
 	notes := a.Notes()
-	for _, id := range ids[:min(limit, len(ids))] {
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return api.SearchResponse{}, err
+		}
 		out.Items = append(out.Items, a.item(r, id, notes))
 	}
 	return out, nil

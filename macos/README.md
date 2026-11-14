@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.1 245
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.2 246
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.2`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -151,3 +151,10 @@ All 130 release Swift tests and the exact packaged-helper integration smoke pass
 Toolbar search and Cmd-K now open a native search panel with grouped task/page/disk/file results, ordinary task aliases, native keyboard input and a virtual table. All existing pages and actions remain available. Query identity rejects stale file responses, and selected actions open after the search closes.
 
 All 150 release Swift tests and the exact packaged-helper smoke pass. Live light/dark QA verified retained titles after keyboard selection, app-task navigation, Help and exact file-detail handoff, empty results, Escape and reopening. QA returned to Light and exited; Preview and the installed daemon were preserved. Backend large-scan search performance remains separate work. [Evidence and limits](../docs/qa/native-task-search.md).
+
+
+## Recorded-file search (0.8.2 / 246)
+
+The engine now ranks matches across the whole recorded tree, fixing omission of larger files beyond the first 100,000 matches. A bounded result heap, query-owned name buffer and request cancellation reduce warm search cost. A million-file synthetic common query improved from median 118.59 ms / 92,360,216 allocated bytes to 25.68 ms / 11,032 bytes over five samples. This excludes physical scanning, cold loading and UI rendering.
+
+All 387 Go root tests, 155 focused race checks, vet and exact packaged-helper smoke pass. Native QA verified substring/glob results, exact file-detail handoff and Engine 0.8.2. Swift/web source and the installed legacy service are unchanged. [Measurement, correctness and remaining limits](../docs/qa/native-file-search-performance.md).

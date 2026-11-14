@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -100,9 +99,10 @@ func newFindCmd(g *globals) *cobra.Command {
 				return err
 			}
 			t := last.Tree
-			ids := t.Find(args[0], 100000)
-			slices.SortFunc(ids, func(x, y tree.ID) int { return int(int64(t.Node(y).Alloc>>10) - int64(t.Node(x).Alloc>>10)) })
-			ids = ids[:min(n, len(ids))]
+			ids, err := t.FindLargest(cmd.Context(), args[0], n)
+			if err != nil {
+				return err
+			}
 			var items []item
 			var rows [][]string
 			for _, id := range ids {

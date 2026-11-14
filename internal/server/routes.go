@@ -178,7 +178,7 @@ func (s *Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if q == "" {
 		return api.SearchResponse{Items: []api.Item{}}, nil
 	}
-	return s.app.Search(q, intParam(r, "limit", 50, 1, 1000))
+	return s.app.Search(r.Context(), q, intParam(r, "limit", 50, 1, 1000))
 }
 
 func (s *Server) findings(_ http.ResponseWriter, r *http.Request) (any, error) {

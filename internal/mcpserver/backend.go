@@ -148,8 +148,8 @@ func (l *local) Children(_ context.Context, p string, n int) (api.ChildrenRespon
 func (l *local) Files(_ context.Context, p string, min uint64, days, n int) (api.FilesResponse, error) {
 	return l.a.Files(p, min, days, n)
 }
-func (l *local) Search(_ context.Context, q string) (api.SearchResponse, error) {
-	return l.a.Search(q, 50)
+func (l *local) Search(ctx context.Context, q string) (api.SearchResponse, error) {
+	return l.a.Search(ctx, q, 50)
 }
 func (l *local) Explain(_ context.Context, p string) (api.Explain, error) { return l.a.Explain(p) }
 func (l *local) Presets(context.Context) ([]api.PresetView, error)        { return l.a.Presets(), nil }
