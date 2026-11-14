@@ -1,0 +1,146 @@
+{
+  "baseCommit": "1a281d2",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.30",
+  "build": 276,
+  "status": "full native and exact-package checks passed; host Homebrew not run; live GUI unavailable",
+  "scope": "Native Homebrew installed inventory, explicit catalog refresh and reviewed one-formula upgrade; bounded owned process groups",
+  "native": {
+    "configuration": "release",
+    "status": "passed",
+    "xctest": 284,
+    "swiftTesting": 183,
+    "total": 467,
+    "newRuntimeFunctions": 23,
+    "newDesktopStateFunctions": 6,
+    "newLayoutFunctions": 2,
+    "log": "/tmp/ebb-native-276-swift-tests.log",
+    "focusedPrior": "21 XCTest +7 Swift Testing passed before final config/argument/lifetime additions"
+  },
+  "rendering": {
+    "images": 40,
+    "type": "Nonvisible AppKit/SwiftUI component hosts; not live external UI",
+    "sizes": [
+      "900x704",
+      "1112x704"
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "states": [
+      "initial",
+      "updates",
+      "long",
+      "empty",
+      "running",
+      "stopping",
+      "failed",
+      "casks",
+      "demo"
+    ],
+    "listFrame": "(0,254,345,359), unchanged across all page fixtures and widths",
+    "reviewWidth": 550,
+    "retainedImages": [
+      "native-homebrew-updates-light.png",
+      "native-homebrew-long-dark.png",
+      "native-homebrew-running-dark.png",
+      "native-homebrew-stopping-dark.png",
+      "native-homebrew-error-light.png",
+      "native-homebrew-casks-light.png",
+      "native-homebrew-package-review-light.png",
+      "native-homebrew-catalog-review-dark.png",
+      "native-homebrew-demo-dark.png"
+    ],
+    "reviewSizes": {
+      "catalog": "550x268",
+      "packageLongMetadata": "550x451"
+    }
+  },
+  "hostHomebrewOperations": {
+    "executed": false,
+    "scope": "No real host brew info/update/upgrade/uninstall/cleanup/service action. Service responses injected; owned temporary executable fixtures exercise the native process adapter."
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "Live pointer/keyboard/sheet/trackpad behavior",
+      "Real-world formula upgrade success across releases/taps",
+      "Whole-application FPS, cold startup, lifetime leak freedom or complete security audit",
+      "Full reference parity or App Store readiness"
+    ]
+  },
+  "unchangedSources": {
+    "go": "No Go source/API change; prior full suite in build 274 passed 29 tested packages",
+    "web": "No TS/schema change; prior 78 tests /241 expectations and typecheck retained; production bundle rebuilt with 0.8.30"
+  },
+  "sources": {
+    "json": "https://docs.brew.sh/Querying-Brew",
+    "commands": "https://docs.brew.sh/Manpage",
+    "installedHomebrewCommit": "9230f0ee0313f78cde0e16bc33b2ce3ba4d383d6",
+    "referenceCodeImported": false
+  },
+  "limits": [
+    "One architecture-preferred standard installation; no custom or dual-prefix UI",
+    "Cask/application updates are reference only; Sparkle/App Store/uninstall/pin editing remain open",
+    "Preflight identity/metadata checks do not lock out other Homebrew clients or pin an exact version transaction",
+    "Package dependencies/dependents and scripts can make broader changes; cancellation/nonzero exit is not rollback",
+    "Catalog update may migrate renamed/moved packages and refresh Homebrew itself",
+    "Inventory suppresses auto catalog update but Homebrew may fetch missing metadata",
+    "Runtime owns one process group; descendants deliberately leaving it are outside the group guarantee",
+    "Filesystem/kernel I/O and SIGKILL completion are not hard realtime guarantees"
+  ],
+  "logs": [
+    "/tmp/ebb-native-276-first-compile.log",
+    "/tmp/ebb-native-276-focused.log",
+    "/tmp/ebb-native-276-focused-final.log",
+    "/tmp/ebb-native-276-swift-tests.log",
+    "/tmp/ebb-native-276-web-build.log",
+    "/tmp/ebb-native-276-package.log",
+    "/tmp/ebb-native-276-smoke.log",
+    "/tmp/ebb-native-276-handoff-smoke.log",
+    "/tmp/ebb-native-276-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.30",
+    "build": 276,
+    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "8724d27068140d21784ca0c9346989dbd1c757570ce8ef6eff9012cd655addd1",
+    "candidateDesktopSHA256": "14148f1f68155e96c1696dd9b032e8d4b351f6dbcbb241622e417c188704ba22",
+    "isolatedQAHelperSHA256": "8724d27068140d21784ca0c9346989dbd1c757570ce8ef6eff9012cd655addd1",
+    "isolatedQADesktopSHA256": "4a45df1b4c119335eda2c695d3b06aea036bcdde3b7aa096ca6a545ea5db4283",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false,
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed in Demo without launchctl",
+    "packagedFrom": "1a281d2 plus this working-tree wave; packaged before commit"
+  },
+  "cleanup": {
+    "paths": [
+      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-276-layout",
+      "/tmp/ebb-native-276-final"
+    ],
+    "removedAllocatedMiB": 553.28,
+    "removedLogicalMiB": 538.56,
+    "freeBeforeGiB": 36.87,
+    "freeAfterGiB": 37.41,
+    "smokeClientSHA256": "2f63c0028e74a2fbdf044eb5af39559a16c9e0cca3e86f1c3ec9a0fb2bfa5e95",
+    "scope": "Only completed owned SwiftPM and temporary renders; selected evidence, candidate/QA, installed app/service, comparison app, embedded web bundle, private data and unrelated untracked directories preserved"
+  },
+  "developmentNotes": [
+    "New section required an exhaustive page-loader case before compile passed",
+    "Initial 150ms deadline could expire before a fixture wrote its PID; the timeout fixture now has a 3s setup budget",
+    "An offscreen test incorrectly expected a SwiftUI Return shortcut to appear as NSButton.keyEquivalent; live keyboard behavior remains explicitly unverified"
+  ]
+}

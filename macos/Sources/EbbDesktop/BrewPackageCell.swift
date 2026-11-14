@@ -1,0 +1,34 @@
+import AppKit
+import EbbRuntime
+
+final class BrewPackageCell: NSTableCellView {
+    let symbol = NSImageView()
+    let name = NSTextField(labelWithString: "")
+    let version = NSTextField(labelWithString: "")
+    let status = NSTextField(labelWithString: "")
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        name.font = .systemFont(ofSize: 15, weight: .medium); name.textColor = .labelColor
+        version.font = .systemFont(ofSize: 13); version.textColor = .secondaryLabelColor
+        status.font = .systemFont(ofSize: 12, weight: .medium)
+        for label in [name, version, status] { label.maximumNumberOfLines = 1; label.lineBreakMode = .byTruncatingMiddle; addSubview(label) }
+        addSubview(symbol)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    func configure(_ package: BrewPackage) {
+        name.stringValue = package.name; version.stringValue = package.installed.joined(separator: ", "); status.stringValue = package.status
+        symbol.image = NSImage(systemSymbolName: package.kind == .formula ? "terminal" : "app.dashed", accessibilityDescription: nil)
+        symbol.contentTintColor = EbbTheme.nativeTide
+        status.textColor = package.outdated == true && !package.selfUpdating ? EbbTheme.nativeOrange : .secondaryLabelColor
+        toolTip = package.name + " · " + package.token + " · " + version.stringValue + " · " + status.stringValue
+        setAccessibilityLabel(toolTip)
+    }
+    override func layout() {
+        super.layout()
+        symbol.frame = CGRect(x: 18, y: 29, width: 19, height: 19)
+        let width = max(0, bounds.width - 64)
+        name.frame = CGRect(x: 50, y: 49, width: width, height: 20)
+        version.frame = CGRect(x: 50, y: 27, width: width, height: 19)
+        status.frame = CGRect(x: 50, y: 7, width: width, height: 18)
+    }
+}

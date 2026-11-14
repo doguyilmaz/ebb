@@ -11,6 +11,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case background = "Background items"
     case maintenance = "Maintenance"
     case systemActivity = "System activity"
+    case homebrew = "Homebrew"
 
     var id: Self { self }
 
@@ -28,6 +29,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .background: "app.connected.to.app.below.fill"
         case .maintenance: "wrench.adjustable"
         case .systemActivity: "waveform.path.ecg"
+        case .homebrew: "shippingbox"
         }
     }
 }

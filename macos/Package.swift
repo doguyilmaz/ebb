@@ -13,12 +13,13 @@ let package = Package(
     ],
     targets: [
         .target(name: "EbbCore"),
-        .target(name: "EbbRuntime", dependencies: ["EbbCore"]),
+        .target(name: "EbbRuntime", dependencies: ["EbbCore", "CEbbProcess"]),
+        .target(name: "CEbbProcess"),
         .executableTarget(name: "EbbDesktop", dependencies: ["EbbCore", "EbbRuntime"]),
         .executableTarget(name: "EbbNativeSmoke", dependencies: ["EbbCore", "EbbRuntime"]),
         .target(name: "CEbbFilesystem"),
         .executableTarget(name: "EbbBenchmark", dependencies: ["CEbbFilesystem", "EbbCore"]),
-        .testTarget(name: "EbbDesktopTests", dependencies: ["EbbDesktop", "EbbCore"]),
+        .testTarget(name: "EbbDesktopTests", dependencies: ["EbbDesktop", "EbbCore", "EbbRuntime"]),
         .testTarget(name: "EbbCoreTests", dependencies: ["EbbCore"]),
         .testTarget(name: "EbbRuntimeTests", dependencies: ["EbbCore", "EbbRuntime"]),
     ]

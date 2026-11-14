@@ -13,6 +13,7 @@ extension SidebarSection {
         case .background: ["startup", "login items", "helpers"]
         case .maintenance: ["previews", "thumbnails", "spotlight", "folder search", "missing search results"]
         case .systemActivity: ["cpu", "memory", "ram", "processes", "performance", "network", "disk activity"]
+        case .homebrew: ["brew", "packages", "updates", "upgrade", "formula", "cask"]
         }
     }
 }

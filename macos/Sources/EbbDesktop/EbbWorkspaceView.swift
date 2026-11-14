@@ -32,8 +32,12 @@ struct EbbWorkspaceView: View {
     private var statusBar: some View {
         HStack(spacing: 8) {
             if store.loading { ProgressView().controlSize(.mini) }
-            Text(store.pendingFolderPath.map { "Opening " + DiskFormat.locationName($0) } ?? (store.section == .explore ? DiskFormat.locationName(store.path) : store.status?.last.map { DiskFormat.locationName($0.root) } ?? "Ready to scan"))
-                .font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(store.section == .explore ? store.path : store.status?.last?.root ?? "")
+            if let work = store.brewState.work {
+                Button(work.title) { store.section = .homebrew }.font(.system(size: 12)).lineLimit(1).help("Show the active Homebrew operation")
+            } else {
+                Text(store.pendingFolderPath.map { "Opening " + DiskFormat.locationName($0) } ?? (store.section == .explore ? DiskFormat.locationName(store.path) : store.status?.last.map { DiskFormat.locationName($0.root) } ?? "Ready to scan"))
+                    .font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(store.section == .explore ? store.path : store.status?.last?.root ?? "")
+            }
             Spacer()
             if let notice = store.currentRestoreNotice {
                 Button("File restored · Review") { store.showRestoreNotice = true }
@@ -79,6 +83,7 @@ struct EbbWorkspaceView: View {
         case .background: BackgroundItemsView(store: store)
         case .maintenance: MaintenanceView(store: store)
         case .systemActivity: SystemActivityView()
+        case .homebrew: BrewView(store: store)
         }
     }
 }
