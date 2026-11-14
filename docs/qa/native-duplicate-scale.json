@@ -1,0 +1,43 @@
+{
+  "fixture": "Synthetic saved result, one group of 2000 plausible archive paths. Not scanner, hashing or physical reclaim verification.",
+  "before": {
+    "version": "0.7.6",
+    "build": 230,
+    "copyCount": 2000,
+    "overviewRSSKiB": 119072,
+    "measurement": "Single-run process RSS from ps; not peak, frame rate or leak evidence.",
+    "afterDuplicateOpenRSSKiB": 813504,
+    "afterDuplicateOpenCPUPercent": 99.1,
+    "uiObservation": "Opening the large group and repeated UI observations timed out; the verified UI process remained live and CPU-bound. A one-second sample showed SwiftUI focus traversal. Only the disposable QA processes were stopped."
+  },
+  "after": {
+    "version": "0.7.7",
+    "build": 233,
+    "copyCount": 2000,
+    "overviewRSSKiB": 118800,
+    "measurement": "Single-run process RSS from ps; not peak, frame rate or leak evidence.",
+    "afterDuplicateOpenRSSKiB": 157568,
+    "afterDuplicateOpenCPUPercent": 0.0,
+    "directKeepControlsExposed": true,
+    "directKeepChoiceVerified": true,
+    "afterNavigationRSSKiB": 176080,
+    "afterNavigationCPUPercent": 0.0,
+    "finalCopyKeptByDirectControl": true,
+    "scrollAndKeepRetainedAcrossPaneNavigation": true,
+    "cleanupExecutedByGUI": false
+  },
+  "caveats": "One process run per recorded version; RSS observations, not peaks or controlled multi-run benchmark. A whole-outline automation target timed out in an intermediate run; visible-row Home/End/Space and direct controls verified successfully.",
+  "finalVisualVerification": {
+    "version": "0.7.7",
+    "build": 234,
+    "fixtureCopyCount": 2,
+    "minimumWindowWidthPoints": 1200,
+    "lightAndDarkInspected": true,
+    "directKeepControlsVerified": true,
+    "trashReviewContainsOnlyExtraCopy": true,
+    "confirmationRemainedUnchecked": true,
+    "cleanupExecutedByGUI": false,
+    "qaAppearanceRestored": "Light",
+    "scaleRSSRemeasuredAfterIndicatorAdjustment": false
+  }
+}

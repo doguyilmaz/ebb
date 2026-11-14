@@ -1,0 +1,63 @@
+import AppKit
+import EbbCore
+import SwiftUI
+
+struct DuplicateFilesOutline: NSViewRepresentable {
+    let groups: [DuplicateGroup]
+    let choices: DuplicateChoices
+    let reveal: (String) -> Void
+
+    func makeCoordinator() -> DuplicateOutlineCoordinator { DuplicateOutlineCoordinator(choices: choices) }
+
+    func makeNSView(context: Context) -> DuplicateOutlineScrollView { Self.makeScrollView(coordinator: context.coordinator) }
+
+    func updateNSView(_ scroll: DuplicateOutlineScrollView, context: Context) {
+        context.coordinator.reveal = reveal
+        context.coordinator.update(groups)
+    }
+
+    static func makeScrollView(coordinator: DuplicateOutlineCoordinator) -> DuplicateOutlineScrollView {
+        let table = DuplicateOutlineView()
+        table.headerView = nil
+        table.rowHeight = 66
+        table.indentationPerLevel = 14
+        table.intercellSpacing = NSSize(width: 8, height: 0)
+        table.backgroundColor = .clear
+        table.gridStyleMask = []
+        table.usesAlternatingRowBackgroundColors = false
+        table.allowsMultipleSelection = false
+        table.allowsColumnReordering = false
+        table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+        for (key, width) in [("name", CGFloat(650)), ("keep", 112), ("finder", 38)] {
+            let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
+            column.width = width
+            column.minWidth = key == "name" ? 250 : width
+            column.maxWidth = key == "name" ? 3000 : width
+            column.resizingMask = key == "name" ? [.autoresizingMask] : []
+            table.addTableColumn(column)
+        }
+        table.outlineTableColumn = table.tableColumns.first
+        table.dataSource = coordinator
+        table.delegate = coordinator
+        table.keepCurrent = { [weak coordinator] in coordinator?.keepCurrent() }
+        table.copyCurrent = { [weak coordinator] in coordinator?.copyCurrent() }
+        table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
+        table.setAccessibilityLabel("Duplicate groups and copies")
+        table.setAccessibilityHelp("Expand a group to compare its files. Select a file and press Space to keep it.")
+        let scroll = DuplicateOutlineScrollView()
+        scroll.borderType = .noBorder
+        scroll.drawsBackground = false
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsets(top: 6, left: 8, bottom: 12, right: 18)
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.verticalScroller?.controlSize = .small
+        scroll.horizontalScrollElasticity = .none
+        scroll.documentView = table
+        scroll.didScroll = { [weak coordinator] y in coordinator?.didScroll(y) }
+        coordinator.table = table
+        coordinator.scroll = scroll
+        return scroll
+    }
+}
