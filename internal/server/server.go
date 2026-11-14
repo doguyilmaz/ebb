@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
@@ -22,17 +23,19 @@ import (
 )
 
 type Server struct {
-	app     *app.App
-	token   string
-	version string
-	hub     *hub
-	mux     *http.ServeMux
-	spa     http.Handler
-	tickets tickets
+	app           *app.App
+	token         string
+	version       string
+	hub           *hub
+	mux           *http.ServeMux
+	spa           http.Handler
+	tickets       tickets
+	stopRequested chan struct{}
+	stopOnce      sync.Once
 }
 
 func New(a *app.App, version, token string) *Server {
-	s := &Server{app: a, token: token, version: version, hub: newHub(), mux: http.NewServeMux(), spa: assets.Handler("/api/")}
+	s := &Server{app: a, token: token, version: version, hub: newHub(), mux: http.NewServeMux(), spa: assets.Handler("/api/"), stopRequested: make(chan struct{})}
 	a.SetExternalReloadHandler(func(r *app.ScanResult) {
 		s.Notify(api.EventScanDone, r.Meta)
 		s.Notify(api.EventFindingsChanged, nil)
@@ -95,6 +98,7 @@ func (s *Server) routes() {
 	s.cleanRoutes()
 	s.daemonRoutes()
 	s.dupesRoutes()
+	s.handoffRoutes()
 	s.mux.HandleFunc("/api/", s.auth(func(w http.ResponseWriter, r *http.Request) {
 		// The hosted window matches this exact text to tell an older ebb from a missing item: keep it.
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no such endpoint"})
@@ -162,6 +166,12 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 				status, code = http.StatusServiceUnavailable, "engine-stopping"
 			case errors.Is(err, app.ErrWorkBusy):
 				status, code = http.StatusConflict, "operation-busy"
+			case errors.Is(err, app.ErrHandoffPreparing):
+				status, code = http.StatusConflict, "engine-handoff"
+			case errors.Is(err, app.ErrPendingReviews):
+				status, code = http.StatusConflict, "pending-reviews"
+			case errors.Is(err, app.ErrHandoffTicket):
+				status, code = http.StatusGone, "handoff-expired"
 			}
 			body := map[string]string{"error": err.Error()}
 			if code != "" {
@@ -172,6 +182,14 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 		}
 		if v == nil {
 			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if _, ok := v.(handoffStopReply); ok {
+			writeJSON(w, http.StatusAccepted, map[string]bool{"stopping": true})
+			if flusher, ok := w.(http.Flusher); ok {
+				flusher.Flush()
+			}
+			s.stopOnce.Do(func() { close(s.stopRequested) })
 			return
 		}
 		if a, ok := v.(accepted); ok {
@@ -229,6 +247,7 @@ func Serve(ctx context.Context, s *Server, addr string, ready func(url string)) 
 		select {
 		case <-ctx.Done():
 		case <-served:
+		case <-s.stopRequested:
 		}
 		// Close admission before waiting. HTTP handlers finish their current
 		// item; admitted background tasks and completion callbacks also drain.

@@ -113,7 +113,7 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 			stopRun()
 			<-a.BeginShutdown()
 			<-watchDone
-			if ctx.Err() != nil {
+			if ctx.Err() != nil || err == nil {
 				return nil
 			}
 			d.st.Error = "could not serve the window: " + err.Error()
@@ -184,7 +184,7 @@ func (d *daemon) check(ctx context.Context) {
 		return
 	}
 	err = d.s.StartScan(app.ScanOptions{Root: last.Meta.Root, Gentle: true, Full: work == Full}, func(err error) { d.scanEnded(work, err) })
-	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) || errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrWorkBusy) {
+	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) || errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrWorkBusy) || errors.Is(err, app.ErrHandoffPreparing) {
 		return
 	}
 	if err != nil {

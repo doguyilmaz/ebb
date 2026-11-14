@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.5",
+  "build": 250,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "6b69c6ed111b58908f784f243e273415cc08a08f1694042baf99c557ad7cb70f",
+  "reproducedBefore": "An App accepted new cleanup plans and approval after BeginShutdown; regression failed against 99d9e11 before the plan admission gate",
+  "protocol": {
+    "capability": "idle-engine-handoff-v1",
+    "authorization": "master machine token only; paired web tokens refused",
+    "prepare": "POST /api/v1/engine/handoff/prepare",
+    "abort": "POST /api/v1/engine/handoff/abort",
+    "commit": "Closes admission under the same gate, flushes acknowledgement, then owned Serve drains and returns; daemon owner handles intentional nil completion",
+    "ticketLocation": "JSON body, never URL",
+    "reservationSeconds": 30,
+    "preparation": "Atomic under App mutex, refuses active heavy operations and all live unexecuted plans owned by this App, then holds shared operation lease",
+    "abandonment": "Timer releases shared lease without requiring another request",
+    "abortHTTPStatus": 204,
+    "commitHTTPStatus": 202
+  },
+  "checks": {
+    "newGoRootTests": 12,
+    "fullGo": {
+      "passedRootTests": 414,
+      "testedPackages": 29,
+      "noTestPackages": 4,
+      "skippedOptInRootTests": 3
+    },
+    "focusedRace": {
+      "passedRootTests": 159,
+      "testedPackages": 6,
+      "skippedOptInRootTests": 1
+    },
+    "goVet": "pass",
+    "packagedNativeSmoke": "pass",
+    "packagedHandoffProcessSmoke": "pass",
+    "strictCandidateAndQASignatures": "pass",
+    "swiftSourcesChanged": false,
+    "swiftFullSuiteRepeated": false,
+    "previousSwiftReleaseTestsPassed": 153,
+    "webSourcesChanged": false,
+    "webSuiteRepeated": false
+  },
+  "packagedProcessSmoke": {
+    "fixture": "Fresh generated sandbox home; separate owned serve subprocesses; private loopback endpoints",
+    "prepareAndRefuseScan": "pass",
+    "readResultRetained": "pass",
+    "wrongTicketRefused": "pass",
+    "abortAndFullScanRetry": "pass",
+    "commitReplyAndExitZero": "pass",
+    "discoveryRecordRemoved": "pass",
+    "replacementProcessScan": "pass",
+    "pendingNativeReviewRefusesHandoffAndIsRetained": "pass",
+    "fixtureFileBytesRetained": "pass",
+    "forcedKill": false,
+    "launchdTouched": false
+  },
+  "gui": {
+    "isolatedQAEngineReported": "0.8.5",
+    "appearance": "light",
+    "normalIdleQuit": "pass",
+    "qaProcessesRemaining": 0,
+    "previewPreserved": true,
+    "hostDataOrInstalledServiceChanged": false
+  },
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesBefore": 144318464,
+    "method": "du -sk blocks before removing owned SwiftPM intermediates",
+    "meaningfulPackagesPreserved": true
+  },
+  "limits": [
+    "Protocol covers this cooperating engine, not a complete service updater",
+    "No engine-lifetime lease or transactional server record/token ownership yet",
+    "Other App instances can retain independent in-memory reviews; preparation checks only this App own reviews",
+    "No automatic executable/launchd definition replacement, rollback or native review/discard UI",
+    "Current cancellation of a native review does not yet delete the engine plan; its unexpired plan can conservatively block handoff",
+    "Launchd KeepAlive relaunch is not coordinated by this protocol alone",
+    "Legacy installed 0.1.6 service unchanged and cannot negotiate this protocol",
+    "GUI check was ordinary launch/version/idle quit; actual handoff was verified with owned process fixtures",
+    "No new scan-speed, FPS, leak-free or complete-security claim"
+  ]
+}

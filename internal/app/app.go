@@ -43,6 +43,7 @@ type App struct {
 	operations sync.WaitGroup
 	shutdown   chan struct{}
 	workActive bool
+	handoff    *handoffReservation
 	// cfg is replaced each time config.toml is read again, which page
 	// requests do all the time, so it is read through Config.
 	cfg config.Config

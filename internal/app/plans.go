@@ -30,6 +30,12 @@ func (a *App) guard(r *ScanResult) clean.Guard {
 }
 
 func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
+	a.mu.Lock()
+	admission := a.admissionErrorLocked()
+	a.mu.Unlock()
+	if admission != nil {
+		return nil, admission
+	}
 	r, err := a.Last()
 	if err != nil {
 		return nil, err
@@ -51,6 +57,11 @@ func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	// Planning may have loaded a large snapshot while handoff began. Register
+	// the review under that same gate, so no late plan is silently abandoned.
+	if err := a.admissionErrorLocked(); err != nil {
+		return nil, err
+	}
 	if a.plans == nil {
 		a.plans = map[string]*planEntry{}
 	}
@@ -95,6 +106,9 @@ func (a *App) Pending() []clean.Plan {
 func (a *App) Approve(id string) (*clean.Plan, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if err := a.admissionErrorLocked(); err != nil {
+		return nil, err
+	}
 	e, ok := a.plans[id]
 	if !ok {
 		return nil, ErrNoPlan
@@ -110,6 +124,10 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	// A scan edits the tree this updates afterwards, and two cleanups would
 	// race on it and on the findings: one thing at a time, settled under one lock.
 	a.mu.Lock()
+	if err := a.admissionErrorLocked(); err != nil {
+		a.mu.Unlock()
+		return clean.Result{}, err
+	}
 	e, ok := a.plans[id]
 	switch {
 	case a.shutdown != nil:
@@ -240,6 +258,10 @@ func (a *App) Ops(limit int) ([]clean.Op, error) { return a.OpLog().List(limit) 
 // put back yet.
 func (a *App) Undo(opID string) error {
 	a.mu.Lock()
+	if err := a.admissionErrorLocked(); err != nil {
+		a.mu.Unlock()
+		return err
+	}
 	switch {
 	case a.shutdown != nil:
 		a.mu.Unlock()

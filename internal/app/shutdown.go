@@ -1,6 +1,9 @@
 package app
 
-import "errors"
+import (
+	"context"
+	"errors"
+)
 
 var ErrShuttingDown = errors.New("ebb is closing; reconnect after it starts again")
 
@@ -10,14 +13,7 @@ var ErrShuttingDown = errors.New("ebb is closing; reconnect after it starts agai
 // The lifecycle owner waits outside operation callbacks, never from within one.
 func (a *App) BeginShutdown() <-chan struct{} {
 	a.mu.Lock()
-	if a.shutdown != nil {
-		done := a.shutdown
-		a.mu.Unlock()
-		return done
-	}
-	done := make(chan struct{})
-	a.shutdown = done
-	stopScan, stopDuplicates := a.stop, a.dupes.stop
+	done, stopScan, stopDuplicates := a.beginShutdownLocked()
 	a.mu.Unlock()
 	if stopScan != nil {
 		stopScan()
@@ -25,9 +21,20 @@ func (a *App) BeginShutdown() <-chan struct{} {
 	if stopDuplicates != nil {
 		stopDuplicates()
 	}
+	return done
+}
+
+func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, context.CancelFunc) {
+	if a.shutdown != nil {
+		return a.shutdown, nil, nil
+	}
+	done := make(chan struct{})
+	a.shutdown = done
+	a.releaseHandoffLocked()
+	stopScan, stopDuplicates := a.stop, a.dupes.stop
 	go func() {
 		a.operations.Wait()
 		close(done)
 	}()
-	return done
+	return done, stopScan, stopDuplicates
 }

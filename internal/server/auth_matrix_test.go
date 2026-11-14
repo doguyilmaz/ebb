@@ -17,6 +17,9 @@ type protectedRoute struct {
 // before every handler, so even routes that would open a chooser or mutate a
 // plan are safe to exercise with no token.
 var protectedRoutes = []protectedRoute{
+	{"POST", "/api/v1/engine/handoff/prepare"},
+	{"POST", "/api/v1/engine/handoff/abort"},
+	{"POST", "/api/v1/engine/handoff/commit"},
 	{"GET", "/api/v1/status"},
 	{"POST", "/api/v1/scans"},
 	{"GET", "/api/v1/scans/current"},
@@ -97,6 +100,9 @@ func TestPairedTokenCannotCallMachineOnlyRoutes(t *testing.T) {
 	c := newClient(t)
 	token := pairedToken(t, c)
 	for _, tc := range []protectedRoute{
+		{"POST", "/api/v1/engine/handoff/prepare"},
+		{"POST", "/api/v1/engine/handoff/abort"},
+		{"POST", "/api/v1/engine/handoff/commit"},
 		{"GET", "/api/v1/web"},
 		{"POST", "/api/v1/web/allow"},
 		{"POST", "/api/v1/web/deny"},

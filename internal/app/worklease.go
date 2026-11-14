@@ -12,6 +12,9 @@ var ErrWorkBusy = errors.New("another ebb task is changing this scan; try again 
 // reserveWorkLocked is called after the ordinary in-process admission checks,
 // with a.mu held. The returned function retains the lease through callbacks.
 func (a *App) reserveWorkLocked() (func(), error) {
+	if err := a.admissionErrorLocked(); err != nil {
+		return nil, err
+	}
 	if a.workActive {
 		return nil, ErrWorkBusy
 	}

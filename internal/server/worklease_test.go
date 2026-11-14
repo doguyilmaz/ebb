@@ -28,7 +28,7 @@ func TestSharedOperationCapabilityRefusesAnIndependentWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-entered
-	status, body := c.post("/api/v1/scans", `{"full":true}`, true, "")
+	status, body := c.post("/api/v1/scans", "", true, `{"full":true}`)
 	if status != http.StatusConflict || body["code"] != "operation-busy" {
 		t.Fatalf("independent writer was not refused: %d %+v", status, body)
 	}

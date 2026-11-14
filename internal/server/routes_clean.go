@@ -32,6 +32,9 @@ func (s *Server) cleanRoutes() {
 	})
 	s.api("POST /api/v1/ops/{id}/undo", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		if err := s.app.Undo(r.PathValue("id")); err != nil {
+			if operationUnavailable(err) {
+				return nil, err
+			}
 			return nil, badRequest(err.Error())
 		}
 		s.Notify(api.EventFindingsChanged, nil)
@@ -100,12 +103,19 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, coded(http.StatusConflict, "duplicates-changed", err.Error())
 	}
 	if err != nil && !errors.Is(err, app.ErrNeverScanned) {
+		if operationUnavailable(err) {
+			return nil, err
+		}
 		return nil, badRequest(err.Error())
 	}
 	if err == nil && p.NeedsApproval && p.Source != "ui" {
 		s.Notify(api.EventPlansChanged, nil)
 	}
 	return p, err
+}
+
+func operationUnavailable(err error) bool {
+	return errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrHandoffPreparing) || errors.Is(err, app.ErrWorkBusy)
 }
 
 // execute runs a plan and streams each item over the event stream; the
