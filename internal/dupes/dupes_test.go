@@ -67,6 +67,9 @@ func TestFindGroupsIdenticalFilesOnly(t *testing.T) {
 	if len(res.Groups) != 1 {
 		t.Fatalf("groups %+v", res.Groups)
 	}
+	if res.MinSize != 1<<20 {
+		t.Fatalf("search threshold lost: %d", res.MinSize)
+	}
 	var names []string
 	for _, c := range res.Groups[0].Copies {
 		names = append(names, filepath.Base(c.Path))

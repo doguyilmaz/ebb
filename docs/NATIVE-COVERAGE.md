@@ -2,6 +2,10 @@
 
 Working branch: `feat/native-workspace`. Work stays in this checkout; no worktrees. Primary app icon and existing comparison packages are preserved. Build intermediates and completed, owned QA artifacts are removed when no longer needed.
 
+## Current checkpoint
+
+Refined `0.7.5` / `229` is the current local candidate. The new helper is verified through the separate native QA app and packaged-engine smoke. The ordinary candidate can still attach to the already installed `0.1.6` daemon; that daemon and the running Preview have deliberately not been replaced or restarted. Selective app removal stays disabled when its capability is missing. A reviewed engine-upgrade/coexistence flow remains product work before calling these features ready on the real installed service.
+
 ## Agreed product scope
 
 Native macOS disk, app and system maintenance. Features and detailed screens stay available; ordinary tasks get clearer entry points and progressive disclosure. No WebView. No paid Mole for Mac fan, camera/microphone or general control-center expansion. Mac App Store is a later distribution option, not a claim of current submission readiness.
@@ -20,7 +24,7 @@ This is a capability inventory and focused source review. It does not claim exha
 | --- | --- | --- |
 | Disk map, drill-down, multiple chart forms, in-pane expansion | Implemented | Continue hit-testing/edge-case and motion QA; avoid replacing the entire map on selection |
 | Full scan vs explicit change check, cancellation, saved results | Implemented and fixture-verified | Native engine comparison remains a separate measured decision |
-| Large/old files and duplicate review | Implemented | Empty/large result and selection UX checks continue |
+| Large/old files and duplicate review | Implemented | Duplicate saved-search provenance, Keep accounting, empty state and Trash review verified in 0.7.5 / 229. Huge single-group UI and stale-content revalidation remain review items |
 | Cache/log/installer/developer artifact cleanup | Implemented through typed findings and presets | Compare individual rule coverage with reference categories; avoid blanket cache deletion |
 | Installed apps with exact related-file selection | Implemented, with scan-bounded related files | Standard app roots, Desktop, Downloads and the chosen scan folder support one vendor-folder level; individual bundle scans work. Chrome stable nested defaults and VS Code stable data defaults now have an explicit scan-bounded catalog; shared editor data stays kept. Wider nesting/vendor naming coverage remains |
 | App reset keeping the bundle; cache-only selection | New native flow | Active light/dark UI and packaged-engine data-only Trash/undo fixture passed; cookies/web data excluded from cache-only shortcut |

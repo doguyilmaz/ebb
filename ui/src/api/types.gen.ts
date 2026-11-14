@@ -309,6 +309,7 @@ export interface Group {
 export interface Result {
   root: string;
   time: string;
+  minSize?: number;
   groups: Group[] | null;
   wasted: number;
   hashed: number;

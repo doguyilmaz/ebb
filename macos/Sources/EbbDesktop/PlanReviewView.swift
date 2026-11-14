@@ -12,13 +12,13 @@ struct PlanReviewView: View {
     @State private var result: PlanResult?
     @State private var error: String?
 
-    private var runnable: Int { plan.items.filter { $0.blocked == nil && $0.action.kind != "manual" }.count }
     private var appRemoval: Bool { plan.source == "native-apps" }
     private var appReset: Bool { plan.source == "native-app-reset" }
     private var appContext: Bool { appRemoval || appReset }
     private var uniformSafety: String? { Set(plan.items.map(\.safety)).count == 1 ? plan.items.first?.safety : nil }
 
     var body: some View {
+        let actions = PlanActionSummary(plan: plan)
         VStack(alignment: .leading, spacing: 22) {
             HStack {
                 EbbLabel(text: finished ? (appContext ? "Removal result" : "Cleanup result") : (appReset ? "Application data" : appRemoval ? "Application removal" : "Cleanup plan"))
@@ -53,7 +53,7 @@ struct PlanReviewView: View {
                 Text("Nothing has been touched. The client that made this plan can now execute it.").font(EbbTheme.body(13))
             } else {
                 HStack {
-                    Text("\(runnable.formatted()) \(runnable == 1 ? "item" : "items")\(appContext ? " · Move to Trash" : " to review")").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+                    Text("\(actions.runnableCount.formatted()) \(actions.runnableCount == 1 ? "item" : "items")\(actions.movesToTrash ? " · Move to Trash" : " to review")").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
                     if let safety = uniformSafety { EbbBadge(text: safety) }
                     Spacer()
                     Text(DiskFormat.bytes(plan.bytes)).font(EbbTheme.number(28)).foregroundStyle(EbbTheme.ink)
@@ -71,7 +71,7 @@ struct PlanReviewView: View {
                         Text("I understand what will be removed.").font(EbbTheme.strong(14))
                     }.padding(12).background(EbbTheme.paleOrange)
                 }
-                Text(appContext ? "These files move to Trash. Restore them from Removed files if needed." : "Trashed files can be restored. Permanent deletion and cleanup tool actions cannot be undone.")
+                Text(actions.recoveryNote)
                     .font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
             }
             if let error { Text(error).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.orange).textSelection(.enabled) }
@@ -80,9 +80,9 @@ struct PlanReviewView: View {
                 Spacer()
                 Button(finished ? "Close" : "Go back") { dismiss() }.disabled(running).keyboardShortcut(.cancelAction)
                 if !finished {
-                    Button(approveOnly ? "Approve this plan" : (appContext ? "Move \(runnable) \(runnable == 1 ? "item" : "items") to Trash" : "Remove selected files")) { Task { await run() } }
+                    Button(approveOnly ? "Approve this plan" : actions.actionTitle) { Task { await run() } }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                        .disabled(running || runnable == 0 || (plan.needsApproval && !confirmed))
+                        .disabled(running || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
                 }
             }
         }.padding(22).frame(width: 740).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink)

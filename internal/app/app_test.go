@@ -809,6 +809,9 @@ func TestDuplicateSearchAndCleanup(t *testing.T) {
 	if err != nil || len(res.Groups) != 1 || len(res.Groups[0].Copies) != 2 || a.Duplicates().Stopped {
 		t.Fatalf("%+v %v", res, err)
 	}
+	if res.MinSize != 1<<20 {
+		t.Fatalf("effective minimum not recorded: %d", res.MinSize)
+	}
 	extra := res.Groups[0].Copies[1].Path
 	p, err := a.Plan(clean.Request{Paths: []string{extra}, Source: "ui"})
 	if err != nil {

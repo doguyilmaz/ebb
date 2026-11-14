@@ -38,6 +38,7 @@ type Group struct {
 type Result struct {
 	Root    string        `json:"root"`
 	Time    time.Time     `json:"time"`
+	MinSize uint64        `json:"minSize,omitempty"` // actual search threshold; absent in older saved results
 	Groups  []Group       `json:"groups"`
 	Wasted  uint64        `json:"wasted"`
 	Hashed  int           `json:"hashed"` // files read
@@ -113,7 +114,7 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 			total += len(cs)
 		}
 	}
-	res := Result{Root: links.Display(t.Path(root)), Time: start}
+	res := Result{Root: links.Display(t.Path(root)), Time: start, MinSize: minSize}
 	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c cand) (string, error) { return digest(ctx, c.path, c.size, true) })
 	if err != nil {
 		return res, err
