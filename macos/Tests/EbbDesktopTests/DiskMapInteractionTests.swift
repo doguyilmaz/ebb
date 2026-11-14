@@ -1,0 +1,161 @@
+import AppKit
+import EbbCore
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct DiskMapInteractionTests {
+    @Test func everySummaryUsesItsOwningFolderAndNeverEntersCleanup() async throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = try makeView(mode: mode)
+            var browsed: [String] = []
+            var realActions: [String] = []
+            view.showContents = { browsed.append($0) }
+            view.open = { realActions.append($0) }; view.select = view.open; view.inspect = view.open
+            view.layoutSubtreeIfNeeded()
+            let summaries = view.regions.filter { $0.part.node.isMapSummary }
+            #expect(summaries.count == 2)
+            for region in summaries {
+                view.perform(.init(generation: view.generation, key: region.part.layerKey), keyboard: false)
+                let element = try #require(elements(view).first { $0.accessibilityLabel()?.hasPrefix(region.part.node.mapTitle + ",") == true })
+                #expect(element.accessibilityPerformPress())
+            }
+            await drainAccessibility()
+            #expect(browsed == Array(repeating: "/SampleDisk", count: 4))
+            #expect(realActions.isEmpty)
+        }
+    }
+
+    @Test func aNestedSummaryUsesTheContainingFolderRatherThanTheMapRoot() throws {
+        let initial = try DiskMapRefinementFixture.configuration()
+        let summary = try #require(initial.root.children?.first { $0.kind == 4 })
+        let json = #"{"id":0,"name":"SampleDisk","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":2,"name":"Work","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":2,"name":"2 small files","kind":4,"alloc":100,"unique":100,"files":2}]}]}"#
+        let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        view.configure(.init(root: root, base: initial.base, mode: .sunburst, unique: false, age: false, now: initial.now, canGoUp: false, reduceMotion: true))
+        var browsed: String?
+        view.showContents = { browsed = $0 }; view.layoutSubtreeIfNeeded()
+        let region = try #require(view.regions.first { $0.part.node.kind == summary.kind })
+        view.perform(.init(generation: view.generation, key: region.part.layerKey), keyboard: false)
+        #expect(browsed == "/SampleDisk/Work")
+    }
+
+    @Test func anAccessibilityPressQueuedBeforeNavigationCannotActivateTheOldFolder() async throws {
+        let view = try makeView()
+        let old = try #require(elements(view).first { $0.accessibilityLabel()?.hasPrefix("Work,") == true })
+        var opened: [String] = []
+        view.open = { opened.append($0) }
+        #expect(old.accessibilityPerformPress())
+        view.configure(try workConfiguration()); view.layoutSubtreeIfNeeded()
+        await drainAccessibility()
+        #expect(opened.isEmpty)
+    }
+
+    @Test func retainedMenuCommandsCannotActAfterNavigationOrDisabling() throws {
+        for transition in ["navigate", "disable", "detach"] {
+            let view = try makeView(mode: .treemap)
+            var actions: [String] = []
+            view.open = { actions.append($0) }; view.select = view.open; view.inspect = view.open; view.reveal = view.open
+            let work = try #require(view.regions.first { $0.part.path == "/SampleDisk/Work" })
+            let rect = work.shape.boundingBoxOfPath
+            let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: CGPoint(x: rect.midX, y: rect.minY + 5), modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+            let menu = try #require(view.contextMenu(event))
+            #expect(menu.items.count == 3)
+            if transition == "navigate" { view.configure(try workConfiguration(mode: .treemap)); view.layoutSubtreeIfNeeded() }
+            else if transition == "disable" { view.setInteractive(false); view.setInteractive(true); view.layoutSubtreeIfNeeded() }
+            else { view.detach() }
+            for item in menu.items { if let selector = item.action { _ = NSApp.sendAction(selector, to: item.target, from: item) } }
+            #expect(actions.isEmpty, "A retained menu must not act after \(transition)")
+        }
+    }
+
+    @Test func disabledMapsRetireOldActionsAndReenableWithFreshAccessibility() async throws {
+        let view = try makeView()
+        let old = try #require(elements(view).first { $0.accessibilityLabel()?.hasPrefix("Work,") == true })
+        var opened: [String] = []
+        view.open = { opened.append($0) }
+        var readout: String?
+        view.hover = { readout = $0?.path }
+        view.highlight(try #require(view.regions.firstIndex { $0.part.path == "/SampleDisk/Work" }))
+        #expect(readout == "/SampleDisk/Work")
+        #expect(old.accessibilityPerformPress())
+        view.setInteractive(false); view.layoutSubtreeIfNeeded()
+        #expect(!view.readyForInteraction)
+        #expect(readout == nil)
+        #expect(view.toolTip == nil)
+        #expect(view.regionLayers.allSatisfy { $0.opacity == 1 && $0.animation(forKey: "opacity") == nil })
+        #expect(elements(view).allSatisfy { !$0.isAccessibilityEnabled() })
+        view.setInteractive(true); view.layoutSubtreeIfNeeded()
+        await drainAccessibility()
+        #expect(opened.isEmpty)
+        #expect(!old.accessibilityPerformPress())
+        let current = try #require(elements(view).first { $0.accessibilityLabel()?.hasPrefix("Work,") == true })
+        #expect(current.accessibilityPerformPress())
+        await drainAccessibility()
+        #expect(opened == ["/SampleDisk/Work"])
+    }
+
+    @Test func keyboardFolderNavigationDoesNotAnimateButPointerNavigationRetainsTheMorph() throws {
+        for keyboard in [false, true] {
+            let view = try makeView(reduceMotion: false)
+            let index = try #require(view.regions.firstIndex { $0.part.path == "/SampleDisk/Work" })
+            let child = try #require(view.renderingLayer(for: "/SampleDisk/Work/report.bin") as? DiskMapLayer)
+            view.highlight(index, animated: !keyboard)
+            if keyboard { #expect(view.handleKey(try key(36))) }
+            else { view.perform(.init(generation: view.generation, key: view.regions[index].part.layerKey), keyboard: false) }
+            view.configure(try workConfiguration(reduceMotion: false)); view.layoutSubtreeIfNeeded()
+            #expect(view.renderingLayer(for: "/SampleDisk/Work/report.bin") === child)
+            if keyboard {
+                #expect(child.animationKeys()?.isEmpty != false)
+                #expect(child.nameText.animationKeys()?.isEmpty != false)
+                #expect(child.sizeText.animationKeys()?.isEmpty != false)
+            } else {
+                let animation = try #require(child.animation(forKey: "folderPath"))
+                #expect(animation.duration == 0.22)
+                #expect(child.animation(forKey: "folderColor") != nil)
+            }
+        }
+    }
+
+    @Test func enablingReduceMotionCancelsInFlightShapeAndLabelAnimations() throws {
+        let view = try makeView(reduceMotion: false)
+        view.configure(try workConfiguration(reduceMotion: false)); view.layoutSubtreeIfNeeded()
+        #expect(view.regionLayers.contains { $0.animation(forKey: "folderPath") != nil })
+        let builds = view.geometryBuilds
+        view.configure(try workConfiguration(reduceMotion: true)); view.layoutSubtreeIfNeeded()
+        #expect(view.geometryBuilds == builds)
+        #expect(view.regionLayers.allSatisfy { shape in [shape, shape.nameText, shape.sizeText].allSatisfy { $0.animationKeys()?.isEmpty != false } })
+    }
+
+    @Test func parentNavigationSupportsKeyboardInEveryMapAndTheSunburstAccessibilityCenter() async throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            view.configure(try workConfiguration(mode: mode)); view.layoutSubtreeIfNeeded()
+            var opened: [String] = []
+            view.open = { opened.append($0) }
+            #expect(view.handleKey(try key(126, modifiers: .command)))
+            if mode == .sunburst {
+                let parent = try #require(elements(view).first { $0.accessibilityLabel() == "Parent folder" })
+                #expect(parent.accessibilityPerformPress())
+                await drainAccessibility()
+            }
+            #expect(opened == Array(repeating: "/SampleDisk", count: mode == .sunburst ? 2 : 1))
+        }
+    }
+
+    private func makeView(mode: ExplorerMode = .sunburst, reduceMotion: Bool = true) throws -> DiskMapNSView {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        view.configure(try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: reduceMotion)); view.layoutSubtreeIfNeeded()
+        return view
+    }
+    private func workConfiguration(mode: ExplorerMode = .sunburst, reduceMotion: Bool = true) throws -> DiskMapConfiguration {
+        let initial = try DiskMapRefinementFixture.configuration()
+        let work = try #require(initial.root.children?.first { $0.name == "Work" })
+        return .init(root: work, base: "/SampleDisk/Work", mode: mode, unique: false, age: false, now: initial.now, canGoUp: true, reduceMotion: reduceMotion)
+    }
+    private func elements(_ view: DiskMapNSView) -> [DiskMapAccessibilityElement] { (view.accessibilityChildren() ?? []).compactMap { $0 as? DiskMapAccessibilityElement } }
+    private func key(_ code: UInt16, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+    }
+    private func drainAccessibility() async { await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } } }
+}

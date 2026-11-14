@@ -6,10 +6,11 @@ enum NestedTreemapLayout {
         var result: [TreemapTile] = []
         func layout(_ parent: DiskNode, base: String, bounds: CGRect, depth: Int, color: Int) {
             guard depth <= 4, bounds.width > 4, bounds.height > 4 else { return }
-            let entries = (parent.children ?? []).filter { unique ? $0.unique > 0 : $0.alloc > 0 }
-            let rectangles = TreemapLayout.rectangles(weights: entries.map { Double(unique ? $0.unique : $0.alloc) }, in: bounds)
-            for (index, node) in entries.enumerated() {
-                let rect = rectangles[index].insetBy(dx: 1, dy: 1)
+            let entries = Array((parent.children ?? []).enumerated()).filter { unique ? $0.element.unique > 0 : $0.element.alloc > 0 }
+            let rectangles = TreemapLayout.rectangles(weights: entries.map { Double(unique ? $0.element.unique : $0.element.alloc) }, in: bounds)
+            for (rectangleIndex, entry) in entries.enumerated() {
+                let (index, node) = entry
+                let rect = rectangles[rectangleIndex].insetBy(dx: 1, dy: 1)
                 guard rect.width > 0, rect.height > 0 else { continue }
                 let path = (base.hasSuffix("/") ? base : base + "/") + node.name
                 let slot = depth == 1 ? index % 8 : color

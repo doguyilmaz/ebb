@@ -11,9 +11,11 @@ struct IcicleChart: View {
     let select: (String) -> Void
     let inspect: (String) -> Void
     var escape: (() -> Void)? = nil
+    var showContents: ((String) -> Void)? = nil
+    var canGoUp = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .icicle, unique: unique, age: age, now: now, canGoUp: false, reduceMotion: reduceMotion), open: open, select: select, inspect: inspect, escape: escape)
+        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .icicle, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, select: select, inspect: inspect, escape: escape, showContents: showContents)
     }
 }

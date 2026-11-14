@@ -1,0 +1,124 @@
+{
+  "baseCommit": "44401098b5393aba63d1a07b276d8ccccc9bde8b",
+  "branch": "feat/native-workspace",
+  "version": "0.8.18",
+  "build": 264,
+  "platform": {
+    "architecture": "arm64",
+    "macOS": "26.7.1",
+    "swift": "6.3.3"
+  },
+  "nativeTests": {
+    "xctest": 208,
+    "swiftTestingFunctions": 62,
+    "newMapFunctions": 16,
+    "mapComponentRenders": 30,
+    "retainedComponentImages": 7
+  },
+  "baselineMap": {
+    "failingFunctions": 5,
+    "assertionsFailed": 13,
+    "scope": "Committed map implementation; original fixture used UInt64.max for virtual Other ID, corrected to backend uint32 None before final run. The ID does not enter any failed assertion."
+  },
+  "baselineContrast": {
+    "failingFunctions": 1,
+    "assertionsFailed": 4,
+    "scope": "After the other map fixes, with the original translucent summary fill still unchanged",
+    "lightContrastRatio": 2.026157996084925,
+    "darkContrastRatio": 2.658892883077255
+  },
+  "finalSummaryContrast": [
+    "DISK_MAP_SUMMARY_CONTRAST NSAppearanceNameAqua 4 ratio=16.22507024988053",
+    "DISK_MAP_SUMMARY_CONTRAST NSAppearanceNameAqua 3 ratio=16.22507024988053",
+    "DISK_MAP_SUMMARY_CONTRAST NSAppearanceNameDarkAqua 4 ratio=7.7722147826606225",
+    "DISK_MAP_SUMMARY_CONTRAST NSAppearanceNameDarkAqua 3 ratio=7.7722147826606225"
+  ],
+  "geometry": [
+    "DISK_MAP_LAYOUT Sunburst allocated light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst unique light width=708.0 height=510.0 regions=4",
+    "DISK_MAP_LAYOUT Sunburst age light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst long light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst expanded light width=1032.0 height=546.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap allocated light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap unique light width=708.0 height=510.0 regions=4",
+    "DISK_MAP_LAYOUT Treemap age light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap long light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap expanded light width=1032.0 height=546.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle allocated light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle unique light width=708.0 height=510.0 regions=4",
+    "DISK_MAP_LAYOUT Icicle age light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle long light width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle expanded light width=1032.0 height=546.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst allocated dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst unique dark width=708.0 height=510.0 regions=4",
+    "DISK_MAP_LAYOUT Sunburst age dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst long dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Sunburst expanded dark width=1032.0 height=546.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap allocated dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap unique dark width=708.0 height=510.0 regions=4",
+    "DISK_MAP_LAYOUT Treemap age dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap long dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Treemap expanded dark width=1032.0 height=546.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle allocated dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle unique dark width=708.0 height=510.0 regions=4",
+    "DISK_MAP_LAYOUT Icicle age dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle long dark width=708.0 height=510.0 regions=5",
+    "DISK_MAP_LAYOUT Icicle expanded dark width=1032.0 height=546.0 regions=5"
+  ],
+  "existingLoadingBehavior": "Held-response test retains displayed folder/slice/children until completion; behavior already existed and is not claimed as a newly reproduced flicker fix",
+  "liveGUI": {
+    "status": "pending",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "live presentation-path hit-testing",
+      "real menus and focus",
+      "trackpad scrolling",
+      "perceived motion or FPS",
+      "whole-app zero leaks",
+      "reference parity",
+      "App Store readiness"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-264-map-before.log",
+    "/tmp/ebb-native-264-map-after-first.log",
+    "/tmp/ebb-native-264-map-flow.log",
+    "/tmp/ebb-native-264-map-layout.log",
+    "/tmp/ebb-native-264-map-contrast-before.log",
+    "/tmp/ebb-native-264-swift-tests.log",
+    "/tmp/ebb-native-264-package.log",
+    "/tmp/ebb-native-264-smoke.log",
+    "/tmp/ebb-native-264-handoff-smoke.log"
+  ],
+  "helperSHA256": "f46a0b5f7e50130a839af3cf83ae66b836b2aa6c10903d1f8e989bf5954596e0",
+  "desktopSHA256": "9ab5b04719c829f9eb6694b064b882b1e278d2581332a15a9e67fcec07c25246",
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "singleFindingReviewAndDiscard": "passed",
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.18",
+    "privateQABuild": 264,
+    "helperSHA256": "f46a0b5f7e50130a839af3cf83ae66b836b2aa6c10903d1f8e989bf5954596e0",
+    "installerSHA256Unchanged": true,
+    "launched": false
+  },
+  "timestamp": "2026-11-14T16:09:22.799087+00:00",
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedTreeBytesRemoved": 490143744,
+    "logicalBytesRemoved": 483058798,
+    "completed": true,
+    "temporaryArtifactsRemoved": [
+      "/tmp/ebb-native-264-map-renders",
+      "/tmp/ebb-native-264-map-final"
+    ],
+    "freeBytesBefore": 6712053760,
+    "freeBytesAfter": 7218122752,
+    "comparisonAppsAndUserDataPreserved": true
+  }
+}

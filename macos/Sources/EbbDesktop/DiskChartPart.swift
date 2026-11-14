@@ -9,4 +9,6 @@ struct DiskChartPart: Identifiable, Sendable {
     let depth: Int
     let colorIndex: Int
     var id: String { path + ":" + String(node.id) + ":" + String(depth) }
+    var layerKey: String { "\(node.kind):" + path }
+    var owningFolder: String { URL(fileURLWithPath: path).deletingLastPathComponent().path }
 }

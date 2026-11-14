@@ -12,6 +12,7 @@ struct SunburstChart: View {
     let select: (String) -> Void
     let inspect: (String) -> Void
     var escape: (() -> Void)? = nil
+    var showContents: ((String) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered: DiskChartPart?
 
@@ -20,10 +21,10 @@ struct SunburstChart: View {
             let hole = max(1, min(geometry.size.width, geometry.size.height) / 2 - 18) * 0.34
             let value = hovered.map { unique ? $0.node.unique : $0.node.alloc } ?? (unique ? root.unique : root.alloc)
             ZStack {
-                NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .sunburst, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, select: select, inspect: inspect, hover: { hovered = $0 }, escape: escape)
+                NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .sunburst, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, select: select, inspect: inspect, hover: { hovered = $0 }, escape: escape, showContents: showContents)
                 VStack(spacing: 6) {
                     if hole >= 48 {
-                        Text(hovered?.node.name ?? DiskFormat.locationName(base))
+                        Text(hovered?.node.mapTitle ?? DiskFormat.locationName(base))
                             .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     }
                     VStack(spacing: 0) {

@@ -19,11 +19,11 @@ struct ExplorerChartSurface: View {
                 } else {
                 switch mode {
                 case .sunburst:
-                    SunburstChart(root: root, base: store.path, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, select: store.togglePath, inspect: inspect, escape: escape)
+                    SunburstChart(root: root, base: store.path, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, select: store.togglePath, inspect: inspect, escape: escape, showContents: showContents)
                 case .treemap:
-                    DiskTreemapView(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape)
+                    DiskTreemapView(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot)
                 case .icicle:
-                    IcicleChart(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape)
+                    IcicleChart(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot)
                 default: EmptyView()
                 }
                 }
@@ -46,4 +46,5 @@ struct ExplorerChartSurface: View {
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }
     private func inspect(_ path: String) { store.exploreState.inspectedPath = path }
+    private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
 }

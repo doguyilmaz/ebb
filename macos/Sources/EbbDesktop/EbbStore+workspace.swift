@@ -31,4 +31,11 @@ extension EbbStore {
         findingsState.showIgnored = false
         section = .findings
     }
+
+    func showFolderContents(_ path: String, defaults: UserDefaults = .standard) async {
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        exploreState.filter = ""
+        expandedChart = nil
+        await openFolder(path)
+    }
 }

@@ -6,11 +6,11 @@ enum SunburstLayout {
         var result: [DiskChartPart] = []
         func walk(_ parent: DiskNode, path: String, start: Double, end: Double, depth: Int, color: Int) {
             guard depth <= 4 else { return }
-            let children = (parent.children ?? []).filter { unique ? $0.unique > 0 : $0.alloc > 0 }
-            let total = max(Double(unique ? parent.unique : parent.alloc), children.reduce(0) { $0 + Double(unique ? $1.unique : $1.alloc) })
+            let children = Array((parent.children ?? []).enumerated()).filter { unique ? $0.element.unique > 0 : $0.element.alloc > 0 }
+            let total = max(Double(unique ? parent.unique : parent.alloc), children.reduce(0) { $0 + Double(unique ? $1.element.unique : $1.element.alloc) })
             guard total > 0 else { return }
             var angle = start
-            for (index, child) in children.enumerated() {
+            for (index, child) in children {
                 let next = angle + (end - start) * Double(unique ? child.unique : child.alloc) / total
                 let childPath = (path.hasSuffix("/") ? path : path + "/") + child.name
                 let slot = depth == 1 ? index % 8 : color

@@ -10,7 +10,7 @@ struct ExploreFolderList: View {
     let now: Double
     let open: (String) -> Void
     private var children: [(offset: Int, element: DiskNode)] {
-        Array((root.children ?? []).enumerated()).filter { $0.element.kind < 3 && (state.filter.isEmpty || $0.element.name.localizedCaseInsensitiveContains(state.filter)) }
+        Array((root.children ?? []).enumerated()).filter { ($0.element.kind < 3 || $0.element.isMapSummary) && (state.filter.isEmpty || $0.element.mapTitle.localizedCaseInsensitiveContains(state.filter)) }
     }
 
     var body: some View {
@@ -28,6 +28,17 @@ struct ExploreFolderList: View {
                         let value = unique ? node.unique : node.alloc
                         let fraction = Double(value) / Double(max(1, unique ? root.unique : root.alloc))
                         let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : EbbTheme.palette[index % EbbTheme.palette.count]
+                        if node.isMapSummary {
+                            Button { let folder = store.path; Task { await store.showFolderContents(folder) } } label: {
+                                HStack(spacing: 9) {
+                                    Image(systemName: "list.bullet").frame(width: 18).foregroundStyle(EbbTheme.muted)
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack { Text(node.mapTitle).font(.system(size: 14, weight: .medium)); Spacer(); Text(DiskFormat.bytes(value)).font(.system(size: 13)).monospacedDigit() }
+                                        Text("Browse folder contents").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                                    }
+                                }.padding(.vertical, 10).contentShape(Rectangle())
+                            }.buttonStyle(.plain).help("This is a chart summary. Browse the real contents of this folder.")
+                        } else {
                         HStack(alignment: .top, spacing: 9) {
                             EbbCheckBox(title: "Select \(node.name)", isOn: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in store.togglePath(path) })).padding(.top, 3)
                             Button {
@@ -44,6 +55,7 @@ struct ExploreFolderList: View {
                                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                                 }.padding(.vertical, 7).contentShape(Rectangle())
                             }.buttonStyle(.plain).help(path)
+                        }
                         }
                     }
                     if children.isEmpty { Text("No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }

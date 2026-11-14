@@ -7,6 +7,7 @@ final class DiskMapAccessibilityElement: NSAccessibilityElement {
         super.init()
     }
     override func accessibilityPerformPress() -> Bool {
+        guard isAccessibilityEnabled() else { return false }
         let action = press
         DispatchQueue.main.async { action() }
         return true

@@ -8,14 +8,19 @@ struct NativeDiskMap: NSViewRepresentable {
     var hover: (DiskChartPart?) -> Void = { _ in }
 
     var escape: (() -> Void)? = nil
+    var showContents: ((String) -> Void)? = nil
 
     func makeNSView(context: Context) -> DiskMapNSView { DiskMapNSView() }
     func updateNSView(_ view: DiskMapNSView, context: Context) {
+        guard !view.isDetached else { return }
         view.open = open
         view.select = select
         view.inspect = inspect
         view.hover = hover
         view.escape = escape
+        view.showContents = showContents
+        view.setInteractive(context.environment.isEnabled)
         view.configure(configuration)
     }
+    static func dismantleNSView(_ view: DiskMapNSView, coordinator: ()) { view.detach() }
 }

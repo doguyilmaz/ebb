@@ -25,7 +25,7 @@ struct DashboardMapView: View {
                         await store.openFolder(URL(fileURLWithPath: path).deletingLastPathComponent().path)
                         store.exploreState.inspectedPath = path
                     }
-                }, escape: expanded ? { store.expandedChart = nil } : nil)
+                }, escape: expanded ? { store.expandedChart = nil } : nil, showContents: { path in Task { await store.showFolderContents(path) } })
                     .frame(height: expanded ? nil : 260).frame(maxHeight: expanded ? .infinity : nil)
             } else { ProgressView().frame(maxWidth: .infinity).frame(height: 260) }
         }
