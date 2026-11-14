@@ -22,7 +22,7 @@ This is a capability inventory and focused source review. It does not claim exha
 | Full scan vs explicit change check, cancellation, saved results | Implemented and fixture-verified | Native engine comparison remains a separate measured decision |
 | Large/old files and duplicate review | Implemented | Empty/large result and selection UX checks continue |
 | Cache/log/installer/developer artifact cleanup | Implemented through typed findings and presets | Compare individual rule coverage with reference categories; avoid blanket cache deletion |
-| Installed apps with exact related-file selection | Implemented, with scan-bounded related files | Standard app roots, Desktop, Downloads and the chosen scan folder support one vendor-folder level; individual bundle scans work. Wider nesting/vendor naming coverage remains |
+| Installed apps with exact related-file selection | Implemented, with scan-bounded related files | Standard app roots, Desktop, Downloads and the chosen scan folder support one vendor-folder level; individual bundle scans work. Chrome stable nested defaults and VS Code stable data defaults now have an explicit scan-bounded catalog; shared editor data stays kept. Wider nesting/vendor naming coverage remains |
 | App reset keeping the bundle; cache-only selection | New native flow | Active light/dark UI and packaged-engine data-only Trash/undo fixture passed; cookies/web data excluded from cache-only shortcut |
 | Shared app data and protected/authorization-requiring bundles | Kept or manual in UI/planner | Continue execution-time revalidation review |
 | Orphaned app data | Implemented detector/review | Broader matching coverage, app discovery completeness and external roots remain audit items |

@@ -79,7 +79,7 @@ struct InstalledAppDetail: View {
             AppFilesOutline(inventory: removal.inventory, selection: $removal.selected, reveal: store.reveal)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if app.leftovers.isEmpty {
-                Text("No related Library files were found in this scan.")
+                Text("No related files were found in this scan.")
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
             }
             Divider()

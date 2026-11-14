@@ -185,6 +185,8 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 			a.Bytes, a.Alloc = t.Bytes, t.Alloc
 		}
 		a.Leftovers = s.leftovers(entries, in.id, []string{in.name, strings.TrimSuffix(filepath.Base(b), ".app")})
+		s.addKnownLocations(&a)
+		slices.SortFunc(a.Leftovers, func(x, y finding.Target) int { return cmp.Compare(y.Bytes, x.Bytes) })
 		for _, t := range a.Leftovers {
 			a.LeftoverBytes += t.Bytes
 		}
@@ -194,19 +196,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 	// ownership. Preserve data claimed by multiple installed bundles, including
 	// duplicate installations. Group containers may also be used by extensions
 	// or apps outside the scanned roots, so they always require separate review.
-	owners := map[string]int{}
-	for _, a := range out {
-		for _, t := range a.Leftovers {
-			owners[t.Path]++
-		}
-	}
-	for i := range out {
-		for _, t := range out[i].Leftovers {
-			if owners[t.Path] > 1 || filepath.Base(filepath.Dir(t.Path)) == "Group Containers" {
-				out[i].SharedPaths = append(out[i].SharedPaths, t.Path)
-			}
-		}
-	}
+	markSharedLocations(out)
 	slices.SortFunc(out, func(x, y App) int { return cmp.Or(cmp.Compare(y.Total(), x.Total()), cmp.Compare(x.Name, y.Name)) })
 	return out, complete
 }

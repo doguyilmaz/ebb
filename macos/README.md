@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.2 226
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.3 227
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.2`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.3`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -107,3 +107,7 @@ All 97 release Swift tests pass. Folder counts appear once, numeric values align
 ## Warm app inventory matching (0.7.2 / 226)
 
 Library names are normalized once per inventory rather than once per app. A synthetic 250-app / 10,000-preference benchmark improved from median 247.5 ms to 80.4 ms, with 96.25% fewer allocated bytes per call. This is a warm function benchmark, not a disk scan or UI speed claim. See [measurement and limits](../docs/qa/native-app-matching-performance.md).
+
+## Known app data (0.7.3 / 227)
+
+Chrome stable and VS Code stable now include explicit default data locations when scanned, even after renaming their bundles. Shared editor data stays kept; top-level home-folder protection remains intact. Parent/child data claims by different apps are treated as shared. See [scope, failing fixtures and native review](../docs/qa/native-known-app-data.md).
