@@ -1,0 +1,98 @@
+import EbbRuntime
+import SwiftUI
+
+struct SystemActivityMetricCard: View {
+    let metric: SystemActivityMetric
+    let snapshot: SystemActivitySnapshot?
+    let points: [SystemActivityPoint]
+    let phase: SystemActivityPhase
+    var expanded = false
+    let toggleExpansion: () -> Void
+    @State private var showingMemory = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: metric.symbol).foregroundStyle(metric.color).accessibilityHidden(true)
+                Text(metric.title).font(.system(size: 15, weight: .semibold))
+                Spacer(minLength: 4)
+                Button(action: toggleExpansion) { Image(systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(expanded ? "Restore activity overview" : "Expand \(metric.title) chart")
+                    .help(expanded ? "Back to overview · Esc" : "Expand chart in this pane")
+            }
+            values.frame(maxWidth: expanded ? 360 : .infinity, alignment: .leading).frame(height: 54, alignment: .topLeading)
+            SystemActivitySparkline(points: points, metric: metric, expanded: expanded)
+                .frame(maxHeight: .infinity, alignment: .center)
+            HStack(spacing: 8) {
+                Text(scale).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(duration).lineLimit(1)
+                if metric == .memory, snapshot?.memory != nil {
+                    Button { showingMemory.toggle() } label: { Image(systemName: "info.circle") }
+                        .buttonStyle(.borderless).help("Memory breakdown")
+                        .accessibilityLabel("Show memory breakdown")
+                        .popover(isPresented: $showingMemory) {
+                            if let memory = snapshot?.memory { SystemActivityMemoryGuide(memory: memory) }
+                        }
+                }
+            }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 16)
+        }.padding(18).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(EbbTheme.line, lineWidth: 1))
+    }
+
+    @ViewBuilder private var values: some View {
+        switch metric {
+        case .cpu:
+            VStack(alignment: .leading, spacing: 3) {
+                Text(SystemActivityFormat.percent(snapshot?.cpuUsage)).font(.system(size: 29, weight: .medium)).monospacedDigit()
+                Text(snapshot?.cpuUsage == nil ? missingCaption(available: snapshot?.cpuCounterAvailable == true) : "of total CPU capacity")
+                    .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+            }
+        case .memory:
+            VStack(alignment: .leading, spacing: 3) {
+                Text(snapshot?.memory.map { SystemActivityFormat.memory($0.inUse) } ?? "—").font(.system(size: 29, weight: .medium)).monospacedDigit()
+                Text(snapshot?.memory.map { "Active use · \(SystemActivityFormat.memory($0.total)) installed" } ?? missingCaption(available: false))
+                    .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+            }
+        case .disk: rates(snapshot?.diskRate, first: "Read", second: "Write")
+        case .network: rates(snapshot?.networkRate, first: "Down", second: "Up")
+        }
+    }
+
+    private func rates(_ rate: SystemActivityRate?, first: String, second: String) -> some View {
+        VStack(spacing: 5) {
+            rateRow(first, value: rate?.read, color: metric.color)
+            rateRow(second, value: rate?.write, color: metric.secondaryColor)
+        }
+    }
+
+    private func rateRow(_ label: String, value: Double?, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
+            Text(label).font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+            Spacer(minLength: 2)
+            Text(SystemActivityFormat.rate(value)).font(.system(size: 17, weight: .medium)).monospacedDigit().lineLimit(1)
+        }
+    }
+
+    private var scale: String {
+        if metric == .cpu || metric == .memory { return "0–100%" }
+        guard points.contains(where: { metric.values($0).0 != nil || metric.values($0).1 != nil }) else {
+            if snapshot == nil { return phase == .loading ? "Starting…" : "Unavailable" }
+            let available = metric == .disk ? snapshot?.diskCountersAvailable == true : snapshot?.networkName != nil
+            return available ? "Waiting for a rate" : "Unavailable"
+        }
+        return "0–\(SystemActivityFormat.rate(metric.upperBound(points)))"
+    }
+
+    private var duration: String {
+        guard let first = points.first?.uptime, let last = points.last?.uptime, last > first else { return "" }
+        return "\(Int(last - first))s"
+    }
+
+    private func missingCaption(available: Bool) -> String {
+        if snapshot == nil, phase == .loading { return "Waiting for first reading" }
+        return available ? "Waiting for another reading" : "Reading unavailable"
+    }
+}

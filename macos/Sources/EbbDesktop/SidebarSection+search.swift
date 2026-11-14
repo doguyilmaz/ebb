@@ -12,6 +12,7 @@ extension SidebarSection {
         case .settings: ["preferences", "appearance", "theme", "menu bar"]
         case .background: ["startup", "login items", "helpers"]
         case .maintenance: ["previews", "thumbnails", "spotlight help"]
+        case .systemActivity: ["cpu", "memory", "ram", "processes", "performance", "network", "disk activity"]
         }
     }
 }

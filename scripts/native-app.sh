@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="${1:-0.8.15}"
+version="${1:-0.8.16}"
 build="${2:-${BUILD_NUMBER:-$(git rev-list --count HEAD)}}"
 if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo "version must be MAJOR.MINOR.PATCH: $version" >&2
@@ -13,8 +13,16 @@ if [[ ! "$build" =~ ^[0-9]+$ ]]; then
   echo "build number must be an integer: $build" >&2
   exit 2
 fi
-swift build --package-path macos -c release --product EbbDesktop
-swift_bin="$(swift build --package-path macos -c release --show-bin-path)"
+swift_args=(--package-path macos -c release)
+if [[ -n "${EBB_NATIVE_BUILD_JOBS:-}" ]]; then
+  if [[ ! "$EBB_NATIVE_BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "EBB_NATIVE_BUILD_JOBS must be a positive integer" >&2
+    exit 2
+  fi
+  swift_args+=(--jobs "$EBB_NATIVE_BUILD_JOBS")
+fi
+swift build "${swift_args[@]}" --product EbbDesktop
+swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
 variant="${EBB_NATIVE_VARIANT:-default}"
 case "$variant" in
   default) app="$root/dist/native/ebb.app" ;;

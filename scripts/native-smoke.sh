@@ -3,8 +3,16 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-swift build --package-path macos -c release --product EbbNativeSmoke
-swift_bin="$(swift build --package-path macos -c release --show-bin-path)"
+swift_args=(--package-path macos -c release)
+if [[ -n "${EBB_NATIVE_BUILD_JOBS:-}" ]]; then
+  if [[ ! "$EBB_NATIVE_BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "EBB_NATIVE_BUILD_JOBS must be a positive integer" >&2
+    exit 2
+  fi
+  swift_args+=(--jobs "$EBB_NATIVE_BUILD_JOBS")
+fi
+swift build "${swift_args[@]}" --product EbbNativeSmoke
+swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
 scratch="$(mktemp -d)"
 demo="$scratch/home"
 log="$scratch/engine.log"

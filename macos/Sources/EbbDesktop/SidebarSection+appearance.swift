@@ -3,7 +3,7 @@ import SwiftUI
 extension SidebarSection {
     var accent: Color {
         switch self {
-        case .overview, .sources: EbbTheme.tide
+        case .overview, .sources, .systemActivity: EbbTheme.tide
         case .explore, .apps: EbbTheme.blue
         case .findings: EbbTheme.warning
         case .duplicates: EbbTheme.violet

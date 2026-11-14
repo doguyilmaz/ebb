@@ -9,6 +9,7 @@ extension WorkspaceQuickAction {
         case .duplicates: ["duplicate", "identical", "matching copies", "keep one"]
         case .background: ["startup", "start up", "login items", "launch agents", "daemon", "helpers"]
         case .maintenance: ["thumbnail", "thumbnails", "preview", "quick look", "finder", "spotlight", "indexing"]
+        case .systemActivity: ["cpu", "memory", "ram", "process", "slow", "performance", "network", "disk activity"]
         }
     }
 
@@ -22,6 +23,7 @@ extension WorkspaceQuickAction {
         case .duplicates: "Compare content and choose a copy to keep"
         case .background: "Launch agents and app helpers"
         case .maintenance: "Finder previews · Spotlight help"
+        case .systemActivity: "Live CPU, memory, disk and network activity"
         }
     }
 }

@@ -7,6 +7,10 @@ import Foundation
 struct EbbNativeSmoke {
     static func main() async {
         do {
+            if CommandLine.arguments.contains("--system-activity") {
+                try await checkSystemActivity()
+                return
+            }
             try await run()
         } catch {
             FileHandle.standardError.write(Data("native smoke failed: \(error.localizedDescription)\n".utf8))
