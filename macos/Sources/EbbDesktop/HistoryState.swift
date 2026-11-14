@@ -1,5 +1,6 @@
 import Combine
 import EbbCore
+import Foundation
 
 @MainActor
 final class HistoryState: ObservableObject {
@@ -9,6 +10,12 @@ final class HistoryState: ObservableObject {
     @Published var diff: DiffResponse?
     @Published var loading = false
     @Published var error: String?
+    @Published var filter = ""
+    @Published var changeFilter: HistoryChangeFilter = .all
+    @Published var comparisonAttempt = 0
+    var comparisonRequest = UUID()
+    var changeContext = ""
+    var changePosition: CGFloat = 0
 
     func snapshots(in all: [Meta]) -> [Meta] { all.filter { $0.root == root } }
 

@@ -4,6 +4,8 @@ import SwiftUI
 enum EbbTheme {
     static let nativePaper = native(0xf3f6fa, 0x121923)
     static let nativePanel = native(0xffffff, 0x1b2533)
+    static let nativeTide = native(0x078276, 0x49d4b2)
+    static let nativeOrange = native(0xac5928, 0xf0a074)
     static let paper = Color(nsColor: nativePaper)
     static let panel = Color(nsColor: nativePanel)
     static let raised = color(0xeaf0f7, 0x243245)
@@ -14,10 +16,10 @@ enum EbbTheme {
     static let line = color(0xdce4ef, 0x2c394a)
     static let strongLine = color(0xc3cede, 0x40516a)
     static let control = color(0x97a6ba, 0x65768e)
-    static let tide = color(0x078276, 0x49d4b2)
+    static let tide = Color(nsColor: nativeTide)
     static let green = tide
     static let warning = color(0xa76813, 0xf0b86b)
-    static let orange = color(0xac5928, 0xf0a074)
+    static let orange = Color(nsColor: nativeOrange)
     static let paleOrange = warning.opacity(0.1)
     static let blue = color(0x356acb, 0x76acff)
     static let violet = color(0x7260c1, 0xb1a0ff)

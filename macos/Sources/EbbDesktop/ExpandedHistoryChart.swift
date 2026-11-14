@@ -12,14 +12,18 @@ struct ExpandedHistoryChart: View {
         GeometryReader { geometry in
             VStack(spacing: 20) {
                 HStack(spacing: 20) {
+                    if snapshots.count > 1 {
                     Picker("From", selection: $state.from) {
                         ForEach(snapshots.filter { $0.id != state.to }) { Text(DiskFormat.date($0.time)).tag($0.id) }
                     }.frame(maxWidth: 300)
                     Picker("To", selection: $state.to) {
                         ForEach(snapshots.filter { $0.id != state.from }) { Text(DiskFormat.date($0.time)).tag($0.id) }
                     }.frame(maxWidth: 300)
+                    } else if let snapshot = snapshots.first {
+                        Text(DiskFormat.date(snapshot.time)).font(.system(size: 14, weight: .medium))
+                    }
                     Spacer()
-                    Text("\(snapshots.count) scans").font(.callout).foregroundStyle(EbbTheme.muted)
+                    Text("\(snapshots.count) \(snapshots.count == 1 ? "scan" : "scans")").font(.callout).foregroundStyle(EbbTheme.muted)
                 }
                 HistoryTimeline(snapshots: snapshots, from: state.from, to: state.to, pick: { state.pick($0, in: snapshots) }, height: max(150, geometry.size.height - 60))
             }

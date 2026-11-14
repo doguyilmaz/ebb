@@ -6,10 +6,11 @@ struct HistoryChanges: View {
     let open: (String) -> Void
 
     var body: some View {
-        let rows = Array(diff.changes.filter { $0.path != diff.to.root && $0.delta != 0 }.prefix(40))
+        let allRows = HistoryChangeListing.rows(in: diff)
+        let rows = Array(allRows.prefix(40))
         let maximum = Double(max(1, rows.map { $0.delta.magnitude }.max() ?? 1))
         if rows.isEmpty {
-            Text("Nothing changed by more than 10 MB between these scans.").foregroundStyle(EbbTheme.muted).padding(.vertical, 16)
+            Text("No folder changes of 10 MB or more.").foregroundStyle(EbbTheme.muted).padding(.vertical, 16)
         } else {
             ForEach(rows, id: \.path) { change in
                 Button { open(change.path) } label: {
@@ -27,6 +28,10 @@ struct HistoryChanges: View {
                             .foregroundStyle(change.delta > 0 ? EbbTheme.orange : EbbTheme.green)
                     }.padding(.vertical, 7).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("\(DiskFormat.bytes(change.before)) → \(DiskFormat.bytes(change.after))")
+            }
+            if allRows.count > rows.count {
+                Text("\(rows.count) of \(allRows.count) shown here · Open History for all changes")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.top, 8)
             }
         }
     }

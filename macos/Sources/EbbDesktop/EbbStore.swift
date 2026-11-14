@@ -87,6 +87,7 @@ final class EbbStore: ObservableObject {
     private var refreshAgain = false
     private var connectionTask: Task<Void, Never>?
     private var stopping = false
+    var restoreRequest: UUID?
 
     init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
         self.appsState = appsState ?? InstalledAppsState()
@@ -334,17 +335,6 @@ final class EbbStore: ObservableObject {
         defer { busyAction = nil }
         do { duplicates = try await client.delete("/duplicates/current") }
         catch { self.error = error.localizedDescription }
-    }
-
-    func undo(_ operation: EbbCore.Operation) async {
-        guard let client, !working else { return }
-        busyAction = "Restoring files…"
-        defer { busyAction = nil }
-        do {
-            let _: EmptyResponse = try await client.post("/ops/\(operation.id)/undo")
-            invalidateResults()
-            await refresh()
-        } catch { self.error = error.localizedDescription }
     }
 
     @discardableResult
