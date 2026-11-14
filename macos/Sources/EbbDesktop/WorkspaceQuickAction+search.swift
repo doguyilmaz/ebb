@@ -22,7 +22,7 @@ extension WorkspaceQuickAction {
         case .leftovers: "Data left behind by removed apps"
         case .duplicates: "Compare content and choose a copy to keep"
         case .background: "Launch agents and app helpers"
-        case .maintenance: "Finder previews · Spotlight help"
+        case .maintenance: "Finder previews · Folder search"
         case .systemActivity: "Live CPU, memory, disk and network activity"
         }
     }

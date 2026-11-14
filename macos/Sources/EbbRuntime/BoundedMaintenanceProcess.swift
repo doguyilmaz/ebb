@@ -36,7 +36,7 @@ actor BoundedMaintenanceProcess {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: command.executable)
         process.arguments = command.arguments
-        // The tools have fixed arguments and no user input. Discard their output
+        // The closed task builds argv; folder paths are reviewed/revalidated. Discard output
         // instead of collecting unbounded data or leaving a pipe undrained.
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -55,7 +55,7 @@ actor BoundedMaintenanceProcess {
             completion.resume(throwing: MaintenanceError.launchFailed)
             return
         }
-        let budget = max(0.01, min(command.timeoutSeconds, 30))
+        let budget = max(0.01, min(command.timeoutSeconds, 180))
         active?.deadline = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(budget * 1_000_000_000)) }
             catch { return }

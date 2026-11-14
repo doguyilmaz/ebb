@@ -15,6 +15,7 @@ final class EbbStore: ObservableObject {
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
             if section != .apps { appsState.pendingURL = nil }
+            if section != .maintenance { maintenanceState.cancelFolderReview() }
         }
     }
     @Published var expandedChart: WorkspaceChart?
@@ -103,6 +104,7 @@ final class EbbStore: ObservableObject {
     var reviewQueueReadID = UUID()
     private var connectionTask: Task<Void, Never>?
     private var stopping = false
+    var maintenanceRequest: UUID?
     var restoreRequest: UUID?
     var settingsReadRequest = UUID()
     private var settingsSaveRequest = UUID()
@@ -122,7 +124,7 @@ final class EbbStore: ObservableObject {
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
     var duplicateRunning: Bool { duplicates?.running == true }
-    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil }
+    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning }
 
     func connect() async {
         guard client == nil, !stopping else { return }
@@ -188,6 +190,7 @@ final class EbbStore: ObservableObject {
         defer { stopping = false }
         connection = .opening
         busyAction = nil
+        maintenanceRequest = nil
         liveScan.command = .idle
         liveScan.stopRequested = false
         cancelRefresh()

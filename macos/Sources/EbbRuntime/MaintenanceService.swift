@@ -18,11 +18,18 @@ public actor MaintenanceService {
         self.execute = execute
     }
 
+    public func reviewSpotlightFolder(_ url: URL) throws -> SpotlightFolder {
+        try Task.checkCancellation()
+        return try SpotlightFolderIdentity.capture(url)
+    }
+
     public func run(_ task: MaintenanceTask) async throws {
         guard !demo else { throw MaintenanceError.demo }
         guard !running else { throw MaintenanceError.busy }
         running = true
         defer { running = false }
+        try Task.checkCancellation()
+        if case .spotlightFolder(let folder)=task { try SpotlightFolderIdentity.validate(folder) }
         for command in task.commands {
             try Task.checkCancellation()
             try await execute(command)

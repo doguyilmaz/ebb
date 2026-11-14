@@ -90,4 +90,15 @@ final class MaintenanceStateTests: XCTestCase {
         XCTAssertEqual(store.section, .maintenance)
         XCTAssertEqual(state.phase, .idle)
     }
+    func testLateMaintenanceCompletionKeepsANewerWorkspaceAction() async {
+        let gate = ReviewResponseGate(endpoint: "maintenance")
+        let state = MaintenanceState(operation: { _ in await gate.pause("maintenance") })
+        let store = store(state: state)
+        let task = Task { await store.refreshFinderPreviews() }
+        await gate.waitUntilHeld()
+        store.busyAction = "Starting another workspace action…"
+        await gate.release(); await task.value
+        XCTAssertEqual(store.busyAction, "Starting another workspace action…", "A retired task must not erase another action's status")
+    }
+
 }

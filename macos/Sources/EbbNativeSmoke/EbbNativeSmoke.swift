@@ -7,6 +7,10 @@ import Foundation
 struct EbbNativeSmoke {
     static func main() async {
         do {
+            if CommandLine.arguments.contains("--spotlight-folder") {
+                try await checkSpotlightFolderRequest()
+                return
+            }
             if CommandLine.arguments.contains("--system-activity") {
                 try await checkSystemActivity()
                 return

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MaintenanceReviewView: View {
     let demo: Bool
+    var busy=false
     let run: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -19,11 +20,14 @@ struct MaintenanceReviewView: View {
                 Label("Demo is preview-only. No system maintenance will run.", systemImage: "info.circle")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.tide)
             }
+            if busy && !demo {
+                Text("Finish the current task before refreshing previews.").font(.system(size:13)).foregroundStyle(EbbTheme.orange)
+            }
             HStack {
                 Button("Go back") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Refresh previews") { dismiss(); run() }
-                    .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(demo)
+                    .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction).disabled(demo || busy)
             }.padding(.top, 6)
         }.padding(28).frame(width: 530).foregroundStyle(EbbTheme.ink)
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())

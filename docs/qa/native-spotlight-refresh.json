@@ -1,0 +1,176 @@
+{
+  "baseCommit": "ae00db4",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.29",
+  "build": 275,
+  "status": "full native and exact-package checks passed; real owned-folder mdimport returned zero; live GUI unavailable",
+  "scope": "Folder-scoped native Spotlight metadata refresh with explicit review, directory identity revalidation, cancel/timeout, independent task results and local error details",
+  "sources": {
+    "tool": "/usr/bin/mdimport -h and /usr/share/man/man1/mdimport.1 on this host; -i requests a recursive directory import using normal Spotlight mechanisms",
+    "support": "https://support.apple.com/en-us/102321",
+    "reference": "https://github.com/tw93/Mole/blob/main/README.md",
+    "license": "No reference code/scripts/assets imported or executed"
+  },
+  "baseline": {
+    "log": "/tmp/ebb-native-275-maintenance-before.log",
+    "functions": 1,
+    "functionsFailed": 1,
+    "failedAssertions": 1,
+    "evidence": "Held maintenance completion erased a different, later workspace action label in the model fixture",
+    "scope": "Controlled state-ownership reproduction; not a claimed live-user sequence"
+  },
+  "native": {
+    "configuration": "release",
+    "status": "passed",
+    "xctest": 261,
+    "swiftTesting": 175,
+    "total": 436,
+    "newRuntimeFunctions": 6,
+    "newDesktopFunctions": 11,
+    "newLayoutFunctions": 3,
+    "log": "/tmp/ebb-native-275-swift-tests.log",
+    "focused": "31 XCTest +3 layout functions passed",
+    "coverage": [
+      "Literal reviewed argv and preserved sentinel bytes",
+      "Directory, alias, replacement and symlink identity checks",
+      "Demo, unknown-status, overlap and cancellation refusal",
+      "Late cancellation stays stopped instead of success",
+      "Separate Finder and Spotlight result state",
+      "Canceled/retired/latest-only folder preparation",
+      "Native execution owns working state independently of its label",
+      "Owned request shutdown and later reuse",
+      "Stationary status/error/progress page geometry and bounded long details"
+    ]
+  },
+  "developmentNotes": [
+    "Initial implementation compile required operator spacing and an explicit switch return; corrected before checks passed",
+    "One alias fixture compared directory URL markers with and without a trailing slash; corrected to compare canonical paths, not reported as a product defect"
+  ],
+  "rendering": {
+    "images": 44,
+    "sizes": [
+      "1112x704",
+      "900x704"
+    ],
+    "states": [
+      "idle",
+      "finder-complete",
+      "spotlight-complete",
+      "running",
+      "stopping",
+      "failed",
+      "long",
+      "preparing",
+      "read-failed"
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "pageScroll": "(0,95,width,609)",
+    "pageDocumentHeight": 518,
+    "review": "530 points wide; long full path in an 88-point scroller; live/Demo/busy states rendered",
+    "diagnostics": "390x240 selectable/scrollable",
+    "retainedImages": [
+      "native-spotlight-idle-light.png",
+      "native-spotlight-running-dark.png",
+      "native-spotlight-stopping-dark.png",
+      "native-spotlight-complete-light.png",
+      "native-spotlight-read-error-light.png",
+      "native-spotlight-review-light.png",
+      "native-spotlight-review-demo-dark.png",
+      "native-spotlight-review-busy-light.png",
+      "native-spotlight-error-details-dark.png"
+    ],
+    "type": "Nonvisible AppKit/SwiftUI components; not live external UI"
+  },
+  "systemProbe": {
+    "mode": "EbbNativeSmoke --spotlight-folder",
+    "status": "passed",
+    "log": "/tmp/ebb-native-275-spotlight-system.log",
+    "actualCommand": "/usr/bin/mdimport -i <owned temporary folder>",
+    "evidence": [
+      "Tool returned zero",
+      "Owned file bytes and directory identity unchanged",
+      "Temporary fixture removed"
+    ],
+    "notAsserted": [
+      "Index completion",
+      "Search-result completeness",
+      "Whole-volume rebuild",
+      "Successful repair of an existing host search problem"
+    ],
+    "scope": "Only an explicitly created temporary directory/file; no user folder, indexing enable/disable or Search Privacy edit"
+  },
+  "unchangedSources": {
+    "go": "No Go source/API change; prior full final suite passed 29 tested packages in build 274",
+    "web": "No TypeScript source/schema change; prior 78 tests/241 expectations and typecheck retained; production bundle rebuilt with 0.8.29"
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "Live folder chooser, sheet placement, Return/Escape and pointer/keyboard interaction",
+      "FPS, cold startup, whole-app lifetime leak freedom or full security/reference parity",
+      "App Store distribution feasibility"
+    ]
+  },
+  "limits": [
+    "The CLI requester has a 120-second budget plus termination escalation; accepted Spotlight work may continue after it exits/stops",
+    "Directory metadata reads occur off the main actor but filesystem/remote-volume response time is not a hard realtime guarantee",
+    "Identity revalidation is a preflight check, not a lock against concurrent filesystem changes",
+    "State is per tool and session; no persistent maintenance history or bookmark retention",
+    "Native whole-volume Spotlight administration and DNS remain open; Apple guidance remains available"
+  ],
+  "logs": [
+    "/tmp/ebb-native-275-maintenance-before.log",
+    "/tmp/ebb-native-275-first-after.log",
+    "/tmp/ebb-native-275-focused.log",
+    "/tmp/ebb-native-275-focused-final.log",
+    "/tmp/ebb-native-275-layout.log",
+    "/tmp/ebb-native-275-swift-tests.log",
+    "/tmp/ebb-native-275-web-build.log",
+    "/tmp/ebb-native-275-package.log",
+    "/tmp/ebb-native-275-smoke.log",
+    "/tmp/ebb-native-275-spotlight-system.log",
+    "/tmp/ebb-native-275-handoff-smoke.log",
+    "/tmp/ebb-native-275-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.29",
+    "build": 275,
+    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "a26f87555f3059b066c0324a81c480142f4dfa3a812759ceeb5d8bf78b9f8d93",
+    "candidateDesktopSHA256": "2ef0d902d08b3ea957224a4d1fab9475dba2c7ab625427a728a90cbf5be9fe3f",
+    "isolatedQAHelperSHA256": "a26f87555f3059b066c0324a81c480142f4dfa3a812759ceeb5d8bf78b9f8d93",
+    "isolatedQADesktopSHA256": "e4665170d23182419dc0d12687144ce1be2d0a746b361b7902115c6c57733567",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false,
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed in Demo without launchctl",
+    "packagedFrom": "ae00db4 plus this working-tree wave; packaged before commit",
+    "smokeHarnessOnlyChangeAfterPackaging": "Probe success wording clarified; embedded desktop/helper source and binaries unchanged"
+  },
+  "cleanup": {
+    "paths": [
+      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-275-layout",
+      "/tmp/ebb-native-275-final"
+    ],
+    "removedAllocatedMiB": 541.51,
+    "removedLogicalMiB": 526.19,
+    "freeBeforeGiB": 40.68,
+    "freeAfterGiB": 41.21,
+    "smokeClientSHA256": "034c30622ac18487b1dceadacea4ccac45e6760482ab2253920eeddc418f313f",
+    "scope": "Completed owned SwiftPM and temporary component renders only; package/QA, selected evidence, installed ebb app/service, comparison app, private data and embedded web assets preserved"
+  }
+}
