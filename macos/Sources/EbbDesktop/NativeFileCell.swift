@@ -23,7 +23,8 @@ final class NativeFileCell: NSTableCellView {
         super.layout()
         check.frame = CGRect(x: 14, y: 20, width: 18, height: 18)
         symbol.frame = CGRect(x: 41, y: 19, width: 20, height: 20)
-        name.frame = CGRect(x: 72, y: 31, width: max(0, bounds.width - 82), height: 20)
+        detail.isHidden = detail.stringValue.isEmpty
+        name.frame = CGRect(x: 72, y: detail.isHidden ? 19 : 31, width: max(0, bounds.width - 82), height: 20)
         detail.frame = CGRect(x: 72, y: 9, width: max(0, bounds.width - 82), height: 18)
     }
 }

@@ -44,6 +44,7 @@ final class NativeFileHeaderView: NSView {
             }
             element.setAccessibilityRole(.button)
             element.setAccessibilityLabel("Sort by " + column.title)
+            element.setAccessibilityValue(column.identifier.rawValue == sortColumn ? (ascending ? "Ascending" : "Descending") : "Not sorted")
             element.setAccessibilityEnabled(true)
             element.setAccessibilityParent(self)
             let rect = convert(table.rect(ofColumn: index), from: table)

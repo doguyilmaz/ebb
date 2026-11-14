@@ -7,7 +7,7 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.1 222
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.1 225
 ```
 
 This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
@@ -99,3 +99,7 @@ All 95 release Swift tests pass. Active light/dark GUI checks, malformed/symlink
 ## Current chart correction (0.7.1 / 222)
 
 All 96 release Swift tests pass. The native map now clears an old hover readout and tooltip when the same folder receives refreshed data. The failing-before/passing-after fixture and packaged in-pane expansion, drill-down, Escape and scan-refresh checks are recorded in [the chart refresh QA record](../docs/qa/native-chart-hover-refresh.md). App details also avoid suggesting a home-folder scan after one has already completed.
+
+## Current table polish (0.7.1 / 225)
+
+All 97 release Swift tests pass. Folder counts appear once, numeric values align with the row, large counts have more room, and accessible sort headers announce their direction. Switching from Files sorting to Large files now selects descending Size and preserves selected paths. [Native table QA](../docs/qa/native-table-readability.md) records the reproduced failure and packaged GUI follow-up.

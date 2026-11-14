@@ -35,7 +35,7 @@ struct NativeFileTable: NSViewRepresentable {
         table.allowsColumnReordering = false
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.autoresizingMask = [.width]
-        for (key, title, width) in [("name", "Name", CGFloat(420)), ("size", "Size", 120), ("files", "Files", 70), ("modified", "Modified", 145), ("finder", "", 40)] {
+        for (key, title, width) in [("name", "Name", CGFloat(420)), ("size", "Size", 120), ("files", "Files", 100), ("modified", "Modified", 145), ("finder", "", 40)] {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             column.title = title
             if key != "finder" { column.sortDescriptorPrototype = NSSortDescriptor(key: key, ascending: key == "name") }

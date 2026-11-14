@@ -17,15 +17,22 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var source: [FileItem] = []
     private var key = ""
     private var listedBytes = 1.0
+    private var showsCountColumn = false
     private var updating = false
 
     init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
 
     func update(items: [FileItem], key: String) {
-        if source != items || self.key != key {
+        let countsVisible = table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden == false
+        if !countsVisible && state.tableSortColumn == "files" {
+            state.tableSortColumn = "size"
+            state.tableSortAscending = false
+        }
+        if source != items || self.key != key || showsCountColumn != countsVisible {
             let position = self.key == key ? (scroll?.contentView.bounds.minY ?? 0) : (state.tablePositions[key] ?? 0)
             updating = true
             source = items
+            showsCountColumn = countsVisible
             listedBytes = max(1, items.reduce(0.0) { $0 + Double($1.alloc) })
             self.key = key
             rows = sorted(items)
@@ -58,8 +65,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let location = parent == basePath ? DiskFormat.locationName(basePath)
                 : !basePath.isEmpty && parent.hasPrefix(basePath + "/") ? String(parent.dropFirst(basePath.count + 1))
                 : (parent as NSString).abbreviatingWithTildeInPath
-            cell.detail.stringValue = item.kind == "dir" ? "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")" : location
-            cell.symbol.image = NSImage(systemSymbolName: item.kind == "dir" ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: item.kind)
+            cell.detail.stringValue = item.kind == "dir" ? (showsCountColumn ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")") : location
+            cell.symbol.image = NSImage(systemSymbolName: item.kind == "dir" ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: item.kind == "dir" ? "Folder" : "File")
             cell.symbol.contentTintColor = item.kind == "dir" ? .systemBlue : .secondaryLabelColor
             cell.check.target = self
             cell.check.action = #selector(toggleCheck(_:))
@@ -67,6 +74,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             cell.check.state = selection.wrappedValue.contains(item.path) ? .on : .off
             cell.check.setAccessibilityLabel("Select \(item.name)")
             cell.toolTip = item.path
+            cell.needsLayout = true
             return cell
         }
         if id.rawValue == "finder" {
@@ -88,7 +96,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         cell.share = id.rawValue == "size" ? Double(item.alloc) / listedBytes : nil
         cell.toolTip = id.rawValue == "size" ? "\(Int(Double(item.alloc) / listedBytes * 100))% of listed allocated space" : nil
         let field = cell.value
-        field.font = id.rawValue == "size" ? .monospacedDigitSystemFont(ofSize: 14, weight: .medium) : .systemFont(ofSize: 14)
+        field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor
         field.alignment = id.rawValue == "modified" ? .left : .right
         field.lineBreakMode = .byTruncatingTail
@@ -138,6 +146,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             header.sortColumn = column
             header.ascending = state.tableSortAscending
             header.needsDisplay = true
+            header.needsLayout = true
         }
     }
 

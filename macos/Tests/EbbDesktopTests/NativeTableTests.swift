@@ -58,4 +58,29 @@ final class NativeTableTests: XCTestCase {
         XCTAssertNotEqual(table.selectedRowIndexes, before)
         XCTAssertTrue(state.tableSortAscending)
     }
+
+    func testHidingTheFileCountColumnFallsBackToSizeWithoutChangingSelectedPaths() {
+        let state = ExploreState()
+        state.tableSortColumn = "files"
+        let selected: Set<String> = ["/scan/A large"]
+        let coordinator = NativeFileTableCoordinator(state: state, selection: .constant(selected))
+        let table = NativeFileTableView()
+        let files = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("files"))
+        table.addTableColumn(files)
+        table.dataSource = coordinator
+        table.delegate = coordinator
+        coordinator.table = table
+        let items = [
+            FileItem(path: "/scan/A large", name: "A large", kind: "dir", alloc: 100, bytes: 100, files: 1, modified: 1),
+            FileItem(path: "/scan/Z many", name: "Z many", kind: "dir", alloc: 1, bytes: 1, files: 100, modified: 1),
+        ]
+        coordinator.update(items: items, key: "/scan")
+        XCTAssertEqual(table.selectedRow, 1)
+        files.isHidden = true
+        coordinator.update(items: items, key: "/scan")
+        XCTAssertEqual(state.tableSortColumn, "size")
+        XCTAssertFalse(state.tableSortAscending)
+        XCTAssertEqual(table.selectedRow, 0)
+        XCTAssertEqual(selected, ["/scan/A large"])
+    }
 }
