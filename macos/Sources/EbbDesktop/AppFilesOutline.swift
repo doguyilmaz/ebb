@@ -9,6 +9,10 @@ struct AppFilesOutline: NSViewRepresentable {
     func makeCoordinator() -> AppFilesOutlineCoordinator { AppFilesOutlineCoordinator(selection: $selection) }
 
     func makeNSView(context: Context) -> NSScrollView {
+        Self.makeScrollView(coordinator: context.coordinator)
+    }
+
+    static func makeScrollView(coordinator: AppFilesOutlineCoordinator) -> NSScrollView {
         let table = AppFilesOutlineView()
         table.headerView = nil
         table.rowHeight = 58
@@ -27,11 +31,11 @@ struct AppFilesOutline: NSViewRepresentable {
             table.addTableColumn(column)
         }
         table.outlineTableColumn = table.tableColumns.first
-        table.dataSource = context.coordinator
-        table.delegate = context.coordinator
-        table.toggleCurrent = { [weak coordinator = context.coordinator] in coordinator?.toggleCurrent() }
-        table.copyCurrent = { [weak coordinator = context.coordinator] in coordinator?.copyCurrent() }
-        table.contextMenuProvider = { [weak coordinator = context.coordinator] row in coordinator?.menu(row: row) }
+        table.dataSource = coordinator
+        table.delegate = coordinator
+        table.toggleCurrent = { [weak coordinator] in coordinator?.toggleCurrent() }
+        table.copyCurrent = { [weak coordinator] in coordinator?.copyCurrent() }
+        table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
         table.setAccessibilityLabel("Application and related files")
         let scroll = NSScrollView()
         scroll.borderType = .noBorder
@@ -43,13 +47,19 @@ struct AppFilesOutline: NSViewRepresentable {
         scroll.scrollerStyle = .overlay
         scroll.verticalScroller?.controlSize = .small
         scroll.documentView = table
-        context.coordinator.table = table
+        coordinator.table = table
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.reveal = reveal
         context.coordinator.update(inventory)
+    }
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: AppFilesOutlineCoordinator) {
+        coordinator.dismantle()
+        scroll.documentView = nil
     }
 }

@@ -23,7 +23,8 @@ struct AppFileInventory {
         roots = [application] + AppFileGroup.allCases.compactMap { group in
             guard let files = groups[group], !files.isEmpty else { return nil }
             let sorted = files.sorted { $0.bytes == $1.bytes ? $0.key < $1.key : $0.bytes > $1.bytes }
-            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + $1.bytes }, children: sorted)
+            let kept = sorted.allSatisfy { $0.removablePaths.isEmpty } ? app.apple ? "Apple app data · kept" : "Shared app data · kept" : nil
+            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + $1.bytes }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
         dataPaths = removablePaths.subtracting([app.path])

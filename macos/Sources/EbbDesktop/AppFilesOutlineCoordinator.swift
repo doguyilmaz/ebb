@@ -8,15 +8,27 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     var reveal: (String) -> Void = { _ in }
     weak var table: NSOutlineView?
     private var roots: [AppFileNode] = []
+    private(set) var isDetached = false
 
     init(selection: Binding<Set<String>>) { self.selection = selection }
 
     func update(_ inventory: AppFileInventory) {
+        guard !isDetached else { return }
         if roots.map(\.key) != inventory.roots.map(\.key) || roots.elementsEqual(inventory.roots, by: { $0 === $1 }) == false {
-            let collapsed = Set(roots.filter { !($0.children.isEmpty) && table?.isItemExpanded($0) == false }.map(\.key))
+            let selectedKey = table.flatMap { table in
+                table.selectedRow >= 0 ? (table.item(atRow: table.selectedRow) as? AppFileNode)?.key : nil
+            }
+            let expansion = Dictionary(uniqueKeysWithValues: roots.filter { !$0.children.isEmpty }.map { ($0.key, table?.isItemExpanded($0) == true) })
             roots = inventory.roots
             table?.reloadData()
-            for node in roots where !collapsed.contains(node.key) { table?.expandItem(node) }
+            for node in roots where !node.children.isEmpty {
+                if expansion[node.key] ?? !node.removablePaths.isEmpty { table?.expandItem(node) }
+            }
+            if let table {
+                if let selectedKey, let row = (0..<table.numberOfRows).first(where: { (table.item(atRow: $0) as? AppFileNode)?.key == selectedKey }) {
+                    table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                } else { table.deselectAll(nil) }
+            }
         }
         refreshChecks()
     }
@@ -35,7 +47,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.node = node
             cell.name.stringValue = node.title
             cell.name.font = .systemFont(ofSize: 14, weight: node.children.isEmpty ? .medium : .semibold)
-            cell.detail.stringValue = node.keptReason ?? node.detail
+            cell.detail.stringValue = node.children.isEmpty ? node.keptReason ?? node.detail : node.keptReason == nil ? node.detail : node.detail + " · kept"
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
             cell.symbol.contentTintColor = .secondaryLabelColor
@@ -91,7 +103,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     func toggle(_ node: AppFileNode) {
-        guard !node.removablePaths.isEmpty else { return }
+        guard !isDetached, !node.removablePaths.isEmpty else { return }
         var next = selection.wrappedValue
         if node.removablePaths.isSubset(of: next) { next.subtract(node.removablePaths) }
         else { next.formUnion(node.removablePaths) }
@@ -105,13 +117,13 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     func copyCurrent() {
-        guard let table, let path = (table.item(atRow: table.selectedRow) as? AppFileNode)?.path else { return }
+        guard !isDetached, let table, let path = (table.item(atRow: table.selectedRow) as? AppFileNode)?.path else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(path, forType: .string)
     }
 
     func menu(row: Int) -> NSMenu? {
-        guard let node = table?.item(atRow: row) as? AppFileNode else { return nil }
+        guard !isDetached, let node = table?.item(atRow: row) as? AppFileNode else { return nil }
         let menu = NSMenu()
         if let path = node.path {
             let copy = NSMenuItem(title: "Copy location", action: #selector(copyLocation(_:)), keyEquivalent: "")
@@ -135,7 +147,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     @objc private func selectNode(_ item: NSMenuItem) { if let node = item.representedObject as? AppFileNode { toggle(node) } }
     @objc private func copyLocation(_ item: NSMenuItem) {
-        guard let path = item.representedObject as? String else { return }
+        guard !isDetached, let path = item.representedObject as? String else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(path, forType: .string)
     }
@@ -148,5 +160,34 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     @objc private func revealFile(_ sender: NSButton) {
         if let path = (sender.superview as? AppFileRevealCell)?.node?.path { reveal(path) }
+    }
+
+    func dismantle() {
+        guard !isDetached else { return }
+        isDetached = true
+        if let table {
+            let visible = table.rows(in: table.visibleRect)
+            if visible.location != NSNotFound {
+                for row in visible.location..<visible.upperBound {
+                    for column in 0..<table.numberOfColumns {
+                        let view = table.view(atColumn: column, row: row, makeIfNecessary: false)
+                        if let cell = view as? AppFileNameCell { cell.check.target = nil; cell.check.action = nil }
+                        if let cell = view as? AppFileRevealCell { cell.button.target = nil; cell.button.action = nil }
+                    }
+                }
+            }
+            if let outline = table as? AppFilesOutlineView {
+                outline.toggleCurrent = nil
+                outline.copyCurrent = nil
+                outline.contextMenuProvider = nil
+            }
+            table.dataSource = nil
+            table.delegate = nil
+            table.reloadData()
+        }
+        table = nil
+        roots = []
+        selection = .constant([])
+        reveal = { _ in }
     }
 }

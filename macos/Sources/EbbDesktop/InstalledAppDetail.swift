@@ -21,13 +21,13 @@ struct InstalledAppDetail: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 16) {
-                    InstalledAppIcon(path: app.path, name: app.name, size: 58)
+                    InstalledAppIcon(path: app.path, name: app.name, size: 54)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(app.name).font(.system(size: 23, weight: .semibold)).lineLimit(2).help(app.name)
+                        Text(app.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(app.name)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(app.version.map { "Version " + $0 } ?? "Application")
                             .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(app.bundleId).textSelection(.enabled)
-                    }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 80)
+                    }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 70)
                     VStack(alignment: .trailing, spacing: 5) {
                         Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.number(24)).monospacedDigit().fixedSize()
                         Text("App + files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
@@ -38,28 +38,15 @@ struct InstalledAppDetail: View {
                     if !app.apple && !removal.inventory.dataPaths.isEmpty {
                         Button("Reset app…") {
                             removal.selected = removal.inventory.dataPaths
-                            Task { await store.plan(.init(app: app.path, appPaths: selected.sorted(), source: "native-app-reset")) }
+                            prepareReview(paths: selected, source: "native-app-reset")
                         }.disabled(running || store.working || !store.supportsAppRemovalSelection)
                             .help("Keep the application and review its settings and data for removal")
                     }
                     if app.apple {
                         Label("Apple app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted)
-                    } else if running {
-                        Button("Quit app") { activity.requestQuit(path: app.path) }.help("Ask \(app.name) to quit normally")
-                        Text("Running · quit before removal").foregroundStyle(EbbTheme.orange)
                     }
                     Spacer(minLength: 0)
                 }.font(.system(size: 13))
-                if !store.supportsAppRemovalSelection {
-                    HStack(spacing: 12) {
-                        Text("App removal needs a newer ebb. This window is using version \(store.status?.version ?? "unknown"). Close the older ebb app or update its background service, then reconnect.")
-                            .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                        Button("Reconnect") { Task { await store.reconnect() } }
-                            .disabled(store.cleaning || store.busyAction != nil)
-                            .help("Discover the running engine again, or start the one bundled with this app")
-                    }.padding(12).background(EbbTheme.paleOrange, in: RoundedRectangle(cornerRadius: 8))
-                }
             }.padding(22)
             Divider()
             HStack(alignment: .center) {
@@ -84,20 +71,15 @@ struct InstalledAppDetail: View {
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
             }
             Divider()
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("\(selected.count.formatted()) selected · \(DiskFormat.bytes(removal.inventory.bytes(in: selected)))")
-                        .font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                    Text(selected.contains(app.path) ? "Move to Trash · you can put items back" : selected.isEmpty ? "Select files above to review removal" : "App stays · selected data moves to Trash")
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-                }
-                Spacer(minLength: 10)
-                Button("Review removal…") {
-                    Task { await store.plan(.init(app: app.path, appPaths: selected.sorted(), source: "native-apps")) }
-                }.buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
-                    .disabled(selected.isEmpty || store.working || running || app.apple || !store.supportsAppRemovalSelection)
-            }.padding(20).background(EbbTheme.panel)
+            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: !store.cleaning && store.busyAction == nil, engineVersion: store.status?.version ?? "unknown", review: {
+                prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
+            }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }
         .onChange(of: app) { removal.update($0) }
+    }
+
+    private func prepareReview(paths: Set<String>, source: String) {
+        let request = PlanRequest(app: app.path, appPaths: paths.sorted(), source: source)
+        Task { await store.plan(request) }
     }
 }

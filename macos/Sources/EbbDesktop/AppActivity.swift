@@ -6,6 +6,8 @@ final class AppActivity: ObservableObject {
     @Published private(set) var runningPaths: Set<String> = []
     private var observers: Set<AnyCancellable> = []
 
+    init(runningPaths: Set<String>) { self.runningPaths = runningPaths }
+
     init() {
         reload()
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {

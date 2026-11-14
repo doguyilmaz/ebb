@@ -1,0 +1,116 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class InstalledAppDetailLayoutTests: XCTestCase {
+    func testAppDetailsAtWorkspaceSizesAndAnAdditionalNarrowStressSize() throws {
+        let bundle = "/Applications/Archive Studio.app"
+        let shared = "/Users/sample/Library/Group Containers/group.example.studio"
+        let targets = (1...16).map { Target(path: "/Users/sample/Library/Caches/com.example.studio/cache-\($0)", bytes: UInt64($0) * 1_048_576, alloc: UInt64($0) * 1_048_576) } + [Target(path: shared, bytes: 2_097_152, alloc: 2_097_152)]
+        let variants: [(String, String, Bool, Bool, Bool)] = [
+            ("normal", "Archive Studio", false, false, false),
+            ("wide", "Archive Studio", false, false, false),
+            ("stress", "Archive Studio", false, false, false),
+            ("long", String(repeating: "Müşteri arşivi — 東京 ", count: 12), false, false, false),
+            ("running", "Archive Studio", false, false, true),
+            ("legacy", "Archive Studio", false, true, false),
+            ("protected", "Archive Studio", true, false, false)
+        ]
+        for (fixture, name, protected, legacy, running) in variants {
+            for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                let store = EbbStore()
+                store.supportsAppRemovalSelection = !legacy
+                let app = InstalledApp(name: name, bundleId: "com.example.studio", version: "2.4.1", path: bundle, bytes: 734_003_200, alloc: 734_003_200, apple: protected, rootOwned: false, executable: "Studio", leftovers: targets, leftoverBytes: targets.reduce(0) { $0 + $1.bytes }, sharedPaths: [shared])
+                let activity = AppActivity(runningPaths: running ? [bundle] : [])
+                let width: CGFloat = fixture == "wide" ? 961 : fixture == "stress" ? 610 : 781
+                let height: CGFloat = fixture == "wide" ? 760 : fixture == "stress" ? 540 : 600
+                let host = NSHostingView(rootView: InstalledAppDetail(store: store, activity: activity, app: app).frame(width: width, height: height).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                host.frame = NSRect(x: 0, y: 0, width: width, height: height)
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                window.contentView = host
+                defer { window.contentView = nil }
+                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                let table = try XCTUnwrap(outline(in: host))
+                let nodes = (0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? AppFileNode }
+                var paths = Set(nodes.compactMap(\.path))
+                for node in nodes { paths.formUnion(node.children.compactMap(\.path)) }
+                XCTAssertEqual(paths, Set([bundle] + targets.map(\.path)), "Collapsed groups must still retain every file location")
+                XCTAssertGreaterThan(table.visibleRect.height, 58, "At least one file row must remain usable")
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                    try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-detail-\(fixture)-\(appearance).png"))
+                }
+                print("APP_DETAIL_LAYOUT \(fixture) \(appearance) pane=\(Int(width))x\(Int(height)) list=\(Int(table.visibleRect.height))")
+            }
+        }
+    }
+
+    func testDataOnlyEmptyFootersAndConnectionHelpRemainReadable() throws {
+        let app = InstalledApp(name: "Archive Studio", bundleId: "com.example.studio", path: "/Applications/Archive Studio.app", bytes: 734_003_200, alloc: 734_003_200, apple: false, rootOwned: false, executable: "Studio")
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for (name, selection) in [("data-only", Set(["/Users/sample/Library/Caches/com.example.studio"])), ("empty", Set<String>())] {
+                let view = InstalledAppRemovalFooter(app: app, selected: selection, bytes: selection.isEmpty ? 0 : 142_606_336, running: false, working: false, supportsRemoval: true, canReconnect: true, engineVersion: "0.8.15", review: {}, quit: {}, reconnect: {})
+                let host = NSHostingView(rootView: view.frame(width: 610).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                XCTAssertEqual(host.fittingSize.height, 88, accuracy: 1)
+                try render(host, name: "app-footer-\(name)-\(appearance)", appearance: appearance)
+            }
+            let host = NSHostingView(rootView: AppRemovalConnectionHelp(version: "0.1.6").environment(\.colorScheme, scheme).background(EbbTheme.paper))
+            XCTAssertEqual(host.fittingSize.width, 360, accuracy: 1)
+            XCTAssertLessThan(host.fittingSize.height, 260)
+            try render(host, name: "app-connection-help-\(appearance)", appearance: appearance)
+        }
+    }
+
+    private func render(_ host: NSView, name: String, appearance: String) throws {
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        window.contentView = host
+        defer { window.contentView = nil }
+        window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+            try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+            try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+        }
+    }
+
+    func testMinimumWorkspaceContentProfileUsesTheActualAppDetailWidth() throws {
+        let store = EbbStore()
+        store.supportsAppRemovalSelection = true
+        store.apps = [InstalledApp(name: "Archive Studio", bundleId: "com.example.studio", version: "2.4.1", path: "/Applications/Archive Studio.app", bytes: 734_003_200, alloc: 734_003_200, apple: false, rootOwned: false, executable: "Studio", leftovers: (1...16).map { Target(path: "/Users/sample/Library/Caches/com.example.studio/cache-\($0)", bytes: 1_048_576, alloc: 1_048_576) }, leftoverBytes: 16_777_216)]
+        // WindowGroup: 1200×740; navigation rail: 88; workspace status: 36.
+        let host = NSHostingView(rootView: InstalledAppsView(store: store).frame(width: 1112, height: 704).background(EbbTheme.paper))
+        host.frame = NSRect(x: 0, y: 0, width: 1112, height: 704)
+        let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        defer { window.contentView = nil }
+        window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(outline(in: host))
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        XCTAssertEqual(scroll.bounds.width, 781, accuracy: 1)
+        XCTAssertGreaterThan(table.visibleRect.height, 174)
+        print("APP_WORKSPACE_MINIMUM detailWidth=\(Int(scroll.bounds.width)) listHeight=\(Int(table.visibleRect.height))")
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+            try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+            try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-workspace-minimum.png"))
+        }
+    }
+
+    private func outline(in view: NSView) -> NSOutlineView? {
+        if let table = view as? NSOutlineView { return table }
+        return view.subviews.lazy.compactMap { self.outline(in: $0) }.first
+    }
+}
