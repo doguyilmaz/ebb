@@ -1,7 +1,7 @@
 import Foundation
 
 enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
-    case cleanup, apps, largeFiles, developer, leftovers, duplicates
+    case cleanup, apps, largeFiles, developer, leftovers, duplicates, background
     var id: Self { self }
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
         case .developer: "Review developer files"
         case .leftovers: "Review app leftovers"
         case .duplicates: "Find duplicate files"
+        case .background: "Review background helpers"
         }
     }
     var symbol: String {
@@ -21,6 +22,7 @@ enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
         case .developer: "hammer"
         case .leftovers: "shippingbox"
         case .duplicates: "doc.on.doc"
+        case .background: "app.connected.to.app.below.fill"
         }
     }
 
@@ -32,6 +34,7 @@ enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
         case .developer: store.showCleanup(category: "developer")
         case .leftovers: store.showCleanup(category: "leftover")
         case .duplicates: store.section = .duplicates
+        case .background: store.section = .background
         }
     }
 }

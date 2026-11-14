@@ -69,6 +69,7 @@ struct EbbWorkspaceView: View {
         case .history: HistoryView(store: store)
         case .activity: ActivityView(store: store)
         case .settings: PreferencesView(store: store)
+        case .background: BackgroundItemsView(store: store)
         }
     }
 }

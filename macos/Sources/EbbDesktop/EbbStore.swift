@@ -45,6 +45,7 @@ final class EbbStore: ObservableObject {
     let exploreState = ExploreState()
     let findingsState = FindingsState()
     let appsState: InstalledAppsState
+    let backgroundItemsState = BackgroundItemsState()
     let historyState = HistoryState()
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()

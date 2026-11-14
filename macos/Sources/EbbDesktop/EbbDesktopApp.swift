@@ -21,13 +21,19 @@ struct EbbDesktopApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandMenu("Navigate") {
-                ForEach(Array(SidebarSection.allCases.enumerated()), id: \.element) { index, section in
+                ForEach(Array(SidebarSection.allCases.prefix(9).enumerated()), id: \.element) { index, section in
                     Button(section.rawValue) { store.section = section }
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
+                ForEach(Array(SidebarSection.allCases.dropFirst(9))) { section in
+                    Button(section.rawValue) { store.section = section }
+                }
             }
             CommandGroup(replacing: .newItem) {
-                Button("Refresh") { Task { await store.refresh() } }
+                Button("Refresh") {
+                    if store.section == .background { store.backgroundItemsState.requestRefresh() }
+                    else { Task { await store.refresh() } }
+                }
                     .keyboardShortcut("r")
                 Button("Scan every folder") { Task { await store.scan(root: store.status?.last?.root, full: true) } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])

@@ -34,7 +34,7 @@ This is a capability inventory and focused source review. It does not claim exha
 | App updates (Sparkle/Homebrew/App Store) | Missing | Public API/distribution feasibility; do not import private App Store updater APIs |
 | Universal binary slimming | Missing | Signature/resource integrity and recoverability need a dedicated design |
 | System maintenance (DNS/QuickLook/Spotlight/diagnostics) | Missing | Bounded native actions, availability, effects, privilege and cancellation models; do not run reference shell recipes blindly |
-| Startup/background helper review | Partial app-related LaunchAgents | Separate inventory, provenance and safe controls needed |
+| Startup/background helper review | New native LaunchAgents/LaunchDaemons inventory | Virtual table, provenance, target availability, search and review filter. Configuration presence is not running status; public Login Items settings handoff, not private BTM database access. Unregister/removal controls and broader login-item inventory remain work |
 | Automatic watch for removed apps | Missing | Optional local event monitoring with explicit lifecycle and privacy behavior |
 | Onboarding/contextual help | First-scan welcome and inline hints | More concise first-use hints where they resolve an actual decision, no forced tour |
 
