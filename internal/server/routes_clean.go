@@ -115,7 +115,7 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func operationUnavailable(err error) bool {
-	return errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrHandoffPreparing) || errors.Is(err, app.ErrWorkBusy)
+	return errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrHandoffPreparing) || errors.Is(err, app.ErrWorkBusy) || errors.Is(err, app.ErrServiceChanging)
 }
 
 // execute runs a plan and streams each item over the event stream; the

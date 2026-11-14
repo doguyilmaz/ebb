@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -22,10 +21,12 @@ const Label = "com.doguyilmaz.ebb"
 var ErrUnsupported = errors.New("the background service is for macOS")
 
 type Service struct {
-	Env      sys.Env
-	StateDir string
-	Exe      string
-	UID      int
+	Env          sys.Env
+	StateDir     string
+	Exe          string
+	UID          int
+	ChangeID     string
+	TransitionFD int
 }
 
 // Local describes the service for the running binary.
@@ -65,6 +66,12 @@ func (s Service) Definition() (path, content string) {
 	home := s.Env.Home()
 	log := LogPath(s.StateDir)
 	app := ""
+	environment := ""
+	for _, key := range []string{sys.HomeEnv, sys.SandboxEnv, "XDG_STATE_HOME", "XDG_CONFIG_HOME"} {
+		if value := s.Env.Getenv(key); value != "" {
+			environment += "\n    <key>" + key + "</key><string>" + xmlEscape(value) + "</string>"
+		}
+	}
 	if id := s.bundleIdentifier(); id != "" {
 		app = "\n  <key>AssociatedBundleIdentifiers</key><array><string>" + xmlEscape(id) + "</string></array>"
 	}
@@ -81,7 +88,7 @@ func (s Service) Definition() (path, content string) {
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:%s/.bun/bin:%s/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:%s/.bun/bin:%s/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>%s
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
@@ -89,7 +96,7 @@ func (s Service) Definition() (path, content string) {
   <key>StandardErrorPath</key><string>%s</string>
 </dict>
 </plist>
-`, Label, app, xmlEscape(s.Exe), xmlEscape(home), xmlEscape(home), xmlEscape(log), xmlEscape(log))
+`, Label, app, xmlEscape(s.Exe), xmlEscape(home), xmlEscape(home), environment, xmlEscape(log), xmlEscape(log))
 }
 
 func xmlEscape(v string) string {
@@ -117,6 +124,9 @@ func (s Service) Install(ctx context.Context) (string, error) {
 	if temporary(s.Exe) {
 		return "", errTemporary
 	}
+	if !sys.Sandboxed(s.Env) {
+		return s.transition(ctx, "install", &localTransitionControl{s: s})
+	}
 	path, content := s.Definition()
 	if err := state.WriteAtomic(path, []byte(content), 0o644); err != nil {
 		return "", err
@@ -126,28 +136,19 @@ func (s Service) Install(ctx context.Context) (string, error) {
 	}
 	// A previous copy may still be loaded; bootstrap fails on a loaded label,
 	// also while bootout, which returns early, is still taking it down.
-	if !sys.Sandboxed(s.Env) {
-		job := fmt.Sprintf("gui/%d/%s", s.UID, Label)
-		_, _ = s.Env.Run(ctx, "", "launchctl", "enable", job)
-		_, _ = s.Env.Run(ctx, "", "launchctl", "bootout", job)
-		for range 50 {
-			if _, err := s.Env.Run(ctx, "", "launchctl", "print", job); err != nil {
-				break
-			}
-			time.Sleep(100 * time.Millisecond)
-		}
-	}
 	return s.run(ctx, "launchctl", "bootstrap", fmt.Sprintf("gui/%d", s.UID), path)
 }
 
-// Restart asks launchd to restart the service so a new binary takes over. A
-// definition an older ebb wrote is written and loaded again: launchd reads it
-// only when the service is loaded, and an upgrade leaves the file as it was.
+// Restart stages a verified definition and closes a cooperating idle service
+// before replacing it. Failed starts restore the saved definition/launch state.
 func (s Service) Restart(ctx context.Context) (string, error) {
+	if !sys.Sandboxed(s.Env) {
+		return s.transition(ctx, "restart", &localTransitionControl{s: s})
+	}
 	if s.Installed() && !s.Current() {
 		return s.Install(ctx)
 	}
-	return s.run(ctx, "launchctl", "kickstart", "-k", fmt.Sprintf("gui/%d/%s", s.UID, Label))
+	return "Restart skipped in sandbox", nil
 }
 
 // Current reports whether the installed definition is the one this ebb writes.
@@ -244,6 +245,9 @@ func program(def []byte) string {
 }
 
 func (s Service) Uninstall(ctx context.Context) (string, error) {
+	if !sys.Sandboxed(s.Env) {
+		return s.transition(ctx, "uninstall", &localTransitionControl{s: s, skipConfiguration: true})
+	}
 	if err := os.Remove(wantedPath(s.StateDir)); err != nil && !os.IsNotExist(err) {
 		return "", err
 	}

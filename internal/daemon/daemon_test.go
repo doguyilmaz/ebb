@@ -15,6 +15,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/server"
+	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/svc"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
@@ -267,6 +268,7 @@ func TestRunServesAndRecordsItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	done := make(chan error, 1)
 	go func() { done <- Run(ctx, a, Options{Version: "test", Port: port, Every: time.Hour}) }()
 
@@ -288,5 +290,28 @@ func TestRunServesAndRecordsItself(t *testing.T) {
 	}
 	if st := sv.Read(); st.Running {
 		t.Fatalf("after stopping: %+v", st)
+	}
+}
+
+func TestDaemonDoesNotServeWithoutItsInitialStatus(t *testing.T) {
+	a, env, _, _ := sandbox(t)
+	dir := sys.StateDir(env)
+	if err := os.MkdirAll(filepath.Join(dir, "daemon.json"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := Run(ctx, a, Options{Version: "test", Every: time.Hour}); err == nil || !strings.Contains(err.Error(), "record background service before serving") {
+		t.Fatalf("status publication failure did not refuse startup: %v", err)
+	}
+	if _, ok := server.Live(env); ok {
+		t.Fatal("daemon advertised discovery without its status")
+	}
+	for _, name := range []string{"engine.lock", "daemon.lock"} {
+		lease, err := state.TryLease(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal("failed startup retained ownership", err)
+		}
+		lease.Close()
 	}
 }

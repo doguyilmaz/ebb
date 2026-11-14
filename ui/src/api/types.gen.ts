@@ -219,7 +219,21 @@ export interface Settings {
   lowSpaceGb: number;
 }
 
+export interface ServiceChange {
+  id: string;
+  action: string;
+  phase: string;
+  started: string;
+  finished?: string;
+  error?: string;
+  recovery?: boolean;
+  log?: string;
+}
+
 export interface Daemon {
+  version?: string;
+  capabilities?: string[] | null;
+  change?: ServiceChange | null;
   supported: boolean;
   installed: boolean;
   running: boolean;

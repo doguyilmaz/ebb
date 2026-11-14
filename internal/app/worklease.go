@@ -18,11 +18,17 @@ func (a *App) reserveWorkLocked() (func(), error) {
 	if a.workActive {
 		return nil, ErrWorkBusy
 	}
+	access, err := a.serviceAccess()
+	if err != nil {
+		return nil, err
+	}
 	lease, err := state.TryLease(a.statePath("operation.lock"))
 	if errors.Is(err, state.ErrLeaseBusy) {
+		access.Close()
 		return nil, ErrWorkBusy
 	}
 	if err != nil {
+		access.Close()
 		return nil, fmt.Errorf("reserve saved scan: %w", err)
 	}
 	a.workActive = true
@@ -30,6 +36,7 @@ func (a *App) reserveWorkLocked() (func(), error) {
 	return func() {
 		a.mu.Lock()
 		lease.Close()
+		access.Close()
 		a.workActive = false
 		a.mu.Unlock()
 		a.operations.Done()

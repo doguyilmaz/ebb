@@ -240,19 +240,22 @@ type AppsResponse struct {
 // Daemon is the background service: whether it is set up, running, and what
 // it did last. Supported, Installed and Running are worked out when read.
 type Daemon struct {
-	Supported  bool      `json:"supported"`
-	Installed  bool      `json:"installed"`
-	Running    bool      `json:"running"`
-	Waiting    bool      `json:"waiting"` // another ebb serves the window; the service takes over when it closes
-	PID        int       `json:"pid"`
-	Exe        string    `json:"exe"` // the binary the service runs, which is what Full Disk Access must name
-	Started    time.Time `json:"started"`
-	LastCheck  time.Time `json:"lastCheck"`
-	LastWork   string    `json:"lastWork"` // update or full
-	LastWorkAt time.Time `json:"lastWorkAt"`
-	LastAlert  time.Time `json:"lastAlert"`
-	Error      string    `json:"error"`
-	Log        string    `json:"log"`
+	Version      string         `json:"version,omitempty"`
+	Capabilities []string       `json:"capabilities,omitempty"`
+	Change       *ServiceChange `json:"change,omitempty"`
+	Supported    bool           `json:"supported"`
+	Installed    bool           `json:"installed"`
+	Running      bool           `json:"running"`
+	Waiting      bool           `json:"waiting"` // another ebb serves the window; the service takes over when it closes
+	PID          int            `json:"pid"`
+	Exe          string         `json:"exe"` // the binary the service runs, which is what Full Disk Access must name
+	Started      time.Time      `json:"started"`
+	LastCheck    time.Time      `json:"lastCheck"`
+	LastWork     string         `json:"lastWork"` // update or full
+	LastWorkAt   time.Time      `json:"lastWorkAt"`
+	LastAlert    time.Time      `json:"lastAlert"`
+	Error        string         `json:"error"`
+	Log          string         `json:"log"`
 }
 
 type PresetView struct {

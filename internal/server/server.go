@@ -164,6 +164,8 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 				status, code = http.StatusConflict, "operation-busy"
 			case errors.Is(err, app.ErrHandoffPreparing):
 				status, code = http.StatusConflict, "engine-handoff"
+			case errors.Is(err, app.ErrServiceChanging):
+				status, code = http.StatusConflict, "engine-updating"
 			case errors.Is(err, app.ErrPendingReviews):
 				status, code = http.StatusConflict, "pending-reviews"
 			case errors.Is(err, app.ErrHandoffTicket):

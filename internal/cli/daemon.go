@@ -9,8 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/appkit"
 	"github.com/doguyilmaz/ebb/internal/daemon"
+	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/svc"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
@@ -24,42 +26,47 @@ func newDaemonCmd(g *globals) *cobra.Command {
 			"when free space drops below the limit in settings.",
 	}
 	act := func(use, short, done string, fn func(svc.Service, context.Context) (string, error)) *cobra.Command {
-		return &cobra.Command{
+		var changeID string
+		var transitionFD int
+		action := &cobra.Command{
 			Use:   use,
 			Short: short,
 			Args:  cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				a, err := g.app()
-				if err != nil {
-					return err
-				}
-				note, err := fn(svc.Local(a.Env), cmd.Context())
+				service := svc.Local(sys.Real())
+				service.ChangeID, service.TransitionFD = changeID, transitionFD
+				note, err := fn(service, cmd.Context())
 				if err != nil {
 					return err
 				}
 				if g.verbose && note != "" {
 					fmt.Fprintln(cmd.ErrOrStderr(), note)
 				}
+				if g.json {
+					return emitJSON(cmd.OutOrStdout(), service.ChangeStatus())
+				}
 				fmt.Fprintln(cmd.OutOrStdout(), done)
 				return nil
 			},
 		}
+		action.Flags().StringVar(&changeID, "change-id", "", "internal service change identifier")
+		action.Flags().IntVar(&transitionFD, "transition-fd", 0, "inherited service transition descriptor")
+		_ = action.Flags().MarkHidden("change-id")
+		_ = action.Flags().MarkHidden("transition-fd")
+		return action
 	}
 	status := &cobra.Command{
 		Use:   "status",
 		Short: "Whether the service is set up and running, and what it did last",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			a, err := g.app()
-			if err != nil {
-				return err
-			}
-			st := svc.Local(a.Env).Read()
+			env := sys.Real()
+			st := svc.Local(env).Read()
 			out := cmd.OutOrStdout()
 			if g.json {
 				return emitJSON(out, st)
 			}
-			now := a.Env.Now()
+			now := env.Now()
 			state := "not running"
 			switch {
 			case !st.Supported:
@@ -121,9 +128,21 @@ func newDaemonCmd(g *globals) *cobra.Command {
 		},
 	}
 	cmd.AddCommand(
+		&cobra.Command{Use: "change <install|restart|uninstall|recover>", Hidden: true, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+			change, err := svc.Local(sys.Real()).StartChange(args[0])
+			if err != nil {
+				return err
+			}
+			return emitJSON(cmd.OutOrStdout(), change)
+		}},
+		&cobra.Command{Use: "validate-service", Hidden: true, Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error { _, err := g.app(); return err }},
+		&cobra.Command{Use: "candidate", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+			return emitJSON(cmd.OutOrStdout(), api.ServiceCandidate{Version: Version, OS: sys.Real().OS(), Arch: sys.Real().Arch(), Capabilities: []string{state.ServiceTransitionCapability}})
+		}},
 		act("install", "Start ebb at login and keep it running", "ebb now runs in the background. Open it with: ebb open", svc.Service.Install),
 		act("restart", "Restart the service, for example after an upgrade", "Restarted.", svc.Service.Restart),
 		act("uninstall", "Stop the service and remove it from login", "The background service is gone.", svc.Service.Uninstall),
+		act("recover", "Restore the setup saved by an unfinished service change", "Previous background service restored.", svc.Service.Recover),
 		status, run,
 	)
 	return cmd

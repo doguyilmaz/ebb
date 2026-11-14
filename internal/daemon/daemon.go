@@ -65,7 +65,7 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 		return err
 	}
 	defer lease.Close()
-	d := &daemon{a: a, opt: opt, dir: sys.StateDir(env), st: api.Daemon{PID: os.Getpid(), Exe: realExe(), Started: env.Now()}, access: volume.HasFullDiskAccess}
+	d := &daemon{a: a, opt: opt, dir: sys.StateDir(env), st: api.Daemon{PID: os.Getpid(), Exe: realExe(), Started: env.Now(), Version: opt.Version, Capabilities: []string{state.ServiceTransitionCapability}}, access: volume.HasFullDiskAccess}
 	if cur := svc.Local(env).Read(); cur.Running && cur.PID != os.Getpid() {
 		return ErrRunning
 	}
@@ -93,6 +93,11 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 		port = a.Config().Server.Port
 	}
 	d.s = server.New(a, opt.Version, owner.Token())
+	// Discovery must never advertise a serving daemon before its identity and
+	// transition capability exist. A failed status write is a failed startup.
+	if err := svc.WriteStatus(d.dir, d.st); err != nil {
+		return fmt.Errorf("record background service before serving: %w", err)
+	}
 	runCtx, stopRun := context.WithCancel(ctx)
 	defer stopRun()
 	served := make(chan error, 1)
@@ -108,7 +113,6 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 		<-a.BeginShutdown()
 		<-watchDone
 	}()
-	d.save()
 	// The first check waits a round, so the change watcher has caught up.
 	tick := time.NewTicker(d.opt.Every)
 	defer tick.Stop()
@@ -211,7 +215,7 @@ func (d *daemon) check(ctx context.Context) {
 		return
 	}
 	err = d.s.StartScan(app.ScanOptions{Root: last.Meta.Root, Gentle: true, Full: work == Full}, func(err error) { d.scanEnded(work, err) })
-	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) || errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrWorkBusy) || errors.Is(err, app.ErrHandoffPreparing) {
+	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) || errors.Is(err, app.ErrShuttingDown) || errors.Is(err, app.ErrWorkBusy) || errors.Is(err, app.ErrHandoffPreparing) || errors.Is(err, app.ErrServiceChanging) {
 		return
 	}
 	if err != nil {

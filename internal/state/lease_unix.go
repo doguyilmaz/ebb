@@ -13,6 +13,16 @@ import (
 // TryLease never waits for another owner. O_NOFOLLOW and O_NONBLOCK prevent
 // an unexpected symlink or special file from redirecting or blocking startup.
 func TryLease(path string) (*Lease, error) {
+	return tryLease(path, syscall.LOCK_EX)
+}
+
+// TrySharedLease lets ordinary work coexist while a service transition takes
+// exclusive ownership of the same file across stop/start and rollback.
+func TrySharedLease(path string) (*Lease, error) {
+	return tryLease(path, syscall.LOCK_SH)
+}
+
+func tryLease(path string, mode int) (*Lease, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -29,7 +39,7 @@ func TryLease(path string) (*Lease, error) {
 	if st.Mode&syscall.S_IFMT != syscall.S_IFREG || st.Nlink != 1 || st.Uid != uint32(os.Geteuid()) || st.Mode&0o077 != 0 {
 		return fail(fmt.Errorf("state lease must be a private regular file owned by this user"))
 	}
-	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err := syscall.Flock(fd, mode|syscall.LOCK_NB); err != nil {
 		if errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN) {
 			return fail(ErrLeaseBusy)
 		}

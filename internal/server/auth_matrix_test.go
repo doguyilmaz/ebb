@@ -17,6 +17,7 @@ type protectedRoute struct {
 // before every handler, so even routes that would open a chooser or mutate a
 // plan are safe to exercise with no token.
 var protectedRoutes = []protectedRoute{
+	{"GET", "/api/v1/daemon/change"},
 	{"POST", "/api/v1/engine/handoff/prepare"},
 	{"POST", "/api/v1/engine/handoff/abort"},
 	{"POST", "/api/v1/engine/handoff/commit"},
@@ -67,6 +68,7 @@ var protectedRoutes = []protectedRoute{
 	{"POST", "/api/v1/daemon/install"},
 	{"POST", "/api/v1/daemon/restart"},
 	{"POST", "/api/v1/daemon/uninstall"},
+	{"POST", "/api/v1/daemon/recover"},
 	{"GET", "/api/v1/web"},
 	{"POST", "/api/v1/web/allow"},
 	{"POST", "/api/v1/web/deny"},
@@ -100,6 +102,7 @@ func TestPairedTokenCannotCallMachineOnlyRoutes(t *testing.T) {
 	c := newClient(t)
 	token := pairedToken(t, c)
 	for _, tc := range []protectedRoute{
+		{"GET", "/api/v1/daemon/change"},
 		{"POST", "/api/v1/engine/handoff/prepare"},
 		{"POST", "/api/v1/engine/handoff/abort"},
 		{"POST", "/api/v1/engine/handoff/commit"},
@@ -109,6 +112,7 @@ func TestPairedTokenCannotCallMachineOnlyRoutes(t *testing.T) {
 		{"POST", "/api/v1/daemon/install"},
 		{"POST", "/api/v1/daemon/restart"},
 		{"POST", "/api/v1/daemon/uninstall"},
+		{"POST", "/api/v1/daemon/recover"},
 	} {
 		r, err := http.NewRequest(tc.method, c.srv.URL+tc.path, nil)
 		if err != nil {

@@ -35,6 +35,7 @@ func (s Service) Read() api.Daemon {
 		st.Waiting = false
 	}
 	st.Log = LogPath(s.StateDir)
+	st.Change = s.ChangeStatus()
 	return st
 }
 

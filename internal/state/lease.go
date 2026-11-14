@@ -11,6 +11,9 @@ var (
 	ErrLeaseUnsupported = errors.New("state leases are unsupported on this platform")
 )
 
+const ServiceTransitionCapability = "service-transition-v1"
+const ServiceTransitionLock = "service-transition.lock"
+
 // Lease is an OS-owned advisory lock. Close releases ownership; the file is
 // deliberately retained so later owners lock the same filesystem object.
 type Lease struct {

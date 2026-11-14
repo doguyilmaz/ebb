@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.6 252
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.7 253
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.6`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.7`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -177,3 +177,10 @@ A machine-token-only, 30-second prepare/abort/commit protocol now reserves an id
 ## Engine startup ownership (0.8.6 / 252)
 
 The engine now owns bootstrap, token creation, serving/drain and matching discovery cleanup under one lifetime lease. Waiting daemons separately own their status. Native concurrent launchers identify the actual child PID/port and reuse the winning engine instead of showing a port-conflict error or mislabelling it as owned. All 425 Go root tests, 170 focused race checks, vet, 155 release Swift tests, strict signatures and exact packaged smoke pass. Five native launcher pairs cover fresh/dead discovery and same/different ports; owner reconnect and reused-window quit preserve the running helper. Owned SwiftPM intermediates were removed after verification. Service definition swap/rollback and native update UX remain open. [Evidence and limits](../docs/qa/native-engine-startup-ownership.md).
+
+
+## Coordinated service changes (0.8.7 / 253)
+
+Native service actions start the bundled helper's detached controller, so they can track progress and restore the saved setup after HTTP disconnects. Updated cooperating services require idle work and no live local pending review before replacement; older or unknown live services are refused. Candidate preflight, a continuous cross-process transition lease, staged definitions, exact old-process shutdown and replacement verification replace the former forced restart path. Failed activation restores the previous definition/launch/login state; retained recovery backups can be retried from the app or `ebb daemon recover`. Interrupted-controller status is detected through the lease rather than an arbitrary progress timeout. Expected scan contention stays inline without a popup or content jump.
+
+The final full/race, Swift, web and packaged checks are recorded with [native observations and launchd fixture limits](../docs/qa/native-service-transition.md). The installed legacy service and Preview remain unchanged. This is definition/launch-state recovery; old binary retention, a live launchd QA account and distribution validation remain open.

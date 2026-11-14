@@ -122,4 +122,18 @@ final class ScanFeedbackTests: XCTestCase {
         XCTAssertNil(store.liveScan.notice)
         XCTAssertEqual(store.status?.last?.id, "old-scan")
     }
+
+    func testServiceChangeRefusalKeepsTheScanUsableWithoutAModal() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.rejectScan(code: "engine-updating")
+        let store = try store()
+        store.selectedPaths = ["/scan/keep.mov"]
+        await store.scan()
+        XCTAssertNil(store.error)
+        XCTAssertEqual(store.liveScan.notice, .serviceChanging)
+        XCTAssertEqual(store.status?.last?.id, "old-scan")
+        XCTAssertEqual(store.selectedPaths, ["/scan/keep.mov"])
+        XCTAssertEqual(store.liveScan.command, .idle)
+        XCTAssertFalse(store.working)
+    }
 }

@@ -30,6 +30,11 @@ func (a *App) guard(r *ScanResult) clean.Guard {
 }
 
 func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
+	access, err := a.serviceAccess()
+	if err != nil {
+		return nil, err
+	}
+	defer access.Close()
 	a.mu.Lock()
 	admission := a.admissionErrorLocked()
 	a.mu.Unlock()
@@ -104,6 +109,11 @@ func (a *App) Pending() []clean.Plan {
 
 // Approve records the person's yes for a plan made elsewhere (the MCP server).
 func (a *App) Approve(id string) (*clean.Plan, error) {
+	access, err := a.serviceAccess()
+	if err != nil {
+		return nil, err
+	}
+	defer access.Close()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err := a.admissionErrorLocked(); err != nil {

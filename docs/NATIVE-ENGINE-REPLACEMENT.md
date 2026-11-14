@@ -1,6 +1,6 @@
 # Native engine replacement — implementation plan
 
-Current checkpoint: 2026-11-14, `0.8.6` / `252`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
+Current checkpoint: 2026-11-14, `0.8.7` / `253`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
 
 ## Completed building blocks
 
@@ -15,15 +15,21 @@ Current checkpoint: 2026-11-14, `0.8.6` / `252`, `feat/native-workspace`. This r
 
 The different-port, token and failed-startup discovery races were reproduced and fixed. Ownership extends from bootstrap through handlers, callbacks, watchers and matching-record cleanup. The final 0.8.6 /252 package passes same-port/different-port native launcher pairs with fresh/dead records. Losing or reused connections preserve the actual owner. See the startup-ownership evidence above for test scope and legacy limitations.
 
-## Next: service definition transaction
+## Completed: coordinated service definition replacement
 
-Preflight the candidate helper identity, path, signature, compatibility and service definition before preparing the running engine. Stage the intended definition without changing the active job. After a valid idle reservation, coordinate launchd KeepAlive and cooperative commit, await the exact old process's exit, activate the staged definition and verify the intended replacement identity and capabilities. Retain the prior definition for rollback on failure. If verification fails, show actionable recovery and preserve results. Migrate the raw `kickstart -k`/bootout restart routes to the new owner, rather than assuming the idle API alone makes those commands safe.
+Updated engines advertise `service-transition-v1`. Install/restart/uninstall now share one controller that verifies the candidate, snapshots the definition and launch/login state, reserves an idle cooperating target, stages the new definition, commits shutdown, unloads the job and awaits its exact process exit before bootstrapping. Verification requires the intended program/version/capability. A shared/exclusive `service-transition.lock` excludes heavy work and plan construction/approval throughout the change and rollback; it stays owned across the detached controller's inherited descriptor.
 
-Use injected launchctl/process fixtures first. Do not replace the currently installed legacy `0.1.6` service during overnight development.
+Failed activation restores the previous definition and launch/login choice. A failed restore retains a private backup; `ebb daemon recover` retries it. Interrupted controller journals become failed/recoverable only after the transition lease is free. The GUI starts its bundled helper directly, tracks a local bounded journal through HTTP loss and offers a fixed status/footer with optional details, log and restore action. Sample-workspace service controls stay disabled. The HTTP service routes also use a detached controller; raw `kickstart -k` was removed from the real restart path.
+
+Injected launchctl/process fixtures cover replacement and recovery. Actual inherited-descriptor child and authenticated loopback RPC tests cover controller boundaries. Packaged foreground-engine smoke covers ordinary operations, ownership and idle handoff. This does **not** yet provide live launchd replacement evidence: the installed legacy `0.1.6` service stays untouched, and live older/unknown owners are refused. See [service-transition evidence and limits](qa/native-service-transition.md).
+
+## Next: live service and artifact-update validation
+
+Use a dedicated macOS QA login/account or isolated labelled test service to validate actual launchd KeepAlive, loaded-but-disabled jobs, launch/login restoration, app quit and power/failure recovery. Do not migrate the installed overnight legacy service. Definition rollback does not preserve old executable bytes after an external app/package update overwrites them; artifact staging/retention, notarized distribution and crash/power-loss recovery still need their own implementation and validation.
 
 ## Native update and review lifecycle
 
-Model owned helper, another ebb app, terminal process, launchd service and unknown owner explicitly. Present the connected version and concrete action only when a supported transition is available. Separate review preparation from commit; no silent loss of pending plans. Add explicit discard for an abandoned local review, with execution ownership so a sheet dismiss cannot erase a running plan. Preserve agent/other-client reviews and show a route back to them. Native progress/recovery belongs in the fixed context/status area; do not add scan-page layout jumps or generic modals for expected contention.
+Model owned helper, another ebb app, terminal process, launchd service and unknown owner explicitly. The bundled-helper service controls and progress/recovery presentation now exist; refine owner-specific version/update explanations and validate the live transition before release. Separate review preparation from commit; no silent loss of pending plans. Add explicit discard for an abandoned local review, with execution ownership so a sheet dismiss cannot erase a running plan. Preserve agent/other-client reviews and show a route back to them. Native progress/recovery belongs in the fixed context/status area; do not add scan-page layout jumps or generic modals for expected contention.
 
 Verify retry, abort, timeout, failed candidate start, old/new process identity, stale responses, pending review, app quit and rollback with generated homes. Then inspect the native flow in active light/dark windows and keep the real Preview and installed daemon unchanged. Clean owned build intermediates after each completed verification wave.
 

@@ -7,4 +7,7 @@ public struct DaemonState: Decodable, Sendable, Equatable {
     public let lastWorkAt: String
     public let error: String
     public let log: String
+    public let version: String?
+    public let capabilities: [String]?
+    public let change: ServiceChange?
 }

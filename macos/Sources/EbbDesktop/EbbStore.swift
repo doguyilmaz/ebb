@@ -209,6 +209,8 @@ final class EbbStore: ObservableObject {
             }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
             liveScan.notice = .operationBusy
+        } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "engine-updating" {
+            liveScan.notice = .serviceChanging
         } catch { self.error = error.localizedDescription }
     }
 
