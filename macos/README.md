@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.5 229
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.6 230
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.5`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.6`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -119,3 +119,9 @@ Protected app-data explanations now retain readable system label contrast in lig
 ## Duplicate review clarity (0.7.5 / 229)
 
 Duplicate rows separate file names from their locations, and saved search metadata no longer appears to follow a changed size setting. Keep choices update the selected-copy byte estimate and safely fall back when a preferred path disappears. Trash-only review plans name their actual operation in every context. All 101 release Swift tests, full Go tests/vet, focused duplicate/app/server race checks, API generation, TypeScript typecheck and packaged-engine native smoke pass. [Native verification and limits](../docs/qa/native-duplicates-review.md).
+
+## Engine identity and reconnect (0.7.6 / 230)
+
+Bundled helpers retain their app path, identify their native parent through Darwin libproc and associate service definitions with the containing app’s bundle ID. The native Help menu names the engine’s actual permission target. Reconnect re-discovers the process/token, clears cached capabilities and keeps compatible selections even when the saved scan is unchanged. Connection startup is shared across windows, and duplicate activity is fetched without loading saved groups.
+
+All 106 release Swift tests, the complete Go suite, sys/service/app/server race checks, Go vet and the packaged-engine integration smoke pass. Native GUI checks verified Help, owned-helper exit/reconnect with the same saved scan and selections, and the installed legacy engine’s disabled app-removal state. The existing daemon and Preview were preserved. Automatic service upgrade still requires an atomic idle/handoff design. [Evidence and limits](../docs/qa/native-engine-identity-and-reconnect.md).

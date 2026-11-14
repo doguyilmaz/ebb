@@ -10,8 +10,14 @@ actor DesktopTransport {
     private var holdsComparison = false
     private var scanRequest: ScanRequest?
     private var retainsOldScan = false
+    private var duplicatesRunning = false
+    private var capabilities: [String]?
+    private var holdsStatus = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; retainsOldScan = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false }
+    func holdStatus() { holdsStatus = true }
+    func setCapabilities(_ value: [String]?) { capabilities = value }
+    func runDuplicateSearch() { duplicatesRunning = true }
     func retainOldScan() { retainsOldScan = true }
     func lastScanRequest() -> ScanRequest? { scanRequest }
     func holdComparison() { holdsComparison = true }
@@ -27,14 +33,16 @@ actor DesktopTransport {
         let endpoint = url.lastPathComponent
         counts[endpoint, default: 0] += 1
         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value ?? "/scan"
-        if ((["children", "files"].contains(endpoint) && path == "/scan/slow") || (endpoint == "diff" && holdsComparison)) && !isHeld {
+        if ((["children", "files"].contains(endpoint) && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus)) && !isHeld {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
         }
         let object: [String: Any]
         switch endpoint {
-        case "current": return try JSONEncoder().encode(ScanState(running: false))
+        case "current":
+            if url.path.contains("/duplicates/") { return try JSONEncoder().encode(DuplicatesState(running: duplicatesRunning)) }
+            return try JSONEncoder().encode(ScanState(running: false))
         case "scans":
             if let body = request.httpBody { scanRequest = try JSONDecoder().decode(ScanRequest.self, from: body) }
             else if let stream = request.httpBodyStream {
@@ -55,17 +63,21 @@ actor DesktopTransport {
             let full = scanRequest?.full ?? true
             return try JSONEncoder().encode(Status(version: "0.4.0", scan: ScanState(running: false), last: Meta(id: "new-scan", time: "2026-11-13T12:00:00Z", root: "/scan", files: 42, incremental: !full, changed: 0), defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true))
         case "plans": return try JSONEncoder().encode(PendingPlans())
+        case "apps": return try JSONEncoder().encode(AppsResponse())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
         case "findings": return try JSONEncoder().encode(FindingsResponse())
         case "presets": return Data("[]".utf8)
         case "ages": object = ["path": "/scan", "buckets": []]
         case "diff": return try JSONEncoder().encode(DiffResponse(to: Meta(id: "scan-1", time: "2026-11-12T10:00:00Z", root: "/scan")))
-        case "health": object = ["ok": true, "version": "0.2.0", "allowed": true]
+        case "health":
+            var health: [String: Any] = ["ok": true, "version": "0.2.0", "allowed": true]
+            if let capabilities { health["capabilities"] = capabilities }
+            object = health
         case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "tree": object = ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]
         case "ops": object = ["ops": []]
-        case "duplicates": object = ["running": false, "stopped": false, "result": NSNull(), "error": ""]
+        case "duplicates": object = ["running": duplicatesRunning, "stopped": false, "result": NSNull(), "error": ""]
         default: throw URLError(.badURL)
         }
         return try JSONSerialization.data(withJSONObject: object)

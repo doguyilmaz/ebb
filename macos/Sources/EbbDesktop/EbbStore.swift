@@ -66,13 +66,19 @@ final class EbbStore: ObservableObject {
     @Published var showHelp = false
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
+    private let connectionProvider: (() async throws -> EbbClient)?
     private var eventsTask: Task<Void, Never>?
     private var pollingTask: Task<Void, Never>?
     let pages = PageLoadState()
     private var refreshing = false
     private var refreshAgain = false
+    private var connectionTask: Task<Void, Never>?
+    private var stopping = false
 
-    init(appsState: InstalledAppsState? = nil) { self.appsState = appsState ?? InstalledAppsState() }
+    init(appsState: InstalledAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
+        self.appsState = appsState ?? InstalledAppsState()
+        self.connectionProvider = connectionProvider
+    }
 
     var client: EbbClient? {
         if case .ready(let client) = connection { return client }
@@ -84,12 +90,33 @@ final class EbbStore: ObservableObject {
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil }
 
     func connect() async {
-        guard client == nil else { return }
+        guard client == nil, !stopping else { return }
+        if let connectionTask { await connectionTask.value; return }
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await openConnection()
+            connectionTask = nil
+        }
+        connectionTask = task
+        await task.value
+    }
+
+    private func openConnection() async {
         connection = .opening
         do {
-            let client = try await launcher.connect()
+            let client: EbbClient
+            if let connectionProvider { client = try await connectionProvider() }
+            else { client = try await launcher.connect() }
+            async let duplicateState: DuplicatesState? = try? client.get("/duplicates/current")
             let initial: Status = try await client.get("/status")
+            let currentDuplicates = await duplicateState
+            try Task.checkCancellation()
+            invalidateResults()
+            supportsAppRemovalSelection = false
+            eventWarning = nil
+            liveOperations.duplicates = nil
             accept(initial)
+            duplicates = currentDuplicates
             connection = .ready(client)
             let pending: PendingPlans = try await client.get("/plans")
             pendingPlans = pending.plans
@@ -106,10 +133,17 @@ final class EbbStore: ObservableObject {
     }
 
     func stop() async {
+        guard !stopping else { return }
+        stopping = true
+        defer { stopping = false }
         eventsTask?.cancel()
         pollingTask?.cancel()
         pages.task?.cancel()
+        let connecting = connectionTask
+        connecting?.cancel()
+        await connecting?.value
         await launcher.stop()
+        connection = .opening
     }
 
     func refresh() async {
@@ -123,12 +157,17 @@ final class EbbStore: ObservableObject {
                 async let current: Status = client.get("/status")
                 async let pending: PendingPlans = client.get("/plans")
                 let values = try await (current, pending)
+                guard self.client === client else { return }
                 accept(values.0)
                 if pendingPlans != values.1.plans { pendingPlans = values.1.plans }
-                if duplicateRunning { duplicates = try await client.get("/duplicates") }
+                if duplicateRunning {
+                    let state: DuplicatesState = try await client.get("/duplicates")
+                    guard self.client === client else { return }
+                    duplicates = state
+                }
                 await load(force: true)
             } catch {
-                if !Task.isCancelled { self.error = error.localizedDescription }
+                if !Task.isCancelled, self.client === client { self.error = error.localizedDescription }
             }
         } while refreshAgain && !Task.isCancelled
     }
@@ -283,6 +322,7 @@ final class EbbStore: ObservableObject {
             for attempt in 0..<5 {
                 do {
                     let events = try await client.events()
+                    guard self.client === client, !Task.isCancelled else { return }
                     eventWarning = nil
                     for try await event in events {
                         try Task.checkCancellation()
@@ -293,29 +333,39 @@ final class EbbStore: ObservableObject {
                     return
                 } catch {
                     if Task.isCancelled { return }
+                    guard self.client === client else { return }
                     eventWarning = "Live updates disconnected. Reconnecting…"
                 }
                 do { try await Task.sleep(nanoseconds: UInt64(1 << attempt) * 1_000_000_000) }
                 catch { return }
             }
-            eventWarning = "Live updates are unavailable. Reconnect to restore them."
+            if self.client === client { eventWarning = "Live updates are unavailable. Reconnect to restore them." }
         }
         pollingTask = Task {
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(nanoseconds: 10_000_000_000)
-                    await reconcile(try await client.get("/status"))
-                    if duplicateRunning { duplicates = try await client.get("/duplicates") }
+                    let current: Status = try await client.get("/status")
+                    try Task.checkCancellation()
+                    guard self.client === client else { return }
+                    await reconcile(current)
+                    if duplicateRunning {
+                        let state: DuplicatesState = try await client.get("/duplicates")
+                        try Task.checkCancellation()
+                        guard self.client === client else { return }
+                        duplicates = state
+                    }
                 } catch is CancellationError { return }
-                catch { eventWarning = "ebb is not answering. Reconnect to try again." }
+                catch { if self.client === client { eventWarning = "ebb is not answering. Reconnect to try again." } }
             }
         }
     }
 
     func reconnect() async {
+        guard connectionTask == nil, !stopping, !cleaning, busyAction == nil else { return }
         eventsTask?.cancel()
         pollingTask?.cancel()
-        pages.task?.cancel()
+        cancelPageLoad()
         connection = .opening
         await connect()
     }

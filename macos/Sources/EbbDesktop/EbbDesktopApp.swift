@@ -20,6 +20,13 @@ struct EbbDesktopApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
         .commands {
+            CommandGroup(replacing: .help) {
+                Button("ebb Help") {
+                    store.showCommands = false
+                    store.showHelp = true
+                }.keyboardShortcut("?", modifiers: .command)
+                    .disabled(store.reviewPlan != nil)
+            }
             CommandMenu("Navigate") {
                 ForEach(Array(SidebarSection.allCases.prefix(9).enumerated()), id: \.element) { index, section in
                     Button(section.rawValue) { store.section = section }

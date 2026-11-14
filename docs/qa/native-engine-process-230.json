@@ -1,0 +1,23 @@
+{
+  "version": "0.7.6",
+  "build": 230,
+  "oldOwnedHelperPID": 68965,
+  "port": 47438,
+  "accessKind": "app",
+  "permissionTargetMatchesQAApp": true,
+  "duplicateActivityContainsSavedResults": false,
+  "nativeHelpMenuOpened": true,
+  "nativeHelpShowsQAApp": true,
+  "nativeHelpExplainsSamplePermissionsNotChecked": true,
+  "helperSHA256": "4b160b8f1e1af28e47ffa8689d1f487c88cc3332d002f8abe76b2e7e3efc63bc",
+  "newOwnedHelperPID": 69559,
+  "scanIDBefore": "20261114T012644Z",
+  "scanIDAfter": "20261114T012644Z",
+  "filesBefore": 318,
+  "filesAfter": 318,
+  "appRemovalCapabilityAfterReconnect": true,
+  "nativeTargetAfterReconnect": true,
+  "uiAppCountAfterReconnect": 12,
+  "uiSelectedCountAfterReconnect": 4,
+  "cleanupExecutedByGUI": false
+}

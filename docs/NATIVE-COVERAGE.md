@@ -4,7 +4,7 @@ Working branch: `feat/native-workspace`. Work stays in this checkout; no worktre
 
 ## Current checkpoint
 
-Refined `0.7.5` / `229` is the current local candidate. The new helper is verified through the separate native QA app and packaged-engine smoke. The ordinary candidate can still attach to the already installed `0.1.6` daemon; that daemon and the running Preview have deliberately not been replaced or restarted. Selective app removal stays disabled when its capability is missing. A reviewed engine-upgrade/coexistence flow remains product work before calling these features ready on the real installed service.
+Refined `0.7.6` / `230` is the current local candidate. The new helper is verified through the separate native QA app and packaged-engine smoke. The ordinary candidate can still attach to the already installed `0.1.6` daemon; that daemon and the running Preview have deliberately not been replaced or restarted. Selective app removal stays disabled when its capability is missing. Native reconnect now re-discovers the engine, clears cached capabilities even for an unchanged scan and preserves compatible selections; the packaged owned-helper recovery and old-service compatibility checks are recorded in [the engine identity/reconnect record](qa/native-engine-identity-and-reconnect.md). A reviewed atomic engine-upgrade/handoff flow remains product work before calling these features ready on the real installed service.
 
 ## Agreed product scope
 

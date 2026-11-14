@@ -25,6 +25,7 @@ public final class EngineLauncher {
 
         if let handle = launchHandle {
             if handle.process.isRunning {
+                guard !handle.terminationRequested else { throw EngineLauncherError.processStopping }
                 // Reconnect to our child without relabelling it as an
                 // existing daemon. This also handles a server.json write that
                 // is still catching up after the process became healthy.
@@ -67,7 +68,10 @@ public final class EngineLauncher {
         }
 
         if handle.process.isRunning {
-            handle.process.terminate()
+            if launchHandle?.terminationRequested != true {
+                launchHandle?.terminationRequested = true
+                handle.process.terminate()
+            }
             let deadline = Date().addingTimeInterval(2)
             while handle.process.isRunning && Date() < deadline {
                 if Task.isCancelled { break }

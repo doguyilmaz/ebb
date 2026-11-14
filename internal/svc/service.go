@@ -65,8 +65,8 @@ func (s Service) Definition() (path, content string) {
 	home := s.Env.Home()
 	log := LogPath(s.StateDir)
 	app := ""
-	if sys.InAppBundle(s.Exe) {
-		app = "\n  <key>AssociatedBundleIdentifiers</key><array><string>" + Label + "</string></array>"
+	if id := s.bundleIdentifier(); id != "" {
+		app = "\n  <key>AssociatedBundleIdentifiers</key><array><string>" + xmlEscape(id) + "</string></array>"
 	}
 	return filepath.Join(home, "Library", "LaunchAgents", Label+".plist"), fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

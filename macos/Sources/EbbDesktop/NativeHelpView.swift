@@ -5,6 +5,7 @@ struct NativeHelpView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let access = FullDiskAccessGuide(access: store.status?.access)
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("A quick guide to ebb").font(EbbTheme.strong(22))
@@ -15,15 +16,25 @@ struct NativeHelpView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     EbbCard {
                         Text("Scan, explore, review").font(EbbTheme.strong(15))
-                        Text("Scan this Mac or choose a folder. Explore shows where the space goes; Findings explains what can be removed and what it costs. Add items to the cleanup tray, then review the exact plan before it runs.")
-                        Text("Items moved to Trash can be restored from Activity. Tool commands and permanent deletion cannot be undone.").foregroundStyle(EbbTheme.secondary)
+                        Text("Scan this Mac or choose a folder. Browse shows where space goes; Clean up explains what can be removed and what it costs. Select items and review their exact locations before confirming.")
+                        Text("Restore trashed files from More → Removed files. Tool commands and permanent deletion cannot be undone.").foregroundStyle(EbbTheme.secondary)
                     }
                     EbbCard {
                         Text("Full Disk Access").font(EbbTheme.strong(15))
-                        Text(store.status?.fullDiskAccess == true ? "ebb can read protected Library folders." : "Without access, app containers, Mail and Messages may count as not visible.")
-                        if store.status?.fullDiskAccess != true {
-                            Text("Open System Settings → Privacy & Security → Full Disk Access. Add ebb, enable it, reopen the app and scan again.")
-                            Button("Open Full Disk Access") { store.openPrivacySettings() }
+                        Text(store.status?.sandboxed == true ? "Sample workspace · system permissions are not checked." : store.status?.fullDiskAccess == true ? "ebb can read protected Library folders." : "Without access, app containers, Mail and Messages may count as not visible.")
+                        Text(access.target).font(.system(size: 14, weight: .medium))
+                        if let path = access.path {
+                            Text(path).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                                .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
+                        }
+                        if store.status?.fullDiskAccess != true && store.status?.sandboxed != true {
+                            Text(access.instruction)
+                            HStack(spacing: 14) {
+                                Button("Open Full Disk Access") { store.openPrivacySettings() }
+                                if let path = access.path {
+                                    Button("Show in Finder") { store.reveal(path) }
+                                }
+                            }
                         }
                     }
                     EbbCard {

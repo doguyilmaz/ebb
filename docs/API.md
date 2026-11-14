@@ -30,6 +30,7 @@ callers must be on the allowed origins list and paired (see Pairing).
 | GET | `/apps` | none | `AppsResponse {apps, note?}` (apps in /Applications and ~/Applications as the last scan saw them, biggest first, each with its Library data; uninstall with `POST /plans {app}`) | 409 `never-scanned` |
 | POST | `/duplicates` | `DuplicatesRequest {path?, minSize?}` | `DuplicatesState` (202; events `duplicates.progress`, `duplicates.done`) | 400 `outside-root`, 409 `never-scanned`, `scan-running`/`cleaning`/`searching` |
 | GET | `/duplicates` | none | `DuplicatesState {running, progress, result, error}` (the last result survives restarts) | none |
+| GET | `/duplicates/current` | none | `DuplicatesState` live activity only; `result` is null and saved history is not loaded | none |
 | DELETE | `/duplicates/current` | none | `DuplicatesState` (202) | 409 `no-search` |
 | GET | `/findings?category&minBytes&ignored=1` | none | `FindingsResponse` | 409 `never-scanned` |
 | GET | `/report?format=json\|csv\|html\|text` | none | file | 400 `bad-format`, 409 `never-scanned` |

@@ -37,6 +37,7 @@ struct EbbWorkspaceView: View {
             Spacer()
             if let warning = store.eventWarning {
                 Button("Reconnect") { Task { await store.reconnect() } }.help(warning)
+                    .disabled(store.cleaning || store.busyAction != nil)
             } else if !store.pendingPlans.isEmpty {
                 Menu("\(store.pendingPlans.count) awaiting review") {
                     ForEach(store.pendingPlans) { plan in

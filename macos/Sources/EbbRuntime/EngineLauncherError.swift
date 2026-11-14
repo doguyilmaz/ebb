@@ -9,6 +9,7 @@ public enum EngineLauncherError: Error, Equatable, LocalizedError, Sendable {
     case helperNotFound
     case launchFailed(String)
     case processExited(Int32, String?)
+    case processStopping
     case readinessTimedOut
     case tokenMissing
 
@@ -36,6 +37,8 @@ public enum EngineLauncherError: Error, Equatable, LocalizedError, Sendable {
             }
         case .readinessTimedOut:
             "The ebb engine did not become ready before the startup timeout."
+        case .processStopping:
+            "The ebb engine is finishing its shutdown. Try connecting again after it exits."
         case .tokenMissing:
             "The ebb engine is ready but its local API token is missing."
         }

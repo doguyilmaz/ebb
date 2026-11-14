@@ -145,6 +145,14 @@ func (a *App) Duplicates() api.DuplicatesState {
 	return state
 }
 
+// DuplicateActivity is cheap startup metadata. It neither reads the saved
+// result nor subscribes the caller to external result reloads.
+func (a *App) DuplicateActivity() api.DuplicatesState {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return api.DuplicatesState{Running: a.dupes.running, Stopped: a.dupes.stopped, Progress: a.dupes.progress, Error: a.dupes.err}
+}
+
 // RefreshExternalDuplicates checks for a duplicate result saved by another
 // process, but only after this app has requested duplicate state once. The
 // server's regular status poll can then refresh an open duplicates page

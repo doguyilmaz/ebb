@@ -52,11 +52,12 @@ struct InstalledAppDetail: View {
                 }.font(.system(size: 13))
                 if !store.supportsAppRemovalSelection {
                     HStack(spacing: 12) {
-                        Text("Update the running ebb engine to remove apps.")
+                        Text("App removal needs a newer ebb. This window is using version \(store.status?.version ?? "unknown"). Close the older ebb app or update its background service, then reconnect.")
                             .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
-                        Button("Refresh") { Task { await store.refresh() } }
-                            .help("Restart older ebb apps or the background service, then refresh")
+                        Button("Reconnect") { Task { await store.reconnect() } }
+                            .disabled(store.cleaning || store.busyAction != nil)
+                            .help("Discover the running engine again, or start the one bundled with this app")
                     }.padding(12).background(EbbTheme.paleOrange, in: RoundedRectangle(cornerRadius: 8))
                 }
             }.padding(22)

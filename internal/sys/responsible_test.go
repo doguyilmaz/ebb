@@ -20,3 +20,20 @@ func TestResponsible(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeHelperResponsibilityUsesItsVerifiedParentBundle(t *testing.T) {
+	app := "/Applications/ebb Refined.app"
+	helper := app + "/Contents/Helpers/ebb"
+	want := Responsibility{Kind: "app", Path: app}
+	if got := responsibleWithParent(42, helper, "", app+"/Contents/MacOS/EbbDesktop"); got != want {
+		t.Fatalf("native child: %+v", got)
+	}
+	if got := responsibleWithParent(1, helper, "", ""); got != want {
+		t.Fatalf("launchd helper: %+v", got)
+	}
+	for _, parent := range []string{"/bin/zsh", "/Applications/Other.app/Contents/MacOS/Other", app + "/Contents/SharedSupport/EbbDesktop", ""} {
+		if got := responsibleWithParent(42, helper, "iTerm.app", parent); got.Kind != "terminal" || got.Name != "iTerm" {
+			t.Errorf("unverified parent %q: %+v", parent, got)
+		}
+	}
+}

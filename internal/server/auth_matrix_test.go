@@ -43,6 +43,7 @@ var protectedRoutes = []protectedRoute{
 	{"POST", "/api/v1/settings"},
 	{"GET", "/api/v1/daemon"},
 	{"GET", "/api/v1/duplicates"},
+	{"GET", "/api/v1/duplicates/current"},
 	{"POST", "/api/v1/duplicates"},
 	{"DELETE", "/api/v1/duplicates/current"},
 	{"POST", "/api/v1/events/ticket"},
