@@ -44,6 +44,13 @@ func (s *Server) cleanRoutes() {
 		ops, err := s.app.Ops(intParam(r, "limit", 200, 1, 5000))
 		return api.OpsResponse{Ops: ops}, err
 	})
+	s.api("GET /api/v1/ops/page", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		page, err := s.app.OpsPage(r.Context(), r.URL.Query().Get("cursor"), intParam(r, "limit", 250, 1, 500))
+		if errors.Is(err, clean.ErrHistoryCursor) {
+			return nil, coded(http.StatusConflict, "history-changed", err.Error())
+		}
+		return page, err
+	})
 	s.api("POST /api/v1/ops/{id}/undo", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		if err := s.app.Undo(r.PathValue("id")); err != nil {
 			var attention *app.RestoreAttentionError

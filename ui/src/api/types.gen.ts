@@ -533,6 +533,12 @@ export interface OpsResponse {
   ops: Op[] | null;
 }
 
+export interface OperationPageResponse {
+  ops: Op[] | null;
+  nextCursor?: string;
+  source: string;
+}
+
 export interface PlanReview {
   plan: Plan;
   state: string;

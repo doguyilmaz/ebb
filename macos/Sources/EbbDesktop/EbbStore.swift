@@ -35,7 +35,11 @@ final class EbbStore: ObservableObject {
     @Published var staleDuplicateResultTime: String?
     @Published var duplicates: DuplicatesState?
     @Published var history: [Meta] = []
-    @Published var operations: [EbbCore.Operation] = []
+    let operationHistory = OperationHistoryState()
+    var operations: [EbbCore.Operation] {
+        get { operationHistory.operations }
+        set { operationHistory.operations = newValue }
+    }
     @Published var reviews: [PendingReview] = []
     @Published var supportsReviewLifecycle = false
     @Published var showReviews = false
@@ -167,6 +171,7 @@ final class EbbStore: ObservableObject {
         reviewQueueOwner = nil
         eventsTask?.cancel()
         pollingTask?.cancel()
+        operationHistory.cancel()
         pages.task?.cancel()
         let connecting = connectionTask
         connecting?.cancel()

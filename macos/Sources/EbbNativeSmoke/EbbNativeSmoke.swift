@@ -128,6 +128,7 @@ struct EbbNativeSmoke {
         let _: Settings = try await client.post("/settings", body: settings)
         let _: PendingPlans = try await client.get("/plans")
         print("ok    duplicate search, settings and empty pending-plan arrays")
+        try await checkOperationPages(client: client, root: root)
 
         let stream = try await client.events()
         let name = try await withThrowingTaskGroup(of: String.self) { group in

@@ -1,0 +1,45 @@
+import EbbCore
+import Foundation
+
+struct OperationReceipt: Identifiable, Equatable {
+    let operation: EbbCore.Operation
+    let restored: Bool
+    var id: String { operation.id }
+    var name: String {
+        if operation.path.isEmpty { return actionTitle }
+        return operation.path == "/" || operation.path == "/System/Volumes/Data" ? "This Mac" : URL(fileURLWithPath: operation.path).lastPathComponent
+    }
+    var location: String { operation.path.isEmpty ? "" : (URL(fileURLWithPath: operation.path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
+    var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
+    var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }
+    var canRestore: Bool { operation.action == "trash" && operation.result == "done" && !restored && !hasReceiptWarning && !(operation.trashIdentity ?? "").isEmpty && !(operation.trashUrl ?? "").isEmpty }
+    var trashLocation: String? {
+        guard operation.action == "trash", operation.result == "done", !restored, let path = operation.trashUrl, !path.isEmpty else { return nil }
+        return path
+    }
+    var actionTitle: String {
+        switch operation.action {
+        case "trash": "Moved to Trash"
+        case "undo": "Put back"
+        case "delete": "Deleted"
+        case "empty-trash": "Emptied the Trash"
+        case "command": "Tool cleanup"
+        default: operation.action.capitalized
+        }
+    }
+    var statusTitle: String {
+        if operation.result == "failed" { return "Failed" }
+        if operation.result == "refused" { return "Not removed" }
+        if operation.result != "done" { return operation.result.capitalized }
+        return restored ? "Restored" : actionTitle
+    }
+    var symbol: String {
+        if operation.result != "done" { return "exclamationmark.circle" }
+        if restored { return "arrow.uturn.backward.circle.fill" }
+        switch operation.action {
+        case "trash", "empty-trash": return "trash.fill"
+        case "command": return "gearshape.fill"
+        default: return "doc.fill"
+        }
+    }
+}

@@ -1,0 +1,105 @@
+import EbbCore
+import Foundation
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct OperationHistoryStateTests {
+    private func fixture(_ body: (OperationHistoryState, EbbClient, String) async throws -> Void) async throws {
+        let token = "operation-pages-" + UUID().uuidString
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        do { try await body(OperationHistoryState(), client, token) }
+        catch { await ReviewFixtureTransport.shared.unregister(token); throw error }
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+    @Test func olderPagesAccumulateWithoutThe500ReceiptCutoffAndDeduplicate() async throws {
+        try await fixture { state, client, token in
+            let newest = (500..<800).reversed().map { OperationHistoryFixture.operation("\($0)") }
+            let older = (0..<501).reversed().map { OperationHistoryFixture.operation("\($0)") }
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: newest, nextCursor: "older + / ?&", source: "log"), "older + / ?&": .init(ops: older, source: "log")])
+            await state.load(client: client, paged: true)
+            #expect(state.operations.count == 300 && state.nextCursor != nil)
+            state.selectedID = "777"
+            await state.load(client: client, paged: true, older: true)
+            #expect(state.operations.count == 800 && state.operations.last?.id == "0")
+            #expect(state.selectedID == "777" && state.nextCursor == nil)
+            #expect(await ReviewFixtureTransport.shared.reads(token).contains("page:older + / ?&"))
+        }
+    }
+    @Test func refreshReadsUntilThePreviouslyLoadedTailAndKeepsSelection() async throws {
+        try await fixture { state, client, token in
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "old", source: "log"), "old": .init(ops: [OperationHistoryFixture.operation("a")], source: "log")])
+            await state.load(client: client, paged: true); await state.load(client: client, paged: true, older: true); state.selectedID = "a"
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("new")], nextCursor: "middle", source: "log"), "middle": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "tail", source: "log"), "tail": .init(ops: [OperationHistoryFixture.operation("a")], source: "log")])
+            await state.load(client: client, paged: true)
+            #expect(state.operations.map(\.id) == ["new", "b", "a"] && state.selectedID == "a")
+        }
+    }
+    @Test func olderFailureKeepsLoadedReceiptsAndRequiresRefreshForAChangedLog() async throws {
+        try await fixture { state, client, token in
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("a")], nextCursor: "older", source: "log")], failures: ["older": 409])
+            await state.load(client: client, paged: true); await state.load(client: client, paged: true, older: true)
+            #expect(state.operations.map(\.id) == ["a"] && state.nextCursor == "older")
+            guard case .failed(_, needsRefresh: true) = state.phase else { Issue.record("stale page must request refresh"); return }
+            let reads = await ReviewFixtureTransport.shared.reads(token)
+            await state.load(client: client, paged: true, older: true)
+            #expect(await ReviewFixtureTransport.shared.reads(token) == reads)
+        }
+    }
+    @Test func legacyEngineReadsItsSupportedEndpointAndDisclosesTheLimit() async throws {
+        try await fixture { state, client, token in
+            await ReviewFixtureTransport.shared.setOperations(token, operations: (0..<500).map { OperationHistoryFixture.operation("\($0)") })
+            await state.load(client: client, paged: false)
+            #expect(state.operations.count == 500 && state.legacyLimited && state.nextCursor == nil)
+            #expect(await ReviewFixtureTransport.shared.reads(token) == ["ops"])
+            let oldContext = state.contextKey
+            let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+            let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+            let replacement = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+            await state.load(client: replacement, paged: false)
+            #expect(state.contextKey != oldContext && state.operations.count == 500)
+        }
+    }
+    @Test func oldCancelledPageCannotReplaceANewerConnectionOrItsSelection() async throws {
+        try await fixture { state, old, token in
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("old")], source: "old")])
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "page")
+            let task = Task { await state.load(client: old, paged: true) }; await gate.waitUntilHeld()
+            let second = token + "-new"; await ReviewFixtureTransport.shared.register(second, reviews: [])
+            await ReviewFixtureTransport.shared.setOperationPages(second, pages: ["": .init(ops: [OperationHistoryFixture.operation("new")], source: "new")])
+            let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+            let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+            let client = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: second, session: session)
+            await state.load(client: client, paged: true)
+            await gate.release(); await task.value
+            #expect(state.operations.map(\.id) == ["new"] && state.selectedID == "new" && state.phase == .idle)
+            await ReviewFixtureTransport.shared.unregister(second)
+        }
+    }
+    @Test func cancellationDoesNotPublishAnErrorAndRepeatedCursorCannotLoop() async throws {
+        try await fixture { state, client, token in
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("a")], source: "log")])
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "page")
+            let task = Task { await state.load(client: client, paged: true) }; await gate.waitUntilHeld(); task.cancel(); await gate.release(); await task.value
+            #expect(state.operations.isEmpty && state.phase == .idle)
+            await state.load(client: client, paged: true)
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "repeat", source: "log"), "repeat": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "repeat", source: "log")])
+            await state.load(client: client, paged: true)
+            #expect(state.phase.isFailure && state.operations.map(\.id) == ["a"])
+        }
+    }
+    @Test func stoppingTheStoreCancelsAStandaloneOlderPageRequest() async throws {
+        try await fixture { _, client, token in
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("a")], nextCursor: "old", source: "log"), "old": .init(ops: [OperationHistoryFixture.operation("b")], source: "log")])
+            let store = EbbStore(); store.connection = .ready(client)
+            await store.operationHistory.load(client: client, paged: true)
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "page")
+            let task = Task { await store.operationHistory.load(client: client, paged: true, older: true) }
+            await gate.waitUntilHeld(); await store.stop(); await gate.release(); await task.value
+            #expect(store.operationHistory.phase == .idle && store.operations.map(\.id) == ["a"])
+        }
+    }
+}

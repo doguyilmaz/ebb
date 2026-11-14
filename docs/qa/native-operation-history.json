@@ -1,0 +1,180 @@
+{
+  "baseCommit": "2251a44",
+  "branch": "feat/native-workspace",
+  "version": "0.8.22",
+  "build": 268,
+  "status": "verified local candidate",
+  "sourceEvidence": {
+    "nativePreviousLimit": 500,
+    "legacyReader": "OpLog.List decodes the entire file before trimming",
+    "legacyUI": "LazyVStack of large receipt cards with repeated full paths"
+  },
+  "pagination": {
+    "endpoint": "GET /ops/page",
+    "capability": "operation-pages-v1",
+    "defaultPageSize": 250,
+    "maximumPageSize": 500,
+    "order": "append order, newest first, independent of wall-clock time",
+    "snapshot": "committed head pinned across appends; replacement, truncation and changed head fingerprint reject stale cursors",
+    "readBlocks": 65536,
+    "recordByteLimit": 1048576,
+    "retainedFileHandles": 0,
+    "temporaryRestoreReceiptRevision": "changed session receipts invalidate old cursors and require refresh",
+    "legacyOpsEndpoint": "unchanged"
+  },
+  "goVerification": {
+    "newFunctions": 7,
+    "focusedPackages": "passed",
+    "allTestPackages": 29,
+    "allPackages": "passed"
+  },
+  "warmBenchmark": {
+    "fixtureRecords": 100000,
+    "returnedRecords": 250,
+    "cpu": "Apple M2 Pro",
+    "legacy": {
+      "nsPerOp": 202950050,
+      "bytesAllocatedPerOp": 154127374,
+      "allocationsPerOp": 1000034
+    },
+    "firstPage": {
+      "nsPerOp": 520515,
+      "bytesAllocatedPerOp": 240747,
+      "allocationsPerOp": 2532
+    },
+    "olderPage": {
+      "nsPerOp": 509110,
+      "bytesAllocatedPerOp": 241232,
+      "allocationsPerOp": 2539
+    },
+    "count": 1,
+    "scope": "warm synthetic JSONL read; allocation totals, not peak RSS or whole-app FPS"
+  },
+  "liveGUI": {
+    "status": "pending",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "scope": "No external UI driven. Component renders and native callbacks do not prove live pointer/focus/trackpad behavior."
+  },
+  "logs": [
+    "/tmp/ebb-native-268-pagination-first.log",
+    "/tmp/ebb-native-268-pagination-focused.log",
+    "/tmp/ebb-native-268-pagination-benchmark.log",
+    "/tmp/ebb-native-268-go-tests.log",
+    "/tmp/ebb-native-268-native-first.log",
+    "/tmp/ebb-native-268-native-focused.log",
+    "/tmp/ebb-native-268-swift-tests.log",
+    "/tmp/ebb-native-268-web-tests.log",
+    "/tmp/ebb-native-268-web-typecheck.log",
+    "/tmp/ebb-native-268-web-build.log",
+    "/tmp/ebb-native-268-swift-tests-final.log",
+    "/tmp/ebb-native-268-package.log",
+    "/tmp/ebb-native-268-smoke.log",
+    "/tmp/ebb-native-268-handoff-smoke.log",
+    "/tmp/ebb-native-268-layout-final.log",
+    "/tmp/ebb-native-268-package-final.log",
+    "/tmp/ebb-native-268-smoke-final.log",
+    "/tmp/ebb-native-268-handoff-smoke-final.log"
+  ],
+  "nativeVerification": {
+    "xctest": 213,
+    "swiftTestingFunctions": 115,
+    "newFunctions": 15,
+    "componentRenders": 34,
+    "retainedImages": [
+      "native-operation-history-normal-dark.png",
+      "native-operation-history-long-light.png",
+      "native-operation-history-restored-light.png",
+      "native-operation-history-receipt-dark.png",
+      "native-operation-history-paged-light.png",
+      "native-operation-history-page-error-light.png",
+      "native-operation-history-older-engine-dark.png",
+      "native-operation-history-older-loading-dark.png",
+      "native-operation-history-before-date-dark.png"
+    ],
+    "geometry": [
+      "OPERATION_HISTORY_LAYOUT normal light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT restored light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT legacy light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT failed light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT receipt light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT deleted light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT long light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT busy light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT no-matches light listFrame=(0.0, 164.0, 761.0, 495.0) rows=0",
+      "OPERATION_HISTORY_LAYOUT empty light listFrame=(0.0, 164.0, 761.0, 495.0) rows=0",
+      "OPERATION_HISTORY_LAYOUT loading light listFrame=(0.0, 164.0, 761.0, 495.0) rows=0",
+      "OPERATION_HISTORY_LAYOUT disconnected light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT paged light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT older-loading light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT page-error light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT refreshing light listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT older-engine light listFrame=(0.0, 164.0, 761.0, 495.0) rows=500",
+      "OPERATION_HISTORY_LAYOUT normal dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT restored dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT legacy dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT failed dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT receipt dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT deleted dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT long dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT busy dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT no-matches dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=0",
+      "OPERATION_HISTORY_LAYOUT empty dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=0",
+      "OPERATION_HISTORY_LAYOUT loading dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=0",
+      "OPERATION_HISTORY_LAYOUT disconnected dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT paged dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT older-loading dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT page-error dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT refreshing dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=9",
+      "OPERATION_HISTORY_LAYOUT older-engine dark listFrame=(0.0, 164.0, 761.0, 495.0) rows=500"
+    ],
+    "scale": [
+      "OPERATION_HISTORY_SCALE rows=10001 cells=6 oldY=5000.0 retainedY=5064.0"
+    ],
+    "finalLayoutAfterWording": "34 component renders passed after the final footer wording change; behavior unchanged"
+  },
+  "verificationRecovery": [
+    "First compile reached a MainActor formatter from a value model; the name now uses Foundation value formatting",
+    "Visual inspection exposed date/time and the restored sublabel truncation; final renders use a two-line date/time cell and shorter secondary label",
+    "Replaced the public older-engine label with Latest 500 available; the service requirement stays in help. Final component renders and package are repeated after that wording change."
+  ],
+  "webVerification": {
+    "tests": 78,
+    "expectations": 241,
+    "typecheck": "passed",
+    "productionBuild": "passed"
+  },
+  "helperSHA256": "eb2c064a39bea8d47a250c56b5d6d7c3aaa9d34d30146620e70a9d6a003f6b7c",
+  "desktopSHA256": "1a4f5ce9a48f176659052a2734345113610701d5a974bcfa07515c8c2861996c",
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "packagedPagination": "Seeded 1,055 receipt fixtures in the disposable smoke home; paged all legacy/temporary receipts in identical order while excluding a later append, then refreshed to observe it. No seeded command is executed.",
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.22",
+    "privateQABuild": 268,
+    "helperSHA256": "eb2c064a39bea8d47a250c56b5d6d7c3aaa9d34d30146620e70a9d6a003f6b7c",
+    "installerSHA256Unchanged": true,
+    "launched": false,
+    "finalAfterWording": true
+  },
+  "cleanup": {
+    "paths": [
+      "macos/.build",
+      "/tmp/ebb-native-268-first",
+      "/tmp/ebb-native-268-history-renders",
+      "/tmp/ebb-native-268-final",
+      "/tmp/ebb-native-268-verified"
+    ],
+    "allocatedTreeBytesRemoved": 553558016,
+    "logicalBytesRemoved": 545457090,
+    "freeBytesBefore": 9285734400,
+    "freeBytesAfter": 9842851840,
+    "completed": true,
+    "comparisonAppsAndUserDataPreserved": true
+  },
+  "timestamp": "2026-11-14T18:20:38.450263+00:00"
+}

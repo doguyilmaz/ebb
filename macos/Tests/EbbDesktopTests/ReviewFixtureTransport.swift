@@ -14,6 +14,9 @@ actor ReviewFixtureTransport {
         var findings: [FindingView] = []
         var historyDiff: DiffResponse?
         var restore: RestoreResult?
+        var operationPages: [String: OperationPageResponse] = [:]
+        var operationPageFailures: [String: Int] = [:]
+        var operations: [EbbCore.Operation]?
     }
     private var fixtures: [String: Fixture] = [:]
     private var gates: [String: ReviewResponseGate] = [:]
@@ -37,6 +40,10 @@ actor ReviewFixtureTransport {
     func failWrites(_ token: String, message: String) { fixtures[token]?.writeFailure = message }
     func writes(_ token: String) -> [String] { fixtures[token]?.writes ?? [] }
     func reads(_ token: String) -> [String] { fixtures[token]?.reads ?? [] }
+    func setOperationPages(_ token: String, pages: [String: OperationPageResponse], failures: [String: Int] = [:]) {
+        fixtures[token]?.operationPages = pages; fixtures[token]?.operationPageFailures = failures
+    }
+    func setOperations(_ token: String, operations: [EbbCore.Operation]) { fixtures[token]?.operations = operations }
 
     func respond(_ request: URLRequest) async throws -> (Int, Data) {
         let token = String((request.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
@@ -75,7 +82,13 @@ actor ReviewFixtureTransport {
         }
         if endpoint == "reviews" { return (200, try JSONEncoder().encode(ReviewsResponse(reviews: fixture.reviews))) }
         if endpoint == "findings" { return (200, try JSONEncoder().encode(FindingsResponse(findings: fixture.findings))) }
-        if endpoint == "ops" { return (200, try JSONEncoder().encode(OpsResponse(ops: fixture.restore.map { [$0.operation] } ?? []))) }
+        if endpoint == "page" {
+            let cursor = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "cursor" }?.value ?? ""
+            fixture.reads.append("page:" + cursor); fixtures[token] = fixture
+            if let status = fixture.operationPageFailures[cursor] { return (status, Data(#"{"error":"Fixture history changed or unavailable","code":"history-changed"}"#.utf8)) }
+            if let page = fixture.operationPages[cursor] { return (200, try JSONEncoder().encode(page)) }
+        }
+        if endpoint == "ops" { return (200, try JSONEncoder().encode(OpsResponse(ops: fixture.operations ?? fixture.restore.map { [$0.operation] } ?? []))) }
         if endpoint == "diff", let diff = fixture.historyDiff { return (200, try JSONEncoder().encode(diff)) }
         if let review = fixture.reviews.first(where: { $0.id == endpoint }) { return (200, try JSONEncoder().encode(review)) }
         if endpoint == "status" {

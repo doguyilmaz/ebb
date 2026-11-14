@@ -110,10 +110,7 @@ extension EbbStore {
                 guard pages.request == request else { return }
                 history = response.snapshots
             case .activity:
-                let response: OpsResponse = try await client.get("/ops?limit=500")
-                try Task.checkCancellation()
-                guard pages.request == request else { return }
-                operations = response.ops
+                await operationHistory.load(client: client, paged: engineCapabilities.contains("operation-pages-v1"))
             case .settings:
                 let value: EbbCore.Settings = try await client.get("/settings")
                 try Task.checkCancellation()
@@ -129,6 +126,7 @@ extension EbbStore {
     }
 
     func cancelPageLoad() {
+        operationHistory.cancel()
         pages.task?.cancel()
         pages.task = nil
         pages.request = UUID()

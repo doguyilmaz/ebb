@@ -1,6 +1,9 @@
 package app
 
-import "github.com/doguyilmaz/ebb/internal/clean"
+import (
+	"crypto/rand"
+	"github.com/doguyilmaz/ebb/internal/clean"
+)
 
 // The append-only log is authoritative when writable. Recent unsaved restore
 // receipts keep clients truthful for this process lifetime without extra disk
@@ -15,6 +18,7 @@ const restoreReceiptLimit = 5000
 func (a *App) rememberRestore(operation clean.Op, beforeID string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.restoreReceiptRevision = rand.Text()
 	for i, entry := range a.restoreReceipts {
 		if entry.operation.ID == operation.ID {
 			if beforeID == operation.ID {
@@ -40,6 +44,10 @@ func (a *App) mergeRestoreReceipts(saved []clean.Op, limit int) []clean.Op {
 	a.mu.Lock()
 	entries := append([]restoreReceipt(nil), a.restoreReceipts...)
 	a.mu.Unlock()
+	return mergeRestoreReceiptEntries(saved, entries, limit, true)
+}
+
+func mergeRestoreReceiptEntries(saved []clean.Op, entries []restoreReceipt, limit int, includeInitial bool) []clean.Op {
 	if len(entries) == 0 {
 		return saved
 	}
@@ -73,7 +81,9 @@ func (a *App) mergeRestoreReceipts(saved []clean.Op, limit int) []clean.Op {
 			}
 		}
 	}
-	emitBefore("")
+	if includeInitial {
+		emitBefore("")
+	}
 	for _, op := range saved {
 		if full() {
 			break
