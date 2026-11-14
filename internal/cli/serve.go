@@ -61,7 +61,13 @@ func serveHere(cmd *cobra.Command, a *app.App, token string, port int, ready fun
 	context.AfterFunc(ctx, stop)
 	s := server.New(a, Version, token)
 	defer server.RemoveStatus(a.Env)
-	go a.Watch(ctx)
+	watchDone := make(chan struct{})
+	go func() { defer close(watchDone); a.Watch(ctx) }()
+	defer func() {
+		stop()
+		<-a.BeginShutdown()
+		<-watchDone
+	}()
 	return server.Serve(ctx, s, fmt.Sprintf("127.0.0.1:%d", port), func(url string) {
 		_ = server.WriteStatus(a.Env, server.Status{PID: os.Getpid(), Port: port, Version: Version, Started: a.Env.Now()})
 		ready(url)

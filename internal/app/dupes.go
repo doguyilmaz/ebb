@@ -32,6 +32,7 @@ func (a *App) FindDuplicates(ctx context.Context, path string, minSize uint64, p
 	if err := a.beginSearch(); err != nil {
 		return nil, err
 	}
+	defer a.operations.Done()
 	r, id, err := a.Resolve(a.dupesRoot(path))
 	if err != nil {
 		a.endSearch(nil, nil)
@@ -51,13 +52,18 @@ func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.P
 	r, id, err := a.Resolve(a.dupesRoot(path))
 	if err != nil {
 		a.endSearch(nil, nil)
+		a.operations.Done()
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.dupes.stop = cancel
+	if a.shutdown != nil {
+		cancel()
+	}
 	a.mu.Unlock()
 	go func() {
+		defer a.operations.Done()
 		res, err := a.findDuplicates(ctx, r, id, minSize, func(p dupes.Progress) {
 			a.mu.Lock()
 			a.dupes.progress = &p
@@ -92,6 +98,8 @@ func (a *App) beginSearch() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
+	case a.shutdown != nil:
+		return ErrShuttingDown
 	case a.dupes.running:
 		return ErrSearching
 	case a.running:
@@ -100,6 +108,7 @@ func (a *App) beginSearch() error {
 		return ErrCleaning
 	}
 	a.dupes.running, a.dupes.progress, a.dupes.err, a.dupes.stopped = true, nil, "", false
+	a.operations.Add(1)
 	return nil
 }
 

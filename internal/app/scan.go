@@ -44,6 +44,7 @@ func (a *App) Scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if err := a.begin(a.Links.Display(root)); err != nil {
 		return nil, err
 	}
+	defer a.operations.Done()
 	res, err := a.scan(ctx, opt, progress)
 	a.end(err)
 	return res, err

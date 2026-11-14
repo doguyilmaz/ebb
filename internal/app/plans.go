@@ -112,6 +112,9 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	a.mu.Lock()
 	e, ok := a.plans[id]
 	switch {
+	case a.shutdown != nil:
+		a.mu.Unlock()
+		return clean.Result{}, ErrShuttingDown
 	case !ok:
 		a.mu.Unlock()
 		return clean.Result{}, ErrNoPlan
@@ -129,6 +132,8 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		return clean.Result{}, ErrSearching
 	}
 	a.cleaning = true
+	a.operations.Add(1)
+	defer a.operations.Done()
 	// Approve can still write the plan while it runs: the executor reads a copy.
 	plan := *e.plan
 	a.mu.Unlock()
@@ -232,6 +237,9 @@ func (a *App) Ops(limit int) ([]clean.Op, error) { return a.OpLog().List(limit) 
 func (a *App) Undo(opID string) error {
 	a.mu.Lock()
 	switch {
+	case a.shutdown != nil:
+		a.mu.Unlock()
+		return ErrShuttingDown
 	case a.running:
 		a.mu.Unlock()
 		return ErrScanRunning
@@ -243,6 +251,8 @@ func (a *App) Undo(opID string) error {
 		return ErrSearching
 	}
 	a.cleaning = true
+	a.operations.Add(1)
+	defer a.operations.Done()
 	a.mu.Unlock()
 	defer func() { a.mu.Lock(); a.cleaning = false; a.mu.Unlock() }()
 	ops, err := a.Ops(0)

@@ -13,6 +13,8 @@ func (a *App) begin(root string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
+	case a.shutdown != nil:
+		return ErrShuttingDown
 	case a.running:
 		return ErrScanRunning
 	case a.cleaning:
@@ -21,6 +23,7 @@ func (a *App) begin(root string) error {
 		return ErrSearching
 	}
 	a.running, a.scanRoot, a.scanErr, a.progress = true, root, "", nil
+	a.operations.Add(1)
 	return nil
 }
 
@@ -57,8 +60,12 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.stop = cancel
+	if a.shutdown != nil {
+		cancel()
+	}
 	a.mu.Unlock()
 	go func() {
+		defer a.operations.Done()
 		defer cancel()
 		res, err := a.scan(ctx, opt, func(p walk.Progress) {
 			ap := api.Progress{Phase: p.Phase, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}

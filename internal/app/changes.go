@@ -403,6 +403,10 @@ func startWatcher(ctx context.Context, root string, since uint64, set *changes, 
 // then follows live, and returns when ctx ends.
 func (a *App) Watch(ctx context.Context) {
 	a.mu.Lock()
+	if a.shutdown != nil {
+		a.mu.Unlock()
+		return
+	}
 	a.watchCtx = ctx
 	a.mu.Unlock()
 	if last, err := a.Last(); err == nil {
@@ -410,18 +414,20 @@ func (a *App) Watch(ctx context.Context) {
 	}
 	<-ctx.Done()
 	a.mu.Lock()
-	if a.watch != nil {
-		a.watch.stop()
-		a.watch = nil
-	}
+	w := a.watch
+	a.watch = nil
 	a.mu.Unlock()
+	if w != nil {
+		w.stop()
+		<-w.ended
+	}
 }
 
 // rewatch follows a new baseline after a full scan, while a server watches.
 func (a *App) rewatch(r *ScanResult) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.watchCtx == nil || a.watchCtx.Err() != nil {
+	if a.shutdown != nil || a.watchCtx == nil || a.watchCtx.Err() != nil {
 		return
 	}
 	if a.watch != nil {

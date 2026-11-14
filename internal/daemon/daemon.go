@@ -83,15 +83,23 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 		port = a.Config().Server.Port
 	}
 	d.s = server.New(a, opt.Version, token)
+	runCtx, stopRun := context.WithCancel(ctx)
+	defer stopRun()
 	served := make(chan error, 1)
 	go func() {
-		served <- server.Serve(ctx, d.s, fmt.Sprintf("127.0.0.1:%d", port), func(string) {
+		served <- server.Serve(runCtx, d.s, fmt.Sprintf("127.0.0.1:%d", port), func(string) {
 			_ = server.WriteStatus(env, server.Status{PID: os.Getpid(), Port: port, Version: opt.Version, Started: d.st.Started, Daemon: true})
 			d.logf("serving on 127.0.0.1:%d", port)
 		})
 	}()
 	defer server.RemoveStatus(env)
-	go a.Watch(ctx)
+	watchDone := make(chan struct{})
+	go func() { defer close(watchDone); a.Watch(runCtx) }()
+	defer func() {
+		stopRun()
+		<-a.BeginShutdown()
+		<-watchDone
+	}()
 	d.save()
 	// The first check waits a round, so the change watcher has caught up.
 	tick := time.NewTicker(d.opt.Every)
@@ -99,8 +107,12 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 	for {
 		select {
 		case <-ctx.Done():
+			<-served
 			return nil
 		case err := <-served:
+			stopRun()
+			<-a.BeginShutdown()
+			<-watchDone
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -172,7 +184,7 @@ func (d *daemon) check(ctx context.Context) {
 		return
 	}
 	err = d.s.StartScan(app.ScanOptions{Root: last.Meta.Root, Gentle: true, Full: work == Full}, func(err error) { d.scanEnded(work, err) })
-	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) {
+	if errors.Is(err, app.ErrScanRunning) || errors.Is(err, app.ErrCleaning) || errors.Is(err, app.ErrSearching) || errors.Is(err, app.ErrShuttingDown) {
 		return
 	}
 	if err != nil {

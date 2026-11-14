@@ -158,6 +158,8 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 				status, code = http.StatusConflict, "cleaning"
 			case errors.Is(err, app.ErrSearching):
 				status, code = http.StatusConflict, "searching"
+			case errors.Is(err, app.ErrShuttingDown):
+				status, code = http.StatusServiceUnavailable, "engine-stopping"
 			}
 			body := map[string]string{"error": err.Error()}
 			if code != "" {
@@ -212,6 +214,8 @@ func Serve(ctx context.Context, s *Server, addr string, ready func(url string)) 
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	if ready != nil {
@@ -222,11 +226,14 @@ func Serve(ctx context.Context, s *Server, addr string, ready func(url string)) 
 		defer close(stopped)
 		select {
 		case <-ctx.Done():
-			// Requests see cancellation, so streams end and plans stop before
-			// the next item. The operation in hand must finish and be logged.
-			_ = srv.Shutdown(context.Background())
 		case <-served:
 		}
+		// Close admission before waiting. HTTP handlers finish their current
+		// item; admitted background tasks and completion callbacks also drain.
+		cancel()
+		drained := s.app.BeginShutdown()
+		_ = srv.Shutdown(context.Background())
+		<-drained
 	}()
 	err = srv.Serve(ln)
 	close(served)

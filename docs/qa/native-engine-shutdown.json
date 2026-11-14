@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.3",
+  "build": 247,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "c5c526067ccc381d92fd96082326852ca4e393b9909d18a4db46cc5b8b3383a2",
+  "reproducedBefore": "daemon.Run returned before an admitted, held HTTP cleanup item completed and was logged",
+  "fixture": "Generated private home, owned loopback listener, fake command with a held completion; no external tool or real user cleanup",
+  "implementation": {
+    "admissionGateAndRegistration": "same App mutex",
+    "trackedOperations": [
+      "scan",
+      "background scan",
+      "duplicate search",
+      "background duplicate search",
+      "cleanup",
+      "restore"
+    ],
+    "completionIncludesCallbacks": true,
+    "lateCancelRegistration": "cancel immediately if shutdown already began",
+    "admissionHTTPStatus": 503,
+    "admissionErrorCode": "engine-stopping",
+    "watcher": "lifecycle owner joins Watch and its current stream",
+    "forcedKillAdded": false
+  },
+  "checks": {
+    "fullGo": {
+      "passedRootTests": 394,
+      "passedPackages": 28,
+      "skippedRootTests": [
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/plist",
+          "test": "TestNativePlistComparison"
+        },
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/walk",
+          "test": "TestNativeComparison"
+        },
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/server",
+          "test": "TestNativeAPIComparison"
+        }
+      ]
+    },
+    "focusedRace": {
+      "passedRootTests": 134,
+      "passedPackages": 4,
+      "skippedRootTests": [
+        {
+          "package": "github.com/doguyilmaz/ebb/internal/server",
+          "test": "TestNativeAPIComparison"
+        }
+      ]
+    }
+  },
+  "newGoRootTests": 7,
+  "goVet": "pass",
+  "packagedNativeSmoke": "pass",
+  "strictCandidateAndQASignatures": "pass",
+  "swiftWebSourcesChanged": false,
+  "swiftWebSuitesRepeated": false,
+  "gui": {
+    "engineReported": "0.8.3",
+    "normalQuit": "pass",
+    "qaProcessesRemaining": 0,
+    "appearance": "light",
+    "previewPreserved": true,
+    "realScanCleanupOrMaintenanceExecuted": false
+  },
+  "limits": [
+    "Cooperative cancellation/process lifetime; SIGKILL and power loss are not covered",
+    "Held command models item completion and journal ordering, not directory-removal timing",
+    "GUI quit used an idle engine; active operation checks are engine fixtures",
+    "Legacy installed service and launchd definition unchanged",
+    "Forced restart paths, cross-process lease, pending plans, definition swap/rollback and native update UI remain handoff work",
+    "No universal leak-free or total security claim"
+  ]
+}
