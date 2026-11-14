@@ -39,13 +39,7 @@ struct ExpandedChartPane: View {
         case .history: ExpandedHistoryChart(store: store)
         case .sources:
             if let graph = store.sources {
-                GeometryReader { geometry in
-                    WorkspaceScrollView {
-                        SourceFlowView(graph: graph) { path in Task { await store.showFolderContents(path) } }
-                            .frame(height: max(geometry.size.height - 36, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 64 + 50))
-                            .padding(18)
-                    }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13))
-                }
+                ExpandedSourceChart(store:store,state:store.sourceFlowState,graph:graph)
             }
         }
     }

@@ -22,7 +22,7 @@ struct SourcesView: View {
                 PackageWorkspace(store: store, state: store.packageBrowser, inventory: inventory)
             } else if !packages, let graph = store.sources {
                 if graph.nodes.isEmpty {
-                    EmptyState(title: "No storage flows in this scan", message: "Scan a folder containing files to see how its space is shared.", symbol: "point.3.connected.trianglepath.dotted") { EmptyView() }
+                    EmptyState(title: "No mapped storage to show", message: "Files may be empty or share storage outside this folder.", symbol: "point.3.connected.trianglepath.dotted") { EmptyView() }
                 } else { SourceGraphPanel(store: store, graph: graph) }
             } else {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: packages ? "shippingbox" : "chart.bar.xaxis") {

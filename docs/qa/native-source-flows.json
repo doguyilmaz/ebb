@@ -1,0 +1,174 @@
+{
+  "baseCommit": "9a8e742",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.28",
+  "build": 274,
+  "status": "final engine/native/web suites, components and exact-package checks passed; live GUI unavailable",
+  "baseline": {
+    "go": {
+      "functions": 3,
+      "functionsFailed": 3,
+      "failedAssertions": 15,
+      "log": "/tmp/ebb-native-274-go-before.log",
+      "evidence": [
+        "Root files excluded from the graph",
+        "A file-only scanned root maps zero",
+        "Below-top-twelve locations and their known owners disappear"
+      ]
+    },
+    "native": {
+      "functions": 2,
+      "functionsFailed": 1,
+      "failedAssertions": 8,
+      "log": "/tmp/ebb-native-274-flow-before.log",
+      "evidence": [
+        "Colors change when the same group changes size order"
+      ]
+    },
+    "notAProvenIssue": "Normal detector claims are already disjoint; a general overlap concern was not presented as a duplicate-counting defect"
+  },
+  "engine": {
+    "newFunctions": 6,
+    "fullSuite": "passed",
+    "testedPackages": 29,
+    "log": "/tmp/ebb-native-274-go-final.log",
+    "coverage": [
+      "Root files and file-only scans",
+      "Top twelve plus browseable remainder, including known disjoint targets",
+      "Every column and incoming/outgoing node link total",
+      "Shared clones counted once",
+      "Parent targets are not assigned speculatively to a remainder",
+      "Storage kept alive by links outside the root remains excluded"
+    ],
+    "basis": "Existing tree Reclaimable storage basis, not logical bytes or raw volume usage",
+    "api": "Same response fields; new summary is a place with the scanned root path; web compatibility retained"
+  },
+  "native": {
+    "configuration": "release",
+    "xctest": 244,
+    "swiftTesting": 172,
+    "total": 416,
+    "status": "passed",
+    "log": "/tmp/ebb-native-274-swift-final.log",
+    "newXCTest": 2,
+    "newSwiftTesting": 13,
+    "scope": [
+      "Stable node identity colors and owner colors across both link stages",
+      "AppKit geometry cache; hover/selection/appearance do not rebuild paths",
+      "Native chart and connection-list keyboard/selection paths",
+      "Generation-bound accessibility/menu actions, disable and teardown",
+      "Retained-view action callback owner releases",
+      "Dense scroll/resize and selection frame retention",
+      "Pane expansion retains the selected group"
+    ]
+  },
+  "rendering": {
+    "images": 28,
+    "pageCases": [
+      "all",
+      "place",
+      "owner",
+      "kind",
+      "long",
+      "dense"
+    ],
+    "normalSizes": [
+      "1112x612",
+      "900x612"
+    ],
+    "wholeOriginalFixture": "1112x704 in both appearances, same data as native-sources-flows-light.png from build 273",
+    "expandedSize": "1112x704 in both appearances",
+    "normalChartFrames": {
+      "1112": "(12,85,761,515)",
+      "900": "(12,85,549,515)"
+    },
+    "expandedCanvasWidth": "at least 1000 points",
+    "retainedImages": [
+      "native-source-flows-original-light.png",
+      "native-source-flows-all-light.png",
+      "native-source-flows-place-light.png",
+      "native-source-flows-owner-dark.png",
+      "native-source-flows-kind-light.png",
+      "native-source-flows-long-dark.png",
+      "native-source-flows-dense-dark.png",
+      "native-source-flows-expanded-light.png",
+      "native-source-flows-expanded-dark.png"
+    ],
+    "type": "Nonvisible AppKit/SwiftUI component rendering"
+  },
+  "web": {
+    "tests": 78,
+    "expectations": 241,
+    "status": "passed",
+    "log": "/tmp/ebb-native-274-web-tests.log",
+    "build": "passed with VITE_EBB_VERSION=0.8.28",
+    "sourceChange": "No TypeScript source or schema change; previous typecheck retained"
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "Live pointer/keyboard/popover/trackpad behavior",
+      "FPS, cold startup or whole-app memory leak freedom",
+      "Complete product/reference parity or App Store readiness"
+    ],
+    "scrollBoundary": "Selection/resize scroll retention verified within a native view; changed-data anchoring implemented but no independent changed-data refresh fixture; section/view recreation does not persist chart scroll"
+  },
+  "logs": [
+    "/tmp/ebb-native-274-flow-before.log",
+    "/tmp/ebb-native-274-first-after.log",
+    "/tmp/ebb-native-274-flow-focused.log",
+    "/tmp/ebb-native-274-flow-final.log",
+    "/tmp/ebb-native-274-swift-tests.log",
+    "/tmp/ebb-native-274-swift-final.log",
+    "/tmp/ebb-native-274-go-before.log",
+    "/tmp/ebb-native-274-go-focused.log",
+    "/tmp/ebb-native-274-go-tests.log",
+    "/tmp/ebb-native-274-go-final.log",
+    "/tmp/ebb-native-274-web-tests.log",
+    "/tmp/ebb-native-274-web-build.log",
+    "/tmp/ebb-native-274-package.log",
+    "/tmp/ebb-native-274-smoke.log",
+    "/tmp/ebb-native-274-handoff-smoke.log",
+    "/tmp/ebb-native-274-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.28",
+    "build": 274,
+    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "cc8f459d607710a957381cc996df7f7205790d4e0640268d1adf0b757a58f9b6",
+    "candidateDesktopSHA256": "4e781b84cd0ba37f2ae781b4e76a634d3a8e520702a4a320dbfdcf5b667bbd24",
+    "isolatedQAHelperSHA256": "cc8f459d607710a957381cc996df7f7205790d4e0640268d1adf0b757a58f9b6",
+    "isolatedQADesktopSHA256": "8c0a4fcce8808c367d5bed4b674ef8dd834df07d345e31bf4bf41f8506fcc94a",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false,
+    "nativeIntegration": "passed",
+    "sourceCoverageProbe": "Owned root file plus fifteen extra folders: mapped root total, every column/node link total and browseable summary verified against this exact helper",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed without launchctl; Demo files preserved",
+    "packagedFrom": "9a8e742 plus working-tree changes; packaged before this wave commit",
+    "smokeHarnessOnlyChangeAfterPackaging": "Source-flow fixture/probe added to the separate EbbNativeSmoke executable; embedded desktop/helper source and binaries unchanged"
+  },
+  "cleanup": {
+    "paths": [
+      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-274-flow-renders",
+      "/tmp/ebb-native-274-flow-final",
+      "/tmp/ebb-native-274-final"
+    ],
+    "removedAllocatedMiB": 544.21,
+    "removedLogicalMiB": 528.8,
+    "freeBeforeGiB": 40.77,
+    "freeAfterGiB": 41.3,
+    "smokeClientSHA256": "24a7b534fd4fdda7d7b8d1f7dcabbc566456bb9a6a272e0d6b70f13e41d35fd5",
+    "scope": "Owned completed SwiftPM and component render directories only; runnable candidate/QA, retained evidence, private data, installed app/service, comparison app and embedded web assets preserved"
+  }
+}

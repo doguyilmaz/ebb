@@ -68,6 +68,7 @@ final class EbbStore: ObservableObject {
     let maintenanceState: MaintenanceState
     let historyState = HistoryState()
     let packageBrowser = PackageBrowserState()
+    let sourceFlowState = SourceFlowState()
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
     @Published var reviewPlan: Plan?
@@ -80,7 +81,7 @@ final class EbbStore: ObservableObject {
     @Published var ages: AgeDistribution?
     @Published var latestDiff: DiffResponse?
     @Published var presets: [CleanupPreset] = []
-    @Published var sources: SourceGraph?
+    @Published var sources: SourceGraph? { didSet { sourceFlowState.replace(sources) } }
     @Published var packages: PackageInventory? { didSet { packageBrowser.replace(packages) } }
     @Published var sourcePhase: InsightsReadPhase = .unloaded
     @Published var packagePhase: InsightsReadPhase = .unloaded

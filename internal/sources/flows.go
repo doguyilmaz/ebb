@@ -50,9 +50,10 @@ const (
 )
 
 type place struct {
-	id    tree.ID
-	path  string // real
-	bytes uint64
+	id        tree.ID
+	path      string // real
+	bytes     uint64
+	remainder bool
 }
 
 // Build splits the scan into flows place → owner → kind. Places are the
@@ -73,14 +74,21 @@ func Build(t *tree.Tree, links volume.Firmlinks, home string, findings []finding
 		if bytes == 0 {
 			return
 		}
-		pid, oid, kid := "p:"+p.path, "o:"+owner, "k:"+kind
+		pid, oid, kid := placeID(p), "o:"+owner, "k:"+kind
 		flow[key{pid, oid}] += bytes
 		flow[key{oid, kid}] += bytes
 	}
 	homeReal := links.Real(home)
 	rootPath := t.RootPath()
 	for _, p := range places {
-		node("p:"+p.path, label(links.Display(p.path), home, rootPath), 0, links.Display(p.path))
+		title := label(links.Display(p.path), home, rootPath)
+		if p.remainder {
+			title = "Other locations"
+			if len(places) == 1 {
+				title = "Files in this folder"
+			}
+		}
+		node(placeID(p), title, 0, links.Display(p.path))
 		claimed := uint64(0)
 		for _, f := range findings {
 			if len(f.Actions) == 0 && f.Safety != finding.UserData {
@@ -88,9 +96,13 @@ func Build(t *tree.Tree, links volume.Firmlinks, home string, findings []finding
 			}
 			owner := ownerOf(f)
 			for _, tg := range f.Targets {
-				if real := links.Real(tg.Path); within(real, p.path) {
-					add(p, owner, f.Category, tg.Bytes)
-					claimed += tg.Bytes
+				if real := links.Real(tg.Path); belongsToPlace(real, p, places) {
+					// Keep attribution inside this place's recorded storage.
+					// Findings normally do not overlap; stale inputs must not
+					// make a flow larger than the folder it describes.
+					bytes := min(tg.Bytes, p.bytes-claimed)
+					add(p, owner, f.Category, bytes)
+					claimed += bytes
 					node("o:"+owner, owner, 1, "")
 					node("k:"+f.Category, f.Category, 2, "")
 				}
@@ -187,7 +199,7 @@ func candidates(t *tree.Tree, links volume.Firmlinks, home string) []place {
 	if hasHome {
 		for _, c := range t.Children(homeID) {
 			if n := t.Node(c); n.Kind == tree.KindDir {
-				ps = append(ps, place{c, t.Path(c), t.Reclaimable(c)})
+				ps = append(ps, place{id: c, path: t.Path(c), bytes: t.Reclaimable(c)})
 			}
 		}
 	}
@@ -199,10 +211,19 @@ func candidates(t *tree.Tree, links volume.Firmlinks, home string) []place {
 		if n.Kind != tree.KindDir || hasHome && (n.Name == "Users" || within(links.Real(home), t.Path(c))) {
 			continue
 		}
-		ps = append(ps, place{c, t.Path(c), t.Reclaimable(c)})
+		ps = append(ps, place{id: c, path: t.Path(c), bytes: t.Reclaimable(c)})
 	}
-	slices.SortFunc(ps, func(a, b place) int { return cmp.Compare(b.bytes, a.bytes) })
-	return ps[:min(maxPlaces, len(ps))]
+	slices.SortFunc(ps, func(a, b place) int { return cmp.Or(cmp.Compare(b.bytes, a.bytes), cmp.Compare(a.path, b.path)) })
+	ps = ps[:min(maxPlaces, len(ps))]
+	var mapped uint64
+	for _, p := range ps {
+		mapped += p.bytes
+	}
+	total := t.Reclaimable(t.Root())
+	if rest := total - min(mapped, total); rest > 0 {
+		ps = append(ps, place{id: t.Root(), path: t.RootPath(), bytes: rest, remainder: true})
+	}
+	return ps
 }
 
 // label names a place as people know it: ~/… in the home folder, /… at the
@@ -233,4 +254,26 @@ func ownerOf(f finding.Finding) string {
 
 func within(p, root string) bool {
 	return p == root || strings.HasPrefix(p, strings.TrimSuffix(root, "/")+"/")
+}
+
+func placeID(p place) string {
+	if p.remainder {
+		return "p:other-locations"
+	}
+	return "p:" + p.path
+}
+
+func belongsToPlace(path string, p place, places []place) bool {
+	if !within(path, p.path) {
+		return false
+	}
+	if !p.remainder {
+		return true
+	}
+	for _, named := range places {
+		if !named.remainder && (within(path, named.path) || within(named.path, path)) {
+			return false
+		}
+	}
+	return true
 }
