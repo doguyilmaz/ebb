@@ -15,12 +15,13 @@ extension EbbStore {
                 let response: EmptyResponse = try await client.post("/ignores", body: ["findingId": finding.id])
                 _ = response
             }
+            guard self.client === client, !Task.isCancelled else { return false }
             selectedFindings.remove(finding.id)
             invalidateResults()
             await load(force: true)
-            return true
+            return self.client === client && !Task.isCancelled
         } catch {
-            if !Task.isCancelled { self.error = error.localizedDescription }
+            if !Task.isCancelled, self.client === client { self.error = error.localizedDescription }
             return false
         }
     }

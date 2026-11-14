@@ -1,0 +1,36 @@
+import EbbCore
+import Foundation
+
+actor FindingLocationsIndex {
+    private var source: [Target] = []
+    private var sizeOrder: [Int]?
+    private var nameOrder: [Int]?
+
+    func prepare(_ request: FindingLocationsRequest) throws -> [Target] {
+        try Task.checkCancellation()
+        if source != request.targets {
+            source = request.targets; sizeOrder = nil; nameOrder = nil
+        }
+        var order = request.byName ? nameOrder : sizeOrder
+        if order == nil {
+            var comparisons = 0
+            let sorted = try source.indices.sorted { first, second in
+                comparisons += 1
+                if comparisons.isMultiple(of: 256) { try Task.checkCancellation() }
+                if !request.byName, source[first].bytes != source[second].bytes { return source[first].bytes > source[second].bytes }
+                return source[first].path.localizedStandardCompare(source[second].path) == .orderedAscending
+            }
+            try Task.checkCancellation()
+            if request.byName { nameOrder = sorted } else { sizeOrder = sorted }
+            order = sorted
+        }
+        let term = request.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var result: [Target] = []
+        result.reserveCapacity(source.count)
+        for (offset, index) in (order ?? []).enumerated() {
+            if offset.isMultiple(of: 256) { try Task.checkCancellation() }
+            if term.isEmpty || source[index].path.localizedStandardContains(term) { result.append(source[index]) }
+        }
+        return result
+    }
+}

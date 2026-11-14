@@ -1,0 +1,70 @@
+import EbbCore
+import SwiftUI
+
+struct FindingInspectorView: View {
+    @ObservedObject var store: EbbStore
+    let finding: FindingView
+    @Binding var showsLocations: Bool
+    let locationsState: FindingLocationsState
+    @State private var ignoring = false
+    @State private var showsNote = false
+
+    init(store: EbbStore, finding: FindingView, showsLocations: Binding<Bool>, locationsState: FindingLocationsState) {
+        self.store = store; self.finding = finding; _showsLocations = showsLocations
+        self.locationsState = locationsState
+    }
+    private var ignored: Bool { finding.ignored }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(finding.title).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true).help(finding.title)
+                    HStack(spacing: 8) {
+                        EbbBadge(text: finding.safety)
+                        if ignored { Text("Ignored").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(DiskFormat.bytes(finding.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
+                    Text("Estimated size").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                }.fixedSize()
+            }.frame(height: 84).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 14)
+            Picker("Cleanup item details", selection: $showsLocations) {
+                Text("Overview").tag(false)
+                Text("Locations (\(finding.targets.count.formatted()))").tag(true)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 340).padding(.bottom, 16)
+            Divider()
+            if showsLocations {
+                FindingLocationsView(targets: finding.targets, findingID: finding.id, state: locationsState, reveal: store.reveal)
+            } else {
+                WorkspaceScrollView {
+                    FindingDetailView(store: store, finding: finding, context: .inspector).padding(24)
+                }
+            }
+            Divider()
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
+                        let undo = ignored
+                        Task { ignoring = true; await store.ignore(finding, undo: undo); ignoring = false }
+                    }.buttonStyle(.borderless).disabled(ignoring || store.client == nil || store.working)
+                    Text(store.client == nil ? "Connect to prepare a review." : ignored ? "Ignored items stay out of removal reviews." : finding.canReview ? "Nothing changes until you review and confirm." : "Guidance only · use the owning app.")
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(2)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Button { showsNote.toggle() } label: { Image(systemName: !(finding.userNote ?? "").isEmpty ? "note.text" : "square.and.pencil") }
+                    .buttonStyle(.borderless).help("Your note").accessibilityLabel("Edit note for \(finding.title)")
+                    .popover(isPresented: $showsNote) {
+                        NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "").padding(22).frame(width: 420)
+                    }
+                if finding.canReview {
+                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), title: "Review this item…").disabled(ignoring)
+                } else {
+                    Text(ignored ? "Ignored" : "Guidance only").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
+                        .frame(width: 142, height: 30)
+                }
+            }.frame(height: 72).padding(.horizontal, 24)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(EbbTheme.panel.opacity(0.55))
+    }
+}

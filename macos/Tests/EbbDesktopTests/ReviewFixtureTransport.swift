@@ -10,12 +10,15 @@ actor ReviewFixtureTransport {
         var execution: PlanResult?
         var issue: String?
         var readFailure: String?
+        var writeFailure: String?
+        var findings: [FindingView] = []
     }
     private var fixtures: [String: Fixture] = [:]
     private var gates: [String: ReviewResponseGate] = [:]
 
-    func register(_ token: String, reviews: [PendingReview], execution: PlanResult? = nil, issue: String? = nil) {
+    func register(_ token: String, reviews: [PendingReview], execution: PlanResult? = nil, issue: String? = nil, findings: [FindingView] = []) {
         fixtures[token] = Fixture(reviews: reviews, execution: execution, issue: issue)
+        fixtures[token]?.findings = findings
     }
     func unregister(_ token: String) async {
         fixtures[token] = nil
@@ -27,6 +30,7 @@ actor ReviewFixtureTransport {
         return gate
     }
     func failReads(_ token: String, message: String) { fixtures[token]?.readFailure = message }
+    func failWrites(_ token: String, message: String) { fixtures[token]?.writeFailure = message }
     func writes(_ token: String) -> [String] { fixtures[token]?.writes ?? [] }
     func reads(_ token: String) -> [String] { fixtures[token]?.reads ?? [] }
 
@@ -43,6 +47,8 @@ actor ReviewFixtureTransport {
             fixture.writes.append(endpoint)
             if endpoint == "discard" { fixture.reviews.removeAll { $0.id == url.deletingLastPathComponent().lastPathComponent } }
             fixtures[token] = fixture
+            if let message = fixture.writeFailure { return (503, try JSONSerialization.data(withJSONObject: ["error": message, "code": "fixture-unavailable"])) }
+            if endpoint == "ignores" { return (200, Data("{}".utf8)) }
             if endpoint == "discard" { return (204, Data()) }
             if endpoint == "approve", let review = fixture.reviews.first(where: { $0.id == url.deletingLastPathComponent().lastPathComponent }) {
                 return (200, try JSONEncoder().encode(review.plan))
@@ -58,6 +64,7 @@ actor ReviewFixtureTransport {
             }
         }
         if endpoint == "reviews" { return (200, try JSONEncoder().encode(ReviewsResponse(reviews: fixture.reviews))) }
+        if endpoint == "findings" { return (200, try JSONEncoder().encode(FindingsResponse(findings: fixture.findings))) }
         if let review = fixture.reviews.first(where: { $0.id == endpoint }) { return (200, try JSONEncoder().encode(review)) }
         if endpoint == "status" {
             let status = Status(version: "0.8.8", scan: ScanState(running: false), defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)

@@ -4,13 +4,13 @@ struct EbbBadge: View {
     let text: String
     var color: Color = EbbTheme.muted
     private var label: String {
-        ["regenerable": "App-generated", "caution": "Review first", "user-data": "Personal files", "system": "Managed by macOS"][text] ?? text
+        ["regenerable": "App-generated", "caution": "Review first", "user-data": "Personal files", "userdata": "Personal files", "system": "Managed by macOS"][text] ?? text
     }
     private var tone: Color {
         switch text {
         case "regenerable": EbbTheme.green
         case "caution": EbbTheme.warning
-        case "user-data", "system": EbbTheme.rose
+        case "user-data", "userdata", "system": EbbTheme.rose
         default: color
         }
     }

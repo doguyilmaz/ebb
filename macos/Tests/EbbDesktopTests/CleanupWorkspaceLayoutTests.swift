@@ -1,0 +1,102 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct CleanupWorkspaceLayoutTests {
+    @Test func cleanupStatesRenderAtTheDeclaredWorkspaceMinimum() async throws {
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for fixture in ["normal", "expanded", "long", "locations", "ignored", "empty", "personal", "manual", "selected", "busy", "disconnected"] {
+                let store = CleanupWorkspaceFixture.store(long: fixture == "long", ignored: fixture == "ignored")
+                let configuration = URLSessionConfiguration.ephemeral
+                configuration.protocolClasses = [ReviewURLProtocol.self]
+                let session = URLSession(configuration: configuration)
+                defer { session.invalidateAndCancel() }
+                if fixture != "disconnected" {
+                    store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-layout", session: session))
+                }
+                if fixture == "empty" { store.findingsState.filter = "No matching item" }
+                if fixture == "personal" { store.findingsState.safety = "user-data" }
+                if fixture == "expanded" || fixture == "long" {
+                    store.findingsState.expandedGroups = ["app-cache"]
+                    store.findingsState.inspectedKey = fixture == "expanded" ? "category:app-cache" : "finding:cache-previews"
+                }
+                if fixture == "locations" || fixture == "selected" {
+                    store.findingsState.expandedGroups = ["app-cache"]
+                    store.findingsState.inspectedKey = "finding:cache-previews"
+                    store.findingsState.showsLocations = true
+                }
+                if fixture == "selected" {
+                    store.selectedFindings = ["cache-previews", "installers"]
+                    store.findingsState.filter = "Archive"
+                }
+                if fixture == "locations" || fixture == "selected" {
+                    let finding = try #require(store.findings.first { $0.id == "cache-previews" })
+                    await store.findingsState.locations.load(.init(findingID: finding.id, targets: finding.targets, query: "", byName: false))
+                }
+                if fixture == "ignored" { store.findingsState.expandedGroups = ["app-cache"]; store.findingsState.inspectedKey = "finding:cache-ignored" }
+                if fixture == "manual" { store.findingsState.expandedGroups = ["snapshot"]; store.findingsState.inspectedKey = "finding:system" }
+                if fixture == "busy" { store.busyAction = "Preparing cleanup…" }
+                let host = NSHostingView(rootView: FindingsView(store: store).frame(width: 1112, height: 704).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                host.frame = NSRect(x: 0, y: 0, width: 1112, height: 704)
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                window.contentView = host
+                defer { window.contentView = nil }
+                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                let master = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+                #expect((master.enclosingScrollView?.contentView.bounds.height ?? 0) >= 400)
+                if fixture == "locations" || fixture == "selected" {
+                    let targets = try #require(nativeViews(in: host).compactMap { $0 as? NativeFileTableView }.first)
+                    #expect(targets.numberOfRows == 80)
+                    #expect((targets.enclosingScrollView?.contentView.bounds.height ?? 0) >= 200)
+                    print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
+                }
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let data = try #require(bitmap.representation(using: .png, properties: [:]))
+                    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                    try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-\(fixture)-\(appearance).png"))
+                }
+            }
+        }
+    }
+
+    private func nativeViews(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap { nativeViews(in: $0) } }
+
+    @Test func locationLoadingFailureAndEmptyStatesKeepTheNativeListArea() throws {
+        let targets = CleanupWorkspaceFixture.findings()[0].targets
+        let phases: [(String, FindingLocationsPhase)] = [
+            ("loading", .loading(targets)), ("failed", .failed(targets, "The locations couldn’t be prepared. Try again.")),
+            ("no-matches", .ready([])), ("empty-locations", .ready([]))
+        ]
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for (name, phase) in phases {
+                let panel = FindingLocationsPanel(phase: phase, total: name == "empty-locations" ? 0 : targets.count, contextKey: "fixture",
+                    query: .constant(name == "no-matches" ? "missing" : ""), byName: .constant(false), reveal: { _ in }, retry: {})
+                let host = NSHostingView(rootView: panel.frame(width: 690, height: 360).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                host.frame = NSRect(x: 0, y: 0, width: 690, height: 360)
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                window.contentView = host
+                defer { window.contentView = nil }
+                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                let table = try #require(nativeViews(in: host).compactMap { $0 as? NativeFileTableView }.first)
+                #expect(table.numberOfRows == phase.rows.count)
+                #expect(table.isEnabled == phase.isReady)
+                #expect((table.enclosingScrollView?.contentView.bounds.height ?? 0) >= 240)
+                print("CLEANUP_LOCATION_STATE \(name) \(appearance) listHeight=\(table.visibleRect.height) rows=\(table.numberOfRows) interactive=\(table.isEnabled)")
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let data = try #require(bitmap.representation(using: .png, properties: [:]))
+                    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                    try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-locations-\(name)-\(appearance).png"))
+                }
+            }
+        }
+    }
+}

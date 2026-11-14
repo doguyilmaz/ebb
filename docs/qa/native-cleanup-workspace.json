@@ -1,0 +1,116 @@
+{
+  "timestamp": "2026-11-14T15:35:45.774599+00:00",
+  "baseCommit": "e5df3e6",
+  "branch": "feat/native-workspace",
+  "version": "0.8.17",
+  "build": 263,
+  "helperSHA256": "1aae36c970e5b5b1f1fcf750942981362c9621e9843c1239d3880da348025646",
+  "desktopSHA256": "cc48254f60ed7a6a8d14210d9d7370e5954d7877d100b2476d7231f55bf67183",
+  "platform": {
+    "architecture": "arm64",
+    "macOS": "26.7.1",
+    "swift": "6.3.3"
+  },
+  "nativeTests": {
+    "xctest": 208,
+    "swiftTestingFunctions": 46,
+    "newCleanupFunctions": 17,
+    "cleanupComponentRenders": 30,
+    "retainedComponentImages": 9
+  },
+  "baselineFilter": {
+    "failingFunctions": 1,
+    "assertionsFailed": 2,
+    "shownTotalBytes": 210,
+    "listedTotalBytes": 140,
+    "behaviorPreservingFilterExtraction": true
+  },
+  "baselineAnnotation": {
+    "failingFunctions": 2,
+    "assertionsFailed": 5,
+    "sameClientSuccessControlPassed": true,
+    "committedSourceSHA256": "711571165f1ad6b7e3a3b22b97db6f735a66d9ed993922026088099d60c969b6"
+  },
+  "sourceBeforeLimits": {
+    "targetsShown": 50,
+    "evidenceEntriesShown": 6
+  },
+  "geometryAndScale": [
+    "CLEANUP_LOCATION_INDEX count=6000 initialNameMs=1.9377083226572722 cachedSearchMs=7.569833309389651",
+    "CLEANUP_LAYOUT locations light master=462.0 locations=238.0 rows=80",
+    "CLEANUP_LOCATION_STATE loading light listHeight=261.0 rows=80 interactive=false",
+    "CLEANUP_LOCATION_STATE failed light listHeight=261.0 rows=80 interactive=false",
+    "CLEANUP_LOCATION_STATE no-matches light listHeight=261.0 rows=0 interactive=true",
+    "CLEANUP_LOCATION_STATE empty-locations light listHeight=261.0 rows=0 interactive=true",
+    "CLEANUP_LOCATION_STATE loading dark listHeight=261.0 rows=80 interactive=false",
+    "CLEANUP_LOCATION_STATE failed dark listHeight=261.0 rows=80 interactive=false",
+    "CLEANUP_LOCATION_STATE no-matches dark listHeight=261.0 rows=0 interactive=true",
+    "CLEANUP_LOCATION_STATE empty-locations dark listHeight=261.0 rows=0 interactive=true",
+    "CLEANUP_OUTLINE_SCALE items=10000 rows=10002 mountedNameCells=9 loadAndRefreshMs=117.34037499991246",
+    "CLEANUP_LAYOUT selected light master=462.0 locations=238.0 rows=80",
+    "CLEANUP_LAYOUT locations dark master=462.0 locations=238.0 rows=80",
+    "CLEANUP_LAYOUT selected dark master=462.0 locations=238.0 rows=80"
+  ],
+  "locationPreparationProbe": {
+    "count": 10000,
+    "input": "deterministically permuted paths; seed 263",
+    "naturalNameSortMilliseconds": 84.52795832999982,
+    "singleSearchMilliseconds": 14.298499998403713,
+    "scope": "Foundation optimized microprobe; no whole-app speedup or frame-rate claim; final actor unit fixture uses a different 6000-row reversed input"
+  },
+  "packagedIntegration": "passed",
+  "singleFindingReviewAndDiscard": "passed",
+  "packagedHandoff": "passed",
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.17",
+    "privateQABuild": 263,
+    "helperSHA256": "1aae36c970e5b5b1f1fcf750942981362c9621e9843c1239d3880da348025646",
+    "installerSHA256Unchanged": true,
+    "launched": false
+  },
+  "verificationRecovery": {
+    "initialFinalSuiteTypeCheck": "A new test needed to unwrap the optional PlanRequest.source; fixed with a required-value assertion before the final successful run"
+  },
+  "liveGUI": {
+    "status": "pending",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "live menu/popover and focus behavior",
+      "real trackpad/inertial scrolling",
+      "motion timing or FPS",
+      "whole-app zero leaks",
+      "reference parity",
+      "App Store readiness"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-263-before.log",
+    "/tmp/ebb-native-263-annotation-before.log",
+    "/tmp/ebb-native-263-focused.log",
+    "/tmp/ebb-native-263-location-probe.log",
+    "/tmp/ebb-native-263-swift-tests-final.log",
+    "/tmp/ebb-native-263-package.log",
+    "/tmp/ebb-native-263-smoke.log",
+    "/tmp/ebb-native-263-handoff-smoke.log"
+  ],
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedTreeBytesRemoved": 486289408,
+    "logicalBytesRemoved": 479235416,
+    "completed": true,
+    "temporaryArtifactsRemoved": [
+      "/tmp/ebb-native-263-cleanup-before",
+      "/tmp/ebb-native-263-cleanup-after",
+      "/tmp/ebb-native-263-cleanup-final",
+      "/tmp/ebb-native-263-annotations-fixed.swift"
+    ],
+    "freeBytesBefore": 2203181056,
+    "freeBytesAfter": 2703826944,
+    "comparisonAppsAndUserDataPreserved": true
+  }
+}

@@ -1,0 +1,102 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct CleanupOutlineTests {
+    @Test func inspectionAndCheckboxSelectionAreIndependentAndCategoryChecksSkipKeptItems() throws {
+        var selection: Set<String> = ["unrelated"]
+        var expanded: Set<String> = ["app-cache"]
+        var inspected: [String] = []
+        let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: Binding(get: { expanded }, set: { expanded = $0 }))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let table = try #require(owner.table)
+        let groups = CleanupGroup.grouped(CleanupWorkspaceFixture.findings())
+        owner.inspect = { inspected.append($0) }
+        owner.update(groups, highlightedKey: "finding:cache-previews")
+        #expect(selection == ["unrelated"])
+        #expect(inspected.isEmpty, "Metadata/initial highlight must not write UI selection back during update")
+        let category = try #require((0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? CleanupOutlineNode }.first { $0.key == "category:app-cache" })
+        owner.toggle(category.key)
+        #expect(selection == ["unrelated", "cache-previews", "cache-downloads"])
+        owner.toggle("finding:cache-previews")
+        #expect(selection == ["unrelated", "cache-downloads"])
+        #expect(category.eligibleIDs.isDisjoint(with: ["cache-ignored", "personal", "legacy-personal", "system"]))
+        table.selectRowIndexes(IndexSet(integer: table.row(forItem: category)), byExtendingSelection: false)
+        #expect(inspected.last == category.key)
+        #expect(selection == ["unrelated", "cache-downloads"])
+    }
+
+    @Test func collapsingTheInspectedChildMovesInspectionToItsCategory() throws {
+        var expanded: Set<String> = ["app-cache"]
+        var inspected = "finding:cache-previews"
+        let owner = CleanupOutlineCoordinator(selection: .constant([]), expanded: Binding(get: { expanded }, set: { expanded = $0 }))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let table = try #require(owner.table)
+        owner.inspect = { inspected = $0 }
+        owner.update(CleanupGroup.grouped(CleanupWorkspaceFixture.findings()), highlightedKey: inspected)
+        let root = try #require((0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? CleanupOutlineNode }.first { $0.key == "category:app-cache" })
+        table.collapseItem(root)
+        #expect(!expanded.contains("app-cache"))
+        #expect(inspected == "category:app-cache")
+        #expect((table.item(atRow: table.selectedRow) as? CleanupOutlineNode)?.key == inspected)
+    }
+
+    @Test func tenThousandItemsStayVirtualAndMetadataRefreshKeepsScrollAndHighlight() throws {
+        let findings = (0..<10000).map { FindingView(id: "cache-\($0)", ruleId: "cache", title: "Preview \($0)", category: "app-cache", safety: "regenerable", bytes: UInt64($0), alloc: UInt64($0), why: "Generated preview", impact: "Rebuilt by its app", actions: [.init(kind: "trash")]) }
+        let owner = CleanupOutlineCoordinator(selection: .constant([]), expanded: .constant(["app-cache"]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        scroll.frame = NSRect(x: 0, y: 0, width: 420, height: 440)
+        let window = NSWindow(contentRect: scroll.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let table = try #require(owner.table)
+        let start = ProcessInfo.processInfo.systemUptime
+        owner.update(CleanupGroup.grouped(findings), highlightedKey: "finding:cache-9999")
+        window.layoutIfNeeded(); scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
+        #expect(table.numberOfRows == 10001)
+        #expect(cells(in: table).count < 100, "AppKit must not mount one view per cleanup item")
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 1200)); scroll.reflectScrolledClipView(scroll.contentView)
+        let origin = scroll.contentView.bounds.minY
+        #expect(origin > 500)
+        let changed = findings + [FindingView(id: "extra", ruleId: "cache", title: "Extra", category: "app-cache", safety: "regenerable", bytes: 1, alloc: 1, why: "Preview", impact: "Rebuilt", actions: [.init(kind: "trash")])]
+        owner.update(CleanupGroup.grouped(changed), highlightedKey: "finding:cache-9999")
+        scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
+        #expect(abs(scroll.contentView.bounds.minY - origin) < 0.5)
+        #expect((table.item(atRow: table.selectedRow) as? CleanupOutlineNode)?.key == "finding:cache-9999")
+        print("CLEANUP_OUTLINE_SCALE items=10000 rows=\(table.numberOfRows) mountedNameCells=\(cells(in: table).count) loadAndRefreshMs=\((ProcessInfo.processInfo.systemUptime-start)*1000)")
+    }
+
+    @Test func teardownDisconnectsRetainedControlsAndReleasesBindingOwners() {
+        weak var releasedStore: EbbStore?
+        weak var releasedState: FindingsState?
+        var retainedOwner: CleanupOutlineCoordinator?
+        var retainedScroll: NSScrollView?
+        autoreleasepool {
+            let store = CleanupWorkspaceFixture.store()
+            let state = store.findingsState
+            releasedStore = store; releasedState = state
+            let owner = CleanupOutlineCoordinator(selection: Binding(get: { store.selectedFindings }, set: { store.selectedFindings = $0 }), expanded: Binding(get: { state.expandedGroups }, set: { state.expandedGroups = $0 }))
+            owner.inspect = { state.inspectedKey = $0 }; owner.showLocations = { state.showsLocations = true }
+            let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+            owner.update(CleanupGroup.grouped(store.findings), highlightedKey: "category:app-cache")
+            let table = owner.table
+            retainedOwner = owner; retainedScroll = scroll
+            CleanupOutline.dismantleNSView(scroll, coordinator: owner)
+            owner.update(CleanupGroup.grouped(store.findings), highlightedKey: "category:app-cache")
+            owner.toggle("category:app-cache")
+            #expect(table?.dataSource == nil && table?.delegate == nil)
+            #expect(table?.toggleCurrent == nil && table?.contextMenuProvider == nil)
+            #expect(table?.target == nil && table?.doubleAction == nil)
+        }
+        #expect(retainedOwner != nil && retainedScroll != nil)
+        #expect(releasedStore == nil && releasedState == nil)
+    }
+
+    private func cells(in view: NSView) -> [CleanupNameCell] { (view as? CleanupNameCell).map { [$0] } ?? view.subviews.flatMap { cells(in: $0) } }
+}

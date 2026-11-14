@@ -53,6 +53,7 @@ struct EbbNativeSmoke {
 
         let findings: FindingsResponse = try await client.get("/findings")
         try check(!findings.findings.isEmpty, "The fixture should have findings")
+        try await checkFindingReview(client: client, findings: findings.findings)
         let _: StorageBreakdown = try await client.get("/volume")
         let apps: AppsResponse = try await client.get("/apps")
         try check(apps.apps.contains { $0.bundleId == "com.example.Sketchpad" }, "The fixture app is missing")

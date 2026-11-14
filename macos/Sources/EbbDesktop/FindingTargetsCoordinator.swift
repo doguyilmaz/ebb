@@ -1,0 +1,116 @@
+import AppKit
+import EbbCore
+
+@MainActor
+final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    weak var table: NativeFileTableView?
+    weak var scroll: NativeFileScrollView?
+    var reveal: (String) -> Void = { _ in }
+    private var targets: [Target] = []
+    private var contextKey: String?
+    private(set) var isDetached = false
+    private(set) var hasSnapshot = false
+    private var interactive = true
+
+    func setInteractive(_ value: Bool) {
+        guard !isDetached else { return }
+        interactive = value
+        table?.isEnabled = value
+        if let table {
+            let range = table.rows(in: table.visibleRect)
+            if range.location != NSNotFound { for row in range.location..<range.upperBound {
+                if let cell = table.view(atColumn: 2, row: row, makeIfNecessary: false) as? FindingRevealCell {
+                    cell.button.isEnabled = value && (cell.path as NSString?)?.isAbsolutePath == true
+                }
+            } }
+        }
+    }
+
+    func update(_ targets: [Target], key: String) {
+        guard !isDetached, let table, targets != self.targets || key != contextKey else { return }
+        let sameContext = key == contextKey
+        let offset = sameContext ? scroll?.retainedPosition ?? 0 : 0
+        let selected = sameContext && self.targets.indices.contains(table.selectedRow) ? self.targets[table.selectedRow].path : nil
+        self.targets = targets; contextKey = key
+        hasSnapshot = true
+        table.reloadData()
+        if let selected, let row = targets.firstIndex(where: { $0.path == selected }) { table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
+        else { table.deselectAll(nil) }
+        scroll?.restore(to: offset)
+    }
+    func numberOfRows(in tableView: NSTableView) -> Int { targets.count }
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
+    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        guard targets.indices.contains(row), let id = tableColumn?.identifier else { return nil }
+        let target = targets[row]
+        if id.rawValue == "name" {
+            let cell = tableView.makeView(withIdentifier: id, owner: self) as? FindingLocationCell ?? FindingLocationCell()
+            cell.identifier = id
+            cell.name.stringValue = displayName(target.path)
+            cell.name.textColor = .labelColor
+            cell.location.stringValue = target.path
+            cell.location.textColor = .secondaryLabelColor
+            cell.toolTip = target.path
+            return cell
+        }
+        if id.rawValue == "finder" {
+            let cell = tableView.makeView(withIdentifier: id, owner: self) as? FindingRevealCell ?? FindingRevealCell()
+            cell.identifier = id
+            cell.path = target.path
+            cell.button.target = self; cell.button.action = #selector(revealButton(_:))
+            cell.button.isEnabled = interactive && (target.path as NSString).isAbsolutePath
+            cell.button.setAccessibilityLabel("Show \(displayName(target.path)) in Finder")
+            return cell
+        }
+        let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
+        cell.identifier = id; cell.value.stringValue = DiskFormat.bytes(target.bytes)
+        cell.value.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        cell.value.alignment = .right; cell.value.textColor = .secondaryLabelColor
+        return cell
+    }
+    func menu(row: Int) -> NSMenu? {
+        guard !isDetached, interactive, targets.indices.contains(row) else { return nil }
+        let menu = NSMenu()
+        let copy = NSMenuItem(title: "Copy location", action: #selector(copyLocation(_:)), keyEquivalent: "")
+        copy.representedObject = targets[row].path; copy.target = self; menu.addItem(copy)
+        if (targets[row].path as NSString).isAbsolutePath {
+            let item = NSMenuItem(title: "Show in Finder", action: #selector(revealLocation(_:)), keyEquivalent: "")
+            item.representedObject = targets[row].path; item.target = self; menu.addItem(item)
+        }
+        return menu
+    }
+    func copyCurrent() {
+        guard !isDetached, interactive, let row = table?.selectedRow, targets.indices.contains(row) else { return }
+        copy(targets[row].path)
+    }
+    private func displayName(_ path: String) -> String {
+        guard (path as NSString).isAbsolutePath else { return path }
+        let url = URL(fileURLWithPath: path)
+        let parent = url.deletingLastPathComponent().lastPathComponent
+        return parent.isEmpty || parent == "/" ? url.lastPathComponent : parent + " / " + url.lastPathComponent
+    }
+    private func copy(_ path: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(path, forType: .string) }
+    @objc private func copyLocation(_ item: NSMenuItem) { if !isDetached, let path = item.representedObject as? String { copy(path) } }
+    @objc private func revealLocation(_ item: NSMenuItem) { if let path = item.representedObject as? String { show(path: path) } }
+    @objc private func revealButton(_ sender: NSButton) {
+        if let path = (sender.superview as? FindingRevealCell)?.path { show(path: path) }
+    }
+    @objc func revealCurrent(_ sender: Any?) { if let row = table?.selectedRow { show(row: row) } }
+    private func show(row: Int) { if targets.indices.contains(row) { show(path: targets[row].path) } }
+    private func show(path: String) { if !isDetached, interactive, (path as NSString).isAbsolutePath, targets.contains(where: { $0.path == path }) { reveal(path) } }
+
+    func detach() {
+        guard !isDetached else { return }
+        isDetached = true
+        if let table {
+            let range = table.rows(in: table.visibleRect)
+            if range.location != NSNotFound { for row in range.location..<range.upperBound {
+                if let cell = table.view(atColumn: 2, row: row, makeIfNecessary: false) as? FindingRevealCell { cell.path = nil; cell.button.target = nil; cell.button.action = nil }
+            }
+            }
+            table.contextMenuProvider = nil; table.keyHandler = nil
+            table.target = nil; table.doubleAction = nil; table.dataSource = nil; table.delegate = nil; table.reloadData()
+        }
+        table = nil; scroll = nil; targets = []; contextKey = nil; hasSnapshot = false; reveal = { _ in }
+    }
+}

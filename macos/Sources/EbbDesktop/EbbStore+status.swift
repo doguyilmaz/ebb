@@ -24,8 +24,9 @@ extension EbbStore {
             ages = nil
             findings = []
             findingsState.all = []
-            findingsState.expanded.removeAll()
             findingsState.expandedGroups.removeAll()
+            findingsState.inspectedKey = nil
+            findingsState.showsLocations = false
             findingCategory = nil
             reclaimable = 0
             presets = []
