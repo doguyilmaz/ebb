@@ -5,6 +5,12 @@ public struct PathExplanation: Decodable, Sendable, Equatable {
     public let findings: [FindingView]
     public let biggest: [FileItem]
 
+    public init(item: FileItem, findings: [FindingView] = [], biggest: [FileItem] = []) {
+        self.item = item
+        self.findings = findings
+        self.biggest = biggest
+    }
+
     private enum CodingKeys: String, CodingKey { case item, findings, biggest }
 
     public init(from decoder: Decoder) throws {

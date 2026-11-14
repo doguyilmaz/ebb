@@ -90,7 +90,7 @@ struct ExploreView: View {
             }
         }
         .sheet(isPresented: Binding(get: { state.inspectedPath != nil }, set: { if !$0 { state.inspectedPath = nil } })) {
-            if let path = state.inspectedPath { PathDetailView(store: store, path: path) }
+            if let path = state.inspectedPath { PathDetailView(store: store, path: path).id(path) }
         }
     }
 

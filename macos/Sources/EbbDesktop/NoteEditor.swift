@@ -19,7 +19,7 @@ struct NoteEditor: View {
                 if let error { Text(error).foregroundStyle(EbbTheme.orange) }
                 Spacer()
                 Button(saving ? "Saving…" : "Save note") { Task { await save() } }
-                    .disabled(saving || text == saved)
+                    .disabled(client == nil || saving || text == saved)
             }
         }.font(EbbTheme.body(12))
             .task(id: key) {
