@@ -93,6 +93,8 @@ final class EbbStore: ObservableObject {
     private var connectionTask: Task<Void, Never>?
     private var stopping = false
     var restoreRequest: UUID?
+    var settingsReadRequest = UUID()
+    private var settingsSaveRequest = UUID()
     @Published var restoreNotice: RestoreNotice?
     @Published var showRestoreNotice = false
 
@@ -164,6 +166,10 @@ final class EbbStore: ObservableObject {
         guard !stopping else { return }
         stopping = true
         defer { stopping = false }
+        connection = .opening
+        busyAction = nil
+        liveScan.command = .idle
+        liveScan.stopRequested = false
         showServiceSettings = false
         pendingPaletteDestination = nil
         commandSearchOwner = nil
@@ -210,13 +216,17 @@ final class EbbStore: ObservableObject {
     }
 
     func loadSettings() async {
-        guard let client else { return }
-        do { settings = try await client.get("/settings") }
-        catch { self.error = error.localizedDescription }
+        guard !Task.isCancelled, let client else { return }
+        let request = UUID(); settingsReadRequest = request
+        do {
+            let value: EbbCore.Settings = try await client.get("/settings")
+            guard self.client === client, settingsReadRequest == request, !Task.isCancelled else { return }
+            settings = value
+        } catch { if self.client === client, settingsReadRequest == request, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     func scan(root: String? = nil, full: Bool = true) async {
-        guard let client, !working else { return }
+        guard !Task.isCancelled, let client, !working else { return }
         busyAction = "Starting scan…"
         let location = root ?? status?.defaultRoot ?? "/System/Volumes/Data"
         let previous = status?.last
@@ -224,31 +234,35 @@ final class EbbStore: ObservableObject {
         liveScan.stopped = false
         liveScan.stopRequested = false
         liveScan.command = .starting(full ? .full : .changes, root: location)
-        defer { busyAction = nil; liveScan.command = .idle }
+        defer { if self.client === client { busyAction = nil; liveScan.command = .idle } }
         do {
             let _: ScanState = try await client.post("/scans", body: ScanRequest(root: location, full: full))
+            guard self.client === client, !Task.isCancelled else { return }
             let current: Status = try await client.get("/status")
+            guard self.client === client, !Task.isCancelled else { return }
             await reconcile(current)
+            guard self.client === client, !Task.isCancelled else { return }
             if full, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
                 error = "The engine did not confirm a new scan. Reconnect and try again."
             }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
-            liveScan.notice = .operationBusy
+            if self.client === client, !Task.isCancelled { liveScan.notice = .operationBusy }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "engine-updating" {
-            liveScan.notice = .serviceChanging
-        } catch { self.error = error.localizedDescription }
+            if self.client === client, !Task.isCancelled { liveScan.notice = .serviceChanging }
+        } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     func stopScan() async {
-        guard let client, busyAction == nil else { return }
+        guard !Task.isCancelled, let client, busyAction == nil else { return }
         busyAction = "Stopping scan…"
         liveScan.command = .stopping
-        defer { busyAction = nil; liveScan.command = .idle }
+        defer { if self.client === client { busyAction = nil; liveScan.command = .idle } }
         do {
             let _: ScanState = try await client.delete("/scans/current")
+            guard self.client === client, !Task.isCancelled else { return }
             liveScan.stopRequested = true
             await refresh()
-        } catch { self.error = error.localizedDescription }
+        } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     func browseForScan() async {
@@ -269,12 +283,13 @@ final class EbbStore: ObservableObject {
     }
 
     func plan(_ request: PlanRequest) async {
-        guard let client, !working else { return }
+        guard !Task.isCancelled, let client, !working else { return }
         busyAction = "Preparing cleanup…"
-        defer { busyAction = nil }
+        defer { if self.client === client { busyAction = nil } }
         do {
             if request.appPaths != nil {
                 let health: Health = try await client.get("/health")
+                guard self.client === client, !Task.isCancelled else { return }
                 supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
                 guard supportsAppRemovalSelection else {
                     error = "App removal needs the updated ebb engine. Restart older ebb apps or the background service, then refresh."
@@ -283,6 +298,7 @@ final class EbbStore: ObservableObject {
             }
             if request.duplicates != nil {
                 let health: Health = try await client.get("/health")
+                guard self.client === client, !Task.isCancelled else { return }
                 supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
                 guard supportsVerifiedDuplicateRemoval else {
                     error = "Duplicate removal needs the updated ebb engine. Update the running ebb, then reconnect and search again."
@@ -291,14 +307,16 @@ final class EbbStore: ObservableObject {
             }
             reviewOnly = false
             let prepared: Plan = try await client.post("/plans", body: request)
-            guard self.client === client else { return }
+            guard self.client === client, !Task.isCancelled else { return }
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "duplicates-changed" && request.duplicates != nil {
-            staleDuplicateResultTime = request.duplicates?.resultTime
-            reviewPlan = nil
-        } catch { self.error = error.localizedDescription }
+            if self.client === client, !Task.isCancelled {
+                staleDuplicateResultTime = request.duplicates?.resultTime
+                reviewPlan = nil
+            }
+        } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanExecutionOutcome? {
@@ -329,30 +347,43 @@ final class EbbStore: ObservableObject {
     }
 
     func findDuplicates(minSize: UInt64) async {
-        guard let client, !working else { return }
+        guard !Task.isCancelled, let client, !working else { return }
         busyAction = "Starting duplicate search…"
         liveOperations.duplicates = nil
-        defer { busyAction = nil }
+        defer { if self.client === client { busyAction = nil } }
         do {
-            duplicates = try await client.post("/duplicates", body: DuplicatesRequest(minSize: minSize))
-        } catch { self.error = error.localizedDescription }
+            let state: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(minSize: minSize))
+            guard self.client === client, !Task.isCancelled else { return }
+            duplicates = state
+        } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     func stopDuplicates() async {
-        guard let client, busyAction == nil else { return }
+        guard !Task.isCancelled, let client, busyAction == nil else { return }
         busyAction = "Stopping duplicate search…"
-        defer { busyAction = nil }
-        do { duplicates = try await client.delete("/duplicates/current") }
-        catch { self.error = error.localizedDescription }
+        defer { if self.client === client { busyAction = nil } }
+        do {
+            let state: DuplicatesState = try await client.delete("/duplicates/current")
+            guard self.client === client, !Task.isCancelled else { return }
+            duplicates = state
+        } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
     @discardableResult
     func saveSettings(_ settings: EbbCore.Settings) async -> Bool {
-        guard let client else { return false }
+        guard !Task.isCancelled, let client else { return false }
+        let request = UUID(); settingsSaveRequest = request
+        settingsReadRequest = UUID()
         do {
-            self.settings = try await client.post("/settings", body: settings)
+            let saved: EbbCore.Settings = try await client.post("/settings", body: settings)
+            guard self.client === client, settingsSaveRequest == request, !Task.isCancelled else { return false }
+            settingsReadRequest = UUID()
+            self.settings = saved
             return true
-        } catch { self.error = error.localizedDescription; return false }
+        } catch {
+            if self.client === client, settingsSaveRequest == request, !Task.isCancelled { self.error = error.localizedDescription }
+            return false
+        }
     }
 
     func reveal(_ path: String) {
@@ -376,8 +407,8 @@ final class EbbStore: ObservableObject {
                     eventWarning = nil
                     for try await event in events {
                         try Task.checkCancellation()
-                        try await receive(event)
-
+                        guard self.client === client else { return }
+                        try await receive(event, from: client)
                     }
                 } catch is CancellationError {
                     return

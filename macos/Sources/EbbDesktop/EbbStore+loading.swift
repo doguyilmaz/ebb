@@ -112,16 +112,18 @@ extension EbbStore {
             case .activity:
                 await operationHistory.load(client: client, paged: engineCapabilities.contains("operation-pages-v1"))
             case .settings:
+                settingsReadRequest = request
                 let value: EbbCore.Settings = try await client.get("/settings")
                 try Task.checkCancellation()
-                guard pages.request == request else { return }
+                guard pages.request == request, settingsReadRequest == request else { return }
                 settings = value
             case .background, .maintenance, .systemActivity: break // Local native tools own their state.
             }
             if pages.request == request { pages.loadedSections.insert(requested) }
         } catch is CancellationError {
         } catch {
-            if !Task.isCancelled, pages.request == request, section == requested { self.error = error.localizedDescription }
+            if !Task.isCancelled, pages.request == request, section == requested,
+               requested != .settings || settingsReadRequest == request { self.error = error.localizedDescription }
         }
     }
 

@@ -28,7 +28,7 @@ extension EbbStore {
         guard !Task.isCancelled, let client, !working, owner == nil || reviewQueueOwner === owner else { return }
         busyAction = "Opening review…"
         reviewQueueError = nil
-        defer { busyAction = nil }
+        defer { if self.client === client { busyAction = nil } }
         do {
             let current: PendingReview
             if supportsReviewLifecycle { current = try await client.get("/reviews/\(review.id)") }

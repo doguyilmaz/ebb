@@ -7,7 +7,8 @@ extension EbbStore {
         if changed { await load(force: true) }
     }
 
-    func receive(_ event: EbbEvent) async throws {
+    func receive(_ event: EbbEvent, from source: EbbClient? = nil) async throws {
+        guard !Task.isCancelled, source == nil || client === source else { return }
         switch event.name {
         case "scan.progress": progress = try event.decode(EbbCore.Progress.self)
         case "duplicates.progress":
@@ -16,7 +17,10 @@ extension EbbStore {
         case "plan.progress":
             if cleaning { liveOperations.cleanup = try event.decode(PlanEvent.self) }
         case "duplicates.done":
-            if let client { duplicates = try await client.get("/duplicates") }
+            guard let client else { return }
+            let state: DuplicatesState = try await client.get("/duplicates")
+            guard self.client === client, !Task.isCancelled else { return }
+            duplicates = state
             liveOperations.duplicates = nil
             pages.loadedSections.remove(.duplicates)
         case "scan.done", "findings.changed", "plan.done", "history.changed":

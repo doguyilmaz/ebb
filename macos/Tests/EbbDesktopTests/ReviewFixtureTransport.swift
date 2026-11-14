@@ -17,6 +17,7 @@ actor ReviewFixtureTransport {
         var operationPages: [String: OperationPageResponse] = [:]
         var operationPageFailures: [String: Int] = [:]
         var operations: [EbbCore.Operation]?
+        var responses: [String: (Int, Data)] = [:]
     }
     private var fixtures: [String: Fixture] = [:]
     private var gates: [String: ReviewResponseGate] = [:]
@@ -44,6 +45,9 @@ actor ReviewFixtureTransport {
         fixtures[token]?.operationPages = pages; fixtures[token]?.operationPageFailures = failures
     }
     func setOperations(_ token: String, operations: [EbbCore.Operation]) { fixtures[token]?.operations = operations }
+    func respondWith(_ token: String, method: String = "GET", path: String, status: Int = 200, data: Data) {
+        fixtures[token]?.responses[method + " /api/v1" + path] = (status, data)
+    }
 
     func respond(_ request: URLRequest) async throws -> (Int, Data) {
         let token = String((request.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
@@ -51,6 +55,10 @@ actor ReviewFixtureTransport {
         guard var fixture = fixtures[token], let url = request.url else { throw URLError(.badURL) }
         let endpoint = url.lastPathComponent
         if request.httpMethod == "GET" { fixture.reads.append(endpoint); fixtures[token] = fixture }
+        if let response = fixture.responses[(request.httpMethod ?? "GET") + " " + url.path] {
+            if request.httpMethod != "GET" { fixture.writes.append(endpoint); fixtures[token] = fixture }
+            return response
+        }
         if request.httpMethod == "GET", let error = fixture.readFailure {
             return (503, try JSONSerialization.data(withJSONObject: ["error": error, "code": "fixture-unavailable"]))
         }
