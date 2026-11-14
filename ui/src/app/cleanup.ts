@@ -1,4 +1,5 @@
 import type { Plan, PlanResult } from "#/api/types.gen.ts";
+import { ApiError } from "#/api/client.ts";
 
 export interface SheetState {
   phase: "planning" | "review" | "running" | "done" | "approved";
@@ -12,7 +13,7 @@ export type SheetAction =
   | { type: "planned"; plan: Plan }
   | { type: "confirm"; value: boolean }
   | { type: "run" }
-  | { type: "done"; result: PlanResult }
+  | { type: "done"; result: PlanResult; error?: string }
   | { type: "approved" }
   | { type: "error"; message: string };
 
@@ -27,7 +28,7 @@ export function reduce(s: SheetState, a: SheetAction): SheetState {
     case "run":
       return { ...s, phase: "running", error: null };
     case "done":
-      return { ...s, phase: "done", result: a.result };
+      return { ...s, phase: "done", result: a.result, error: a.error ?? null };
     case "approved":
       return { ...s, phase: "approved", error: null };
     case "error":
@@ -51,4 +52,13 @@ export function summary(p: Plan) {
 export function canRun(s: SheetState): boolean {
   if (s.phase !== "review" || !s.plan || summary(s.plan).runnable === 0) return false;
   return !s.plan.needsApproval || s.confirmed;
+}
+
+/** Only the explicit, matching execution receipt can finish a failed request. */
+export function cleanupFailureResult(error: unknown, planId: string): PlanResult | null {
+  if (!(error instanceof ApiError) || error.status !== 500 || error.code !== "cleanup-incomplete") return null;
+  const result = error.result as Partial<PlanResult> | null;
+  if (!result || result.planId !== planId || ![result.freed, result.done, result.refused, result.failed, result.manual, result.unprocessed ?? 0].every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0)) return null;
+  if (!Array.isArray(result.ops) || !result.ops.every((op) => op && typeof op.id === "string" && op.planId === planId && typeof op.path === "string" && typeof op.result === "string")) return null;
+  return result as PlanResult;
 }

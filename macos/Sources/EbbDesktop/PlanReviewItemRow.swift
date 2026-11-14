@@ -4,6 +4,7 @@ import SwiftUI
 struct PlanReviewItemRow: View {
     let item: PlanItem
     let showsSafety: Bool
+    var unprocessed = false
     @Binding var detailedPath: String?
     @FocusState private var detailsFocused: Bool
     private var showingDetails: Binding<Bool> {
@@ -41,7 +42,7 @@ struct PlanReviewItemRow: View {
                     }.buttonStyle(.plain).focused($detailsFocused).modifier(QuietFocusStyle())
                         .popover(isPresented: showingDetails, arrowEdge: .leading) { PlanItemDetails(item: item).onExitCommand { detailedPath = nil } }
                 }.foregroundStyle(EbbTheme.muted)
-                Text(item.blocked.map { "Kept · " + $0 } ?? action)
+                Text(unprocessed ? "Not processed · prepare a new review to include this item" : item.blocked.map { "Kept · " + $0 } ?? action)
                     .font(.system(size: 13)).foregroundStyle(item.blocked != nil || item.action.kind == "delete" || item.action.kind == "empty-trash" ? EbbTheme.orange : EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(item.warnings, id: \.self) { Text($0).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }

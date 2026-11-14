@@ -7,7 +7,7 @@ import { bytes } from "#/lib/format.ts";
 import { useLive } from "#/lib/live.ts";
 import type { SheetRequest } from "#/lib/sheet.ts";
 import { Safety } from "#/ui/Safety.tsx";
-import { canRun, initial, reduce, summary } from "./cleanup.ts";
+import { canRun, cleanupFailureResult, initial, reduce, summary } from "./cleanup.ts";
 
 const actionLabel = (it: PlanItem) => {
   switch (it.action.kind) {
@@ -64,7 +64,12 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
       refresh();
       onDone?.();
     } catch (e) {
-      dispatch({ type: "error", message: (e as Error).message });
+      const result = cleanupFailureResult(e, s.plan.id);
+      if (result) {
+        dispatch({ type: "done", result, error: (e as Error).message });
+        refresh();
+        onDone?.();
+      } else dispatch({ type: "error", message: (e as Error).message });
     }
   };
 
@@ -74,7 +79,7 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
     <dialog ref={dialog} className="sheet" onClose={onClose} aria-labelledby="sheet-title">
       <header className="sheet-head">
         <h1 id="sheet-title">
-          {s.phase === "done" ? "Cleanup finished" : s.phase === "approved" ? "Approved" : external ? `${askers[s.plan?.source ?? ""] ?? "Something"} asks to clean` : "Review the cleanup"}
+          {s.phase === "done" ? (s.error || s.result?.failed || s.result?.unprocessed ? "Cleanup needs attention" : "Cleanup finished") : s.phase === "approved" ? "Approved" : external ? `${askers[s.plan?.source ?? ""] ?? "Something"} asks to clean` : "Review the cleanup"}
         </h1>
         <button className="icon-btn" aria-label="Close" onClick={() => dialog.current?.close()}>
           <X size={18} />
@@ -123,17 +128,18 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
         {s.phase === "done" && s.result && (
           <div className="stack">
             <p className="result-line">
-              Freed about <strong>{bytes(s.result.freed)}</strong>: {s.result.done} done
+              Processed about <strong>{bytes(s.result.freed)}</strong>: {s.result.done} done
               {s.result.refused > 0 && `, ${s.result.refused} refused`}
               {s.result.failed > 0 && `, ${s.result.failed} failed`}.
+              {(s.result.unprocessed ?? 0) > 0 && ` ${s.result.unprocessed} not processed. Prepare a new review for these items.`}
             </p>
             <ul className="plan-items">
               {(s.result.ops ?? [])
-                .filter((op) => op.result !== "done" || op.trashUrl)
+                .filter((op) => op.result !== "done" || op.trashUrl || op.logError)
                 .map((op) => (
                   <li key={op.id}>
                     <span className={op.result === "done" ? "muted" : "error"}>{op.result === "done" ? "In the Trash" : op.result}</span>
-                    {op.trashUrl && op.trashIdentity && (
+                    {op.trashUrl && op.trashIdentity && !op.logError && (
                       <button className="btn small" disabled={undo.isPending} onClick={() => undo.mutate(op.id)}>
                         <Undo2 size={13} aria-hidden /> Put back
                       </button>
@@ -141,8 +147,15 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
                     {op.trashUrl && !op.trashIdentity && <span className="pi-note">Restore this item in the Trash using your system file manager.</span>}
                     <span className="mono pi-path">{op.path}</span>
                     {op.error && <span className="pi-note error">{op.error}</span>}
+                    {op.logError && <span className="pi-note error">History could not be saved. {op.trashUrl ? <>Restore this item using your system file manager: <code>{op.trashUrl}</code></> : "This action has no saved cleanup receipt."}</span>}
                   </li>
                 ))}
+              {(s.result.unprocessed ?? 0) > 0 && (s.plan?.items ?? []).slice(-(s.result.unprocessed ?? 0)).map((item) => (
+                <li key={item.path}>
+                  <span>Not processed</span>
+                  <span className="mono pi-path">{item.path}</span>
+                </li>
+              ))}
             </ul>
           </div>
         )}

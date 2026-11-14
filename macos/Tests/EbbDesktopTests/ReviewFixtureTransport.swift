@@ -7,10 +7,14 @@ actor ReviewFixtureTransport {
         var reviews: [PendingReview]
         var writes: [String] = []
         var reads: [String] = []
+        var execution: PlanResult?
+        var issue: String?
     }
     private var fixtures: [String: Fixture] = [:]
 
-    func register(_ token: String, reviews: [PendingReview]) { fixtures[token] = Fixture(reviews: reviews) }
+    func register(_ token: String, reviews: [PendingReview], execution: PlanResult? = nil, issue: String? = nil) {
+        fixtures[token] = Fixture(reviews: reviews, execution: execution, issue: issue)
+    }
     func unregister(_ token: String) { fixtures[token] = nil }
     func writes(_ token: String) -> [String] { fixtures[token]?.writes ?? [] }
     func reads(_ token: String) -> [String] { fixtures[token]?.reads ?? [] }
@@ -25,6 +29,18 @@ actor ReviewFixtureTransport {
             if endpoint == "discard" { fixture.reviews.removeAll { $0.id == url.deletingLastPathComponent().lastPathComponent } }
             fixtures[token] = fixture
             if endpoint == "discard" { return (204, Data()) }
+            if endpoint == "approve", let review = fixture.reviews.first(where: { $0.id == url.deletingLastPathComponent().lastPathComponent }) {
+                return (200, try JSONEncoder().encode(review.plan))
+            }
+            if endpoint == "execute", let result = fixture.execution {
+                fixture.reviews.removeAll { $0.id == result.planId }
+                fixtures[token] = fixture
+                let data = try JSONEncoder().encode(result)
+                if let issue = fixture.issue {
+                    return (500, try JSONSerialization.data(withJSONObject: ["error": issue, "code": "cleanup-incomplete", "result": JSONSerialization.jsonObject(with: data)]))
+                }
+                return (200, data)
+            }
         }
         if endpoint == "reviews" { return (200, try JSONEncoder().encode(ReviewsResponse(reviews: fixture.reviews))) }
         if let review = fixture.reviews.first(where: { $0.id == endpoint }) { return (200, try JSONEncoder().encode(review)) }

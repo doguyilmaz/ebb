@@ -125,6 +125,19 @@ public actor EbbClient {
         body: Data?,
         as type: Response.Type
     ) async throws -> Response {
+        let (data, http) = try await send(path: path, method: method, body: body)
+        guard (200..<300).contains(http.statusCode) else {
+            throw Self.httpError(status: http.statusCode, data: data)
+        }
+        if data.isEmpty {
+            if let empty = EmptyResponse() as? Response { return empty }
+            throw EbbClientError.invalidResponse
+        }
+        do { return try JSONDecoder().decode(type, from: data) }
+        catch { throw EbbClientError.decoding(error.localizedDescription) }
+    }
+
+    func send(path: String, method: String, body: Data?) async throws -> (Data, HTTPURLResponse) {
         let timeout: TimeInterval = method == "GET" ? 30 : 660
         let request = try makeRequest(path: path, method: method, body: body, timeout: timeout)
         let data: Data
@@ -139,20 +152,7 @@ public actor EbbClient {
         guard let http = response as? HTTPURLResponse else {
             throw EbbClientError.invalidResponse
         }
-        guard (200..<300).contains(http.statusCode) else {
-            throw Self.httpError(status: http.statusCode, data: data)
-        }
-        if data.isEmpty {
-            if let empty = EmptyResponse() as? Response {
-                return empty
-            }
-            throw EbbClientError.invalidResponse
-        }
-        do {
-            return try JSONDecoder().decode(type, from: data)
-        } catch {
-            throw EbbClientError.decoding(error.localizedDescription)
-        }
+        return (data, http)
     }
 
     private func makeRequest(
@@ -234,7 +234,7 @@ public actor EbbClient {
             !token.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
     }
 
-    private static func httpError(status: Int, data: Data?) -> EbbClientError {
+    static func httpError(status: Int, data: Data?) -> EbbClientError {
         if let data, let payload = try? JSONDecoder().decode(APIErrorPayload.self, from: data), !payload.error.isEmpty {
             return .http(status: status, message: payload.error, code: payload.code)
         }

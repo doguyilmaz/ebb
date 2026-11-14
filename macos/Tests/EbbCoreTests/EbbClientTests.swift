@@ -120,6 +120,52 @@ final class EbbClientTests: XCTestCase {
         XCTAssertTrue(plan.items.isEmpty)
     }
 
+    func testExecutionPreservesPartialReceiptAndHTTPFailureStatus() async throws {
+        let client = try makeClient { request in
+            XCTAssertEqual(request.url?.path, "/api/v1/plans/p1/execute")
+            return Self.response(for: request, status: 500, body: Data(#"{"error":"history could not be saved","code":"cleanup-incomplete","result":{"planId":"p1","freed":64,"done":1,"refused":0,"failed":0,"manual":0,"unprocessed":1,"ops":[{"id":"p1-0","planId":"p1","path":"/scan/a","action":"trash","time":"","bytes":64,"result":"done","trashUrl":"/scan/.Trash/a","logError":"disk full"}]}}"#.utf8))
+        }
+        let outcome = try await client.executePlan("p1")
+        guard case let .needsAttention(result, status, message) = outcome else { return XCTFail("partial result discarded") }
+        XCTAssertEqual(status, 500)
+        XCTAssertEqual(message, "history could not be saved")
+        XCTAssertEqual(result.done, 1)
+        XCTAssertEqual(result.unprocessed, 1)
+        XCTAssertEqual(result.ops.first?.logError, "disk full")
+        XCTAssertTrue(outcome.requiresAttention)
+        do {
+            let _: PlanResult = try await client.post("/plans/p1/execute")
+            XCTFail("generic POST must preserve HTTP failure semantics")
+        } catch EbbClientError.http(let status, _, let code) {
+            XCTAssertEqual(status, 500)
+            XCTAssertEqual(code, "cleanup-incomplete")
+        }
+    }
+
+    func testExecutionRejectsMismatchedMalformedAndPreflightReceipts() async throws {
+        for (status, code, id) in [(500, "cleanup-incomplete", "another-plan"), (409, "needs-approval", "p1"), (500, "another-error", "p1")] {
+            let client = try makeClient { request in
+                Self.response(for: request, status: status, body: Data("{\"error\":\"refused\",\"code\":\"\(code)\",\"result\":{\"planId\":\"\(id)\",\"freed\":0,\"done\":0,\"refused\":0,\"failed\":0,\"manual\":0,\"ops\":[]}}".utf8))
+            }
+            do { _ = try await client.executePlan("p1"); XCTFail("unrelated result accepted") }
+            catch EbbClientError.http(let actual, _, let actualCode) { XCTAssertEqual(actual, status); XCTAssertEqual(actualCode, code) }
+        }
+        let client = try makeClient { request in
+            Self.response(for: request, status: 500, body: Data(#"{"error":"broken receipt","code":"cleanup-incomplete","result":{"planId":"p1"}}"#.utf8))
+        }
+        do { _ = try await client.executePlan("p1"); XCTFail("malformed result accepted") }
+        catch EbbClientError.http(let status, _, _) { XCTAssertEqual(status, 500) }
+    }
+
+    func testExecutionDecodesLegacySuccessWithoutNewReceiptFields() async throws {
+        let client = try makeClient { request in
+            Self.response(for: request, status: 200, body: Data(#"{"planId":"p1","freed":64,"done":1,"refused":0,"failed":0,"manual":0,"ops":null}"#.utf8))
+        }
+        let outcome = try await client.executePlan("p1")
+        XCTAssertEqual(outcome, .completed(PlanResult(planId: "p1", freed: 64, done: 1)))
+        XCTAssertFalse(outcome.requiresAttention)
+    }
+
     func testEventsUseHeaderAuthAndParseMultilineSSE() async throws {
         let client = try makeClient { request in
             XCTAssertEqual(request.httpMethod, "GET")

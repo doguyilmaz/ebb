@@ -33,13 +33,14 @@ type Event struct {
 }
 
 type Result struct {
-	PlanID  string `json:"planId"`
-	Freed   uint64 `json:"freed"`
-	Done    int    `json:"done"`
-	Refused int    `json:"refused"`
-	Failed  int    `json:"failed"`
-	Manual  int    `json:"manual"`
-	Ops     []Op   `json:"ops"`
+	PlanID      string `json:"planId"`
+	Freed       uint64 `json:"freed"`
+	Done        int    `json:"done"`
+	Refused     int    `json:"refused"`
+	Failed      int    `json:"failed"`
+	Manual      int    `json:"manual"`
+	Unprocessed int    `json:"unprocessed,omitempty"`
+	Ops         []Op   `json:"ops"`
 }
 
 type Executor struct {
@@ -57,7 +58,7 @@ type Executor struct {
 // plan saw, regular-file metadata must match the review, it must pass the
 // guard, and its owner app must not be running.
 func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result, error) {
-	res := Result{PlanID: p.ID, Ops: []Op{}}
+	res := Result{PlanID: p.ID, Unprocessed: len(p.Items), Ops: []Op{}}
 	euid := e.euid
 	if euid == nil {
 		euid = os.Geteuid
@@ -80,6 +81,7 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 		op := Op{ID: fmt.Sprintf("%s-%d", p.ID, i), PlanID: p.ID, Path: it.Path, Action: it.Action.Kind, Time: e.Env.Now(), Bytes: it.Bytes}
 		if it.Action.Kind == "manual" {
 			res.Manual++
+			res.Unprocessed--
 			fn(Event{Item: i, Path: it.Path, State: "manual"})
 			continue
 		}
@@ -104,10 +106,14 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			}
 			fn(Event{Item: i, Path: it.Path, State: "done", Bytes: it.Bytes})
 		}
-		if err := e.Log.Append(op); err != nil {
-			return res, err
-		}
+		res.Unprocessed--
+		// The action has already happened. Keep its receipt even if persisting
+		// history fails, so callers can report it and refresh the actual tree.
 		res.Ops = append(res.Ops, op)
+		if err := e.Log.Append(op); err != nil {
+			res.Ops[len(res.Ops)-1].LogError = err.Error()
+			return res, fmt.Errorf("cleanup stopped because its history could not be saved: %w", err)
+		}
 	}
 	return res, nil
 }

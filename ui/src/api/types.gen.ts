@@ -506,6 +506,7 @@ export interface Op {
   error?: string;
   trashUrl?: string;
   trashIdentity?: string;
+  logError?: string;
 }
 
 export interface PlanResult {
@@ -515,6 +516,7 @@ export interface PlanResult {
   refused: number;
   failed: number;
   manual: number;
+  unprocessed?: number;
   ops: Op[] | null;
 }
 
@@ -538,6 +540,12 @@ export interface PlanReview {
 
 export interface ReviewsResponse {
   reviews: PlanReview[] | null;
+}
+
+export interface PlanExecutionFailure {
+  error: string;
+  code: string;
+  result: PlanResult;
 }
 
 export const EVENTS = ["hello", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done"] as const;

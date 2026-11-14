@@ -289,24 +289,31 @@ final class EbbStore: ObservableObject {
         } catch { self.error = error.localizedDescription }
     }
 
-    func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanResult? {
+    func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanExecutionOutcome? {
         guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
         cleaning = true
         liveOperations.cleanup = nil
         defer { cleaning = false }
         let _: Plan = try await client.post("/plans/\(plan.id)/approve")
+        guard self.client === client else { throw CancellationError() }
         if approveOnly {
             await refreshReviews()
             return nil
         }
-        let result: PlanResult = try await client.post("/plans/\(plan.id)/execute")
+        let outcome = try await client.executePlan(plan.id)
+        guard self.client === client else { return outcome }
         reviews.removeAll { $0.id == plan.id }
-        selectedFindings.removeAll()
-        selectedPaths.removeAll()
+        let completedPaths = Set(outcome.result.ops.filter { $0.result == "done" }.map(\.path))
+        selectedPaths.subtract(completedPaths)
+        let reviewedFindings = Dictionary(grouping: plan.items, by: \.findingId)
+        selectedFindings = selectedFindings.filter { id in
+            guard let items = reviewedFindings[.some(id)] else { return true }
+            return !items.allSatisfy { completedPaths.contains($0.path) }
+        }
         invalidateResults()
         await refresh()
-        return result
+        return outcome
     }
 
     func findDuplicates(minSize: UInt64) async {

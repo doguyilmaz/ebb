@@ -5,11 +5,11 @@ import Testing
 
 @MainActor
 struct ReviewLifecycleTests {
-    private func fixture(source: String = "ui", state: String = "review", body: (EbbStore, PendingReview, String) async throws -> Void) async throws {
+    private func fixture(source: String = "ui", state: String = "review", items: [PlanItem]? = nil, execution: PlanResult? = nil, issue: String? = nil, body: (EbbStore, PendingReview, String) async throws -> Void) async throws {
         let token = "review-" + UUID().uuidString
-        let plan = Plan(id: "owned-review", created: "2026-11-14T03:00:00Z", expires: "2100-01-01T00:00:00.123456789Z", source: source, items: [PlanItem(path: "/scan/kept.txt", safety: "caution", action: FindingAction(kind: "trash"))], needsApproval: true, approved: state == "approved")
+        let plan = Plan(id: "owned-review", created: "2026-11-14T03:00:00Z", expires: "2100-01-01T00:00:00.123456789Z", source: source, items: items ?? [PlanItem(path: "/scan/kept.txt", safety: "caution", action: FindingAction(kind: "trash"))], needsApproval: true, approved: state == "approved")
         let review = PendingReview(plan: plan, state: state)
-        await ReviewFixtureTransport.shared.register(token, reviews: [review])
+        await ReviewFixtureTransport.shared.register(token, reviews: [review], execution: execution, issue: issue)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ReviewURLProtocol.self]
         let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: token, session: URLSession(configuration: configuration))
@@ -81,6 +81,25 @@ struct ReviewLifecycleTests {
             #expect(store.reviews.map(\.id) == [review.id])
             #expect(store.pages.loadedSections.contains(.apps))
             #expect(await ReviewFixtureTransport.shared.reads(token) == ["reviews"])
+        }
+    }
+
+    @Test func partialExecutionKeepsPendingSelectionsAndRemovesTheConsumedReview() async throws {
+        let items = ["/scan/a.dmg", "/scan/b.dmg"].map { PlanItem(path: $0, safety: "caution", action: FindingAction(kind: "trash"), findingId: "both-files") }
+        let result = PlanResult(planId: "owned-review", freed: 64, done: 1, unprocessed: 1, ops: [EbbCore.Operation(id: "owned-review-0", planId: "owned-review", path: items[0].path, action: "trash", time: "", bytes: 64, result: "done", trashUrl: "/scan/.Trash/a.dmg", logError: "disk full")])
+        try await fixture(items: items, execution: result, issue: "history could not be saved") { store, review, token in
+            store.selectedPaths = Set(items.map(\.path) + ["/scan/unrelated"])
+            store.selectedFindings = ["both-files", "unrelated"]
+            await store.refreshReviews()
+            let outcome = try await store.execute(review.plan, approveOnly: false)
+            #expect(outcome?.result == result)
+            #expect(outcome?.attentionMessage == "history could not be saved")
+            #expect(store.selectedPaths == ["/scan/b.dmg", "/scan/unrelated"])
+            #expect(store.selectedFindings == ["both-files", "unrelated"])
+            #expect(store.reviews.isEmpty)
+            #expect(!store.cleaning)
+            #expect(store.error == nil)
+            #expect(await ReviewFixtureTransport.shared.writes(token) == ["approve", "execute"])
         }
     }
 }

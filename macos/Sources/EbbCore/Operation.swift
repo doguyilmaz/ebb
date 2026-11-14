@@ -11,8 +11,9 @@ public struct Operation: Codable, Sendable, Equatable, Identifiable {
     public let error: String?
     public let trashUrl: String?
     public let trashIdentity: String?
+    public let logError: String?
 
-    public init(id: String, planId: String, path: String, action: String, time: String, bytes: UInt64 = 0, result: String, error: String? = nil, trashUrl: String? = nil, trashIdentity: String? = nil) {
+    public init(id: String, planId: String, path: String, action: String, time: String, bytes: UInt64 = 0, result: String, error: String? = nil, trashUrl: String? = nil, trashIdentity: String? = nil, logError: String? = nil) {
         self.id = id
         self.planId = planId
         self.path = path
@@ -23,5 +24,6 @@ public struct Operation: Codable, Sendable, Equatable, Identifiable {
         self.error = error
         self.trashUrl = trashUrl
         self.trashIdentity = trashIdentity
+        self.logError = logError
     }
 }

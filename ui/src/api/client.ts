@@ -66,6 +66,7 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public code?: string,
+    public result?: unknown,
   ) {
     super(message);
   }
@@ -194,8 +195,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     data = { error: text };
   }
   if (!res.ok) {
-    const e = data as { error?: string; code?: string } | null;
-    throw new ApiError(res.status, e?.error ?? res.statusText, e?.code);
+    const e = data as { error?: string; code?: string; result?: unknown } | null;
+    throw new ApiError(res.status, e?.error ?? res.statusText, e?.code, e?.result);
   }
   return data as T;
 }

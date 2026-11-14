@@ -147,11 +147,14 @@ func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		s.Notify(api.EventPlanProgress, e)
 	})
-	if err != nil && res.PlanID == "" {
+	if err != nil && (res.PlanID == "" || errors.Is(err, clean.ErrNeedsApproval) || errors.Is(err, clean.ErrExpired)) {
 		return nil, planError(err)
 	}
 	s.Notify(api.EventPlanDone, res)
 	s.Notify(api.EventFindingsChanged, nil)
 	s.Notify(api.EventPlansChanged, nil)
+	if err != nil {
+		return api.PlanExecutionFailure{Error: err.Error(), Code: "cleanup-incomplete", Result: res}, coded(http.StatusInternalServerError, "cleanup-incomplete", err.Error())
+	}
 	return res, planError(err)
 }

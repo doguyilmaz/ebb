@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.8 254
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.9 255
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.8`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.9`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -191,3 +191,7 @@ The final full/race, Swift, web and packaged checks are recorded with [native ob
 The fixed workspace footer opens saved local, assistant and terminal reviews with meaningful subjects and execution state. Review later keeps the review reachable; Discard review changes no files or underlying selections. Approved client requests stay visible until execution, expiry or explicit discard. A running review cannot be discarded or approved again. Legacy engines keep approval compatibility and cannot receive an unsupported discard request.
 
 The review sheet uses readable file names/actions, exact selectable location details and a bounded initial size that stays stable through execution and results. Native NSPopover close completion coordinates return to the sheet; Escape closes a detail before the review. Review-only events refresh the queue without rebuilding the file page, and connection-scoped capability reads avoid duplicate per-page health requests. See [native review evidence and limits](../docs/qa/native-review-lifecycle.md). Reviews remain engine-memory state with a ten-minute lifetime; durable transfer across engine shutdown is separate work.
+
+## Partial cleanup results (0.8.9 /255)
+
+A cleanup that stops after changing a file keeps its completed receipts and explicitly lists items not processed. The result remains a result: it offers no repeat execution of the consumed plan. Unprocessed and unrelated selections remain available for a new review. If history could not be written, the exact Trash location is available in Finder; the app does not promise a history-based Undo that was never saved. Native and web clients retain matching results alongside the HTTP failure, while ordinary API requests still fail normally. See [partial-cleanup evidence and limits](../docs/qa/native-partial-cleanup.md).

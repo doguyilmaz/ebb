@@ -111,6 +111,7 @@ struct EbbNativeSmoke {
         print("ok    plan, approval boundary, Trash, operation log and undo")
 
         try await checkReviewLifecycle(client: client, path: installer)
+        try await checkPartialExecution(client: client, root: root, paths: [installer, unusual.appendingPathComponent("report#1.bin").path])
 
         try await checkAppDataRemoval(client: client, apps: apps.apps, root: root)
 
@@ -168,7 +169,7 @@ struct EbbNativeSmoke {
         print("ok    app-data-only Trash and undo preserve the bundle and unselected locations")
     }
 
-    private static func waitForScan(_ client: EbbClient) async throws -> Status {
+    static func waitForScan(_ client: EbbClient) async throws -> Status {
         let deadline = Date().addingTimeInterval(30)
         while Date() < deadline {
             let status: Status = try await client.get("/status")

@@ -201,8 +201,8 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	a.mu.Lock()
 	e.ran = true
 	a.mu.Unlock()
-	if uerr := a.afterClean(r, res); uerr != nil && err == nil {
-		err = uerr
+	if uerr := a.afterClean(r, res); uerr != nil {
+		err = errors.Join(err, fmt.Errorf("cleanup results could not be saved to the scan; scan again to refresh the displayed files: %w", uerr))
 	}
 	return res, err
 }
