@@ -97,13 +97,7 @@ extension EbbStore {
                 supportsVerifiedDuplicateRemoval = engineCapabilities.contains("verified-duplicate-removal-v1")
             case .sources:
                 guard status?.last != nil else { return }
-                async let graph: SourceGraph = client.get("/sources")
-                async let inventory: PackageInventory = client.get("/packages")
-                let values = try await (graph, inventory)
-                try Task.checkCancellation()
-                guard pages.request == request else { return }
-                sources = values.0
-                packages = values.1
+                guard await loadInsights(client: client, request: request) else { return }
             case .history:
                 let response: HistoryResponse = try await client.get("/history")
                 try Task.checkCancellation()
@@ -133,6 +127,8 @@ extension EbbStore {
         pages.task = nil
         pages.request = UUID()
         loading = false
+        if sourcePhase.isLoading { sourcePhase = .unloaded }
+        if packagePhase.isLoading { packagePhase = .unloaded }
     }
 
     func invalidateResults() {

@@ -67,6 +67,7 @@ final class EbbStore: ObservableObject {
     let backgroundItemsState = BackgroundItemsState()
     let maintenanceState: MaintenanceState
     let historyState = HistoryState()
+    let packageBrowser = PackageBrowserState()
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
     @Published var reviewPlan: Plan?
@@ -80,7 +81,9 @@ final class EbbStore: ObservableObject {
     @Published var latestDiff: DiffResponse?
     @Published var presets: [CleanupPreset] = []
     @Published var sources: SourceGraph?
-    @Published var packages: PackageInventory?
+    @Published var packages: PackageInventory? { didSet { packageBrowser.replace(packages) } }
+    @Published var sourcePhase: InsightsReadPhase = .unloaded
+    @Published var packagePhase: InsightsReadPhase = .unloaded
     @Published var findingCategory: String?
     @Published var showCommands = false
     weak var commandSearchOwner: NSWindow?
@@ -198,7 +201,7 @@ final class EbbStore: ObservableObject {
         eventsTask?.cancel()
         pollingTask?.cancel()
         operationHistory.cancel()
-        pages.task?.cancel()
+        cancelPageLoad()
         let connecting = connectionTask
         connecting?.cancel()
         await connecting?.value

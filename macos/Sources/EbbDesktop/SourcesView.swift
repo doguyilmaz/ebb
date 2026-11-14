@@ -4,87 +4,42 @@ import SwiftUI
 struct SourcesView: View {
     @ObservedObject var store: EbbStore
     @AppStorage("sources.packages") private var packages = false
-
     var body: some View {
-        WorkspaceScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    EbbPageHeading(title: "Storage insights", subtitle: "See how folders, apps and file types use your space.")
-                    HStack(spacing: 2) {
-                        Button("Flows") { packages = false }.buttonStyle(EbbButtonStyle(tone: packages ? .quiet : .secondary))
-                        Button("Packages") { packages = true }.buttonStyle(EbbButtonStyle(tone: packages ? .secondary : .quiet))
-                    }.padding(3).background(EbbTheme.selected).clipShape(RoundedRectangle(cornerRadius: 8))
+        VStack(spacing: 0) {
+            HStack(spacing: 24) {
+                EbbPageHeading(title: "Storage insights", subtitle: packages ? "Find shared dependencies and see where each package lives." : "See how folders, apps and file types use your space.")
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 6) {
+                    Picker("Storage insight", selection: $packages) {
+                        Text("Space flows").tag(false)
+                        Text("Packages").tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).frame(width: 232)
+                    InsightsStatusBar(phase: phase, noun: packages ? "packages" : "space flows") { Task { await store.load(force: true) } }
+                }.frame(width: 360)
+            }.frame(height: 60).padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 14)
+            Divider().opacity(0.5)
+            if packages, let inventory = store.packages {
+                PackageWorkspace(store: store, state: store.packageBrowser, inventory: inventory)
+            } else if !packages, let graph = store.sources {
+                if graph.nodes.isEmpty {
+                    EmptyState(title: "No storage flows in this scan", message: "Scan a folder containing files to see how its space is shared.", symbol: "point.3.connected.trianglepath.dotted") { EmptyView() }
+                } else { SourceGraphPanel(store: store, graph: graph) }
+            } else {
+                EmptyState(title: emptyTitle, message: emptyMessage, symbol: packages ? "shippingbox" : "chart.bar.xaxis") {
+                    if phase.error != nil { Button("Try again") { Task { await store.load(force: true) } } }
                 }
-                if packages {
-                    if let inventory = store.packages {
-                        Text("\(inventory.projects) \(inventory.projects == 1 ? "project" : "projects") · \(DiskFormat.bytes(inventory.nodeModules)) in node_modules · \(DiskFormat.bytes(inventory.cacheBytes)) in package caches")
-                            .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
-                        EbbCard {
-                            HStack {
-                                Text("Packages across projects").font(EbbTheme.strong(15))
-                                Spacer()
-                                Text("Copies / total size").font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
-                            }
-                            ForEach(inventory.packages) { package in
-                                DisclosureGroup {
-                                    ForEach(package.projects, id: \.self) { path in
-                                        Button { Task { await store.openFolder(path) } } label: {
-                                            HStack { Text(path).font(EbbTheme.mono(10)).lineLimit(1).truncationMode(.middle); Spacer(); Image(systemName: "arrow.up.right") }
-                                        }.buttonStyle(EbbButtonStyle(tone: .quiet))
-                                    }
-                                } label: {
-                                    HStack {
-                                        Text(package.name).font(EbbTheme.strong(13))
-                                        Spacer()
-                                        Text("\(package.copies) \(package.copies == 1 ? "copy" : "copies")").foregroundStyle(EbbTheme.muted)
-                                        Text(DiskFormat.bytes(package.bytes)).font(EbbTheme.strong(12)).frame(width: 85, alignment: .trailing)
-                                    }.font(EbbTheme.body(12))
-                                }
-                            }
-                            if inventory.packages.isEmpty { Text("No project packages in this scan.").foregroundStyle(EbbTheme.muted) }
-                        }
-                        if !inventory.cache.isEmpty {
-                            EbbCard {
-                                Text("Cached packages").font(EbbTheme.strong(15))
-                                ForEach(inventory.cache) { cached in
-                                    HStack {
-                                        Text(cached.name).font(EbbTheme.body(12))
-                                        Spacer()
-                                        Text((cached.versions ?? []).joined(separator: ", ")).font(EbbTheme.mono(10)).foregroundStyle(EbbTheme.muted).lineLimit(1)
-                                        Text(DiskFormat.bytes(cached.bytes)).font(EbbTheme.body(12)).frame(width: 85, alignment: .trailing)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if let graph = store.sources {
-                    EbbCard {
-                        HStack {
-                            Text("Where the space comes from").font(EbbTheme.strong(15))
-                            Spacer()
-                            Text(DiskFormat.bytes(graph.total)).font(EbbTheme.body(12)).foregroundStyle(EbbTheme.muted)
-                            ChartExpandButton(chart: .sources) { store.expandedChart = .sources }
-                        }
-                        Text("Open a folder from Places. Hover a group to trace its links.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                        SourceFlowView(graph: graph) { path in Task { await store.openFolder(path) } }.frame(height: max(430, CGFloat((0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1) * 64 + 50))
-                    }
-                    EbbCard {
-                        HStack {
-                            Text("Owner").font(EbbTheme.strong(12)).frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Kind").font(EbbTheme.strong(12)).frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Size").font(EbbTheme.strong(12)).frame(width: 90, alignment: .trailing)
-                        }
-                        ForEach(Array(graph.links.filter { $0.to.hasPrefix("k:") }.enumerated()), id: \.offset) { _, link in
-                            HStack {
-                                Text(String(link.from.dropFirst(2))).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(EbbCategory.title(String(link.to.dropFirst(2)))).foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(DiskFormat.bytes(link.bytes)).monospacedDigit().frame(width: 90, alignment: .trailing)
-                            }.font(EbbTheme.body(12)).padding(.vertical, 3)
-                        }
-                    }
-                } else if store.loading { ProgressView("Reading sources…") }
-                else { Text("Sources appear after a scan.").foregroundStyle(EbbTheme.muted) }
-            }.padding(22)
-        }
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private var phase: InsightsReadPhase { packages ? store.packagePhase : store.sourcePhase }
+    private var emptyTitle: String {
+        if phase.isLoading || (phase == .unloaded && store.loading) { return packages ? "Reading packages…" : "Reading space flows…" }
+        if phase.error != nil { return packages ? "Packages couldn’t be read" : "Space flows couldn’t be read" }
+        return "Include your folders in a scan"
+    }
+    private var emptyMessage: String {
+        if phase.isLoading || (phase == .unloaded && store.loading) { return "Results will appear here when they’re ready." }
+        if phase.error != nil { return "Your scan is still available. Try reading this insight again." }
+        return packages ? "Scan your home or a project folder to inspect project dependencies and Bun’s package cache." : "Space flows appear after a scan."
     }
 }

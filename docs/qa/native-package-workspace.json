@@ -1,0 +1,165 @@
+{
+  "baseCommit": "c1603aa",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.27",
+  "build": 273,
+  "status": "final full native release suite, component and exact-package verification passed; live GUI unavailable",
+  "scope": "Native searchable package workspace, full returned versions/locations, bounded details, independent source/package publication and connection/cancellation ownership",
+  "baseline": {
+    "componentLog": "/tmp/ebb-native-273-before.log",
+    "loadingLog": "/tmp/ebb-native-273-loading-before.log",
+    "xctestFunctions": 6,
+    "functionsFailed": 5,
+    "failedAssertions": 6,
+    "evidence": [
+      "Held package metadata prevented available graph publication",
+      "Held graph prevented available inventory publication",
+      "Package failure discarded successful graph and raised a global error",
+      "Graph refresh failure raised a global error despite retained results",
+      "Retired connection published its held graph"
+    ],
+    "observation": "One-second held-response assertions establish request dependency; they are not measured latency percentiles"
+  },
+  "focused": {
+    "xctest": 8,
+    "swiftTesting": 10,
+    "status": "passed",
+    "log": "/tmp/ebb-native-273-focused-final.log"
+  },
+  "layout": {
+    "renders": 46,
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "pageSizes": [
+      "1112x704",
+      "900x704"
+    ],
+    "variants": [
+      "packages",
+      "long",
+      "cache",
+      "empty",
+      "loading",
+      "error",
+      "independent-error",
+      "cached-error",
+      "refreshing",
+      "no-matches",
+      "flows"
+    ],
+    "versionDetails": "390x340 scrollable full name and versions",
+    "stableListFrames": {
+      "1112x704": "(0,293,478,366)",
+      "900x704": "(0,293,410,350)"
+    },
+    "retainedImages": [
+      "native-packages-light.png",
+      "native-packages-long-dark.png",
+      "native-packages-narrow-light.png",
+      "native-packages-cache-dark.png",
+      "native-packages-cached-error-dark.png",
+      "native-packages-loading-light.png",
+      "native-packages-read-error-light.png",
+      "native-packages-versions-dark.png",
+      "native-sources-flows-light.png"
+    ],
+    "scope": "Nonvisible component rendering and geometry; no live external UI"
+  },
+  "behavior": {
+    "largeFixture": "2000 project entries +2 cached entries; final entry, project and version search preserve every supplied entry",
+    "virtualization": "Native table exposes all 2002 rows while fewer than 30 package cells exist in a 460x480 fixture viewport",
+    "scroll": "A new largest cached entry shifts the anchor index by one; retained package/within-row offset moves by exactly 64 points",
+    "selection": "Project and cache records with the same name have separate identities; selected project survives sorting/same inventory refresh",
+    "lifecycle": "Stale represented menus, disabled/detached callbacks and retained-view action-owner release checked",
+    "noNewDiskIO": "Package search/sort/selection use the received in-memory inventory"
+  },
+  "coverageLimits": {
+    "serverUnchanged": true,
+    "largestPackagesPerSource": 200,
+    "projectLocationsPerPackage": 20,
+    "versionMetadataReadBudget": 3000,
+    "note": "Existing server bounds remain explicit in the UI; all returned records/versions/locations remain accessible, not a claim of exhaustive dependency inventory"
+  },
+  "unchangedSources": {
+    "go": "No Go source changes since c1603aa; prior full final suite passed 29 tested packages",
+    "web": "No TypeScript source changes; prior 78 tests/241 expectations and typecheck passed; production embedded web bundle rebuilt with 0.8.27"
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "Live pointer, keyboard traversal, popover placement and trackpad smoothness",
+      "Whole-app FPS/startup or lifetime memory leak freedom",
+      "Full engine rewrite, exhaustive package discovery, automatic dependency removal or feature parity"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-273-before.log",
+    "/tmp/ebb-native-273-loading-before.log",
+    "/tmp/ebb-native-273-first-after.log",
+    "/tmp/ebb-native-273-second-after.log",
+    "/tmp/ebb-native-273-layout.log",
+    "/tmp/ebb-native-273-focused.log",
+    "/tmp/ebb-native-273-focused-final.log",
+    "/tmp/ebb-native-273-swift-tests.log",
+    "/tmp/ebb-native-273-web-build.log",
+    "/tmp/ebb-native-273-package.log",
+    "/tmp/ebb-native-273-smoke.log",
+    "/tmp/ebb-native-273-handoff-smoke.log",
+    "/tmp/ebb-native-273-service-review-smoke.log"
+  ],
+  "fullNative": {
+    "configuration": "release",
+    "status": "passed",
+    "xctest": 242,
+    "swiftTesting": 159,
+    "total": 401,
+    "log": "/tmp/ebb-native-273-swift-tests.log"
+  },
+  "package": {
+    "version": "0.8.27",
+    "build": 273,
+    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "31b39abf20aeec71d651391d4055652ee71748a3f1341aa47474884cef7febaf",
+    "candidateDesktopSHA256": "d1ecd373de799b049a97bf5dc32bf650eda5c08da2542590850f5725f0907f8a",
+    "isolatedQAHelperSHA256": "31b39abf20aeec71d651391d4055652ee71748a3f1341aa47474884cef7febaf",
+    "isolatedQADesktopSHA256": "3e9ad27913cf6bec5b18441e080e299a9e6cf65cff22d660056879f6a7b6d1d3",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false,
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed without launchctl; Demo fixtures preserved",
+    "packagedFrom": "c1603aa plus the dirty working-tree changes in this wave; packaged before this wave commit"
+  },
+  "cleanup": {
+    "paths": [
+      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-273-before",
+      "/tmp/ebb-native-273-after",
+      "/tmp/ebb-native-273-layout",
+      "/tmp/ebb-native-273-final-renders"
+    ],
+    "removedAllocatedMiB": 1118.16,
+    "removedLogicalMiB": 1092.0,
+    "freeBeforeGiB": 40.34,
+    "freeAfterGiB": 41.44,
+    "scope": "Only completed owned SwiftPM intermediates and component-render dumps; selected evidence, package/QA, installed app/service, comparison app, private files and embedded web assets preserved"
+  },
+  "implementationChecks": {
+    "firstAfter": "6 original loading functions passed",
+    "layoutDraft": "One layout function caught ten narrow-name-width assertions; corrected by widening the list, not reducing its font/legibility threshold",
+    "finalFocused": "8 XCTest +10 Swift Testing passed",
+    "webProductionBuild": "passed with VITE_EBB_VERSION=0.8.27",
+    "diffCheck": "passed"
+  }
+}

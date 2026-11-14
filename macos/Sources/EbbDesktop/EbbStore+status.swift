@@ -20,6 +20,8 @@ extension EbbStore {
             volume = nil
             sources = nil
             packages = nil
+            sourcePhase = .unloaded; packagePhase = .unloaded
+            packageBrowser.reset()
             overviewSlice = nil
             ages = nil
             findings = []
