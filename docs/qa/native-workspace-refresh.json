@@ -1,0 +1,109 @@
+{
+  "baseCommit": "0f65a2b",
+  "branch": "feat/native-workspace",
+  "version": "0.8.25",
+  "build": 271,
+  "status": "final native, component and exact-package fixture verification passed; live GUI remains unavailable",
+  "scope": "Keep review-list failures and delay independent of native connection/workspace refresh; own/coalesce refresh per connection; bounded saved-review presentation",
+  "baseline": {
+    "log": "/tmp/ebb-native-271-refresh-before.log",
+    "xctestFunctions": 7,
+    "functionsFailed": 5,
+    "failedAssertions": 12,
+    "evidence": [
+      "Healthy status became a failed connection when saved reviews returned 503",
+      "Review 503 prevented status/page publication and raised a global error",
+      "Held review response prevented usable Settings-page publication within the test observation",
+      "Replacement-connection refresh was swallowed by the old refresh flag",
+      "Successful review reload retained its old read error"
+    ],
+    "note": "The one-second wait is a deterministic held-response observation, not a measured startup percentile"
+  },
+  "nativeVerification": {
+    "newWorkspaceFunctions": 15,
+    "newLayoutFunctions": 2,
+    "focused": "20 XCTest +8 Swift Testing passed",
+    "finalFullSuite": "passed",
+    "xctest": 228,
+    "swiftTestingFunctions": 149,
+    "totalFunctions": 377,
+    "newComponentRenders": 26,
+    "retainedImages": [
+      "native-review-queue-ready-light.png",
+      "native-review-queue-loading-dark.png",
+      "native-review-queue-checking-light.png",
+      "native-review-queue-cached-error-dark.png",
+      "native-review-queue-empty-error-light.png",
+      "native-review-queue-details-light.png"
+    ],
+    "geometry": [
+      "Empty:420x266; list=(20,141,380,76) across six states and both appearances",
+      "Cached (two reviews):420x374; list=(20,141,380,184) across six states and both appearances",
+      "Long selectable details:390x220 with vertically scrollable content"
+    ]
+  },
+  "implementation": [
+    "Owned shared workspace refresh; same-client requests coalesce with one requested repeat",
+    "New connection retires the old refresh and its cleanup; stop/reconnect cancel owned background reads",
+    "Saved review refresh has an independent task, request identity and unloaded/loading/ready/failed phase",
+    "Read errors recover independently of chosen-review errors; explicit panel retry clears the action error",
+    "Cached rows remain available during read delay/failure; empty is stated only after a successful empty result",
+    "Long errors move to a selectable 390x220 detail surface"
+  ],
+  "unchangedSources": {
+    "go": "No Go source change since build 269; prior full suite passed 29 tested packages",
+    "web": "No TypeScript source change; prior 78 tests/241 expectations and typecheck passed. Production bundle rebuilt with 0.8.25"
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "Live keyboard, pointer, popover placement and trackpad behavior",
+      "Real host launchd changes",
+      "Whole-app startup/FPS/zero-leak or complete-security coverage"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-271-refresh-compile.log",
+    "/tmp/ebb-native-271-refresh-before.log",
+    "/tmp/ebb-native-271-refresh-after.log",
+    "/tmp/ebb-native-271-refresh-layout.log",
+    "/tmp/ebb-native-271-swift-tests.log",
+    "/tmp/ebb-native-271-web-build.log",
+    "/tmp/ebb-native-271-package.log",
+    "/tmp/ebb-native-271-smoke.log",
+    "/tmp/ebb-native-271-handoff-smoke.log",
+    "/tmp/ebb-native-271-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.25",
+    "build": 271,
+    "candidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "f8939419c914ffff9cb018dc01e6120ebcdebcfe76f0d4dc7b33a1090eeee0e8",
+    "candidateDesktopSHA256": "c1cfea2986230696a85273e7027731ee42c375997b5c42c332c487114b37d43b",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed without launchctl; all four Demo review actions refuse and preserve fixtures",
+    "isolatedQA": "updated while closed; not launched",
+    "installedServiceChanged": false
+  },
+  "cleanup": {
+    "paths": [
+      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-271-review-renders",
+      "/tmp/ebb-native-271-final"
+    ],
+    "removedAllocatedMiB": 526.85,
+    "removedLogicalMiB": 519.27,
+    "freeBeforeGiB": 9.28,
+    "freeAfterGiB": 9.8,
+    "scope": "Owned completed SwiftPM build and component-render directories only; packages, retained evidence, private fixtures, comparison app, installed service and embedded web assets preserved"
+  }
+}

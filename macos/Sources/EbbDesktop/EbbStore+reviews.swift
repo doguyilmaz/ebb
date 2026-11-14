@@ -15,13 +15,44 @@ extension EbbStore {
         return external + local.filter { saved in !external.contains { $0.id == saved.id } }
     }
 
-    func refreshReviews() async {
-        guard let client else { return }
+    func startReviewRefresh() {
+        guard client != nil else { return }
+        reviewRefreshTask?.cancel()
+        let id = UUID(); reviewRefreshID = id
+        reviewRefreshTask = Task { [weak self] in
+            guard let self else { return }
+            defer { if reviewRefreshID == id { reviewRefreshTask = nil } }
+            await refreshReviews()
+        }
+    }
+
+    func cancelReviewRefresh() {
+        reviewRefreshTask?.cancel(); reviewRefreshTask = nil
+        reviewRefreshID = UUID(); reviewQueueReadID = UUID()
+        reviewQueuePhase = .unloaded
+    }
+
+    func refreshReviews(clearActionError: Bool = false) async {
+        guard !Task.isCancelled, let client else { return }
+        let request = UUID(); reviewQueueReadID = request
+        let previous = reviewQueuePhase
+        reviewQueuePhase = .loading(snapshot: previous.hasSnapshot)
+        if clearActionError { reviewQueueActionError = nil }
+        defer {
+            if self.client === client, reviewQueueReadID == request, reviewQueuePhase.isLoading {
+                reviewQueuePhase = previous.isLoading ? (previous.hasSnapshot ? .ready : .unloaded) : previous
+            }
+        }
         do {
             let current = try await fetchReviews(client)
-            guard !Task.isCancelled, self.client === client else { return }
+            guard !Task.isCancelled, self.client === client, reviewQueueReadID == request else { return }
             if reviews != current { reviews = current }
-        } catch { if !Task.isCancelled, self.client === client { reviewQueueError = error.localizedDescription } }
+            reviewQueuePhase = .ready
+        } catch {
+            if !Task.isCancelled, self.client === client, reviewQueueReadID == request {
+                reviewQueuePhase = .failed(message: error.localizedDescription, snapshot: previous.hasSnapshot)
+            }
+        }
     }
 
     func openReview(_ review: PendingReview, owner: NSWindow? = nil) async {

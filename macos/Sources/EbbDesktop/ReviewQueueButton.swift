@@ -16,7 +16,7 @@ struct ReviewQueueButton: NSViewRepresentable {
 
     func updateNSView(_ button: NSButton, context: Context) {
         button.title = store.reviews.isEmpty ? "Reviews" : "Reviews (\(store.reviews.count))"
-        button.toolTip = "Saved cleanup reviews"
+        button.toolTip = store.reviewQueueError == nil ? "Saved cleanup reviews" : "Saved cleanup reviews · needs attention"
         button.invalidateIntrinsicContentSize()
         context.coordinator.update(anchor: button)
     }

@@ -43,7 +43,12 @@ final class EbbStore: ObservableObject {
     @Published var reviews: [PendingReview] = []
     @Published var supportsReviewLifecycle = false
     @Published var showReviews = false
-    @Published var reviewQueueError: String?
+    @Published var reviewQueuePhase: ReviewQueuePhase = .unloaded
+    @Published var reviewQueueActionError: String?
+    var reviewQueueError: String? {
+        get { reviewQueueActionError ?? reviewQueuePhase.error }
+        set { reviewQueueActionError = newValue }
+    }
     var reviewAfterPopover: PendingReview?
     weak var reviewQueueOwner: NSWindow?
     @Published var settings: EbbCore.Settings?
@@ -88,8 +93,10 @@ final class EbbStore: ObservableObject {
     private var eventsTask: Task<Void, Never>?
     private var pollingTask: Task<Void, Never>?
     let pages = PageLoadState()
-    private var refreshing = false
-    private var refreshAgain = false
+    var workspaceRefresh: WorkspaceRefreshRequest?
+    var reviewRefreshTask: Task<Void, Never>?
+    var reviewRefreshID = UUID()
+    var reviewQueueReadID = UUID()
     private var connectionTask: Task<Void, Never>?
     private var stopping = false
     var restoreRequest: UUID?
@@ -143,14 +150,16 @@ final class EbbStore: ObservableObject {
             supportsVerifiedDuplicateRemoval = false
             supportsReviewLifecycle = health?.capabilities?.contains("review-lifecycle-v1") == true
             reviews = []
+            reviewQueuePhase = .unloaded
+            reviewQueueActionError = nil
             eventWarning = nil
             liveScan.notice = nil
             liveOperations.duplicates = nil
             accept(initial)
             duplicates = currentDuplicates
             connection = .ready(client)
-            reviews = try await fetchReviews(client)
             observe(client)
+            startReviewRefresh()
         } catch is CancellationError {
             await launcher.stop()
         } catch {
@@ -170,6 +179,8 @@ final class EbbStore: ObservableObject {
         busyAction = nil
         liveScan.command = .idle
         liveScan.stopRequested = false
+        cancelRefresh()
+        cancelReviewRefresh()
         showServiceSettings = false
         pendingPaletteDestination = nil
         commandSearchOwner = nil
@@ -187,32 +198,6 @@ final class EbbStore: ObservableObject {
         await maintenanceState.stop()
         await launcher.stop()
         connection = .opening
-    }
-
-    func refresh() async {
-        guard let client else { return }
-        if refreshing { refreshAgain = true; return }
-        refreshing = true
-        defer { refreshing = false }
-        repeat {
-            refreshAgain = false
-            do {
-                async let current: Status = client.get("/status")
-                async let pending = fetchReviews(client)
-                let values = try await (current, pending)
-                guard self.client === client else { return }
-                accept(values.0)
-                if reviews != values.1 { reviews = values.1 }
-                if duplicateRunning {
-                    let state: DuplicatesState = try await client.get("/duplicates")
-                    guard self.client === client else { return }
-                    duplicates = state
-                }
-                await load(force: true)
-            } catch {
-                if !Task.isCancelled, self.client === client { self.error = error.localizedDescription }
-            }
-        } while refreshAgain && !Task.isCancelled
     }
 
     func loadSettings() async {
@@ -446,6 +431,8 @@ final class EbbStore: ObservableObject {
         guard connectionTask == nil, !stopping, !cleaning, busyAction == nil else { return }
         eventsTask?.cancel()
         pollingTask?.cancel()
+        cancelRefresh()
+        cancelReviewRefresh()
         cancelPageLoad()
         connection = .opening
         await connect()
