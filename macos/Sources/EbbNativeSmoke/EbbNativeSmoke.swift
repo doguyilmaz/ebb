@@ -136,6 +136,7 @@ struct EbbNativeSmoke {
         }
         try check(name == "hello", "The event stream did not send hello")
         print("ok    authenticated live event stream")
+        try await checkConcurrentEngineLaunches(environment: env)
         print("all native integration checks passed")
     }
 

@@ -9,8 +9,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -18,8 +16,6 @@ import (
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/server/assets"
-	"github.com/doguyilmaz/ebb/internal/state"
-	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
 type Server struct {
@@ -217,23 +213,17 @@ func decode(r *http.Request, v any) error {
 	return nil
 }
 
-// LoadOrCreateToken keeps one API token per machine in the state folder, so
-// a restarted server keeps working for an open page.
-func LoadOrCreateToken(env sys.Env) (string, error) {
-	p := filepath.Join(sys.StateDir(env), "ui-token")
-	if b, err := os.ReadFile(p); err == nil && len(strings.TrimSpace(string(b))) >= 32 {
-		return strings.TrimSpace(string(b)), nil
-	}
-	tok := state.NewToken()
-	return tok, state.WriteAtomic(p, []byte(tok+"\n"), 0o600)
-}
-
 // Serve listens on addr (loopback) until ctx ends.
 func Serve(ctx context.Context, s *Server, addr string, ready func(url string)) error {
-	ln, err := net.Listen("tcp", addr)
+	owner, err := claimEngine(s.app.Env)
 	if err != nil {
 		return err
 	}
+	defer owner.Close()
+	return owner.Serve(ctx, s, addr, false, ready)
+}
+
+func serveListener(ctx context.Context, s *Server, ln net.Listener, ready func(url string)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{Handler: s, ReadHeaderTimeout: 10 * time.Second,
@@ -256,7 +246,7 @@ func Serve(ctx context.Context, s *Server, addr string, ready func(url string)) 
 		_ = srv.Shutdown(context.Background())
 		<-drained
 	}()
-	err = srv.Serve(ln)
+	err := srv.Serve(ln)
 	close(served)
 	<-stopped
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {

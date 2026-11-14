@@ -44,4 +44,23 @@ final class EngineLauncherTests: XCTestCase {
         await launcher.stop()
         XCTAssertEqual(launcher.ownership, .none)
     }
+
+    func testOwnedReadinessRequiresBothTheChildPIDAndPort() {
+        let record = EngineServerRecord(pid: 123, port: 47435, version: "0.8.6", daemon: false)
+        XCTAssertTrue(record.belongsTo(pid: 123, port: 47435))
+        XCTAssertFalse(record.belongsTo(pid: 124, port: 47435))
+        XCTAssertFalse(record.belongsTo(pid: 123, port: 47436))
+    }
+
+    func testInvalidDiscoveryValuesCannotClaimChildOwnership() {
+        for record in [
+            EngineServerRecord(pid: 0, port: 47435, version: "0.8.6", daemon: false),
+            EngineServerRecord(pid: Int.max, port: 47435, version: "0.8.6", daemon: false),
+            EngineServerRecord(pid: 123, port: 0, version: "0.8.6", daemon: false),
+            EngineServerRecord(pid: 123, port: 65536, version: "0.8.6", daemon: false),
+        ] {
+            XCTAssertFalse(record.isValid)
+            XCTAssertFalse(record.belongsTo(pid: record.pid, port: record.port))
+        }
+    }
 }

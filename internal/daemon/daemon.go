@@ -17,6 +17,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/config"
 	"github.com/doguyilmaz/ebb/internal/server"
+	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/svc"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/units"
@@ -56,6 +57,14 @@ var ErrRunning = errors.New("the background service is already running")
 // which launchd would answer by starting it again at once.
 func Run(ctx context.Context, a *app.App, opt Options) error {
 	env := a.Env
+	lease, err := state.TryLease(filepath.Join(sys.StateDir(env), "daemon.lock"))
+	if errors.Is(err, state.ErrLeaseBusy) {
+		return ErrRunning
+	}
+	if err != nil {
+		return err
+	}
+	defer lease.Close()
 	d := &daemon{a: a, opt: opt, dir: sys.StateDir(env), st: api.Daemon{PID: os.Getpid(), Exe: realExe(), Started: env.Now()}, access: volume.HasFullDiskAccess}
 	if cur := svc.Local(env).Read(); cur.Running && cur.PID != os.Getpid() {
 		return ErrRunning
@@ -71,28 +80,27 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 		d.st.PID, d.st.Waiting = 0, false
 		d.save()
 	}()
-	if !d.waitForWindow(ctx) {
-		return nil
-	}
-	token, err := server.LoadOrCreateToken(env)
+	owner, err := d.claimWindow(ctx)
 	if err != nil {
 		return err
 	}
+	if owner == nil {
+		return nil
+	}
+	defer owner.Close()
 	port := opt.Port
 	if port == 0 {
 		port = a.Config().Server.Port
 	}
-	d.s = server.New(a, opt.Version, token)
+	d.s = server.New(a, opt.Version, owner.Token())
 	runCtx, stopRun := context.WithCancel(ctx)
 	defer stopRun()
 	served := make(chan error, 1)
 	go func() {
-		served <- server.Serve(runCtx, d.s, fmt.Sprintf("127.0.0.1:%d", port), func(string) {
-			_ = server.WriteStatus(env, server.Status{PID: os.Getpid(), Port: port, Version: opt.Version, Started: d.st.Started, Daemon: true})
+		served <- owner.Serve(runCtx, d.s, fmt.Sprintf("127.0.0.1:%d", port), true, func(string) {
 			d.logf("serving on 127.0.0.1:%d", port)
 		})
 	}()
-	defer server.RemoveStatus(env)
 	watchDone := make(chan struct{})
 	go func() { defer close(watchDone); a.Watch(runCtx) }()
 	defer func() {
@@ -129,6 +137,25 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 			d.check(ctx)
 		}
 	}
+}
+
+func (d *daemon) claimWindow(ctx context.Context) (*server.EngineOwner, error) {
+	for d.waitForWindow(ctx) {
+		owner, err := server.OpenEngine(d.a.Env)
+		if !errors.Is(err, server.ErrEngineOwned) {
+			return owner, err
+		}
+		// Another process can claim the engine before publishing discovery.
+		// Stay a waiting daemon; never rewrite that owner's token or record.
+		d.st.Waiting = true
+		d.save()
+		select {
+		case <-ctx.Done():
+			return nil, nil
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	return nil, nil
 }
 
 func (d *daemon) waitForWindow(ctx context.Context) bool {

@@ -25,7 +25,7 @@ func TestStatusLiveness(t *testing.T) {
 	if _, ok := Live(env); ok {
 		t.Fatal("a dead pid is no server")
 	}
-	RemoveStatus(env)
+	os.Remove(statusPath(env))
 	if _, err := os.Stat(statusPath(env)); !os.IsNotExist(err) {
 		t.Fatal("status file left behind")
 	}

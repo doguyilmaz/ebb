@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-14",
+  "version": "0.8.6",
+  "build": 252,
+  "branch": "feat/native-workspace",
+  "helperSHA256": "95328145efd3644d84471a2d0a125da85ca1e45b49512eda7e8720c6a8076b36",
+  "reproducedBefore": [
+    "Two Serve owners accepted the same state directory on different ephemeral ports",
+    "32 simultaneous initial LoadOrCreateToken callers returned 32 distinct tokens",
+    "A second serveHere failing to bind removed the first serving engine discovery record",
+    "New native concurrency probe against unchanged pre-fix runtime and packaged 0.8.5 /250 helper failed with a child bind/address-in-use startup error"
+  ],
+  "implementation": {
+    "capability": "engine-owner-v1",
+    "engineLease": "engine.lock held from before token bootstrap through HTTP, operation callback and watcher drain, then own-instance discovery removal",
+    "daemonLease": "daemon.lock also owns waiting-daemon status until final status save",
+    "recordIdentity": "Random instance field; Close removes only the matching discovery record while ownership remains held",
+    "token": "Existing valid token reused; new token created under engine lease; contending token-only clients wait at most two seconds for the saved token; missing token is never rotated under a live owner",
+    "failedDiscoveryPublication": "Startup returns an error before advertising readiness and closes its listener",
+    "startupContentionExitCode": 75,
+    "nativeReadiness": "Owned readiness requires discovery PID/port matching the actual child and a healthy endpoint; validated record is rechecked after health",
+    "nativeContender": "A losing helper may exit 75 or discover the winner and exit 0; native launcher waits within startup deadline, connects to validated owner, stops only losing child, and retains reused ownership",
+    "nativeOwnChildExclusion": "Foreign-owner lookup excludes the child PID so a stale-record replacement cannot cause own child to be stopped as a contender"
+  },
+  "checks": {
+    "newGoRootTests": 11,
+    "fullGo": {
+      "passedRootTests": 425,
+      "testedPackages": 29,
+      "noTestPackages": 4,
+      "skippedOptInRootTests": 3
+    },
+    "focusedRace": {
+      "passedRootTests": 170,
+      "testedPackages": 6,
+      "skippedOptInRootTests": 1
+    },
+    "goVet": "pass",
+    "swiftRelease": {
+      "passedTests": 155,
+      "failures": 0,
+      "newTests": 2
+    },
+    "packagedNativeSmoke": "pass",
+    "packagedHandoffProcessSmoke": "pass",
+    "strictCandidateAndQASignatures": "pass",
+    "webSourcesChanged": false,
+    "webSuiteRepeated": false
+  },
+  "nativeConcurrencySmoke": {
+    "exactPackagedHelper": true,
+    "pairs": 5,
+    "samePortPairs": 3,
+    "differentPortPairs": 2,
+    "freshRecordPairs": 2,
+    "deadRecordPairs": 3,
+    "oneOwnedAndOneReusedPerPair": "pass",
+    "bothAuthenticatedStatusRequests": "pass",
+    "ownerReconnectRemainsOwned": "pass",
+    "reusedQuitLeavesOwnerResponding": "pass",
+    "ownerQuitRemovesDiscovery": "pass",
+    "generatedHomesRemoved": "pass"
+  },
+  "gui": {
+    "isolatedQAEngineReported": "0.8.6",
+    "appearance": "light",
+    "normalIdleQuit": "pass",
+    "qaProcessesRemaining": 0,
+    "previewPreserved": true,
+    "installedServicePreserved": true,
+    "hostScanCleanupOrServiceChange": false
+  },
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesBefore": 387260416,
+    "approxMiB": 369.3,
+    "method": "du -sk before removing owned SwiftPM intermediates",
+    "meaningfulPackagesPreserved": true
+  },
+  "limits": [
+    "Advisory ownership applies to updated cooperating servers and daemons; legacy engines do not participate",
+    "Legacy live discovery prevents takeover; legacy process identity still relies on existing same-program liveness validation",
+    "No automatic launchd definition/executable swap, KeepAlive coordination or rollback yet",
+    "Existing raw service restart paths are not migrated to the handoff protocol",
+    "Native update/review-discard/recovery UI remains unfinished",
+    "Not a transaction for all configuration, history or paired snapshot readers",
+    "No new scan-speed, FPS, zero-memory-leak or complete-security claim"
+  ]
+}

@@ -44,12 +44,12 @@ func newOpenCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			token, err := server.LoadOrCreateToken(a.Env)
-			if err != nil {
-				return err
-			}
 			out := cmd.OutOrStdout()
 			show := func(port int) error {
+				token, err := server.LoadOrCreateToken(a.Env)
+				if err != nil {
+					return err
+				}
 				link, err := window.Link(a, origin, port, token)
 				if err != nil {
 					return err
@@ -92,7 +92,7 @@ func newOpenCmd(g *globals) *cobra.Command {
 				return show(st.Port)
 			default:
 				port := a.Config().Server.Port
-				return serveHere(cmd, a, token, port, func(string) {
+				return serveHere(cmd, a, port, func(string) {
 					fmt.Fprintln(out, "ebb is running in this terminal. Press Ctrl-C or close the terminal to stop it.")
 					if err := show(port); err != nil {
 						fmt.Fprintln(cmd.ErrOrStderr(), "error:", err)

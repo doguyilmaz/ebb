@@ -26,15 +26,7 @@ public final class EngineLauncher {
         if let handle = launchHandle {
             if handle.process.isRunning {
                 guard !handle.terminationRequested else { throw EngineLauncherError.processStopping }
-                // Reconnect to our child without relabelling it as an
-                // existing daemon. This also handles a server.json write that
-                // is still catching up after the process became healthy.
-                try await waitForHealth(port: paths.port, process: handle.process)
-                let token = try readToken(at: paths.token)
-                let client = try EbbClient(baseURL: Self.baseURL(port: paths.port), token: token)
-                connection = client
-                ownership = .launchedByApp
-                return client
+                return try await connectToStartedEngine(paths: paths, handle: handle)
             }
             finish(handle)
         }
@@ -49,11 +41,7 @@ public final class EngineLauncher {
         launchHandle = handle
         ownership = .launchedByApp
         do {
-            try await waitForHealth(port: paths.port, process: handle.process)
-            let token = try readToken(at: paths.token)
-            let client = try EbbClient(baseURL: Self.baseURL(port: paths.port), token: token)
-            connection = client
-            return client
+            return try await connectToStartedEngine(paths: paths, handle: handle)
         } catch {
             await stop()
             throw error
@@ -87,20 +75,25 @@ public final class EngineLauncher {
         finish(handle)
     }
 
-    private func connectToExisting(paths: EnginePaths) async throws -> EbbClient? {
-        guard fileManager.fileExists(atPath: paths.serverRecord.path) else {
-            return nil
-        }
+    private func readServerRecord(paths: EnginePaths) throws -> EngineServerRecord? {
         let record: EngineServerRecord
         do {
             let data = try Data(contentsOf: paths.serverRecord)
             record = try JSONDecoder().decode(EngineServerRecord.self, from: data)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
         } catch {
             throw EngineLauncherError.invalidServerRecord
         }
-        guard record.pid > 0, record.pid <= Int(Int32.max), (1...65_535).contains(record.port) else {
+        guard record.isValid else {
             throw EngineLauncherError.invalidServerRecord
         }
+        return record
+    }
+
+    private func connectToExisting(paths: EnginePaths, excludingPID: Int? = nil, deadline: Date = Date().addingTimeInterval(10)) async throws -> EbbClient? {
+        guard let record = try readServerRecord(paths: paths) else { return nil }
+        guard record.pid != excludingPID else { return nil }
         guard EngineProcessIdentity.isAlive(pid: record.pid) else {
             return nil
         }
@@ -109,7 +102,7 @@ public final class EngineLauncher {
         }
 
         do {
-            try await waitForHealth(port: record.port, process: nil)
+            try await waitForHealth(port: record.port, process: nil, deadline: deadline)
         } catch EngineLauncherError.readinessTimedOut {
             if !EngineProcessIdentity.isAlive(pid: record.pid) {
                 return nil
@@ -118,9 +111,50 @@ public final class EngineLauncher {
         } catch EngineLauncherError.serverNotReady {
             throw EngineLauncherError.serverNotReady
         }
-
+        guard try readServerRecord(paths: paths) == record, EngineProcessIdentity.isAlive(pid: record.pid) else { return nil }
         let token = try readToken(at: paths.token)
         return try EbbClient(baseURL: Self.baseURL(port: record.port), token: token)
+    }
+
+    private func connectToStartedEngine(paths: EnginePaths, handle: EngineLaunchHandle) async throws -> EbbClient {
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            try Task.checkCancellation()
+            let record = try readServerRecord(paths: paths)
+            if let record, record.pid != Int(handle.process.processIdentifier),
+               let existing = try await connectToExisting(paths: paths, excludingPID: Int(handle.process.processIdentifier), deadline: deadline) {
+                // A concurrent app won bootstrap. Stop only our losing child;
+                // its healthy endpoint must never be labelled as our process.
+                await stop()
+                guard launchHandle == nil else { throw EngineLauncherError.processStopping }
+                connection = existing
+                ownership = .reusedExisting
+                return existing
+            }
+            if handle.process.isRunning {
+                if record?.belongsTo(pid: Int(handle.process.processIdentifier), port: paths.port) == true {
+                    var healthy = false
+                    do {
+                        let health = try await fetchHealth(port: paths.port)
+                        healthy = health.ok && health.port == paths.port
+                    } catch is CancellationError { throw CancellationError() }
+                    catch { /* The owning server may still be starting. */ }
+                    if healthy, handle.process.isRunning, try readServerRecord(paths: paths) == record {
+                        let token = try readToken(at: paths.token)
+                        let client = try EbbClient(baseURL: Self.baseURL(port: paths.port), token: token)
+                        connection = client
+                        ownership = .launchedByApp
+                        return client
+                    }
+                }
+            } else if ![0, 75].contains(handle.process.terminationStatus) {
+                throw processError(handle.process)
+            }
+            // Exit 75 means a cooperating engine owns startup; exit 0 may be
+            // `serve` discovering that owner. Wait for its record, never relaunch.
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        throw EngineLauncherError.readinessTimedOut
     }
 
     private func launch(paths: EnginePaths) throws -> EngineLaunchHandle {
@@ -154,8 +188,7 @@ public final class EngineLauncher {
         return EngineLaunchHandle(process: process, stderrURL: stderrURL, stderrHandle: stderrHandle)
     }
 
-    private func waitForHealth(port: Int, process: Process?) async throws {
-        let deadline = Date().addingTimeInterval(10)
+    private func waitForHealth(port: Int, process: Process?, deadline: Date) async throws {
         while Date() < deadline {
             try Task.checkCancellation()
             if let process, !process.isRunning {

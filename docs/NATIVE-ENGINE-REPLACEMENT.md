@@ -1,6 +1,6 @@
 # Native engine replacement — implementation plan
 
-Current checkpoint: 2026-11-14, `0.8.5` / `250`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
+Current checkpoint: 2026-11-14, `0.8.6` / `252`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
 
 ## Completed building blocks
 
@@ -8,13 +8,14 @@ Current checkpoint: 2026-11-14, `0.8.5` / `250`, `feat/native-workspace`. This r
 - Cooperative shutdown closes heavy-operation admission and joins HTTP handlers, work callbacks and watchers.
 - A shared nonblocking operation lease serializes updated heavy writers; each work owner refreshes the saved base.
 - Idle prepare/abort/commit checks this engine's pending reviews under the admission mutex, holds that shared lease for at most 30 seconds, and stops the owning foreground/daemon server normally after acknowledgement.
-- Regression and packaged foreground-process evidence is recorded in [shared operation ownership](qa/native-shared-operation-ownership.md) and [idle handoff](qa/native-idle-engine-handoff.md).
+- Whole serving-lifetime ownership now serializes bootstrap, token creation and instance-owned discovery cleanup. A waiting daemon also owns its status. Native concurrent launchers reuse the winning engine and stop only their losing child.
+- Regression and packaged foreground-process evidence is recorded in [shared operation ownership](qa/native-shared-operation-ownership.md) and [idle handoff](qa/native-idle-engine-handoff.md), and [startup ownership](qa/native-engine-startup-ownership.md).
 
-## Next: one engine owns discovery and bootstrap
+## Completed: one engine owns discovery and bootstrap
 
-Reproduce simultaneous launches on different ports with the same generated home, including token creation and a delayed old-owner discovery cleanup. Then put the engine's whole serving lifetime, token bootstrap and discovery publication/removal under one owner. A losing launch must leave the winner's token/record intact. Hold ownership until all handlers, callbacks and watcher work finish; acquire it before advertising the replacement. Preserve compatibility with the current native launcher. An old engine that lacks the contract must be treated separately, never assumed idle from a prior status poll.
+The different-port, token and failed-startup discovery races were reproduced and fixed. Ownership extends from bootstrap through handlers, callbacks, watchers and matching-record cleanup. The final 0.8.6 /252 package passes same-port/different-port native launcher pairs with fresh/dead records. Losing or reused connections preserve the actual owner. See the startup-ownership evidence above for test scope and legacy limitations.
 
-## Service definition transaction
+## Next: service definition transaction
 
 Preflight the candidate helper identity, path, signature, compatibility and service definition before preparing the running engine. Stage the intended definition without changing the active job. After a valid idle reservation, coordinate launchd KeepAlive and cooperative commit, await the exact old process's exit, activate the staged definition and verify the intended replacement identity and capabilities. Retain the prior definition for rollback on failure. If verification fails, show actionable recovery and preserve results. Migrate the raw `kickstart -k`/bootout restart routes to the new owner, rather than assuming the idle API alone makes those commands safe.
 
