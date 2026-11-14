@@ -4,7 +4,7 @@ Working branch: `feat/native-workspace`. Work stays in this checkout; no worktre
 
 ## Current checkpoint
 
-Refined `0.8.0` / `239` is the current local candidate. The new helper is verified through the separate native QA app and packaged-engine smoke. The ordinary candidate can still attach to the already installed `0.1.6` daemon; that daemon and the running Preview have deliberately not been replaced or restarted. Selective app removal and verified duplicate removal stay disabled when their capabilities are missing. Native reconnect re-discovers the engine, clears cached capabilities even for an unchanged scan and preserves compatible selections; the packaged owned-helper recovery and old-service compatibility checks are recorded in [the engine identity/reconnect record](qa/native-engine-identity-and-reconnect.md). Stable duplicate hashing, typed review, changed-file checks and matching native Keep controls are recorded in [the verified duplicate review](qa/native-verified-duplicate-removal.md). A reviewed atomic engine-upgrade/handoff flow remains product work before calling these features ready on the real installed service.
+Refined `0.8.1` / `245` is the current local candidate. The new helper is verified through the separate native QA app and packaged-engine smoke. The ordinary candidate can still attach to the already installed `0.1.6` daemon; that daemon and the running Preview have deliberately not been replaced or restarted. Selective app removal and verified duplicate removal stay disabled when their capabilities are missing. Native reconnect re-discovers the engine, clears cached capabilities even for an unchanged scan and preserves compatible selections; the packaged owned-helper recovery and old-service compatibility checks are recorded in [the engine identity/reconnect record](qa/native-engine-identity-and-reconnect.md). Stable duplicate hashing, typed review, changed-file checks and matching native Keep controls are recorded in [the verified duplicate review](qa/native-verified-duplicate-removal.md). A reviewed atomic engine-upgrade/handoff flow remains product work before calling these features ready on the real installed service.
 
 ## Agreed product scope
 
@@ -31,7 +31,7 @@ This is a capability inventory and focused source review. It does not claim exha
 | Shared app data and protected/authorization-requiring bundles | Kept or manual in UI/planner | Continue execution-time revalidation review |
 | Orphaned app data | Implemented detector/review | Broader matching coverage, app discovery completeness and external roots remain audit items |
 | Trash and operation history/restore | Implemented and fixture-verified | App-data-only Trash/undo retained the bundle and restored exact file bytes; continue execution-time identity checks |
-| Quick task entry points and menu bar | New native implementation | Active window, Launch Services reopen and preference checks passed; direct status-menu traversal remains a tooling gap |
+| Quick task entry points and menu bar | Native quick actions and task/file search | Task aliases, grouped results, native keyboard input and virtual table, deferred sheet handoff and stale-response rejection verified. Light/dark row drawing fixed and checked in build 245; [search evidence](qa/native-task-search.md). Backend large-scan search cost/cancellation still needs measurement. Active window, Launch Services reopen and preferences checked; direct status-menu traversal remains a tooling gap |
 | App drag/drop and Finder handoff | Native chooser, single-app URL drop and Open With handler implemented | Chooser GUI and file-provider bridge verified; direct Finder dragging and Launch Services file-event delivery remain manual QA gaps. Intake selects only known scanned apps |
 | App/file inventory export | Visible app list exports to user-chosen JSON/CSV | GUI save panels and parsed output verified. JSON includes related-file locations; other inventories remain separate work |
 | Homebrew-aware package/app lifecycle | Partial package attribution | Package inventory is not a package updater/uninstaller; dedicated reviewed actions needed |
@@ -51,6 +51,7 @@ This is a capability inventory and focused source review. It does not claim exha
 | Generic cleanup label for app-data reset | App-reset context and explicit Trash action | The review explains the task and its consequence |
 | Same long app name repeated on every review row | File name leads, full location stays selectable | Differences between files are visible |
 | Primary tasks buried behind technical pages | Quick actions in toolbar, search and menu bar | Users can start with what they want to do |
+| Search relies on exact screen titles and loses text during selection | Task aliases, grouped native results, retained row drawing and keyboard navigation | Users can start with the operation they recognize; exact locations remain available |
 | Full app icon becomes tiny and muddy in the menu bar | Original central crescent/wave as a native template image | Readable at 18 points, follows menu bar appearance |
 
 ## Distribution boundary

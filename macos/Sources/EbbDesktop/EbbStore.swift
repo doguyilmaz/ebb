@@ -66,6 +66,8 @@ final class EbbStore: ObservableObject {
     @Published var packages: PackageInventory?
     @Published var findingCategory: String?
     @Published var showCommands = false
+    weak var commandSearchOwner: NSWindow?
+    var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
@@ -141,6 +143,9 @@ final class EbbStore: ObservableObject {
         guard !stopping else { return }
         stopping = true
         defer { stopping = false }
+        pendingPaletteDestination = nil
+        commandSearchOwner = nil
+        showCommands = false
         eventsTask?.cancel()
         pollingTask?.cancel()
         pages.task?.cancel()

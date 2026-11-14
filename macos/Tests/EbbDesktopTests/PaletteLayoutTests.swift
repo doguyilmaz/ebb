@@ -1,0 +1,60 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class PaletteLayoutTests: XCTestCase {
+    func testSelectionChangesKeepEveryVisibleTitleInsideItsCell() throws {
+        let coordinator = PaletteResultsCoordinator()
+        let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)
+        let panel = CommandSearchPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 420), styleMask: [.borderless], backing: .buffered, defer: false)
+        panel.contentView = scroll
+        scroll.frame = panel.contentLayoutRect
+        defer { panel.contentView = nil }
+        let commands = (0..<8).map { index in
+            PaletteCommand(id: "task-\(index)", title: "Task \(index)", symbol: "doc", hint: "Details for task \(index)", destination: .help)
+        }
+        let table = try XCTUnwrap(coordinator.table)
+        for selected in 0..<5 {
+            coordinator.update(commands, selectedID: commands[selected].id)
+            scroll.layoutSubtreeIfNeeded()
+            table.layoutSubtreeIfNeeded()
+            table.displayIfNeeded()
+            for row in 1...6 {
+                let cell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: true) as? PaletteResultCell)
+                cell.layoutSubtreeIfNeeded()
+                XCTAssertTrue(cell.bounds.contains(cell.name.frame), "Selection \(selected), row \(row): cell \(cell.bounds), name \(cell.name.frame)")
+                XCTAssertFalse(cell.name.isHidden)
+                XCTAssertEqual(cell.name.stringValue, commands[row - 1].title)
+            }
+        }
+    }
+
+    func testSearchContentAndListFitThePanel() throws {
+        let size = NSSize(width: 640, height: 514)
+        let panel = CommandSearchPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = NSHostingController(rootView: EbbCommandPalette(store: EbbStore()))
+        panel.installContent(host, size: size)
+        host.view.wantsLayer = true
+        host.view.layer?.cornerRadius = 14
+        host.view.layer?.masksToBounds = true
+        defer { panel.contentViewController = nil }
+        host.view.layoutSubtreeIfNeeded()
+        let scroll = try XCTUnwrap(findScroll(in: host.view))
+        scroll.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(scroll.documentView as? PaletteTableView)
+        table.layoutSubtreeIfNeeded()
+        print("palette layout: panel=\(panel.contentLayoutRect) host=\(host.view.frame) scroll=\(scroll.frame) visible=\(table.visibleRect)")
+        XCTAssertEqual(host.view.bounds.height, size.height, accuracy: 1)
+        XCTAssertEqual(scroll.frame.height, 420, accuracy: 1)
+        XCTAssertLessThanOrEqual(scroll.convert(scroll.bounds, to: host.view).maxY, host.view.bounds.maxY + 1)
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 5)), "The fifth result must be visible without scrolling")
+    }
+
+    private func findScroll(in view: NSView) -> NSScrollView? {
+        if let scroll = view as? NSScrollView { return scroll }
+        for child in view.subviews { if let scroll = findScroll(in: child) { return scroll } }
+        return nil
+    }
+}

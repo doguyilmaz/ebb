@@ -15,8 +15,10 @@ actor DesktopTransport {
     private var capabilities: [String]?
     private var holdsStatus = false
     private var stalePlan = false
+    private var holdsPaletteSearch = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; holdsPaletteSearch = false }
+    func holdPaletteSearch() { holdsPaletteSearch = true }
     func holdStatus() { holdsStatus = true }
     func setCapabilities(_ value: [String]?) { capabilities = value }
     func runDuplicateSearch() { duplicatesRunning = true }
@@ -36,9 +38,10 @@ actor DesktopTransport {
     func respond(_ request: URLRequest) async throws -> Data {
         let url = request.url!
         let endpoint = url.lastPathComponent
+        let term = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value ?? ""
         counts[endpoint, default: 0] += 1
         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value ?? "/scan"
-        if ((["children", "files"].contains(endpoint) && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus)) && !isHeld {
+        if ((["children", "files"].contains(endpoint) && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
@@ -85,6 +88,7 @@ actor DesktopTransport {
             if let capabilities { health["capabilities"] = capabilities }
             object = health
         case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
+        case "search": object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "tree": object = ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]
         case "ops": object = ["ops": []]

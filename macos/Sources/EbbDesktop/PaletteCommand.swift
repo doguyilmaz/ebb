@@ -3,5 +3,7 @@ struct PaletteCommand: Identifiable {
     let title: String
     let symbol: String
     var hint = ""
-    let run: () -> Void
+    var keywords: [String] = []
+    var group: PaletteGroup = .tasks
+    let destination: PaletteDestination
 }

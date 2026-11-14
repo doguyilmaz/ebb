@@ -1,0 +1,117 @@
+import AppKit
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class PaletteNativeControlsTests: XCTestCase {
+    func testSearchFieldHandlesNavigationAndCommitWithoutReplacingTextEditingKeys() {
+        var events: [String] = []
+        let input = PaletteSearchInput(text: .constant("thumbnail"), submit: { events.append("submit") },
+            move: { events.append($0 > 0 ? "down" : "up") }, cancel: { events.append("cancel") })
+        let coordinator = PaletteSearchInputCoordinator(input: input)
+        let field = NSSearchField(), editor = NSTextView()
+        for selector in [#selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)),
+                         #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.cancelOperation(_:))] {
+            XCTAssertTrue(coordinator.control(field, textView: editor, doCommandBy: selector))
+        }
+        XCTAssertFalse(coordinator.control(field, textView: editor, doCommandBy: #selector(NSResponder.moveLeft(_:))))
+        XCTAssertEqual(events, ["down", "up", "submit", "cancel"])
+    }
+
+    func testNativeSelectionSurvivesRowReorderingAndNeverCommitsAGroupHeading() throws {
+        let coordinator = PaletteResultsCoordinator()
+        let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)
+        scroll.frame = CGRect(x: 0, y: 0, width: 640, height: 420)
+        let first = PaletteCommand(id: "first", title: "First", symbol: "doc", destination: .help)
+        let second = PaletteCommand(id: "second", title: "Second", symbol: "doc", destination: .help)
+        var chosen: [String] = []
+        coordinator.choose = { chosen.append($0) }
+        coordinator.update([first, second], selectedID: second.id)
+        let table = try XCTUnwrap(coordinator.table)
+        XCTAssertFalse(coordinator.tableView(table, shouldSelectRow: 0))
+        coordinator.update([second, first], selectedID: second.id)
+        XCTAssertEqual(table.selectedRow, 1)
+        coordinator.chooseSelected()
+        XCTAssertEqual(chosen, [second.id])
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        coordinator.chooseSelected()
+        XCTAssertEqual(chosen, [second.id])
+    }
+
+    func testLongFileNamesKeepTheirFullLocationInTheNativeCell() throws {
+        let coordinator = PaletteResultsCoordinator()
+        let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)
+        scroll.frame = CGRect(x: 0, y: 0, width: 640, height: 420)
+        let title = String(repeating: "Quarterly board report — ", count: 12) + "FINAL.pdf"
+        let path = "/scan/Client work/Long project folder/" + title
+        let command = PaletteCommand(id: path, title: title, symbol: "doc", hint: path, group: .files, destination: .help)
+        coordinator.update([command], selectedID: command.id)
+        let table = try XCTUnwrap(coordinator.table)
+        let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: table.tableColumns.first, row: 1) as? PaletteResultCell)
+        XCTAssertEqual(cell.name.stringValue, title)
+        XCTAssertEqual(cell.detail.stringValue, path)
+        XCTAssertEqual(cell.toolTip, title + "\n" + path)
+    }
+
+    func testCellKeepsItsTitleInsideTheRowAfterAnInitialResize() {
+        let row = NSTableRowView(frame: NSRect(x: 0, y: 0, width: 640, height: 28))
+        let cell = PaletteResultCell(frame: row.bounds)
+        cell.name.stringValue = "Remove or reset an app"
+        cell.detail.stringValue = "Choose an app and its related files"
+        row.addSubview(cell)
+        cell.needsLayout = true
+        row.layoutSubtreeIfNeeded()
+        row.setFrameSize(NSSize(width: 640, height: 56))
+        row.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cell.bounds.height, row.bounds.height)
+        XCTAssertTrue(cell.bounds.contains(cell.name.frame), "The primary title must not remain outside a resized cell")
+    }
+
+    func testToolbarPresenterDoesNotRetainTheWorkspaceAfterDismantling() {
+        var store: EbbStore? = EbbStore()
+        weak var released: EbbStore?
+        released = store
+        let coordinator = CommandSearchCoordinator(store: store!)
+        coordinator.dismantle()
+        store = nil
+        XCTAssertNil(released)
+    }
+
+    func testSearchPanelStaysWithinTheScreenAndCentersOverTheWorkspace() {
+        let size = NSSize(width: 640, height: 514)
+        let parent = NSRect(x: 0, y: 0, width: 1200, height: 800)
+        let screen = NSRect(x: 0, y: 0, width: 1800, height: 1100)
+        let origin = CommandSearchPanel.origin(size: size, parent: parent, screen: screen)
+        XCTAssertEqual(origin.x + size.width / 2, parent.midX)
+        XCTAssertTrue(parent.contains(NSRect(origin: origin, size: size)))
+        let edge = CommandSearchPanel.origin(size: size, parent: parent.offsetBy(dx: 1500, dy: -500), screen: screen)
+        XCTAssertTrue(screen.contains(NSRect(origin: edge, size: size)))
+    }
+
+    func testRemovingTheToolbarCancelsAQueuedUIAction() {
+        let store = EbbStore()
+        let coordinator = CommandSearchCoordinator(store: store)
+        let window = NSWindow()
+        store.commandSearchOwner = window
+        coordinator.workspaceWindow = window
+        store.showCommands = true
+        store.choosePaletteCommand(.task(.apps))
+        coordinator.dismantle()
+        XCTAssertFalse(store.finishPaletteDismissal())
+        XCTAssertEqual(store.section, .overview)
+    }
+
+    func testAnUnrelatedWindowCannotDropTheOtherWindowsQueuedCommand() {
+        let store = EbbStore()
+        let owner = NSWindow(), other = NSWindow()
+        store.commandSearchOwner = owner
+        store.showCommands = true
+        store.choosePaletteCommand(.task(.apps))
+        let unrelated = CommandSearchCoordinator(store: store)
+        unrelated.workspaceWindow = other
+        unrelated.dismantle()
+        XCTAssertTrue(store.finishPaletteDismissal())
+        XCTAssertEqual(store.section, .apps)
+    }
+}

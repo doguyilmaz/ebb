@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.0 239
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.1 245
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.0`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -144,3 +144,10 @@ GUI review found and fixed a stale Keep indicator after a new search. Final chec
 Maintenance adds a reviewed Finder-preview refresh using fixed macOS tools from Swift, with inline progress/result, cancellation, timeout and owned-child shutdown. Demo is preview-only. More, Navigate, command search and Quick actions provide access; Spotlight guidance links Apple's current instructions and background items remain available.
 
 All 130 release Swift tests and the exact packaged-helper integration smoke pass. GUI checks verified the page and review in light/dark appearance, menu entry points, Escape and the Demo execution guard. Real host cache reset/recovery and privileged maintenance remain explicit verification/scope gaps. [Evidence and limits](../docs/qa/native-maintenance.md).
+
+
+## Native task search (0.8.1 / 245)
+
+Toolbar search and Cmd-K now open a native search panel with grouped task/page/disk/file results, ordinary task aliases, native keyboard input and a virtual table. All existing pages and actions remain available. Query identity rejects stale file responses, and selected actions open after the search closes.
+
+All 150 release Swift tests and the exact packaged-helper smoke pass. Live light/dark QA verified retained titles after keyboard selection, app-task navigation, Help and exact file-detail handoff, empty results, Escape and reopening. QA returned to Light and exited; Preview and the installed daemon were preserved. Backend large-scan search performance remains separate work. [Evidence and limits](../docs/qa/native-task-search.md).
