@@ -108,8 +108,15 @@ func intParam(r *http.Request, name string, def, lo, hi int) int {
 	return max(lo, min(hi, v))
 }
 
-func (s *Server) status(_ http.ResponseWriter, _ *http.Request) (any, error) {
+func (s *Server) status(_ http.ResponseWriter, r *http.Request) (any, error) {
 	status := s.app.Status(s.version)
+	if r.URL.Query().Get("connection") == "1" {
+		activity := s.app.DuplicateActivity()
+		status.Connection = &api.ConnectionSnapshot{Capabilities: engineCapabilities(), Duplicates: api.DuplicateActivity{
+			Running: activity.Running, Stopped: activity.Stopped, Progress: activity.Progress, Error: activity.Error,
+		}}
+		return status, nil
+	}
 	// The status poll is already the page's cross-process heartbeat. Let the
 	// duplicate cache use that heartbeat too, so a terminal search can refresh
 	// an open duplicates page without a second polling loop.

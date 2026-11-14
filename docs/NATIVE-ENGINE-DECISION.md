@@ -54,3 +54,9 @@ The C bulk reader now checks cancellation between native batches, including insi
 ## Reproduction and limits
 
 Run `python3 scripts/native-benchmark.py --output dist/benchmarks/native.json`. It creates and removes its own fixture; it never uninstalls real apps. Tests/benchmarks are opt-in and do not add a performance threshold to normal CI. RSS is a cumulative process high watermark, not isolated per-mode allocation. Seven samples give only a coarse tail estimate. Cold whole-disk scans, FDA-restricted locations, pathological non-UTF-8 names and clone-heavy real volumes require separate profiling; no universal throughput or frame-rate claim is made here.
+
+## Initial connection metadata — 0.8.26
+
+The desktop now requests `/status?connection=1` to obtain status, supported features and current duplicate activity together. Ordinary web status is unchanged. The typed activity contains no saved duplicate groups, and the opt-in request skips the normal saved-duplicate refresh heartbeat. Older responses retain a two-stage metadata fallback. [Contract, verification and compatibility cost](qa/native-connection-snapshot.md).
+
+A release EbbClient/URLSession comparison covers seven sequential owned fixture services, 101 interleaved samples per mode in each. The [raw record](benchmarks/native-connection-2026-11-14.json), [PNG](benchmarks/native-connection-comparison.png) and [interactive median/p95 view](benchmarks/native-connection-comparison.html) report warm request/decode/field verification. The native change-journal ready signal is awaited outside timing and full field equality stays enabled. This query comparison is separate from the full-tree/C/Swift engine measurements above; process launch, cold filesystem and frame timing remain unmeasured here.

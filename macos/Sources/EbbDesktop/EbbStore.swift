@@ -138,17 +138,24 @@ final class EbbStore: ObservableObject {
             let client: EbbClient
             if let connectionProvider { client = try await connectionProvider() }
             else { client = try await launcher.connect() }
-            async let duplicateState: DuplicatesState? = try? client.get("/duplicates/current")
-            async let engineHealth: Health? = try? client.get("/health")
-            let initial: Status = try await client.get("/status")
-            let currentDuplicates = await duplicateState
-            let health = await engineHealth
+            let initial: Status = try await client.get("/status?connection=1")
+            let currentDuplicates: DuplicatesState?
+            let capabilities: Set<String>
+            if let snapshot = initial.connection {
+                currentDuplicates = snapshot.duplicates.state
+                capabilities = Set(snapshot.capabilities)
+            } else {
+                async let duplicateState: DuplicatesState? = try? client.get("/duplicates/current")
+                async let engineHealth: Health? = try? client.get("/health")
+                currentDuplicates = await duplicateState
+                capabilities = Set(await engineHealth?.capabilities ?? [])
+            }
             try Task.checkCancellation()
             invalidateResults()
-            engineCapabilities = Set(health?.capabilities ?? [])
+            engineCapabilities = capabilities
             supportsAppRemovalSelection = false
             supportsVerifiedDuplicateRemoval = false
-            supportsReviewLifecycle = health?.capabilities?.contains("review-lifecycle-v1") == true
+            supportsReviewLifecycle = capabilities.contains("review-lifecycle-v1")
             reviews = []
             reviewQueuePhase = .unloaded
             reviewQueueActionError = nil

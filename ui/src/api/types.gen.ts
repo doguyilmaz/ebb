@@ -46,6 +46,24 @@ export interface Changes {
   lostWhy?: string;
 }
 
+export interface DupesProgress {
+  phase: string;
+  done: number;
+  total: number;
+}
+
+export interface DuplicateActivity {
+  running: boolean;
+  stopped: boolean;
+  progress: DupesProgress | null;
+  error?: string;
+}
+
+export interface ConnectionSnapshot {
+  capabilities: string[] | null;
+  duplicates: DuplicateActivity;
+}
+
 export interface Status {
   version: string;
   scan: ScanState;
@@ -56,6 +74,7 @@ export interface Status {
   askAvailable: boolean;
   sandboxed: boolean;
   changes: Changes | null;
+  connection?: ConnectionSnapshot | null;
 }
 
 export interface ScanRequest {
@@ -300,12 +319,6 @@ export interface PendingPlans {
 export interface DuplicatesRequest {
   path?: string;
   minSize?: number;
-}
-
-export interface DupesProgress {
-  phase: string;
-  done: number;
-  total: number;
 }
 
 export interface FileStamp {

@@ -34,6 +34,13 @@ struct EbbNativeSmoke {
         try check(status.sandboxed, "Refusing to test a live engine")
         try check(URL(fileURLWithPath: status.defaultRoot).resolvingSymlinksInPath() == root, "Engine root is not the fixture")
         print("ok    sandbox connection and authentication")
+        let connectionStatus: Status = try await client.get("/status?connection=1")
+        let connectionHealth: Health = try await client.get("/health")
+        let connectionActivity: DuplicatesState = try await client.get("/duplicates/current")
+        try check(connectionStatus.connection?.capabilities == connectionHealth.capabilities, "Connection status lost feature discovery")
+        try check(connectionStatus.connection?.duplicates.state == connectionActivity, "Connection status differs from current activity")
+        try check(status.connection == nil, "Ordinary status unexpectedly carries connection metadata")
+        print("ok    opt-in connection snapshot, matching capabilities/activity and unchanged ordinary status")
         let launcher = await EngineLauncher(environment: env)
         let discovered = try await launcher.connect()
         let ownership = await launcher.ownership

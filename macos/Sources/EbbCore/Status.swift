@@ -10,8 +10,9 @@ public struct Status: Codable, Sendable, Equatable {
     public let askAvailable: Bool
     public let sandboxed: Bool
     public let changes: Changes?
+    public let connection: ConnectionSnapshot?
 
-    public init(version: String, scan: ScanState, last: Meta? = nil, defaultRoot: String, fullDiskAccess: Bool, access: Access, askAvailable: Bool, sandboxed: Bool, changes: Changes? = nil) {
+    public init(version: String, scan: ScanState, last: Meta? = nil, defaultRoot: String, fullDiskAccess: Bool, access: Access, askAvailable: Bool, sandboxed: Bool, changes: Changes? = nil, connection: ConnectionSnapshot? = nil) {
         self.version = version
         self.scan = scan
         self.last = last
@@ -21,5 +22,6 @@ public struct Status: Codable, Sendable, Equatable {
         self.askAvailable = askAvailable
         self.sandboxed = sandboxed
         self.changes = changes
+        self.connection = connection
     }
 }

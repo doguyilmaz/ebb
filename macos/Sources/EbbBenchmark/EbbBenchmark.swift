@@ -13,6 +13,10 @@ struct EbbBenchmark {
 
     private static func run() async throws {
         let args = CommandLine.arguments
+        if args.count == 4, args[1] == "--connection-benchmark", let baseURL = URL(string: args[2]) {
+            try await ConnectionBenchmark.run(baseURL: baseURL, tokenFile: URL(fileURLWithPath: args[3]))
+            return
+        }
         if args.count == 5, args[1] == "--http", let baseURL = URL(string: args[2]) {
             try await APIBenchmark.run(baseURL: baseURL, token: args[3], payload: URL(fileURLWithPath: args[4]))
             return

@@ -37,15 +37,16 @@ type ScanState struct {
 }
 
 type Status struct {
-	Version        string        `json:"version"`
-	Scan           ScanState     `json:"scan"`
-	Last           *history.Meta `json:"last"`
-	DefaultRoot    string        `json:"defaultRoot"`
-	FullDiskAccess bool          `json:"fullDiskAccess"`
-	Access         Access        `json:"access"`
-	AskAvailable   bool          `json:"askAvailable"`
-	Sandboxed      bool          `json:"sandboxed"`
-	Changes        *Changes      `json:"changes"`
+	Version        string              `json:"version"`
+	Scan           ScanState           `json:"scan"`
+	Last           *history.Meta       `json:"last"`
+	DefaultRoot    string              `json:"defaultRoot"`
+	FullDiskAccess bool                `json:"fullDiskAccess"`
+	Access         Access              `json:"access"`
+	AskAvailable   bool                `json:"askAvailable"`
+	Sandboxed      bool                `json:"sandboxed"`
+	Changes        *Changes            `json:"changes"`
+	Connection     *ConnectionSnapshot `json:"connection,omitempty"`
 }
 
 // Access names what to turn on in Full Disk Access: the app or binary the
@@ -312,7 +313,7 @@ const (
 
 // Types lists everything the UI receives or sends, for the TS generator.
 var Types = []any{
-	Status{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
+	Status{}, ConnectionSnapshot{}, DuplicateActivity{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
 	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
 	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, ServiceReview{}, DirectoryResponse{},
 }
