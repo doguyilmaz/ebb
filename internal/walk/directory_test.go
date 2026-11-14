@@ -1,0 +1,113 @@
+package walk
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/tree"
+)
+
+func TestVisitDirectoryMetadataDoesNotReadContentsOrFollowLinks(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "small + é.txt")
+	if err := os.WriteFile(path, []byte("private"), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(path, 0600) })
+	sparse := filepath.Join(root, "sparse")
+	f, err := os.Create(sparse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(8 << 20); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	if err := os.Link(path, filepath.Join(root, "hardlink")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, "outside")); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]DirectoryEntry{}
+	if err := VisitDirectory(context.Background(), root, ".", func(e DirectoryEntry) error { got[e.Name] = e; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 4 {
+		t.Fatalf("entries: %+v", got)
+	}
+	for _, name := range []string{"small + é.txt", "sparse", "hardlink"} {
+		fi, err := os.Lstat(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := statFields(fi.Sys().(*syscall.Stat_t))
+		e := got[name]
+		if e.Err != nil || e.Kind != tree.KindFile || e.Alloc != st.alloc || e.Logical != st.logical || e.Ino != st.ino || e.Modified != st.mtime {
+			t.Fatalf("%s: %+v vs %+v", name, e, st)
+		}
+	}
+	if got["hardlink"].Reclaimable() != 0 || got["small + é.txt"].Reclaimable() != 0 {
+		t.Fatal("hard links must not promise reclaimed blocks")
+	}
+	if got["sparse"].Logical != 8<<20 || got["sparse"].Alloc >= 1<<20 {
+		t.Fatalf("sparse metadata: %+v", got["sparse"])
+	}
+	if got["outside"].Kind != tree.KindLink {
+		t.Fatal("symlink was followed")
+	}
+	if err := VisitDirectory(context.Background(), root, "outside", func(DirectoryEntry) error { t.Fatal("escaped root"); return nil }); err == nil {
+		t.Fatal("outside symlink accepted")
+	}
+	if err := VisitDirectory(context.Background(), root, "../", func(DirectoryEntry) error { return nil }); err == nil {
+		t.Fatal("parent traversal accepted")
+	}
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := VisitDirectory(context.Background(), alias, ".", func(DirectoryEntry) error { return nil }); err == nil {
+		t.Fatal("replaced root symlink accepted")
+	}
+}
+
+func TestVisitDirectoryStreamsBatchesAndCancels(t *testing.T) {
+	root := t.TempDir()
+	for i := range 9000 {
+		f, err := os.Create(filepath.Join(root, fmt.Sprintf("entry-%05d", i)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+	count := 0
+	if err := VisitDirectory(context.Background(), root, ".", func(e DirectoryEntry) error {
+		if e.Err != nil {
+			t.Fatal(e.Err)
+		}
+		count++
+		return nil
+	}); err != nil || count != 9000 {
+		t.Fatalf("%d entries: %v", count, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	count = 0
+	err := VisitDirectory(ctx, root, ".", func(DirectoryEntry) error {
+		count++
+		if count == 150 {
+			cancel()
+		}
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || count != 150 {
+		t.Fatalf("cancel after %d entries: %v", count, err)
+	}
+	if err := VisitDirectory(ctx, root, ".", func(DirectoryEntry) error { t.Fatal("called after cancellation"); return nil }); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+}

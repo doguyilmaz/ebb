@@ -548,5 +548,15 @@ export interface PlanExecutionFailure {
   result: PlanResult;
 }
 
+export interface DirectoryResponse {
+  path: string;
+  items: Item[] | null;
+  total: number;
+  matched: number;
+  truncated: boolean;
+  unreadable: number;
+  changed: number;
+}
+
 export const EVENTS = ["hello", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done"] as const;
 export type EventName = (typeof EVENTS)[number];

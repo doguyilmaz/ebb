@@ -116,7 +116,7 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if req.Source == "" {
 		req.Source = "ui"
 	}
-	p, err := s.app.Plan(req)
+	p, err := s.app.PlanContext(r.Context(), req)
 	if errors.Is(err, clean.ErrDuplicateResultChanged) {
 		return nil, coded(http.StatusConflict, "duplicates-changed", err.Error())
 	}

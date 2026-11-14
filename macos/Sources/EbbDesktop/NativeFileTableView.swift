@@ -2,6 +2,7 @@ import AppKit
 
 final class NativeFileTableView: NSTableView {
     var contextMenuProvider: ((Int) -> NSMenu?)?
+    var keyHandler: ((NSEvent) -> Bool)?
     private var tracking: NSTrackingArea?
     private var hoveredRow = -1
 
@@ -23,5 +24,8 @@ final class NativeFileTableView: NSTableView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let row = row(at: convert(event.locationInWindow, from: nil))
         return row >= 0 ? contextMenuProvider?(row) : nil
+    }
+    override func keyDown(with event: NSEvent) {
+        if keyHandler?(event) != true { super.keyDown(with: event) }
     }
 }

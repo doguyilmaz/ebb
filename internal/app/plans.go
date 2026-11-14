@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 type planEntry struct {
@@ -31,6 +33,10 @@ func (a *App) guard(r *ScanResult) clean.Guard {
 }
 
 func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
+	return a.PlanContext(context.Background(), req)
+}
+
+func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, error) {
 	access, err := a.serviceAccess()
 	if err != nil {
 		return nil, err
@@ -55,14 +61,17 @@ func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
 		a.mu.Unlock()
 	}
 	if req.App != "" {
-		pl.Apps, _ = apps.Source{Env: a.Env, Tree: r.Tree, Links: a.Links}.Installed(context.Background())
+		pl.Apps, _ = apps.Source{Env: a.Env, Tree: r.Tree, Links: a.Links}.Installed(ctx)
 	}
-	p, err := pl.Plan(req)
+	p, err := pl.PlanContext(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	// Planning may have loaded a large snapshot while handoff began. Register
 	// the review under that same gate, so no late plan is silently abandoned.
 	if err := a.admissionErrorLocked(); err != nil {
@@ -213,6 +222,7 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	updated.Tree = r.Tree.Copy()
 	r = &updated
 	var gone []string
+	refresh := map[string]bool{}
 	for _, op := range res.Ops {
 		if op.Result != "done" {
 			continue
@@ -234,8 +244,21 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 		}
 		if id, ok := r.Tree.Lookup(real); ok {
 			r.Tree.Write(func(w *tree.Writer) { w.Remove(id) })
+		} else if id, ok := r.Tree.Lookup(filepath.Dir(real)); ok && r.Tree.Node(id).Kind == tree.KindDir {
+			refresh[filepath.Dir(real)] = true
 		}
 		gone = append(gone, op.Path)
+	}
+	if len(refresh) > 0 {
+		dirs := make([]string, 0, len(refresh))
+		for dir := range refresh {
+			dirs = append(dirs, dir)
+		}
+		out, err := walk.Update(context.Background(), r.Tree, dirs, nil, walk.Options{Root: r.Tree.RootPath(), Threads: a.Config().Scan.Threads})
+		if err != nil {
+			return err
+		}
+		r.Tree = out.Tree
 	}
 	a.mu.Lock()
 	var kept []finding.Finding

@@ -38,8 +38,9 @@ func (s *Server) dataRoutes() {
 		return out, pathError(err)
 	})
 	s.api("GET /api/v1/children", s.children)
+	s.api("GET /api/v1/directory", s.directory)
 	s.api("GET /api/v1/explain", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		out, err := s.app.Explain(r.URL.Query().Get("path"))
+		out, err := s.app.ExplainContext(r.Context(), r.URL.Query().Get("path"))
 		return out, pathError(err)
 	})
 	s.api("GET /api/v1/files", func(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -170,6 +171,11 @@ func (s *Server) tree(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Server) children(_ http.ResponseWriter, r *http.Request) (any, error) {
 	out, err := s.app.Children(r.URL.Query().Get("path"), intParam(r, "limit", 500, 1, 5000), r.URL.Query().Get("small") == "1")
+	return out, pathError(err)
+}
+
+func (s *Server) directory(_ http.ResponseWriter, r *http.Request) (any, error) {
+	out, err := s.app.Directory(r.Context(), r.URL.Query().Get("path"), r.URL.Query().Get("q"), intParam(r, "limit", 2000, 1, 5000))
 	return out, pathError(err)
 }
 

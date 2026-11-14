@@ -37,6 +37,7 @@ extension NativeFileTable {
         table.target = coordinator
         table.doubleAction = #selector(NativeFileTableCoordinator.openRow(_:))
         table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
+        table.keyHandler = { [weak coordinator] event in coordinator?.handleKey(event) ?? false }
         let scroll = container.scroll
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 18)

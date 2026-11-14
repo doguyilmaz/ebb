@@ -45,7 +45,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) health(_ http.ResponseWriter, r *http.Request) (any, error) {
-	h := api.Health{OK: true, Version: s.version, Allowed: true, Capabilities: []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "shared-heavy-operations-v1", "idle-engine-handoff-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", state.ServiceTransitionCapability}}
+	h := api.Health{OK: true, Version: s.version, Allowed: true, Capabilities: []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "shared-heavy-operations-v1", "idle-engine-handoff-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", "directory-list-v1", state.ServiceTransitionCapability}}
 	if a, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
 		h.Port = a.Port
 	}

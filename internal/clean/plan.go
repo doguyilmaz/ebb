@@ -87,6 +87,13 @@ func newID() string {
 // Plan resolves a request to items with an action each, checks every item
 // against the disk and the guard, and decides whether it needs approval.
 func (p *Planner) Plan(req Request) (*Plan, error) {
+	return p.PlanContext(context.Background(), req)
+}
+
+func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if req.AppPaths != nil && req.App == "" {
 		return nil, errors.New("appPaths requires an application identity")
 	}
@@ -152,7 +159,15 @@ func (p *Planner) Plan(req Request) (*Plan, error) {
 	// A value ebb does not know (a typo, "Never") asks, as "never" does.
 	plan := &Plan{ID: newID(), Created: now, Expires: now.Add(planLifetime), Source: req.Source, NeedsApproval: p.AutoExecute != "regenerable"}
 	for i := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		p.check(&items[i])
+	}
+	if err := p.sizeSmallItems(ctx, items); err != nil {
+		return nil, err
+	}
+	for i := range items {
 		it := items[i]
 		if it.Blocked == "" && it.Action.Kind != "manual" {
 			plan.Bytes += it.Bytes

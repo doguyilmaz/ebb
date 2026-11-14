@@ -314,7 +314,7 @@ const (
 var Types = []any{
 	Status{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
 	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
-	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, ReviewsResponse{}, PlanExecutionFailure{},
+	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, DirectoryResponse{},
 }
 
 // Names gives types from other packages their API name in TypeScript.
@@ -328,3 +328,16 @@ var Names = map[reflect.Type]string{
 }
 
 var Events = []string{EventHello, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone}
+
+// DirectoryResponse combines scanned children with live small-file metadata.
+// Unreadable entries and newly created large files are reported, never silently
+// presented as a complete current scan. Items are the largest matching entries.
+type DirectoryResponse struct {
+	Path       string `json:"path"`
+	Items      []Item `json:"items"`
+	Total      int    `json:"total"`
+	Matched    int    `json:"matched"`
+	Truncated  bool   `json:"truncated"`
+	Unreadable int    `json:"unreadable"`
+	Changed    int    `json:"changed"`
+}

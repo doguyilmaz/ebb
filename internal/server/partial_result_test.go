@@ -23,7 +23,9 @@ func TestExecutionErrorKeepsItsCompletedResultAndUnprocessedFiles(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	if _, err := c.app.Scan(context.Background(), app.ScanOptions{Root: home}, nil); err != nil {
+	// This test exercises receipt failure, independently of journal delivery.
+	// The newly created Downloads folder must be in the fixture's baseline.
+	if _, err := c.app.Scan(context.Background(), app.ScanOptions{Root: home, Full: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(map[string]any{"paths": []string{first, second}, "source": "ui"})

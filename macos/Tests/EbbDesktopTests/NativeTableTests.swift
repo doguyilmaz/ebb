@@ -106,7 +106,7 @@ final class NativeTableTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(firstRow.minY, container.header.frame.maxY)
     }
 
-    func testRowSelectionPreservesOtherFolderSelections() {
+    func testRowHighlightDoesNotChangeCleanupSelections() {
         var selected: Set<String> = ["/another-folder/keep"]
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
         let table = NativeFileTableView()
@@ -117,7 +117,7 @@ final class NativeTableTests: XCTestCase {
         coordinator.update(items: [item("small", size: 1), item("large", size: 100)], key: "/scan")
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
-        XCTAssertEqual(selected, ["/another-folder/keep", "/scan/large"])
+        XCTAssertEqual(selected, ["/another-folder/keep"])
     }
 
     func testSortingKeepsSelectedPathsAndVirtualDataSourceHandlesLargeLists() {
@@ -132,6 +132,9 @@ final class NativeTableTests: XCTestCase {
         let items = (0..<2000).map { item("item-\($0)", size: UInt64($0)) }
         coordinator.update(items: items, key: "/scan")
         XCTAssertEqual(coordinator.numberOfRows(in: table), 2000)
+        XCTAssertTrue(table.selectedRowIndexes.isEmpty)
+        table.selectRowIndexes(IndexSet(integer: 1990), byExtendingSelection: false)
+        coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
         let before = table.selectedRowIndexes
         XCTAssertEqual(before, IndexSet(integer: 1990))
         coordinator.tableView(table, didClick: NSTableColumn(identifier: NSUserInterfaceItemIdentifier("name")))
@@ -156,6 +159,9 @@ final class NativeTableTests: XCTestCase {
             FileItem(path: "/scan/Z many", name: "Z many", kind: "dir", alloc: 1, bytes: 1, files: 100, modified: 1),
         ]
         coordinator.update(items: items, key: "/scan")
+        XCTAssertEqual(table.selectedRow, -1)
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
         XCTAssertEqual(table.selectedRow, 1)
         files.isHidden = true
         coordinator.update(items: items, key: "/scan")

@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.10 256
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.11 257
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.10`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.11`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -199,3 +199,9 @@ A cleanup that stops after changing a file keeps its completed receipts and expl
 ## Native table scroll lifecycle (0.8.10 /256)
 
 Saved folder positions now restore after native document layout. Consecutive updates retain the pending target, temporary reload offsets do not replace it, and shortened data clamps through AppKit. The regression uses the same native table factory as the app; no timer or animation was added. Native map ownership and finite memory observations are recorded with [scope and limits](../docs/qa/native-scroll-lifecycle.md). [Browse coverage follow-ups](../docs/NATIVE-BROWSE-COVERAGE.md) remain active.
+
+## Small-file Browse and deliberate cleanup (0.8.11 /257)
+
+List now includes small files through a bounded native metadata query. Filtering searches the complete folder before the result limit; Show more expands the initial list. Allocated disk size is distinct from cleanup's conservative reclaimable estimate. Details, review, Trash and Put back work for compacted small files, and cleanup refreshes their containing folders rather than leaving stale aggregate totals.
+
+Highlighting or opening a row no longer adds it to cleanup. Tick a checkbox, use Space on highlighted rows, or choose the bulk context action. Return opens a folder or file details. Deliberate choices survive folder navigation; old rows cannot perform native actions while fresh data loads. The table retains its previous document until the new data is ready, preserving saved scroll positions. See [native Browse evidence and known limits](../docs/qa/native-browse-small-files.md).

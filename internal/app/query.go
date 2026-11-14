@@ -106,12 +106,26 @@ func (a *App) Ages(path string) (api.AgesResponse, error) {
 
 // Explain gathers what ebb knows about one path for people and agents alike.
 func (a *App) Explain(path string) (api.Explain, error) {
+	return a.ExplainContext(context.Background(), path)
+}
+
+func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, error) {
 	r, id, err := a.Resolve(path)
+	var item api.Item
+	stored := err == nil
+	if errors.Is(err, ErrNotInScan) {
+		r, item, err = a.smallItem(ctx, path)
+	}
 	if err != nil {
 		return api.Explain{}, err
 	}
 	notes := a.Notes()
-	out := api.Explain{Item: a.item(r, id, notes), Findings: []api.FindingView{}, Biggest: []api.Item{}}
+	if stored {
+		item = a.item(r, id, notes)
+	} else {
+		item.Note = notes["path:"+item.Path]
+	}
+	out := api.Explain{Item: item, Findings: []api.FindingView{}, Biggest: []api.Item{}}
 	display := out.Item.Path
 	ig := a.ignores()
 	for _, f := range a.findings(r) {
@@ -120,7 +134,10 @@ func (a *App) Explain(path string) (api.Explain, error) {
 			out.Findings = append(out.Findings, api.FindingView{Finding: f, Ignored: ignored(ig, f)})
 		}
 	}
-	kids := r.Tree.Children(id)
+	var kids []tree.ID
+	if stored {
+		kids = r.Tree.Children(id)
+	}
 	for _, c := range kids[:min(10, len(kids))] {
 		out.Biggest = append(out.Biggest, a.item(r, c, notes))
 	}
@@ -252,13 +269,24 @@ func (a *App) Volume() (volume.Breakdown, error) {
 // Reveal shows a scanned path in Finder.
 func (a *App) Reveal(path string) error {
 	r, id, err := a.Resolve(path)
+	var real string
+	if err == nil {
+		real = r.Tree.Path(id)
+	}
+	if errors.Is(err, ErrNotInScan) {
+		var item api.Item
+		_, item, err = a.smallItem(context.Background(), path)
+		if err == nil {
+			real = a.Links.Real(item.Path)
+		}
+	}
 	if err != nil {
 		return err
 	}
 	if sys.Sandboxed(a.Env) {
 		return nil
 	}
-	return exec.Command("open", "-R", r.Tree.Path(id)).Run()
+	return exec.Command("open", "-R", real).Run()
 }
 
 var choosePrompts = map[string]string{"scan": "Choose a folder for ebb to scan", "protect": "Choose a folder ebb must never touch",

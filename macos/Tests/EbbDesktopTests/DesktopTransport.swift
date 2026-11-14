@@ -47,7 +47,7 @@ actor DesktopTransport {
         let term = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value ?? ""
         counts[endpoint, default: 0] += 1
         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value ?? "/scan"
-        if ((["children", "files"].contains(endpoint) && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
+        if ((["children", "files", "directory"].contains(endpoint) && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
@@ -95,6 +95,7 @@ actor DesktopTransport {
             if let capabilities { health["capabilities"] = capabilities }
             object = health
         case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
+        case "directory": object = ["path": path, "items": [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]], "total": 1, "matched": 1, "truncated": false, "unreadable": 0, "changed": 0]
         case "search": object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "tree": object = ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]

@@ -1,7 +1,7 @@
 import AppKit
 
 final class NativeFileCell: NSTableCellView {
-    let check = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    let check = NativeFileActionButton(checkboxWithTitle: "", target: nil, action: nil)
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")

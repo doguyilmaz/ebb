@@ -1,0 +1,110 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class NativeTableInteractionTests: XCTestCase {
+    private func item(_ name: String, kind: String = "file") -> FileItem {
+        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1)
+    }
+
+    private func key(_ code: UInt16, repeat repeating: Bool = false, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: repeating, keyCode: code))
+    }
+
+    func testSpaceExplicitlyIncludesHighlightedRangeAndPreservesOtherFolders() throws {
+        var selected: Set<String> = ["/elsewhere/keep", "/scan/A"]
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(items: [item("A"), item("B"), item("C")], key: "/scan")
+        table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
+        XCTAssertEqual(selected, ["/elsewhere/keep", "/scan/A"])
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertEqual(selected, ["/elsewhere/keep", "/scan/A", "/scan/B"])
+        XCTAssertTrue(coordinator.handleKey(try key(49, repeat: true)))
+        XCTAssertEqual(selected.count, 3)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertEqual(selected, ["/elsewhere/keep"])
+        XCTAssertFalse(coordinator.handleKey(try key(49, modifiers: .command)))
+        withExtendedLifetime(container) {}
+    }
+
+    func testReturnNavigatesWithoutAddingCleanupAndContextChangeDropsOnlyHighlight() throws {
+        var selected: Set<String> = ["/scan/A"]
+        var opened: [String] = []
+        var inspected: [String] = []
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.open = { opened.append($0) }
+        coordinator.inspect = { inspected.append($0) }
+        coordinator.update(items: [item("A", kind: "dir"), item("B")], key: "/scan")
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        XCTAssertTrue(coordinator.handleKey(try key(36)))
+        XCTAssertEqual(opened, ["/scan/A"])
+        table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
+        XCTAssertTrue(coordinator.handleKey(try key(76)))
+        XCTAssertEqual(inspected, ["/scan/B"])
+        XCTAssertEqual(selected, ["/scan/A"])
+        coordinator.update(items: [item("A")], key: "/scan/another")
+        XCTAssertTrue(table.selectedRowIndexes.isEmpty)
+        XCTAssertEqual(selected, ["/scan/A"])
+        withExtendedLifetime(container) {}
+    }
+
+    func testContextActionUsesWholeHighlightedRangeAndAnOldMenuCannotSelectANewFolder() throws {
+        var selected: Set<String> = []
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(items: [item("A"), item("B"), item("C")], key: "/scan")
+        table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
+        let menu = try XCTUnwrap(coordinator.menu(row: 1))
+        XCTAssertEqual(menu.items.last?.title, "Add 2 items to cleanup")
+        menu.performActionForItem(at: menu.items.count - 1)
+        XCTAssertEqual(selected, ["/scan/A", "/scan/B"])
+        let single = try XCTUnwrap(coordinator.menu(row: 2))
+        XCTAssertEqual(table.selectedRowIndexes, IndexSet(integer: 2))
+        XCTAssertEqual(single.items.last?.title, "Add to cleanup")
+        coordinator.update(items: [item("New")], key: "/another")
+        single.performActionForItem(at: single.items.count - 1)
+        XCTAssertEqual(selected, ["/scan/A", "/scan/B"])
+        withExtendedLifetime(container) {}
+    }
+
+    func testClosingDisconnectsCallbacksEvenWhileTheNativeViewIsRetained() throws {
+        var owner: NSObject? = NSObject()
+        weak var released = owner
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { [captured = owner!] in _ = captured; return [] }, set: { _ in }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        coordinator.open = { [captured = owner!] _ in _ = captured }
+        owner = nil
+        XCTAssertNotNil(released)
+        NativeFileTable.dismantleNSView(container, coordinator: coordinator)
+        XCTAssertNil(released)
+        XCTAssertNil(coordinator.table?.delegate)
+        XCTAssertNil(coordinator.table?.keyHandler)
+    }
+
+    func testUpdatingDisablesNativeKeyboardMenusAndExistingMenuActions() throws {
+        var selected: Set<String> = []
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        coordinator.update(items: [item("A")], key: "/scan")
+        let menu = try XCTUnwrap(coordinator.menu(row: 0))
+        coordinator.setInteractive(false)
+        XCTAssertFalse(coordinator.table?.isEnabled ?? true)
+        XCTAssertFalse(coordinator.handleKey(try key(49)))
+        XCTAssertFalse(coordinator.handleKey(try key(36)))
+        XCTAssertNil(coordinator.menu(row: 0))
+        menu.performActionForItem(at: menu.items.count - 1)
+        XCTAssertTrue(selected.isEmpty)
+        coordinator.setInteractive(true)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertEqual(selected, ["/scan/A"])
+        withExtendedLifetime(container) {}
+    }
+}

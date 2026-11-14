@@ -12,10 +12,16 @@ final class ExploreState: ObservableObject {
     @Published var filesKey = ""
     @Published var filesLoading = false
     var filesRequest = UUID()
+    @Published var directory: DirectoryListingPhase = .idle
+    @Published var directoryLimit = 2000
+    var directoryRequest = UUID()
     @Published var inspectedPath: String?
 
     func reset() {
         filesRequest = UUID()
+        directoryRequest = UUID()
+        directory = .idle
+        directoryLimit = 2000
         filesLoading = false
         tablePositions.removeAll()
         filter = ""

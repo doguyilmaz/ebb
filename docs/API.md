@@ -24,6 +24,7 @@ callers must be on the allowed origins list and paired (see Pairing).
 | GET | `/explain?path` | none | `Explain {item, findings, biggest}` | 400 `outside-root`, 404 `not-found`, 409 `never-scanned` |
 | GET | `/files?path&minSize&olderThanDays&limit` | none | `FilesResponse` (stored files ≥ 1 MB, largest first, optionally untouched for N days) | 400 `outside-root`, 404 `not-found`, 409 `never-scanned` |
 | GET | `/children?path&limit&small=1` | none | `ChildrenResponse` | 400 `outside-root`, 404 `not-found`, 409 `never-scanned` |
+| GET | `/directory?path&q&limit` | none | `DirectoryResponse` (scanned children plus current small-file metadata, largest matching items first; limit 2000 by default, at most 5000) | 400 `outside-root`, 404 `not-found`, 409 `never-scanned`; read errors fail the request |
 | GET | `/search?q&limit` | none | `SearchResponse` | 409 `never-scanned` |
 | GET | `/sources` | none | `Flows {nodes, links, total}` (place → owner → kind over the biggest folders of home and of the scanned disk) | 409 `never-scanned` |
 | GET | `/packages` | none | `Packages {projects, nodeModules, packages, cache, cacheBytes}` (node_modules packages across projects with copies and versions; Bun's cache per package) | 409 `never-scanned` |
@@ -59,6 +60,8 @@ callers must be on the allowed origins list and paired (see Pairing).
 | GET | `/web` | none | `WebAccess` | 401, 403 `local-only` |
 | POST | `/web/allow` | `{origin}` | `WebAccess` | 400, 401, 403 `local-only` |
 | POST | `/web/deny` | `{origin}` | `WebAccess` | 400, 401, 403 `local-only` |
+
+`directory-list-v1` advertises the additive directory endpoint. `q` is a case-insensitive name substring applied across the complete folder before limiting results. `total` and `matched` count eligible entries; `truncated` means more matches exist. `unreadable` counts failed entry metadata; `changed` counts newly found folders, links or larger files needing a rescan. Stored children retain scan-time metadata; regular files below 1 MiB of allocated space are read live through root-confined descriptors. No file contents are read. `alloc` remains allocated bytes; `bytes` conservatively estimates reclaimable space, excluding known shared/hard-linked blocks. `/explain` also accepts these small files. The older `/children` contract stays compatible.
 
 Plans expire after 10 minutes and run once. A plan needs approval unless every runnable item is `regenerable` and
 `[mcp] auto_execute = "regenerable"` (the default). Execute re-checks every item: it must still be the same file

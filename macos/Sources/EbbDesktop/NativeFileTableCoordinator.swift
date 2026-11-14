@@ -19,6 +19,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var listedBytes = 1.0
     private var showsCountColumn = false
     private var updating = false
+    private var highlightedPaths: Set<String> = []
+    private var isInteractive = true
 
     init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
 
@@ -30,6 +32,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         if source != items || self.key != key || showsCountColumn != countsVisible {
             let position = self.key == key ? (scroll?.retainedPosition ?? 0) : (state.tablePositions[key] ?? 0)
+            highlightedPaths = self.key == key ? highlightedPaths.intersection(items.map(\.path)) : []
             updating = true
             source = items
             showsCountColumn = countsVisible
@@ -40,7 +43,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             scroll?.restore(to: position)
             updating = false
         }
-        syncSelection()
+        syncHighlight()
         if let header {
             header.sortColumn = state.tableSortColumn
             header.ascending = state.tableSortAscending
@@ -69,15 +72,17 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             cell.symbol.contentTintColor = item.kind == "dir" ? .systemBlue : .secondaryLabelColor
             cell.check.target = self
             cell.check.action = #selector(toggleCheck(_:))
-            cell.check.tag = row
+            cell.check.filePath = item.path
             cell.check.state = selection.wrappedValue.contains(item.path) ? .on : .off
-            cell.check.setAccessibilityLabel("Select \(item.name)")
+            cell.check.isEnabled = isInteractive
+            cell.check.setAccessibilityLabel("Include \(item.name) in cleanup")
+            cell.check.toolTip = "Include in cleanup review"
             cell.toolTip = item.path
             cell.needsLayout = true
             return cell
         }
         if id.rawValue == "finder" {
-            let button = tableView.makeView(withIdentifier: id, owner: self) as? NSButton ?? NSButton()
+            let button = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileActionButton ?? NativeFileActionButton()
             button.identifier = id
             button.isBordered = false
             button.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
@@ -85,7 +90,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             button.imagePosition = .imageOnly
             button.target = self
             button.action = #selector(revealRow(_:))
-            button.tag = row
+            button.filePath = item.path
+            button.isEnabled = isInteractive
             button.setAccessibilityLabel("Show \(item.name) in Finder")
             return button
         }
@@ -105,15 +111,12 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !updating, let table else { return }
-        var picked = selection.wrappedValue.subtracting(rows.map(\.path))
-        for index in table.selectedRowIndexes where rows.indices.contains(index) { picked.insert(rows[index].path) }
-        if picked != selection.wrappedValue { selection.wrappedValue = picked }
-        refreshChecks()
+        highlightedPaths = Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].path : nil })
     }
 
-    private func syncSelection() {
+    private func syncHighlight() {
         guard let table else { return }
-        let wanted = IndexSet(rows.indices.filter { selection.wrappedValue.contains(rows[$0].path) })
+        let wanted = IndexSet(rows.indices.filter { highlightedPaths.contains(rows[$0].path) })
         if wanted != table.selectedRowIndexes {
             updating = true
             table.selectRowIndexes(wanted, byExtendingSelection: false)
@@ -127,11 +130,16 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound where rows.indices.contains(row) {
-            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NativeFileCell)?.check.state = selection.wrappedValue.contains(rows[row].path) ? .on : .off
+            if let check = (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NativeFileCell)?.check {
+                check.state = selection.wrappedValue.contains(rows[row].path) ? .on : .off
+                check.isEnabled = isInteractive
+            }
+            (table.view(atColumn: table.numberOfColumns - 1, row: row, makeIfNecessary: false) as? NativeFileActionButton)?.isEnabled = isInteractive
         }
     }
 
     func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
+        guard isInteractive else { return }
         let column = tableColumn.identifier.rawValue
         guard column != "finder" else { return }
         state.tableSortAscending = column == state.tableSortColumn ? !state.tableSortAscending : column == "name"
@@ -140,7 +148,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         rows = sorted(source)
         tableView.reloadData()
         updating = false
-        syncSelection()
+        syncHighlight()
         if let header {
             header.sortColumn = column
             header.ascending = state.tableSortAscending
@@ -169,40 +177,91 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     }
 
     @objc func openRow(_ sender: NSTableView) {
-        guard rows.indices.contains(sender.clickedRow) else { return }
+        guard isInteractive, rows.indices.contains(sender.clickedRow) else { return }
         let item = rows[sender.clickedRow]
         item.kind == "dir" ? open(item.path) : inspect(item.path)
     }
-    @objc private func revealRow(_ sender: NSButton) { if rows.indices.contains(sender.tag) { reveal(rows[sender.tag].path) } }
-    @objc private func toggleCheck(_ sender: NSButton) {
-        guard rows.indices.contains(sender.tag) else { return }
+    @objc private func revealRow(_ sender: NativeFileActionButton) {
+        if isInteractive, rows.contains(where: { $0.path == sender.filePath }) { reveal(sender.filePath) }
+    }
+    @objc private func toggleCheck(_ sender: NativeFileActionButton) {
+        toggleCleanup([sender.filePath])
+    }
+
+    func handleKey(_ event: NSEvent) -> Bool {
+        guard isInteractive, event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        if event.keyCode == 49 {
+            if !event.isARepeat { toggleCleanup(rows.filter { highlightedPaths.contains($0.path) }.map(\.path)) }
+            return true
+        }
+        if event.keyCode == 36 || event.keyCode == 76 {
+            guard let row = table?.selectedRow, rows.indices.contains(row) else { return false }
+            let item = rows[row]
+            item.kind == "dir" ? open(item.path) : inspect(item.path)
+            return true
+        }
+        return false
+    }
+
+    private func toggleCleanup(_ paths: [String]) {
+        let valid = Set(paths).intersection(rows.map(\.path))
+        guard isInteractive, !valid.isEmpty else { return }
         var picked = selection.wrappedValue
-        let path = rows[sender.tag].path
-        if picked.contains(path) { picked.remove(path) } else { picked.insert(path) }
+        if valid.isSubset(of: picked) { picked.subtract(valid) } else { picked.formUnion(valid) }
         selection.wrappedValue = picked
-        syncSelection()
+        refreshChecks()
     }
 
     func menu(row: Int) -> NSMenu? {
-        guard rows.indices.contains(row) else { return nil }
+        guard isInteractive, rows.indices.contains(row) else { return nil }
+        if table?.selectedRowIndexes.contains(row) != true {
+            table?.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            highlightedPaths = [rows[row].path]
+        }
         let menu = NSMenu()
         let path = rows[row].path
-        for (title, selector) in [("Details", #selector(detailsMenu(_:))), ("Show in Finder", #selector(revealMenu(_:))), (selection.wrappedValue.contains(path) ? "Remove from cleanup" : "Add to cleanup", #selector(selectMenu(_:)))] {
+        for (title, selector) in [("Details", #selector(detailsMenu(_:))), ("Show in Finder", #selector(revealMenu(_:)))] {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
             item.target = self
             item.representedObject = path
             menu.addItem(item)
         }
+        menu.addItem(.separator())
+        let paths = rows.filter { highlightedPaths.contains($0.path) }.map(\.path)
+        let removing = Set(paths).isSubset(of: selection.wrappedValue)
+        let title = paths.count == 1 ? (removing ? "Remove from cleanup" : "Add to cleanup") : (removing ? "Remove \(paths.count) items from cleanup" : "Add \(paths.count) items to cleanup")
+        let item = NSMenuItem(title: title, action: #selector(selectMenu(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = paths
+        menu.addItem(item)
         return menu
     }
-    @objc private func detailsMenu(_ item: NSMenuItem) { if let path = item.representedObject as? String { inspect(path) } }
-    @objc private func revealMenu(_ item: NSMenuItem) { if let path = item.representedObject as? String { reveal(path) } }
+    @objc private func detailsMenu(_ item: NSMenuItem) { if isInteractive, let path = item.representedObject as? String { inspect(path) } }
+    @objc private func revealMenu(_ item: NSMenuItem) { if isInteractive, let path = item.representedObject as? String { reveal(path) } }
     @objc private func selectMenu(_ item: NSMenuItem) {
-        guard let path = item.representedObject as? String else { return }
-        var picked = selection.wrappedValue
-        if picked.contains(path) { picked.remove(path) } else { picked.insert(path) }
-        selection.wrappedValue = picked
-        syncSelection()
+        guard let paths = item.representedObject as? [String] else { return }
+        toggleCleanup(paths)
+    }
+
+    func close() {
+        setInteractive(false)
+        table?.delegate = nil
+        table?.dataSource = nil
+        table?.target = nil
+        table?.contextMenuProvider = nil
+        table?.keyHandler = nil
+        header?.onSort = { _ in }
+        scroll?.didScroll = nil
+        selection = .constant([])
+        open = { _ in }; inspect = { _ in }; reveal = { _ in }
+        rows = []; source = []; highlightedPaths = []
+    }
+
+    func setInteractive(_ enabled: Bool) {
+        guard isInteractive != enabled else { return }
+        isInteractive = enabled
+        table?.isEnabled = enabled
+        refreshChecks()
     }
     private func fileSymbol(_ name: String) -> String {
         switch (name as NSString).pathExtension.lowercased() {

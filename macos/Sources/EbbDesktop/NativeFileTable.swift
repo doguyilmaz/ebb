@@ -12,12 +12,21 @@ struct NativeFileTable: NSViewRepresentable {
     let open: (String) -> Void
     let inspect: (String) -> Void
     let reveal: (String) -> Void
+    var isUpdating = false
 
     func makeCoordinator() -> NativeFileTableCoordinator { NativeFileTableCoordinator(state: state, selection: $selection) }
 
     func makeNSView(context: Context) -> NativeFileTableContainer { Self.makeContainer(coordinator: context.coordinator) }
 
+    static func dismantleNSView(_ container: NativeFileTableContainer, coordinator: NativeFileTableCoordinator) {
+        coordinator.close()
+    }
+
     func updateNSView(_ container: NativeFileTableContainer, context: Context) {
+        context.coordinator.setInteractive(context.environment.isEnabled && !isUpdating)
+        // Keep the previous document and its saved offset until new data is
+        // ready. A transient empty reload would clamp that folder's offset.
+        guard !isUpdating else { return }
         context.coordinator.basePath = basePath
         context.coordinator.table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden = !showsFileCount
         context.coordinator.selection = $selection
