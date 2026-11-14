@@ -41,10 +41,16 @@ func (a *App) Scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if root == "" {
 		root = a.DefaultRoot()
 	}
-	if err := a.begin(a.Links.Display(root)); err != nil {
+	finish, err := a.begin(a.Links.Display(root))
+	if err != nil {
 		return nil, err
 	}
-	defer a.operations.Done()
+	defer finish()
+	if !opt.Full && ctx.Err() == nil {
+		if _, err := a.refreshWorkSnapshot(); err != nil {
+			opt.Full = true
+		}
+	}
 	res, err := a.scan(ctx, opt, progress)
 	a.end(err)
 	return res, err

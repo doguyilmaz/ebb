@@ -29,7 +29,7 @@ struct ScanControl: View {
             .accessibilityLabel(store.scanRunning ? "Stop scan" : "Start full scan")
             .onChange(of: live.command) { command in
                 if case .starting = command { observeScan() }
-                if command == .idle, !store.scanRunning, store.error != nil { awaitingReceipt = false }
+                if command == .idle, !store.scanRunning, store.error != nil || live.notice != nil { awaitingReceipt = false }
             }
             .onChange(of: store.status?.last?.time) { _ in acknowledgeCompletion() }
             .onChange(of: store.scanRunning) { running in

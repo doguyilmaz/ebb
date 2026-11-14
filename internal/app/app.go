@@ -42,6 +42,7 @@ type App struct {
 	// starts, no new operation can be added while the owner waits for drain.
 	operations sync.WaitGroup
 	shutdown   chan struct{}
+	workActive bool
 	// cfg is replaced each time config.toml is read again, which page
 	// requests do all the time, so it is read through Config.
 	cfg config.Config

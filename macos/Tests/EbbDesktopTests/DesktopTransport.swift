@@ -16,8 +16,11 @@ actor DesktopTransport {
     private var holdsStatus = false
     private var stalePlan = false
     private var holdsPaletteSearch = false
+    private var scanFailure: (status: Int, code: String)?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; holdsPaletteSearch = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; holdsPaletteSearch = false; scanFailure = nil }
+    func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
+    func allowScan() { scanFailure = nil }
     func holdPaletteSearch() { holdsPaletteSearch = true }
     func holdStatus() { holdsStatus = true }
     func setCapabilities(_ value: [String]?) { capabilities = value }
@@ -26,7 +29,10 @@ actor DesktopTransport {
     func lastScanRequest() -> ScanRequest? { scanRequest }
     func lastPlanRequest() -> PlanRequest? { planRequest }
     func rejectStalePlan() { stalePlan = true }
-    func statusCode(for request: URLRequest) -> Int { request.httpMethod == "POST" && request.url?.lastPathComponent == "plans" && stalePlan ? 409 : 200 }
+    func statusCode(for request: URLRequest) -> Int {
+        if request.httpMethod == "POST", request.url?.lastPathComponent == "scans", let scanFailure { return scanFailure.status }
+        return request.httpMethod == "POST" && request.url?.lastPathComponent == "plans" && stalePlan ? 409 : 200
+    }
     func holdComparison() { holdsComparison = true }
     func count(_ endpoint: String) -> Int { counts[endpoint, default: 0] }
     func waitUntilHeld() async {
@@ -52,6 +58,7 @@ actor DesktopTransport {
             if url.path.contains("/duplicates/") { return try JSONEncoder().encode(DuplicatesState(running: duplicatesRunning)) }
             return try JSONEncoder().encode(ScanState(running: false))
         case "scans":
+            if let scanFailure { return try JSONSerialization.data(withJSONObject: ["code": scanFailure.code, "error": "Fixture scan refusal"]) }
             if let body = request.httpBody { scanRequest = try JSONDecoder().decode(ScanRequest.self, from: body) }
             else if let stream = request.httpBodyStream {
                 stream.open(); defer { stream.close() }

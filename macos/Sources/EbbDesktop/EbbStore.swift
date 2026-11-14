@@ -121,6 +121,7 @@ final class EbbStore: ObservableObject {
             supportsAppRemovalSelection = false
             supportsVerifiedDuplicateRemoval = false
             eventWarning = nil
+            liveScan.notice = nil
             liveOperations.duplicates = nil
             accept(initial)
             duplicates = currentDuplicates
@@ -194,6 +195,7 @@ final class EbbStore: ObservableObject {
         busyAction = "Starting scan…"
         let location = root ?? status?.defaultRoot ?? "/System/Volumes/Data"
         let previous = status?.last
+        liveScan.notice = nil
         liveScan.stopped = false
         liveScan.stopRequested = false
         liveScan.command = .starting(full ? .full : .changes, root: location)
@@ -205,6 +207,8 @@ final class EbbStore: ObservableObject {
             if full, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
                 error = "The engine did not confirm a new scan. Reconnect and try again."
             }
+        } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
+            liveScan.notice = .operationBusy
         } catch { self.error = error.localizedDescription }
     }
 

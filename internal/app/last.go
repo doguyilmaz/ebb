@@ -70,6 +70,13 @@ func (a *App) Last() (r *ScanResult, err error) {
 	// process made and recorded meanwhile.
 	saved := fileNow(a.statePath("last.json"))
 	cur := a.cur
+	if a.workActive {
+		a.mu.Unlock()
+		if cur != nil {
+			return cur, nil
+		}
+		return nil, ErrNeverScanned
+	}
 	if cur != nil && (sameSave(saved, a.curFile) || a.running || a.cleaning) {
 		a.mu.Unlock()
 		return cur, nil

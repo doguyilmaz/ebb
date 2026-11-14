@@ -2,6 +2,7 @@ import EbbCore
 
 extension EbbStore {
     func accept(_ newStatus: Status) {
+        if newStatus.scan.running || status?.last != newStatus.last { liveScan.notice = nil }
         if status?.last != newStatus.last { liveScan.stopped = false; liveScan.stopRequested = false }
         if newStatus.scan.running && !liveScan.stopRequested { liveScan.stopped = false }
         if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }

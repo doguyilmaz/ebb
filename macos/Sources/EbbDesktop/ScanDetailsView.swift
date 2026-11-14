@@ -23,6 +23,9 @@ struct ScanDetailsView: View {
                     }.font(.system(size: 13)).monospacedDigit()
                     Text(progress.path).font(EbbTheme.mono(12)).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
                 }
+            } else if let notice = live.notice {
+                Text(notice.title).font(.system(size: 15, weight: .semibold))
+                Text(notice.detail).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             } else if live.stopped {
                 Text("Scan stopped").font(.system(size: 15, weight: .semibold))
                 Text(store.status?.last == nil ? "Start a new scan when you are ready." : "Your previous completed scan is still available. The interrupted scan did not replace it.").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)

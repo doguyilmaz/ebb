@@ -29,10 +29,15 @@ func (a *App) dupesRoot(path string) string {
 
 // FindDuplicates searches below path (empty: home) and waits for the result.
 func (a *App) FindDuplicates(ctx context.Context, path string, minSize uint64, progress func(dupes.Progress)) (*dupes.Result, error) {
-	if err := a.beginSearch(); err != nil {
+	finish, err := a.beginSearch()
+	if err != nil {
 		return nil, err
 	}
-	defer a.operations.Done()
+	defer finish()
+	if _, err := a.refreshWorkSnapshot(); err != nil {
+		a.endSearch(nil, nil)
+		return nil, err
+	}
 	r, id, err := a.Resolve(a.dupesRoot(path))
 	if err != nil {
 		a.endSearch(nil, nil)
@@ -45,14 +50,20 @@ func (a *App) FindDuplicates(ctx context.Context, path string, minSize uint64, p
 
 // StartDuplicates searches in the background; done gets the result.
 func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.Progress), done func(*dupes.Result, error)) error {
-	if err := a.beginSearch(); err != nil {
+	finish, err := a.beginSearch()
+	if err != nil {
+		return err
+	}
+	if _, err := a.refreshWorkSnapshot(); err != nil {
+		a.endSearch(nil, nil)
+		finish()
 		return err
 	}
 	// Resolved once the search holds its turn, so no scan moves the tree in between.
 	r, id, err := a.Resolve(a.dupesRoot(path))
 	if err != nil {
 		a.endSearch(nil, nil)
-		a.operations.Done()
+		finish()
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -63,7 +74,7 @@ func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.P
 	}
 	a.mu.Unlock()
 	go func() {
-		defer a.operations.Done()
+		defer finish()
 		res, err := a.findDuplicates(ctx, r, id, minSize, func(p dupes.Progress) {
 			a.mu.Lock()
 			a.dupes.progress = &p
@@ -94,22 +105,25 @@ func (a *App) findDuplicates(ctx context.Context, r *ScanResult, id tree.ID, min
 
 // beginSearch: a search reads the tree that scans and cleanups edit, so one
 // thing runs at a time.
-func (a *App) beginSearch() error {
+func (a *App) beginSearch() (func(), error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
 	case a.shutdown != nil:
-		return ErrShuttingDown
+		return nil, ErrShuttingDown
 	case a.dupes.running:
-		return ErrSearching
+		return nil, ErrSearching
 	case a.running:
-		return ErrScanRunning
+		return nil, ErrScanRunning
 	case a.cleaning:
-		return ErrCleaning
+		return nil, ErrCleaning
+	}
+	finish, err := a.reserveWorkLocked()
+	if err != nil {
+		return nil, err
 	}
 	a.dupes.running, a.dupes.progress, a.dupes.err, a.dupes.stopped = true, nil, "", false
-	a.operations.Add(1)
-	return nil
+	return finish, nil
 }
 
 func (a *App) endSearch(res *dupes.Result, err error) {

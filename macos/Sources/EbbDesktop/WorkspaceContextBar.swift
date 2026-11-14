@@ -24,6 +24,7 @@ struct WorkspaceContextBar: View {
                 return "Starting full scan…"
             }
         }
+        if let notice = live.notice { return notice.summary }
         if live.stopped { return store.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
         if let last = store.status?.last { return ScanSummary(last).title + " · " + DiskFormat.scanTime(last.time) }
         return "Scan to see what is taking up space"
@@ -41,7 +42,7 @@ struct WorkspaceContextBar: View {
                         Text(DiskFormat.locationName(root)).font(.system(size: 15, weight: .semibold))
                         Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.muted)
                     }
-                    Text(subtitle).font(.system(size: 12)).foregroundStyle(EbbTheme.muted).monospacedDigit()
+                    Text(subtitle).font(.system(size: 12)).foregroundStyle(live.notice == nil ? EbbTheme.muted : EbbTheme.orange).monospacedDigit()
                 }.lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
             }.frame(width: 390, height: 38).contentShape(Rectangle())

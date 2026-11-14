@@ -9,22 +9,25 @@ import (
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
-func (a *App) begin(root string) error {
+func (a *App) begin(root string) (func(), error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	switch {
 	case a.shutdown != nil:
-		return ErrShuttingDown
+		return nil, ErrShuttingDown
 	case a.running:
-		return ErrScanRunning
+		return nil, ErrScanRunning
 	case a.cleaning:
-		return ErrCleaning
+		return nil, ErrCleaning
 	case a.dupes.running:
-		return ErrSearching
+		return nil, ErrSearching
+	}
+	finish, err := a.reserveWorkLocked()
+	if err != nil {
+		return nil, err
 	}
 	a.running, a.scanRoot, a.scanErr, a.progress = true, root, "", nil
-	a.operations.Add(1)
-	return nil
+	return finish, nil
 }
 
 func (a *App) end(err error) {
@@ -54,7 +57,8 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 	if root == "" {
 		root = a.DefaultRoot()
 	}
-	if err := a.begin(a.Links.Display(root)); err != nil {
+	finish, err := a.begin(a.Links.Display(root))
+	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -65,8 +69,13 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 	}
 	a.mu.Unlock()
 	go func() {
-		defer a.operations.Done()
+		defer finish()
 		defer cancel()
+		if !opt.Full && ctx.Err() == nil {
+			if _, err := a.refreshWorkSnapshot(); err != nil {
+				opt.Full = true
+			}
+		}
 		res, err := a.scan(ctx, opt, func(p walk.Progress) {
 			ap := api.Progress{Phase: p.Phase, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}
 			a.mu.Lock()

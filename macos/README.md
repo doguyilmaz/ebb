@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.3 247
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.4 249
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.3`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.4`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -165,3 +165,7 @@ All 387 Go root tests, 155 focused race checks, vet and exact packaged-helper sm
 The daemon now waits for HTTP and background operation completion before returning. A shared shutdown gate rejects new heavy work, cancels owned background scans/searches and waits through persistence and completion callbacks. Late cancellation registration and watcher shutdown are handled explicitly.
 
 All 394 Go root tests, 134 focused race checks, vet and exact packaged-helper smoke pass. Native QA confirmed Engine 0.8.3 and normal idle exit with no owned QA process left. Installed legacy service and Preview were preserved. Atomic handoff and forced restart paths remain separate work. [Reproduction, scope and limits](../docs/qa/native-engine-shutdown.md).
+
+## Shared operation ownership (0.8.4 / 249)
+
+Updated engines serialize heavy work through a common, nonblocking operation lease and refresh the saved base before incremental work or cleanup. This prevents a later cooperating cleanup writer from restoring removed paths from its older cache. Expected contention is shown inline in the native scan status, with a usable retry and no generic error modal. All 402 Go root tests, 147 focused race tests, vet, 153 release Swift tests, strict package signatures and exact packaged native smoke passed. Isolated light/dark QA verified refusal and successful full-scan retry. See [the evidence and limits](../docs/qa/native-shared-operation-ownership.md). The installed legacy service remains unchanged; atomic engine handoff and native update/recovery are still separate unfinished work.

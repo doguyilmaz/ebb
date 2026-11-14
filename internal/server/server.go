@@ -160,6 +160,8 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 				status, code = http.StatusConflict, "searching"
 			case errors.Is(err, app.ErrShuttingDown):
 				status, code = http.StatusServiceUnavailable, "engine-stopping"
+			case errors.Is(err, app.ErrWorkBusy):
+				status, code = http.StatusConflict, "operation-busy"
 			}
 			body := map[string]string{"error": err.Error()}
 			if code != "" {

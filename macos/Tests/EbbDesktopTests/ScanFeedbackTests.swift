@@ -78,4 +78,48 @@ final class ScanFeedbackTests: XCTestCase {
         XCTAssertEqual(store.status?.last?.id, "old-scan")
         XCTAssertNil(store.error)
     }
+
+    func testBusyEngineKeepsResultsAndSelectionWithoutAnErrorAlert() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.rejectScan()
+        let store = try store()
+        store.selectedPaths = ["/scan/keep.mov"]
+        let previous = store.status?.last
+        let revision = store.resultsRevision
+        await store.scan()
+        XCTAssertNil(store.error)
+        XCTAssertEqual(store.liveScan.notice, .operationBusy)
+        XCTAssertEqual(store.status?.last, previous)
+        XCTAssertEqual(store.resultsRevision, revision)
+        XCTAssertEqual(store.selectedPaths, ["/scan/keep.mov"])
+        XCTAssertEqual(store.section, .explore)
+        XCTAssertEqual(store.liveScan.command, .idle)
+        XCTAssertNil(store.busyAction)
+        XCTAssertFalse(store.working)
+        let statusRequests = await DesktopTransport.shared.count("status")
+        XCTAssertEqual(statusRequests, 0)
+    }
+
+    func testScanCanBeRetriedAfterBusyRefusal() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.rejectScan()
+        let store = try store()
+        await store.scan()
+        await DesktopTransport.shared.allowScan()
+        await store.scan()
+        XCTAssertNil(store.liveScan.notice)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(store.status?.last?.id, "new-scan")
+        XCTAssertEqual(store.liveScan.command, .idle)
+    }
+
+    func testUnrelatedConflictIsStillReportedAsAnError() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.rejectScan(code: "unrelated-conflict")
+        let store = try store()
+        await store.scan()
+        XCTAssertNotNil(store.error)
+        XCTAssertNil(store.liveScan.notice)
+        XCTAssertEqual(store.status?.last?.id, "old-scan")
+    }
 }

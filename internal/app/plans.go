@@ -131,9 +131,13 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		a.mu.Unlock()
 		return clean.Result{}, ErrSearching
 	}
+	finish, err := a.reserveWorkLocked()
+	if err != nil {
+		a.mu.Unlock()
+		return clean.Result{}, err
+	}
 	a.cleaning = true
-	a.operations.Add(1)
-	defer a.operations.Done()
+	defer finish()
 	// Approve can still write the plan while it runs: the executor reads a copy.
 	plan := *e.plan
 	a.mu.Unlock()
@@ -142,7 +146,7 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		a.cleaning = false
 		a.mu.Unlock()
 	}()
-	r, err := a.Last()
+	r, err := a.refreshWorkSnapshot()
 	if err != nil {
 		return clean.Result{}, err
 	}
@@ -250,11 +254,23 @@ func (a *App) Undo(opID string) error {
 		a.mu.Unlock()
 		return ErrSearching
 	}
+	finish, err := a.reserveWorkLocked()
+	if err != nil {
+		a.mu.Unlock()
+		return err
+	}
 	a.cleaning = true
-	a.operations.Add(1)
-	defer a.operations.Done()
+	defer finish()
 	a.mu.Unlock()
 	defer func() { a.mu.Lock(); a.cleaning = false; a.mu.Unlock() }()
+	if _, err := a.refreshWorkSnapshot(); err != nil {
+		a.mu.Lock()
+		hasSnapshot := a.cur != nil
+		a.mu.Unlock()
+		if hasSnapshot || !errors.Is(err, ErrNeverScanned) {
+			return err
+		}
+	}
 	ops, err := a.Ops(0)
 	if err != nil {
 		return err
