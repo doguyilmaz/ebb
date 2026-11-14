@@ -1,0 +1,71 @@
+import AppKit
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct AppIconLifecycleTests {
+    @Test func reusingAnIconImmediatelyClearsThePreviousImageUntilTheNewOneIsReady() async throws {
+        let gate = AppIconReadGate()
+        let view = AppIconNSView(read: { await gate.read($0) })
+        view.configure(path: "/A.app", name: "Archive")
+        let first = try #require(view.task)
+        await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", data: try png(.red)); await first.value
+        #expect(view.image.image != nil)
+        view.configure(path: "/B.app", name: "Browser")
+        #expect(view.image.image == nil)
+        #expect(view.representedPath == "/B.app")
+        let second = try #require(view.task)
+        await gate.waitUntilRequested("/B.app"); await gate.release("/B.app", data: try png(.blue)); await second.value
+        let color = try pixel(view)
+        #expect(color.blueComponent > color.redComponent + 0.5)
+    }
+
+    @Test func aLateUncancelledImageReadCannotReplaceTheNewApplicationIcon() async throws {
+        let gate = AppIconReadGate()
+        let view = AppIconNSView(read: { await gate.read($0) })
+        view.configure(path: "/A.app", name: "Archive"); let old = try #require(view.task)
+        await gate.waitUntilRequested("/A.app")
+        view.configure(path: "/B.app", name: "Browser"); let current = try #require(view.task)
+        await gate.waitUntilRequested("/B.app"); await gate.release("/B.app", data: try png(.blue)); await current.value
+        await gate.release("/A.app", data: try png(.red)); await old.value
+        let color = try pixel(view)
+        #expect(color.blueComponent > color.redComponent + 0.5)
+        #expect(view.representedPath == "/B.app")
+    }
+
+    @Test func dismantlingAViewRejectsItsPendingImageAndCannotRestartIt() async throws {
+        let gate = AppIconReadGate()
+        let view = AppIconNSView(read: { await gate.read($0) })
+        view.configure(path: "/A.app", name: "Archive"); let task = try #require(view.task)
+        await gate.waitUntilRequested("/A.app")
+        NativeInstalledAppIcon.dismantleNSView(view, coordinator: ())
+        await gate.release("/A.app", data: try png(.red)); await task.value
+        view.configure(path: "/B.app", name: "Browser")
+        #expect(view.isDetached)
+        #expect(view.image.image == nil && view.representedPath == nil && view.task == nil)
+    }
+
+    @Test func anImageReadDoesNotKeepItsViewAliveWhileTheReaderIgnoresCancellation() async throws {
+        let gate = AppIconReadGate()
+        weak var released: AppIconNSView?
+        var task: Task<Void, Never>?
+        autoreleasepool {
+            let view = AppIconNSView(read: { await gate.read($0) })
+            released = view; view.configure(path: "/A.app", name: "Archive"); task = view.task
+        }
+        #expect(released == nil)
+        await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", data: nil); await task?.value
+    }
+
+    private func png(_ color: NSColor) throws -> Data {
+        let rgba: [UInt8] = color == .red ? [255, 0, 0, 255] : [0, 0, 255, 255]
+        let pixels = Data((0..<4).flatMap { _ in rgba })
+        let provider = try #require(CGDataProvider(data: pixels as CFData))
+        let image = try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+        return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+    }
+    private func pixel(_ view: AppIconNSView) throws -> NSColor {
+        let data = try #require(view.image.image?.tiffRepresentation)
+        return try #require(NSBitmapImageRep(data: data)?.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB))
+    }
+}

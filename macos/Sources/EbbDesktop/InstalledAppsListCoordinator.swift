@@ -9,38 +9,75 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     private var apps: [InstalledApp] = []
     private var running: Set<String> = []
     private var updating = false
+    private var lastSelection: String?
+    private var isInteractive = true
+    private let cells = NSHashTable<InstalledAppListCell>.weakObjects()
+    private(set) var isDetached = false
 
     init(selection: Binding<String?>) { self.selection = selection }
 
     func update(apps: [InstalledApp], running: Set<String>) {
+        guard !isDetached else { return }
         updating = true
         defer { updating = false }
-        if self.apps != apps || self.running != running {
-            self.apps = apps
-            self.running = running
-            table?.reloadData()
+        let position = table?.enclosingScrollView?.contentView.bounds.minY ?? 0
+        let dataChanged = self.apps != apps
+        let orderChanged = dataChanged && self.apps.map(\.path) != apps.map(\.path)
+        let statusChanged = self.running != running
+        let requested = selection.wrappedValue
+        let selectionChanged = requested != lastSelection
+        self.apps = apps; self.running = running
+        if dataChanged { table?.reloadData() }
+        else if statusChanged { refreshRunning() }
+        let index = apps.firstIndex { $0.path == requested } ?? -1
+        if table?.selectedRow != index { table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false) }
+        if index >= 0 && (selectionChanged || orderChanged) { table?.scrollRowToVisible(index) }
+        else if dataChanged, let scroll = table?.enclosingScrollView {
+            if let native = scroll as? NativeFileScrollView { native.restore(to: position) }
+            else { scroll.contentView.scroll(to: CGPoint(x: 0, y: position)); scroll.reflectScrolledClipView(scroll.contentView) }
         }
-        let index = apps.firstIndex { $0.path == selection.wrappedValue } ?? -1
-        if table?.selectedRow != index {
-            table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false)
-            if index >= 0 { table?.scrollRowToVisible(index) }
+        lastSelection = requested
+    }
+
+    private func refreshRunning() {
+        guard let table else { return }
+        let visible = table.rows(in: table.visibleRect)
+        guard visible.location != NSNotFound else { return }
+        for row in visible.location..<visible.upperBound where apps.indices.contains(row) {
+            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.setRunning(running.contains(apps[row].path))
         }
     }
 
+    func setInteractive(_ value: Bool) {
+        guard !isDetached else { return }
+        isInteractive = value; table?.isEnabled = value
+    }
+    func selectionShouldChange(in tableView: NSTableView) -> Bool { isInteractive && !isDetached }
     func numberOfRows(in tableView: NSTableView) -> Int { apps.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard apps.indices.contains(row) else { return nil }
+        guard !isDetached, apps.indices.contains(row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("app")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? InstalledAppListCell ?? InstalledAppListCell()
-        cell.identifier = id
+        cell.identifier = id; cells.add(cell)
         cell.configure(app: apps[row], running: running.contains(apps[row].path))
         return cell
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !updating, let row = table?.selectedRow, apps.indices.contains(row) else { return }
+        guard !updating, !isDetached, isInteractive, let row = table?.selectedRow, apps.indices.contains(row) else { return }
+        lastSelection = apps[row].path
         selection.wrappedValue = apps[row].path
+    }
+
+    func detach() {
+        guard !isDetached else { return }
+        isDetached = true
+        for cell in cells.allObjects { cell.detach() }; cells.removeAllObjects()
+        table?.delegate = nil; table?.dataSource = nil
+        if let native = table as? NativeFileTableView { native.contextMenuProvider = nil; native.keyHandler = nil }
+        table?.reloadData(); table = nil
+        apps = []; running = []; selection = .constant(nil); lastSelection = nil
     }
 }

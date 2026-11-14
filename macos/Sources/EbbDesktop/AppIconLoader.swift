@@ -5,6 +5,8 @@ actor AppIconLoader {
     static let shared = AppIconLoader()
     private var cache: [String: Data] = [:]
 
+    nonisolated static func load(_ path: String) async -> Data? { await shared.data(for: path) }
+
     func data(for path: String) -> Data? {
         if let cached = cache[path] { return cached }
         guard let original = NSWorkspace.shared.icon(forFile: path).tiffRepresentation,

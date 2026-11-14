@@ -26,7 +26,9 @@ final class EbbStore: ObservableObject {
     @Published var overviewSlice: DiskSlice?
     @Published var path = ""
     @Published var pendingFolderPath: String?
-    @Published var apps: [InstalledApp] = []
+    @Published var apps: [InstalledApp] = [] {
+        didSet { appsState.reconcileInventory(Set(apps.map(\.path))) }
+    }
     @Published var supportsAppRemovalSelection = false
     @Published var supportsVerifiedDuplicateRemoval = false
     var engineCapabilities: Set<String> = []

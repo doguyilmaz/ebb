@@ -1,0 +1,56 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct AppLibraryLayoutTests {
+    @Test func nativeLibraryStatesRemainReadableAtTheWorkspaceMinimum() throws {
+        let suite = "ebb.app-library-layout.\(UUID().uuidString)"
+        let preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for variant in ["normal", "search", "no-matches", "long", "copies", "running", "kept", "loading", "empty"] {
+                let state = InstalledAppsState(preferences: preferences)
+                state.filter = ""; state.sort = "name"
+                let store = EbbStore(appsState: state)
+                store.supportsAppRemovalSelection = true
+                let names = ["Archive Studio", "Browser", "Media Studio", "Notes", "Terminal", "Video Studio", "Writer"]
+                store.apps = names.enumerated().map { AppLibraryFixture.app($0.offset, name: variant == "long" && $0.offset == 0 ? "Archive Studio — Müşteri arşivi 東京 — designs, references and client deliverables" : $0.element) }
+                if variant == "copies" {
+                    let app = AppLibraryFixture.app(0, name: "Archive Studio")
+                    let copy = InstalledApp(name: app.name, bundleId: app.bundleId, version: "2.4.1", path: "/SampleDisk/Downloads/Archive Studio.app", bytes: app.bytes, alloc: app.alloc, apple: false, rootOwned: false, executable: app.executable)
+                    store.apps = [app, copy]
+                }
+                state.selectedPath = store.apps.first?.path
+                if variant == "search" { state.filter = "Media" }
+                if variant == "no-matches" { state.filter = "No matching applications" }
+                if variant == "kept", let first = store.apps.first { state.rememberRemovalChoice([first.path], for: first.path) }
+                if variant == "loading" { store.loading = true }
+                if variant == "empty" { store.apps = [] }
+                let activity = AppActivity(runningPaths: variant == "running" ? Set(store.apps.map(\.path)) : [])
+                let panel = InstalledAppsView(store: store, activity: activity).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
+                let (host, window) = AppLibraryFixture.mount(panel)
+                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                defer { window.contentView = nil }
+                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                if variant != "empty" {
+                    let list = try #require(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
+                    #expect(list.visibleRect.height >= 400)
+                    #expect(list.isEnabled == (variant != "loading"))
+                    let expected = variant == "search" ? 1 : variant == "no-matches" ? 0 : store.apps.count
+                    #expect(list.numberOfRows == expected)
+                    print("APP_LIBRARY_LAYOUT \(variant) \(appearance) width=\(list.visibleRect.width) height=\(list.visibleRect.height) rows=\(list.numberOfRows)")
+                }
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                    try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-library-\(variant)-\(appearance).png"))
+                }
+            }
+        }
+    }
+}

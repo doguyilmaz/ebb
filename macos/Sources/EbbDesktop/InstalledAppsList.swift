@@ -10,20 +10,24 @@ struct InstalledAppsList: NSViewRepresentable {
     func makeCoordinator() -> InstalledAppsListCoordinator { InstalledAppsListCoordinator(selection: $selection) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let table = NSTableView()
+        Self.makeScroll(coordinator: context.coordinator)
+    }
+
+    static func makeScroll(coordinator: InstalledAppsListCoordinator, table: NSTableView = NativeFileTableView()) -> NSScrollView {
         table.headerView = nil
         table.rowHeight = 66
         table.intercellSpacing = .zero
         table.backgroundColor = .clear
         table.gridStyleMask = []
+        table.focusRingType = .none
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("app"))
         column.resizingMask = [.autoresizingMask]
         table.addTableColumn(column)
-        table.dataSource = context.coordinator
-        table.delegate = context.coordinator
+        table.dataSource = coordinator
+        table.delegate = coordinator
         table.setAccessibilityLabel("Installed applications")
-        let scroll = NSScrollView()
+        let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder
         scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
@@ -33,12 +37,15 @@ struct InstalledAppsList: NSViewRepresentable {
         scroll.scrollerStyle = .overlay
         scroll.verticalScroller?.controlSize = .small
         scroll.documentView = table
-        context.coordinator.table = table
+        coordinator.table = table
         return scroll
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
+        context.coordinator.setInteractive(context.environment.isEnabled)
         context.coordinator.update(apps: apps, running: running)
     }
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: InstalledAppsListCoordinator) { coordinator.detach() }
 }

@@ -11,7 +11,9 @@ struct InstalledAppDetail: View {
         self.store = store
         self.activity = activity
         self.app = app
-        _removal = StateObject(wrappedValue: AppRemovalState(app: app))
+        let state = store.appsState
+        let path = app.path
+        _removal = StateObject(wrappedValue: AppRemovalState(app: app, selection: state.removalChoice(for: path), selectionChanged: { [weak state] in state?.rememberRemovalChoice($0, for: path) }))
     }
 
     private var running: Bool { activity.runningPaths.contains(app.path) }

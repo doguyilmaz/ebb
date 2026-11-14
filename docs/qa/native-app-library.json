@@ -1,0 +1,108 @@
+{
+  "baseCommit": "d2c8cf1d5732d9bfb06ebd9c72aa1eecfb8e30ab",
+  "branch": "feat/native-workspace",
+  "version": "0.8.19",
+  "build": 265,
+  "platform": {
+    "architecture": "arm64",
+    "macOS": "26.7.1",
+    "swift": "6.3.3"
+  },
+  "nativeTests": {
+    "xctest": 208,
+    "swiftTestingFunctions": 77,
+    "newLibraryFunctions": 15,
+    "libraryComponentRenders": 18,
+    "retainedComponentImages": 6
+  },
+  "baseline": {
+    "failingFunctions": 4,
+    "assertionsFailed": 8,
+    "scrollOriginBeforeStatusRefresh": 5000,
+    "scrollOriginAfterStatusRefresh": 46210,
+    "defects": [
+      "status refresh scroll jump",
+      "search overwrites app choice",
+      "returning app reselects kept data",
+      "representable dismantle retains binding/data/delegates"
+    ]
+  },
+  "scaleObservations": [
+    "APP_LIBRARY_SCALE rows=10000 cells=7 statusUpdates=200 fullReloadsDuringStatus=0 loadAndUpdatesMs=120.19620835781097"
+  ],
+  "geometry": [
+    "APP_LIBRARY_LAYOUT normal light width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT search light width=330.0 height=521.0 rows=1",
+    "APP_LIBRARY_LAYOUT no-matches light width=330.0 height=521.0 rows=0",
+    "APP_LIBRARY_LAYOUT long light width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT copies light width=330.0 height=521.0 rows=2",
+    "APP_LIBRARY_LAYOUT running light width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT kept light width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT loading light width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT normal dark width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT search dark width=330.0 height=521.0 rows=1",
+    "APP_LIBRARY_LAYOUT no-matches dark width=330.0 height=521.0 rows=0",
+    "APP_LIBRARY_LAYOUT long dark width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT copies dark width=330.0 height=521.0 rows=2",
+    "APP_LIBRARY_LAYOUT running dark width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT kept dark width=330.0 height=521.0 rows=7",
+    "APP_LIBRARY_LAYOUT loading dark width=330.0 height=521.0 rows=7"
+  ],
+  "iconAndChoiceScope": "Gated component reads and retained-owner checks; not a whole-app leak/FPS guarantee. Edited choices live only in memory for known app paths and intersect the current removable inventory when reconstructed.",
+  "verificationRecovery": "The first two image-identity checks used an invalid bitmap color-space fixture. Replaced it with explicit RGBA/CGImage data; this is not reported as a product baseline defect.",
+  "liveGUI": {
+    "status": "pending",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "live keyboard focus/traversal",
+      "actual pointer menus",
+      "trackpad inertia",
+      "real installed-app icon inventory",
+      "perceived motion or FPS",
+      "whole-app zero leaks",
+      "reference parity",
+      "App Store readiness"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-265-library-before.log",
+    "/tmp/ebb-native-265-library-after-first.log",
+    "/tmp/ebb-native-265-library-flows.log",
+    "/tmp/ebb-native-265-library-focused.log",
+    "/tmp/ebb-native-265-icon-fixed.log",
+    "/tmp/ebb-native-265-swift-tests.log",
+    "/tmp/ebb-native-265-package.log",
+    "/tmp/ebb-native-265-smoke.log",
+    "/tmp/ebb-native-265-handoff-smoke.log"
+  ],
+  "helperSHA256": "8be34774bbf90777f60bcd5a0ea7ac5b51e3b83e41369d564a2099c93af76df9",
+  "desktopSHA256": "9c22178cb7ced01d0f003368f7cf23a297c8bd038eef067a1979ad131fdfa925",
+  "packagedIntegration": "passed",
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.19",
+    "privateQABuild": 265,
+    "helperSHA256": "8be34774bbf90777f60bcd5a0ea7ac5b51e3b83e41369d564a2099c93af76df9",
+    "installerSHA256Unchanged": true,
+    "launched": false
+  },
+  "timestamp": "2026-11-14T16:31:24.161577+00:00",
+  "packagedHandoff": "passed",
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedTreeBytesRemoved": 493391872,
+    "logicalBytesRemoved": 486263874,
+    "completed": true,
+    "temporaryArtifactsRemoved": [
+      "/tmp/ebb-native-265-library-renders",
+      "/tmp/ebb-native-265-library-final"
+    ],
+    "freeBytesBefore": 6727548928,
+    "freeBytesAfter": 7237947392,
+    "comparisonAppsAndUserDataPreserved": true
+  }
+}

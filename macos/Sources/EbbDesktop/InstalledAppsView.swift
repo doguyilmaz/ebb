@@ -6,12 +6,15 @@ import UniformTypeIdentifiers
 struct InstalledAppsView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: InstalledAppsState
-    @StateObject private var activity = AppActivity()
+    @StateObject private var activity: AppActivity
     @State private var dropTarget = false
     @State private var exporting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(store: EbbStore) { self.store = store; state = store.appsState }
+    init(store: EbbStore, activity: AppActivity? = nil) {
+        self.store = store; state = store.appsState
+        _activity = StateObject(wrappedValue: activity ?? AppActivity())
+    }
 
     private var visible: [InstalledApp] {
         store.apps.filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) || $0.bundleId.localizedCaseInsensitiveContains(state.filter) }.sorted {
@@ -54,7 +57,8 @@ struct InstalledAppsView: View {
                                 Text("Name").tag("name")
                             }.labelsHidden().frame(width: 130)
                         }.font(.system(size: 13)).padding(.horizontal, 18)
-                        InstalledAppsList(apps: listed, running: activity.runningPaths, selection: $state.selectedPath)
+                        InstalledAppsList(apps: listed, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }))
+                            .disabled(store.loading)
                     }.frame(width: 330)
                     Divider()
                     if let selected {
@@ -77,12 +81,12 @@ struct InstalledAppsView: View {
                 }
             }
         }
-        .onChange(of: listed.map(\.path)) { paths in keepSelectionVisible(paths) }
-        .onAppear { keepSelectionVisible(listed.map(\.path)) }
+        .onAppear { chooseInitialApp() }
+        .onChange(of: store.apps.map(\.path)) { _ in chooseInitialApp() }
     }
 
-    private func keepSelectionVisible(_ paths: [String]) {
-        if !paths.contains(state.selectedPath ?? "") { state.selectedPath = paths.first }
+    private func chooseInitialApp() {
+        if state.selectedPath == nil { state.selectedPath = visible.first?.path }
     }
 
     private func export(_ format: AppExportFormat, apps: [InstalledApp]) async {

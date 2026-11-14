@@ -1,24 +1,54 @@
 import AppKit
 import EbbCore
-import SwiftUI
 
 final class InstalledAppListCell: NSTableCellView {
-    private var host: NSHostingView<InstalledAppRow>?
+    let icon = AppIconNSView()
+    let name = NSTextField(labelWithString: "")
+    let detail = NSTextField(labelWithString: "")
+    private let runningIndicator = NSView()
+    private var accessibilityName = ""
+    private(set) var representedPath: String?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        name.font = .systemFont(ofSize: 15, weight: .semibold); name.textColor = .labelColor
+        detail.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular); detail.textColor = .secondaryLabelColor
+        name.lineBreakMode = .byTruncatingTail; detail.lineBreakMode = .byTruncatingMiddle
+        for label in [name, detail] { label.maximumNumberOfLines = 1; label.setAccessibilityElement(false) }
+        runningIndicator.wantsLayer = true; runningIndicator.layer?.cornerRadius = 3
+        runningIndicator.setAccessibilityElement(false)
+        for view in [icon, name, detail, runningIndicator] { addSubview(view) }
+        setAccessibilityElement(true); setAccessibilityRole(.staticText)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func configure(app: InstalledApp, running: Bool) {
-        let row = InstalledAppRow(app: app, running: running)
-        if let host { host.rootView = row }
-        else {
-            let view = NSHostingView(rootView: row)
-            addSubview(view)
-            host = view
-        }
+        representedPath = app.path
+        name.stringValue = app.name
+        let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
+        detail.stringValue = DiskFormat.bytes(app.bytes + app.leftoverBytes) + " · " + parent
+        accessibilityName = app.name + ", " + DiskFormat.bytes(app.bytes + app.leftoverBytes) + ", " + app.path + (app.apple ? ", Apple app" : "")
+        icon.configure(path: app.path, name: app.name)
+        setRunning(running)
         toolTip = app.name + "\n" + app.path
         needsLayout = true
     }
-
+    func setRunning(_ running: Bool) {
+        runningIndicator.isHidden = !running
+        setAccessibilityLabel(accessibilityName + (running ? ", Running" : ""))
+        needsLayout = true; needsDisplay = true
+    }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance(); needsLayout = true
+    }
     override func layout() {
         super.layout()
-        host?.frame = bounds.insetBy(dx: 18, dy: 0)
+        icon.frame = CGRect(x: 18, y: (bounds.height - 44) / 2, width: 44, height: 44)
+        let width = max(0, bounds.width - 94)
+        name.frame = CGRect(x: 74, y: bounds.midY + 1, width: max(0, width - (runningIndicator.isHidden ? 0 : 12)), height: 21)
+        detail.frame = CGRect(x: 74, y: bounds.midY - 23, width: width, height: 19)
+        runningIndicator.frame = CGRect(x: bounds.width - 25, y: bounds.midY + 9, width: 6, height: 6)
+        effectiveAppearance.performAsCurrentDrawingAppearance { runningIndicator.layer?.backgroundColor = NSColor.systemGreen.cgColor }
     }
+    func detach() { icon.detach(); representedPath = nil; accessibilityName = ""; toolTip = nil; setAccessibilityLabel(nil) }
 }
