@@ -7,7 +7,7 @@ final class BrewServiceTests: XCTestCase {
         XCTAssertEqual(value.packages.count, 2); XCTAssertEqual(Set(value.packages.map(\.id)).count, 2)
         let formula = try XCTUnwrap(value.packages.first { $0.kind == .formula })
         XCTAssertEqual(formula.available, "2.0.0_1"); XCTAssertTrue(formula.canUpgrade)
-        XCTAssertEqual(value.updates.map(\.id), [formula.id]); XCTAssertEqual(value.packages.first { $0.kind == .cask }?.status, "Own updater")
+        XCTAssertEqual(Set(value.updates.map(\.id)), Set(value.packages.map(\.id))); XCTAssertEqual(value.packages.first { $0.kind == .cask }?.status, "Update reported · own updater")
     }
     func testIncompleteAndDuplicateDocumentsCannotSchedulePackages() throws {
         for text in [#"{"formulae":[]}"#, #"[]"#, #"{"formulae":null,"casks":[]}"#] {

@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="${1:-0.8.30}"
+version="${1:-0.8.31}"
 build="${2:-${BUILD_NUMBER:-$(git rev-list --count HEAD)}}"
 if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo "version must be MAJOR.MINOR.PATCH: $version" >&2
@@ -21,8 +21,6 @@ if [[ -n "${EBB_NATIVE_BUILD_JOBS:-}" ]]; then
   fi
   swift_args+=(--jobs "$EBB_NATIVE_BUILD_JOBS")
 fi
-swift build "${swift_args[@]}" --product EbbDesktop
-swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
 variant="${EBB_NATIVE_VARIANT:-default}"
 case "$variant" in
   default) app="$root/dist/native/ebb.app" ;;
@@ -33,6 +31,24 @@ case "$variant" in
   refined) app="$root/dist/native-refined/ebb Refined.app" ;;
   *) echo "unknown native variant: $variant" >&2; exit 2 ;;
 esac
+require_closed_target() {
+  local running running_processes
+  if ! running_processes="$(ps -axo comm=)"; then
+    echo "Could not verify that the target bundle is closed; packaging stopped." >&2
+    return 1
+  fi
+  while IFS= read -r running; do
+    if [[ "$running" == "$app/Contents/MacOS/EbbDesktop" || "$running" == "$app/Contents/Helpers/ebb" ]]; then
+      echo "Close $app and its owned helper before packaging; the running bundle was left unchanged." >&2
+      return 1
+    fi
+  done <<< "$running_processes"
+}
+# Fail before spending build time/disk, then recheck before bundle writes begin.
+require_closed_target
+swift build "${swift_args[@]}" --product EbbDesktop
+swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
+require_closed_target
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 cp "$swift_bin/EbbDesktop" "$app/Contents/MacOS/EbbDesktop"
 MACOSX_DEPLOYMENT_TARGET=12.0 \

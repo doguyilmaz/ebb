@@ -44,19 +44,19 @@ struct BrewView: View {
                 }.frame(width: 345)
                 Divider()
                 if let package = state.selected {
-                    BrewPackageInspector(package: package, enabled: allowed) { Task { if allowed { await state.prepare(package) } } }
+                    BrewPackageInspector(package: package, enabled: allowed, reveal: store.reveal) { Task { if allowed { await state.prepare(package) } } }
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "shippingbox") {
                         if state.inventory != nil && state.filter != .all { Button("Show all installed") { state.filter = .all } }
                     }
                 }
             }
-        }.sheet(item: $state.review) { value in BrewReviewView(review: value, allowed: allowed) { Task { if allowed { await state.perform(value) } } } }
+        }.sheet(item: $state.review) { value in BrewReviewSheet(store: store, review: value) }
     }
     private var emptyTitle: String { state.inventory == nil ? "Homebrew on this Mac" : state.filter == .updates && state.query.isEmpty ? "No updates reported in this catalog" : "No matching packages" }
     private var emptyMessage: String {
         if state.inventory == nil { return "Read the installed inventory first, or refresh Homebrew’s catalog to check its configured sources. Missing metadata may be fetched by Homebrew." }
-        if state.filter == .updates && state.query.isEmpty { return "This view excludes unversioned packages and apps with their own updater. Catalog results don’t cover Sparkle or App Store updates." }
+        if state.filter == .updates && state.query.isEmpty { return "Homebrew reports no versioned updates in this catalog. Apps with their own updater are included when Homebrew reports an update. Sparkle and App Store updates aren’t checked here." }
         return "Try another name, version or package type."
     }
 }

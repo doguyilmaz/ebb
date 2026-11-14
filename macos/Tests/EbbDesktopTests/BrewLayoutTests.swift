@@ -11,10 +11,10 @@ struct BrewLayoutTests {
         for width in [900.0, 1112.0] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 var listFrame: CGRect?
-                for variant in ["initial", "updates", "long", "empty", "running", "stopping", "failed", "casks", "demo"] {
+                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "stopping", "failed", "casks", "demo"] {
                     let inventory = try BrewFixture.inventory(count: variant == "empty" ? 0 : 60, long: variant == "long", refreshed: variant == "updates")
                     let gate = ReviewResponseGate(endpoint: "perform")
-                    let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in
+                    let state = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("perform") }; return BrewReview(executable: inventory.executable, package: package) }, perform: { _ in
                         if variant == "running" || variant == "stopping" { await gate.pause("perform") }
                         if variant == "failed" { throw BrewError.commandFailed(2, String(repeating: "Owned diagnostic. ", count: 500)) }
                         return inventory
@@ -23,6 +23,7 @@ struct BrewLayoutTests {
                     if variant != "initial" { await state.read() }
                     if variant == "casks" { state.filter = .casks }
                     var work: Task<Void, Never>?
+                    if variant == "preparing" { work = Task { await state.prepare(nil) }; await gate.waitUntilHeld() }
                     if ["running", "stopping", "failed"].contains(variant) {
                         await state.prepare(nil); let review = try #require(state.review)
                         if variant == "failed" { await state.perform(review) }

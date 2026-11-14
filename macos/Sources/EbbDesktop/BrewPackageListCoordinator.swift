@@ -38,6 +38,7 @@ final class BrewPackageListCoordinator: NSObject, NSTableViewDataSource, NSTable
         cell.identifier = id; cell.configure(rows[row]); return cell
     }
     func detach() {
+        table?.enumerateAvailableRowViews { row, _ in row.subviews.compactMap { $0 as? BrewPackageCell }.forEach { $0.appIcon.detach() } }
         detached = true; table?.delegate = nil; table?.dataSource = nil; table?.reloadData(); scroll?.didScroll = nil
         table = nil; scroll = nil; rows = []
     }

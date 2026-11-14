@@ -48,7 +48,10 @@ final class AppIconNSView: NSView {
     }
     func detach() {
         guard !isDetached else { return }
-        isDetached = true; request = UUID(); task?.cancel(); task = nil
+        clear(); isDetached = true
+    }
+    func clear() {
+        request = UUID(); task?.cancel(); task = nil
         representedPath = nil; image.image = nil; initial.stringValue = ""
     }
 }

@@ -12,23 +12,26 @@ public struct BrewPackage: Identifiable, Equatable, Sendable {
     public let selfUpdating: Bool
     public let summary: String
     public let dependencies: [String]
+    public let cask: BrewCaskDetails?
     public var id: String { kind.rawValue + ":" + token }
     public var canUpgrade: Bool {
-        kind == .formula && outdated == true && pinned == false && disabled == false &&
-        available != nil && !installed.contains(where: { $0.hasPrefix("HEAD") })
+        outdated == true && pinned == false && disabled == false &&
+        available != nil && available != "latest" && !installed.contains(where: { $0.hasPrefix("HEAD") }) &&
+        (kind == .formula || (cask?.locationsComplete == true && cask?.hasChecksum == true))
     }
     public var status: String {
         if pinned == true { return "Pinned" }
         if disabled == true { return "Disabled" }
         if installed.contains(where: { $0.hasPrefix("HEAD") }) { return "HEAD install" }
-        if selfUpdating { return "Own updater" }
+        if selfUpdating { return outdated == true ? "Update reported · own updater" : "Own updater" }
         if available == "latest" { return "Unversioned" }
         if outdated == true { return "Update available" }
         if outdated == false { return "No update reported" }
         return "Not reported"
     }
-    init(token: String, name: String, kind: BrewPackageKind, installed: [String], available: String?, outdated: Bool?, pinned: Bool?, disabled: Bool?, selfUpdating: Bool, summary: String, dependencies: [String]) {
+    init(token: String, name: String, kind: BrewPackageKind, installed: [String], available: String?, outdated: Bool?, pinned: Bool?, disabled: Bool?, selfUpdating: Bool, summary: String, dependencies: [String], cask: BrewCaskDetails? = nil) {
         self.token = token; self.name = name; self.kind = kind; self.installed = installed; self.available = available
         self.outdated = outdated; self.pinned = pinned; self.disabled = disabled; self.selfUpdating = selfUpdating; self.summary = summary; self.dependencies = dependencies
+        self.cask = cask
     }
 }

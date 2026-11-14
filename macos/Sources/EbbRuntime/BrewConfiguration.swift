@@ -12,7 +12,7 @@ enum BrewConfiguration {
         return path
     }
     static func environment(home: String = NSHomeDirectory()) -> [String: String] {
-        ["HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(), "PWD": "/", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8", "TERM": "dumb", "CI": "1", "NONINTERACTIVE": "1", "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_INSTALL_CLEANUP": "1", "HOMEBREW_NO_AUTOREMOVE": "1", "HOMEBREW_NO_SUDO": "1", "HOMEBREW_NO_ASK": "1", "HOMEBREW_NO_COLOR": "1"]
+        ["HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(), "PWD": "/", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8", "TERM": "dumb", "CI": "1", "NONINTERACTIVE": "1", "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_INSTALL_CLEANUP": "1", "HOMEBREW_NO_AUTOREMOVE": "1", "HOMEBREW_NO_SUDO": "1", "HOMEBREW_NO_ASK": "1", "HOMEBREW_NO_COLOR": "1", "HOMEBREW_NO_UPGRADE_QUIT_CASKS": "1"]
     }
     static func checkOverrides(executable: String, home: String) throws {
         let prefix = URL(fileURLWithPath: executable).deletingLastPathComponent().deletingLastPathComponent().path

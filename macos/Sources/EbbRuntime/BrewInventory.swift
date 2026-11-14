@@ -5,7 +5,7 @@ public struct BrewInventory: Equatable, Sendable {
     public let packages: [BrewPackage]
     public let readAt: Date
     public let catalogRefreshedAt: Date?
-    public var updates: [BrewPackage] { packages.filter { $0.outdated == true && !$0.selfUpdating && $0.available != "latest" } }
+    public var updates: [BrewPackage] { packages.filter { $0.outdated == true && $0.available != "latest" } }
     public static func decode(_ data: Data, executable: String, readAt: Date = Date(), catalogRefreshedAt: Date? = nil) throws -> BrewInventory {
         let document: BrewInventoryDocument
         do { document = try JSONDecoder().decode(BrewInventoryDocument.self, from: data) }

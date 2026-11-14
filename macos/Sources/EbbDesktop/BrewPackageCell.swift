@@ -3,6 +3,7 @@ import EbbRuntime
 
 final class BrewPackageCell: NSTableCellView {
     let symbol = NSImageView()
+    let appIcon = AppIconNSView()
     let name = NSTextField(labelWithString: "")
     let version = NSTextField(labelWithString: "")
     let status = NSTextField(labelWithString: "")
@@ -12,13 +13,15 @@ final class BrewPackageCell: NSTableCellView {
         version.font = .systemFont(ofSize: 13); version.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize: 12, weight: .medium)
         for label in [name, version, status] { label.maximumNumberOfLines = 1; label.lineBreakMode = .byTruncatingMiddle; addSubview(label) }
-        addSubview(symbol)
+        addSubview(symbol); addSubview(appIcon)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ package: BrewPackage) {
         name.stringValue = package.name; version.stringValue = package.installed.joined(separator: ", "); status.stringValue = package.status
         symbol.image = NSImage(systemSymbolName: package.kind == .formula ? "terminal" : "app.dashed", accessibilityDescription: nil)
         symbol.contentTintColor = EbbTheme.nativeTide
+        if let path = package.cask?.applicationPaths.first { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: package.name) }
+        else { symbol.isHidden = false; appIcon.isHidden = true; appIcon.clear() }
         status.textColor = package.outdated == true && !package.selfUpdating ? EbbTheme.nativeOrange : .secondaryLabelColor
         toolTip = package.name + " · " + package.token + " · " + version.stringValue + " · " + status.stringValue
         setAccessibilityLabel(toolTip)
@@ -26,6 +29,7 @@ final class BrewPackageCell: NSTableCellView {
     override func layout() {
         super.layout()
         symbol.frame = CGRect(x: 18, y: 29, width: 19, height: 19)
+        appIcon.frame = CGRect(x: 15, y: 25, width: 28, height: 28)
         let width = max(0, bounds.width - 64)
         name.frame = CGRect(x: 50, y: 49, width: width, height: 20)
         version.frame = CGRect(x: 50, y: 27, width: width, height: 19)
