@@ -14,7 +14,7 @@ final class ReviewURLProtocol: URLProtocol, @unchecked Sendable {
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: data)
                 client?.urlProtocolDidFinishLoading(self)
-            } catch { client?.urlProtocol(self, didFailWithError: error) }
+            } catch { if !Task.isCancelled { client?.urlProtocol(self, didFailWithError: error) } }
         }
     }
     override func stopLoading() { responseTask?.cancel() }

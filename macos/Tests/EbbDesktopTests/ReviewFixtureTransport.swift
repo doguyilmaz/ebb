@@ -9,21 +9,36 @@ actor ReviewFixtureTransport {
         var reads: [String] = []
         var execution: PlanResult?
         var issue: String?
+        var readFailure: String?
     }
     private var fixtures: [String: Fixture] = [:]
+    private var gates: [String: ReviewResponseGate] = [:]
 
     func register(_ token: String, reviews: [PendingReview], execution: PlanResult? = nil, issue: String? = nil) {
         fixtures[token] = Fixture(reviews: reviews, execution: execution, issue: issue)
     }
-    func unregister(_ token: String) { fixtures[token] = nil }
+    func unregister(_ token: String) async {
+        fixtures[token] = nil
+        await gates.removeValue(forKey: token)?.release()
+    }
+    func hold(_ token: String, endpoint: String) -> ReviewResponseGate {
+        let gate = ReviewResponseGate(endpoint: endpoint)
+        gates[token] = gate
+        return gate
+    }
+    func failReads(_ token: String, message: String) { fixtures[token]?.readFailure = message }
     func writes(_ token: String) -> [String] { fixtures[token]?.writes ?? [] }
     func reads(_ token: String) -> [String] { fixtures[token]?.reads ?? [] }
 
-    func respond(_ request: URLRequest) throws -> (Int, Data) {
+    func respond(_ request: URLRequest) async throws -> (Int, Data) {
         let token = String((request.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
+        if let gate = gates[token], let endpoint = request.url?.lastPathComponent { await gate.pause(endpoint) }
         guard var fixture = fixtures[token], let url = request.url else { throw URLError(.badURL) }
         let endpoint = url.lastPathComponent
         if request.httpMethod == "GET" { fixture.reads.append(endpoint); fixtures[token] = fixture }
+        if request.httpMethod == "GET", let error = fixture.readFailure {
+            return (503, try JSONSerialization.data(withJSONObject: ["error": error, "code": "fixture-unavailable"]))
+        }
         if request.httpMethod == "POST" {
             fixture.writes.append(endpoint)
             if endpoint == "discard" { fixture.reviews.removeAll { $0.id == url.deletingLastPathComponent().lastPathComponent } }

@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.13 259
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.14 260
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.13`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.14`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -213,3 +213,7 @@ The native engine observes a private filesystem marker before acknowledging a qu
 ## File and folder details (0.8.13 /259)
 
 Details use a stable native sheet with persistent Finder, folder browsing and cleanup-selection actions. Folder metadata sits beside the six-bucket age chart. Location, largest items, findings and optional assistance expand when needed; existing notes stay visible. Age failures have a separate retry, and delayed detail/age responses cannot replace a newer request. See [native detail evidence and remaining live QA](../docs/qa/native-path-details.md).
+
+## Saved-review presentation ownership (0.8.14 /260)
+
+The review list tracks its presenting window and the native popover close lifecycle. Reopening during a close waits for AppKit's completion; a late close from another window cannot consume a pending choice. Removing the toolbar releases the hosted content, disconnects its action and cancels its pending review read. Review reads also check their window and connection before publishing results or errors. [Controlled regressions and live-UI limits](../docs/qa/native-review-popover-ownership.md) record the verification scope.

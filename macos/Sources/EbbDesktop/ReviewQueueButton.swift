@@ -23,6 +23,7 @@ struct ReviewQueueButton: NSViewRepresentable {
 
     static func dismantleNSView(_ button: NSButton, coordinator: ReviewQueueCoordinator) {
         button.target = nil
+        button.action = nil
         coordinator.close()
     }
 }
