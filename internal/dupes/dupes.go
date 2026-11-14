@@ -7,10 +7,6 @@ package dupes
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,7 +21,8 @@ type Copy struct {
 	Path  string `json:"path"`
 	Mtime int64  `json:"mtime"`
 	// Bytes is what removing this copy frees (less when part of it is shared).
-	Bytes uint64 `json:"bytes"`
+	Bytes uint64     `json:"bytes"`
+	Stamp *FileStamp `json:"stamp,omitempty"`
 }
 
 type Group struct {
@@ -33,16 +30,18 @@ type Group struct {
 	Copies []Copy `json:"copies"`
 	// Wasted is what removing every copy but the first would free.
 	Wasted uint64 `json:"wasted"`
+	Hash   string `json:"hash,omitempty"`
 }
 
 type Result struct {
-	Root    string        `json:"root"`
-	Time    time.Time     `json:"time"`
-	MinSize uint64        `json:"minSize,omitempty"` // actual search threshold; absent in older saved results
-	Groups  []Group       `json:"groups"`
-	Wasted  uint64        `json:"wasted"`
-	Hashed  int           `json:"hashed"` // files read
-	Elapsed time.Duration `json:"elapsed"`
+	Root         string        `json:"root"`
+	Time         time.Time     `json:"time"`
+	MinSize      uint64        `json:"minSize,omitempty"` // actual search threshold; absent in older saved results
+	Groups       []Group       `json:"groups"`
+	Wasted       uint64        `json:"wasted"`
+	Hashed       int           `json:"hashed"` // files read
+	Elapsed      time.Duration `json:"elapsed"`
+	Verification string        `json:"verification,omitempty"`
 }
 
 type Progress struct {
@@ -67,12 +66,16 @@ func skipped(name string) bool {
 
 const sample = 64 << 10
 
+const StableFilesVerification = "stable-files-v1"
+
 type cand struct {
 	id    tree.ID
 	path  string
 	size  uint64
 	mtime int64
 	bytes uint64
+	stamp *FileStamp
+	hash  string
 }
 
 // Find looks below root (a folder in the tree) for files at least minSize
@@ -115,7 +118,7 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 		}
 	}
 	res := Result{Root: links.Display(t.Path(root)), Time: start, MinSize: minSize}
-	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c cand) (string, error) { return digest(ctx, c.path, c.size, true) })
+	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c *cand) (string, error) { return digestCandidate(ctx, c, true) })
 	if err != nil {
 		return res, err
 	}
@@ -123,12 +126,18 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 	for _, g := range sampled {
 		total += len(g)
 	}
-	full, err := regroup(ctx, sampled, total, "hash", progress, func(c cand) (string, error) {
+	full, err := regroup(ctx, sampled, total, "hash", progress, func(c *cand) (string, error) {
 		// A file of at most two samples was read whole already.
 		if c.size <= 2*sample {
-			return "same", nil
+			if c.stamp == nil {
+				return "", errChanged
+			}
+			if err := c.stamp.Check(c.path); err != nil {
+				return "", err
+			}
+			return c.hash, nil
 		}
-		return digest(ctx, c.path, c.size, false)
+		return digestCandidate(ctx, c, false)
 	})
 	if err != nil {
 		return res, err
@@ -140,9 +149,9 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 		slices.SortFunc(g, func(a, b cand) int {
 			return cmp.Or(cmp.Compare(a.bytes, b.bytes), cmp.Compare(b.mtime, a.mtime), cmp.Compare(a.path, b.path))
 		})
-		grp := Group{Size: g[0].size}
+		grp := Group{Size: g[0].size, Hash: g[0].hash}
 		for i, c := range g {
-			grp.Copies = append(grp.Copies, Copy{Path: links.Display(c.path), Mtime: c.mtime, Bytes: c.bytes})
+			grp.Copies = append(grp.Copies, Copy{Path: links.Display(c.path), Mtime: c.mtime, Bytes: c.bytes, Stamp: c.stamp})
 			if i > 0 {
 				grp.Wasted += c.bytes
 			}
@@ -154,12 +163,20 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 		return cmp.Or(cmp.Compare(b.Wasted, a.Wasted), cmp.Compare(a.Copies[0].Path, b.Copies[0].Path))
 	})
 	res.Elapsed = time.Since(start)
+	res.Verification = StableFilesVerification
+	for _, g := range res.Groups {
+		for _, c := range g.Copies {
+			if c.Stamp == nil || !c.Stamp.Verifiable() {
+				res.Verification = ""
+			}
+		}
+	}
 	return res, nil
 }
 
 // regroup splits each group by key, keeping groups of two or more; files
 // that cannot be read drop out.
-func regroup(ctx context.Context, groups [][]cand, total int, phase string, progress func(Progress), key func(cand) (string, error)) ([][]cand, error) {
+func regroup(ctx context.Context, groups [][]cand, total int, phase string, progress func(Progress), key func(*cand) (string, error)) ([][]cand, error) {
 	type job struct {
 		g, i int
 	}
@@ -171,7 +188,7 @@ func regroup(ctx context.Context, groups [][]cand, total int, phase string, prog
 	for range 4 {
 		wg.Go(func() {
 			for j := range jobs {
-				k, err := key(groups[j.g][j.i])
+				k, err := key(&groups[j.g][j.i])
 				if err != nil {
 					k = ""
 				}
@@ -221,55 +238,4 @@ feed:
 		}
 	}
 	return out, nil
-}
-
-// digest hashes the first and last 64 KiB (sampled) or the whole file. It
-// bypasses the page cache, so a search through gigabytes does not push out
-// what other apps keep in memory.
-func digest(ctx context.Context, path string, size uint64, sampled bool) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	noCache(f)
-	h := sha256.New()
-	buf := make([]byte, 1<<20)
-	if !sampled {
-		if _, err := io.CopyBuffer(h, ctxReader{ctx, f}, buf); err != nil {
-			return "", err
-		}
-		return hex.EncodeToString(h.Sum(nil)), nil
-	}
-	n, err := io.ReadFull(f, buf[:min(sample, int(size))])
-	if err != nil {
-		return "", err
-	}
-	h.Write(buf[:n])
-	if size > 2*sample {
-		if _, err := f.ReadAt(buf[:sample], int64(size)-sample); err != nil {
-			return "", err
-		}
-		h.Write(buf[:sample])
-	} else if size > sample {
-		m, err := io.ReadFull(f, buf[:int(size)-sample])
-		if err != nil {
-			return "", err
-		}
-		h.Write(buf[:m])
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
-}
-
-// ctxReader stops a long read (a whole disk image) as soon as the search is stopped.
-type ctxReader struct {
-	ctx context.Context
-	r   io.Reader
-}
-
-func (c ctxReader) Read(p []byte) (int, error) {
-	if err := c.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return c.r.Read(p)
 }

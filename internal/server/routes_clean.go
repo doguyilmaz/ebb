@@ -96,6 +96,9 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 		req.Source = "ui"
 	}
 	p, err := s.app.Plan(req)
+	if errors.Is(err, clean.ErrDuplicateResultChanged) {
+		return nil, coded(http.StatusConflict, "duplicates-changed", err.Error())
+	}
 	if err != nil && !errors.Is(err, app.ErrNeverScanned) {
 		return nil, badRequest(err.Error())
 	}

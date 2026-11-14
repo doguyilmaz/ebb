@@ -1,0 +1,106 @@
+package dupes
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"os"
+	"syscall"
+)
+
+var errChanged = errors.New("file changed while duplicate content was being checked")
+
+func digestCandidate(ctx context.Context, c *cand, sampled bool) (string, error) {
+	hash, checked, err := readDigest(ctx, c.path, c.size, sampled)
+	if err != nil {
+		return "", err
+	}
+	if c.stamp != nil && *c.stamp != checked {
+		return "", errChanged
+	}
+	c.stamp, c.hash, c.mtime = &checked, hash, checked.Modified/1_000_000_000
+	return hash, nil
+}
+
+func digest(ctx context.Context, path string, size uint64, sampled bool) (string, error) {
+	hash, _, err := readDigest(ctx, path, size, sampled)
+	return hash, err
+}
+
+// readDigest never follows a replacement leaf symlink or waits for a FIFO
+// writer. Only a regular file of the candidate size can be hashed, and both
+// the descriptor and the path must still match after the bounded read.
+func readDigest(ctx context.Context, path string, size uint64, sampled bool) (string, FileStamp, error) {
+	if err := ctx.Err(); err != nil {
+		return "", FileStamp{}, err
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "", FileStamp{}, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return "", FileStamp{}, err
+	}
+	checked, ok := stamp(fi)
+	if !ok || uint64(checked.Size) != size {
+		return "", FileStamp{}, errChanged
+	}
+	noCache(f)
+	h := sha256.New()
+	buf := make([]byte, 1<<20)
+	if !sampled {
+		n, err := io.CopyBuffer(h, io.LimitReader(ctxReader{ctx, f}, checked.Size), buf)
+		if err != nil {
+			return "", FileStamp{}, err
+		}
+		if n != checked.Size {
+			return "", FileStamp{}, errChanged
+		}
+	} else {
+		n, err := io.ReadFull(f, buf[:min(sample, checked.Size)])
+		if err != nil {
+			return "", FileStamp{}, err
+		}
+		h.Write(buf[:n])
+		if size > 2*sample {
+			if _, err := f.ReadAt(buf[:sample], checked.Size-sample); err != nil {
+				return "", FileStamp{}, err
+			}
+			h.Write(buf[:sample])
+		} else if size > sample {
+			n, err := io.ReadFull(f, buf[:checked.Size-sample])
+			if err != nil {
+				return "", FileStamp{}, err
+			}
+			h.Write(buf[:n])
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", FileStamp{}, err
+	}
+	after, err := f.Stat()
+	if err != nil || !checked.Matches(after) {
+		return "", FileStamp{}, errChanged
+	}
+	if err := checked.Check(path); err != nil {
+		return "", FileStamp{}, errChanged
+	}
+	return hex.EncodeToString(h.Sum(nil)), checked, nil
+}
+
+// ctxReader checks cancellation between file reads.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(p)
+}

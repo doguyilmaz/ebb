@@ -112,14 +112,9 @@ struct EbbNativeSmoke {
 
         try await checkAppDataRemoval(client: client, apps: apps.apps, root: root)
 
-        let _: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(minSize: 1 << 20))
-        let deadline = Date().addingTimeInterval(30)
-        var duplicates: DuplicatesState = try await client.get("/duplicates")
-        while duplicates.running && Date() < deadline {
-            try await Task.sleep(nanoseconds: 100_000_000)
-            duplicates = try await client.get("/duplicates")
-        }
+        let duplicates = try await searchFixtureDuplicates(client)
         try check(!duplicates.running && !(duplicates.result?.groups.isEmpty ?? true), "Duplicate search did not return the fixture copies")
+        try await checkVerifiedDuplicateRemoval(client: client, root: root, state: duplicates)
         let settings: Settings = try await client.get("/settings")
         let _: Settings = try await client.post("/settings", body: settings)
         let _: PendingPlans = try await client.get("/plans")
@@ -183,11 +178,11 @@ struct EbbNativeSmoke {
         throw failure("The fixture scan did not finish")
     }
 
-    private static func check(_ condition: Bool, _ message: String) throws {
+    static func check(_ condition: Bool, _ message: String) throws {
         if !condition { throw failure(message) }
     }
 
-    private static func failure(_ message: String) -> NSError {
+    static func failure(_ message: String) -> NSError {
         NSError(domain: "EbbNativeSmoke", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 }

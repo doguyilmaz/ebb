@@ -37,6 +37,11 @@ func (a *App) Plan(req clean.Request) (*clean.Plan, error) {
 	cfg := a.reloadConfig()
 	pl := &clean.Planner{Env: a.Env, Tree: r.Tree, Links: a.Links, Findings: a.View(r).Findings, Rules: a.Rules,
 		Protect: cfg.Clean.Protect, Roots: []string{r.Tree.RootPath()}, AutoExecute: cfg.MCP.AutoExecute}
+	if req.Duplicates != nil {
+		a.mu.Lock()
+		pl.DuplicateResult, _ = a.lastDupes()
+		a.mu.Unlock()
+	}
 	if req.App != "" {
 		pl.Apps, _ = apps.Source{Env: a.Env, Tree: r.Tree, Links: a.Links}.Installed(context.Background())
 	}

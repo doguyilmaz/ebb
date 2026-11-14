@@ -111,4 +111,32 @@ final class DuplicateOutlineTests: XCTestCase {
         coordinator.update([])
         XCTAssertEqual(table.numberOfRows, 0)
     }
+
+    func testClearedKeepChoiceImmediatelyMatchesTheVisibleControlsAndPlan() throws {
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1000, height: 500), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let group = group(1, copies: 2)
+        choices.kept[group.id] = group.copies[1].path
+        coordinator.update([group])
+        window.layoutIfNeeded()
+        scroll.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(coordinator.table)
+        table.layoutSubtreeIfNeeded()
+        let first = try XCTUnwrap(table.view(atColumn: 1, row: 1, makeIfNecessary: true) as? DuplicateActionCell)
+        let second = try XCTUnwrap(table.view(atColumn: 1, row: 2, makeIfNecessary: true) as? DuplicateActionCell)
+        XCTAssertEqual(second.button.state, .on)
+
+        // A new result can clear choices after AppKit has already received
+        // the unchanged group list. The visible Keep must change immediately.
+        choices.kept.removeAll()
+
+        let result = DuplicateResult(root: "/scan", time: "new-search", groups: [group])
+        XCTAssertEqual(result.removalSelection(keeping: choices.kept).keepPaths, [group.copies[0].path])
+        XCTAssertEqual(first.button.state, .on)
+        XCTAssertEqual(second.button.state, .off)
+    }
 }

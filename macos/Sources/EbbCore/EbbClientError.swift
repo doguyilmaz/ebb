@@ -16,11 +16,8 @@ public enum EbbClientError: Error, Sendable, LocalizedError, Equatable {
             return "ebb token is empty"
         case let .transport(error):
             return error.localizedDescription
-        case let .http(status, message, code):
-            if let code, !code.isEmpty {
-                return "ebb request failed (\(status), \(code)): \(message)"
-            }
-            return "ebb request failed (\(status)): \(message)"
+        case let .http(_, message, _):
+            return message
         case .invalidResponse:
             return "ebb returned an invalid HTTP response"
         case let .decoding(message):

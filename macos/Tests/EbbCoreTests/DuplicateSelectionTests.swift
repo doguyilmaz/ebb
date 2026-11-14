@@ -28,6 +28,7 @@ final class DuplicateSelectionTests: XCTestCase {
         let old = Data(#"{"root":"/dummy","time":"2026-11-14T01:00:00Z","groups":[],"wasted":0,"hashed":0,"elapsed":0}"#.utf8)
         let legacy = try JSONDecoder().decode(DuplicateResult.self, from: old)
         XCTAssertNil(legacy.minSize)
+        XCTAssertNil(legacy.verification)
         let recent = DuplicateResult(root: legacy.root, time: legacy.time, minSize: 10_000_000)
         let roundtrip = try JSONDecoder().decode(DuplicateResult.self, from: JSONEncoder().encode(recent))
         XCTAssertEqual(roundtrip.minSize, 10_000_000)
@@ -41,5 +42,20 @@ final class DuplicateSelectionTests: XCTestCase {
         XCTAssertEqual(refreshed.copyToKeep(preferred: preferred)?.path, "/dummy/a")
         XCTAssertEqual(refreshed.extraPaths(keeping: preferred), ["/dummy/c"])
         XCTAssertEqual(refreshed.extraBytes(keeping: preferred), 30)
+    }
+
+    func testRemovalRequestPinsThePresentedSearchAndOnlySendsKeptFiles() throws {
+        let group = DuplicateGroup(size: 100, copies: [.init(path: "/dummy/a"), .init(path: "/dummy/b")])
+        let result = DuplicateResult(root: "/dummy", time: "2026-11-14T03:00:00Z", groups: [group], verification: "stable-files-v1")
+        let selection = result.removalSelection(keeping: [group.id: "/dummy/b"])
+        let request = PlanRequest(source: "ui", duplicates: selection)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
+        XCTAssertNil(object["paths"])
+        let duplicate = try XCTUnwrap(object["duplicates"] as? [String: Any])
+        XCTAssertEqual(duplicate["resultTime"] as? String, result.time)
+        XCTAssertEqual(duplicate["keepPaths"] as? [String], ["/dummy/b"])
+        XCTAssertEqual(result.removalSelection(keeping: [group.id: "/missing"]).keepPaths, ["/dummy/a"])
+        let restored = try JSONDecoder().decode(DuplicateResult.self, from: JSONEncoder().encode(result))
+        XCTAssertEqual(restored.verification, "stable-files-v1")
     }
 }

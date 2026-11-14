@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.7 234
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.8 237
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.7`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.8`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -131,3 +131,9 @@ All 106 release Swift tests, the complete Go suite, sys/service/app/server race 
 Duplicate copies now use a virtual AppKit outline with custom file rows, collapsible group headings and native Keep controls. A single large group no longer constructs every SwiftUI copy row. Keep changes refresh visible controls without reloading the list; returning from another section retains the scroll position and choice. Full locations, context menus and Finder actions remain available.
 
 All 111 release Swift tests pass. A 2,000-copy QA result verified final-copy access, direct Keep selection and pane-scroll retention; the original two-copy result was restored and its Trash review contained only the extra copy. Final light/dark checks verified the visible selection indicator. The packaged helper exactly matches the passing integration smoke. [Recorded observations and limits](../docs/qa/native-duplicate-scale.md).
+
+## Verified duplicate removal (0.7.8 / 237)
+
+Duplicate review names the shown search and kept copies; the engine derives the extras and checks stable-read metadata before review and execution. Edited targets or missing/edited keepers are refused. Legacy results require a fresh search, and old engines cannot receive a path-only fallback. Ordinary regular-file plans also refuse files edited after review. Native stale results recover inline through **Search again**.
+
+GUI review found and fixed a stale Keep indicator after a new search. Final checks verified both the reset default and an explicit Keep against the actual review plan. All 116 release Swift tests, 72 web tests, full Go tests, focused race checks, vet, typecheck/build and final packaged-helper smoke pass. No GUI cleanup or installed-service upgrade was performed. [Evidence and limits](../docs/qa/native-verified-duplicate-removal.md).

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import EbbCore
 
 @MainActor
@@ -11,10 +12,26 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var groups: [DuplicateGroup] = []
     private var keptPaths: [String: String] = [:]
     private var updating = false
+    private var choiceObservation: AnyCancellable?
 
-    init(choices: DuplicateChoices) { self.choices = choices }
+    init(choices: DuplicateChoices) {
+        self.choices = choices
+        super.init()
+        choiceObservation = choices.$kept.sink { [weak self] kept in
+            guard let self else { return }
+            // @Published emits the incoming value before the property changes.
+            // Use that value so AppKit and the review request agree immediately.
+            keptPaths = groups.reduce(into: [:]) { paths, group in
+                paths[group.id] = group.copyToKeep(preferred: kept[group.id])?.path
+            }
+            refreshVisibleChoices()
+        }
+    }
 
     func update(_ groups: [DuplicateGroup]) {
+        keptPaths = groups.reduce(into: [:]) { paths, group in
+            paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
+        }
         if self.groups != groups {
             let position = self.groups.isEmpty ? choices.scrollPosition : 0
             updating = true
@@ -28,9 +45,6 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
             scroll?.needsLayout = true
             updating = false
-        }
-        keptPaths = groups.reduce(into: [:]) { paths, group in
-            paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
         }
         refreshVisibleChoices()
     }
@@ -109,8 +123,6 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         guard case let .copy(groupID, copy) = node.content,
               groups.first(where: { $0.id == groupID })?.copies.contains(where: { $0.path == copy.path }) == true else { return }
         choices.kept[groupID] = copy.path
-        keptPaths[groupID] = copy.path
-        refreshVisibleChoices()
     }
 
     func keepCurrent() {

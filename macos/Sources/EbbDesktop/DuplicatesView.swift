@@ -22,6 +22,9 @@ struct DuplicatesView: View {
     }
 
     var body: some View {
+        let presentedResult = store.duplicates?.result
+        let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
+            supported: store.supportsVerifiedDuplicateRemoval, result: presentedResult, staleResultTime: store.staleDuplicateResultTime)
         VStack(spacing: 0) {
             EbbPageHeading(title: "Duplicates", subtitle: "Find identical files. Keep one copy and review the rest.").padding(22)
             HStack(spacing: 8) {
@@ -36,7 +39,7 @@ struct DuplicatesView: View {
                     OperationProgressView(state: store.liveOperations)
                     Button("Stop search") { Task { await store.stopDuplicates() } }
                 } else {
-                    Button("Find duplicates") { Task { await store.findDuplicates(minSize: minimumBytes) } }
+                    Button(presentedResult == nil ? "Find duplicates" : "Search again") { Task { await store.findDuplicates(minSize: minimumBytes) } }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || store.status?.last == nil)
                 }
             }.padding(.horizontal, 22).padding(.bottom, 20)
@@ -52,7 +55,17 @@ struct DuplicatesView: View {
                     if sizeChanged {
                         Text("Size applies to the next search").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize()
                     }
-                }.lineLimit(1).frame(height: 20).padding(.horizontal, 22).padding(.bottom, 16)
+                }.lineLimit(1).frame(height: 20).padding(.horizontal, 22).padding(.bottom, 6)
+                HStack(spacing: 12) {
+                    Text(review.message)
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if review.offersReconnect {
+                        Button("Reconnect") { Task { await store.reconnect() } }
+                            .font(.system(size: 13)).disabled(store.cleaning || store.busyAction != nil)
+                            .help("Reconnect after updating the running app or its background service")
+                    }
+                }.frame(height: 24).padding(.horizontal, 22).padding(.bottom, 12)
             }
             if let message = store.duplicates?.error, !message.isEmpty {
                 Text(message).foregroundStyle(EbbTheme.orange).padding(15)
@@ -67,8 +80,11 @@ struct DuplicatesView: View {
                     .padding(.horizontal, 22).padding(.bottom, 20)
             }
             EbbSelectionFooter(summary: "\(groups.count.formatted()) \(groups.count == 1 ? "group" : "groups") · \(DiskFormat.bytes(extraBytes)) in extra copies",
-                actionTitle: "Review extra copies", disabled: extras.isEmpty || store.working) {
-                Task { await store.plan(.init(paths: extras, source: "ui")) }
+                actionTitle: "Review extra copies", disabled: extras.isEmpty || store.working || !review.canReview) {
+                if let presentedResult {
+                    let selection = presentedResult.removalSelection(keeping: choices.kept)
+                    Task { await store.plan(.init(source: "ui", duplicates: selection)) }
+                }
             }
         }.onChange(of: store.duplicates?.result) { _ in choices.kept.removeAll() }
     }

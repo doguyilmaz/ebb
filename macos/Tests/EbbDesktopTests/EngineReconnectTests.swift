@@ -17,11 +17,13 @@ final class EngineReconnectTests: XCTestCase {
             store.status = try await client.get("/status")
             store.section = .apps
             store.supportsAppRemovalSelection = !supported
+            store.supportsVerifiedDuplicateRemoval = true
             store.pages.loadedSections.insert(.apps)
             store.selectedPaths = ["/scan/keep-selection"]
             store.progress = Progress(files: 12)
             await store.reconnect()
             XCTAssertFalse(store.supportsAppRemovalSelection)
+            XCTAssertFalse(store.supportsVerifiedDuplicateRemoval)
             XCTAssertFalse(store.pages.loadedSections.contains(.apps))
             XCTAssertEqual(store.selectedPaths, ["/scan/keep-selection"])
             XCTAssertNil(store.progress)

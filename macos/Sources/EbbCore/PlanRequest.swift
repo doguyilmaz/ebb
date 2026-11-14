@@ -7,17 +7,19 @@ public struct PlanRequest: Codable, Sendable, Equatable {
     public let app: String?
     public let appPaths: [String]?
     public let source: String?
+    public let duplicates: DuplicateSelection?
 
-    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, source: String? = nil) {
+    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, source: String? = nil, duplicates: DuplicateSelection? = nil) {
         self.findingIds = findingIds
         self.paths = paths
         self.preset = preset
         self.app = app
         self.appPaths = appPaths
         self.source = source
+        self.duplicates = duplicates
     }
 
-    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, appPaths, source }
+    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, appPaths, source, duplicates }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -27,6 +29,7 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         try c.encodeIfPresent(app, forKey: .app)
         try c.encodeIfPresent(appPaths, forKey: .appPaths)
         try c.encodeIfPresent(source, forKey: .source)
+        try c.encodeIfPresent(duplicates, forKey: .duplicates)
     }
 
     public init(from decoder: Decoder) throws {
@@ -37,5 +40,6 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         app = try c.decodeIfPresent(String.self, forKey: .app)
         appPaths = try c.decodeIfPresent([String].self, forKey: .appPaths)
         source = try c.decodeIfPresent(String.self, forKey: .source)
+        duplicates = try c.decodeIfPresent(DuplicateSelection.self, forKey: .duplicates)
     }
 }

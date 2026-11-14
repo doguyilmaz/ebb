@@ -92,10 +92,13 @@ extension EbbStore {
                 supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
                 resolvePendingApplication()
             case .duplicates:
-                let value: DuplicatesState = try await client.get("/duplicates")
+                async let state: DuplicatesState = client.get("/duplicates")
+                async let engine: Health = client.get("/health")
+                let (value, health) = try await (state, engine)
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 duplicates = value
+                supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
             case .sources:
                 guard status?.last != nil else { return }
                 async let graph: SourceGraph = client.get("/sources")

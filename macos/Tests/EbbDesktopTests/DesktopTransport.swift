@@ -9,17 +9,22 @@ actor DesktopTransport {
     private var isHeld = false
     private var holdsComparison = false
     private var scanRequest: ScanRequest?
+    private var planRequest: PlanRequest?
     private var retainsOldScan = false
     private var duplicatesRunning = false
     private var capabilities: [String]?
     private var holdsStatus = false
+    private var stalePlan = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false }
     func holdStatus() { holdsStatus = true }
     func setCapabilities(_ value: [String]?) { capabilities = value }
     func runDuplicateSearch() { duplicatesRunning = true }
     func retainOldScan() { retainsOldScan = true }
     func lastScanRequest() -> ScanRequest? { scanRequest }
+    func lastPlanRequest() -> PlanRequest? { planRequest }
+    func rejectStalePlan() { stalePlan = true }
+    func statusCode(for request: URLRequest) -> Int { request.httpMethod == "POST" && request.url?.lastPathComponent == "plans" && stalePlan ? 409 : 200 }
     func holdComparison() { holdsComparison = true }
     func count(_ endpoint: String) -> Int { counts[endpoint, default: 0] }
     func waitUntilHeld() async {
@@ -62,7 +67,13 @@ actor DesktopTransport {
             }
             let full = scanRequest?.full ?? true
             return try JSONEncoder().encode(Status(version: "0.4.0", scan: ScanState(running: false), last: Meta(id: "new-scan", time: "2026-11-13T12:00:00Z", root: "/scan", files: 42, incremental: !full, changed: 0), defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true))
-        case "plans": return try JSONEncoder().encode(PendingPlans())
+        case "plans":
+            if request.httpMethod == "POST" {
+                planRequest = try JSONDecoder().decode(PlanRequest.self, from: body(of: request))
+                if stalePlan { return try JSONSerialization.data(withJSONObject: ["code": "duplicates-changed", "error": "The duplicate result is stale."]) }
+                return try JSONEncoder().encode(Plan(id: "review-plan", created: "2026-11-14T03:00:00Z", expires: "2026-11-14T03:10:00Z", source: "ui", needsApproval: true))
+            }
+            return try JSONEncoder().encode(PendingPlans())
         case "apps": return try JSONEncoder().encode(AppsResponse())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
         case "findings": return try JSONEncoder().encode(FindingsResponse())
@@ -81,5 +92,19 @@ actor DesktopTransport {
         default: throw URLError(.badURL)
         }
         return try JSONSerialization.data(withJSONObject: object)
+    }
+
+    private func body(of request: URLRequest) throws -> Data {
+        if let data = request.httpBody { return data }
+        guard let stream = request.httpBodyStream else { throw URLError(.badServerResponse) }
+        stream.open(); defer { stream.close() }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count < 0 { throw URLError(.badServerResponse) }
+            if count == 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
     }
 }

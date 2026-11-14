@@ -54,7 +54,8 @@ type Executor struct {
 
 // Execute carries out an approved plan. Every item is checked again right
 // before it is touched: it must still be the same file system object the
-// plan saw, pass the guard, and its owner app must not be running.
+// plan saw, regular-file metadata must match the review, it must pass the
+// guard, and its owner app must not be running.
 func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result, error) {
 	res := Result{PlanID: p.ID, Ops: []Op{}}
 	euid := e.euid
@@ -151,6 +152,17 @@ func (e *Executor) run(ctx context.Context, it Item) (string, error) {
 	}
 	if !same(fi, it) {
 		return "", refuse("changed since the plan was made")
+	}
+	if it.fileVersion != nil && !it.fileVersion.Matches(fi) {
+		return "", refuse("file changed since the plan was made; review it again before removal")
+	}
+	if it.duplicate != nil {
+		if !it.duplicate.target.Matches(fi) {
+			return "", refuse("duplicate copy changed since its content was checked; search again before removal")
+		}
+		if err := it.duplicate.keep.Check(e.Links.Real(it.duplicate.keepPath)); err != nil {
+			return "", refuse("the copy selected to stay changed or is no longer available; no duplicate is removed")
+		}
 	}
 	switch it.Action.Kind {
 	case "delete":

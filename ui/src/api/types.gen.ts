@@ -294,16 +294,28 @@ export interface DupesProgress {
   total: number;
 }
 
+export interface FileStamp {
+  dev: number;
+  ino: number;
+  size: number;
+  modified: number;
+  changed: number;
+  mode: number;
+  links: number;
+}
+
 export interface Copy {
   path: string;
   mtime: number;
   bytes: number;
+  stamp?: FileStamp | null;
 }
 
 export interface Group {
   size: number;
   copies: Copy[] | null;
   wasted: number;
+  hash?: string;
 }
 
 export interface Result {
@@ -314,6 +326,7 @@ export interface Result {
   wasted: number;
   hashed: number;
   elapsed: number;
+  verification?: string;
 }
 
 export interface DuplicatesState {
@@ -445,6 +458,11 @@ export interface Packages {
   cacheBytes: number;
 }
 
+export interface DuplicateSelection {
+  resultTime: string;
+  keepPaths: string[] | null;
+}
+
 export interface PlanRequest {
   findingIds?: string[] | null;
   paths?: string[] | null;
@@ -452,6 +470,7 @@ export interface PlanRequest {
   app?: string;
   appPaths?: string[] | null | null;
   source?: string;
+  duplicates?: DuplicateSelection | null;
 }
 
 export interface PlanEvent {

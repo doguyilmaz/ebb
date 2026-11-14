@@ -28,6 +28,8 @@ final class EbbStore: ObservableObject {
     @Published var pendingFolderPath: String?
     @Published var apps: [InstalledApp] = []
     @Published var supportsAppRemovalSelection = false
+    @Published var supportsVerifiedDuplicateRemoval = false
+    @Published var staleDuplicateResultTime: String?
     @Published var duplicates: DuplicatesState?
     @Published var history: [Meta] = []
     @Published var operations: [EbbCore.Operation] = []
@@ -113,6 +115,7 @@ final class EbbStore: ObservableObject {
             try Task.checkCancellation()
             invalidateResults()
             supportsAppRemovalSelection = false
+            supportsVerifiedDuplicateRemoval = false
             eventWarning = nil
             liveOperations.duplicates = nil
             accept(initial)
@@ -239,8 +242,19 @@ final class EbbStore: ObservableObject {
                     return
                 }
             }
+            if request.duplicates != nil {
+                let health: Health = try await client.get("/health")
+                supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
+                guard supportsVerifiedDuplicateRemoval else {
+                    error = "Duplicate removal needs the updated ebb engine. Update the running ebb, then reconnect and search again."
+                    return
+                }
+            }
             reviewOnly = false
             reviewPlan = try await client.post("/plans", body: request)
+        } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "duplicates-changed" && request.duplicates != nil {
+            staleDuplicateResultTime = request.duplicates?.resultTime
+            reviewPlan = nil
         } catch { self.error = error.localizedDescription }
     }
 

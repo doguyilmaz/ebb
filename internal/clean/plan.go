@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/apps"
+	"github.com/doguyilmaz/ebb/internal/dupes"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/rules"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -26,17 +27,19 @@ import (
 const planLifetime = 10 * time.Minute
 
 type Item struct {
-	Path      string         `json:"path"`
-	Title     string         `json:"title,omitempty"`
-	Dev       int64          `json:"-"`
-	Ino       uint64         `json:"-"`
-	Bytes     uint64         `json:"bytes"`
-	Safety    finding.Safety `json:"safety"`
-	Action    finding.Action `json:"action"`
-	Command   []string       `json:"command,omitempty"`
-	FindingID string         `json:"findingId,omitempty"`
-	Warnings  []string       `json:"warnings,omitempty"`
-	Blocked   string         `json:"blocked,omitempty"`
+	Path        string         `json:"path"`
+	Title       string         `json:"title,omitempty"`
+	Dev         int64          `json:"-"`
+	Ino         uint64         `json:"-"`
+	Bytes       uint64         `json:"bytes"`
+	Safety      finding.Safety `json:"safety"`
+	Action      finding.Action `json:"action"`
+	Command     []string       `json:"command,omitempty"`
+	FindingID   string         `json:"findingId,omitempty"`
+	Warnings    []string       `json:"warnings,omitempty"`
+	Blocked     string         `json:"blocked,omitempty"`
+	duplicate   *duplicateProof
+	fileVersion *dupes.FileStamp
 }
 
 type Plan struct {
@@ -51,26 +54,28 @@ type Plan struct {
 }
 
 type Request struct {
-	FindingIDs []string  `json:"findingIds,omitempty"`
-	Paths      []string  `json:"paths,omitempty"`
-	Preset     string    `json:"preset,omitempty"`
-	App        string    `json:"app,omitempty"`
-	AppPaths   *[]string `json:"appPaths,omitempty"` // nil selects the full app; an explicit list selects exact app-owned items
-	Source     string    `json:"source,omitempty"`
+	FindingIDs []string            `json:"findingIds,omitempty"`
+	Paths      []string            `json:"paths,omitempty"`
+	Preset     string              `json:"preset,omitempty"`
+	App        string              `json:"app,omitempty"`
+	AppPaths   *[]string           `json:"appPaths,omitempty"` // nil selects the full app; an explicit list selects exact app-owned items
+	Source     string              `json:"source,omitempty"`
+	Duplicates *DuplicateSelection `json:"duplicates,omitempty"`
 }
 
 var ErrEmptyPlan = errors.New("nothing to clean: pick findings, a preset or paths")
 
 type Planner struct {
-	Env         sys.Env
-	Tree        *tree.Tree // optional: sizes for arbitrary paths
-	Links       volume.Firmlinks
-	Findings    []finding.Finding
-	Apps        []apps.App // for uninstall requests
-	Rules       *rules.Set
-	Protect     []string
-	Roots       []string
-	AutoExecute string // "regenerable" (default); any other value ("never") always asks
+	Env             sys.Env
+	Tree            *tree.Tree // optional: sizes for arbitrary paths
+	Links           volume.Firmlinks
+	Findings        []finding.Finding
+	Apps            []apps.App // for uninstall requests
+	Rules           *rules.Set
+	Protect         []string
+	Roots           []string
+	AutoExecute     string // "regenerable" (default); any other value ("never") always asks
+	DuplicateResult *dupes.Result
 }
 
 func newID() string {
@@ -86,6 +91,16 @@ func (p *Planner) Plan(req Request) (*Plan, error) {
 		return nil, errors.New("appPaths requires an application identity")
 	}
 	var items []Item
+	if req.Duplicates != nil {
+		if len(req.Paths) > 0 || len(req.FindingIDs) > 0 || req.Preset != "" || req.App != "" || req.AppPaths != nil {
+			return nil, errors.New("duplicate removal cannot be combined with other cleanup selections")
+		}
+		var err error
+		items, err = p.duplicateItems(*req.Duplicates)
+		if err != nil {
+			return nil, err
+		}
+	}
 	byID := map[string]finding.Finding{}
 	for _, f := range p.Findings {
 		byID[f.ID] = f
@@ -369,6 +384,13 @@ func (p *Planner) check(it *Item) {
 	}
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
 		it.Dev, it.Ino = int64(st.Dev), st.Ino
+	}
+	if version, ok := dupes.StampOf(fi); ok {
+		it.fileVersion = &version
+	}
+	if it.duplicate != nil && !it.duplicate.target.Matches(fi) {
+		it.Blocked = "changed since the duplicate search; search again before removal"
+		return
 	}
 	g := Guard{Home: p.Env.Home(), Roots: p.Roots, Protect: p.Protect, Keep: OwnDirs(p.Env)}
 	if it.Action.Kind != "empty-trash" {

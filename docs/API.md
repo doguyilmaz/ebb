@@ -43,7 +43,7 @@ callers must be on the allowed origins list and paired (see Pairing).
 | GET | `/daemon` | none | `Daemon` (installed, running or waiting for another ebb to close, what it did last, log path) | none |
 | POST | `/daemon/install\|restart\|uninstall` | none | `Daemon` (202 when the server answering is the service itself; it acts right after) | 400, 409 `unsupported` |
 | GET | `/presets` | none | `PresetView[]` | none |
-| POST | `/plans` | `PlanRequest {findingIds?, paths?, preset?, app?, source?}` (`app`: name or bundle ID to uninstall; Apple's apps are refused) | `Plan` | 400, 409 `never-scanned` |
+| POST | `/plans` | `PlanRequest {findingIds?, paths?, preset?, app?, appPaths?, duplicates?, source?}` (`app`: name or bundle ID to uninstall; Apple's apps are refused) | `Plan` | 400, 409 `never-scanned`, `duplicates-changed` |
 | GET | `/plans` | none | `PendingPlans {plans}` (made by an agent or the CLI, waiting for the person's approval, oldest first) | none |
 | GET | `/plans/{id}` | none | `Plan` | 404 `no-plan` |
 | POST | `/plans/{id}/approve` | none | `Plan` (approval only; whoever made the plan runs it) | 404 `no-plan` |
@@ -62,9 +62,23 @@ callers must be on the allowed origins list and paired (see Pairing).
 
 Plans expire after 10 minutes and run once. A plan needs approval unless every runnable item is `regenerable` and
 `[mcp] auto_execute = "regenerable"` (the default). Execute re-checks every item: it must still be the same file
-system object (device and inode) the plan saw, pass the guard (protected locations, scanned root, your protect
+system object (device and inode) the plan saw, regular-file metadata must still match the review, it must pass the guard (protected locations, scanned root, your protect
 list, case and symlink variants included) and its owner app must not be running. `GET /findings?ignored=1` also
 returns ignored findings, flagged.
+
+Duplicate removal uses `duplicates: {resultTime, keepPaths}` with the exact saved search time and one copy to
+keep per selected group. It cannot be combined with paths, findings, a preset or app removal. The engine derives
+the extra copies from its own current result; every item needs approval and moves to Trash. Clients check the
+`verified-duplicate-removal-v1` health capability and the result's `verification: "stable-files-v1"` marker.
+Legacy results must be searched again; clients must not fall back to an ordinary path-only duplicate plan.
+
+Verified results retain each group's full SHA-256 digest and each copy's file stamp (device, inode, size,
+nanosecond modification/change times, mode and link count). Hashing rejects nonregular files, replacement leaf
+symlinks, unexpected sizes and changed metadata across the read or between sample/full passes. Planning checks
+the saved stamps; execution checks both the target and the kept copy again. A stale or missing search/copy at
+planning returns 409 `duplicates-changed`; an execution-time change refuses that item without removing it.
+These are metadata checks against a stable content read, not a filesystem snapshot or a lock against concurrent
+writers. Ordinary path plans remain available for explicit file review; directory contents are not recursively frozen.
 
 Routes that manage web access (`GET /web`, `POST /web/allow`, `POST /web/deny`) and the background service
 (`/daemon/*` POSTs) accept only this machine's own token, never a token issued to a paired page.

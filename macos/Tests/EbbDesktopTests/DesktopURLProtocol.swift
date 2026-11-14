@@ -9,7 +9,8 @@ final class DesktopURLProtocol: URLProtocol, @unchecked Sendable {
             do {
                 let data = try await DesktopTransport.shared.respond(request)
                 guard !Task.isCancelled else { return }
-                let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
+                let statusCode = await DesktopTransport.shared.statusCode(for: request)
+                let response = HTTPURLResponse(url: request.url!, statusCode: statusCode, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: data)
                 client?.urlProtocolDidFinishLoading(self)

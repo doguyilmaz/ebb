@@ -98,7 +98,7 @@ final class EbbClientTests: XCTestCase {
         } catch let error as EbbClientError {
             XCTAssertEqual(error, .http(status: 409, message: "scan already running", code: "scan-running"))
             XCTAssertTrue(error.localizedDescription.contains("scan already running"))
-            XCTAssertTrue(error.localizedDescription.contains("scan-running"))
+            XCTAssertFalse(error.localizedDescription.contains("scan-running"))
         }
     }
 
