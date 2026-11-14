@@ -120,4 +120,26 @@ final class NativeMapTests: XCTestCase {
         }
         XCTAssertEqual(result, "/scan/Work")
     }
+
+    func testLeavingEachMapModeReleasesItsViewAndCallbackOwner() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            weak var releasedView: DiskMapNSView?
+            weak var releasedStore: EbbStore?
+            let config = try configuration(mode: mode)
+            autoreleasepool {
+                let store = EbbStore()
+                let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+                view.open = { store.path = $0 }
+                view.inspect = { store.exploreState.inspectedPath = $0 }
+                view.configure(config)
+                view.layoutSubtreeIfNeeded()
+                view.updateTrackingAreas()
+                view.highlight(0)
+                releasedView = view
+                releasedStore = store
+            }
+            XCTAssertNil(releasedView, "Map view retained after leaving \(mode)")
+            XCTAssertNil(releasedStore, "Map callbacks retained their owner after leaving \(mode)")
+        }
+    }
 }

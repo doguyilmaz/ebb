@@ -1,6 +1,6 @@
 # Native engine replacement — implementation plan
 
-Current checkpoint: 2026-11-14, `0.8.9` / `255`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
+Current checkpoint: 2026-11-14, `0.8.10` / `256`, `feat/native-workspace`. This remains unfinished work within the broader native product goal. No worktrees, installed-service migration or user-data cleanup.
 
 ## Completed building blocks
 
@@ -36,3 +36,5 @@ Verify retry, abort, timeout, failed candidate start, old/new process identity, 
 ## Wider goal remains active
 
 This plan is one part of the requested UI/UX, native smoothness, memory/lifecycle, safety, performance and disk/app/system-maintenance work. App updates/slimming, optional removed-app watching, broader maintenance and distribution readiness still need separate evidence-based passes. No feature is to be removed merely to simplify the UI.
+
+Native UI follow-up: 0.8.10 /256 addresses rapid native table reload/layout scroll restoration and records map callback/view release probes plus finite live memory observations. See [scroll lifecycle evidence](qa/native-scroll-lifecycle.md). Small-file listing and explicit browse/cleanup selection intent remain in [the active Browse coverage scope](NATIVE-BROWSE-COVERAGE.md). This does not close the broader memory, UI or functionality objective.

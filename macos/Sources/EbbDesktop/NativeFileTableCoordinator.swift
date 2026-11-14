@@ -29,7 +29,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             state.tableSortAscending = false
         }
         if source != items || self.key != key || showsCountColumn != countsVisible {
-            let position = self.key == key ? (scroll?.contentView.bounds.minY ?? 0) : (state.tablePositions[key] ?? 0)
+            let position = self.key == key ? (scroll?.retainedPosition ?? 0) : (state.tablePositions[key] ?? 0)
             updating = true
             source = items
             showsCountColumn = countsVisible
@@ -37,8 +37,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             self.key = key
             rows = sorted(items)
             table?.reloadData()
-            scroll?.contentView.scroll(to: NSPoint(x: 0, y: position))
-            if let scroll { scroll.reflectScrolledClipView(scroll.contentView) }
+            scroll?.restore(to: position)
             updating = false
         }
         syncSelection()
@@ -50,7 +49,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
     }
 
-    func didScroll(_ y: CGFloat) { if !key.isEmpty { state.tablePositions[key] = y } }
+    func didScroll(_ y: CGFloat) { if !updating && !key.isEmpty { state.tablePositions[key] = y } }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {

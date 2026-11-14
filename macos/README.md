@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.9 255
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.8.10 256
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.9`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.8.10`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -195,3 +195,7 @@ The review sheet uses readable file names/actions, exact selectable location det
 ## Partial cleanup results (0.8.9 /255)
 
 A cleanup that stops after changing a file keeps its completed receipts and explicitly lists items not processed. The result remains a result: it offers no repeat execution of the consumed plan. Unprocessed and unrelated selections remain available for a new review. If history could not be written, the exact Trash location is available in Finder; the app does not promise a history-based Undo that was never saved. Native and web clients retain matching results alongside the HTTP failure, while ordinary API requests still fail normally. See [partial-cleanup evidence and limits](../docs/qa/native-partial-cleanup.md).
+
+## Native table scroll lifecycle (0.8.10 /256)
+
+Saved folder positions now restore after native document layout. Consecutive updates retain the pending target, temporary reload offsets do not replace it, and shortened data clamps through AppKit. The regression uses the same native table factory as the app; no timer or animation was added. Native map ownership and finite memory observations are recorded with [scope and limits](../docs/qa/native-scroll-lifecycle.md). [Browse coverage follow-ups](../docs/NATIVE-BROWSE-COVERAGE.md) remain active.
