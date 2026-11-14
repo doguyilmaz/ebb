@@ -548,6 +548,18 @@ export interface PlanExecutionFailure {
   result: PlanResult;
 }
 
+export interface RestoreResult {
+  operation: Op;
+  receiptSaved: boolean;
+  scanError?: string;
+}
+
+export interface RestoreFailure {
+  error: string;
+  code: string;
+  result: RestoreResult;
+}
+
 export interface DirectoryResponse {
   path: string;
   items: Item[] | null;

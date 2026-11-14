@@ -175,7 +175,11 @@ func (s *Server) json(h func(http.ResponseWriter, *http.Request) (any, error)) h
 			if code != "" {
 				body["code"] = code
 			}
-			if failure, ok := v.(api.PlanExecutionFailure); ok {
+			switch failure := v.(type) {
+			case api.PlanExecutionFailure:
+				writeJSON(w, status, failure)
+				return
+			case api.RestoreFailure:
 				writeJSON(w, status, failure)
 				return
 			}

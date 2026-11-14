@@ -2,6 +2,10 @@ import EbbCore
 import Foundation
 
 extension EbbStore {
+    var currentRestoreNotice: RestoreNotice? {
+        guard let client, let notice = restoreNotice, notice.client === client else { return nil }
+        return notice
+    }
     func undo(_ operation: EbbCore.Operation) async {
         guard let client, !working else { return }
         let request = UUID(); restoreRequest = request
@@ -13,8 +17,12 @@ extension EbbStore {
             }
         }
         do {
-            let _: EmptyResponse = try await client.post("/ops/\(operation.id)/undo")
+            let outcome = try await client.restoreOperation(operation)
             guard self.client === client, !Task.isCancelled else { return }
+            if case .needsAttention(let result) = outcome {
+                restoreNotice = RestoreNotice(client: client, result: result)
+                showRestoreNotice = false
+            }
             invalidateResults()
             await refresh()
         } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }

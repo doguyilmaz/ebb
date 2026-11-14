@@ -88,6 +88,8 @@ final class EbbStore: ObservableObject {
     private var connectionTask: Task<Void, Never>?
     private var stopping = false
     var restoreRequest: UUID?
+    @Published var restoreNotice: RestoreNotice?
+    @Published var showRestoreNotice = false
 
     init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
         self.appsState = appsState ?? InstalledAppsState()

@@ -1,5 +1,6 @@
 import { Undo2 } from "lucide-react";
 import { useOps, useUndo } from "#/api/hooks.ts";
+import { restoreAttentionMessage } from "#/api/restore.ts";
 import { ago, bytes } from "#/lib/format.ts";
 import { PageHead } from "#/ui/PageHead.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
@@ -12,16 +13,18 @@ export default function Activity() {
   if (ops.error) return <Problem error={ops.error} />;
   if (!ops.data) return <Loading />;
   const list = ops.data.ops ?? [];
-  const undone = new Set(list.filter((o) => o.action === "undo").map((o) => o.id.replace(/^undo-/, "")));
+  const undone = new Set([...list.filter((o) => o.action === "undo" && o.result === "done" && o.id.startsWith("undo-")).map((o) => o.id.slice(5)), ...undo.restoredIds]);
   return (
     <>
       <PageHead title="Activity" sub="Everything ebb has cleaned, newest first. Items moved to the Trash can be put back until the Trash is emptied." />
+      {undo.error && <Problem error={undo.error} />}
+      {undo.data?.status === "attention" && <p role="status">{restoreAttentionMessage(undo.data.result)}</p>}
       {list.length === 0 && <p className="empty card">Nothing cleaned yet. Every action ebb takes shows up here.</p>}
       {list.length > 0 && <ul className="ops">
         {list.map((op) => (
           <li key={op.id}>
             <span className="faint">{ago(op.time)}</span>
-            <span className={op.result === "done" ? "" : "error"}>{op.result === "done" ? verbs[op.action] ?? op.action : `${op.result}: ${op.error ?? ""}`}</span>
+            <span className={op.result === "done" ? "" : "error"}>{op.result === "done" ? verbs[op.action] ?? op.action : `${op.result}: ${op.error ?? ""}`}{op.logError && <small className="faint" title={op.logError}> · history not saved</small>}</span>
             <span className="num">{bytes(op.bytes)}</span>
             <span className="mono ellipsis" title={op.path}>{op.path}</span>
             {op.trashUrl && op.trashIdentity && op.result === "done" && !undone.has(op.id) && (

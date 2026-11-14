@@ -1,6 +1,7 @@
 import { Ban, Hand, Loader2, Terminal, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useReducer, useRef } from "react";
 import { api } from "#/api/client.ts";
+import { restoreAttentionMessage } from "#/api/restore.ts";
 import { useRefreshResults, useUndo } from "#/api/hooks.ts";
 import type { Plan, PlanItem, PlanResult } from "#/api/types.gen.ts";
 import { bytes } from "#/lib/format.ts";
@@ -127,6 +128,8 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
         )}
         {s.phase === "done" && s.result && (
           <div className="stack">
+            {undo.error && <p className="error" role="alert">{undo.error.message}</p>}
+            {undo.data?.status === "attention" && <p role="status">{restoreAttentionMessage(undo.data.result)}</p>}
             <p className="result-line">
               Processed about <strong>{bytes(s.result.freed)}</strong>: {s.result.done} done
               {s.result.refused > 0 && `, ${s.result.refused} refused`}
@@ -138,8 +141,8 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
                 .filter((op) => op.result !== "done" || op.trashUrl || op.logError)
                 .map((op) => (
                   <li key={op.id}>
-                    <span className={op.result === "done" ? "muted" : "error"}>{op.result === "done" ? "In the Trash" : op.result}</span>
-                    {op.trashUrl && op.trashIdentity && !op.logError && (
+                    <span className={op.result === "done" ? "muted" : "error"}>{undo.restoredIds.has(op.id) ? "Put back" : op.result === "done" ? "In the Trash" : op.result}</span>
+                    {op.trashUrl && op.trashIdentity && !op.logError && !undo.restoredIds.has(op.id) && (
                       <button className="btn small" disabled={undo.isPending} onClick={() => undo.mutate(op.id)}>
                         <Undo2 size={13} aria-hidden /> Put back
                       </button>

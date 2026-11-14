@@ -1,5 +1,7 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client.ts";
+import { api, apiBase } from "./client.ts";
+import { useState } from "react";
+import { restoreOperation } from "./restore.ts";
 import type {
   AgesResponse,
   AppsResponse,
@@ -172,13 +174,16 @@ export function useRunPlan() {
 export function useUndo() {
   const refresh = useRefreshResults();
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.post(`/ops/${id}/undo`),
+  const [restored, setRestored] = useState(() => ({ endpoint: apiBase(), ids: new Set<string>() }));
+  const mutation = useMutation({
+    mutationFn: restoreOperation,
+    onSuccess: (outcome) => setRestored((previous) => ({ endpoint: outcome.endpoint, ids: new Set([...(previous.endpoint === outcome.endpoint ? previous.ids : []), outcome.id]) })),
     onSettled: () => {
       refresh();
       qc.invalidateQueries({ queryKey: ["ops"] });
     },
   });
+  return { ...mutation, data: mutation.data?.endpoint === apiBase() ? mutation.data : undefined, restoredIds: restored.endpoint === apiBase() ? restored.ids : new Set<string>() };
 }
 
 export function useSetNote() {

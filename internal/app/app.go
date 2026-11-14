@@ -81,9 +81,10 @@ type App struct {
 	// started before a newer result was set never puts the older one back.
 	curGen uint64
 	// curFile is last.json as it was when cur was read from it or saved.
-	curFile os.FileInfo
-	loading *lastLoad
-	plans   map[string]*planEntry
+	curFile         os.FileInfo
+	loading         *lastLoad
+	plans           map[string]*planEntry
+	restoreReceipts []restoreReceipt
 	// externalReload is called after Last accepts a result saved by another
 	// ebb process. The server uses it to refresh open pages after a terminal
 	// scan or cleanup.

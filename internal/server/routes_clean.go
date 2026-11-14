@@ -46,6 +46,11 @@ func (s *Server) cleanRoutes() {
 	})
 	s.api("POST /api/v1/ops/{id}/undo", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		if err := s.app.Undo(r.PathValue("id")); err != nil {
+			var attention *app.RestoreAttentionError
+			if errors.As(err, &attention) {
+				s.Notify(api.EventFindingsChanged, nil)
+				return api.RestoreFailure{Error: err.Error(), Code: "restore-incomplete", Result: attention.Result}, coded(http.StatusInternalServerError, "restore-incomplete", err.Error())
+			}
 			if operationUnavailable(err) {
 				return nil, err
 			}

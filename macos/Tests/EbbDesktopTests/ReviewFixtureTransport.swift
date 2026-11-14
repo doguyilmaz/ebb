@@ -13,14 +13,16 @@ actor ReviewFixtureTransport {
         var writeFailure: String?
         var findings: [FindingView] = []
         var historyDiff: DiffResponse?
+        var restore: RestoreResult?
     }
     private var fixtures: [String: Fixture] = [:]
     private var gates: [String: ReviewResponseGate] = [:]
 
-    func register(_ token: String, reviews: [PendingReview], execution: PlanResult? = nil, issue: String? = nil, findings: [FindingView] = [], historyDiff: DiffResponse? = nil) {
+    func register(_ token: String, reviews: [PendingReview], execution: PlanResult? = nil, issue: String? = nil, findings: [FindingView] = [], historyDiff: DiffResponse? = nil, restore: RestoreResult? = nil) {
         fixtures[token] = Fixture(reviews: reviews, execution: execution, issue: issue)
         fixtures[token]?.findings = findings
         fixtures[token]?.historyDiff = historyDiff
+        fixtures[token]?.restore = restore
     }
     func unregister(_ token: String) async {
         fixtures[token] = nil
@@ -51,7 +53,12 @@ actor ReviewFixtureTransport {
             fixtures[token] = fixture
             if let message = fixture.writeFailure { return (503, try JSONSerialization.data(withJSONObject: ["error": message, "code": "fixture-unavailable"])) }
             if endpoint == "ignores" { return (200, Data("{}".utf8)) }
-            if endpoint == "undo" { return (204, Data()) }
+            if endpoint == "undo" {
+                if let result = fixture.restore {
+                    return (500, try JSONSerialization.data(withJSONObject: ["error": "restored fixture; followup needs attention", "code": "restore-incomplete", "result": JSONSerialization.jsonObject(with: JSONEncoder().encode(result))]))
+                }
+                return (204, Data())
+            }
             if endpoint == "discard" { return (204, Data()) }
             if endpoint == "approve", let review = fixture.reviews.first(where: { $0.id == url.deletingLastPathComponent().lastPathComponent }) {
                 return (200, try JSONEncoder().encode(review.plan))
@@ -68,7 +75,7 @@ actor ReviewFixtureTransport {
         }
         if endpoint == "reviews" { return (200, try JSONEncoder().encode(ReviewsResponse(reviews: fixture.reviews))) }
         if endpoint == "findings" { return (200, try JSONEncoder().encode(FindingsResponse(findings: fixture.findings))) }
-        if endpoint == "ops" { return (200, try JSONEncoder().encode(OpsResponse())) }
+        if endpoint == "ops" { return (200, try JSONEncoder().encode(OpsResponse(ops: fixture.restore.map { [$0.operation] } ?? []))) }
         if endpoint == "diff", let diff = fixture.historyDiff { return (200, try JSONEncoder().encode(diff)) }
         if let review = fixture.reviews.first(where: { $0.id == endpoint }) { return (200, try JSONEncoder().encode(review)) }
         if endpoint == "status" {

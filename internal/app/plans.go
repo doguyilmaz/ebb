@@ -300,7 +300,13 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	return nil
 }
 
-func (a *App) Ops(limit int) ([]clean.Op, error) { return a.OpLog().List(limit) }
+func (a *App) Ops(limit int) ([]clean.Op, error) {
+	ops, err := a.OpLog().List(limit)
+	if err != nil {
+		return nil, err
+	}
+	return a.mergeRestoreReceipts(ops, limit), nil
+}
 
 // Undo puts a trashed item back; the empty op ID means the latest one not
 // put back yet.
@@ -362,13 +368,24 @@ func (a *App) Undo(opID string) error {
 			return errors.New("nothing to undo")
 		}
 	}
-	if err := clean.Undo(a.Env, a.OpLog(), opID); err != nil {
-		return err
+	op, restoreErr := clean.Restore(a.Env, a.OpLog(), opID)
+	if op.ID == "" {
+		return restoreErr
 	}
-	for _, op := range ops {
-		if op.ID == opID {
-			return a.refreshRestoredPath(op.Path)
+	result := api.RestoreResult{Operation: op, ReceiptSaved: op.LogError == ""}
+	if !result.ReceiptSaved {
+		beforeID := ""
+		if len(ops) > 0 {
+			beforeID = ops[0].ID
 		}
+		a.rememberRestore(op, beforeID)
+	}
+	scanErr := a.refreshRestoredPath(op.Path)
+	if scanErr != nil {
+		result.ScanError = scanErr.Error()
+	}
+	if err := errors.Join(restoreErr, scanErr); err != nil {
+		return &RestoreAttentionError{Result: result, Cause: err}
 	}
 	return nil
 }

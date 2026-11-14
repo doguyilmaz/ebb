@@ -35,6 +35,17 @@ struct EbbWorkspaceView: View {
             Text(store.pendingFolderPath.map { "Opening " + DiskFormat.locationName($0) } ?? (store.section == .explore ? DiskFormat.locationName(store.path) : store.status?.last.map { DiskFormat.locationName($0.root) } ?? "Ready to scan"))
                 .font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(store.section == .explore ? store.path : store.status?.last?.root ?? "")
             Spacer()
+            if let notice = store.currentRestoreNotice {
+                Button("File restored · Review") { store.showRestoreNotice = true }
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.orange)
+                    .popover(isPresented: $store.showRestoreNotice) {
+                        RestoreNoticeView(result: notice.result, reveal: { store.reveal(notice.result.operation.path) }, scan: {
+                            store.showRestoreNotice = false
+                            Task { await store.scan(full: true) }
+                        }, done: { store.showRestoreNotice = false; store.restoreNotice = nil }, canScan: !store.working)
+                        .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink)
+                    }
+            }
             if let warning = store.eventWarning {
                 Button("Reconnect") { Task { await store.reconnect() } }.help(warning)
                     .disabled(store.cleaning || store.busyAction != nil)

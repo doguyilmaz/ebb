@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/clean"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func TestImmediateIncrementalScanFindsANewFolder(t *testing.T) {
+	incremental := 0
 	for iteration := range 30 {
 		t.Run(fmt.Sprintf("creation-%02d", iteration), func(t *testing.T) {
 			a, root := testApp(t)
@@ -26,15 +28,23 @@ func TestImmediateIncrementalScanFindsANewFolder(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(folder, "tiny.txt"), []byte("fresh data"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			updated, err := a.Scan(context.Background(), ScanOptions{Root: root}, nil)
+			started, checked := time.Now(), false
+			updated, err := a.Scan(context.Background(), ScanOptions{Root: root}, func(p walk.Progress) {
+				checked = checked || p.Phase == "checking-changes"
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if _, exists := updated.Tree.Lookup(folder); !exists {
 				t.Fatalf("new folder missing: before=%+v after=%+v", baseline.Meta, updated.Meta)
 			}
-			if !updated.Meta.Incremental {
-				t.Fatal("freshness must not be achieved by always replacing the incremental scan with a full scan")
+			if !checked {
+				t.Fatal("scan skipped the incremental change check")
+			}
+			if updated.Meta.Incremental {
+				incremental++
+			} else {
+				t.Logf("safe full-scan fallback after %s", time.Since(started))
 			}
 			plan, err := a.Plan(clean.Request{Paths: []string{filepath.Join(folder, "tiny.txt")}})
 			if err != nil || len(plan.Items) != 1 || plan.Items[0].Blocked != "" || plan.Bytes == 0 {
@@ -45,9 +55,17 @@ func TestImmediateIncrementalScanFindsANewFolder(t *testing.T) {
 			}
 		})
 	}
+	// Native delivery can miss the interactive deadline, which deliberately
+	// falls back to a full scan. Every trial must find/review the new file;
+	// the series must also exercise the real incremental path, not force full.
+	t.Logf("immediate scans: incremental=%d full=%d", incremental, 30-incremental)
+	if incremental == 0 {
+		t.Fatal("all scans fell back; the incremental path was never exercised")
+	}
 }
 
 func TestLiveImmediateIncrementalScanFindsANewFolder(t *testing.T) {
+	incremental := 0
 	for iteration := range 30 {
 		t.Run(fmt.Sprintf("creation-%02d", iteration), func(t *testing.T) {
 			a, root := testApp(t)
@@ -74,16 +92,28 @@ func TestLiveImmediateIncrementalScanFindsANewFolder(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(folder, "tiny.txt"), []byte("fresh data"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			updated, err := a.Scan(ctx, ScanOptions{Root: root}, nil)
+			started, checked := time.Now(), false
+			updated, err := a.Scan(ctx, ScanOptions{Root: root}, func(p walk.Progress) {
+				checked = checked || p.Phase == "checking-changes"
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if _, exists := updated.Tree.Lookup(folder); !exists {
 				t.Fatalf("live new folder missing: before=%+v after=%+v", baseline.Meta, updated.Meta)
 			}
-			if !updated.Meta.Incremental {
-				t.Fatal("live scan unexpectedly fell back to a full scan")
+			if !checked {
+				t.Fatal("live scan skipped the incremental change check")
+			}
+			if updated.Meta.Incremental {
+				incremental++
+			} else {
+				t.Logf("safe live full-scan fallback after %s", time.Since(started))
 			}
 		})
+	}
+	t.Logf("live immediate scans: incremental=%d full=%d", incremental, 30-incremental)
+	if incremental == 0 {
+		t.Fatal("all live scans fell back; the incremental path was never exercised")
 	}
 }

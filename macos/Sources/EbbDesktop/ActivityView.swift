@@ -43,6 +43,10 @@ struct ActivityView: View {
                                     if let error = operation.error, !error.isEmpty {
                                         Text(error).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.orange)
                                     }
+                                    if let issue = operation.logError, !issue.isEmpty {
+                                        Text(operation.action == "undo" ? "File restored · history receipt not saved" : "History receipt not saved")
+                                            .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.orange).help(issue)
+                                    }
                                 }
                             }.padding(.vertical, 20)
                                 .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 1) }

@@ -1,0 +1,160 @@
+{
+  "baseCommit": "2c7fbfa",
+  "branch": "feat/native-workspace",
+  "version": "0.8.21",
+  "build": 267,
+  "platform": {
+    "architecture": "arm64",
+    "macOS": "26.7.1",
+    "swift": "6.3.3"
+  },
+  "baseline": {
+    "failingFunctions": 2,
+    "failedAssertions": 3,
+    "log": "/tmp/ebb-native-267-restore-before.log",
+    "effects": [
+      "file restored with exact bytes despite receipt append failure",
+      "error omitted structured completed operation",
+      "cached scan still omitted the restored file"
+    ]
+  },
+  "verification": {
+    "nativeXCTest": 213,
+    "nativeSwiftTestingFunctions": 100,
+    "newNativeFunctions": 11,
+    "newGoFunctions": 8,
+    "goAllPackages": "passed",
+    "webTests": 78,
+    "webExpectations": 241,
+    "webTypecheck": "passed",
+    "webBuild": "passed",
+    "restoreComponentRenders": 14,
+    "retainedImages": [
+      "native-restore-receipt-light.png",
+      "native-restore-both-dark.png",
+      "native-restore-long-light.png",
+      "native-restore-busy-dark.png",
+      "native-restore-workspace-light.png",
+      "native-restore-workspace-dark.png"
+    ],
+    "goTestPackagesPassed": 29
+  },
+  "geometry": [
+    "RESTORE_WORKSPACE_LAYOUT light notice=false listFrame=(88.0, 177.0, 420.0, 462.0)",
+    "RESTORE_WORKSPACE_LAYOUT light notice=true listFrame=(88.0, 177.0, 420.0, 462.0)",
+    "RESTORE_WORKSPACE_LAYOUT dark notice=false listFrame=(88.0, 177.0, 420.0, 462.0)",
+    "RESTORE_WORKSPACE_LAYOUT dark notice=true listFrame=(88.0, 177.0, 420.0, 462.0)",
+    "RESTORE_NOTICE_LAYOUT receipt light width=390.0 height=241.0",
+    "RESTORE_NOTICE_LAYOUT scan light width=390.0 height=241.0",
+    "RESTORE_NOTICE_LAYOUT both light width=390.0 height=291.0",
+    "RESTORE_NOTICE_LAYOUT long light width=390.0 height=273.0",
+    "RESTORE_NOTICE_LAYOUT busy light width=390.0 height=241.0",
+    "RESTORE_NOTICE_LAYOUT receipt dark width=390.0 height=241.0",
+    "RESTORE_NOTICE_LAYOUT scan dark width=390.0 height=241.0",
+    "RESTORE_NOTICE_LAYOUT both dark width=390.0 height=291.0",
+    "RESTORE_NOTICE_LAYOUT long dark width=390.0 height=273.0",
+    "RESTORE_NOTICE_LAYOUT busy dark width=390.0 height=241.0"
+  ],
+  "contract": {
+    "normalUndoStatus": 204,
+    "completedWithFollowupStatus": 500,
+    "code": "restore-incomplete",
+    "preRestoreRefusals": "ordinary errors without a completed operation",
+    "receiptCacheLimit": 5000,
+    "receiptCacheLifetime": "helper process only; no durable history or restart guarantee"
+  },
+  "fixtures": {
+    "realPermissionFailures": true,
+    "scope": "disposable fake/Demo homes only",
+    "rootOrWindowsPermissionTests": "skip where owner write denial cannot be enforced",
+    "exactBytes": "checked after actual restore",
+    "scanSaveFailure": "saved receipt remains authoritative; displayed scan may remain stale until a new scan"
+  },
+  "validationRecovery": [
+    "Generic HTTP error writer initially discarded RestoreFailure.result; explicit supported payload type added and server regression now passes",
+    "First Swift test compile needed EbbCore.Operation qualification and awaited values before assertions; corrected"
+  ],
+  "liveGUI": {
+    "status": "pending",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ],
+    "notProven": [
+      "live popover positioning/dismissal",
+      "keyboard focus and screen-reader traversal",
+      "trackpad inertia and FPS",
+      "whole-app zero leaks",
+      "reference parity",
+      "Mac App Store readiness"
+    ]
+  },
+  "logs": [
+    "/tmp/ebb-native-267-restore-before.log",
+    "/tmp/ebb-native-267-restore-focused-fixed.log",
+    "/tmp/ebb-native-267-go-tests.log",
+    "/tmp/ebb-native-267-native-focused-fixed.log",
+    "/tmp/ebb-native-267-swift-tests.log",
+    "/tmp/ebb-native-267-web-tests-final.log",
+    "/tmp/ebb-native-267-web-typecheck-final.log",
+    "/tmp/ebb-native-267-web-build-final.log",
+    "/tmp/ebb-native-267-package.log",
+    "/tmp/ebb-native-267-smoke.log",
+    "/tmp/ebb-native-267-handoff-smoke.log",
+    "/tmp/ebb-native-267-swift-tests-final.log",
+    "/tmp/ebb-native-267-go-tests-final.log",
+    "/tmp/ebb-native-267-package-final.log",
+    "/tmp/ebb-native-267-smoke-final.log",
+    "/tmp/ebb-native-267-handoff-smoke-final.log",
+    "/tmp/ebb-native-267-scan-boundary.log",
+    "/tmp/ebb-native-267-go-tests-verified.log"
+  ],
+  "clientNoticeOwnership": "weak client reference; disconnected actor is released and cannot be matched by a reused address",
+  "scanIntegrationFollowup": {
+    "observedFailure": "A later full Go run found the new folder but failed creation-29 because it fell back to full after 1.09s; exact native failure reason was not recorded",
+    "productionChange": false,
+    "testChange": "Every trial retains correctness checks and must attempt changes; the whole series must exercise incremental scans. Native delivery is allowed to miss its bounded interactive deadline.",
+    "focusedRepeatedRuns": 3,
+    "realImmediateScans": 180,
+    "incrementalObserved": 180,
+    "fullFallbackObserved": 0,
+    "deterministicControls": "Unconfirmed flush is not trusted; journal recovery falls back within the interactive budget, each passed 3 repetitions",
+    "measurements": [
+      "scan_freshness_darwin_test.go:61: immediate scans: incremental=30 full=0",
+      "scan_freshness_darwin_test.go:115: live immediate scans: incremental=30 full=0",
+      "scan_freshness_darwin_test.go:61: immediate scans: incremental=30 full=0",
+      "scan_freshness_darwin_test.go:115: live immediate scans: incremental=30 full=0",
+      "scan_freshness_darwin_test.go:61: immediate scans: incremental=30 full=0",
+      "scan_freshness_darwin_test.go:115: live immediate scans: incremental=30 full=0"
+    ],
+    "failedLog": "/tmp/ebb-native-267-go-tests-final.log",
+    "focusedLog": "/tmp/ebb-native-267-scan-boundary.log"
+  },
+  "helperSHA256": "02469d821839d02f4513c811a1b0aae6dd752662e5e8f1afd10d74c91766fd71",
+  "desktopSHA256": "cd2c4707ba9604b4ac64eab7e126b43febf0197b9ad7cc3d8946177c283f13a9",
+  "packagedIntegration": "passed",
+  "packagedHandoff": "passed",
+  "signatureAndFixtureCheck": {
+    "candidateStrictSignature": "passed",
+    "closedPrivateQACopyStrictSignature": "passed",
+    "privateQAVersion": "0.8.21",
+    "privateQABuild": 267,
+    "helperSHA256": "02469d821839d02f4513c811a1b0aae6dd752662e5e8f1afd10d74c91766fd71",
+    "installerSHA256Unchanged": true,
+    "launched": false
+  },
+  "timestamp": "2026-11-14T17:44:53.230588+00:00",
+  "cleanup": {
+    "paths": [
+      "macos/.build",
+      "/tmp/ebb-native-267-notice-renders",
+      "/tmp/ebb-native-267-final"
+    ],
+    "allocatedTreeBytesRemoved": 519000064,
+    "logicalBytesRemoved": 511452597,
+    "completed": true,
+    "freeBytesBefore": 9292267520,
+    "freeBytesAfter": 9814769664,
+    "comparisonAppsAndUserDataPreserved": true
+  }
+}

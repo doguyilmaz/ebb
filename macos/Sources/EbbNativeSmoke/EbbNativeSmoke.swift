@@ -114,6 +114,7 @@ struct EbbNativeSmoke {
         let _: EmptyResponse = try await client.post("/ops/\(operation.id)/undo")
         try check(FileManager.default.fileExists(atPath: installer), "Undo did not restore the file")
         print("ok    plan, approval boundary, Trash, operation log and undo")
+        try await checkRestoreAttention(client: client, root: root, path: installer)
 
         try await checkReviewLifecycle(client: client, path: installer)
         try await checkPartialExecution(client: client, root: root, paths: [installer, unusual.appendingPathComponent("report#1.bin").path])
