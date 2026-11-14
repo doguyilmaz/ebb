@@ -48,6 +48,7 @@ final class EbbStore: ObservableObject {
     let findingsState = FindingsState()
     let appsState: InstalledAppsState
     let backgroundItemsState = BackgroundItemsState()
+    let maintenanceState: MaintenanceState
     let historyState = HistoryState()
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
@@ -77,8 +78,9 @@ final class EbbStore: ObservableObject {
     private var connectionTask: Task<Void, Never>?
     private var stopping = false
 
-    init(appsState: InstalledAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
+    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
         self.appsState = appsState ?? InstalledAppsState()
+        self.maintenanceState = maintenanceState ?? MaintenanceState()
         self.connectionProvider = connectionProvider
     }
 
@@ -145,6 +147,7 @@ final class EbbStore: ObservableObject {
         let connecting = connectionTask
         connecting?.cancel()
         await connecting?.value
+        await maintenanceState.stop()
         await launcher.stop()
         connection = .opening
     }

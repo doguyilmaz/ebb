@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-14",
+  "branch": "feat/native-workspace",
+  "version": "0.8.0",
+  "build": 239,
+  "platform": "Darwin 25.6.0 arm64",
+  "helperSHA256": "c207ead10aa5171ba6c6f8373ba071e7ee506c5cbd2d62796a5a0dd4ca0b9f42",
+  "implementation": {
+    "runtime": "Swift/Foundation actor-owned Process",
+    "task": "Finder preview refresh",
+    "tools": [
+      [
+        "/usr/bin/qlmanage",
+        "-r",
+        "cache"
+      ],
+      [
+        "/usr/bin/qlmanage",
+        "-r"
+      ]
+    ],
+    "secondsPerCommand": 15,
+    "terminationEscalationSeconds": 1,
+    "arbitraryPublicCommandInput": false,
+    "usesShell": false,
+    "privilegeEscalation": false,
+    "stdoutStderr": "null device",
+    "demoExecution": "refused"
+  },
+  "checks": {
+    "swiftRelease": {
+      "passed": 130,
+      "failed": 0,
+      "newMaintenanceChecks": 14
+    },
+    "packagedNativeSmoke": "pass",
+    "strictCandidateAndQASignatures": "pass",
+    "goWebSourcesChanged": false,
+    "goWebSuitesRepeated": false
+  },
+  "gui": {
+    "initialBuild": 238,
+    "finalBuild": 239,
+    "moreEntry": "pass",
+    "quickActionEntry": "pass",
+    "backgroundItemsLink": "pass",
+    "demoReviewDisabled": "pass",
+    "escapeDismissal": "pass",
+    "finalPreviewSymbol": "photo.on.rectangle.angled",
+    "decorativeScanAccessibilityLabel": "removed",
+    "lightPage": "pass",
+    "darkPage": "pass",
+    "darkReview": "pass",
+    "appearanceRestored": "light",
+    "qaExited": true,
+    "previewPreserved": true,
+    "guideBrowserOpened": false,
+    "realHostMaintenanceExecuted": false
+  },
+  "boundaries": [
+    "Actual host Quick Look reset/recovery not executed",
+    "Modern Quick Look extension repair not guaranteed by old generator documentation",
+    "DNS, native Spotlight administration, wider diagnostics and persistent maintenance history remain open",
+    "Owned-child fixtures do not prove leak-free application lifetime, universal OS behavior or frame rate",
+    "Installed service and real user caches/index were unchanged"
+  ]
+}

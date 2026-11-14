@@ -123,7 +123,7 @@ extension EbbStore {
                 try Task.checkCancellation()
                 guard pages.request == request else { return }
                 settings = value
-            case .background: break // Native inventory owns its own refresh cycle.
+            case .background, .maintenance: break // Local native tools own their state.
             }
             if pages.request == request { pages.loadedSections.insert(requested) }
         } catch is CancellationError {

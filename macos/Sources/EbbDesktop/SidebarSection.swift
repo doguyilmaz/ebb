@@ -9,6 +9,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
     case activity = "Removed files"
     case settings = "Settings"
     case background = "Background items"
+    case maintenance = "Maintenance"
 
     var id: Self { self }
 
@@ -24,6 +25,7 @@ enum SidebarSection: String, CaseIterable, Identifiable {
         case .activity: "arrow.uturn.backward"
         case .settings: "gearshape"
         case .background: "app.connected.to.app.below.fill"
+        case .maintenance: "wrench.adjustable"
         }
     }
 }

@@ -8,7 +8,7 @@ extension SidebarSection {
         case .findings: EbbTheme.warning
         case .duplicates: EbbTheme.violet
         case .history: EbbTheme.rose
-        case .activity, .settings, .background: EbbTheme.muted
+        case .activity, .settings, .background, .maintenance: EbbTheme.muted
         }
     }
     var shortTitle: String {
