@@ -71,5 +71,11 @@
     "Atomic engine handoff, service definition swap/rollback, pending-plan ownership and native update workflow remain unfinished",
     "Actual installed 0.1.6 service unchanged; no force kill or automatic migration",
     "No scan speed, frame-rate, zero-memory-leak or complete-security claim"
-  ]
+  ],
+  "cleanup": {
+    "path": "macos/.build",
+    "allocatedBytesBefore": 387018752,
+    "method": "du -sk blocks before removing owned SwiftPM intermediates",
+    "meaningfulPackagesPreserved": true
+  }
 }

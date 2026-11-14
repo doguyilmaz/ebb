@@ -33,3 +33,5 @@ Live native QA used the separate sandbox app and a process holding only that fix
 This serializes heavy writers that implement the new lease. It does not constrain the installed legacy `0.1.6` engine, add a cross-process reader transaction for `last.json` plus `last.tree`, or serialize every configuration/notes/history/plan write. There is no measured scan-speed or frame-rate claim.
 
 Atomic engine handoff, ownership of pending plans, service-definition swap/rollback and the reviewed native update flow remain open. The installed service was left unchanged. This is a bounded correctness and UX improvement, not complete security or a universal leak-free guarantee.
+
+After verification, owned `macos/.build` intermediates were removed: 387,018,752 allocated bytes (about 369.1 MiB, measured with `du -sk`). The final package and meaningful comparison apps remain available.
