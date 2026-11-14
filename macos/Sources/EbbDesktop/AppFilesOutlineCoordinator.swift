@@ -36,9 +36,9 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.name.stringValue = node.title
             cell.name.font = .systemFont(ofSize: 14, weight: node.children.isEmpty ? .medium : .semibold)
             cell.detail.stringValue = node.keptReason ?? node.detail
-            cell.detail.textColor = node.keptReason == nil ? .secondaryLabelColor : .tertiaryLabelColor
+            cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
-            cell.symbol.contentTintColor = node.keptReason == nil ? .secondaryLabelColor : .tertiaryLabelColor
+            cell.symbol.contentTintColor = .secondaryLabelColor
             cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
             configure(cell.check, node: node)
             cell.check.target = self
@@ -76,7 +76,8 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         check.isEnabled = !node.removablePaths.isEmpty
         check.allowsMixedState = true
         check.state = picked.isEmpty ? .off : picked == node.removablePaths ? .on : .mixed
-        check.setAccessibilityLabel("Select \(node.title) for removal")
+        check.setAccessibilityLabel(node.removablePaths.isEmpty ? "\(node.title) · kept" : "Select \(node.title) for removal")
+        check.setAccessibilityHelp(node.keptReason)
         check.toolTip = node.keptReason
     }
 
