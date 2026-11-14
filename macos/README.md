@@ -7,10 +7,10 @@ The SwiftUI/AppKit client uses the existing Go engine and the same scan, plan, a
 Build with a Swift 6 toolchain, Xcode command line tools and the project’s Go toolchain:
 
 ```sh
-EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.0 221
+EBB_NATIVE_VARIANT=refined scripts/native-app.sh 0.7.1 222
 ```
 
-This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.0`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
+This creates `dist/native-refined/ebb Refined.app` with the separate identifier `com.doguyilmaz.ebb.desktop.refined`. It includes one app icon and the engine at `Contents/Helpers/ebb`. It does not install an app or background service. The default version is `0.7.1`; the build number is a separate integer. Preview `0.3.1` / `197` remains in `dist/native-preview`; the previous `0.3.0` / `194` Preview package is preserved under `dist/native-preview-194`; Studio `0.2.0` / `193` remains under `dist/native-studio` and on `compare/native-studio-193`.
 
 The `studio` variant writes `dist/native-studio/ebb Studio.app`; the `craft` variant writes `dist/native-craft/ebb Native.app`; the `desktop` variant writes `dist/native-web/ebb Desktop.app`; the default writes `dist/native/ebb.app`. Keep those comparison apps closed before rebuilding the corresponding variant. Distribution signing, notarization and universal packaging remain separate release work.
 
@@ -95,3 +95,7 @@ Build `0.6.1` / `219` aligns native state-directory discovery with the Go helper
 More and Quick actions now open a Swift/AppKit background-helper inventory. It reads user/system third-party LaunchAgents and LaunchDaemons on an actor, preserves source identity, distinguishes unavailable files from unverified names, and hands login permissions to the public macOS settings API. It does not claim live running state or automatically disable/remove a helper. The custom native table, filters, search, local refresh and Cmd-R are independent of the installed engine version.
 
 All 95 release Swift tests pass. Active light/dark GUI checks, malformed/symlink/special-file fixtures, portable-app discovery and 61 navigation cycles are recorded in [the background-items QA record](../docs/qa/native-background-items.md), including the limits of the memory measurements. Reference parity, wider maintenance actions and distribution work remain tracked in [the coverage ledger](../docs/NATIVE-COVERAGE.md).
+
+## Current chart correction (0.7.1 / 222)
+
+All 96 release Swift tests pass. The native map now clears an old hover readout and tooltip when the same folder receives refreshed data. The failing-before/passing-after fixture and packaged in-pane expansion, drill-down, Escape and scan-refresh checks are recorded in [the chart refresh QA record](../docs/qa/native-chart-hover-refresh.md). App details also avoid suggesting a home-folder scan after one has already completed.

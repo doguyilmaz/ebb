@@ -64,7 +64,9 @@ final class DiskMapNSView: NSView {
         renderedMode = configuration.mode
         dataChanged = false
         geometryBuilds += 1
+        let clearedHover = hovered != nil
         hovered = nil
+        toolTip = nil
         regions = DiskMapGeometry.regions(configuration, size: bounds.size)
         let previous = layersByPath
         layersByPath.removeAll(keepingCapacity: true)
@@ -106,6 +108,7 @@ final class DiskMapNSView: NSView {
         for (path, shape) in previous where layersByPath[path] == nil { shape.removeFromSuperlayer() }
         CATransaction.commit()
         updateAccessibility()
+        if clearedHover { hover(nil) }
     }
 
     func renderingLayer(for path: String) -> CALayer? {

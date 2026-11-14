@@ -26,6 +26,24 @@ final class NativeMapTests: XCTestCase {
         XCTAssertNil(view.layer?.animation(forKey: "folder"))
     }
 
+    func testRefreshingTheSameFolderClearsAStaleHoverReadoutAndTooltip() throws {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        let config = try configuration()
+        view.configure(config)
+        view.layoutSubtreeIfNeeded()
+        var readout: DiskChartPart?
+        view.hover = { readout = $0 }
+        view.highlight(0)
+        XCTAssertEqual(readout?.path, "/scan/Work")
+        XCTAssertNotNil(view.toolTip)
+        let json = #"{"id":0,"name":"scan","kind":0,"alloc":40,"unique":40,"files":1,"children":[{"id":2,"name":"Media","kind":0,"alloc":40,"unique":40,"files":1}]}"#
+        let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
+        view.configure(DiskMapConfiguration(root: root, base: config.base, mode: config.mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true))
+        view.layoutSubtreeIfNeeded()
+        XCTAssertNil(readout)
+        XCTAssertNil(view.toolTip)
+    }
+
     func testSunburstHoleDoesNotHitAnySectorAndEmptyBoundsAreSafe() throws {
         let config = try configuration()
         let regions = DiskMapGeometry.regions(config, size: CGSize(width: 800, height: 600))
