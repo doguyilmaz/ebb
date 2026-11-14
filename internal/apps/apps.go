@@ -100,8 +100,8 @@ func withSuffix(sfx string) func(string, string, []string) bool {
 func (s Source) library(dir string) string { return filepath.Join(s.Env.Home(), "Library", dir) }
 
 // entries lists each place once, for every app to match against.
-func (s Source) entries() map[string][]string {
-	out := map[string][]string{}
+func (s Source) entries() map[string][]libraryEntry {
+	out := map[string][]libraryEntry{}
 	for _, p := range places {
 		dir := s.library(p.dir)
 		id, ok := s.Tree.Lookup(s.Links.Real(dir))
@@ -110,7 +110,8 @@ func (s Source) entries() map[string][]string {
 		}
 		des, _ := os.ReadDir(dir)
 		for _, de := range des {
-			out[p.dir] = append(out[p.dir], de.Name())
+			name := de.Name()
+			out[p.dir] = append(out[p.dir], libraryEntry{name: name, folded: strings.ToLower(name)})
 		}
 	}
 	return out
@@ -210,7 +211,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 	return out, complete
 }
 
-func (s Source) leftovers(entries map[string][]string, id string, names []string) []finding.Target {
+func (s Source) leftovers(entries map[string][]libraryEntry, id string, names []string) []finding.Target {
 	id = strings.ToLower(id)
 	var ln []string
 	for _, n := range names {
@@ -222,10 +223,10 @@ func (s Source) leftovers(entries map[string][]string, id string, names []string
 	var out []finding.Target
 	for _, p := range places {
 		for _, e := range entries[p.dir] {
-			if !p.match(strings.ToLower(e), id, ln) {
+			if !p.match(e.folded, id, ln) {
 				continue
 			}
-			if t, ok := s.target(filepath.Join(s.library(p.dir), e)); ok {
+			if t, ok := s.target(filepath.Join(s.library(p.dir), e.name)); ok {
 				out = append(out, t)
 			}
 		}
