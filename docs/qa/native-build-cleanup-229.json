@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-14",
+  "sourceRevision": "e94fb7eb81af86d8c8fa4f67e741bb0f2f41e985",
+  "operation": "swift package --package-path macos clean",
+  "buildAllocatedKiBBefore": 370836,
+  "buildAllocatedKiBAfter": 4,
+  "ownedQAProcessesAfterClose": 0,
+  "preserved": [
+    "current Refined 0.7.5 / 229 package",
+    "running Preview",
+    "installed ebb service",
+    "comparison packages",
+    "shared Go cache and dependencies",
+    "QA fixture for further review"
+  ],
+  "buildFootprintReductionMiB": 362.140625,
+  "measurement": "du allocated-block footprint difference; not an APFS snapshot-aware free-space or leak measurement"
+}
