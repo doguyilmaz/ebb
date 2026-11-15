@@ -27,8 +27,8 @@ struct InstalledAppsLibraryPane: View {
                 if state.usesLiveCatalogue, let catalogue = state.catalogue {
                     Button { showsLibraryDetails = true } label: {
                         ZStack {
-                            Image(systemName: freshness.phase.needsAttention || !catalogue.complete ? "exclamationmark.circle" : "info.circle").opacity(freshness.phase == .refreshing ? 0 : 1)
-                            if freshness.phase == .refreshing { ProgressView().controlSize(.small) }
+                            Image(systemName: freshness.phase.needsAttention || !catalogue.complete ? "exclamationmark.circle" : "info.circle").opacity(freshness.phase.isWorking ? 0 : 1)
+                            if freshness.phase.isWorking { ProgressView().controlSize(.small) }
                         }.frame(width: 18, height: 18)
                     }.buttonStyle(.borderless).foregroundStyle(freshness.phase.needsAttention || !catalogue.complete ? EbbTheme.orange : EbbTheme.secondary)
                         .accessibilityLabel("App library status and locations").help("App library status and locations")

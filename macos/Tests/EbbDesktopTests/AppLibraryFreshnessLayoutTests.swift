@@ -9,16 +9,19 @@ import XCTest
 final class AppLibraryFreshnessLayoutTests: XCTestCase {
     func testStatusProgressAndLongDetailsKeepThePopoverAndLibraryFramesStable() async throws {
         var popoverFrame: CGRect?, frames: [String: CGRect] = [:]
-        for variant in ["watching", "refreshing", "partial", "failed"] {
-            let fixture = AppLibraryFeedFixture(omittedPaths: ["/owned/Unavailable"]), gate = ReviewResponseGate(endpoint: "refresh")
+        for variant in ["off", "preparing", "watching", "refreshing", "partial", "failed"] {
+            let fixture = AppLibraryFeedFixture(omittedPaths: ["/owned/Unavailable"]), gate = ReviewResponseGate(endpoint: "refresh"), opening = AppLibraryStopGate()
             let message = String(repeating: "Owned unavailable location · 東京/Arşiv\n", count: 1000)
             let failure = NSError(domain: "OwnedFixture", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
-            let state = AppLibraryFreshnessState(open: { _ in if variant == "failed" { throw failure }; return fixture.feed })
+            let state = AppLibraryFreshnessState(open: { _ in
+                if variant == "preparing" { await opening.wait() }
+                if variant == "failed" { throw failure }; return fixture.feed
+            })
             let settled = expectation(description: "Fixture status " + variant)
             var reported = false
             let subscription = state.$phase.sink { phase in
                 guard !reported else { return }
-                if variant == "refreshing" && phase == .refreshing || variant == "watching" && phase == .watching || ["partial", "failed"].contains(variant) && phase.needsAttention { reported = true; settled.fulfill() }
+                if variant == "preparing" && phase == .preparing || variant == "refreshing" && phase == .refreshing || ["off", "watching"].contains(variant) && phase == .watching || ["partial", "failed"].contains(variant) && phase.needsAttention { reported = true; settled.fulfill() }
             }
             let observing = Task { await state.observe(paths: ["/owned/Apps"]) {
                 if variant == "refreshing" { await gate.pause("refresh") }
@@ -26,7 +29,9 @@ final class AppLibraryFreshnessLayoutTests: XCTestCase {
             } }
             fixture.continuation.yield(.initial)
             await fulfillment(of: [settled], timeout: 2); subscription.cancel()
+            if variant == "off" { await state.stop(); await observing.value }
             XCTAssertEqual(state.phase.needsAttention, ["partial", "failed"].contains(variant))
+            XCTAssertEqual(state.phase.isWorking, ["preparing", "refreshing"].contains(variant))
             if variant == "failed" { XCTAssertTrue(state.phase.details?.hasSuffix("Message shortened.") == true) }
             let apps = (0..<120).map { ApplicationMetadata(name: $0 == 0 ? String(repeating: "Archive 東京 ", count: 10) : "Studio \($0)", bundleId: "org.example.Studio\($0)", path: "/owned/Apps/Studio \($0).app") }
             let catalogue = ApplicationCatalogue(apps: apps, locations: ["/owned/Apps", "/owned/Unavailable", "/owned/" + String(repeating: "Archive/東京/", count: 30)], complete: variant != "partial")
@@ -58,7 +63,7 @@ final class AppLibraryFreshnessLayoutTests: XCTestCase {
             }
             XCTAssertEqual(state.phase.needsAttention, ["partial", "failed"].contains(variant))
             if variant == "refreshing" { XCTAssertEqual(state.phase, .refreshing) }
-            observing.cancel(); await gate.release(); await observing.value; await store.stop()
+            observing.cancel(); await opening.release(); await gate.release(); await observing.value; await store.stop()
         }
     }
     private func render(_ host: NSView, _ name: String) throws {

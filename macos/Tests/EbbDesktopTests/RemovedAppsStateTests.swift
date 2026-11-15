@@ -13,6 +13,25 @@ final class RemovedAppsStateTests: XCTestCase {
         await fulfillment(of: [ready], timeout: 2); observation.cancel()
     }
 
+    func testStopAndForgetRemovesTheRetiredNativeScopeWarning() async {
+        let feed = AppLibraryFeedFixture(omittedPaths: ["/owned/missing"])
+        let source = AppLibraryFreshnessState(open: { _ in feed.feed })
+        let state = RemovedAppsState(freshness: source)
+        let client = AppPresenceFixtureClient(initialCandidates: [AppPresenceFixtureClient.candidate()])
+        addTeardownBlock { await client.releaseAll(); await state.stop() }
+        let watched = expectation(description: "Native scope diagnostics available")
+        let observation = source.$phase.sink { if $0 == .watching { watched.fulfill() } }
+        await start(state, client)
+        await fulfillment(of: [watched], timeout: 2); observation.cancel()
+        XCTAssertFalse(state.listing.isEmpty); XCTAssertNotNil(state.session)
+        XCTAssertEqual(state.omittedPaths, ["/owned/missing"])
+        XCTAssertTrue(state.automaticChecksNeedAttention)
+        await state.stop()
+        XCTAssertEqual(state.phase, .off); XCTAssertNil(state.session); XCTAssertTrue(state.listing.isEmpty)
+        XCTAssertTrue(state.omittedPaths.isEmpty); XCTAssertFalse(state.automaticChecksNeedAttention)
+        let stopped = await feed.drain.stopped; XCTAssertTrue(stopped)
+    }
+
     func testCancelBeforeStartAcknowledgementRetiresNonceAndDiscardsLateSnapshot() async {
         let feed = AppLibraryFeedFixture(), client = AppPresenceFixtureClient(holdFirstStart: true)
         let state = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))
