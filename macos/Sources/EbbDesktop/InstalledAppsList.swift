@@ -3,7 +3,7 @@ import EbbCore
 import SwiftUI
 
 struct InstalledAppsList: NSViewRepresentable {
-    let apps: [InstalledApp]
+    let listing: InstalledAppsListing
     let running: Set<String>
     @Binding var selection: String?
 
@@ -45,7 +45,7 @@ struct InstalledAppsList: NSViewRepresentable {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.setInteractive(context.environment.isEnabled)
-        context.coordinator.update(apps: apps, running: running)
+        context.coordinator.update(listing: listing, running: running)
     }
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: InstalledAppsListCoordinator) { coordinator.detach() }
 }

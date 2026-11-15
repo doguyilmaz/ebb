@@ -17,15 +17,6 @@ struct InstalledAppsView: View {
         _activity = StateObject(wrappedValue: activity ?? AppActivity())
     }
 
-    private var visible: [InstalledApp] {
-        store.apps.filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) || $0.bundleId.localizedCaseInsensitiveContains(state.filter) }.sorted {
-            if state.sort == "name" { return $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            if state.sort == "library", $0.leftoverBytes != $1.leftoverBytes { return $0.leftoverBytes > $1.leftoverBytes }
-            if $0.bytes + $0.leftoverBytes != $1.bytes + $1.leftoverBytes { return $0.bytes + $0.leftoverBytes > $1.bytes + $1.leftoverBytes }
-            return $0.path < $1.path
-        }
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 20) {
@@ -56,13 +47,13 @@ struct InstalledAppsView: View {
             }
         }
         .onAppear { chooseInitialApp() }
-        .onChange(of: store.apps.map(\.path)) { _ in chooseInitialApp() }
         .task(id: state.page) { if store.client != nil { await store.load() } }
     }
 
     private var libraryPane: some View {
-        let listed = visible
-        let selected = listed.first { $0.path == state.selectedPath } ?? listed.first
+        let listing = state.listing
+        let listed = listing.apps
+        let selected = listing.app(at: state.selectedPath) ?? listed.first
         return VStack(spacing: 0) {
             HStack {
                 Text("\(store.apps.count) in this scan").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
@@ -91,7 +82,7 @@ struct InstalledAppsView: View {
                                 Text("Name").tag("name")
                             }.labelsHidden().frame(width: 130)
                         }.font(.system(size: 13)).padding(.horizontal, 18)
-                        InstalledAppsList(apps: listed, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }))
+                        InstalledAppsList(listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }))
                             .disabled(store.loading)
                     }.frame(width: 330)
                     Divider()
@@ -106,7 +97,7 @@ struct InstalledAppsView: View {
     }
 
     private func chooseInitialApp() {
-        if state.selectedPath == nil { state.selectedPath = visible.first?.path }
+        if state.selectedPath == nil { state.selectedPath = state.listing.apps.first?.path }
     }
 
     private func export(_ format: AppExportFormat, apps: [InstalledApp]) async {

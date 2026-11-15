@@ -6,7 +6,7 @@ import SwiftUI
 final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     var selection: Binding<String?>
     weak var table: NSTableView?
-    private var apps: [InstalledApp] = []
+    private var listing = InstalledAppsListing(apps: [])
     private var running: Set<String> = []
     private var updating = false
     private var lastSelection: String?
@@ -16,20 +16,20 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
 
     init(selection: Binding<String?>) { self.selection = selection }
 
-    func update(apps: [InstalledApp], running: Set<String>) {
+    func update(listing: InstalledAppsListing, running: Set<String>) {
         guard !isDetached else { return }
         updating = true
         defer { updating = false }
         let position = table?.enclosingScrollView?.contentView.bounds.minY ?? 0
-        let dataChanged = self.apps != apps
-        let orderChanged = dataChanged && self.apps.map(\.path) != apps.map(\.path)
+        let dataChanged = self.listing !== listing
+        let orderChanged = dataChanged && self.listing.paths != listing.paths
         let statusChanged = self.running != running
         let requested = selection.wrappedValue
         let selectionChanged = requested != lastSelection
-        self.apps = apps; self.running = running
+        self.listing = listing; self.running = running
         if dataChanged { table?.reloadData() }
         else if statusChanged { refreshRunning() }
-        let index = apps.firstIndex { $0.path == requested } ?? -1
+        let index = listing.row(for: requested) ?? -1
         if table?.selectedRow != index { table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false) }
         if index >= 0 && (selectionChanged || orderChanged) { table?.scrollRowToVisible(index) }
         else if dataChanged, let scroll = table?.enclosingScrollView {
@@ -43,8 +43,8 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         guard let table else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
-        for row in visible.location..<visible.upperBound where apps.indices.contains(row) {
-            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.setRunning(running.contains(apps[row].path))
+        for row in visible.location..<visible.upperBound where listing.apps.indices.contains(row) {
+            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.setRunning(running.contains(listing.apps[row].path))
         }
     }
 
@@ -53,22 +53,22 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         isInteractive = value; table?.isEnabled = value
     }
     func selectionShouldChange(in tableView: NSTableView) -> Bool { isInteractive && !isDetached }
-    func numberOfRows(in tableView: NSTableView) -> Int { apps.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { listing.apps.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard !isDetached, apps.indices.contains(row) else { return nil }
+        guard !isDetached, listing.apps.indices.contains(row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("app")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? InstalledAppListCell ?? InstalledAppListCell()
         cell.identifier = id; cells.add(cell)
-        cell.configure(app: apps[row], running: running.contains(apps[row].path))
+        cell.configure(app: listing.apps[row], running: running.contains(listing.apps[row].path))
         return cell
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !updating, !isDetached, isInteractive, let row = table?.selectedRow, apps.indices.contains(row) else { return }
-        lastSelection = apps[row].path
-        selection.wrappedValue = apps[row].path
+        guard !updating, !isDetached, isInteractive, let row = table?.selectedRow, listing.apps.indices.contains(row) else { return }
+        lastSelection = listing.apps[row].path
+        selection.wrappedValue = listing.apps[row].path
     }
 
     func detach() {
@@ -78,6 +78,6 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         table?.delegate = nil; table?.dataSource = nil
         if let native = table as? NativeFileTableView { native.contextMenuProvider = nil; native.keyHandler = nil }
         table?.reloadData(); table = nil
-        apps = []; running = []; selection = .constant(nil); lastSelection = nil
+        listing = InstalledAppsListing(apps: []); running = []; selection = .constant(nil); lastSelection = nil
     }
 }

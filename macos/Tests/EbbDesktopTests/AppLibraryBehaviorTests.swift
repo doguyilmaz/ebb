@@ -60,7 +60,7 @@ struct AppLibraryBehaviorTests {
         let coordinator = InstalledAppsListCoordinator(selection: Binding(get: { selected }, set: { selected = $0 }))
         let scroll = InstalledAppsList.makeScroll(coordinator: coordinator)
         let table = try #require(coordinator.table)
-        coordinator.update(apps: apps, running: [])
+        coordinator.update(listing: InstalledAppsListing(apps: apps), running: [])
         coordinator.setInteractive(false)
         table.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
         coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
@@ -69,22 +69,23 @@ struct AppLibraryBehaviorTests {
         coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
         #expect(selected == apps[1].path)
         InstalledAppsList.dismantleNSView(scroll, coordinator: coordinator)
-        coordinator.update(apps: apps, running: [])
+        coordinator.update(listing: InstalledAppsListing(apps: apps), running: [])
         #expect(coordinator.numberOfRows(in: table) == 0)
     }
 
     @Test func tenThousandAppsKeepVirtualCellsAndRunningUpdatesDoNotReloadTheTable() throws {
         let apps = (0..<10_000).map { AppLibraryFixture.app($0) }
+        let listing = InstalledAppsListing(apps: apps)
         let table = AppListReloadRecorder()
         let coordinator = InstalledAppsListCoordinator(selection: .constant(apps[7000].path))
         let scroll = InstalledAppsList.makeScroll(coordinator: coordinator, table: table)
         scroll.frame = CGRect(x: 0, y: 0, width: 330, height: 400); table.frame = scroll.bounds
         let started = ProcessInfo.processInfo.systemUptime
-        coordinator.update(apps: apps, running: []); scroll.layoutSubtreeIfNeeded()
+        coordinator.update(listing: listing, running: []); scroll.layoutSubtreeIfNeeded()
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 5000)); scroll.reflectScrolledClipView(scroll.contentView)
         let position = scroll.contentView.bounds.minY
         let reloads = table.reloads
-        for index in 0..<200 { coordinator.update(apps: apps, running: index.isMultiple(of: 2) ? [apps[76].path] : []) }
+        for index in 0..<200 { coordinator.update(listing: listing, running: index.isMultiple(of: 2) ? [apps[76].path] : []) }
         scroll.layoutSubtreeIfNeeded()
         #expect(table.numberOfRows == 10_000)
         #expect(table.reloads == reloads)
@@ -101,11 +102,11 @@ struct AppLibraryBehaviorTests {
         let coordinator = InstalledAppsListCoordinator(selection: .constant(apps[700].path))
         let scroll = InstalledAppsList.makeScroll(coordinator: coordinator)
         scroll.frame = CGRect(x: 0, y: 0, width: 330, height: 400); coordinator.table?.frame = scroll.bounds
-        coordinator.update(apps: apps, running: []); scroll.layoutSubtreeIfNeeded()
+        coordinator.update(listing: InstalledAppsListing(apps: apps), running: []); scroll.layoutSubtreeIfNeeded()
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 5000)); scroll.reflectScrolledClipView(scroll.contentView)
         let position = scroll.contentView.bounds.minY
         var changed = apps; changed[76] = AppLibraryFixture.app(76, name: "Updated title")
-        coordinator.update(apps: changed, running: []); scroll.layoutSubtreeIfNeeded()
+        coordinator.update(listing: InstalledAppsListing(apps: changed), running: []); scroll.layoutSubtreeIfNeeded()
         #expect(scroll.contentView.bounds.minY == position)
         #expect(coordinator.table?.selectedRow == 700)
         coordinator.detach()

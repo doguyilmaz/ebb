@@ -29,7 +29,7 @@ final class EbbStore: ObservableObject {
     @Published var path = ""
     @Published var pendingFolderPath: String?
     @Published var apps: [InstalledApp] = [] {
-        didSet { appsState.reconcileInventory(Set(apps.map(\.path))) }
+        didSet { appsState.replaceInventory(apps) }
     }
     @Published var supportsAppRemovalSelection = false
     @Published var supportsVerifiedDuplicateRemoval = false

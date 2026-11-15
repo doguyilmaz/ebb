@@ -53,7 +53,7 @@ struct AppLibraryRegressionTests {
             let owner = NSObject(); released = owner
             let value = InstalledAppsListCoordinator(selection: Binding(get: { [owner] in _ = owner; return AppLibraryFixture.app(0).path }, set: { _ in }))
             coordinator = value; value.table = table; table.delegate = value; table.dataSource = value
-            value.update(apps: [AppLibraryFixture.app(0)], running: [])
+            value.update(listing: InstalledAppsListing(apps: [AppLibraryFixture.app(0)]), running: [])
         }
         let retained = try #require(coordinator)
         InstalledAppsList.dismantleNSView(scroll, coordinator: retained)
@@ -65,16 +65,17 @@ struct AppLibraryRegressionTests {
 
     @Test func aRunningStatusRefreshDoesNotPullTheListBackToAnOffscreenSelection() throws {
         let apps = (0..<1000).map { AppLibraryFixture.app($0) }
+        let listing = InstalledAppsListing(apps: apps)
         let table = NSTableView(frame: CGRect(x: 0, y: 0, width: 330, height: 330))
         table.headerView = nil; table.rowHeight = 66
         table.addTableColumn(NSTableColumn(identifier: .init("app")))
         let scroll = NSScrollView(frame: table.frame); scroll.documentView = table
         let coordinator = InstalledAppsListCoordinator(selection: .constant(apps[700].path))
         table.delegate = coordinator; table.dataSource = coordinator; coordinator.table = table
-        coordinator.update(apps: apps, running: []); scroll.layoutSubtreeIfNeeded()
+        coordinator.update(listing: listing, running: []); scroll.layoutSubtreeIfNeeded()
         scroll.contentView.scroll(to: CGPoint(x: 0, y: 5000)); scroll.reflectScrolledClipView(scroll.contentView)
         let position = scroll.contentView.bounds.minY
-        coordinator.update(apps: apps, running: [apps[700].path]); scroll.layoutSubtreeIfNeeded()
+        coordinator.update(listing: listing, running: [apps[700].path]); scroll.layoutSubtreeIfNeeded()
         #expect(scroll.contentView.bounds.minY == position)
     }
 }

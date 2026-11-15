@@ -16,12 +16,12 @@ final class InstalledAppsListTests: XCTestCase {
         table.dataSource = coordinator
         table.delegate = coordinator
         coordinator.table = table
-        coordinator.update(apps: apps, running: [])
+        coordinator.update(listing: InstalledAppsListing(apps: apps), running: [])
         XCTAssertEqual(table.selectedRow, 1)
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
         XCTAssertEqual(selected, apps[0].path)
-        coordinator.update(apps: apps.reversed(), running: [])
+        coordinator.update(listing: InstalledAppsListing(apps: apps.reversed()), running: [])
         XCTAssertEqual(table.selectedRow, 2)
         XCTAssertEqual(selected, apps[0].path)
     }
@@ -40,7 +40,7 @@ final class InstalledAppsListTests: XCTestCase {
         table.dataSource = coordinator
         table.delegate = coordinator
         coordinator.table = table
-        coordinator.update(apps: apps, running: [])
+        coordinator.update(listing: InstalledAppsListing(apps: apps), running: [])
         scroll.layoutSubtreeIfNeeded()
         XCTAssertEqual(table.selectedRow, 700)
         XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: 700)))

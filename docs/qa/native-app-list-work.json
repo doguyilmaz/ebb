@@ -1,0 +1,172 @@
+{
+  "baseCommit": "9bd5180",
+  "branch": "feat/native-workspace",
+  "date": "2026-11-15",
+  "version": "0.8.33",
+  "build": 279,
+  "status": "Full native release, prepared package and exact-helper checks passed; live GUI unavailable; broader goal open",
+  "native": {
+    "configuration": "release",
+    "buildJobs": 1,
+    "xctest": 294,
+    "swiftTesting": 211,
+    "total": 505,
+    "newListingFunctions": 6,
+    "newIconLoaderFunctions": 2,
+    "focusedPrior": "2 XCTest +27 Swift Testing passed before final icon cancellation additions",
+    "log": "/tmp/ebb-native-279-swift-final.log"
+  },
+  "benchmark": {
+    "apps": 2000,
+    "updatesPerRun": 20,
+    "runs": 7,
+    "buildMs": 1.2542500044219196,
+    "baselineMs": [
+      14.192999980878085,
+      14.422291656956077,
+      14.58833331707865,
+      14.418000006116927,
+      14.865125005599111,
+      14.475750038400292,
+      14.705666690133512
+    ],
+    "cachedNavigationMs": [
+      0.028791662771254778,
+      0.025041692424565554,
+      0.024916662368923426,
+      0.02624996704980731,
+      0.04958332283422351,
+      0.028916634619235992,
+      0.043000036384910345
+    ],
+    "checksum": 2660,
+    "scope": "Model only: original per-evaluation filtering/order plus linear selection lookup versus retained listing and indexed selection; no native drawing, disk scan, I/O, cold startup or FPS",
+    "baselineMedianMs": 14.475750038400292,
+    "cachedMedianMs": 0.028791662771254778
+  },
+  "nativeTable": {
+    "rows": 10000,
+    "visibleReusableCells": 7,
+    "statusUpdates": 200,
+    "fullReloadsDuringStatus": 0,
+    "readingPosition": "unchanged",
+    "loadAndUpdatesMs": 3.537708311341703,
+    "scope": "Nonvisible native component; not FPS"
+  },
+  "rendering": {
+    "fullSuiteGeneratedImages": 399,
+    "libraryImages": 18,
+    "updatesAndLibraryLinkImages": 42,
+    "libraryPopulatedListSize": "330x485",
+    "updatesListFrame": "(0,238,345,411)",
+    "matchedBuild278PNGs": {
+      "app-updates-initial-light-900.png": true,
+      "app-updates-updates-light-1112.png": true,
+      "app-updates-running-dark-900.png": true,
+      "app-updates-long-dark-900.png": true,
+      "app-updates-preparing-light-900.png": true,
+      "app-updates-failed-dark-900.png": true,
+      "app-updates-demo-light-900.png": true,
+      "app-updates-managed-light-900.png": true,
+      "app-updates-library-link-light-900.png": true,
+      "app-updates-check-review-dark.png": true
+    },
+    "retainedImages": [
+      "native-library-279-normal-light.png",
+      "native-library-279-long-dark.png",
+      "native-library-279-search-light.png",
+      "native-library-279-kept-dark.png"
+    ],
+    "type": "Nonvisible AppKit/SwiftUI component hosts; no live external UI"
+  },
+  "iconCancellation": {
+    "beforeRead": "Cancelled request does not invoke injected reader or return a cached entry",
+    "duringRead": "Controlled current-task cancellation returns nil and does not cache; next active request reads again",
+    "limits": "Cannot interrupt a synchronous system read already in progress; path-only cache invalidation remains open"
+  },
+  "lifetime": {
+    "retiredListingReleased": true,
+    "nativeSnapshotReleasedAfterDetach": true,
+    "wholeAppLeakFreedomProven": false
+  },
+  "hostActions": {
+    "realCleanup": false,
+    "realHomebrew": false,
+    "appQuit": false,
+    "appStoreOpen": false,
+    "installedServiceChanged": false
+  },
+  "liveGUI": {
+    "status": "unavailable",
+    "errors": [
+      "Sky Computer Use native pipe startup failed",
+      "The browser access host is unavailable"
+    ]
+  },
+  "limits": [
+    "Narrow warm-model work reduction is not the established primary cause of reported stutters or an end-to-end speedup",
+    "Input changes still filter/sort synchronously on MainActor; no asynchronous search claim",
+    "Whole-app lifetime leaks, full security, cold startup/FPS and live perceived smoothness remain unproven",
+    "Path-only icon cache can retain an earlier same-path icon; already-started system reads are not interruptible",
+    "Broader updater/system maintenance/reference coverage remains open"
+  ],
+  "unchangedSources": {
+    "go": "No Go/API changes; prior build274 full suite:29 tested packages",
+    "web": "No TS/schema changes; prior78 tests/241 expectations and typecheck retained; production bundle rebuilt with0.8.33",
+    "publisher": "No publisher change; prior13 fixture functions passed in278"
+  },
+  "logs": [
+    "/tmp/ebb-native-279-focused.log",
+    "/tmp/ebb-native-279-swift-final.log",
+    "/tmp/ebb-native-279-web-build.log",
+    "/tmp/ebb-native-279-package.log",
+    "/tmp/ebb-native-279-smoke.log",
+    "/tmp/ebb-native-279-handoff-smoke.log",
+    "/tmp/ebb-native-279-service-review-smoke.log"
+  ],
+  "package": {
+    "version": "0.8.33",
+    "build": 279,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.33-279/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "7e59d4881878a142ef5b2377b4d1bb48b7e9a3270e68e1ec20216685efa98c27",
+    "candidateDesktopSHA256": "346c11287ffec5563d22f3d4d2953dd9926b8181683b401870f3bcd3a3778556",
+    "isolatedQAHelperSHA256": "7e59d4881878a142ef5b2377b4d1bb48b7e9a3270e68e1ec20216685efa98c27",
+    "isolatedQADesktopSHA256": "4119a5b91b4b997025dbf0d2f92459483206f7aa384fe0acf4ca14433507f543",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "nativeIntegration": "passed",
+    "engineHandoffSmoke": "passed",
+    "serviceReviewSmoke": "passed in Demo without launchctl",
+    "packagedFrom": "9bd5180 plus this working-tree wave, before commit"
+  },
+  "cleanup": {
+    "paths": [
+      "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "/tmp/ebb-native-279-focused",
+      "/tmp/ebb-native-279-final"
+    ],
+    "removedAllocatedMiB": 600.98,
+    "removedLogicalMiB": 587.24,
+    "freeBeforeGiB": 31.5,
+    "freeAfterGiB": 32.09,
+    "smokeClientSHA256": "b778e213b320948562f6e6ff4b7a2bebde3ba377fd84438197434ced5cc9459e",
+    "scope": "Completed owned SwiftPM and temporary component renders only; Prepared279/278, running normal277, closed isolated QA, installed app/service, comparison Preview, private installer and unrelated untracked folders preserved; no worktree; global free-space delta is not wholly attributable to cleanup"
+  }
+}
