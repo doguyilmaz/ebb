@@ -38,42 +38,115 @@ public actor BrewService {
     }
     public func prepare(package: BrewPackage?) async throws -> BrewReview {
         guard !running else { throw BrewError.busy }; running = true; defer { running = false }
+        review = nil
         let executable = try setup()
         if let package, !package.canUpgrade { throw BrewError.unsupportedPackage }
         let applications = try BrewApplicationReader.read(package?.cask?.applicationPaths ?? [])
         try Task.checkCancellation()
         let value = BrewReview(executable: executable, package: package, applications: applications, installation: try identify(executable)); review = value; return value
     }
+    /// New management operations read the installed recipe before presenting their review.
+    public func prepare(_ operation: BrewPackageOperation, for package: BrewPackage) async throws -> BrewReview {
+        if operation == .upgrade { return try await prepare(package: package) }
+        guard !running else { throw BrewError.busy }; running = true; defer { running = false }
+        review = nil
+        let executable = try setup(), installation = try identify(executable)
+        let current = try await readPackage(executable, package: package)
+        guard current == package,
+              package.metadataDigest != nil else { throw BrewError.staleReview }
+        guard supports(operation, package: package) else { throw BrewError.unsupportedManagement }
+        let action: BrewReviewAction
+        switch operation {
+        case .upgrade: action = .upgrade(package)
+        case .pin: action = .pin(package)
+        case .unpin: action = .unpin(package)
+        case .remove: action = .remove(package, try await removalAssessment(executable, package: package))
+        }
+        let applications = operation == .remove ? try BrewApplicationReader.read(package.cask?.applicationPaths ?? []) : []
+        try Task.checkCancellation()
+        guard try identify(executable) == installation else { throw BrewError.staleReview }
+        let value = BrewReview(executable: executable, action: action, applications: applications, installation: installation)
+        review = value
+        return value
+    }
     public func perform(_ reviewed: BrewReview) async throws -> BrewInventory {
         guard !running else { throw BrewError.busy }
-        guard review == reviewed, reviewed.expiresAt > Date() else { throw BrewError.staleReview }
+        guard review == reviewed, reviewed.expiresAt > Date(), reviewed.action.canPerform else { throw BrewError.staleReview }
         review = nil; running = true; defer { running = false }
         let executable = try setup()
-        guard executable == reviewed.executable, try identify(executable) == reviewed.installation else { throw BrewError.staleReview }
-        if let package = reviewed.package {
-            let current = try await read(executable)
-            guard current.packages.first(where: { $0.id == package.id }) == package, package.canUpgrade, BrewInventoryDocument.validToken(package.token) else { throw BrewError.staleReview }
-            try Task.checkCancellation()
-            guard try identify(executable) == reviewed.installation else { throw BrewError.staleReview }
-            if package.kind == .cask {
+        try revalidateInstallation(reviewed, executable: executable)
+        if let package = reviewed.package, let operation = reviewed.action.operation {
+            let current: BrewPackage?
+            if operation == .upgrade { current = try await read(executable).packages.first { $0.id == package.id } }
+            else { current = try await readPackage(executable, package: package) }
+            guard current == package,
+                  supports(operation, package: package), BrewInventoryDocument.validToken(package.token) else { throw BrewError.staleReview }
+            if case .remove(_, let assessment) = reviewed.action {
+                guard try await removalAssessment(executable, package: package) == assessment,
+                      try await readPackage(executable, package: package) == package else { throw BrewError.staleReview }
+            }
+            try revalidateInstallation(reviewed, executable: executable)
+            let arguments: [String]
+            switch operation {
+            case .upgrade: arguments = package.kind == .cask ? ["upgrade", "--cask", "--no-quit", "--require-sha", package.token] : ["upgrade", "--formula", package.token]
+            case .pin: arguments = ["pin", package.kind == .formula ? "--formula" : "--cask", package.token]
+            case .unpin: arguments = ["unpin", package.kind == .formula ? "--formula" : "--cask", package.token]
+            case .remove: arguments = BrewRemovalPreview.arguments(package, dryRun: false)
+            }
+            if package.kind == .cask && (operation == .upgrade || operation == .remove) {
                 let applications = try BrewApplicationReader.read(package.cask?.applicationPaths ?? [])
                 guard applications == reviewed.applications else { throw BrewError.staleReview }
                 let active = await runningApplications()
-                try Task.checkCancellation()
                 if let open = active.first(where: { app in applications.contains { $0.matches(app) } }) { throw BrewError.applicationRunning(open.name) }
+                try revalidateInstallation(reviewed, executable: executable)
                 try checkConfiguration(executable, environment["HOME"]!)
-                let result = try await executeCask(executable, ["upgrade", "--cask", "--no-quit", "--require-sha", package.token], environment, 1800, applications)
+                let result = try await executeCask(executable, arguments, environment, 1800, applications)
                 try validate(result)
             } else {
-                _ = try await command(executable, arguments: ["upgrade", "--formula", package.token], timeout: 1800)
+                _ = try await command(executable, arguments: arguments, timeout: operation == .upgrade || operation == .remove ? 1800 : 120)
             }
         } else {
+            try revalidateInstallation(reviewed, executable: executable)
             _ = try await command(executable, arguments: ["update"], timeout: 300)
             refreshedAt = Date()
         }
-        do { return try await read(executable) }
+        let result: BrewInventory
+        do { result = try await read(executable) }
         catch is CancellationError { throw CancellationError() }
         catch { throw BrewError.followUpFailed(error.localizedDescription) }
+        if let package = reviewed.package {
+            let observed = result.packages.first { $0.id == package.id }
+            switch reviewed.action {
+            case .pin: guard observed?.pinned == true else { throw BrewError.outcomeUnconfirmed }
+            case .unpin: guard observed?.pinned == false else { throw BrewError.outcomeUnconfirmed }
+            case .remove: guard observed == nil else { throw BrewError.outcomeUnconfirmed }
+            default: break
+            }
+        }
+        return result
+    }
+    private func supports(_ operation: BrewPackageOperation, package: BrewPackage) -> Bool {
+        switch operation {
+        case .upgrade: package.canUpgrade
+        case .pin: package.canPin
+        case .unpin: package.canUnpin
+        case .remove: package.canRemove
+        }
+    }
+    private func revalidateInstallation(_ reviewed: BrewReview, executable: String) throws {
+        try Task.checkCancellation()
+        guard reviewed.expiresAt > Date(), executable == reviewed.executable,
+              try identify(executable) == reviewed.installation else { throw BrewError.staleReview }
+    }
+    private func removalAssessment(_ executable: String, package: BrewPackage) async throws -> BrewRemovalAssessment {
+        if package.kind == .formula {
+            // Includes installed cask dependents; declared/build-time dependencies are not blockers.
+            let uses = try await command(executable, arguments: ["uses", "--installed", "--recursive", package.token], timeout: 120)
+            let dependents = try BrewRemovalPreview.dependents(uses.output)
+            if !dependents.isEmpty { return .blocked(dependents: dependents) }
+        }
+        let result = try await command(executable, arguments: BrewRemovalPreview.arguments(package, dryRun: true), timeout: 120)
+        return .ready(preview: try BrewRemovalPreview.text(result))
     }
     private func setup() throws -> String {
         try Task.checkCancellation()
@@ -84,6 +157,11 @@ public actor BrewService {
     private func read(_ executable: String) async throws -> BrewInventory {
         let output = try await command(executable, arguments: ["info", "--json=v2", "--installed"], timeout: 120)
         return try BrewInventory.decode(output.output, executable: executable, catalogRefreshedAt: refreshedAt)
+    }
+    private func readPackage(_ executable: String, package: BrewPackage) async throws -> BrewPackage? {
+        let arguments = ["info", "--json=v2", package.kind == .formula ? "--formula" : "--cask", package.token]
+        let output = try await command(executable, arguments: arguments, timeout: 120)
+        return try BrewInventory.decode(output.output, executable: executable).packages.first { $0.id == package.id }
     }
     private func command(_ executable: String, arguments: [String], timeout: Double) async throws -> OwnedProcessOutput {
         try Task.checkCancellation()

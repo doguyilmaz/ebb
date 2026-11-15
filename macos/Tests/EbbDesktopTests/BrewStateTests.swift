@@ -68,13 +68,13 @@ struct BrewStateTests {
         #expect(state.work == .preparing && store.working)
         store.section = .overview; #expect(state.work == .stopping && state.isRunning)
         await gate.release(); await work.value
-        #expect(state.review == nil && !state.isRunning && state.notice == "Review cancelled · no update was started")
+        #expect(state.review == nil && !state.isRunning && state.notice == "Review cancelled · no package change was started")
     }
     @Test func appLaunchFailuresExplainTheStopWithoutDiscardingTheInventory() async throws {
         let inventory = try BrewFixture.inventory()
         let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in throw BrewError.applicationOpened("Owned Studio") })
         await state.read(); await state.prepare(nil); let review = try #require(state.review); await state.perform(review)
-        #expect(state.notice == "Update stopped · Owned Studio opened" && state.error?.contains("Changes already made") == true)
+        #expect(state.notice == "Operation stopped · Owned Studio opened" && state.error?.contains("Changes already made") == true)
         #expect(state.inventory == inventory && !state.isRunning)
     }
     @Test func nativeCellCanReuseAnAppIconAfterDisplayingAFormula() throws {

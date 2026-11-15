@@ -17,6 +17,7 @@ final class BrewState: ObservableObject {
     var position: CGFloat = 0
     private let readInventory: () async throws -> BrewInventory
     private let prepareReview: (BrewPackage?) async throws -> BrewReview
+    private let prepareManagement: (BrewPackageOperation, BrewPackage) async throws -> BrewReview
     private let performReview: (BrewReview) async throws -> BrewInventory
     private var owned: Task<Void, Never>?
     private var owner: UUID?
@@ -24,19 +25,22 @@ final class BrewState: ObservableObject {
     var selected: BrewPackage? { listing.first { $0.id == selectedID } ?? listing.first }
 
     init(service: BrewService = BrewService()) {
-        readInventory = { try await service.inventory() }; prepareReview = { try await service.prepare(package: $0) }; performReview = { try await service.perform($0) }
+        readInventory = { try await service.inventory() }; prepareReview = { try await service.prepare(package: $0) }; performReview = { try await service.perform($0) }; prepareManagement = { try await service.prepare($0, for: $1) }
     }
-    init(read: @escaping () async throws -> BrewInventory, prepare: @escaping (BrewPackage?) async throws -> BrewReview, perform: @escaping (BrewReview) async throws -> BrewInventory) {
-        readInventory = read; prepareReview = prepare; performReview = perform
+    init(read: @escaping () async throws -> BrewInventory, prepare: @escaping (BrewPackage?) async throws -> BrewReview, perform: @escaping (BrewReview) async throws -> BrewInventory, manage: @escaping (BrewPackageOperation, BrewPackage) async throws -> BrewReview = { _, _ in throw BrewError.unsupportedManagement }) {
+        readInventory = read; prepareReview = prepare; performReview = perform; prepareManagement = manage
     }
     func read() async { await run(.reading) { .inventory(try await self.readInventory()) } }
     func prepare(_ package: BrewPackage?) async {
         await run(.preparing) { .review(try await self.prepareReview(package)) }
     }
+    func prepare(_ operation: BrewPackageOperation, for package: BrewPackage) async {
+        await run(.preparing) { .review(try await self.prepareManagement(operation, package)) }
+    }
     func perform(_ value: BrewReview) async {
-        guard review == value else { return }
+        guard review == value, value.action.canPerform else { return }
         review = nil
-        await run(value.package.map { .upgrading($0.name) } ?? .refreshing) { .inventory(try await self.performReview(value)) }
+        await run(BrewWork(action: value.action)) { .inventory(try await self.performReview(value)) }
     }
     func requestStop() { guard owned != nil else { return }; work = .stopping; owned?.cancel() }
     func cancelReview() { if work == .preparing { requestStop() }; review = nil }
@@ -53,18 +57,18 @@ final class BrewState: ObservableObject {
                 switch result {
                 case .inventory(let value):
                     inventory = value; rebuild(resetPosition: false)
-                    notice = work == .reading ? "Installed versions read · update information may be cached" : "Homebrew finished · inventory read again"
+                    notice = work.completion
                 case .review(let value): review = value
                 }
             } catch {
                 guard owner == id else { return }
-                if error is CancellationError { notice = work == .preparing ? "Review cancelled · no update was started" : "Stopped · changes already made may remain. Read again before retrying." }
+                if error is CancellationError { notice = work == .preparing ? "Review cancelled · no package change was started" : "Stopped · changes already made may remain. Read again before retrying." }
                 else {
                     self.error = error.localizedDescription
                     switch error {
-                    case BrewError.applicationOpened(let name): notice = "Update stopped · \(name) opened"
-                    case BrewError.applicationRunning(let name): notice = "Close \(name) before updating"
-                    default: notice = work == .preparing ? "The update review couldn’t be prepared" : "Homebrew needs attention · previous results are kept"
+                    case BrewError.applicationOpened(let name): notice = "Operation stopped · \(name) opened"
+                    case BrewError.applicationRunning(let name): notice = "Close \(name) before changing its installation"
+                    default: notice = work == .preparing ? "The Homebrew review couldn’t be prepared" : "Homebrew needs attention · previous results are kept"
                     }
                 }
             }

@@ -13,11 +13,17 @@ public struct BrewPackage: Identifiable, Equatable, Sendable {
     public let summary: String
     public let dependencies: [String]
     public let cask: BrewCaskDetails?
+    var metadataDigest: Data?
     public var id: String { kind.rawValue + ":" + token }
     public var canUpgrade: Bool {
         outdated == true && pinned == false && disabled == false &&
         available != nil && available != "latest" && !installed.contains(where: { $0.hasPrefix("HEAD") }) &&
         (kind == .formula || (cask?.locationsComplete == true && cask?.hasChecksum == true))
+    }
+    public var canPin: Bool { pinned == false }
+    public var canUnpin: Bool { pinned == true }
+    public var canRemove: Bool {
+        pinned == false && (kind == .formula || cask?.locationsComplete == true)
     }
     public var status: String {
         if pinned == true { return "Pinned" }

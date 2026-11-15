@@ -5,6 +5,7 @@ struct BrewPackageInspector: View {
     let package: BrewPackage
     let enabled: Bool
     var reveal: (String) -> Void = { _ in }
+    var manage: (BrewPackageOperation) -> Void = { _ in }
     let review: () -> Void
     @State private var fullDescription = false
     @State private var showNotes = false
@@ -46,9 +47,15 @@ struct BrewPackageInspector: View {
             }
             Divider()
             HStack {
-                Text(package.canUpgrade ? "Review before making changes" : "This package is kept unchanged here")
+                Text("Changes are reviewed first")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)
+                Menu("Manage…") {
+                    if package.pinned == true { Button("Allow Homebrew updates…") { manage(.unpin) }.disabled(!package.canUnpin) }
+                    else { Button("Keep this version…") { manage(.pin) }.disabled(!package.canPin) }
+                    Divider()
+                    Button("Remove package…", role: .destructive) { manage(.remove) }.disabled(!package.canRemove)
+                }.disabled(!enabled).fixedSize().help(package.pinned == true ? "Allow updates before removing this package" : "Review pinning or removing this Homebrew package")
                 if package.canUpgrade { Button("Review update…", action: review).disabled(!enabled).fixedSize() }
             }.padding(20).frame(minHeight: 72)
         }.onChange(of: package.id) { _ in fullDescription = false }

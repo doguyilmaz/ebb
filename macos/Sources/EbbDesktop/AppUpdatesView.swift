@@ -45,7 +45,7 @@ struct AppUpdatesView: View {
                 }.frame(width: 345)
                 Divider()
                 if let selected = state.selected {
-                    BrewPackageInspector(package: selected, enabled: allowed, reveal: store.reveal) { Task { if allowed { await catalog.prepare(selected) } } }
+                    BrewPackageInspector(package: selected, enabled: allowed, reveal: store.reveal, manage: { operation in Task { if allowed { await catalog.prepare(operation, for: selected) } } }) { Task { if allowed { await catalog.prepare(selected) } } }
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "arrow.down.app") {
                         if state.hasInventory && state.filter == .updates { Button("Show managed apps") { state.filter = .managed } }

@@ -44,7 +44,7 @@ struct BrewView: View {
                 }.frame(width: 345)
                 Divider()
                 if let package = state.selected {
-                    BrewPackageInspector(package: package, enabled: allowed, reveal: store.reveal) { Task { if allowed { await state.prepare(package) } } }
+                    BrewPackageInspector(package: package, enabled: allowed, reveal: store.reveal, manage: { operation in Task { if allowed { await state.prepare(operation, for: package) } } }) { Task { if allowed { await state.prepare(package) } } }
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "shippingbox") {
                         if state.inventory != nil && state.filter != .all { Button("Show all installed") { state.filter = .all } }
