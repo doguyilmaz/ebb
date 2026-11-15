@@ -1,0 +1,225 @@
+{
+  "sourceCommit": "bc3c0bc",
+  "probeHarnessCommit": "c465ba3",
+  "branch": "feat/native-workspace",
+  "scope": "Source-level helper-owned metadata observation history and local-owner session API; native opt-in and absent-bundle inspection not integrated",
+  "limits": {
+    "sessions": 2,
+    "inflightReadsIncludingRetiredOwners": 2,
+    "conservativeHistoryChargePerSessionBytes": 8388608,
+    "pendingRecordsPerSession": 128,
+    "idleLifetimeSeconds": 1800,
+    "candidateLifetimeSeconds": 86400,
+    "readTimeoutSeconds": 120,
+    "cancellationTombstones": 64,
+    "cancellationTombstoneSeconds": 1800
+  },
+  "ownership": {
+    "historyPublication": "immutable updates outside owner lock; pointer/config/expiry/task-epoch checked on publication",
+    "partialOrFailedReads": "previous baseline and unresolved records retained",
+    "quietKeepalive": "reuses timer; prunes expired pending metadata without a catalogue read",
+    "stopAndShutdown": "cancel owned reads, release timers/history; shutdown waits for admitted read cleanup",
+    "foregroundWork": "background presence reads do not hold the heavy-operation lease; a changed in-process work epoch rejects late publication",
+    "publicHistoryJSONCannotMintPrivateObservation": true,
+    "candidateHandleCannotMintCleanupContext": true,
+    "pairedWebAccess": "refused on every session route",
+    "sharedEventPayloads": "none"
+  },
+  "localRoutes": [
+    "POST /apps/presence",
+    "GET /apps/presence/{id}",
+    "POST /apps/presence/{id}/refresh",
+    "POST /apps/presence/{id}/keepalive",
+    "DELETE /apps/presence/{id}/candidates/{candidate}",
+    "DELETE /apps/presence/{id}"
+  ],
+  "tests": {
+    "fullGoPackages": 29,
+    "fullGo": "passed, includes cached unchanged results",
+    "fullGoLog": "/tmp/ebb-native-294-go-tests-final.log",
+    "vet": "passed",
+    "vetLog": "/tmp/ebb-native-294-go-vet.log",
+    "racePackages": [
+      "apps",
+      "app",
+      "clean",
+      "server"
+    ],
+    "race": "passed",
+    "raceLog": "/tmp/ebb-native-294-go-race.log",
+    "webTypecheck": "passed",
+    "webTests": 80,
+    "webAssertions": 274,
+    "apiTypeGeneration": "passed",
+    "swiftRepeated": false,
+    "reason": "No Swift or native presentation changes"
+  },
+  "benchmark": {
+    "records": [
+      {
+        "name": "BenchmarkCataloguePresenceComparison-2",
+        "metrics": {
+          "ns/op": 206850.0,
+          "B/op": 182069.0,
+          "allocs/op": 2132.0
+        }
+      },
+      {
+        "name": "BenchmarkCataloguePresenceComparison-2",
+        "metrics": {
+          "ns/op": 207218.0,
+          "B/op": 186031.0,
+          "allocs/op": 2132.0
+        }
+      },
+      {
+        "name": "BenchmarkCataloguePresenceComparison-2",
+        "metrics": {
+          "ns/op": 214718.0,
+          "B/op": 183389.0,
+          "allocs/op": 2132.0
+        }
+      },
+      {
+        "name": "BenchmarkPendingPresenceHistory-2",
+        "metrics": {
+          "ns/op": 278568.0,
+          "B/op": 344388.0,
+          "allocs/op": 2471.0
+        }
+      },
+      {
+        "name": "BenchmarkPendingPresenceHistory-2",
+        "metrics": {
+          "ns/op": 273283.0,
+          "B/op": 340412.0,
+          "allocs/op": 2470.0
+        }
+      },
+      {
+        "name": "BenchmarkPendingPresenceHistory-2",
+        "metrics": {
+          "ns/op": 275961.0,
+          "B/op": 339087.0,
+          "allocs/op": 2470.0
+        }
+      },
+      {
+        "name": "BenchmarkAppPresenceRefresh-2",
+        "metrics": {
+          "ns/op": 6080607.0,
+          "retained-charge-B": 255974.0,
+          "B/op": 1557998.0,
+          "allocs/op": 14717.0
+        }
+      },
+      {
+        "name": "BenchmarkAppPresenceRefresh-2",
+        "metrics": {
+          "ns/op": 5920752.0,
+          "retained-charge-B": 255458.0,
+          "B/op": 1556735.0,
+          "allocs/op": 14716.0
+        }
+      },
+      {
+        "name": "BenchmarkAppPresenceRefresh-2",
+        "metrics": {
+          "ns/op": 5721812.0,
+          "retained-charge-B": 254942.0,
+          "B/op": 1553203.0,
+          "allocs/op": 14716.0
+        }
+      }
+    ],
+    "iterationsPerRun": 100,
+    "samplesPerBenchmark": 3,
+    "scope": "64 pending records and 64 currently present owned apps; warm fixtures",
+    "limits": "No native GUI, cold real-app I/O, whole-app heap/RSS/leak or FPS measurement; retained-charge-B is conservative accounting, not measured heap"
+  },
+  "exactHelperProbe": {
+    "helper": "/private/tmp/ebb-native-294-helper-probe/ebb",
+    "helperSHA256": "463b02aca087f587c1d3635e85254dda957e710d05a5ee39e3870d104d70a120",
+    "checks": [
+      "explicit local session without a global disk scan",
+      "pending record survives repeated scoped reads with an honest move-elsewhere label",
+      "partial catalogue retains record; observation handle cannot create a cleanup plan",
+      "same-version reinstall resolves history; a later disappearance gets a new handle; dismissal stays dismissed",
+      "stop retires session and late starts; exact app data retained and global scan stays absent"
+    ],
+    "helperVersion": "0.8.41",
+    "globalScanCreated": false,
+    "appDataUnchanged": true,
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "initialProbeCorrection": {
+    "result": "test harness expected a token inside server.json; actual ownership handshake uses PID/port and separate ui-token file",
+    "initialLog": "/tmp/ebb-native-294-helper-smoke.log",
+    "finalResult": "passed",
+    "finalLog": "/tmp/ebb-native-294-helper-smoke-final.log",
+    "goSourceChangedForCorrection": false
+  },
+  "packagedCandidateUnchanged": {
+    "version": "0.8.40",
+    "build": 286,
+    "sourceCommit": "3daa6af",
+    "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.40-286/ebb Refined.app",
+    "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "qaHelperHashUnchanged": true,
+    "qaStrictDeepSignature": "passed",
+    "qaObservedClosed": true,
+    "normalFingerprintUnchanged": true,
+    "preservedObservedProcesses": [
+      "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "race",
+        "path": "/private/tmp/ebb-native-294-race-cache",
+        "dev": 16777234,
+        "ino": 435244934,
+        "uid": 501,
+        "allocatedBytes": 200491008,
+        "regularFiles": 2377,
+        "removed": true
+      },
+      {
+        "kind": "probe",
+        "path": "/private/tmp/ebb-native-294-helper-probe",
+        "dev": 16777234,
+        "ino": 435385307,
+        "uid": 501,
+        "allocatedBytes": 19263488,
+        "regularFiles": 1,
+        "removed": true
+      }
+    ],
+    "freeBefore": 26352246784,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz"
+    ],
+    "allocatedBytesRemoved": 219754496,
+    "freeAfter": 26574086144
+  },
+  "remaining": [
+    "Native opt-in, background observer/session lifetime and candidate presentation",
+    "Fresh global presence/move/reinstall/other-copy checks outside bounded catalogue locations",
+    "Dedicated private absent-bundle discovery and native selected-location measurement",
+    "Reviewed exact selection, current-config/presence/ownership revalidation, Trash and Undo bridge",
+    "Live native GUI, menu/keyboard/trackpad and perceived-motion validation"
+  ],
+  "verificationLimits": [
+    "Metadata history describes captured bounded catalogue reads, not whole-Mac uninstallation",
+    "History/candidate IDs carry no sizes, current absence proof or cleanup authority",
+    "Read cancellation cannot preempt an in-flight native filesystem call",
+    "The work epoch covers heavy work admitted by this helper, not an atomic cross-process filesystem snapshot",
+    "Memory budget is conservative accounting, not a measured heap/RSS cap or whole-app leak proof",
+    "Warm owned fixture timings do not establish cold app latency, GUI smoothness, FPS or a speedup",
+    "No new native package, full security audit, reference parity or App Store readiness claim",
+    "Full product goal remains active"
+  ]
+}
