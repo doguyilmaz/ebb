@@ -6,9 +6,12 @@ struct ApplicationIdentityDetails: View {
     private var app: ApplicationMetadata { observation.app }
     private var signature: ApplicationSignature? { observation.signature }
     @State private var section: ApplicationIdentitySection
+    private let architectureState: ApplicationArchitectureState?
+    private let loadsArchitectures: Bool
 
-    init(observation: ApplicationIdentityObservation, section: ApplicationIdentitySection = .details) {
+    init(observation: ApplicationIdentityObservation, section: ApplicationIdentitySection = .details, architectureState: ApplicationArchitectureState? = nil, loadsArchitectures: Bool = true) {
         self.observation = observation; _section = State(initialValue: section)
+        self.architectureState = architectureState; self.loadsArchitectures = loadsArchitectures
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -26,13 +29,24 @@ struct ApplicationIdentityDetails: View {
                         Text(app.name).font(.system(size: 15, weight: .medium)).lineLimit(2).help(app.name)
                         if let version = app.version { Text("Version " + version).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle).help(version).textSelection(.enabled) }
                     }
-                    if section == .details { details } else { groups }
+                    switch section {
+                    case .details: details
+                    case .groups: groups
+                    case .architectures: ApplicationArchitectureDetails(app: app, previous: observation.isPrevious, state: architectureState ?? .init(), loads: loadsArchitectures)
+                    }
                 }.font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14)
             }
-            Text(section == .groups ? (observation.isPrevious ? "Earlier check. Group files stay kept; other apps may share them." : "Group files stay kept because other apps can share them.") : (observation.isPrevious ? "Earlier check. Metadata only; integrity and notarization aren’t verified." : "Signing metadata only. App integrity and notarization aren’t verified."))
+            Text(footer)
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 .frame(height: 34, alignment: .topLeading)
         }.padding(22).frame(width: 450, height: 390).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+    }
+    private var footer: String {
+        switch section {
+        case .architectures: "Main executable only. Helpers, plug-ins and macOS can add other requirements."
+        case .groups: observation.isPrevious ? "Earlier check. Group files stay kept; other apps may share them." : "Group files stay kept because other apps can share them."
+        case .details: observation.isPrevious ? "Earlier check. Metadata only; integrity and notarization aren’t verified." : "Signing metadata only. App integrity and notarization aren’t verified."
+        }
     }
     @ViewBuilder private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
