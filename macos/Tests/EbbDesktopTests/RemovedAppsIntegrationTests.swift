@@ -77,6 +77,7 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         let plan = try XCTUnwrap(store.reviewPlan)
         XCTAssertTrue(plan.needsApproval)
         XCTAssertEqual(plan.items.map(\.path), [data.path])
+        XCTAssertTrue(plan.items.allSatisfy { $0.blocked == nil || $0.blocked == "" }, "Initial review unexpectedly kept the generated preference: \(plan.items.map { $0.blocked ?? "" })")
         do {
             let _: PlanResult = try await client.post("/plans/\(plan.id)/execute")
             XCTFail("An unapproved review executed")

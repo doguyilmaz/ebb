@@ -122,7 +122,7 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 		return clean.Result{}, clean.ErrNeedsApproval
 	}
 	if a.appInspectionConfigStamp(a.reloadConfig()) != entry.appInspectionConfig {
-		return clean.Result{}, ErrAppInspectionChanged
+		return clean.Result{}, fmt.Errorf("%w: cleanup settings changed", ErrAppInspectionChanged)
 	}
 	proof := entry.appInspection
 	fresh, err := proof.Refresh(ctx)
@@ -136,7 +136,7 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 	}
 	cfg := a.reloadConfig()
 	if a.appInspectionConfigStamp(cfg) != entry.appInspectionConfig {
-		return clean.Result{}, ErrAppInspectionChanged
+		return clean.Result{}, fmt.Errorf("%w: cleanup settings changed", ErrAppInspectionChanged)
 	}
 	planner := &clean.Planner{Env: a.Env, Links: a.Links, Apps: []apps.App{application}, InspectionTrees: scopes, Protect: cfg.Clean.Protect, Roots: paths, AutoExecute: "never"}
 	current, err := planner.PlanContext(ctx, clean.Request{App: application.Path, AppPaths: &paths, Source: plan.Source})
@@ -144,12 +144,19 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 		return clean.Result{}, err
 	}
 	if len(current.Items) != len(plan.Items) {
-		return clean.Result{}, ErrAppInspectionChanged
+		return clean.Result{}, fmt.Errorf("%w: the selected file list changed", ErrAppInspectionChanged)
 	}
 	for index, item := range current.Items {
 		old := plan.Items[index]
-		if item.Path != old.Path || item.Dev != old.Dev || item.Ino != old.Ino || item.Bytes != old.Bytes || item.Blocked != old.Blocked || item.Action.Kind != old.Action.Kind {
-			return clean.Result{}, ErrAppInspectionChanged
+		if item.Blocked != old.Blocked {
+			reason := item.Blocked
+			if reason == "" {
+				reason = "the earlier restriction is no longer present; review the file again"
+			}
+			return clean.Result{}, fmt.Errorf("%w: %s: %s", ErrAppInspectionChanged, item.Path, reason)
+		}
+		if item.Path != old.Path || item.Dev != old.Dev || item.Ino != old.Ino || item.Bytes != old.Bytes || item.Action.Kind != old.Action.Kind {
+			return clean.Result{}, fmt.Errorf("%w: selected file identity, size or action changed", ErrAppInspectionChanged)
 		}
 	}
 	ex := &clean.Executor{Env: a.Env, Log: a.OpLog(), Trash: clean.NewTrasher(a.Env), Links: a.Links, Guard: clean.Guard{Home: a.Env.Home(), Roots: paths, Protect: cfg.Clean.Protect, Keep: clean.OwnDirs(a.Env)}}
