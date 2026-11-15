@@ -1,0 +1,203 @@
+{
+  "sourceCommit": "d12857d",
+  "branch": "feat/native-workspace",
+  "scope": "Local-owner observation selection to fresh absent-app inspection, expiring private review, approved execution and Trash/Undo; native opt-in/presentation not integrated",
+  "api": {
+    "request": "POST /apps/inspections with {id, presence:{session,candidate}}; mutually exclusive with path/paths",
+    "clientPastMetadataAccepted": false,
+    "capability": "app-observation-review-v1 on native direct-inspection platforms",
+    "pairedClientAccess": "refused on intake/report/plan/approval/execution; existing local-only boundaries retained",
+    "publicStream": "existing inspection-changed event has no private payload"
+  },
+  "ownership": {
+    "admission": "current helper-owned session pointer, missing candidate, cached account/home/configuration, settled complete observation, cancellation tombstone and heavy-work lease",
+    "renewal": "only an admitted explicit review renews its observation session",
+    "reviewExpiry": "minimum of five minutes and original candidate expiry; cannot rebind/narrowing guard cannot be weakened",
+    "publication": "outside-lock catalogue/native reads; context, current configuration, owner pointer/candidate and expiry checked before retaining scopes",
+    "revocation": [
+      "session stop/expiry/shutdown cancels admitted inspection and releases settled scopes/pending plan proofs",
+      "candidate dismissal or successful refresh resolving/invalidating candidate retires its reviews",
+      "partial/failed observation refresh retires reviews while keeping prior informational history",
+      "loaded/saved relevant configuration change immediately revokes reviews; existing settings-changed session response/history retirement remains on next access/read completion"
+    ],
+    "runningPlan": "keeps owned proof until drain; per-item private namespace/process guard checks live session/candidate/configuration and fixed review deadline; completed and refused receipts remain available",
+    "fallback": "retired local-only plan never falls back to a global scan plan"
+  },
+  "checks": {
+    "fullGoPackages": 29,
+    "fullGo": "passed, includes cached unchanged packages",
+    "fullGoLog": "/tmp/ebb-native-296-go-tests.log",
+    "vet": "passed",
+    "vetLog": "/tmp/ebb-native-296-vet.log",
+    "race": "passed",
+    "racePackages": [
+      "apps",
+      "app",
+      "clean",
+      "server",
+      "sys",
+      "walk"
+    ],
+    "raceLog": "/tmp/ebb-native-296-race.log",
+    "focusedCases": [
+      "fresh exact measurement and byte-exact approved Trash/Undo without global scan",
+      "mixed/forged/stale/busy observation intake rejected without taking work lease",
+      "stop/dismiss/configuration/return/partial-read retire ready review and pending scopes",
+      "stop during native lookup drains without late publication",
+      "stop between two data items preserves one done and one refused receipt and exact Undo",
+      "candidate lifetime caps both inspection and plan; admitted explicit review renews session",
+      "configuration change during lookup cannot publish old scopes",
+      "private owner callback cannot be rebound, extended or minted from an empty proof",
+      "local HTTP review/approval/execute/Undo and paired-client refusal"
+    ],
+    "apiTypeGeneration": "passed",
+    "webTypecheck": "passed",
+    "webTests": 80,
+    "webAssertions": 274,
+    "swiftRepeated": false,
+    "reason": "No Swift/presentation changes"
+  },
+  "exactHelperProbe": {
+    "helper": "/private/tmp/ebb-native-296-helper-probe/ebb",
+    "helperSHA256": "2bee65c6788bb2992655efecee922d870e532e5dde2acabef04facd16de4ae73",
+    "checks": [
+      "real native absence lookup, fresh exact data review, approval, two-item Trash and byte-exact Undo",
+      "missing bundle excluded; historical name location kept and unmeasured",
+      "same-version reinstall refuses old plan; new cycle gets new handle; dismissal retires pending scopes/approval/execution"
+    ],
+    "requestMilliseconds": [
+      {
+        "operation": "fresh-absent-review",
+        "milliseconds": 275.52475000265986
+      },
+      {
+        "operation": "review-plan",
+        "milliseconds": 106.36441700626165
+      },
+      {
+        "operation": "approved-execute",
+        "milliseconds": 305.2122499793768
+      },
+      {
+        "operation": "fresh-absent-review",
+        "milliseconds": 158.45504199387506
+      },
+      {
+        "operation": "review-plan",
+        "milliseconds": 103.32408401882276
+      },
+      {
+        "operation": "fresh-absent-review",
+        "milliseconds": 153.31354195950553
+      },
+      {
+        "operation": "review-plan",
+        "milliseconds": 103.95408305339515
+      }
+    ],
+    "helperVersion": "0.8.41",
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "exactHelperRegressions": {
+    "presence": {
+      "helper": "/private/tmp/ebb-native-296-helper-probe/ebb",
+      "helperSHA256": "2bee65c6788bb2992655efecee922d870e532e5dde2acabef04facd16de4ae73",
+      "checks": [
+        "explicit local session without a global disk scan",
+        "pending record survives repeated scoped reads with an honest move-elsewhere label",
+        "partial catalogue retains record; observation handle cannot create a cleanup plan",
+        "same-version reinstall resolves history; a later disappearance gets a new handle; dismissal stays dismissed",
+        "stop retires session and late starts; exact app data retained and global scan stays absent"
+      ],
+      "helperVersion": "0.8.41",
+      "globalScanCreated": false,
+      "appDataUnchanged": true,
+      "fixtureRemovedAfterOwnerExit": true
+    },
+    "liveInspection": {
+      "helper": "/private/tmp/ebb-native-296-helper-probe/ebb",
+      "helperSHA256": "2bee65c6788bb2992655efecee922d870e532e5dde2acabef04facd16de4ae73",
+      "checks": [
+        "live catalogue without a disk scan",
+        "catalogue and bundle observation tags match the owned inspection",
+        "native declared signature and kept group locations; group plan refused",
+        "changed reviewed data refused without removal",
+        "changed signing metadata refused and missing containers not created",
+        "data-only reset and exact undo",
+        "app and related files removed to owned Trash and restored",
+        "global disk scan remains absent"
+      ],
+      "globalScanCreated": false,
+      "version": "0.8.41",
+      "fixtureRemovedAfterOwnerExit": true
+    }
+  },
+  "initialTestCorrections": [
+    "New fixture assertion dereferenced the optional measured-byte field after a compile error",
+    "Fresh report bytes are reclaimable allocated bytes; asserted current filesystem blocks instead of the 512-byte logical payload",
+    "A refusal has an operation receipt too; partial-result assertion includes both done and refused receipts"
+  ],
+  "packagedCandidateUnchanged": {
+    "version": "0.8.40",
+    "build": 286,
+    "sourceCommit": "3daa6af",
+    "normalFingerprintUnchanged": true,
+    "preparedStrictDeepSignature": "passed",
+    "qaStrictDeepSignature": "passed",
+    "qaObservedClosed": true,
+    "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "preservedObservedProcesses": [
+      "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "race",
+        "path": "/private/tmp/ebb-native-296-race-cache",
+        "dev": 16777234,
+        "ino": 435636707,
+        "uid": 501,
+        "allocatedBytes": 210874368,
+        "regularFiles": 2424,
+        "removed": true
+      },
+      {
+        "kind": "probe",
+        "path": "/private/tmp/ebb-native-296-helper-probe",
+        "dev": 16777234,
+        "ino": 435636708,
+        "uid": 501,
+        "allocatedBytes": 19374080,
+        "regularFiles": 1,
+        "removed": true
+      }
+    ],
+    "freeBefore": 24986750976,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz"
+    ],
+    "allocatedBytesRemoved": 230248448,
+    "freeAfter": 25218912256
+  },
+  "turnAllocatedBytesRemovedIncludingCoreStage": 439455744,
+  "remaining": [
+    "Native typed models/client, opt-in observer owner and connection/shutdown lifecycle",
+    "Left-behind candidate workspace with empty selection by default and reused native file outline",
+    "Native inspection retirement treats HTTP 410 as already released when observation owner has gone",
+    "Menu/keyboard/trackpad, real visual QA and motion validation; new native package only after integration"
+  ],
+  "limits": [
+    "Probe modifies only its exclusively owned sandbox home; OS app lookup/process identity reads are read-only",
+    "Native query/process checks cover known indexed/registered locations and matching identities, not a whole-disk absence/file-use proof",
+    "Per-item revocation is not an atomic stop/launch/reinstall fence for an already in-flight native filesystem operation",
+    "Probe request timings are a few small local owned-fixture observations, not a benchmark, cold-start guarantee, UI latency/FPS or speedup",
+    "All native synchronous calls cannot always be preempted; owner shutdown waits for admitted work to drain",
+    "No new native package, full security audit, exhaustive reference parity, whole-app leak freedom or App Store readiness claim",
+    "Full product goal remains active"
+  ]
+}
