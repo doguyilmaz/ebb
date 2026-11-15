@@ -30,17 +30,22 @@ final class SystemActivityProcessCoordinator: NSObject, NSTableViewDataSource, N
         if let previous = self.rank { state.viewports[previous] = viewport(); state.selections[previous] = selectedIDs }
         let viewport = state.viewports[rank]
         let structureChanged = self.rows.map(\.id) != rows.map(\.id)
-        if self.rank != rank { context = UUID() }
+        let rankChanged = self.rank != rank
+        if rankChanged { context = UUID() }
         self.rank = rank; self.rows = rows
         if structureChanged { table?.reloadData() } else { refreshVisible() }
         let selected = (state.selections[rank] ?? []).intersection(Set(rows.map(\.id)))
         state.selections[rank] = selected
         let indexes = IndexSet(rows.indices.filter { selected.contains(rows[$0].id) })
         if table?.selectedRowIndexes != indexes { table?.selectRowIndexes(indexes, byExtendingSelection: false) }
-        if let viewport {
-            let position = viewport.id.flatMap { id in rows.firstIndex { $0.id == id } }.map { CGFloat($0) * 38 + viewport.offset } ?? viewport.position
-            scroll?.restore(to: position)
-        } else { scroll?.restore(to: 0) }
+        // Numeric/name changes keep the same row geometry. Scheduling a passive
+        // restoration here would overwrite a newer scroll before the next layout.
+        if structureChanged || rankChanged {
+            if let viewport {
+                let position = viewport.id.flatMap { id in rows.firstIndex { $0.id == id } }.map { CGFloat($0) * 38 + viewport.offset } ?? viewport.position
+                scroll?.restore(to: position)
+            } else { scroll?.restore(to: 0) }
+        }
         let cpuUnknown = rank == .cpu && !rows.contains { $0.cpuPercent?.isFinite == true }
         table?.setAccessibilityLabel(cpuUnknown ? "Processes · CPU rates unavailable" : "Top \(rank.title) processes")
         header?.needsLayout = true

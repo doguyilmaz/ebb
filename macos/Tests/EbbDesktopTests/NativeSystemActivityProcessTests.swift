@@ -5,6 +5,19 @@ import XCTest
 
 @MainActor
 final class NativeSystemActivityProcessTests: XCTestCase {
+    func testAValueTickCannotOverrideANewerScroll() {
+        let state = SystemActivityProcessState(), coordinator = SystemActivityProcessCoordinator(state: state)
+        let view = SystemActivityProcessContainer(coordinator: coordinator), window = SystemActivityProcessFixture.mount(view)
+        defer { coordinator.detach(); window.contentView = nil }
+        coordinator.update(rows: SystemActivityProcessFixture.rows(), rank: .cpu); view.layoutSubtreeIfNeeded()
+        view.scroll.contentView.scroll(to: CGPoint(x: 0, y: 320)); view.scroll.reflectScrolledClipView(view.scroll.contentView)
+        coordinator.update(rows: SystemActivityProcessFixture.rows(tick: 1), rank: .cpu)
+        // A newer clip-scroll arrives before AppKit's next layout pass.
+        view.scroll.contentView.scroll(to: CGPoint(x: 0, y: 420)); view.scroll.reflectScrolledClipView(view.scroll.contentView)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.scroll.contentView.bounds.minY, 420)
+    }
+
     func testFieldUpdatesKeepSelectionAndReadingPositionWithoutReloadingTheTable() throws {
         let state = SystemActivityProcessState(), coordinator = SystemActivityProcessCoordinator(state: state), table = AppListReloadRecorder()
         let view = SystemActivityProcessContainer(coordinator: coordinator, table: table)
