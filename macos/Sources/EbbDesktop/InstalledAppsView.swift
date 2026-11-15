@@ -48,26 +48,50 @@ struct InstalledAppsView: View {
         }
         .onAppear { chooseInitialApp() }
         .task(id: state.page) { if store.client != nil { await store.load() } }
+        .task(id: state.selectedPath) {
+            guard state.page == .library, let entry = state.listing.entry(at: state.selectedPath), case .live(let app) = entry else { return }
+            store.inspectApplication(app)
+        }
     }
 
     private var libraryPane: some View {
         let listing = state.listing
-        let listed = listing.apps
-        let selected = listing.app(at: state.selectedPath) ?? listed.first
+        let listed = listing.entries
+        let selected = state.entry(at: state.selectedPath) ?? listed.first
         return VStack(spacing: 0) {
             HStack {
-                Text("\(store.apps.count) in this scan").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+                if store.supportsDirectAppInspection {
+                    Menu {
+                        Button("Live app library") { store.showLiveAppLibrary() }
+                        Button("Disk scan · size inventory") { Task { await store.showScannedAppInventory() } }.disabled(store.status?.last == nil || store.working)
+                    } label: {
+                        let count = state.usesLiveCatalogue ? state.catalogue?.apps.count ?? 0 : store.apps.count
+                        Text("\(count) \(count == 1 ? "app" : "apps") · " + (state.usesLiveCatalogue ? "live library" : "disk scan"))
+                    }.menuStyle(.borderlessButton).fixedSize().font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+                } else { Text("\(store.apps.count) in this scan").font(.system(size: 14)).foregroundStyle(EbbTheme.muted) }
                 Spacer(minLength: 20)
+                if state.usesLiveCatalogue {
+                    Button { Task { await store.refreshAppLibrary() } } label: { Image(systemName: "arrow.clockwise") }
+                        .buttonStyle(.borderless).help("Refresh app library").accessibilityLabel("Refresh app library").disabled(store.loading || store.working)
+                }
                 Button("Choose app…") { Task { await store.chooseApplication() } }.fixedSize().disabled(state.choosingApplication)
                 Menu(exporting ? "Exporting…" : "Export…") {
                     ForEach(AppExportFormat.allCases, id: \.self) { format in
-                        Button(format.title) { Task { await export(format, apps: listed) } }
+                        Button(format.title) { Task { await export(format, entries: listed) } }
+                    }
+                    if state.usesLiveCatalogue, store.status?.last != nil {
+                        Divider()
+                        ForEach(AppExportFormat.allCases, id: \.self) { format in
+                            Button("Last disk scan · " + format.title) { Task { await export(format, entries: listed, fromScan: true) } }
+                        }
                     }
                 }.frame(width: 100).disabled(exporting || listed.isEmpty)
             }.padding(.horizontal, 22).frame(height: 48)
-            if store.apps.isEmpty {
-                EmptyState(title: store.loading ? "Reading applications…" : "Include your apps in a scan", message: "Scan a folder containing apps, your home folder for personal apps and Library data, or this Mac for /Applications.", symbol: "square.grid.2x2") {
-                    Button("Scan this Mac") { Task { await store.scan(full: true) } }.disabled(store.working)
+            if listed.isEmpty && state.filter.isEmpty {
+                EmptyState(title: store.loading ? "Reading applications…" : store.supportsDirectAppInspection && !state.showsDiskScan ? "Choose an app to get started" : "Include your apps in a scan", message: store.supportsDirectAppInspection && !state.showsDiskScan ? "Choose an app or drop it into this window to review its files." : "Scan a folder containing apps, your home folder for personal apps and Library data, or this Mac for /Applications.", symbol: "square.grid.2x2") {
+                    if store.supportsDirectAppInspection && !state.showsDiskScan {
+                        Button("Choose app…") { Task { await store.chooseApplication() } }.disabled(state.choosingApplication)
+                    } else { Button("Scan this Mac") { Task { await store.scan(full: true) } }.disabled(store.working) }
                 }
             } else {
                 HStack(spacing: 0) {
@@ -76,18 +100,23 @@ struct InstalledAppsView: View {
                         HStack {
                             Text("\(listed.count) \(listed.count == 1 ? "app" : "apps")").foregroundStyle(EbbTheme.muted)
                             Spacer()
-                            Picker("Sort", selection: $state.sort) {
-                                Text("Size").tag("total")
-                                Text("Library data").tag("library")
-                                Text("Name").tag("name")
-                            }.labelsHidden().frame(width: 130)
+                            if !state.usesLiveCatalogue {
+                                Picker("Sort", selection: $state.sort) {
+                                    Text("Size").tag("total")
+                                    Text("Library data").tag("library")
+                                    Text("Name").tag("name")
+                                }.labelsHidden().frame(width: 130)
+                            } else { Text("A–Z").foregroundStyle(EbbTheme.muted) }
                         }.font(.system(size: 13)).padding(.horizontal, 18)
                         InstalledAppsList(listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }))
                             .disabled(store.loading)
                     }.frame(width: 330)
                     Divider()
                     if let selected {
-                        InstalledAppDetail(store: store, activity: activity, app: selected).id(selected.path)
+                        switch selected {
+                        case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
+                        case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
+                        }
                     } else {
                         EmptyState(title: "No matching apps", message: "Try a different name or bundle identifier.", symbol: "magnifyingglass") { EmptyView() }
                     }
@@ -97,21 +126,37 @@ struct InstalledAppsView: View {
     }
 
     private func chooseInitialApp() {
-        if state.selectedPath == nil { state.selectedPath = state.listing.apps.first?.path }
+        if state.selectedPath == nil { state.selectedPath = state.listing.entries.first?.path }
     }
 
-    private func export(_ format: AppExportFormat, apps: [InstalledApp]) async {
+    private func export(_ format: AppExportFormat, entries: [ApplicationLibraryEntry], fromScan: Bool = false) async {
         guard !exporting else { return }
         exporting = true
         defer { exporting = false }
         let scan = store.status?.last
+        let client = store.client
+        let catalogue = (state.usesLiveCatalogue ? state.catalogue : nil).map { catalogue in
+            ApplicationCatalogue(apps: entries.compactMap { if case .live(let app) = $0 { app } else { nil } }, locations: catalogue.locations, complete: catalogue.complete, issues: catalogue.issues)
+        }
+        let report = store.appInspection.phase.displayed?.observation
         let panel = NSSavePanel()
         panel.allowedContentTypes = format == .csv ? [.commaSeparatedText] : [.json]
         panel.nameFieldStringValue = "ebb-apps." + format.rawValue
         panel.prompt = "Export"
-        panel.message = format == .csv ? "One row per visible app, including its location and size." : "Visible apps and their related file locations from this scan."
+        panel.message = fromScan || catalogue == nil ? "Applications and related file measurements from the last disk scan." : "Visible apps and their locations. Unchecked sizes are left blank."
         guard await panel.begin() == .OK, let url = panel.url else { return }
-        do { try await AppInventoryExporter.shared.write(apps: apps, scan: scan, format: format, to: url) }
+        do {
+            if fromScan, let client {
+                let response: AppsResponse = try await client.get("/apps")
+                guard store.client === client else { throw CancellationError() }
+                try await AppInventoryExporter.shared.write(apps: response.apps, scan: scan, format: format, to: url)
+            } else if let catalogue {
+                try await AppInventoryExporter.shared.write(catalogue: catalogue, inspection: report, format: format, to: url)
+            } else {
+                let apps = entries.compactMap { if case .scanned(let app) = $0 { app } else { nil } }
+                try await AppInventoryExporter.shared.write(apps: apps, scan: scan, format: format, to: url)
+            }
+        }
         catch { store.error = error.localizedDescription }
     }
 }

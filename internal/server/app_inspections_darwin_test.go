@@ -82,11 +82,21 @@ func TestAppInspectionHTTPResetNeedsNoScanAndRetainsLocalOwnership(t *testing.T)
 		t.Fatalf("paired inspection: %d", code)
 	}
 	var state api.AppInspectionState
+	events := c.s.hub.subscribe()
+	defer c.s.hub.unsubscribe(events)
 	if code := appInspectionHTTP(t, c, "POST", "/api/v1/apps/inspections", "secret", request, &state); code != 202 {
 		t.Fatalf("start: %d %+v", code, state)
 	}
 	if code := appInspectionHTTP(t, c, "GET", "/api/v1/apps/inspections/"+id+"?wait=1", "secret", nil, &state); code != 200 || state.State != "ready" || state.Report == nil {
 		t.Fatalf("wait: %d %+v", code, state)
+	}
+	select {
+	case event := <-events:
+		if event.name != api.EventAppInspectionChanged || string(event.data) != "{}" {
+			t.Fatalf("private inspection state entered the shared stream: event %s, %d payload bytes", event.name, len(event.data))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("inspection completion event missing")
 	}
 	paths := []string{data}
 	selection := clean.Request{App: path, AppInspection: id, AppPaths: &paths, Source: "mcp"}

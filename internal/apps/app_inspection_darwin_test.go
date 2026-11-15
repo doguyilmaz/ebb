@@ -9,6 +9,49 @@ import (
 	"testing"
 )
 
+func TestPrivateInspectionCanReviewDownloadedAppleBundleWithoutChangingLegacyPolicy(t *testing.T) {
+	home := t.TempDir()
+	applications := filepath.Join(home, "Applications")
+	path := catalogueBundle(t, applications, "Developer.app", "com.apple.exampleDeveloper")
+	data := filepath.Join(home, "Library", "Preferences", "com.apple.exampleDeveloper.plist")
+	put(t, data, 512)
+	c := relatedCatalogue(t, applications)
+	bundle := relatedBundle(t, c, path)
+	if !bundle.Apple || bundle.SystemProtected {
+		t.Fatalf("downloaded Apple metadata: %+v", bundle)
+	}
+	i, err := InspectApplication(context.Background(), InspectionOptions{Home: home, Threads: 1}, bundle, c, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _, err := i.Selection([]string{path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.Apple || a.RemovalProtected() {
+		t.Fatal("owned live inspection did not admit downloaded Apple app")
+	}
+	if _, _, err := i.Selection([]string{data}); err == nil {
+		t.Fatal("an identifier alone admitted Apple-related data removal")
+	}
+	for _, location := range i.Summary().Locations {
+		if location.Path == data && (location.State != "kept" || location.Bytes != nil) {
+			t.Fatal("Apple-related data acquired an eligible measurement")
+		}
+	}
+	encoded, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded App
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if !decoded.RemovalProtected() {
+		t.Fatal("serialized legacy record minted live Apple removal eligibility")
+	}
+}
+
 func TestPrivateAppInspectionMeasuresOnlyRelatedScopesAndKeepsUnknownSizes(t *testing.T) {
 	home := t.TempDir()
 	applications := filepath.Join(home, "Applications")

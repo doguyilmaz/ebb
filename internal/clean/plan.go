@@ -40,6 +40,7 @@ type Item struct {
 	Blocked     string         `json:"blocked,omitempty"`
 	duplicate   *duplicateProof
 	fileVersion *dupes.FileStamp
+	application *appProcessProof
 }
 
 type Plan struct {
@@ -148,26 +149,32 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 	items = outermost(items)
 	// Emptying a Trash goes first, so what this plan moves to the Trash stays
 	// there and can still be put back.
-	var first, rest []Item
+	var first, rest, bundles []Item
 	for _, it := range items {
 		if it.Action.Kind == "empty-trash" {
 			first = append(first, it)
+		} else if it.application != nil && it.Path == it.application.path {
+			// Keep the bundle available for identity/running checks while its
+			// selected data is processed. The bundle itself goes last.
+			bundles = append(bundles, it)
 		} else {
 			rest = append(rest, it)
 		}
 	}
 	items = append(first, rest...)
+	items = append(items, bundles...)
 	if len(items) == 0 {
 		return nil, ErrEmptyPlan
 	}
 	now := p.Env.Now()
 	// A value ebb does not know (a typo, "Never") asks, as "never" does.
 	plan := &Plan{ID: newID(), Created: now, Expires: now.Add(planLifetime), Source: req.Source, NeedsApproval: p.AutoExecute != "regenerable"}
+	processSnapshot := &appProcessSnapshot{}
 	for i := range items {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		p.check(&items[i])
+		p.check(ctx, &items[i], processSnapshot)
 	}
 	if err := p.sizeSmallItems(ctx, items); err != nil {
 		return nil, err
@@ -264,20 +271,29 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 		return nil, fmt.Errorf("more than one app matches %q: select its exact application path", name)
 	}
 	a := p.Apps[i]
-	if a.Apple {
+	if a.RemovalProtected() {
 		return nil, fmt.Errorf("%s comes with macOS or from Apple: ebb does not uninstall it", a.Name)
 	}
+	var proof *appProcessProof
 	var quit []string
-	if a.Executable != "" {
+	if p.Env.OS() == "darwin" {
+		var err error
+		proof, err = readAppProcessProof(a.Path, a.Name)
+		if err != nil {
+			return nil, err
+		}
+	} else if a.Executable != "" {
+		// Keep the established portable CLI behavior where the native
+		// macOS process-identity reader is unavailable.
 		quit = []string{a.Executable}
 	}
-	bundle := Item{Path: a.Path, Title: a.Name, Bytes: a.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}}
+	bundle := Item{Path: a.Path, Title: a.Name, Bytes: a.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}, application: proof}
 	if a.RootOwned && !apps.CanTrashBundle(a.Path) {
 		bundle.Action = finding.Action{Kind: "manual", Hint: "macOS requires authorization to remove this bundle. Move it to the Trash in Finder, which can request the required permission."}
 	}
 	items := []Item{bundle}
 	for _, t := range a.Leftovers {
-		it := Item{Path: t.Path, Title: a.Name + " data", Bytes: t.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}}
+		it := Item{Path: t.Path, Title: a.Name + " data", Bytes: t.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}, application: proof}
 		if slices.Contains(a.SharedPaths, t.Path) {
 			it.Action = finding.Action{Kind: "manual", Hint: "This data may be shared with another app or extension. It is kept when uninstalling this app."}
 		}
@@ -393,7 +409,7 @@ func comparePaths(a, b string) int {
 }
 
 // check fills Dev/Ino and Blocked from the disk, the guard and running apps.
-func (p *Planner) check(it *Item) {
+func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnapshot) {
 	if it.Action.Kind == "manual" {
 		return
 	}
@@ -442,6 +458,11 @@ func (p *Planner) check(it *Item) {
 		if running(p.Env, name) {
 			it.Blocked = "Quit " + name + " first"
 			return
+		}
+	}
+	if it.application != nil {
+		if err := it.application.check(ctx, p.Env, snapshot); err != nil {
+			it.Blocked = err.Error()
 		}
 	}
 }

@@ -74,11 +74,15 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 			location.Reason = "Not included in this review."
 			continue
 		}
-		if location.Role == "data" && (location.Shared || location.Uncertain || bundle.Apple) {
+		if location.Role == "data" && (location.Shared || location.Uncertain || bundle.SystemProtected || bundle.Apple) {
 			location.State = "kept"
 			location.Reason = location.KeptBecause
-			if bundle.Apple {
-				location.Reason = "Apple app data is kept by the current removal policy."
+			if bundle.SystemProtected {
+				location.Reason = "System application data is kept."
+			} else if bundle.Apple {
+				// A com.apple identifier is not publisher/ownership proof. Keep
+				// these data locations while permitting the downloaded bundle.
+				location.Reason = "Apple-related data is kept. Review this location separately."
 			}
 			continue
 		}
@@ -172,8 +176,8 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 			location.State = "measured"
 			if location.Role == "application" {
 				switch {
-				case bundle.Apple:
-					location.Reason = "Apple applications are kept by the current removal policy."
+				case bundle.SystemProtected:
+					location.Reason = "This application is protected by macOS and is kept."
 				case bundle.RequiresAuthorization:
 					location.Reason = "Move this application to the Trash in Finder to request authorization."
 				}
@@ -237,9 +241,10 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 	}
 	b := i.report.Application
 	a := App{Name: b.Name, BundleID: b.BundleID, Version: b.Version, Path: b.Path, Executable: b.Executable, Apple: b.Apple, RootOwned: b.RootOwned, RequiresAuthorization: b.RequiresAuthorization, Leftovers: []finding.Target{}}
-	if b.Apple {
-		return App{}, nil, errors.New("the current policy keeps Apple applications and their data")
+	if b.SystemProtected {
+		return App{}, nil, errors.New("macOS-protected applications and their data are kept")
 	}
+	a.liveRemovalAllowed = true
 	if len(paths) == 0 || len(paths) > 513 {
 		return App{}, nil, errors.New("choose measured application items to remove")
 	}

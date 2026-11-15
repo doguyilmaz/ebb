@@ -6,6 +6,7 @@ import SwiftUI
 final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
     var selection: Binding<Set<String>>
     var reveal: (String) -> Void = { _ in }
+    var selectionEnabled = true
     weak var table: NSOutlineView?
     private var roots: [AppFileNode] = []
     private(set) var isDetached = false
@@ -50,7 +51,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.detail.stringValue = node.children.isEmpty ? node.keptReason ?? node.detail : node.keptReason == nil ? node.detail : node.detail + " · kept"
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
-            cell.symbol.contentTintColor = .secondaryLabelColor
+            cell.symbol.contentTintColor = node.keptReason == nil && node.symbol == "app.fill" ? .systemBlue : .secondaryLabelColor
             cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
             configure(cell.check, node: node)
             cell.check.target = self
@@ -78,14 +79,16 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.textField = field
             NSLayoutConstraint.activate([field.leadingAnchor.constraint(equalTo: cell.leadingAnchor), field.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4), field.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
         }
-        cell.textField?.stringValue = DiskFormat.bytes(node.bytes)
+        cell.textField?.stringValue = node.bytes.map(DiskFormat.bytes) ?? "—"
+        cell.textField?.setAccessibilityLabel(node.bytes.map(DiskFormat.bytes) ?? "Not measured")
         cell.textField?.textColor = node.keptReason == nil ? .labelColor : .secondaryLabelColor
         return cell
     }
 
     private func configure(_ check: NSButton, node: AppFileNode) {
         let picked = selection.wrappedValue.intersection(node.removablePaths)
-        check.isEnabled = !node.removablePaths.isEmpty
+        check.isEnabled = selectionEnabled && !node.removablePaths.isEmpty
+        check.isHidden = node.removablePaths.isEmpty
         check.allowsMixedState = true
         check.state = picked.isEmpty ? .off : picked == node.removablePaths ? .on : .mixed
         check.setAccessibilityLabel(node.removablePaths.isEmpty ? "\(node.title) · kept" : "Select \(node.title) for removal")
@@ -103,7 +106,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     func toggle(_ node: AppFileNode) {
-        guard !isDetached, !node.removablePaths.isEmpty else { return }
+        guard !isDetached, selectionEnabled, !node.removablePaths.isEmpty else { return }
         var next = selection.wrappedValue
         if node.removablePaths.isSubset(of: next) { next.subtract(node.removablePaths) }
         else { next.formUnion(node.removablePaths) }
@@ -135,7 +138,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             finder.target = self
             menu.addItem(finder)
         }
-        if !node.removablePaths.isEmpty {
+        if selectionEnabled && !node.removablePaths.isEmpty {
             let selected = node.removablePaths.isSubset(of: selection.wrappedValue)
             let check = NSMenuItem(title: selected ? "Keep these files" : "Select for removal", action: #selector(selectNode(_:)), keyEquivalent: "")
             check.representedObject = node

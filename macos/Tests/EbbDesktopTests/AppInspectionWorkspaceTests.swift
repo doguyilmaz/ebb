@@ -1,0 +1,209 @@
+import AppKit
+import Combine
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class AppInspectionWorkspaceTests: XCTestCase {
+    private let app = ApplicationMetadata(name: "Archive Studio", bundleId: "com.example.Studio", path: "/Applications/Archive Studio.app", systemProtected: false)
+
+    func testLiveCatalogueLoadsWithoutAScanAndKeepsUnknownSizesDistinct() async throws {
+        let token = "live-apps-" + UUID().uuidString
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let catalogue = ApplicationCatalogue(apps: [app], complete: true)
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/apps/catalogue", data: try JSONEncoder().encode(catalogue))
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let store = EbbStore(); store.connection = .ready(client); store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.section = .apps
+        await store.load()
+        XCTAssertNil(store.status?.last)
+        XCTAssertEqual(store.appsState.listing.entries.map(\.path), [app.path])
+        XCTAssertNil(store.appsState.listing.entries.first?.measuredBytes)
+        XCTAssertTrue(store.apps.isEmpty)
+        let cell = InstalledAppListCell(); cell.configure(entry: .live(app), running: false)
+        XCTAssertFalse(cell.detail.stringValue.contains("0 B"))
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testSelectionCancelsBeforeLostStartAcknowledgementAndDrainsBeforeNextStart() async {
+        let client = AppInspectionFixtureClient(holdFirstStart: true)
+        let state = AppInspectionState()
+        state.inspect(app, client: client, paths: [])
+        await client.waitForStarts(1)
+        let next = ApplicationMetadata(name: "Second", bundleId: "com.example.Second", path: "/Applications/Second.app")
+        let ready = expectation(description: "Only the latest selection publishes")
+        let observation = state.$phase.sink { phase in if phase.ready?.report.application.path == next.path { ready.fulfill() } }
+        state.inspect(next, client: client, paths: [])
+        await client.waitForCancellations(1)
+        let beforeRelease = await client.startedRequests()
+        XCTAssertEqual(beforeRelease.count, 1, "The next job waits for the retired start/cleanup")
+        await client.releaseStart()
+        await fulfillment(of: [ready], timeout: 2)
+        let requests = await client.startedRequests()
+        XCTAssertEqual(requests.count, 2); XCTAssertNotEqual(requests[0].id, requests[1].id)
+        XCTAssertEqual(state.phase.ready?.report.application.path, next.path)
+        await state.stop(); withExtendedLifetime(observation) {}
+    }
+
+    func testRecheckRetainsItsNativeRowsAndEditedSelectionButKeepsUnknownSharedData() async throws {
+        let client = AppInspectionFixtureClient(), state = AppInspectionState()
+        let first = expectation(description: "First inspection")
+        let observation = state.$phase.sink { if $0.ready != nil { first.fulfill() } }
+        state.inspect(app, client: client, paths: [])
+        await fulfillment(of: [first], timeout: 2); observation.cancel()
+        let original = try XCTUnwrap(state.phase.ready)
+        let zero = "/Users/sample/Library/Caches/com.example.Studio"
+        XCTAssertTrue(original.inventory.removablePaths.contains(zero))
+        XCTAssertEqual(original.inventory.bytesByPath[zero], 0)
+        let group = try XCTUnwrap(original.inventory.roots.first { $0.title == "Containers" })
+        XCTAssertNil(group.bytes); XCTAssertTrue(group.removablePaths.isEmpty)
+        state.selected = [zero]
+        await client.holdNextWaits()
+        state.inspect(app, client: client, paths: [])
+        XCTAssertTrue(state.phase.isBusy)
+        XCTAssertTrue(state.phase.displayed?.inventory.roots.first === original.inventory.roots.first)
+        let second = expectation(description: "Rechecked selection")
+        let secondObservation = state.$phase.sink { if $0.ready != nil { second.fulfill() } }
+        await client.waitForStarts(2); await client.releaseWaits()
+        await fulfillment(of: [second], timeout: 2)
+        XCTAssertEqual(state.selected, [zero])
+        await state.stop(); withExtendedLifetime(secondObservation) {}
+    }
+
+    func testOwnedTaskDoesNotRetainInspectorAndLateResponseReleasesContext() async {
+        let client = AppInspectionFixtureClient(holdFirstStart: true)
+        var state: AppInspectionState? = AppInspectionState()
+        weak var weakState = state
+        state?.inspect(app, client: client, paths: [])
+        await client.waitForStarts(1)
+        state = nil
+        XCTAssertNil(weakState)
+        await client.releaseStart()
+        await client.waitForCancellations(1)
+    }
+
+    func testLiveExportOmitsUnknownSizesAndPreservesFormulaEscaping() throws {
+        let metadata = ApplicationMetadata(name: "=formula()", bundleId: "com.example.app", path: app.path, systemProtected: false)
+        let catalogue = ApplicationCatalogue(apps: [metadata], complete: false, issues: [ApplicationCatalogueIssue(path: "/Applications", message: "One location was unreadable")])
+        let json = try LiveAppInventoryEncoding.data(catalogue: catalogue, inspection: nil, format: .json)
+        let text = try XCTUnwrap(String(data: json, encoding: .utf8))
+        XCTAssertFalse(text.contains("\"bytes\"")); XCTAssertTrue(text.contains("unreadable"))
+        let csv = try XCTUnwrap(String(data: LiveAppInventoryEncoding.data(catalogue: catalogue, inspection: nil, format: .csv), encoding: .utf8))
+        XCTAssertTrue(csv.contains("\t=formula()")); XCTAssertTrue(csv.contains("\"\",\"\",\"false\""))
+    }
+
+    func testSearchKeepsTheInspectedApplicationAndDiskSizeInventoryRemainsAvailable() {
+        let suite = UserDefaults(suiteName: "live-app-source-" + UUID().uuidString)!
+        let state = InstalledAppsState(preferences: suite)
+        let scanned = InstalledApp(name: app.name, bundleId: app.bundleId, path: app.path, bytes: 1024, alloc: 1024, apple: false, rootOwned: false, executable: "Studio")
+        state.replaceInventory([scanned]); state.replaceCatalogue(ApplicationCatalogue(apps: [app], complete: true))
+        state.filter = "No matching app"
+        XCTAssertTrue(state.listing.entries.isEmpty); XCTAssertEqual(state.entry(at: state.selectedPath)?.path, app.path)
+        state.filter = ""; state.showsDiskScan = true
+        XCTAssertEqual(state.listing.apps, [scanned]); XCTAssertEqual(state.listing.entries.first?.measuredBytes, 1024)
+        state.showsDiskScan = false
+        XCTAssertEqual(state.listing.entries.first?.path, app.path); XCTAssertNil(state.listing.entries.first?.measuredBytes)
+    }
+
+    func testLateDiskInventoryCannotOverrideANewerLiveLibraryChoice() async throws {
+        let token = "app-source-" + UUID().uuidString
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/apps", data: try JSONEncoder().encode(AppsResponse(apps: [])))
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let store = EbbStore(); store.connection = .ready(client); store.section = .apps
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.status = Status(version: "0.8.35", scan: ScanState(running: false), last: Meta(id: "scan", time: Date().ISO8601Format(), root: "/SampleDisk"), defaultRoot: "/SampleDisk", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app], complete: true))
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "apps")
+        let task = Task { await store.showScannedAppInventory() }; await gate.waitUntilHeld()
+        store.showLiveAppLibrary()
+        await gate.release(); await task.value
+        XCTAssertFalse(store.appsState.showsDiskScan); XCTAssertEqual(store.appsState.listing.entries.first?.path, app.path)
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testLongFailureRetainsNoRemovalAuthorityAndRendersWithBoundedDetails() async throws {
+        let message = "A file location couldn’t be checked: " + String(repeating: "Müşteri arşivi/東京/", count: 150)
+        let client = AppInspectionFixtureClient(startFailure: message), store = EbbStore()
+        let failed = expectation(description: "The failure remains local to this inspector")
+        let observation = store.appInspection.$phase.sink { if case .failed = $0 { failed.fulfill() } }
+        store.appInspection.inspect(app, client: client, paths: [])
+        await fulfillment(of: [failed], timeout: 2)
+        XCTAssertNil(store.appInspection.phase.ready); XCTAssertFalse(store.appInspection.isBusy)
+        XCTAssertTrue(store.appInspection.selected.isEmpty); XCTAssertNil(store.error)
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let host = NSHostingView(rootView: LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: app).frame(width: 610, height: 540).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+            host.frame = CGRect(x: 0, y: 0, width: 610, height: 540)
+            let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
+            window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)
+                try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("live-app-long-failure-\(appearance).png"))
+            }
+            window.contentView = nil
+        }
+        observation.cancel(); await store.stop()
+    }
+
+    func testReadyAndRefreshingKeepTheOutlineFrameAtNativeWorkspaceWidths() async throws {
+        let client = AppInspectionFixtureClient(), store = EbbStore()
+        let ready = expectation(description: "Inspection ready for component rendering")
+        let observation = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+        store.appInspection.inspect(app, client: client, paths: [])
+        await fulfillment(of: [ready], timeout: 2); observation.cancel()
+        let activity = AppActivity(runningPaths: [])
+        let reviewed = try XCTUnwrap(store.appInspection.phase.ready).report.application
+        store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [reviewed], complete: true))
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        var frames: [String: CGRect] = [:]
+        for state in ["ready", "refreshing"] {
+            if state == "refreshing" { await client.holdNextWaits(); store.appInspection.inspect(app, client: client, paths: []) }
+            for width in [CGFloat(610), 781] {
+                for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                    let host = NSHostingView(rootView: LiveInstalledAppDetail(store: store, activity: activity, app: app).frame(width: width, height: 540).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    host.frame = CGRect(x: 0, y: 0, width: width, height: 540)
+                    let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                    window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
+                    window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                    let table = try XCTUnwrap(outline(in: host)), scroll = try XCTUnwrap(table.enclosingScrollView)
+                    let key = "\(width)-\(appearance)", frame = scroll.convert(scroll.bounds, to: host)
+                    if state == "ready" { frames[key] = frame } else { XCTAssertEqual(frame, frames[key]) }
+                    XCTAssertGreaterThan(table.visibleRect.height, 116)
+                    if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)
+                        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("live-app-\(state)-\(Int(width))-\(appearance).png"))
+                    }
+                    window.contentView = nil
+                }
+            }
+            for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: activity).frame(width: 1112, height: 704).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                host.frame = CGRect(x: 0, y: 0, width: 1112, height: 704)
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
+                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                let table = try XCTUnwrap(outline(in: host)), scroll = try XCTUnwrap(table.enclosingScrollView)
+                XCTAssertEqual(scroll.bounds.width, 781, accuracy: 1)
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)
+                    try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("live-app-workspace-\(state)-\(appearance).png"))
+                }
+                window.contentView = nil
+            }
+        }
+        await client.releaseWaits(); await store.stop()
+    }
+
+    private func outline(in view: NSView) -> NSOutlineView? {
+        if let table = view as? NSOutlineView { return table }
+        return view.subviews.lazy.compactMap { self.outline(in: $0) }.first
+    }
+}

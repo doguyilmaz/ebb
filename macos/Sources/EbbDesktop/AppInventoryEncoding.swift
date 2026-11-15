@@ -17,7 +17,7 @@ enum AppInventoryEncoding {
         return Data(("\u{feff}" + text).utf8)
     }
 
-    private static func cell(_ value: String) -> String {
+    static func cell(_ value: String) -> String {
         // CSV is for spreadsheet viewing; JSON keeps exact machine-readable
         // strings. A leading text tab keeps formula-like app metadata literal
         // on initial Excel import. Quoting alone does not do that.

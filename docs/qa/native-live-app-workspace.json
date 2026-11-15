@@ -1,0 +1,105 @@
+{
+  "status": "source verified; package pending",
+  "baseCommit": "440e9a5",
+  "branch": "feat/native-workspace",
+  "candidateVersion": "0.8.35",
+  "candidateBuild": 281,
+  "go": [
+    {
+      "name": "go-tests-final",
+      "exit": 0,
+      "testedPackages": 29,
+      "log": "/tmp/ebb-native-287-go-tests-final.log"
+    },
+    {
+      "name": "go-vet-final",
+      "exit": 0,
+      "testedPackages": 0,
+      "log": "/tmp/ebb-native-287-go-vet-final.log"
+    },
+    {
+      "name": "race-final",
+      "exit": 0,
+      "testedPackages": 5,
+      "log": "/tmp/ebb-native-287-race-final.log"
+    }
+  ],
+  "swift": {
+    "xctest": 320,
+    "swiftTesting": 213,
+    "total": 533,
+    "failures": 0,
+    "log": "/tmp/ebb-native-287-swift-tests.log",
+    "focusedNanosecondInputTests": 9,
+    "focusedLog": "/tmp/ebb-native-287-swift-nanosecond-wire.log"
+  },
+  "web": {
+    "tests": 80,
+    "assertions": 274,
+    "typecheck": "passed",
+    "productionBuildVersion": "0.8.35"
+  },
+  "packagingRegressions": 13,
+  "componentRenders": {
+    "count": 14,
+    "liveWindow": false,
+    "nonKeyHosts": true,
+    "log": "/tmp/ebb-native-287-render-final.log"
+  },
+  "eventPrivacy": {
+    "beforeRegression": "failed with 547-byte private payload",
+    "beforeLog": "/tmp/ebb-native-287-event-privacy-before.log",
+    "finalSharedCompletionPayload": "{}",
+    "fullSecurityAudit": false
+  },
+  "nativeProcessProbe": {
+    "scope": "current-account executable identity snapshot only",
+    "singleIterationSamples": 3,
+    "before": [
+      {
+        "nanosecondsPerOp": 42076166,
+        "bytesPerOp": 11770712,
+        "allocationsPerOp": 7369
+      },
+      {
+        "nanosecondsPerOp": 28193083,
+        "bytesPerOp": 11756400,
+        "allocationsPerOp": 7356
+      },
+      {
+        "nanosecondsPerOp": 23717833,
+        "bytesPerOp": 11756432,
+        "allocationsPerOp": 7357
+      }
+    ],
+    "after": [
+      {
+        "nanosecondsPerOp": 31221542,
+        "bytesPerOp": 589392,
+        "allocationsPerOp": 3149
+      },
+      {
+        "nanosecondsPerOp": 22707167,
+        "bytesPerOp": 589680,
+        "allocationsPerOp": 3151
+      },
+      {
+        "nanosecondsPerOp": 26137708,
+        "bytesPerOp": 589984,
+        "allocationsPerOp": 3154
+      }
+    ],
+    "timingSpeedupClaim": false,
+    "peakRSSOrLeakClaim": false
+  },
+  "cleanup": [
+    {
+      "artifact": "/tmp/ebb-native-287-go-race-cache",
+      "identityChecked": true,
+      "allocatedBytesRemoved": 271839232,
+      "freeBytesAfter": 29253681152
+    }
+  ],
+  "normalTargetChanged": false,
+  "installedServiceChanged": false
+}

@@ -5,13 +5,13 @@ final class AppFileNode: NSObject {
     let title: String
     let detail: String
     let symbol: String
-    let bytes: UInt64
+    let bytes: UInt64?
     let path: String?
     let keptReason: String?
     let children: [AppFileNode]
     let removablePaths: Set<String>
 
-    init(key: String, title: String, detail: String, symbol: String, bytes: UInt64, path: String? = nil, keptReason: String? = nil, children: [AppFileNode] = []) {
+    init(key: String, title: String, detail: String, symbol: String, bytes: UInt64?, path: String? = nil, keptReason: String? = nil, children: [AppFileNode] = []) {
         self.key = key
         self.title = title
         self.detail = detail

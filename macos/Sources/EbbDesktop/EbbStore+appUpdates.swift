@@ -3,7 +3,7 @@ import EbbRuntime
 
 extension EbbStore {
     func showAppsPage(_ page: AppsPage) {
-        if appsState.page != page { brewState.cancelReview(); cancelPageLoad() }
+        if appsState.page != page { brewState.cancelReview(); cancelPageLoad(); if page != .library { appInspection.cancel() } }
         appsState.page = page
         section = .apps
     }

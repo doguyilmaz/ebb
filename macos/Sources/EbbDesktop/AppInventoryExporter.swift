@@ -10,4 +10,11 @@ actor AppInventoryExporter {
         try Task.checkCancellation()
         try data.write(to: url, options: .atomic)
     }
+
+    func write(catalogue: ApplicationCatalogue, inspection: ApplicationInspection?, format: AppExportFormat, to url: URL) throws {
+        guard url.isFileURL else { throw URLError(.unsupportedURL) }
+        let data = try LiveAppInventoryEncoding.data(catalogue: catalogue, inspection: inspection, format: format)
+        try Task.checkCancellation()
+        try data.write(to: url, options: .atomic)
+    }
 }

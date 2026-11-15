@@ -5,6 +5,7 @@ struct AppFilesOutline: NSViewRepresentable {
     let inventory: AppFileInventory
     @Binding var selection: Set<String>
     let reveal: (String) -> Void
+    var selectionEnabled = true
 
     func makeCoordinator() -> AppFilesOutlineCoordinator { AppFilesOutlineCoordinator(selection: $selection) }
 
@@ -55,6 +56,7 @@ struct AppFilesOutline: NSViewRepresentable {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.reveal = reveal
+        context.coordinator.selectionEnabled = selectionEnabled && context.environment.isEnabled
         context.coordinator.update(inventory)
     }
 

@@ -10,11 +10,23 @@ final class InstalledAppsState: ObservableObject {
     @Published var filter: String { didSet { if filter != oldValue { preferences.set(filter, forKey: "apps.filter"); rebuild() } } }
     @Published var sort: String { didSet { if sort != oldValue { preferences.set(sort, forKey: "apps.sort"); rebuild() } } }
     @Published private(set) var listing = InstalledAppsListing(apps: [])
+    @Published private(set) var catalogue: ApplicationCatalogue?
+    @Published var showsDiskScan = false {
+        didSet {
+            guard showsDiskScan != oldValue else { return }
+            rebuild()
+            if listing.row(for: selectedPath) == nil { selectedPath = listing.entries.first?.path }
+        }
+    }
+    @Published private(set) var chosenPaths: [String] = []
     var pendingURL: URL?
+    var sourceRequest = UUID()
     private var inventory: [InstalledApp] = []
+    private var catalogueRows: [String: ApplicationMetadata] = [:]
     private var removalChoices: [String: Set<String>] = [:]
     private var inventoryPaths: Set<String> = []
     private let preferences: UserDefaults
+    var usesLiveCatalogue: Bool { catalogue != nil && !showsDiskScan }
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
@@ -24,6 +36,11 @@ final class InstalledAppsState: ObservableObject {
     }
 
     func removalChoice(for path: String) -> Set<String>? { removalChoices[path] }
+    func entry(at path: String?) -> ApplicationLibraryEntry? {
+        guard let path else { return nil }
+        if usesLiveCatalogue { return catalogueRows[path].map(ApplicationLibraryEntry.live) }
+        return inventory.first { $0.path == path }.map(ApplicationLibraryEntry.scanned)
+    }
     func rememberRemovalChoice(_ paths: Set<String>, for app: String) {
         guard inventoryPaths.contains(app) else { return }
         removalChoices[app] = paths
@@ -31,6 +48,7 @@ final class InstalledAppsState: ObservableObject {
     func replaceInventory(_ apps: [InstalledApp]) {
         guard inventory != apps else { return }
         inventory = apps
+        guard !usesLiveCatalogue else { return }
         let paths = Set(apps.map(\.path))
         inventoryPaths = paths
         removalChoices = removalChoices.filter { paths.contains($0.key) }
@@ -39,7 +57,38 @@ final class InstalledAppsState: ObservableObject {
         if selectedPath == nil { selectedPath = listing.apps.first?.path }
     }
 
+    func includeChosenPath(_ path: String) -> Bool {
+        if chosenPaths.contains(path) { return true }
+        guard chosenPaths.count < 31 else { return false }
+        chosenPaths.append(path)
+        return true
+    }
+
+    func replaceCatalogue(_ catalogue: ApplicationCatalogue) {
+        self.catalogue = catalogue
+        catalogueRows = catalogue.apps.reduce(into: [:]) { if $0[$1.path] == nil { $0[$1.path] = $1 } }
+        guard !showsDiskScan else { return }
+        inventoryPaths = Set(catalogue.apps.map(\.path))
+        if let selectedPath, !inventoryPaths.contains(selectedPath) { self.selectedPath = nil }
+        rebuild()
+        if selectedPath == nil { selectedPath = listing.entries.first?.path }
+    }
+
+    func resetConnection() {
+        catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryPaths = []; showsDiskScan = false
+        removalChoices = [:]; selectedPath = nil; listing = InstalledAppsListing(apps: [])
+        sourceRequest = UUID()
+    }
+
     private func rebuild() {
+        if let catalogue, !showsDiskScan {
+            let visible = catalogue.apps.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) || $0.bundleId.localizedCaseInsensitiveContains(filter) }.sorted {
+                let order = $0.name.localizedStandardCompare($1.name)
+                return order == .orderedSame ? $0.path < $1.path : order == .orderedAscending
+            }
+            listing = InstalledAppsListing(catalogue: visible)
+            return
+        }
         listing = InstalledAppsListing(apps: InstalledAppsOrdering.visible(inventory, filter: filter, sort: sort))
     }
 }

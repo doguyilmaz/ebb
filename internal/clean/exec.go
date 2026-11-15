@@ -142,6 +142,11 @@ func (e *Executor) run(ctx context.Context, it Item) (string, error) {
 			return "", refuse("Quit %s first", name)
 		}
 	}
+	if it.application != nil {
+		if err := it.application.check(ctx, e.Env, nil); err != nil {
+			return "", refuse("%v", err)
+		}
+	}
 	dir, err := filepath.EvalSymlinks(filepath.Dir(real))
 	if err != nil {
 		return "", refuse("no longer exists")

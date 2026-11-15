@@ -26,6 +26,7 @@ type Bundle struct {
 	Path                  string `json:"path"`
 	Executable            string `json:"executable,omitempty"`
 	Apple                 bool   `json:"apple"`
+	SystemProtected       bool   `json:"systemProtected"`
 	RootOwned             bool   `json:"rootOwned"`
 	RequiresAuthorization bool   `json:"requiresAuthorization"`
 	stamp                 bundleStamp
@@ -182,7 +183,7 @@ func readBundle(ctx context.Context, path string, reserve func(int64) bool) (Bun
 	if err := ctx.Err(); err != nil {
 		return Bundle{}, err
 	}
-	return Bundle{Name: name, BundleID: id, Version: version, Path: path, Executable: executable, Apple: strings.HasPrefix(strings.ToLower(id), "com.apple."), RootOwned: directory.owner == 0, RequiresAuthorization: authorization, stamp: bundleStamp{resolved: resolved, directory: directory, infoPath: infoPath, infoDirectory: metadataDirectory, info: infoID, digest: sha256.Sum256(data)}}, nil
+	return Bundle{Name: name, BundleID: id, Version: version, Path: path, Executable: executable, Apple: strings.HasPrefix(strings.ToLower(id), "com.apple."), SystemProtected: systemProtectedBundle(path, resolved, opened), RootOwned: directory.owner == 0, RequiresAuthorization: authorization, stamp: bundleStamp{resolved: resolved, directory: directory, infoPath: infoPath, infoDirectory: metadataDirectory, info: infoID, digest: sha256.Sum256(data)}}, nil
 }
 
 func readBundlePlist(file *os.File, observed os.FileInfo, reserve func(int64) bool) ([]byte, fileIdentity, error) {

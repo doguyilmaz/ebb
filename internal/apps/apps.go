@@ -27,13 +27,14 @@ type App struct {
 	Path                  string           `json:"path"`
 	Bytes                 uint64           `json:"bytes"`
 	Alloc                 uint64           `json:"alloc"`
-	Apple                 bool             `json:"apple"`     // made by Apple: ebb never uninstalls it
+	Apple                 bool             `json:"apple"`     // publisher identifier; old saved records retain conservative removal policy
 	RootOwned             bool             `json:"rootOwned"` // installed by root; deletion depends on parent permissions, ACLs and flags
 	RequiresAuthorization bool             `json:"requiresAuthorization"`
 	Executable            string           `json:"executable"`
 	Leftovers             []finding.Target `json:"leftovers"`
 	LeftoverBytes         uint64           `json:"leftoverBytes"`
 	SharedPaths           []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
+	liveRemovalAllowed    bool
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }

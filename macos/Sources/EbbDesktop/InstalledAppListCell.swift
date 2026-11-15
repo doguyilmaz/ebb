@@ -23,11 +23,16 @@ final class InstalledAppListCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     func configure(app: InstalledApp, running: Bool) {
+        configure(entry: .scanned(app), running: running)
+    }
+
+    func configure(entry app: ApplicationLibraryEntry, running: Bool) {
         representedPath = app.path
         name.stringValue = app.name
         let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
-        detail.stringValue = DiskFormat.bytes(app.bytes + app.leftoverBytes) + " · " + parent
-        accessibilityName = app.name + ", " + DiskFormat.bytes(app.bytes + app.leftoverBytes) + ", " + app.path + (app.apple ? ", Apple app" : "")
+        let size = app.measuredBytes.map(DiskFormat.bytes)
+        detail.stringValue = size.map { $0 + " · " + parent } ?? parent
+        accessibilityName = app.name + ", " + (size ?? "Not checked") + ", " + app.path + (app.apple ? ", Apple app" : "")
         icon.configure(path: app.path, name: app.name)
         setRunning(running)
         toolTip = app.name + "\n" + app.path

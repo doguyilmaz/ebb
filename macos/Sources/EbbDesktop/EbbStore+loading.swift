@@ -83,6 +83,15 @@ extension EbbStore {
                 reclaimable = response.reclaimable
                 selectedFindings.formIntersection(Set(findings.map(\.id)))
             case .apps:
+                if supportsDirectAppInspection && !appsState.showsDiskScan {
+                    let catalogue = try await client.applicationCatalogue(paths: appsState.chosenPaths)
+                    try Task.checkCancellation()
+                    guard pages.request == request, self.client === client else { return }
+                    appsState.replaceCatalogue(catalogue)
+                    supportsAppRemovalSelection = true
+                    resolvePendingApplication()
+                    break
+                }
                 guard status?.last != nil else { resolvePendingApplication(); return }
                 let response: AppsResponse = try await client.get("/apps")
                 try Task.checkCancellation()

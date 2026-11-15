@@ -673,6 +673,12 @@ func TestUninstallPlan(t *testing.T) {
 	mkfile(t, filepath.Join(support, "db"), 2<<20)
 	var ran []string
 	busy := false
+	env.ProcessesFn = func(context.Context) ([]sys.ProcessIdentity, error) {
+		if busy {
+			return []sys.ProcessIdentity{{PID: 123, Executable: filepath.Join(bundle, "Contents", "MacOS", "Notely")}}, nil
+		}
+		return nil, nil
+	}
 	env.RunFn = func(_ string, name string, args ...string) ([]byte, error) {
 		ran = append(ran, name+" "+strings.Join(args, " "))
 		if name == "pgrep" && busy {

@@ -306,6 +306,7 @@ export interface Bundle {
   path: string;
   executable?: string;
   apple: boolean;
+  systemProtected: boolean;
   rootOwned: boolean;
   requiresAuthorization: boolean;
 }

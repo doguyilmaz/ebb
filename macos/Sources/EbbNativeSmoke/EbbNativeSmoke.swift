@@ -54,6 +54,8 @@ struct EbbNativeSmoke {
         let _: Status = try await client.get("/status")
         print("ok    process discovery and leaving an existing engine running")
 
+        try await checkDirectAppInspection(client: client, root: root)
+
         let unusual = root.appendingPathComponent("Documents/A+B & notes", isDirectory: true)
         try FileManager.default.createDirectory(at: unusual, withIntermediateDirectories: true)
         try Data(repeating: 7, count: 2 << 20).write(to: unusual.appendingPathComponent("report#1.bin"))

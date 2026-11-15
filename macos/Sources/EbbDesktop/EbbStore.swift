@@ -14,7 +14,7 @@ final class EbbStore: ObservableObject {
             expandedChart = nil
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
-            if section != .apps { appsState.pendingURL = nil }
+            if section != .apps { appsState.pendingURL = nil; appInspection.cancel() }
             if section != .maintenance { maintenanceState.cancelFolderReview() }
             brewState.cancelReview()
         }
@@ -66,11 +66,13 @@ final class EbbStore: ObservableObject {
     let exploreState = ExploreState()
     let findingsState = FindingsState()
     let appsState: InstalledAppsState
+    let appInspection = AppInspectionState()
     let backgroundItemsState = BackgroundItemsState()
     let maintenanceState: MaintenanceState
     let brewState: BrewState
     let appUpdates: AppUpdatesState
     private var brewChanges: AnyCancellable?
+    private var appInspectionChanges: AnyCancellable?
     let historyState = HistoryState()
     let packageBrowser = PackageBrowserState()
     let sourceFlowState = SourceFlowState()
@@ -123,6 +125,7 @@ final class EbbStore: ObservableObject {
         appUpdates = AppUpdatesState(catalog: catalog)
         self.connectionProvider = connectionProvider
         brewChanges = self.brewState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     var client: EbbClient? {
@@ -132,7 +135,8 @@ final class EbbStore: ObservableObject {
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
     var duplicateRunning: Bool { duplicates?.running == true }
-    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning }
+    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy }
+    var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning }
 
     func connect() async {
@@ -167,6 +171,8 @@ final class EbbStore: ObservableObject {
             }
             try Task.checkCancellation()
             invalidateResults()
+            await appInspection.stop()
+            appsState.resetConnection()
             engineCapabilities = capabilities
             supportsAppRemovalSelection = false
             supportsVerifiedDuplicateRemoval = false
@@ -220,6 +226,7 @@ final class EbbStore: ObservableObject {
         await connecting?.value
         await maintenanceState.stop()
         await brewState.stop()
+        await appInspection.stop()
         await launcher.stop()
         connection = .opening
     }
@@ -325,6 +332,8 @@ final class EbbStore: ObservableObject {
                 staleDuplicateResultTime = request.duplicates?.resultTime
                 reviewPlan = nil
             }
+        } catch EbbClientError.http(_, _, let code) where request.appInspection != nil && ["app-inspection-expired", "app-inspection-changed"].contains(code ?? "") {
+            if self.client === client, !Task.isCancelled, let id = request.appInspection { appInspection.needsRecheck(id: id) }
         } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
@@ -344,6 +353,7 @@ final class EbbStore: ObservableObject {
         guard self.client === client else { return outcome }
         reviews.removeAll { $0.id == plan.id }
         let completedPaths = Set(outcome.result.ops.filter { $0.result == "done" }.map(\.path))
+        if !completedPaths.isEmpty, appInspection.phase.displayed != nil { await appInspection.stop() }
         selectedPaths.subtract(completedPaths)
         let reviewedFindings = Dictionary(grouping: plan.items, by: \.findingId)
         selectedFindings = selectedFindings.filter { id in

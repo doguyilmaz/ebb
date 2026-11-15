@@ -43,8 +43,8 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         guard let table else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
-        for row in visible.location..<visible.upperBound where listing.apps.indices.contains(row) {
-            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.setRunning(running.contains(listing.apps[row].path))
+        for row in visible.location..<visible.upperBound where listing.entries.indices.contains(row) {
+            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.setRunning(running.contains(listing.entries[row].path))
         }
     }
 
@@ -53,22 +53,22 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         isInteractive = value; table?.isEnabled = value
     }
     func selectionShouldChange(in tableView: NSTableView) -> Bool { isInteractive && !isDetached }
-    func numberOfRows(in tableView: NSTableView) -> Int { listing.apps.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { listing.entries.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard !isDetached, listing.apps.indices.contains(row) else { return nil }
+        guard !isDetached, listing.entries.indices.contains(row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("app")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? InstalledAppListCell ?? InstalledAppListCell()
         cell.identifier = id; cells.add(cell)
-        cell.configure(app: listing.apps[row], running: running.contains(listing.apps[row].path))
+        cell.configure(entry: listing.entries[row], running: running.contains(listing.entries[row].path))
         return cell
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !updating, !isDetached, isInteractive, let row = table?.selectedRow, listing.apps.indices.contains(row) else { return }
-        lastSelection = listing.apps[row].path
-        selection.wrappedValue = listing.apps[row].path
+        guard !updating, !isDetached, isInteractive, let row = table?.selectedRow, listing.entries.indices.contains(row) else { return }
+        lastSelection = listing.entries[row].path
+        selection.wrappedValue = listing.entries[row].path
     }
 
     func detach() {

@@ -9,7 +9,7 @@ struct AppFileInventory {
     let bytesByPath: [String: UInt64]
 
     init(app: InstalledApp) {
-        let application = AppFileNode(key: app.path, title: URL(fileURLWithPath: app.path).lastPathComponent, detail: "Application · " + Self.location(of: app.path), symbol: "app", bytes: app.bytes, path: app.path, keptReason: app.apple ? "Included with Apple software" : app.requiresAuthorization ? "Authorization required · remove this bundle in Finder" : nil)
+        let application = AppFileNode(key: app.path, title: URL(fileURLWithPath: app.path).lastPathComponent, detail: "Application · " + Self.location(of: app.path), symbol: "app.fill", bytes: app.bytes, path: app.path, keptReason: app.apple ? "Included with Apple software" : app.requiresAuthorization ? "Authorization required · remove this bundle in Finder" : nil)
         let shared = Set(app.sharedPaths)
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var sizes = [app.path: app.bytes]
@@ -22,12 +22,37 @@ struct AppFileInventory {
         }
         roots = [application] + AppFileGroup.allCases.compactMap { group in
             guard let files = groups[group], !files.isEmpty else { return nil }
-            let sorted = files.sorted { $0.bytes == $1.bytes ? $0.key < $1.key : $0.bytes > $1.bytes }
+            let sorted = files.sorted { $0.bytes == $1.bytes ? $0.key < $1.key : ($0.bytes ?? 0) > ($1.bytes ?? 0) }
             let kept = sorted.allSatisfy { $0.removablePaths.isEmpty } ? app.apple ? "Apple app data · kept" : "Shared app data · kept" : nil
-            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + $1.bytes }, keptReason: kept, children: sorted)
+            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + ($1.bytes ?? 0) }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
         dataPaths = removablePaths.subtracting([app.path])
+        cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
+        bytesByPath = sizes
+    }
+
+    init(report: ApplicationInspectionReport) {
+        var groups: [AppFileGroup: [AppFileNode]] = [:]
+        var applications: [AppFileNode] = []
+        var sizes: [String: UInt64] = [:]
+        for location in report.locations {
+            let group = AppFileGroup.containing(location.path)
+            let reason = location.canSelectForRemoval ? nil : location.reason ?? location.keptBecause ?? "Not fully checked · kept"
+            let node = AppFileNode(key: location.path, title: URL(fileURLWithPath: location.path).lastPathComponent, detail: Self.location(of: location.path), symbol: location.role == "application" ? "app.fill" : group.symbol, bytes: location.bytes, path: location.path, keptReason: reason)
+            if location.role == "application" { applications.append(node) }
+            else { groups[group, default: []].append(node) }
+            if location.canSelectForRemoval, let bytes = location.bytes { sizes[location.path] = bytes }
+        }
+        roots = applications + AppFileGroup.allCases.compactMap { group in
+            guard let files = groups[group], !files.isEmpty else { return nil }
+            let sorted = files.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            let bytes: UInt64? = files.allSatisfy { $0.bytes != nil } ? files.reduce(0) { $0 + ($1.bytes ?? 0) } : nil
+            let kept = files.allSatisfy { $0.removablePaths.isEmpty } ? "These locations are kept" : nil
+            return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
+        }
+        removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        dataPaths = removablePaths.subtracting([report.application.path])
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes
     }

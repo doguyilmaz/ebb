@@ -24,7 +24,9 @@ func (s *Server) appInspectionRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		state, err := s.app.StartAppInspectionContext(r.Context(), req, func(state api.AppInspectionState) { s.Notify(api.EventAppInspectionChanged, state) }, func(state api.AppInspectionState) { s.Notify(api.EventAppInspectionChanged, state) })
+		// The shared stream also serves paired clients. Private path/progress
+		// details stay behind the local-owner inspection endpoint.
+		state, err := s.app.StartAppInspectionContext(r.Context(), req, nil, func(api.AppInspectionState) { s.Notify(api.EventAppInspectionChanged, nil) })
 		if err != nil {
 			if operationUnavailable(err) {
 				return nil, err
