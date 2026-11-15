@@ -276,7 +276,13 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 	}
 	var proof *appProcessProof
 	var quit []string
-	if p.Env.OS() == "darwin" {
+	absence := a.AbsentApplication()
+	if absence != nil {
+		if selected == nil {
+			return nil, errors.New("leftover app data needs an explicit measured selection")
+		}
+		proof = &appProcessProof{path: a.Path, name: a.Name, absence: absence}
+	} else if p.Env.OS() == "darwin" {
 		var err error
 		proof, err = readAppProcessProof(a.Path, a.Name)
 		if err != nil {
@@ -291,7 +297,10 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 	if a.RootOwned && !apps.CanTrashBundle(a.Path) {
 		bundle.Action = finding.Action{Kind: "manual", Hint: "macOS requires authorization to remove this bundle. Move it to the Trash in Finder, which can request the required permission."}
 	}
-	items := []Item{bundle}
+	items := []Item{}
+	if absence == nil {
+		items = append(items, bundle)
+	}
 	for _, t := range a.Leftovers {
 		it := Item{Path: t.Path, Title: a.Name + " data", Bytes: t.Bytes, Safety: finding.Caution, Action: finding.Action{Kind: "trash", Quit: quit}, application: proof}
 		if slices.Contains(a.SharedPaths, t.Path) {

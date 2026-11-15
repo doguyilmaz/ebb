@@ -35,6 +35,15 @@ type App struct {
 	LeftoverBytes         uint64           `json:"leftoverBytes"`
 	SharedPaths           []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
 	liveRemovalAllowed    bool
+	absence               *AbsentApplication
+}
+
+func (a App) AbsentApplication() *AbsentApplication {
+	if a.absence == nil {
+		return nil
+	}
+	copy := *a.absence
+	return &copy
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }

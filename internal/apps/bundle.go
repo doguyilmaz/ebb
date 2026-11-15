@@ -67,6 +67,17 @@ func ReadBundle(ctx context.Context, path string) (Bundle, error) {
 }
 
 func readBundle(ctx context.Context, path string, reserve func(int64) bool) (Bundle, error) {
+	return readBundleMetadata(ctx, path, reserve, false)
+}
+
+// Process identity supports flat iOS/Simulator bundles, without publishing a
+// partial Bundle as an installed/removal candidate or checking trashability.
+func readProcessBundleIdentifier(ctx context.Context, path string, reserve func(int64) bool) (string, error) {
+	bundle, err := readBundleMetadata(ctx, path, reserve, true)
+	return bundle.BundleID, err
+}
+
+func readBundleMetadata(ctx context.Context, path string, reserve func(int64) bool, processIdentityOnly bool) (Bundle, error) {
 	if err := ctx.Err(); err != nil {
 		return Bundle{}, err
 	}
@@ -104,7 +115,11 @@ func readBundle(ctx context.Context, path string, reserve func(int64) bool) (Bun
 	var infoID fileIdentity
 	var infoPath string
 	var metadataDirectory fileIdentity
-	for _, location := range []string{"Contents", "WrappedBundle"} {
+	locations := []string{"Contents", "WrappedBundle"}
+	if processIdentityOnly {
+		locations = append(locations, ".")
+	}
+	for _, location := range locations {
 		// Some iOS-on-Mac bundles use an internal WrappedBundle link. Root
 		// confines it to the selected application instead of following outside.
 		dir, err := root.Stat(location)
@@ -158,7 +173,11 @@ func readBundle(ctx context.Context, path string, reserve func(int64) bool) (Bun
 	if infoPath == "" {
 		return Bundle{}, errors.New("application has no supported Info.plist")
 	}
-	values, err := plist.StringsData(ctx, data, "CFBundleIdentifier", "CFBundleName", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleExecutable")
+	keys := []string{"CFBundleIdentifier"}
+	if !processIdentityOnly {
+		keys = append(keys, "CFBundleName", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleExecutable")
+	}
+	values, err := plist.StringsData(ctx, data, keys...)
 	if err != nil {
 		return Bundle{}, err
 	}
@@ -182,7 +201,10 @@ func readBundle(ctx context.Context, path string, reserve func(int64) bool) (Bun
 	if current, err := filepath.EvalSymlinks(path); err != nil || current != resolved {
 		return Bundle{}, errors.New("application alias changed while reading it")
 	}
-	authorization := !CanTrashBundle(path)
+	authorization := false
+	if !processIdentityOnly {
+		authorization = !CanTrashBundle(path)
+	}
 	if err := ctx.Err(); err != nil {
 		return Bundle{}, err
 	}

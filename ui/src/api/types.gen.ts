@@ -343,6 +343,7 @@ export interface CatalogueIssue {
 }
 
 export interface InspectionSummary {
+  applicationMissing?: boolean;
   catalogueRevision?: string;
   signature?: AppSignature | null;
   application: Bundle;

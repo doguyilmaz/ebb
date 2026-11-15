@@ -74,6 +74,7 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 	if fn == nil {
 		fn = func(Event) {}
 	}
+	appSnapshot := &appProcessSnapshot{execution: true}
 	for i, it := range p.Items {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
@@ -86,7 +87,7 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			continue
 		}
 		fn(Event{Item: i, Path: it.Path, State: "running"})
-		trashURL, err := e.run(ctx, it)
+		trashURL, err := e.runWithApplications(ctx, it, appSnapshot)
 		var refused *refusal
 		switch {
 		case errors.As(err, &refused):
@@ -125,6 +126,10 @@ func (r *refusal) Error() string { return r.msg }
 func refuse(format string, args ...any) error { return &refusal{fmt.Sprintf(format, args...)} }
 
 func (e *Executor) run(ctx context.Context, it Item) (string, error) {
+	return e.runWithApplications(ctx, it, nil)
+}
+
+func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot *appProcessSnapshot) (string, error) {
 	if it.Blocked != "" {
 		return "", refuse("%s", it.Blocked)
 	}
@@ -143,7 +148,14 @@ func (e *Executor) run(ctx context.Context, it Item) (string, error) {
 		}
 	}
 	if it.application != nil {
-		if err := it.application.check(ctx, e.Env, nil); err != nil {
+		// Live apps retain a fresh per-item process read. Missing-app data
+		// shares only its expensive catalogue/index check across this batch;
+		// namespace and running-app identities remain fresh for every item.
+		snapshot := appSnapshot
+		if it.application.absence == nil {
+			snapshot = nil
+		}
+		if err := it.application.check(ctx, e.Env, snapshot); err != nil {
 			return "", refuse("%v", err)
 		}
 	}

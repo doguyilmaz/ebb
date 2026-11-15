@@ -12,7 +12,8 @@ func relatedFingerprint(candidates RelatedCandidates) [32]byte {
 		Locations []RelatedLocation
 		Complete  bool
 		Signature AppSignature
-	}{candidates.Locations, candidates.Complete, candidates.signature})
+		Absent    bool
+	}{candidates.Locations, candidates.Complete, candidates.signature, candidates.absent != nil})
 	return sha256.Sum256(data)
 }
 
@@ -27,7 +28,7 @@ func (candidates RelatedCandidates) Revalidate(ctx context.Context) error {
 	if catalogue.fingerprint != candidates.catalogue.digest || catalogue.Complete != candidates.catalogue.complete {
 		return errors.New("installed applications changed: inspect the app again")
 	}
-	current, err := DiscoverRelated(ctx, candidates.home, candidates.bundle, catalogue)
+	current, err := discoverRelated(ctx, candidates.home, candidates.bundle, catalogue, candidates.absent)
 	if err != nil {
 		return err
 	}

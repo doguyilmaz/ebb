@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/doguyilmaz/ebb/internal/apps"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
 type appProcessProof struct {
 	path, resolved, name string
 	identity             fileID
+	absence              *apps.AbsentApplication
 }
 
 func readAppProcessProof(path, name string) (*appProcessProof, error) {
@@ -37,9 +39,31 @@ type appProcessSnapshot struct {
 	list        []sys.ProcessIdentity
 	err         error
 	directories map[string]fileID
+	absences    map[*apps.AbsentApplication]error
+	execution   bool
 }
 
 func (p *appProcessProof) check(ctx context.Context, env sys.Env, snapshot *appProcessSnapshot) error {
+	if p.absence != nil {
+		if snapshot == nil {
+			snapshot = &appProcessSnapshot{execution: true}
+		}
+		if snapshot.absences == nil {
+			snapshot.absences = map[*apps.AbsentApplication]error{}
+		}
+		if err, checked := snapshot.absences[p.absence]; checked {
+			if err != nil {
+				return err
+			}
+			if snapshot.execution {
+				return p.absence.CheckRunningApplications(ctx)
+			}
+			return p.absence.CheckLocation(ctx)
+		}
+		err := p.absence.Revalidate(ctx)
+		snapshot.absences[p.absence] = err
+		return err
+	}
 	current, err := filepath.EvalSymlinks(p.path)
 	if err != nil || current != p.resolved {
 		return errors.New("application location changed; review it again")

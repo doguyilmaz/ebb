@@ -9,15 +9,17 @@ import (
 
 // Fake is an Env with fixed answers for tests.
 type Fake struct {
-	HomeDir     string
-	GOOS        string
-	GOARCH      string
-	Host        string
-	Time        time.Time
-	Envs        map[string]string
-	Bins        map[string]string
-	RunFn       func(dir, name string, args ...string) ([]byte, error)
-	ProcessesFn func(context.Context) ([]ProcessIdentity, error)
+	HomeDir                        string
+	GOOS                           string
+	GOARCH                         string
+	Host                           string
+	Time                           time.Time
+	Envs                           map[string]string
+	Bins                           map[string]string
+	RunFn                          func(dir, name string, args ...string) ([]byte, error)
+	ProcessesFn                    func(context.Context) ([]ProcessIdentity, error)
+	ApplicationLocationsFn         func(context.Context, string) ([]string, error)
+	ProcessApplicationIdentifierFn func(context.Context, ProcessIdentity) (string, error)
 }
 
 func (f *Fake) Home() string { return f.HomeDir }

@@ -18,6 +18,7 @@ import (
 type InspectionLocation struct {
 	path, resolved string
 	chain          []inspectionLocationStamp
+	parent         bool
 }
 
 type inspectionLocationStamp struct {
@@ -38,7 +39,18 @@ func ReadInspectionLocation(ctx context.Context, path string) (InspectionLocatio
 	return readInspectionLocation(ctx, path, inspectionLocationStat)
 }
 
+// ReadInspectionParent records an available parent namespace for an absent
+// child. It permits a containing volume root, follows/binds a parent alias and
+// ignores sibling-driven timestamps. It is never a selected removal target.
+func ReadInspectionParent(ctx context.Context, path string) (InspectionLocation, error) {
+	return readInspectionLocationWithPurpose(ctx, path, inspectionLocationStat, true)
+}
+
 func readInspectionLocation(ctx context.Context, path string, stat func(string) (inspectionLocationStamp, error)) (InspectionLocation, error) {
+	return readInspectionLocationWithPurpose(ctx, path, stat, false)
+}
+
+func readInspectionLocationWithPurpose(ctx context.Context, path string, stat func(string) (inspectionLocationStamp, error), parent bool) (InspectionLocation, error) {
 	if err := ctx.Err(); err != nil {
 		return InspectionLocation{}, err
 	}
@@ -46,11 +58,15 @@ func readInspectionLocation(ctx context.Context, path string, stat func(string) 
 		return InspectionLocation{}, errors.New("inspection needs a bounded plain absolute path")
 	}
 	preventMaterialization()
-	before, err := os.Lstat(path)
+	readInfo := os.Lstat
+	if parent {
+		readInfo = os.Stat
+	}
+	before, err := readInfo(path)
 	if err != nil {
 		return InspectionLocation{}, err
 	}
-	if !before.IsDir() && !before.Mode().IsRegular() {
+	if parent && !before.IsDir() || !before.IsDir() && !before.Mode().IsRegular() {
 		return InspectionLocation{}, errors.New("inspect a regular file or folder, not a link or special file")
 	}
 	leaf := statFields(before.Sys().(*syscall.Stat_t))
@@ -61,7 +77,7 @@ func readInspectionLocation(ctx context.Context, path string, stat func(string) 
 	if err != nil {
 		return InspectionLocation{}, err
 	}
-	proof := InspectionLocation{path: path, resolved: resolved}
+	proof := InspectionLocation{path: path, resolved: resolved, parent: parent}
 	seen := map[string]bool{}
 	observe := func(current string, first bool) error {
 		if err := ctx.Err(); err != nil {
@@ -90,10 +106,10 @@ func readInspectionLocation(ctx context.Context, path string, stat func(string) 
 		if kind != syscall.S_IFDIR && (kind != syscall.S_IFREG || !first) {
 			return errors.New("inspection ancestry is not made of real folders")
 		}
-		if first && stamp.mount {
+		if first && stamp.mount && !parent {
 			return errors.New("a mounted disk itself cannot be an app removal target")
 		}
-		if !first {
+		if !first || parent {
 			// Unrelated siblings can change without changing this target's
 			// provenance. Identity, mode, ownership and native flags stay bound.
 			stamp.size, stamp.modified, stamp.changed = 0, 0, 0
@@ -133,7 +149,7 @@ func readInspectionLocation(ctx context.Context, path string, stat func(string) 
 			break
 		}
 	}
-	after, err := os.Lstat(path)
+	after, err := readInfo(path)
 	if err != nil || !os.SameFile(before, after) || after.Mode()&os.ModeSymlink != 0 {
 		return InspectionLocation{}, errors.New("inspection location changed during its read")
 	}
@@ -158,6 +174,10 @@ func (location InspectionLocation) Device() uint64 {
 
 func (location InspectionLocation) SameObject(other InspectionLocation) bool {
 	return len(location.chain) > 0 && len(other.chain) > 0 && location.chain[0].device == other.chain[0].device && location.chain[0].inode == other.chain[0].inode
+}
+
+func (location InspectionLocation) MatchesObject(device, inode uint64) bool {
+	return len(location.chain) > 0 && location.chain[0].device == device && location.chain[0].inode == inode
 }
 
 // Contains includes resolved and displayed ancestry: removing a folder that
@@ -188,7 +208,13 @@ func (location InspectionLocation) Revalidate(ctx context.Context) error {
 	if len(location.chain) == 0 {
 		return errors.New("inspection location did not come from an owned provenance read")
 	}
-	current, err := ReadInspectionLocation(ctx, location.path)
+	var current InspectionLocation
+	var err error
+	if location.parent {
+		current, err = ReadInspectionParent(ctx, location.path)
+	} else {
+		current, err = ReadInspectionLocation(ctx, location.path)
+	}
 	if err != nil {
 		return err
 	}

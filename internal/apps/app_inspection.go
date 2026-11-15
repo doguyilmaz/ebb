@@ -32,12 +32,13 @@ type InspectedLocation struct {
 }
 
 type InspectionSummary struct {
-	CatalogueRevision string              `json:"catalogueRevision,omitempty"` // UI observation link; the private proof remains owned here
-	Signature         *AppSignature       `json:"signature,omitempty"`
-	Application       Bundle              `json:"application"`
-	Locations         []InspectedLocation `json:"locations"`
-	Complete          bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
-	Issues            []CatalogueIssue    `json:"issues,omitempty"`
+	ApplicationMissing bool                `json:"applicationMissing,omitempty"` // historical identity; app is absent from checked known locations
+	CatalogueRevision  string              `json:"catalogueRevision,omitempty"`  // UI observation link; the private proof remains owned here
+	Signature          *AppSignature       `json:"signature,omitempty"`
+	Application        Bundle              `json:"application"`
+	Locations          []InspectedLocation `json:"locations"`
+	Complete           bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
+	Issues             []CatalogueIssue    `json:"issues,omitempty"`
 }
 
 // Inspection retains private measured scopes. Report copies never expose the
@@ -60,8 +61,27 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 	if err != nil {
 		return nil, err
 	}
+	return inspectRelatedApplication(ctx, opt, bundle, related, selected, progress)
+}
+
+func InspectAbsentApplication(ctx context.Context, opt InspectionOptions, absent AbsentApplication, catalogue Catalogue, progress func(walk.Progress)) (*Inspection, error) {
+	return inspectAbsentApplication(ctx, opt, absent, catalogue, nil, progress)
+}
+
+func inspectAbsentApplication(ctx context.Context, opt InspectionOptions, absent AbsentApplication, catalogue Catalogue, selected map[string]bool, progress func(walk.Progress)) (*Inspection, error) {
+	related, err := DiscoverAbsentRelated(ctx, opt.Home, absent, catalogue)
+	if err != nil {
+		return nil, err
+	}
+	return inspectRelatedApplication(ctx, opt, absent.bundle, related, selected, progress)
+}
+
+func inspectRelatedApplication(ctx context.Context, opt InspectionOptions, bundle Bundle, related RelatedCandidates, selected map[string]bool, progress func(walk.Progress)) (*Inspection, error) {
 	signature := cloneAppSignature(related.signature)
-	i := &Inspection{options: opt, related: related, report: InspectionSummary{CatalogueRevision: hex.EncodeToString(related.catalogue.digest[:]), Signature: &signature, Application: bundle, Locations: []InspectedLocation{{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"}}, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
+	i := &Inspection{options: opt, related: related, report: InspectionSummary{CatalogueRevision: hex.EncodeToString(related.catalogue.digest[:]), Signature: &signature, Application: bundle, Locations: []InspectedLocation{}, ApplicationMissing: related.absent != nil, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
+	if related.absent == nil {
+		i.report.Locations = append(i.report.Locations, InspectedLocation{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"})
+	}
 	for _, location := range related.Locations {
 		i.report.Locations = append(i.report.Locations, InspectedLocation{RelatedLocation: location, Role: "data"})
 	}
@@ -73,7 +93,7 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 	var appProof walk.InspectionLocation
 	for index := range i.report.Locations {
 		location := &i.report.Locations[index]
-		if index > 0 && selected != nil && !selected[location.Path] {
+		if location.Role == "data" && selected != nil && !selected[location.Path] {
 			location.State = "kept"
 			location.Reason = "Not included in this review."
 			continue
@@ -114,9 +134,13 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 				continue
 			}
 		}
-		if index == 0 {
+		if location.Role == "application" {
 			appProof = original
-		} else if !appProof.SameObject(appProof) {
+		} else if related.absent != nil && original.Contains(related.absent.parent) {
+			location.State = "kept"
+			location.Reason = "This folder contains the app's earlier parent location. Review its files separately."
+			continue
+		} else if related.absent == nil && !appProof.SameObject(appProof) {
 			location.State = "kept"
 			location.Reason = "The application location could not be verified. Review its data separately."
 			continue
@@ -253,6 +277,7 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 		return App{}, nil, errors.New("macOS-protected applications and their data are kept")
 	}
 	a.liveRemovalAllowed = true
+	a.absence = i.related.absent
 	if len(paths) == 0 || len(paths) > 513 {
 		return App{}, nil, errors.New("choose measured application items to remove")
 	}
@@ -292,6 +317,9 @@ func (i *Inspection) RetainedBytes() uint64 {
 	// The fixed charge covers candidate/catalogue recipes, metadata text,
 	// report arrays/maps and issues, conservatively above their configured caps.
 	bytes := uint64(4 << 20)
+	if i.related.absent != nil {
+		bytes += i.related.absent.RetainedBytes()
+	}
 	seen := map[*tree.Tree]bool{}
 	for _, scope := range i.scopes {
 		if !seen[scope] {

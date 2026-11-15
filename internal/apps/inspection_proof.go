@@ -73,7 +73,12 @@ func (p *InspectionProof) Refresh(ctx context.Context) (*Inspection, error) {
 	for _, path := range p.paths {
 		selected[path] = true
 	}
-	fresh, err := inspectApplication(ctx, p.options, p.related.bundle, catalogue, selected, nil)
+	var fresh *Inspection
+	if p.related.absent != nil {
+		fresh, err = inspectAbsentApplication(ctx, p.options, *p.related.absent, catalogue, selected, nil)
+	} else {
+		fresh, err = inspectApplication(ctx, p.options, p.related.bundle, catalogue, selected, nil)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +100,9 @@ func (p *InspectionProof) RetainedBytes() uint64 {
 		return 0
 	}
 	bytes := uint64(4 << 20)
+	if p.related.absent != nil {
+		bytes += p.related.absent.RetainedBytes()
+	}
 	for _, proof := range p.proofs {
 		bytes += proof.RetainedBytes() + 128
 	}

@@ -32,6 +32,7 @@ type RelatedCandidates struct {
 	bundle             Bundle
 	catalogue          CatalogueProof
 	signature          AppSignature
+	absent             *AbsentApplication
 	fingerprint        [32]byte
 	valid              bool
 }
@@ -41,6 +42,17 @@ var errRelatedBudget = errors.New("related-file discovery reached its bounds")
 // DiscoverRelated lists only immediate Library entries and documented defaults.
 // It never walks a matched subtree, measures it, opens its files or runs a tool.
 func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue) (RelatedCandidates, error) {
+	return discoverRelated(ctx, home, bundle, catalogue, nil)
+}
+
+func DiscoverAbsentRelated(ctx context.Context, home string, absent AbsentApplication, catalogue Catalogue) (RelatedCandidates, error) {
+	if !absent.valid || absent.env == nil || home != absent.env.Home() {
+		return RelatedCandidates{}, ErrAppAbsenceUnknown
+	}
+	return discoverRelated(ctx, home, absent.bundle, catalogue, &absent)
+}
+
+func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
 	if err := ctx.Err(); err != nil {
 		return RelatedCandidates{}, err
 	}
@@ -48,16 +60,20 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	if !proof.valid || bundle.stamp == (bundleStamp{}) {
 		return RelatedCandidates{}, errors.New("choose an application from an owned catalogue read")
 	}
-	if err := bundle.Revalidate(ctx); err != nil {
+	if absent == nil {
+		if err := bundle.Revalidate(ctx); err != nil {
+			return RelatedCandidates{}, err
+		}
+		// The chosen path may use a parent alias or a firmlink spelling different
+		// from the catalogue. Bind the actual directory and same metadata read,
+		// while retaining/revalidating the chosen display path independently.
+		if !slices.ContainsFunc(catalogue.Bundles, func(entry Bundle) bool {
+			return entry.stamp.directory == bundle.stamp.directory && entry.stamp.infoDirectory == bundle.stamp.infoDirectory && entry.stamp.info == bundle.stamp.info && entry.stamp.infoPath == bundle.stamp.infoPath && entry.stamp.digest == bundle.stamp.digest
+		}) {
+			return RelatedCandidates{}, errors.New("chosen application is not in this owned catalogue")
+		}
+	} else if err := absent.revalidateCatalogue(ctx, catalogue); err != nil {
 		return RelatedCandidates{}, err
-	}
-	// The chosen path may use a parent alias or a firmlink spelling different
-	// from the catalogue. Bind the actual directory and same metadata read,
-	// while retaining/revalidating the chosen display path independently.
-	if !slices.ContainsFunc(catalogue.Bundles, func(entry Bundle) bool {
-		return entry.stamp.directory == bundle.stamp.directory && entry.stamp.infoDirectory == bundle.stamp.infoDirectory && entry.stamp.info == bundle.stamp.info && entry.stamp.infoPath == bundle.stamp.infoPath && entry.stamp.digest == bundle.stamp.digest
-	}) {
-		return RelatedCandidates{}, errors.New("chosen application is not in this owned catalogue")
 	}
 	if !filepath.IsAbs(home) || filepath.Clean(home) != home || len(home) > 4096 || !utf8.ValidString(home) || strings.ContainsRune(home, 0) {
 		return RelatedCandidates{}, errors.New("app data needs a bounded plain absolute home folder")
@@ -87,16 +103,19 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		return RelatedCandidates{}, err
 	}
 	homeStamp.size, homeStamp.modified, homeStamp.changed, homeStamp.links = 0, 0, 0, 0
-	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, homeStamp: homeStamp, bundle: bundle, catalogue: proof, valid: true}
+	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, homeStamp: homeStamp, bundle: bundle, catalogue: proof, absent: absent, valid: true}
 	issue := func(path, message string) {
 		out.Complete = false
 		if len(out.Issues) < 128 {
 			out.Issues = append(out.Issues, CatalogueIssue{Path: path, Message: message})
 		}
 	}
-	signature, err := readAppSignature(ctx, bundle)
-	if err != nil {
-		return RelatedCandidates{}, err
+	signature := AppSignature{State: "unavailable", Groups: []string{}}
+	if absent == nil {
+		signature, err = readAppSignature(ctx, bundle)
+		if err != nil {
+			return RelatedCandidates{}, err
+		}
 	}
 	out.signature = signature
 	groups := map[string]bool{}
@@ -138,7 +157,8 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			issue(home, "The app reached its related-location budget; review additional files separately.")
 			return errRelatedBudget
 		}
-		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete}
+		historicalUncertain := absent != nil && (relation != "identifier" || relatedWithin(path, filepath.Join(home, "Library", "Application Scripts")) || relatedWithin(path, filepath.Join(home, "Library", "LaunchAgents")))
+		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete || historicalUncertain}
 		if !location.Shared {
 			var err error
 			location.Shared, err = claimedByAnother(ctx, home, path, claims)
@@ -151,6 +171,8 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			location.KeptBecause = "Group or documented shared data may be used by other apps and extensions."
 		case location.Shared:
 			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
+		case historicalUncertain:
+			location.KeptBecause = "A historical name or helper relationship does not establish current ownership. Review this location separately."
 		case location.Uncertain:
 			location.KeptBecause = "The app catalogue is incomplete; another app may use this data."
 		}
