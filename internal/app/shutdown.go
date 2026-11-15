@@ -30,6 +30,10 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 	}
 	done := make(chan struct{})
 	a.shutdown = done
+	for _, entry := range a.appPresence {
+		a.retireAppPresenceLocked(entry)
+	}
+	a.cancelledAppPresence = nil
 	if entry := a.appInspections[a.activeAppInspection]; entry != nil && entry.stop != nil {
 		entry.stop()
 	}

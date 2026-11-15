@@ -54,39 +54,28 @@ func (before PresenceObservation) Compare(ctx context.Context, current Catalogue
 	if !before.valid || !current.Proof().Complete() {
 		return nil, errors.New("application presence comparison needs two complete owned observations")
 	}
+	return before.compare(ctx, current, indexPresence(current))
+}
+
+// compare is internal: its caller validates the current owned catalogue once.
+// A history reuses that index across its baseline and bounded pending records.
+func (before PresenceObservation) compare(ctx context.Context, current Catalogue, index presenceIndex) ([]PresenceChange, error) {
 	if !slices.Equal(before.source.Directories, current.source.Directories) || !slices.Equal(before.source.AdditionalBundles, current.source.AdditionalBundles) {
 		return nil, errors.New("application presence locations changed; start a new observation")
-	}
-	type object struct{ device, inode uint64 }
-	byPath := make(map[string]int, len(current.Bundles))
-	byObject := make(map[object]int, len(current.Bundles))
-	byID := make(map[string]int, len(current.Bundles))
-	for index, app := range current.Bundles {
-		byPath[app.Path] = index
-		byObject[object{app.stamp.directory.device, app.stamp.directory.inode}] = index
-		// Catalogue order is deterministic; only an example of an existing copy
-		// is needed to suppress a disappearance, never an exhaustive copy list.
-		if _, exists := byID[strings.ToLower(app.BundleID)]; !exists {
-			byID[strings.ToLower(app.BundleID)] = index
-		}
-	}
-	parents := make(map[string]fileIdentity, len(current.directories))
-	for _, parent := range current.directories {
-		parents[parent.path] = presenceParentIdentity(parent.stamp)
 	}
 	previousParents := make(map[string]fileIdentity, len(before.directories))
 	for _, parent := range before.directories {
 		previousParents[parent.path] = presenceParentIdentity(parent.stamp)
 	}
 	changes := []PresenceChange{}
-	for index, app := range before.bundles {
-		if index%64 == 0 {
+	for position, app := range before.bundles {
+		if position%64 == 0 {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
 		}
 		change := PresenceChange{Before: app}
-		if position, ok := byPath[app.Path]; ok {
+		if position, ok := index.byPath[app.Path]; ok {
 			next := current.Bundles[position]
 			if next == app {
 				continue
@@ -97,16 +86,16 @@ func (before PresenceObservation) Compare(ctx context.Context, current Catalogue
 			} else {
 				change.Kind = "replaced"
 			}
-		} else if position, ok := byObject[object{app.stamp.directory.device, app.stamp.directory.inode}]; ok {
+		} else if position, ok := index.byObject[presenceObject{app.stamp.directory.device, app.stamp.directory.inode}]; ok {
 			next := current.Bundles[position]
 			change.Kind, change.After = "moved", &next
-		} else if position, ok := byID[strings.ToLower(app.BundleID)]; ok {
+		} else if position, ok := index.byID[strings.ToLower(app.BundleID)]; ok {
 			next := current.Bundles[position]
 			change.Kind, change.After = "other-copy", &next
 		} else {
 			parent := filepath.Dir(app.Path)
 			old, observedBefore := previousParents[parent]
-			latest, observedNow := parents[parent]
+			latest, observedNow := index.parents[parent]
 			if current.nonBundles[sha256.Sum256([]byte(strings.ToLower(app.Path)))] {
 				change.Kind = "unavailable"
 				change.Reason = "An app-shaped file or link occupies this location."

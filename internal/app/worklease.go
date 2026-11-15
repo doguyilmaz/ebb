@@ -32,6 +32,7 @@ func (a *App) reserveWorkLocked() (func(), error) {
 		return nil, fmt.Errorf("reserve saved scan: %w", err)
 	}
 	a.workActive = true
+	a.workEpoch++
 	a.operations.Add(1)
 	return func() {
 		a.mu.Lock()

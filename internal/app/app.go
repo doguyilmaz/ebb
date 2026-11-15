@@ -44,6 +44,7 @@ type App struct {
 	operations sync.WaitGroup
 	shutdown   chan struct{}
 	workActive bool
+	workEpoch  uint64 // every admitted heavy task, including one finished during a metadata read
 	handoff    *handoffReservation
 	// cfg is replaced each time config.toml is read again, which page
 	// requests do all the time, so it is read through Config.
@@ -88,6 +89,9 @@ type App struct {
 	appInspections          map[string]*appInspectionEntry
 	activeAppInspection     string
 	cancelledAppInspections map[string]time.Time
+	appPresence             map[string]*appPresenceSession
+	cancelledAppPresence    map[string]time.Time
+	presenceReads           int
 	restoreReceipts         []restoreReceipt
 	restoreReceiptRevision  string
 	// externalReload is called after Last accepts a result saved by another

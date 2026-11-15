@@ -362,6 +362,33 @@ export interface AppInspectionState {
   error?: string;
 }
 
+export interface AppPresenceRequest {
+  id: string;
+  paths?: string[] | null;
+}
+
+export interface PresenceCandidate {
+  id: string;
+  application: Bundle;
+  detected: string;
+  checked: string;
+  expires: string;
+  state: string;
+  reason: string;
+}
+
+export interface AppPresenceState {
+  id: string;
+  state: string;
+  created: string;
+  expires: string;
+  checked?: string | null;
+  locations: string[] | null;
+  candidates: PresenceCandidate[] | null;
+  issues?: CatalogueIssue[] | null;
+  error?: string;
+}
+
 export interface Catalogue {
   apps: Bundle[] | null;
   locations: string[] | null;

@@ -19,6 +19,7 @@ import (
 
 func (s *Server) dataRoutes() {
 	s.appInspectionRoutes()
+	s.appPresenceRoutes()
 	s.api("GET /api/v1/status", s.status)
 	s.api("POST /api/v1/scans", s.startScan)
 	s.api("GET /api/v1/scans/current", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.ScanState(), nil })
