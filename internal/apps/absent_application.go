@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -26,6 +27,23 @@ type AbsentApplication struct {
 	parent      walk.InspectionLocation
 	env         sys.Env
 	valid       bool
+	owner       func() error
+	expires     time.Time
+}
+
+// BindOwner can only narrow a private proof to one expiring helper owner. The
+// callback must be concurrency-safe, cheap and perform no filesystem I/O. It is
+// checked at every namespace guard, including each selected execution item.
+// A bound proof cannot be rebound; public JSON carries neither guard.
+func (absent AbsentApplication) BindOwner(expires time.Time, validate func() error) (AbsentApplication, error) {
+	if !absent.valid || absent.env == nil || absent.owner != nil || validate == nil || !absent.env.Now().Before(expires) {
+		return AbsentApplication{}, ErrAppAbsenceUnknown
+	}
+	if err := validate(); err != nil {
+		return AbsentApplication{}, err
+	}
+	absent.owner, absent.expires = validate, expires
+	return absent, nil
 }
 
 func (observation PresenceObservation) VerifyAbsent(ctx context.Context, env sys.Env) (AbsentApplication, Catalogue, error) {
@@ -88,6 +106,14 @@ func (absent AbsentApplication) CheckLocation(ctx context.Context) error {
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if absent.owner != nil {
+		if !absent.env.Now().Before(absent.expires) {
+			return ErrAppAbsenceUnknown
+		}
+		if err := absent.owner(); err != nil {
+			return err
+		}
 	}
 	if err := absent.parent.Revalidate(ctx); err != nil {
 		if ctx.Err() != nil {

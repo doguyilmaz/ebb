@@ -21,13 +21,15 @@ const maxAppInspectionBytes = 128 << 20
 var ErrNoAppInspection = errors.New("application inspection expired or is unavailable; inspect the app again")
 
 type appInspectionEntry struct {
-	state  api.AppInspectionState
-	result *apps.Inspection
-	stop   context.CancelFunc
-	done   chan struct{}
-	bytes  uint64
-	expiry *time.Timer
-	config [32]byte
+	state     api.AppInspectionState
+	result    *apps.Inspection
+	stop      context.CancelFunc
+	done      chan struct{}
+	bytes     uint64
+	expiry    *time.Timer
+	config    [32]byte
+	presence  *appPresenceSession
+	candidate string
 }
 
 func (a *App) appCatalogueSource(paths []string) (apps.CatalogueSource, error) {
@@ -83,13 +85,19 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 	}
 	cfg := a.reloadConfig()
 	configStamp := a.appInspectionConfigStamp(cfg)
-	paths := slices.Clone(req.Paths)
-	if !slices.Contains(paths, req.Path) {
-		paths = append(paths, req.Path)
-	}
-	source, err := a.appCatalogueSource(paths)
-	if err != nil {
-		return api.AppInspectionState{}, err
+	var source apps.CatalogueSource
+	if req.Presence == nil {
+		paths := slices.Clone(req.Paths)
+		if !slices.Contains(paths, req.Path) {
+			paths = append(paths, req.Path)
+		}
+		var err error
+		source, err = a.appCatalogueSource(paths)
+		if err != nil {
+			return api.AppInspectionState{}, err
+		}
+	} else if req.Path != "" || len(req.Paths) != 0 || !validAppInspectionID(req.Presence.Session) || !validAppInspectionID(req.Presence.Candidate) {
+		return api.AppInspectionState{}, errors.New("a leftover review needs only its observation session and candidate")
 	}
 	a.mu.Lock()
 	if err := requestCtx.Err(); err != nil {
@@ -112,6 +120,19 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 		a.mu.Unlock()
 		return api.AppInspectionState{}, ErrWorkBusy
 	}
+	var observation apps.PresenceObservation
+	var presence *appPresenceSession
+	var candidate string
+	var candidateExpiry time.Time
+	if req.Presence != nil {
+		var err error
+		presence, observation, req.Path, candidateExpiry, err = a.absentInspectionSourceLocked(*req.Presence, configStamp)
+		if err != nil {
+			a.mu.Unlock()
+			return api.AppInspectionState{}, err
+		}
+		candidate = req.Presence.Candidate
+	}
 	finish, err := a.reserveWorkLocked()
 	if err != nil {
 		a.mu.Unlock()
@@ -119,7 +140,14 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	now := a.Env.Now()
-	entry := &appInspectionEntry{state: api.AppInspectionState{ID: req.ID, Path: req.Path, State: "running", Created: now, Expires: now.Add(appInspectionLifetime)}, stop: cancel, done: make(chan struct{}), config: configStamp}
+	expires := now.Add(appInspectionLifetime)
+	if presence != nil {
+		a.renewAppPresenceLocked(presence)
+		if candidateExpiry.Before(expires) {
+			expires = candidateExpiry
+		}
+	}
+	entry := &appInspectionEntry{state: api.AppInspectionState{ID: req.ID, Path: req.Path, State: "running", Created: now, Expires: expires}, stop: cancel, done: make(chan struct{}), config: configStamp, presence: presence, candidate: candidate}
 	a.appInspections[req.ID] = entry
 	a.activeAppInspection = req.ID
 	// Keep final publication/notification owned after releasing the work lease,
@@ -137,8 +165,19 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 			}
 			cancel()
 			finish()
+			var currentConfig [32]byte
+			if entry.presence != nil {
+				currentConfig = a.appInspectionConfigStamp(a.reloadConfig())
+			}
 			a.mu.Lock()
 			entry.stop = nil
+			if workErr == nil && entry.presence != nil {
+				if currentConfig != entry.config {
+					workErr = ErrAppInspectionChanged
+				} else {
+					workErr = a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config)
+				}
+			}
 			if workErr == nil && a.shutdown != nil {
 				workErr = ErrShuttingDown
 			}
@@ -183,6 +222,35 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 				done(state)
 			}
 		}()
+		progressFn := func(p walk.Progress) {
+			value := api.Progress{Phase: "inspecting-app", Path: a.Links.Display(p.Path), Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, ElapsedMs: p.Elapsed.Milliseconds()}
+			a.mu.Lock()
+			entry.state.Progress = &value
+			state := entry.state
+			a.mu.Unlock()
+			if progress != nil {
+				progress(state)
+			}
+		}
+		options := apps.InspectionOptions{Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads}
+		if presence != nil {
+			var absent apps.AbsentApplication
+			var catalogue apps.Catalogue
+			absent, catalogue, workErr = observation.VerifyAbsent(ctx, a.Env)
+			if workErr != nil {
+				return
+			}
+			absent, workErr = absent.BindOwner(expires, func() error {
+				a.mu.Lock()
+				defer a.mu.Unlock()
+				return a.absentInspectionOwnerLocked(presence, candidate, configStamp)
+			})
+			if workErr != nil {
+				return
+			}
+			result, workErr = apps.InspectAbsentApplication(ctx, options, absent, catalogue, progressFn)
+			return
+		}
 		catalogue, err := source.Read(ctx)
 		if err != nil {
 			workErr = err
@@ -193,16 +261,7 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 			workErr = err
 			return
 		}
-		result, workErr = apps.InspectApplication(ctx, apps.InspectionOptions{Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads}, bundle, catalogue, func(p walk.Progress) {
-			value := api.Progress{Phase: "inspecting-app", Path: a.Links.Display(p.Path), Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, ElapsedMs: p.Elapsed.Milliseconds()}
-			a.mu.Lock()
-			entry.state.Progress = &value
-			state := entry.state
-			a.mu.Unlock()
-			if progress != nil {
-				progress(state)
-			}
-		})
+		result, workErr = apps.InspectApplication(ctx, options, bundle, catalogue, progressFn)
 		if workErr == nil {
 			workErr = ctx.Err()
 		}
@@ -279,6 +338,10 @@ func (a *App) AppInspection(ctx context.Context, id string, wait bool) (api.AppI
 		a.mu.Unlock()
 		return api.AppInspectionState{}, ErrNoAppInspection
 	}
+	if entry.presence != nil && a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config) != nil {
+		a.mu.Unlock()
+		return api.AppInspectionState{}, ErrNoAppInspection
+	}
 	done := entry.done
 	a.mu.Unlock()
 	if wait {
@@ -289,6 +352,10 @@ func (a *App) AppInspection(ctx context.Context, id string, wait bool) (api.AppI
 		}
 	}
 	a.mu.Lock()
+	if a.appInspections[id] != entry || !a.Env.Now().Before(entry.state.Expires) || entry.presence != nil && a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config) != nil {
+		a.mu.Unlock()
+		return api.AppInspectionState{}, ErrNoAppInspection
+	}
 	state := entry.state
 	result := entry.result
 	a.mu.Unlock()

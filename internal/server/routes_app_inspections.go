@@ -28,6 +28,9 @@ func (s *Server) appInspectionRoutes() {
 		// details stay behind the local-owner inspection endpoint.
 		state, err := s.app.StartAppInspectionContext(r.Context(), req, nil, func(api.AppInspectionState) { s.Notify(api.EventAppInspectionChanged, nil) })
 		if err != nil {
+			if req.Presence != nil {
+				return nil, appPresenceError(err)
+			}
 			if operationUnavailable(err) {
 				return nil, err
 			}

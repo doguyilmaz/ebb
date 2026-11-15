@@ -179,11 +179,13 @@ func (a *App) readAppPresence(requestCtx context.Context, entry *appPresenceSess
 	if readErr != nil {
 		entry.issues = nil
 		entry.message = "The app library could not be checked. The previous observations are kept."
+		a.retireAbsentAppReviewsLocked(entry, "")
 		return a.appPresenceViewLocked(entry), nil
 	}
 	if !catalogue.Complete {
 		entry.issues = slices.Clone(catalogue.Issues)
 		entry.message = "Some app locations could not be checked. The previous observations are kept."
+		a.retireAbsentAppReviewsLocked(entry, "")
 		return a.appPresenceViewLocked(entry), nil
 	}
 	if historyErr != nil {
@@ -192,9 +194,11 @@ func (a *App) readAppPresence(requestCtx context.Context, entry *appPresenceSess
 		if errors.Is(historyErr, apps.ErrPresenceHistoryFull) {
 			entry.message = historyErr.Error()
 		}
+		a.retireAbsentAppReviewsLocked(entry, "")
 		return a.appPresenceViewLocked(entry), nil
 	}
 	entry.history, entry.message, entry.issues = history, "", nil
+	a.reconcileAbsentAppReviewsLocked(entry)
 	a.renewAppPresenceLocked(entry)
 	return a.appPresenceViewLocked(entry), nil
 }
@@ -229,6 +233,7 @@ func (a *App) DismissAppPresence(id, candidate string) (api.AppPresenceState, er
 		return api.AppPresenceState{}, err
 	}
 	entry.history = history
+	a.retireAbsentAppReviewsLocked(entry, candidate)
 	a.renewAppPresenceLocked(entry)
 	return a.appPresenceViewLocked(entry), nil
 }
@@ -323,6 +328,7 @@ func (a *App) expireAppPresence(entry *appPresenceSession) {
 
 func (a *App) retireAppPresenceLocked(entry *appPresenceSession) {
 	delete(a.appPresence, entry.id)
+	a.retireAbsentAppReviewsLocked(entry, "")
 	if entry.stop != nil {
 		entry.stop()
 		entry.stop = nil
@@ -332,6 +338,17 @@ func (a *App) retireAppPresenceLocked(entry *appPresenceSession) {
 		entry.expiry = nil
 	}
 	entry.history = apps.PresenceHistory{}
+}
+
+func (a *App) retireChangedAppPresenceReviewsLocked(config [32]byte) {
+	for _, entry := range a.appPresence {
+		if entry.config != config {
+			// Revoke measurement/plan owners immediately. Keep the session's
+			// existing one-shot settings-changed response; its next access or
+			// admitted read completion retires the history and timer.
+			a.retireAbsentAppReviewsLocked(entry, "")
+		}
+	}
 }
 
 func (a *App) pruneAppPresenceLocked() {

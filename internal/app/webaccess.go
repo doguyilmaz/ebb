@@ -42,6 +42,9 @@ func (a *App) reloadConfig() config.Config {
 	if cfg, err := loadConfig(a.Env); err == nil {
 		a.mu.Lock()
 		a.cfg = cfg
+		if len(a.appPresence) > 0 {
+			a.retireChangedAppPresenceReviewsLocked(a.appInspectionConfigStamp(cfg))
+		}
 		a.mu.Unlock()
 		return cfg
 	}
@@ -54,6 +57,9 @@ func (a *App) SaveConfig(cfg config.Config) error {
 	}
 	a.mu.Lock()
 	a.cfg = cfg
+	if len(a.appPresence) > 0 {
+		a.retireChangedAppPresenceReviewsLocked(a.appInspectionConfigStamp(cfg))
+	}
 	a.mu.Unlock()
 	return nil
 }

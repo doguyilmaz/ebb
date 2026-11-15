@@ -30,6 +30,12 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 		a.mu.Unlock()
 		return nil, ErrAppInspectionChanged
 	}
+	if entry.presence != nil {
+		if err := a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config); err != nil {
+			a.mu.Unlock()
+			return nil, ErrAppInspectionChanged
+		}
+	}
 	if entry.state.Path != req.App {
 		a.mu.Unlock()
 		return nil, errors.New("application path does not belong to this inspection")
@@ -74,6 +80,9 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 	if entry.result != inspection || !a.Env.Now().Before(entry.state.Expires) {
 		return nil, ErrNoAppInspection
 	}
+	if entry.presence != nil && a.absentInspectionOwnerLocked(entry.presence, entry.candidate, entry.config) != nil {
+		return nil, ErrAppInspectionChanged
+	}
 	if a.plans == nil {
 		a.plans = map[string]*planEntry{}
 	}
@@ -91,7 +100,7 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 	if retained+proof.RetainedBytes() > 64<<20 {
 		return nil, errors.New("finish or discard existing application reviews before creating another")
 	}
-	registered := &planEntry{plan: plan, appInspection: proof, appInspectionConfig: configStamp, localOnly: true}
+	registered := &planEntry{plan: plan, appInspection: proof, appInspectionConfig: configStamp, appPresence: entry.presence, appCandidate: entry.candidate, localOnly: true}
 	a.plans[plan.ID] = registered
 	registered.appInspectionExpiry = time.AfterFunc(plan.Expires.Sub(a.Env.Now()), func() {
 		a.mu.Lock()
@@ -184,6 +193,8 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 // execution after releasing its proof.
 func (entry *planEntry) retireAppInspectionProof() {
 	entry.appInspection = nil
+	entry.appPresence = nil
+	entry.appCandidate = ""
 	if entry.appInspectionExpiry != nil {
 		entry.appInspectionExpiry.Stop()
 		entry.appInspectionExpiry = nil

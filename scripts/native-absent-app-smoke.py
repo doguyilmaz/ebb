@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Verify an exact helper's absent-app review in one exclusively owned home."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def request(base, token, method, route, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base + route, data=data, method=method,
+                                 headers={"Authorization": "Bearer " + token,
+                                          "Content-Type": "application/json"})
+    try:
+        response = urllib.request.build_opener(NoRedirect).open(req, timeout=30)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        raw = response.read((1 << 20) + 1)
+        check(len(raw) <= 1 << 20, "owned response exceeded its bound")
+        return response.status, json.loads(raw) if raw else None
+
+
+def run(engine):
+    engine = engine.resolve(strict=True)
+    check(engine.is_file() and os.access(engine, os.X_OK), "helper must be executable")
+    root = Path(tempfile.mkdtemp(prefix="ebb-absent-app-probe-")).resolve()
+    identity = root.stat()
+    process, safe_to_remove = None, True
+    result = {"helper": str(engine), "helperSHA256": hashlib.sha256(engine.read_bytes()).hexdigest(),
+              "checks": [], "requestMilliseconds": []}
+    try:
+        home, temporary = root / "home", root / "tmp"
+        home.mkdir(mode=0o700)
+        temporary.mkdir(mode=0o700)
+        app = home / "Applications" / "Ebb Absent Fixture.app"
+        bundle_id = "org.example.ebbAbsentFixture." + uuid.uuid4().hex
+        info = plistlib.dumps({"CFBundleIdentifier": bundle_id, "CFBundleName": "Ebb Absent Fixture",
+                              "CFBundleShortVersionString": "1.0.0"})
+
+        def make_app():
+            (app / "Contents").mkdir(parents=True, mode=0o700)
+            (app / "Contents" / "Info.plist").write_bytes(info)
+
+        make_app()
+        data = home / "Library" / "Preferences" / (bundle_id + ".plist")
+        data.parent.mkdir(parents=True, mode=0o700)
+        expected = b"owned absent-app preference\x00\x7f" * 32
+        data.write_bytes(expected)
+        cache = home / "Library" / "Caches" / bundle_id
+        cache.mkdir(parents=True, mode=0o700)
+        cached_file = cache / "cached.bin"
+        cached_bytes = b"owned absent-app cache" * 128
+        cached_file.write_bytes(cached_bytes)
+        kept = home / "Library" / "Application Support" / "Ebb Absent Fixture" / "keep.bin"
+        kept.parent.mkdir(parents=True, mode=0o700)
+        kept.write_bytes(b"historical names are kept")
+        trash = home / ".Trash"
+        trash.mkdir(mode=0o700)
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        environment = {"PATH": "/usr/bin:/bin", "TMPDIR": str(temporary),
+                       "EBB_HOME": str(home), "EBB_SANDBOX": "1"}
+        with tempfile.TemporaryFile() as log:
+            safe_to_remove = False
+            process = subprocess.Popen([str(engine), "serve", "--port", str(port)], env=environment,
+                                       cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            state_root = home / ".local" / "state" / "ebb"
+            deadline, discovered = time.monotonic() + 15, False
+            while time.monotonic() < deadline:
+                check(process.poll() is None, "owned helper exited during startup")
+                try:
+                    record = json.loads((state_root / "server.json").read_text())
+                    discovered = (record.get("pid") == process.pid and record.get("port") == port
+                                  and (state_root / "ui-token").is_file())
+                    if discovered:
+                        break
+                except (FileNotFoundError, json.JSONDecodeError):
+                    pass
+                time.sleep(0.05)
+            check(discovered, "owned helper discovery did not settle")
+            base = "http://127.0.0.1:" + str(port) + "/api/v1"
+            token = (state_root / "ui-token").read_text().strip()
+
+            def call(method, route, body=None):
+                return request(base, token, method, route, body)
+
+            code, health = call("GET", "/health")
+            check(code == 200 and "app-observation-review-v1" in health.get("capabilities", []),
+                  "exact helper lacks observation-review capability")
+            result["helperVersion"] = health.get("version")
+            session = uuid.uuid4().hex
+            code, state = call("POST", "/apps/presence", {"id": session})
+            check(code == 200 and state.get("state") == "watching", "initial owned observation failed")
+            route = "/apps/presence/" + session
+            original = trash / "original.app"
+            app.rename(original)
+
+            def candidate():
+                code, state = call("POST", route + "/refresh")
+                check(code == 200 and state.get("state") == "watching" and len(state.get("candidates", [])) == 1,
+                      "owned disappearance did not settle")
+                return state["candidates"][0]["id"]
+
+            def inspect(candidate_id):
+                identifier = uuid.uuid4().hex
+                started = time.monotonic()
+                code, state = call("POST", "/apps/inspections", {"id": identifier,
+                                   "presence": {"session": session, "candidate": candidate_id}})
+                check(code == 202 and state.get("path") == str(app), "fresh absent review not admitted")
+                code, state = call("GET", "/apps/inspections/" + identifier + "?wait=1")
+                result["requestMilliseconds"].append({"operation": "fresh-absent-review", "milliseconds": (time.monotonic() - started) * 1000})
+                check(code == 200 and state.get("state") == "ready", "fresh absent review did not become ready")
+                report = state["report"]
+                check(report.get("applicationMissing") is True and all(item["role"] == "data" for item in report["locations"]),
+                      "missing application became a removal target")
+                measured = {item["path"] for item in report["locations"] if item["state"] == "measured" and item.get("bytes", 0) > 0}
+                check({str(data), str(cache)} <= measured, "fresh exact data was not measured")
+                historical = next((item for item in report["locations"] if item["path"] == str(kept.parent)), {})
+                check(historical.get("state") == "kept" and historical.get("uncertain") is True and "bytes" not in historical,
+                      "historical name match became an eligible measurement")
+                return identifier
+
+            def review(identifier):
+                started = time.monotonic()
+                code, plan = call("POST", "/plans", {"app": str(app), "appInspection": identifier,
+                                  "appPaths": [str(data), str(cache)], "source": "native-absent-smoke"})
+                result["requestMilliseconds"].append({"operation": "review-plan", "milliseconds": (time.monotonic() - started) * 1000})
+                check(code == 200 and plan.get("needsApproval") is True and len(plan["items"]) == 2
+                      and all(not item.get("blocked") for item in plan["items"]), "fresh data plan failed")
+                return plan
+
+            first_candidate = candidate()
+            identifier = inspect(first_candidate)
+            plan = review(identifier)
+            code, _ = call("POST", "/plans/" + plan["id"] + "/execute")
+            check(code == 409 and data.read_bytes() == expected and cached_file.read_bytes() == cached_bytes,
+                  "approval was bypassed")
+            code, _ = call("POST", "/plans/" + plan["id"] + "/approve")
+            check(code == 200, "approve failed")
+            started = time.monotonic()
+            code, receipt = call("POST", "/plans/" + plan["id"] + "/execute")
+            result["requestMilliseconds"].append({"operation": "approved-execute", "milliseconds": (time.monotonic() - started) * 1000})
+            check(code == 200 and receipt.get("done") == 2 and receipt.get("refused") == 0 and receipt.get("failed") == 0
+                  and len(receipt["ops"]) == 2 and all(op.get("trashUrl") for op in receipt["ops"]), "approved data Trash failed")
+            check(not data.exists() and not cache.exists() and original.exists() and kept.exists(), "cleanup affected wrong locations")
+            for op in receipt["ops"]:
+                code, _ = call("POST", "/ops/" + op["id"] + "/undo")
+                check(code == 204, "owned data Undo failed")
+            check(data.read_bytes() == expected and cached_file.read_bytes() == cached_bytes, "Undo changed owned bytes")
+            result["checks"].append("real native absence lookup, fresh exact data review, approval, two-item Trash and byte-exact Undo")
+            result["checks"].append("missing bundle excluded; historical name location kept and unmeasured")
+
+            identifier = inspect(first_candidate)
+            plan = review(identifier)
+            code, _ = call("POST", "/plans/" + plan["id"] + "/approve")
+            check(code == 200, "reinstall review approval failed")
+            make_app()
+            code, _ = call("POST", "/plans/" + plan["id"] + "/execute")
+            check(code == 409 and data.read_bytes() == expected and cached_file.read_bytes() == cached_bytes,
+                  "same-version reinstall did not refuse old review")
+            code, state = call("POST", route + "/refresh")
+            check(code == 200 and state.get("candidates") == [], "reinstall did not resolve history")
+            app.rename(trash / "reinstalled.app")
+            second_candidate = candidate()
+            check(second_candidate != first_candidate, "new disappearance reused a retired handle")
+            identifier = inspect(second_candidate)
+            plan = review(identifier)
+            code, _ = call("DELETE", route + "/candidates/" + second_candidate)
+            check(code == 200, "candidate dismissal failed")
+            code, _ = call("POST", "/plans/" + plan["id"] + "/approve")
+            check(code == 410, "dismissed owner kept pending approval authority")
+            code, _ = call("POST", "/plans/" + plan["id"] + "/execute")
+            check(code == 410, "dismissed owner kept pending execution authority")
+            code, _ = call("GET", "/apps/inspections/" + identifier)
+            check(code == 410, "dismissed owner kept measured report authority")
+            result["checks"].append("same-version reinstall refuses old plan; new cycle gets new handle; dismissal retires pending scopes/approval/execution")
+            code, _ = call("DELETE", route)
+            check(code == 204, "stop failed")
+            code, status = call("GET", "/status")
+            check(code == 200 and status.get("last") is None and data.read_bytes() == expected
+                  and cached_file.read_bytes() == cached_bytes and kept.read_bytes() == b"historical names are kept",
+                  "private review changed unrelated data or created a global scan")
+            result["globalScanCreated"] = False
+            result["nativeAppLaunchedOrRegistered"] = False
+    finally:
+        if process is not None:
+            if process.poll() is None:
+                process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+            safe_to_remove = process.poll() is not None
+        if safe_to_remove:
+            current = root.lstat()
+            check(root.resolve() == root and (current.st_dev, current.st_ino, current.st_uid)
+                  == (identity.st_dev, identity.st_ino, os.getuid()), "owned fixture root changed")
+            shutil.rmtree(root)
+            result["fixtureRemovedAfterOwnerExit"] = True
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("helper", type=Path)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    evidence = run(args.helper)
+    if args.output:
+        args.output.write_text(json.dumps(evidence, indent=2) + "\n")
+    print(json.dumps(evidence, indent=2))

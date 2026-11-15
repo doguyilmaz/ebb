@@ -8,7 +8,7 @@ import (
 func engineCapabilities() []string {
 	capabilities := []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "shared-heavy-operations-v1", "idle-engine-handoff-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", "directory-list-v1", "operation-pages-v1", state.ServiceTransitionCapability}
 	if apps.DirectInspectionSupported {
-		capabilities = append(capabilities, "direct-app-inspection-v1")
+		capabilities = append(capabilities, "direct-app-inspection-v1", "app-observation-review-v1")
 	}
 	return capabilities
 }

@@ -293,10 +293,16 @@ export interface AppCatalogueRequest {
   paths?: string[] | null;
 }
 
+export interface AppPresenceSelection {
+  session: string;
+  candidate: string;
+}
+
 export interface AppInspectionRequest {
   id: string;
-  path: string;
+  path?: string;
   paths?: string[] | null;
+  presence?: AppPresenceSelection | null;
 }
 
 export interface AppSignature {

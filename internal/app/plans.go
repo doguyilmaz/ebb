@@ -24,6 +24,8 @@ type planEntry struct {
 	ran                 bool
 	running             bool
 	appInspection       *apps.InspectionProof
+	appPresence         *appPresenceSession
+	appCandidate        string
 	appInspectionConfig [32]byte
 	localOnly           bool
 	appInspectionExpiry *time.Timer

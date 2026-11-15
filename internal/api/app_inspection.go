@@ -10,9 +10,17 @@ type AppCatalogueRequest struct {
 }
 
 type AppInspectionRequest struct {
-	ID    string   `json:"id"`
-	Path  string   `json:"path"`
-	Paths []string `json:"paths,omitempty"`
+	ID       string                `json:"id"`
+	Path     string                `json:"path,omitempty"`
+	Paths    []string              `json:"paths,omitempty"`
+	Presence *AppPresenceSelection `json:"presence,omitempty"`
+}
+
+// AppPresenceSelection names helper-owned history, never client-owned past
+// metadata. It is mutually exclusive with Path/Paths and requires fresh checks.
+type AppPresenceSelection struct {
+	Session   string `json:"session"`
+	Candidate string `json:"candidate"`
 }
 
 type AppInspectionState struct {
