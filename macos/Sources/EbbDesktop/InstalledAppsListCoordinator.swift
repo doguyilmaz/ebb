@@ -10,31 +10,42 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     private var running: Set<String> = []
     private var updating = false
     private var lastSelection: String?
+    private var context: UUID?
     private var isInteractive = true
     private let cells = NSHashTable<InstalledAppListCell>.weakObjects()
     private(set) var isDetached = false
 
     init(selection: Binding<String?>) { self.selection = selection }
 
-    func update(listing: InstalledAppsListing, running: Set<String>) {
+    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil) {
         guard !isDetached else { return }
         updating = true
         defer { updating = false }
-        let position = table?.enclosingScrollView?.contentView.bounds.minY ?? 0
+        let scroll = table?.enclosingScrollView
+        let position = (scroll as? NativeFileScrollView)?.retainedPosition ?? scroll?.contentView.bounds.minY ?? 0
+        let height = max(1, (table?.rowHeight ?? 66) + (table?.intercellSpacing.height ?? 0))
+        let top = max(0, Int(position / height))
+        let anchor = self.listing.entries.indices.contains(top) ? self.listing.entries[top].path : nil
+        let offset = position - CGFloat(top) * height
         let dataChanged = self.listing !== listing
-        let orderChanged = dataChanged && self.listing.paths != listing.paths
         let statusChanged = self.running != running
         let requested = selection.wrappedValue
         let selectionChanged = requested != lastSelection
+        let contextChanged = context != self.context
+        self.context = context
         self.listing = listing; self.running = running
         if dataChanged { table?.reloadData() }
         else if statusChanged { refreshRunning() }
         let index = listing.row(for: requested) ?? -1
         if table?.selectedRow != index { table?.selectRowIndexes(index < 0 ? [] : IndexSet(integer: index), byExtendingSelection: false) }
-        if index >= 0 && (selectionChanged || orderChanged) { table?.scrollRowToVisible(index) }
-        else if dataChanged, let scroll = table?.enclosingScrollView {
-            if let native = scroll as? NativeFileScrollView { native.restore(to: position) }
-            else { scroll.contentView.scroll(to: CGPoint(x: 0, y: position)); scroll.reflectScrolledClipView(scroll.contentView) }
+        if index >= 0 && (selectionChanged || contextChanged) {
+            (scroll as? NativeFileScrollView)?.cancelRestoration()
+            table?.scrollRowToVisible(index)
+        }
+        else if dataChanged, let scroll {
+            let retained = contextChanged ? 0 : anchor.flatMap { listing.row(for: $0) }.map { CGFloat($0) * height + offset } ?? position
+            if let native = scroll as? NativeFileScrollView { native.restore(to: retained) }
+            else { scroll.contentView.scroll(to: CGPoint(x: 0, y: retained)); scroll.reflectScrolledClipView(scroll.contentView) }
         }
         lastSelection = requested
     }
@@ -78,6 +89,6 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         table?.delegate = nil; table?.dataSource = nil
         if let native = table as? NativeFileTableView { native.contextMenuProvider = nil; native.keyHandler = nil }
         table?.reloadData(); table = nil
-        listing = InstalledAppsListing(apps: []); running = []; selection = .constant(nil); lastSelection = nil
+        listing = InstalledAppsListing(apps: []); running = []; selection = .constant(nil); lastSelection = nil; context = nil
     }
 }

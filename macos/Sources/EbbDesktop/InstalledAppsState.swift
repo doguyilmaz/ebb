@@ -7,13 +7,15 @@ final class InstalledAppsState: ObservableObject {
     @Published var page: AppsPage = .library
     @Published var choosingApplication = false
     @Published var selectedPath: String?
-    @Published var filter: String { didSet { if filter != oldValue { preferences.set(filter, forKey: "apps.filter"); rebuild() } } }
-    @Published var sort: String { didSet { if sort != oldValue { preferences.set(sort, forKey: "apps.sort"); rebuild() } } }
+    @Published var filter: String { didSet { if filter != oldValue { preferences.set(filter, forKey: "apps.filter"); listContext = UUID(); rebuild() } } }
+    @Published var sort: String { didSet { if sort != oldValue { preferences.set(sort, forKey: "apps.sort"); listContext = UUID(); rebuild() } } }
     @Published private(set) var listing = InstalledAppsListing(apps: [])
     @Published private(set) var catalogue: ApplicationCatalogue?
+    @Published private(set) var catalogueReadID = UUID()
     @Published var showsDiskScan = false {
         didSet {
             guard showsDiskScan != oldValue else { return }
+            listContext = UUID()
             rebuild()
             if listing.row(for: selectedPath) == nil { selectedPath = listing.entries.first?.path }
         }
@@ -21,6 +23,7 @@ final class InstalledAppsState: ObservableObject {
     @Published private(set) var chosenPaths: [String] = []
     var pendingURL: URL?
     var sourceRequest = UUID()
+    private(set) var listContext = UUID()
     private var inventory: [InstalledApp] = []
     private var catalogueRows: [String: ApplicationMetadata] = [:]
     private var removalChoices: [String: Set<String>] = [:]
@@ -65,6 +68,8 @@ final class InstalledAppsState: ObservableObject {
     }
 
     func replaceCatalogue(_ catalogue: ApplicationCatalogue) {
+        catalogueReadID = UUID()
+        guard self.catalogue != catalogue else { return }
         self.catalogue = catalogue
         catalogueRows = catalogue.apps.reduce(into: [:]) { if $0[$1.path] == nil { $0[$1.path] = $1 } }
         guard !showsDiskScan else { return }

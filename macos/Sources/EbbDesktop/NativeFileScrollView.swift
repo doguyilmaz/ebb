@@ -11,6 +11,9 @@ final class NativeFileScrollView: NSScrollView {
         needsLayout = true
     }
 
+    // Explicit navigation supersedes a passive reload's saved viewport.
+    func cancelRestoration() { restoration = nil }
+
     override func layout() {
         super.layout()
         guard let position = restoration, contentSize.height > 0, documentView != nil else { return }

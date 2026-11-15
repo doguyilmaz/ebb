@@ -1,0 +1,93 @@
+import Combine
+import EbbCore
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class AppLibraryRefreshTests: XCTestCase {
+    private let app = ApplicationMetadata(name: "Studio", bundleId: "org.example.Studio", version: "1.0.0", path: "/owned/Apps/Studio.app")
+    private func workspace() async throws -> (EbbStore, EbbClient, String, URLSession) {
+        let token = "library-refresh-fixture-" + UUID().uuidString
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: token))
+        let store = EbbStore(appsState: InstalledAppsState(preferences: preferences)); store.connection = .ready(client); store.section = .apps; store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app], locations: ["/owned/Apps"], complete: true))
+        return (store, client, token, session)
+    }
+    private func respond(_ token: String, apps: [ApplicationMetadata], complete: Bool = true) async throws {
+        let catalogue = ApplicationCatalogue(apps: apps, locations: ["/owned/Apps"], complete: complete, issues: complete ? [] : [ApplicationCatalogueIssue(path: "/owned/Apps", message: "Owned partial read")])
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/apps/catalogue", data: try JSONEncoder().encode(catalogue))
+    }
+    func testQuietReadUpdatesMetadataWithoutAGlobalLoadingPanelAndPartialReadKeepsRows() async throws {
+        let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        let updated = ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.0.0", path: app.path)
+        try await respond(token, apps: [updated])
+        let result = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        guard case .updated = result else { XCTFail("Current complete read should publish"); return }
+        XCTAssertEqual(store.appsState.catalogue?.apps, [updated]); XCTAssertFalse(store.loading); XCTAssertNil(store.error)
+        let listing = store.appsState.listing
+        try await respond(token, apps: [], complete: false)
+        let partial = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        guard case .incomplete = partial else { XCTFail("Missing rows in partial data are not removals"); return }
+        XCTAssertTrue(store.appsState.listing === listing); XCTAssertEqual(store.appsState.selectedPath, app.path)
+        let requests = await ReviewFixtureTransport.shared.writes(token); XCTAssertEqual(requests, ["catalogue", "catalogue"])
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+    func testAReadRetiredByManualRefreshCannotReplaceItsNewerLibrary() async throws {
+        let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let old = Task { try await store.refreshObservedAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
+        let updated = ApplicationMetadata(name: "New app", bundleId: "org.example.New", path: "/owned/Apps/New.app")
+        try await respond(token, apps: [updated])
+        await store.load(force: true)
+        await gate.release(); let result = try await old.value
+        guard case .retired = result else { XCTFail("Manual refresh owns the newer page request"); return }
+        XCTAssertEqual(store.appsState.catalogue?.apps, [updated]); XCTAssertNil(store.status?.last)
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+    func testAnInterlockAppearingDuringTheReadDefersInsteadOfReplacingTheLibrary() async throws {
+        let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let listing = store.appsState.listing, gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let read = Task { try await store.refreshObservedAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
+        store.busyAction = "Owned mutation fixture"
+        await gate.release(); let result = try await read.value
+        guard case .deferred = result else { XCTFail("An active mutation should defer publication"); return }
+        XCTAssertTrue(store.appsState.listing === listing)
+        store.busyAction = nil
+        let resumed = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        guard case .updated = resumed else { XCTFail("Idle request should publish"); return }
+        XCTAssertTrue(store.appsState.listing.entries.isEmpty)
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+    func testAReadFromThePreviousConnectionCannotPublish() async throws {
+        let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        try await respond(token, apps: [])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let old = Task { try await store.refreshObservedAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
+        let replacement = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "new-owned-fixture", session: session)
+        store.connection = .ready(replacement)
+        await gate.release(); let result = try await old.value
+        guard case .retired = result else { XCTFail("Old connection"); return }
+        XCTAssertEqual(store.appsState.catalogue?.apps, [app])
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+    func testUpdatedSelectedAppRetiresThePreviousRemovalContext() async throws {
+        let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
+        let inspection = AppInspectionFixtureClient(), ready = expectation(description: "Owned inspection ready")
+        let subscription = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+        store.appInspection.inspect(app, client: inspection, paths: [])
+        await fulfillment(of: [ready], timeout: 2); subscription.cancel()
+        let id = try XCTUnwrap(store.appInspection.phase.ready?.id)
+        try await respond(token, apps: [ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.0.0", path: app.path)])
+        _ = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        XCTAssertNil(store.appInspection.phase.ready)
+        XCTAssertEqual(store.appInspection.phase.displayed?.id, id)
+        guard case .expired = store.appInspection.phase else { XCTFail("Changed app needs another review"); return }
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+}

@@ -6,6 +6,11 @@ struct InstalledAppsList: NSViewRepresentable {
     let listing: InstalledAppsListing
     let running: Set<String>
     @Binding var selection: String?
+    let context: UUID?
+
+    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil) {
+        self.listing = listing; self.running = running; _selection = selection; self.context = context
+    }
 
     func makeCoordinator() -> InstalledAppsListCoordinator { InstalledAppsListCoordinator(selection: $selection) }
 
@@ -45,7 +50,7 @@ struct InstalledAppsList: NSViewRepresentable {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.setInteractive(context.environment.isEnabled)
-        context.coordinator.update(listing: listing, running: running)
+        context.coordinator.update(listing: listing, running: running, context: self.context)
     }
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: InstalledAppsListCoordinator) { coordinator.detach() }
 }

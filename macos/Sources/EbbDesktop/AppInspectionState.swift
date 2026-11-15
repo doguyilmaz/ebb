@@ -88,6 +88,12 @@ final class AppInspectionState: ObservableObject {
         rememberChoice(); expiry?.cancel(); phase = .expired(ready)
     }
 
+    func libraryChanged(path: String) {
+        guard phase.path == path else { return }
+        if let ready = phase.ready { needsRecheck(id: ready.id) }
+        else if phase.isBusy { cancel() }
+    }
+
     private var metadata: ApplicationMetadata? {
         switch phase {
         case .idle: nil

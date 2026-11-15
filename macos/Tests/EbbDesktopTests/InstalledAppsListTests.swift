@@ -45,4 +45,21 @@ final class InstalledAppsListTests: XCTestCase {
         XCTAssertEqual(table.selectedRow, 700)
         XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: 700)))
     }
+
+    func testInsertingAnUnrelatedAppRetainsTheRowBeingReadInsteadOfJumpingToSelection() throws {
+        let apps = (0..<160).map { InstalledApp(name: "App \($0)", bundleId: "org.example.\($0)", path: "/owned/Apps/\($0).app", bytes: 1, alloc: 1, apple: false, rootOwned: false, executable: "App") }
+        let coordinator = InstalledAppsListCoordinator(selection: .constant(apps[3].path))
+        let scroll = try XCTUnwrap(InstalledAppsList.makeScroll(coordinator: coordinator) as? NativeFileScrollView)
+        scroll.frame = CGRect(x: 0, y: 0, width: 330, height: 300)
+        coordinator.update(listing: InstalledAppsListing(apps: apps), running: [])
+        scroll.layoutSubtreeIfNeeded(); scroll.restore(to: 70 * 66 + 9); scroll.layoutSubtreeIfNeeded()
+        let added = InstalledApp(name: "New app", bundleId: "org.example.new", path: "/owned/New.app", bytes: 1, alloc: 1, apple: false, rootOwned: false, executable: "App")
+        coordinator.update(listing: InstalledAppsListing(apps: [added] + apps), running: [])
+        XCTAssertEqual(scroll.retainedPosition, 71 * 66 + 9)
+        XCTAssertEqual(coordinator.table?.selectedRow, 4)
+        coordinator.update(listing: InstalledAppsListing(apps: [added] + apps), running: [], context: UUID())
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertTrue(try XCTUnwrap(coordinator.table).visibleRect.intersects(try XCTUnwrap(coordinator.table).rect(ofRow: 4)), "An explicit search or sort context still brings the selected app into view")
+        coordinator.detach()
+    }
 }

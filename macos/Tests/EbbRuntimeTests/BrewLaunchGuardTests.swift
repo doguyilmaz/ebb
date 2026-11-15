@@ -17,13 +17,21 @@ struct BrewLaunchGuardTests {
         let root = try BrewCaskFixture.root(); defer { try? FileManager.default.removeItem(at: root) }
         let app = try BrewCaskFixture.app(root), applications = try BrewApplicationReader.read([app.path]), ready = root.appendingPathComponent("pid")
         let monitor = try await BrewLaunchMonitor(applications: applications, center: NotificationCenter(), running: { [] })
+        let starting = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let work = Task.detached {
-            try await BrewCaskExecution.guarded(applications: applications, makeMonitor: { monitor }, running: { [] }) {
-                try await OwnedProcessRunner.run(executable: "/bin/sh", arguments: ["-c", "printf '%s' \"$$\" > \"$1\"; exec /bin/sleep 60", "owned-fixture", ready.path], environment: ["PATH": "/usr/bin:/bin"], timeout: 45)
+            defer { starting.continuation.finish() }
+            return try await BrewCaskExecution.guarded(applications: applications, makeMonitor: { monitor }, running: { [] }) {
+                starting.continuation.yield(())
+                return try await OwnedProcessRunner.run(executable: "/bin/sh", arguments: ["-c", "printf '%s' \"$$\" > \"$1\"; exec /bin/sleep 60", "owned-fixture", ready.path], environment: ["PATH": "/usr/bin:/bin"], timeout: 45)
             }
         }
-        // Snapshot suites deliberately occupy MainActor while rendering. Wait
-        // off that actor for a complete PID, not merely a newly created file.
+        // Do not spend the process-readiness deadline waiting for makeMonitor's
+        // MainActor hop while concurrent snapshot suites render. Start timing
+        // only after the guard has actually entered its child operation.
+        var entered = false
+        for await _ in starting.stream { entered = true; break }
+        guard entered else { _ = try await work.value; Issue.record("Guard finished without entering its operation"); return }
+        // Wait off MainActor for a complete PID, not a newly created empty file.
         let deadline = Date().addingTimeInterval(20)
         var started: Int32?
         repeat {

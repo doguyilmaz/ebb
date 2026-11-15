@@ -15,7 +15,7 @@ struct LiveInstalledAppDetail: View {
 
     private var phase: AppInspectionPhase { inspection.phase.path == app.path ? inspection.phase : .idle }
     private var running: Bool { activity.runningPaths.contains(app.path) }
-    private var displayedApp: ApplicationMetadata { phase.displayed?.report.application ?? app }
+    private var displayedApp: ApplicationMetadata { if case .expired = phase { return app }; return phase.displayed?.report.application ?? app }
     private var selection: Set<String> { inspection.selected.intersection(phase.ready?.inventory.removablePaths ?? []) }
     private var selectedBytes: UInt64 { phase.ready?.inventory.bytes(in: selection) ?? 0 }
 
