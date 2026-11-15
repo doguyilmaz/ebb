@@ -3,14 +3,14 @@ import EbbRuntime
 
 @MainActor
 final class BrewPackageListCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-    let state: BrewState
+    let state: any BrewPackageListing
     weak var table: NativeFileTableView?
     weak var scroll: NativeFileScrollView?
     private var rows: [BrewPackage] = []
     private var context: UUID?
     private var updating = false
     private(set) var detached = false
-    init(state: BrewState) { self.state = state }
+    init(state: any BrewPackageListing) { self.state = state }
     func update() {
         guard !detached else { return }
         if rows != state.listing || context != state.listContext {

@@ -20,11 +20,11 @@ struct BrewStateTests {
         let inventory = try BrewFixture.inventory(), gate = ReviewResponseGate(endpoint: "read")
         let state = BrewState(read: { await gate.pause("read"); return inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in inventory })
         let store = BrewFixture.store(state), work = Task { await state.read() }; await gate.waitUntilHeld()
-        #expect(state.isRunning && store.working)
+        #expect(state.isRunning && store.working && !store.canReconnect)
         state.requestStop(); #expect(state.work == .stopping && state.isRunning)
         await state.read(); #expect(state.work == .stopping)
         await gate.release(); await work.value
-        #expect(state.inventory == nil && !state.isRunning && !store.working && state.notice.contains("Stopped"))
+        #expect(state.inventory == nil && !state.isRunning && !store.working && store.canReconnect && state.notice.contains("Stopped"))
         await state.read(); #expect(state.inventory != nil)
     }
     @Test func leavingPageAndShutdownRetireLateReviewPreparation() async throws {

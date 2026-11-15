@@ -3,7 +3,7 @@ import Foundation
 
 enum PaletteDestination {
     case page(SidebarSection), task(WorkspaceQuickAction), help, changes, fullScan, chooseFolder
-    case disk(String), preset(String), file(FileItem)
+    case disk(String), preset(String), file(FileItem), appUpdates
 
     @MainActor func perform(in store: EbbStore) {
         switch self {
@@ -13,6 +13,7 @@ enum PaletteDestination {
         case .changes: Task { await store.scan(root: store.status?.last?.root, full: false) }
         case .fullScan: Task { await store.scan(root: store.status?.last?.root, full: true) }
         case .chooseFolder: Task { await store.browseForScan() }
+        case .appUpdates: store.showAppsPage(.updates)
         case .disk(let path): Task { await store.scan(root: path) }
         case .preset(let id): Task { await store.plan(.init(preset: id, source: "ui")) }
         case .file(let item):

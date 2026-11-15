@@ -4,6 +4,7 @@ import SwiftUI
 struct BrewReviewView: View {
     let review: BrewReview
     let allowed: Bool
+    var context: BrewReviewContext = .packages
     var running: [BrewRunningApplication] = []
     var quit: () -> Void = {}
     let run: () -> Void
@@ -11,7 +12,7 @@ struct BrewReviewView: View {
     @State private var showNotes = false
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Label(review.package == nil ? "Refresh the Homebrew catalog" : "Update \(review.package!.name)", systemImage: review.package == nil ? "arrow.clockwise" : "shippingbox")
+            Label(review.package == nil ? context.catalogTitle : "Update \(review.package!.name)", systemImage: review.package == nil ? "arrow.clockwise" : "shippingbox")
                 .font(.system(size: 23, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(review.package?.name ?? "Refresh the Homebrew catalog")
             if let package = review.package {
                 VStack(alignment: .leading, spacing: 8) {
@@ -34,7 +35,7 @@ struct BrewReviewView: View {
             HStack {
                 Button("Go back") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(review.package == nil ? "Refresh catalog" : "Update package") { run() }.buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction).disabled(!allowed || running.contains { current in review.applications.contains { $0.matches(current) } })
+                Button(review.package == nil ? context.catalogAction : "Update package") { run() }.buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction).disabled(!allowed || running.contains { current in review.applications.contains { $0.matches(current) } })
             }.padding(.top, 4)
         }.padding(28).frame(width: 550).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
     }

@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-struct BrewPackageList: NSViewRepresentable {
-    @ObservedObject var state: BrewState
+struct BrewPackageList<State: ObservableObject & BrewPackageListing>: NSViewRepresentable {
+    @ObservedObject var state: State
     func makeCoordinator() -> BrewPackageListCoordinator { BrewPackageListCoordinator(state: state) }
     func makeNSView(context: Context) -> NativeFileScrollView {
         let table = NativeFileTableView(), scroll = NativeFileScrollView()

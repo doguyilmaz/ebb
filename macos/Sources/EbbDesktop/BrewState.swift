@@ -53,7 +53,7 @@ final class BrewState: ObservableObject {
                 switch result {
                 case .inventory(let value):
                     inventory = value; rebuild(resetPosition: false)
-                    notice = work == .reading ? "Inventory read · automatic catalog refresh is off" : "Homebrew finished · inventory read again"
+                    notice = work == .reading ? "Installed versions read · update information may be cached" : "Homebrew finished · inventory read again"
                 case .review(let value): review = value
                 }
             } catch {

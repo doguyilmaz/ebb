@@ -17,7 +17,10 @@ final class BrewPackageCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ package: BrewPackage) {
-        name.stringValue = package.name; version.stringValue = package.installed.joined(separator: ", "); status.stringValue = package.status
+        name.stringValue = package.name
+        let current = package.cask?.bundleVersion ?? package.installed.joined(separator: ", ")
+        version.stringValue = current + (package.outdated == true ? package.available.map { " → " + $0 } ?? "" : "")
+        status.stringValue = package.status
         symbol.image = NSImage(systemSymbolName: package.kind == .formula ? "terminal" : "app.dashed", accessibilityDescription: nil)
         symbol.contentTintColor = EbbTheme.nativeTide
         if let path = package.cask?.applicationPaths.first { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: package.name) }

@@ -51,7 +51,7 @@ struct BrewView: View {
                     }
                 }
             }
-        }.sheet(item: $state.review) { value in BrewReviewSheet(store: store, review: value) }
+        }
     }
     private var emptyTitle: String { state.inventory == nil ? "Homebrew on this Mac" : state.filter == .updates && state.query.isEmpty ? "No updates reported in this catalog" : "No matching packages" }
     private var emptyMessage: String {

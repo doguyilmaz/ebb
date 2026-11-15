@@ -1,0 +1,81 @@
+import AppKit
+import EbbCore
+@testable import EbbRuntime
+import SwiftUI
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct AppUpdatesLayoutTests {
+    @Test func appUpdateWorkspaceKeepsListGeometryAcrossItsNativeStates() async throws {
+        for width in [900.0, 1112.0] {
+            for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                var frame: CGRect?
+                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "failed", "demo", "managed"] {
+                    let inventory = try AppUpdateFixture.inventory(count: variant == "empty" ? 0 : 30, long: variant == "long"), gate = ReviewResponseGate(endpoint: "held")
+                    let catalog = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("held") }; return BrewReview(executable: inventory.executable, package: package) }, perform: { _ in
+                        if variant == "running" { await gate.pause("held") }
+                        if variant == "failed" { throw BrewError.commandFailed(7, "Owned package failure") }
+                        return inventory
+                    })
+                    let store = BrewFixture.store(catalog, demo: variant == "demo"); store.showAppsPage(.updates)
+                    if variant != "initial" { await catalog.read() }
+                    if variant == "managed" { store.appUpdates.filter = .managed }
+                    var work: Task<Void, Never>?
+                    if variant == "preparing" { work = Task { await catalog.prepare(nil) }; await gate.waitUntilHeld() }
+                    if variant == "running" || variant == "failed" {
+                        await catalog.prepare(nil); let review = try #require(catalog.review)
+                        if variant == "running" { work = Task { await catalog.perform(review) }; await gate.waitUntilHeld() } else { await catalog.perform(review) }
+                    }
+                    let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
+                    let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
+                    do {
+                        window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                        let table = try #require(SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" }), scroll = try #require(table.enclosingScrollView)
+                        let next = host.convert(scroll.bounds, from: scroll)
+                        if let frame { #expect(frame == next) } else { frame = next }
+                        #expect(next.height >= 390 && table.numberOfRows == store.appUpdates.listing.count)
+                        print("APP_UPDATES_LAYOUT \(variant) \(appearance) \(width) list=\(next) rows=\(table.numberOfRows)")
+                        if let directory = ProcessInfo.processInfo.environment["EBB_APP_UPDATES_QA_RENDER_DIR"] {
+                            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+                            let png = try #require(bitmap.representation(using: .png, properties: [:])); try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                            try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-updates-\(variant)-\(appearance)-\(Int(width)).png"))
+                        }
+                    } catch { window.contentView = nil; catalog.requestStop(); await gate.release(); await work?.value; throw error }
+                    window.contentView = nil; catalog.requestStop(); await gate.release(); await work?.value
+                }
+            }
+        }
+    }
+    @Test func matchedLibraryActionsAndAppCheckReviewRemainReadable() async throws {
+        let inventory = try AppUpdateFixture.inventory(), catalog = AppUpdateFixture.catalog(try AppUpdateFixture.inventory())
+        await catalog.read()
+        let store = BrewFixture.store(catalog); store.showAppsPage(.library)
+        store.apps = [InstalledApp(name: "Studio workspace", bundleId: "com.example.owned-studio", version: "1.0.0", path: "/owned/Apps/Studio-0.app", bytes: 100_000_000, alloc: 100_000_000, apple: false, rootOwned: false, executable: "Studio", leftovers: [Target(path: "/owned/Library/Caches/studio", bytes: 4096, alloc: 4096)], leftoverBytes: 4096)]
+        store.supportsAppRemovalSelection = true
+        #expect(store.appUpdates.package(at: store.apps[0].path)?.canUpgrade == true)
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for width in [900.0, 1112.0] {
+                let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
+                defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                try render(host, name: "app-updates-library-link-\(name)-\(Int(width))")
+            }
+            let review = BrewReview(executable: inventory.executable, package: nil)
+            let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, context: .applications, run: {}).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+            host.frame.size = host.fittingSize
+            let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
+            defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+            #expect(host.bounds.width == 550 && host.bounds.height < 400)
+            try render(host, name: "app-updates-check-review-\(name)")
+        }
+    }
+    private func render(_ host: NSView, name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_APP_UPDATES_QA_RENDER_DIR"] else { return }
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+        let png = try #require(bitmap.representation(using: .png, properties: [:])); try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+    }
+}

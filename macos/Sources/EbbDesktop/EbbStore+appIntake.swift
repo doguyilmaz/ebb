@@ -23,9 +23,9 @@ extension EbbStore {
             error = "Choose one local application bundle (.app)."
             return
         }
-        let alreadyOpen = section == .apps
+        let alreadyOpen = section == .apps && appsState.page == .library
         appsState.pendingURL = url
-        section = .apps
+        showAppsPage(.library)
         if pages.loadedSections.contains(.apps) { resolvePendingApplication() }
         else if alreadyOpen, client != nil, pages.task == nil { Task { await load() } }
     }

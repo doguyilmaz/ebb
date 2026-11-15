@@ -8,6 +8,7 @@ enum PaletteCatalog {
                 hint: action.searchHint, keywords: action.searchKeywords, destination: .task(action))
         }
         result += [
+            PaletteCommand(id: "app-updates", title: "App updates", symbol: "arrow.down.app", hint: "Review updates for managed apps", keywords: ["update apps", "application updates", "new versions", "upgrade apps"], destination: .appUpdates),
             PaletteCommand(id: "changes", title: "Check for changes", symbol: "arrow.clockwise", hint: "Recheck reported changes", keywords: ["incremental", "rescan", "quick scan"], destination: .changes),
             PaletteCommand(id: "full", title: "Scan everything again", symbol: "internaldrive", hint: "Read every folder again", keywords: ["full scan", "rescan", "all folders"], destination: .fullScan),
             PaletteCommand(id: "choose", title: "Scan a folder…", symbol: "folder.badge.plus", keywords: ["choose folder", "location", "directory"], destination: .chooseFolder),

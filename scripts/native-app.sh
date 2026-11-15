@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds a local SwiftUI app beside the existing web-window app. Does not install it.
+# Builds a local native SwiftUI app variant. Does not install it.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
-version="${1:-0.8.31}"
+version="${1:-0.8.32}"
 build="${2:-${BUILD_NUMBER:-$(git rev-list --count HEAD)}}"
 if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   echo "version must be MAJOR.MINOR.PATCH: $version" >&2
@@ -31,6 +31,11 @@ case "$variant" in
   refined) app="$root/dist/native-refined/ebb Refined.app" ;;
   *) echo "unknown native variant: $variant" >&2; exit 2 ;;
 esac
+case "${EBB_NATIVE_PREPARE_ONLY:-0}" in
+  0) ;;
+  1) app="${app%/*}/Prepared/$version-$build/${app##*/}" ;;
+  *) echo "EBB_NATIVE_PREPARE_ONLY must be 0 or 1" >&2; exit 2 ;;
+esac
 require_closed_target() {
   local running running_processes
   if ! running_processes="$(ps -axo comm=)"; then
@@ -44,47 +49,64 @@ require_closed_target() {
     fi
   done <<< "$running_processes"
 }
-# Fail before spending build time/disk, then recheck before bundle writes begin.
+# Fail before spending build time/disk; publication rechecks before replacing the destination.
 require_closed_target
+mkdir -p "${app%/*}"
+stage_dir="$(mktemp -d "${app%/*}/.ebb-native-stage.XXXXXX")"
+staged_app="$stage_dir/${app##*/}"
+keep_stage=0
+cleanup() {
+  if [[ "$keep_stage" == 0 ]]; then rm -rf "$stage_dir"; fi
+}
+trap cleanup EXIT
+python3 scripts/native-publish-app.py capture --destination "$app" --manifest "$stage_dir/destination.json" >/dev/null
 swift build "${swift_args[@]}" --product EbbDesktop
 swift_bin="$(swift build "${swift_args[@]}" --show-bin-path)"
-require_closed_target
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
-cp "$swift_bin/EbbDesktop" "$app/Contents/MacOS/EbbDesktop"
+mkdir -p "$staged_app/Contents/MacOS" "$staged_app/Contents/Helpers" "$staged_app/Contents/Resources"
+cp "$swift_bin/EbbDesktop" "$staged_app/Contents/MacOS/EbbDesktop"
 MACOSX_DEPLOYMENT_TARGET=12.0 \
   CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
   CGO_LDFLAGS="${CGO_LDFLAGS:--O2 -g} -mmacosx-version-min=12.0" \
-  go build -ldflags "-X github.com/doguyilmaz/ebb/internal/cli.Version=$version" -o "$app/Contents/Helpers/ebb" ./cmd/ebb
-cp assets/brand/ebb-spectrum.icns "$app/Contents/Resources/AppIcon.icns"
+  go build -ldflags "-X github.com/doguyilmaz/ebb/internal/cli.Version=$version" -o "$staged_app/Contents/Helpers/ebb" ./cmd/ebb
+cp assets/brand/ebb-spectrum.icns "$staged_app/Contents/Resources/AppIcon.icns"
 
-sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$app/Contents/Info.plist"
+sed -e "s/__VERSION__/$version/g" -e "s/__BUILD__/$build/g" packaging/NativeInfo.plist > "$staged_app/Contents/Info.plist"
 if [[ "$variant" == desktop ]]; then
-  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.webui "$app/Contents/Info.plist"
-  plutil -replace CFBundleName -string 'ebb Desktop' "$app/Contents/Info.plist"
-  plutil -replace CFBundleDisplayName -string 'ebb Desktop' "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.webui "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Desktop' "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Desktop' "$staged_app/Contents/Info.plist"
 fi
 if [[ "$variant" == craft ]]; then
-  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.craft "$app/Contents/Info.plist"
-  plutil -replace CFBundleName -string 'ebb Native' "$app/Contents/Info.plist"
-  plutil -replace CFBundleDisplayName -string 'ebb Native' "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.craft "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Native' "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Native' "$staged_app/Contents/Info.plist"
 fi
 if [[ "$variant" == studio ]]; then
-  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.studio "$app/Contents/Info.plist"
-  plutil -replace CFBundleName -string 'ebb Studio' "$app/Contents/Info.plist"
-  plutil -replace CFBundleDisplayName -string 'ebb Studio' "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.studio "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Studio' "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Studio' "$staged_app/Contents/Info.plist"
 fi
 if [[ "$variant" == preview ]]; then
-  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.preview "$app/Contents/Info.plist"
-  plutil -replace CFBundleName -string 'ebb Preview' "$app/Contents/Info.plist"
-  plutil -replace CFBundleDisplayName -string 'ebb Preview' "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.preview "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Preview' "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Preview' "$staged_app/Contents/Info.plist"
 fi
 if [[ "$variant" == refined ]]; then
-  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.refined "$app/Contents/Info.plist"
-  plutil -replace CFBundleName -string 'ebb Refined' "$app/Contents/Info.plist"
-  plutil -replace CFBundleDisplayName -string 'ebb Refined' "$app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string com.doguyilmaz.ebb.desktop.refined "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleName -string 'ebb Refined' "$staged_app/Contents/Info.plist"
+  plutil -replace CFBundleDisplayName -string 'ebb Refined' "$staged_app/Contents/Info.plist"
 fi
-plutil -lint -s "$app/Contents/Info.plist"
-codesign --force --sign - "$app/Contents/Helpers/ebb"
-codesign --force --sign - "$app"
-codesign --verify --strict --deep "$app"
-echo "Built $app ($version, build $build)"
+plutil -lint -s "$staged_app/Contents/Info.plist"
+codesign --force --sign - "$staged_app/Contents/Helpers/ebb"
+codesign --force --sign - "$staged_app"
+codesign --verify --strict --deep "$staged_app"
+if ! python3 scripts/native-publish-app.py publish --source "$staged_app" --destination "$app" --manifest "$stage_dir/destination.json"; then
+  keep_stage=1
+  echo "Publication stopped. Staging retained for inspection at $stage_dir" >&2
+  exit 1
+fi
+if [[ "${EBB_NATIVE_PREPARE_ONLY:-0}" == 1 ]]; then
+  echo "Prepared $app ($version, build $build); the normal target was left unchanged"
+else
+  echo "Built $app ($version, build $build)"
+fi

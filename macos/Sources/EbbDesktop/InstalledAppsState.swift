@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor
 final class InstalledAppsState: ObservableObject {
+    @Published var page: AppsPage = .library
     @Published var choosingApplication = false
     @Published var selectedPath: String?
     @Published var filter: String { didSet { preferences.set(filter, forKey: "apps.filter") } }

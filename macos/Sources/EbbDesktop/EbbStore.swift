@@ -16,7 +16,7 @@ final class EbbStore: ObservableObject {
             if section != .explore { pendingFolderPath = nil }
             if section != .apps { appsState.pendingURL = nil }
             if section != .maintenance { maintenanceState.cancelFolderReview() }
-            if section != .homebrew { brewState.cancelReview() }
+            brewState.cancelReview()
         }
     }
     @Published var expandedChart: WorkspaceChart?
@@ -69,6 +69,7 @@ final class EbbStore: ObservableObject {
     let backgroundItemsState = BackgroundItemsState()
     let maintenanceState: MaintenanceState
     let brewState: BrewState
+    let appUpdates: AppUpdatesState
     private var brewChanges: AnyCancellable?
     let historyState = HistoryState()
     let packageBrowser = PackageBrowserState()
@@ -117,7 +118,9 @@ final class EbbStore: ObservableObject {
     init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
         self.appsState = appsState ?? InstalledAppsState()
         self.maintenanceState = maintenanceState ?? MaintenanceState()
-        self.brewState = brewState ?? BrewState()
+        let catalog = brewState ?? BrewState()
+        self.brewState = catalog
+        appUpdates = AppUpdatesState(catalog: catalog)
         self.connectionProvider = connectionProvider
         brewChanges = self.brewState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
@@ -130,6 +133,7 @@ final class EbbStore: ObservableObject {
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
     var duplicateRunning: Bool { duplicates?.running == true }
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning }
+    var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning }
 
     func connect() async {
         guard client == nil, !stopping else { return }
@@ -448,7 +452,8 @@ final class EbbStore: ObservableObject {
     }
 
     func reconnect() async {
-        guard connectionTask == nil, !stopping, !cleaning, busyAction == nil, !brewState.isRunning else { return }
+        guard canReconnect else { return }
+        brewState.cancelReview()
         eventsTask?.cancel()
         pollingTask?.cancel()
         cancelRefresh()

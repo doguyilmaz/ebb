@@ -19,7 +19,7 @@ struct DesktopView: View {
                     Button("Background service…") { store.showServiceSettings = true }.disabled(store.reviewPlan != nil)
                 }
             case .ready:
-                EbbWorkspaceView(store: store).task(id: store.section) { await store.load() }
+                EbbWorkspaceView(store: store).task(id: store.section) { if store.section != .apps { await store.load() } }
             }
         }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())

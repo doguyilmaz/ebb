@@ -4,6 +4,7 @@ import Foundation
 extension EbbStore {
     func load(force: Bool = false) async {
         guard !Task.isCancelled else { return }
+        if section == .apps && appsState.page == .updates { cancelPageLoad(); return }
         cancelPageLoad()
         let request = pages.request
         let requested = section

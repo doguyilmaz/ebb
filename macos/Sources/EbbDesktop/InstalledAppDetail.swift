@@ -37,6 +37,7 @@ struct InstalledAppDetail: View {
                 }
                 HStack(spacing: 14) {
                     Button("Show in Finder") { store.reveal(app.path) }
+                    AppUpdateLink(store: store, app: app)
                     if !app.apple && !removal.inventory.dataPaths.isEmpty {
                         Button("Reset app…") {
                             removal.selected = removal.inventory.dataPaths
@@ -73,7 +74,7 @@ struct InstalledAppDetail: View {
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
             }
             Divider()
-            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: !store.cleaning && store.busyAction == nil, engineVersion: store.status?.version ?? "unknown", review: {
+            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown", review: {
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }

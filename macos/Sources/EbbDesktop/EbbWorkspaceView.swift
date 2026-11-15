@@ -27,6 +27,7 @@ struct EbbWorkspaceView: View {
             .buttonStyle(EbbButtonStyle())
             .navigationTitle("ebb")
             .toolbar { WorkspaceToolbar(store: store) }
+            .modifier(BrewReviewHost(store: store))
     }
 
     private var statusBar: some View {
@@ -52,7 +53,7 @@ struct EbbWorkspaceView: View {
             }
             if let warning = store.eventWarning {
                 Button("Reconnect") { Task { await store.reconnect() } }.help(warning)
-                    .disabled(store.cleaning || store.busyAction != nil)
+                    .disabled(!store.canReconnect)
             }
             ReviewQueueButton(store: store).fixedSize()
             let selected = store.selectedPaths.count + store.selectedFindings.count
