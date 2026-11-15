@@ -1,0 +1,133 @@
+{
+  "sourceCommit": "fe88127",
+  "candidateVersion": "0.8.56",
+  "candidateBuild": 302,
+  "fullNativeSuite": {
+    "xctestDiscovered": 491,
+    "xctestPassed": 489,
+    "xctestSkipped": 2,
+    "swiftTestingPassed": 234,
+    "totalPassed": 723,
+    "failures": 0,
+    "log": "/tmp/ebb-redesign-309-full.log",
+    "scope": "Before final two-line word-wrapping adjustment"
+  },
+  "finalFocused": {
+    "xctestPassed": 9,
+    "swiftTestingPassed": 1,
+    "failures": 0,
+    "log": "/tmp/ebb-redesign-309-final-grid.log"
+  },
+  "optionalSkips": [
+    "Authored signed universal fixture",
+    "Owned-helper removal/undo integration"
+  ],
+  "componentScale": {
+    "apps": 1000,
+    "attachedTiles": 6,
+    "statusUpdates": 200,
+    "durationMs": 25.709374982398003,
+    "qualifier": "Debug component fixture including initial layout; not FPS or full-app profiling"
+  },
+  "renderedCaptures": 457,
+  "retainedCaptures": [
+    "images/redesign309-app-grid-normal-light.png",
+    "images/redesign309-app-grid-long-dark.png",
+    "images/redesign309-app-grid-copies-light.png"
+  ],
+  "initialFailures": [
+    "Item widths computed before inset document layout caused one column; first fix using clip bounds alone insufficient. Corrected viewport calculation; unchanged two-column assertions pass."
+  ],
+  "liveQA": {
+    "candidate": "0.8.56 /302",
+    "pointerSelection": "Lumen tile selects Lumen and publishes its ready inspection",
+    "keyboard": "Right from Lumen selects Notely and updates the inspector",
+    "filter": "Renamed returns two tiles without changing the hidden Notely selection; selecting Renamed Editor selects its exact path",
+    "layoutTransition": "List to Icons to List retains Renamed Editor, 4 selected / 16 KB and the right-hand scroll value 1",
+    "recheck": "Check again retains scroll value 1 and 4 selected / 16 KB; shared .vscode-shared stays kept",
+    "navigation": "Storage has no outer scroll; returning to Apps retains Icons preference and selected app, while the existing section-entry flow checks it again",
+    "restoredQAPreferences": "List, Renamed Editor filter",
+    "closed": true,
+    "destructiveOperationsExecuted": false,
+    "physicalHover": "Not verified; CUA exposes no dedicated hover/move operation",
+    "fixtureIcons": "Several authored fixture bundles have generic/unavailable icons; not a production icon-art quality comparison",
+    "unresolvedObservation": "Background AX Cancel changed search-control text but did not publish the filter; foreground pointer Cancel did publish 12 apps. Reproduce foreground AX/cancel target-action semantics before classifying this as an accessibility defect or tool limitation."
+  },
+  "wholeGoalComplete": false,
+  "package": {
+    "version": "0.8.56",
+    "build": 302,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.56-302/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalBaselinePreviouslyObservedRunning": true,
+    "normalObservedRunningAfterQA": false,
+    "normalObservedPIDs": [],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "50e00758649509fc2e095f1abb789cbd99682dddea9fa3de330b404f9a4b5eba",
+    "candidateDesktopSHA256": "d50a1053ab4774958006e36b1d31d60b925c972875cffd2b7313a1eaa5275d0e",
+    "isolatedQAHelperSHA256": "50e00758649509fc2e095f1abb789cbd99682dddea9fa3de330b404f9a4b5eba",
+    "isolatedQADesktopSHA256": "18f21440ef4d7870df3c325ebcf471e1c7559abea2ac44a5b795b378177a6401",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "launched, native pointer/keyboard/search/layout/recheck verified, then quit and absence observed",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "fe88127, before verification evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436979609,
+      "files": {
+        "Info.plist": "7b772bb91ca156ded5e0e92896801c8740daceb436a9be683d623e8f30c3daa0",
+        "MacOS/EbbDesktop": "d50a1053ab4774958006e36b1d31d60b925c972875cffd2b7313a1eaa5275d0e",
+        "Helpers/ebb": "50e00758649509fc2e095f1abb789cbd99682dddea9fa3de330b404f9a4b5eba",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "7025f552c1070d1a1999861efaed00867673fa06b53bf757fad289e6788f81af"
+      }
+    },
+    "isolatedQAClosed": true,
+    "afterLiveQAReverified": true,
+    "previewAndInstalledObservedPIDs": [
+      4392,
+      25368
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-redesign-309-build",
+        "dev": 16777234,
+        "ino": 436956054,
+        "uid": 501,
+        "allocatedBytes": 1062531072,
+        "regularFiles": 9783,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-redesign-309-renders",
+        "dev": 16777234,
+        "ino": 436956055,
+        "uid": 501,
+        "allocatedBytes": 39084032,
+        "regularFiles": 457,
+        "removed": true
+      }
+    ],
+    "freeBefore": 15110946816,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz",
+      "/Users/doguyilmaz/Developer/FORK/notesandtasks"
+    ],
+    "allocatedBytesRemoved": 1101615104,
+    "freeAfter": 16218669056
+  }
+}
