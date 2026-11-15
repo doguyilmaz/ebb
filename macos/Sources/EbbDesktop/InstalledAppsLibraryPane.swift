@@ -61,7 +61,12 @@ struct InstalledAppsLibraryPane: View {
             } else {
                 HStack(spacing: 0) {
                     VStack(spacing: 12) {
-                        EbbSearchField(prompt: "Find an app", text: $state.filter).padding(.horizontal, 16).padding(.top, 16)
+                        HStack(spacing: 8) {
+                            EbbSearchField(prompt: "Find an app", text: $state.filter)
+                            Picker("App library layout", selection: $state.layout) {
+                                ForEach(AppLibraryLayout.allCases) { Text($0.title).tag($0) }
+                            }.labelsHidden().pickerStyle(.segmented).frame(width: 102)
+                        }.padding(.horizontal, 16).padding(.top, 16)
                         HStack {
                             Text("\(listed.count) \(listed.count == 1 ? "app" : "apps")").foregroundStyle(EbbTheme.muted)
                             Spacer()
@@ -73,7 +78,7 @@ struct InstalledAppsLibraryPane: View {
                                 }.labelsHidden().frame(width: 130)
                             } else { Text("A–Z").foregroundStyle(EbbTheme.muted) }
                         }.font(.system(size: 13)).padding(.horizontal, 18)
-                        InspectedAppsList(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }), context: state.listContext, isLive: state.usesLiveCatalogue)
+                        InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout)
                             .disabled(store.loading)
                     }.frame(width: 330)
                     Divider()

@@ -1,15 +1,19 @@
 import SwiftUI
 
-struct InspectedAppsList: View {
+struct InspectedAppsBrowser: View {
     @ObservedObject var inspection: AppInspectionState
     let listing: InstalledAppsListing
     let running: Set<String>
     @Binding var selection: String?
     let context: UUID?
     let isLive: Bool
+    let layout: AppLibraryLayout
 
     var body: some View {
-        InstalledAppsList(listing: listing, running: running, selection: $selection, context: context, captions: captions)
+        switch layout {
+        case .list: InstalledAppsList(listing: listing, running: running, selection: $selection, context: context, captions: captions)
+        case .icons: InstalledAppsGrid(listing: listing, running: running, selection: $selection, context: context, captions: captions)
+        }
     }
 
     private var captions: [String: String] {

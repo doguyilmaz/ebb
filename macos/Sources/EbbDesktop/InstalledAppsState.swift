@@ -6,6 +6,7 @@ import SwiftUI
 final class InstalledAppsState: ObservableObject {
     @Published var page: AppsPage = .library
     @Published var choosingApplication = false
+    @Published var layout: AppLibraryLayout { didSet { preferences.set(layout.rawValue, forKey: "apps.layout") } }
     @Published var selectedPath: String?
     @Published var filter: String { didSet { if filter != oldValue { preferences.set(filter, forKey: "apps.filter"); listContext = UUID(); rebuild() } } }
     @Published var sort: String { didSet { if sort != oldValue { preferences.set(sort, forKey: "apps.sort"); listContext = UUID(); rebuild() } } }
@@ -33,6 +34,7 @@ final class InstalledAppsState: ObservableObject {
 
     init(preferences: UserDefaults = .standard) {
         self.preferences = preferences
+        layout = preferences.string(forKey: "apps.layout").flatMap(AppLibraryLayout.init(rawValue:)) ?? .list
         filter = preferences.string(forKey: "apps.filter") ?? ""
         let stored = preferences.string(forKey: "apps.sort") ?? "total"
         sort = ["total", "name", "library"].contains(stored) ? stored : "total"
