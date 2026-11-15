@@ -19,6 +19,10 @@ struct EbbNativeSmoke {
                 try await checkSystemActivity()
                 return
             }
+            if CommandLine.arguments.contains("--memory-pressure") {
+                try checkMemoryPressure()
+                return
+            }
             try await run()
         } catch {
             FileHandle.standardError.write(Data("native smoke failed: \(error.localizedDescription)\n".utf8))

@@ -52,10 +52,12 @@ extension EbbNativeSmoke {
         try check(descriptorsAfter <= descriptorsBefore + 2, "Repeated sampling grew file descriptors")
         try check(portsAfter <= portsBefore + 8, "Repeated sampling grew Mach port names unexpectedly")
         durations.sort()
+        let pressure: Any = if let value = measured.memory?.pressure { Int(value.rawValue) } else { NSNull() }
         let report: [String: Any] = [
             "readOnly": true, "samples": durations.count, "nativeCPUToGetrusageRatio": actual / expected,
             "nativeCPUSeconds": actual, "getrusageCPUSeconds": expected, "checksum": String(checksum),
             "cpuAvailable": measured.cpuUsage != nil, "memoryAvailable": measured.memory != nil,
+            "memoryPressureFlag": pressure,
             "diskRateAvailable": measured.diskRate != nil, "networkRateAvailable": measured.networkRate != nil,
             "readableProcesses": measured.readableProcesses, "listedProcesses": measured.listedProcesses,
             "processCollectionLimited": measured.processLimitHit,

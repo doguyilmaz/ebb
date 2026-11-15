@@ -31,7 +31,8 @@ enum SystemActivityMachReader {
         let memory = SystemActivityMemory(total: ProcessInfo.processInfo.physicalMemory,
             active: UInt64(vm.active_count) * page, wired: UInt64(vm.wire_count) * page,
             compressed: UInt64(vm.compressor_page_count) * page, inactive: UInt64(vm.inactive_count) * page,
-            free: UInt64(vm.free_count) * page, swapUsed: hasSwap ? swap.xsu_used : nil)
+            free: UInt64(vm.free_count) * page, swapUsed: hasSwap ? swap.xsu_used : nil,
+            pressure: SystemActivityMemoryPressure.read())
         // Speculative pages are already included in free_count.
         return (ticks, memory)
     }

@@ -5,9 +5,18 @@ struct SystemActivityMemoryGuide: View {
     let memory: SystemActivityMemory
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Memory, explained").font(.system(size: 18, weight: .semibold))
-            Text("Active use combines active, wired and compressed pages. It isn’t Activity Monitor’s memory pressure or a cleanup recommendation.")
-                .font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+            HStack {
+                Text("Memory, explained").font(.system(size: 18, weight: .semibold))
+                Spacer(minLength: 8)
+                Text("\(SystemActivityFormat.memory(memory.total)) installed").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                SystemActivityPressureLabel(pressure: memory.pressure)
+                Text(memory.pressure?.explanation ?? "macOS didn’t provide a pressure reading.")
+                    .font(.system(size: 14)).lineLimit(2).frame(height: 36, alignment: .topLeading)
+                Text("The chart shows active, wired and compressed memory. Pressure is a separate macOS reading.")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+            }
             row("Active", memory.active)
             row("Wired", memory.wired)
             row("Compressed", memory.compressed)

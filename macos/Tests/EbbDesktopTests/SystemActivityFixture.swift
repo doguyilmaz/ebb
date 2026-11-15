@@ -2,10 +2,10 @@ import EbbRuntime
 import Foundation
 
 enum SystemActivityFixture {
-    static func snapshot(_ time: Double = 4, cpuOnly: Bool = false, unavailable: Bool = false, longName: Bool = false) -> SystemActivitySnapshot {
+    static func snapshot(_ time: Double = 4, cpuOnly: Bool = false, unavailable: Bool = false, longName: Bool = false, pressure: SystemActivityMemoryPressure? = .normal) -> SystemActivitySnapshot {
         var reducer = SystemActivityReducer()
         let cpu = SystemActivityCPUTicks(user: 100, system: 100, idle: 800)
-        let memory = SystemActivityMemory(total: 17_179_869_184, active: 5_368_709_120, wired: 2_147_483_648, compressed: 1_073_741_824, inactive: 4_294_967_296, free: 4_294_967_296, swapUsed: 536_870_912)
+        let memory = SystemActivityMemory(total: 17_179_869_184, active: 5_368_709_120, wired: 2_147_483_648, compressed: 1_073_741_824, inactive: 4_294_967_296, free: 4_294_967_296, swapUsed: 536_870_912, pressure: pressure)
         let processes = (1...24).map { index in
             SystemActivityProcessCounter(id: .init(pid: Int32(index), startSeconds: 1), name: index == 24 && longName ? String(repeating: "Archive Studio Müşteri arşivi 東京 ", count: 12) : "Archive Worker \(index)", cpuNanoseconds: 0, sampledAt: time - 2, residentBytes: UInt64(index) * 67_108_864)
         }

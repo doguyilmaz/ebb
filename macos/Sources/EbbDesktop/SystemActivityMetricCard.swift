@@ -51,9 +51,13 @@ struct SystemActivityMetricCard: View {
             }
         case .memory:
             VStack(alignment: .leading, spacing: 3) {
-                Text(snapshot?.memory.map { SystemActivityFormat.memory($0.inUse) } ?? "—").font(.system(size: 29, weight: .medium)).monospacedDigit()
-                Text(snapshot?.memory.map { "Active use · \(SystemActivityFormat.memory($0.total)) installed" } ?? missingCaption(available: false))
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(snapshot?.memory.map { SystemActivityFormat.memory($0.inUse) } ?? "—")
+                        .font(.system(size: 29, weight: .medium)).monospacedDigit().lineLimit(1)
+                    if snapshot?.memory != nil { Text("in use").font(.system(size: 12)).foregroundStyle(EbbTheme.muted).fixedSize() }
+                }.accessibilityElement(children: .combine)
+                if let memory = snapshot?.memory { SystemActivityPressureLabel(pressure: memory.pressure) }
+                else { Text(missingCaption(available: false)).font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(1) }
             }
         case .disk: rates(snapshot?.diskRate, first: "Read", second: "Write")
         case .network: rates(snapshot?.networkRate, first: "Down", second: "Up")
@@ -77,6 +81,7 @@ struct SystemActivityMetricCard: View {
     }
 
     private var scale: String {
+        if metric == .memory, let memory = snapshot?.memory, memory.total > 0 { return "0–\(SystemActivityFormat.memory(memory.total))" }
         if metric == .cpu || metric == .memory { return "0–100%" }
         guard points.contains(where: { metric.values($0).0 != nil || metric.values($0).1 != nil }) else {
             if snapshot == nil { return phase == .loading ? "Starting…" : "Unavailable" }
