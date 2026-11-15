@@ -4,10 +4,12 @@ import SwiftUI
 struct AgeChartPlot: View {
     let buckets: [AgeBucket]
     var expanded = false
+    var overviewHeight: CGFloat = 260
     private var maximum: Double { Double(max(1, buckets.map(\.bytes).max() ?? 1)) }
 
     var body: some View {
-        VStack(spacing: expanded ? 30 : 17) {
+        let spacing = expanded ? 30 : min(17, max(0, (overviewHeight - CGFloat(buckets.count) * 24) / CGFloat(max(1, buckets.count - 1))))
+        VStack(spacing: spacing) {
             ForEach(Array(buckets.enumerated()), id: \.offset) { index, bucket in
                 HStack(spacing: 12) {
                     Text(bucket.label).font(.system(size: expanded ? 15 : 13)).foregroundStyle(EbbTheme.muted)
@@ -21,6 +23,6 @@ struct AgeChartPlot: View {
                         .lineLimit(1).fixedSize(horizontal: true, vertical: false).frame(minWidth: expanded ? 100 : 76, alignment: .trailing)
                 }.frame(height: expanded ? 28 : 24).accessibilityElement(children: .combine)
             }
-        }.frame(height: expanded ? nil : 260).frame(maxHeight: expanded ? .infinity : nil)
+        }.frame(height: expanded ? nil : overviewHeight).frame(maxHeight: expanded ? .infinity : nil)
     }
 }

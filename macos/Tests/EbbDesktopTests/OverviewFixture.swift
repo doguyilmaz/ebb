@@ -1,0 +1,18 @@
+import EbbCore
+import Foundation
+@testable import EbbDesktop
+
+@MainActor
+enum OverviewFixture {
+    static func store() throws -> EbbStore {
+        let store = CleanupWorkspaceFixture.store()
+        store.reclaimable = 1_912_602_624
+        store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "owned-fixture"))
+        let snapshot = Meta(id: "owned", time: "2026-11-15T12:00:00Z", root: "/SampleDisk", used: 480_000_000_000, free: 20_000_000_000, scanned: 12_000_000_000, dirs: 120, files: 12_345)
+        store.status = Status(version: "1.0.0", scan: .init(running: false), last: snapshot, defaultRoot: snapshot.root, fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
+        store.volume = StorageBreakdown(capacity: 500_000_000_000, used: snapshot.used, free: snapshot.free, scanned: snapshot.scanned, fullDiskAccess: true)
+        store.overviewSlice = try JSONDecoder().decode(DiskSlice.self, from: Data(#"{"path":"/SampleDisk","root":{"id":0,"name":"SampleDisk","kind":0,"alloc":12000000000,"unique":12000000000,"files":12345,"children":[{"id":1,"name":"Projects","kind":0,"alloc":7000000000,"unique":7000000000,"files":6000},{"id":2,"name":"Library","kind":0,"alloc":3000000000,"unique":3000000000,"files":4000},{"id":3,"name":"Downloads","kind":0,"alloc":2000000000,"unique":2000000000,"files":2345}]}}"#.utf8))
+        store.ages = try JSONDecoder().decode(AgeDistribution.self, from: Data(#"{"path":"/SampleDisk","buckets":[{"label":"Today","days":1,"bytes":900000000},{"label":"This week","days":7,"bytes":1500000000},{"label":"This month","days":30,"bytes":1200000000},{"label":"1–3 months","days":90,"bytes":800000000},{"label":"3–12 months","days":365,"bytes":2000000000},{"label":"1–3 years","days":1095,"bytes":3000000000},{"label":"Over 3 years","days":0,"bytes":2600000000}]}"#.utf8))
+        return store
+    }
+}

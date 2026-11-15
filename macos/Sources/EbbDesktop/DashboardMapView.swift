@@ -5,10 +5,11 @@ struct DashboardMapView: View {
     @ObservedObject var store: EbbStore
     let snapshot: Meta
     var expanded = false
+    var overviewHeight: CGFloat = 368
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        EbbCard(minimumHeight: expanded ? nil : 368) {
+        EbbCard(minimumHeight: expanded ? nil : overviewHeight) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("What is taking up space").font(.system(size: 15, weight: .semibold))
@@ -26,8 +27,8 @@ struct DashboardMapView: View {
                         store.exploreState.inspectedPath = path
                     }
                 }, escape: expanded ? { store.expandedChart = nil } : nil, showContents: { path in Task { await store.showFolderContents(path) } })
-                    .frame(height: expanded ? nil : 260).frame(maxHeight: expanded ? .infinity : nil)
-            } else { ProgressView().frame(maxWidth: .infinity).frame(height: 260) }
+                    .frame(height: expanded ? nil : overviewHeight - 92).frame(maxHeight: expanded ? .infinity : nil)
+            } else { ProgressView().frame(maxWidth: .infinity).frame(height: overviewHeight - 92) }
         }
     }
 }
