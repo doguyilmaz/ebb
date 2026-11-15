@@ -47,8 +47,8 @@ struct ExploreView: View {
                     }
                 }
                 HStack(spacing: 10) {
-                    ExplorerModePicker(selection: $mode)
-                    Spacer(minLength: 0)
+                    ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
+                    ExplorerNavigationFeedback(path: store.pendingFolderPath)
                     if graphMode {
                         ExplorerDisplayMenu(unique: $unique, age: $age)
                         ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(store.slice == nil)

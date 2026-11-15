@@ -30,6 +30,7 @@ final class DiskMapNSView: NSView {
     private var lastSize = CGSize.zero
     private var appearanceChanged = false
     private var accessibilityChanged = false
+    private(set) var pathMorph: UUID?
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { !isDetached && isInteractive }
     var readyForInteraction: Bool {
@@ -101,6 +102,13 @@ final class DiskMapNSView: NSView {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        let morph = animate ? UUID() : nil
+        pathMorph = morph
+        if let morph {
+            CATransaction.setCompletionBlock { [weak self] in
+                DispatchQueue.main.async { self?.completePathMorph(morph) }
+            }
+        }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for region in regions {
                 let existing = previous[region.part.layerKey]
@@ -237,7 +245,12 @@ final class DiskMapNSView: NSView {
         setAccessibilityChildren(accessibleRegions)
     }
     private func removeAnimations() {
+        pathMorph = nil
         for shape in regionLayers { shape.removeAllAnimations(); shape.nameText.removeAllAnimations(); shape.sizeText.removeAllAnimations() }
+    }
+    func completePathMorph(_ token: UUID) {
+        guard pathMorph == token else { return }
+        pathMorph = nil
     }
     func detach() {
         guard !isDetached else { return }
@@ -247,6 +260,7 @@ final class DiskMapNSView: NSView {
         for shape in regionLayers { shape.removeFromSuperlayer() }
         regionLayers = []; layersByPath = [:]; regions = []; configuration = nil; renderedLayout = nil
         hovered = nil; toolTip = nil; keyboardDestination = nil
+        pathMorph = nil
         open = { _ in }; select = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
     }
 }

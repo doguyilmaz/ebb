@@ -309,6 +309,12 @@ final class EbbStore: ObservableObject {
     }
 
     func openFolder(_ path: String) async {
+        if section == .explore, pendingFolderPath == path, let pending = pages.task {
+            // Repeated activation of the same presented folder shares the
+            // admitted read instead of restarting it on every click.
+            await pending.value
+            return
+        }
         let alreadyExploring = section == .explore
         pendingFolderPath = path
         section = .explore

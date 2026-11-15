@@ -1,0 +1,22 @@
+import EbbCore
+import Foundation
+@testable import EbbDesktop
+
+enum DenseDiskMapFixture {
+    static func configuration(mode: ExplorerMode, reduceMotion: Bool = true) throws -> DiskMapConfiguration {
+        var children: [[String: Any]] = [], total: UInt64 = 0
+        for folder in 0..<12 {
+            var files: [[String: Any]] = [], bytes: UInt64 = 0
+            for file in 0..<19 {
+                let size = UInt64((folder + 1) * (file + 1)) * 1_000_000
+                bytes += size
+                files.append(["id": 1000 + folder * 19 + file, "name": "Project-\(file).bin", "kind": 1, "alloc": size, "unique": size, "files": 1])
+            }
+            total += bytes
+            children.append(["id": folder + 1, "name": "Workspace-\(folder)", "kind": 0, "alloc": bytes, "unique": bytes, "files": 19, "children": files])
+        }
+        let root: [String: Any] = ["id": 0, "name": "SampleDisk", "kind": 0, "alloc": total, "unique": total, "files": 228, "children": children]
+        let node = try JSONDecoder().decode(DiskNode.self, from: JSONSerialization.data(withJSONObject: root))
+        return DiskMapConfiguration(root: node, base: "/SampleDisk", mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: reduceMotion)
+    }
+}

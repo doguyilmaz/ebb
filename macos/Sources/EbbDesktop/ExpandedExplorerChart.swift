@@ -14,8 +14,8 @@ struct ExpandedExplorerChart: View {
                 Button { Task { await store.openFolder(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } } label: { Image(systemName: "arrow.up") }
                     .disabled(atRoot).accessibilityLabel("Parent folder")
                 FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path) { path in Task { await store.openFolder(path) } }
-                Spacer(minLength: 10)
-                ExplorerModePicker(selection: $mode, modes: [.sunburst, .treemap, .icicle])
+                ExplorerNavigationFeedback(path: store.pendingFolderPath)
+                ExplorerModePicker(selection: $mode, modes: [.sunburst, .treemap, .icicle]).fixedSize(horizontal: true, vertical: false)
                 ExplorerDisplayMenu(unique: $unique, age: $age)
             }
             if let root = store.slice?.root {
