@@ -1,0 +1,246 @@
+package apps
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/doguyilmaz/ebb/internal/walk"
+)
+
+// RelatedLocation is a relationship candidate, not a size measurement or
+// exclusive ownership claim. Shared/uncertain data stays out of automatic removal.
+type RelatedLocation struct {
+	Path        string `json:"path"`
+	Relation    string `json:"relation"` // identifier | name | documented
+	Shared      bool   `json:"shared"`
+	Uncertain   bool   `json:"uncertain"`
+	KeptBecause string `json:"keptBecause,omitempty"`
+}
+
+type RelatedCandidates struct {
+	Locations []RelatedLocation `json:"locations"`
+	Complete  bool              `json:"complete"` // requested matching places only, not all possible app data
+	Issues    []CatalogueIssue  `json:"issues,omitempty"`
+
+	home, resolvedHome string
+	homeStamp          fileIdentity
+	bundle             Bundle
+	catalogue          CatalogueProof
+	fingerprint        [32]byte
+	valid              bool
+}
+
+var errRelatedBudget = errors.New("related-file discovery reached its bounds")
+
+// DiscoverRelated lists only immediate Library entries and documented defaults.
+// It never walks a matched subtree, measures it, opens its files or runs a tool.
+func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue) (RelatedCandidates, error) {
+	if err := ctx.Err(); err != nil {
+		return RelatedCandidates{}, err
+	}
+	proof := catalogue.Proof()
+	if !proof.valid || bundle.stamp == (bundleStamp{}) {
+		return RelatedCandidates{}, errors.New("choose an application from an owned catalogue read")
+	}
+	if err := bundle.Revalidate(ctx); err != nil {
+		return RelatedCandidates{}, err
+	}
+	// The chosen path may use a parent alias or a firmlink spelling different
+	// from the catalogue. Bind the actual directory and same metadata read,
+	// while retaining/revalidating the chosen display path independently.
+	if !slices.ContainsFunc(catalogue.Bundles, func(entry Bundle) bool {
+		return entry.stamp.directory == bundle.stamp.directory && entry.stamp.infoDirectory == bundle.stamp.infoDirectory && entry.stamp.info == bundle.stamp.info && entry.stamp.infoPath == bundle.stamp.infoPath && entry.stamp.digest == bundle.stamp.digest
+	}) {
+		return RelatedCandidates{}, errors.New("chosen application is not in this owned catalogue")
+	}
+	if !filepath.IsAbs(home) || filepath.Clean(home) != home || len(home) > 4096 || !utf8.ValidString(home) || strings.ContainsRune(home, 0) {
+		return RelatedCandidates{}, errors.New("app data needs a bounded plain absolute home folder")
+	}
+	before, err := os.Stat(home)
+	if err != nil {
+		return RelatedCandidates{}, err
+	}
+	if !before.IsDir() || bundleDataless(before) {
+		return RelatedCandidates{}, errors.New("home folder must resolve to a downloaded directory")
+	}
+	resolved, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		return RelatedCandidates{}, err
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return RelatedCandidates{}, err
+	}
+	defer root.Close()
+	opened, err := root.Stat(".")
+	if err != nil || !os.SameFile(before, opened) {
+		return RelatedCandidates{}, errors.New("home folder changed while opening it")
+	}
+	homeStamp, err := identity(opened)
+	if err != nil {
+		return RelatedCandidates{}, err
+	}
+	homeStamp.size, homeStamp.modified, homeStamp.changed, homeStamp.links = 0, 0, 0, 0
+	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, homeStamp: homeStamp, bundle: bundle, catalogue: proof, valid: true}
+	issue := func(path, message string) {
+		out.Complete = false
+		if len(out.Issues) < 128 {
+			out.Issues = append(out.Issues, CatalogueIssue{Path: path, Message: message})
+		}
+	}
+	claims := compileRelatedClaims(home, bundle, catalogue.Bundles)
+	names := relatedNames(bundle)
+	id := strings.ToLower(bundle.BundleID)
+	remaining, retained := 32768, 0
+	seen := map[string]bool{}
+	add := func(relative, relation string, shared bool) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		path := filepath.Join(home, relative)
+		if len(path) > 4096 || !utf8.ValidString(path) {
+			issue(home, "A related location has an unsupported path.")
+			return nil
+		}
+		if seen[path] {
+			return nil
+		}
+		info, err := root.Lstat(relative)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) || bundleDataless(info) {
+			issue(path, "This matching location is unavailable, a link/special file or not downloaded; it is kept.")
+			return nil
+		}
+		if len(out.Locations) == 512 || retained+len(path) > 1<<20 {
+			issue(home, "The app reached its related-location budget; review additional files separately.")
+			return errRelatedBudget
+		}
+		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete}
+		if !location.Shared {
+			var err error
+			location.Shared, err = claimedByAnother(ctx, home, path, claims)
+			if err != nil {
+				return err
+			}
+		}
+		switch {
+		case shared:
+			location.KeptBecause = "Group or documented shared data may be used by other apps and extensions."
+		case location.Shared:
+			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
+		case location.Uncertain:
+			location.KeptBecause = "The app catalogue is incomplete; another app may use this data."
+		}
+		seen[path] = true
+		retained += len(path)
+		out.Locations = append(out.Locations, location)
+		return nil
+	}
+	list := func(relative string, match func(string) (string, bool), shared bool) error {
+		path := filepath.Join(home, relative)
+		before, err := root.Lstat(relative)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil || !before.IsDir() || bundleDataless(before) {
+			issue(path, "This app-data folder could not be read without following unavailable or linked data.")
+			return nil
+		}
+		stamp, err := identity(before)
+		if err != nil {
+			return err
+		}
+		err = walk.VisitDirectory(ctx, resolved, relative, func(entry walk.DirectoryEntry) error {
+			remaining--
+			if remaining < 0 {
+				issue(path, "App-data discovery reached its directory-entry budget.")
+				return errRelatedBudget
+			}
+			if !utf8.ValidString(entry.Name) {
+				issue(path, "An entry has a name the application cannot represent safely.")
+				return nil
+			}
+			relation, ok := match(entry.Name)
+			if !ok {
+				return nil
+			}
+			if entry.Err != nil {
+				issue(filepath.Join(path, entry.Name), "This matching entry could not be read; it is kept.")
+				return nil
+			}
+			return add(filepath.Join(relative, entry.Name), relation, shared)
+		})
+		if err != nil {
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, errRelatedBudget) {
+				return err
+			}
+			issue(path, "This app-data folder was only partly read.")
+		}
+		after, err := root.Lstat(relative)
+		if err != nil {
+			issue(path, "This app-data folder changed during discovery.")
+			return nil
+		}
+		current, err := identity(after)
+		if err != nil || current != stamp {
+			issue(path, "This app-data folder changed during discovery.")
+		}
+		return nil
+	}
+	limited := false
+	for _, place := range places {
+		err := list(filepath.Join("Library", place.dir), func(name string) (string, bool) {
+			folded := strings.ToLower(name)
+			if !place.match(folded, id, names) {
+				return "", false
+			}
+			if place.match(folded, id, nil) {
+				return "identifier", true
+			}
+			return "name", true
+		}, place.dir == "Group Containers")
+		if errors.Is(err, errRelatedBudget) {
+			limited = true
+			break
+		}
+		if err != nil {
+			return RelatedCandidates{}, err
+		}
+	}
+	if !limited {
+		for _, known := range knownLocations(bundle.BundleID) {
+			var err error
+			if known.contents {
+				err = list(known.path, func(string) (string, bool) { return "documented", true }, known.shared)
+			} else {
+				err = add(known.path, "documented", known.shared)
+			}
+			if errors.Is(err, errRelatedBudget) {
+				break
+			}
+			if err != nil {
+				return RelatedCandidates{}, err
+			}
+		}
+	}
+	after, err := os.Stat(home)
+	if err != nil || !os.SameFile(before, after) || !after.IsDir() {
+		return RelatedCandidates{}, errors.New("home folder changed during app-data discovery")
+	}
+	if current, err := filepath.EvalSymlinks(home); err != nil || current != resolved {
+		return RelatedCandidates{}, errors.New("home alias changed during app-data discovery")
+	}
+	if err := proof.Revalidate(ctx); err != nil {
+		return RelatedCandidates{}, err
+	}
+	slices.SortFunc(out.Locations, func(a, b RelatedLocation) int { return strings.Compare(a.Path, b.Path) })
+	out.fingerprint = relatedFingerprint(out)
+	return out, nil
+}

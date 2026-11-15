@@ -27,6 +27,6 @@ One full run exposed `TestFailedUpdateKeepsThePublishedScan`'s timing assumption
 | Parent directory timestamps change with unrelated files | Bind parent identity/mode/ownership/flags, not parent timestamps | Avoid needless stale-review refusals for ordinary sibling changes |
 | Plain UI paths could be mistaken for provenance | Private proof fields and an owned native reread | Client metadata alone cannot become authority |
 
-The next work remains the related-file/collision discovery, measured target contexts with expiry and bounds, plan/execution/Trash/undo bridge, native discovery/intake states and end-to-end fixture plus live UI checks described in [inspection groundwork](native-app-inspection.md) and [catalogue groundwork](native-app-catalogue.md).
+The [live related-file/collision discovery](native-app-related-discovery.md) is now implemented and checked. The next work remains measured target contexts with expiry and bounds, plan/execution/Trash/undo bridge, native discovery/intake states and end-to-end fixture plus live UI checks described in [inspection groundwork](native-app-inspection.md) and [catalogue groundwork](native-app-catalogue.md).
 
 After every owned job terminated, **132.5 MiB allocated** of the exclusively created race cache were removed after checking its recorded directory identity. Test fixtures were cleaned by their owners. No new Swift build/app package or worktree was created, and existing app bundles/service were preserved.

@@ -1,0 +1,37 @@
+package apps
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+)
+
+func relatedFingerprint(candidates RelatedCandidates) [32]byte {
+	data, _ := json.Marshal(struct {
+		Locations []RelatedLocation
+		Complete  bool
+	}{candidates.Locations, candidates.Complete})
+	return sha256.Sum256(data)
+}
+
+func (candidates RelatedCandidates) Revalidate(ctx context.Context) error {
+	if !candidates.valid || relatedFingerprint(candidates) != candidates.fingerprint {
+		return errors.New("related-file evidence did not come from an unchanged owned discovery")
+	}
+	catalogue, err := candidates.catalogue.source.Read(ctx)
+	if err != nil {
+		return err
+	}
+	if catalogue.fingerprint != candidates.catalogue.digest || catalogue.Complete != candidates.catalogue.complete {
+		return errors.New("installed applications changed: inspect the app again")
+	}
+	current, err := DiscoverRelated(ctx, candidates.home, candidates.bundle, catalogue)
+	if err != nil {
+		return err
+	}
+	if current.resolvedHome != candidates.resolvedHome || current.homeStamp != candidates.homeStamp || current.fingerprint != candidates.fingerprint {
+		return errors.New("related app locations changed: inspect the app again")
+	}
+	return nil
+}
