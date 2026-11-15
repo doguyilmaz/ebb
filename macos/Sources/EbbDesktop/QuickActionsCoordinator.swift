@@ -1,0 +1,45 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
+    private weak var store: EbbStore?
+    private weak var owner: NSWindow?
+    private let popover: NSPopover
+    private var pending: QuickActionDestination?
+    private var detached = false
+
+    init(store: EbbStore, popover: NSPopover = NSPopover()) {
+        self.store = store; self.popover = popover
+        super.init()
+        popover.behavior = .transient; popover.delegate = self
+        popover.contentViewController = NSHostingController(rootView: QuickActionsPanel(store: store) { [weak self] in self?.choose($0) })
+    }
+    @objc func toggle(_ button: NSButton) {
+        guard !detached else { return }
+        if popover.isShown { popover.performClose(nil); return }
+        guard let window = button.window, window.attachedSheet == nil else { return }
+        owner = window; pending = nil
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if let view = popover.contentViewController?.view {
+            view.layoutSubtreeIfNeeded(); popover.contentSize = view.fittingSize
+        }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .maxY)
+    }
+    private func choose(_ destination: QuickActionDestination) {
+        guard !detached, popover.isShown, pending == nil else { return }
+        pending = destination; popover.performClose(nil)
+    }
+    func popoverDidClose(_ notification: Notification) {
+        guard notification.object as? NSPopover === popover, !detached else { return }
+        let destination = pending; pending = nil
+        guard let store, let owner, owner.isVisible, owner.attachedSheet == nil else { return }
+        // Native dismissal completion, not a timer, admits any following sheet.
+        destination?.perform(in: store)
+    }
+    func detach() {
+        detached = true; pending = nil; popover.delegate = nil
+        popover.animates = false; popover.performClose(nil)
+        popover.contentViewController = nil; owner = nil; store = nil
+    }
+}

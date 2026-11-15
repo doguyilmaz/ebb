@@ -4,6 +4,31 @@ import Testing
 
 @MainActor
 struct AppIconLifecycleTests {
+    @Test func recreatedWarmCellDisplaysTheSameImageSynchronouslyWithoutAnotherRead() async throws {
+        let gate = AppIconReadGate(), cache = AppIconImageCache()
+        let first = AppIconNSView(read: { await gate.read($0.path) }, cache: cache)
+        first.configure(path: "/Warm.app", name: "Warm", revision: "one")
+        let task = try #require(first.task)
+        await gate.waitUntilRequested("/Warm.app"); await gate.release("/Warm.app", data: try png(.red)); await task.value
+        let image = try #require(first.image.image)
+        first.detach()
+        let replacement = AppIconNSView(read: { _ in Issue.record("Warm cell should not start a read"); return nil }, cache: cache)
+        replacement.configure(path: "/Warm.app", name: "Warm", revision: "one")
+        #expect(replacement.image.image === image)
+        #expect(replacement.task == nil)
+        replacement.detach()
+    }
+
+    @Test func presentationCacheBoundsImagesAndNeverAliasesAnotherRevision() throws {
+        let cache = AppIconImageCache(capacity: 2), image = try #require(NSImage(data: png(.red)))
+        let a = AppIconRequest(path: "/A.app", revision: "one"), b = AppIconRequest(path: "/B.app"), c = AppIconRequest(path: "/C.app")
+        cache.insert(image, for: a); cache.insert(image, for: b)
+        #expect(cache.image(for: a) === image)
+        cache.insert(image, for: c)
+        #expect(cache.image(for: b) == nil)
+        #expect(cache.image(for: a) === image)
+        #expect(cache.image(for: AppIconRequest(path: "/A.app", revision: "two")) == nil)
+    }
     @Test func samePathRevisionChangesKeepTheirImageWhileLoadingAndRejectLatePixels() async throws {
         let gate = AppIconReadGate()
         let view = AppIconNSView(read: { await gate.read($0.path + "|" + ($0.revision ?? "")) })

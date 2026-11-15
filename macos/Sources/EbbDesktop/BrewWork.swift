@@ -26,6 +26,8 @@ enum BrewWork: Equatable {
     var completion: String {
         switch self {
         case .reading: "Installed versions read · update information may be cached"
+        case .upgrading(let name): "\(name) update finished · installed inventory checked"
+        case .refreshing: "Homebrew catalog refreshed · installed inventory checked"
         case .pinning(let name): "\(name) pinned · Homebrew updates are paused"
         case .unpinning(let name): "\(name) unpinned · Homebrew updates are allowed"
         case .removing(let name): "\(name) removed · installed inventory checked again"

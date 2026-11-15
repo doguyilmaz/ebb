@@ -4,14 +4,17 @@ final class AppIconNSView: NSView {
     let image = NSImageView()
     private let initial = NSTextField(labelWithString: "")
     private let read: @Sendable (AppIconRequest) async -> Data?
+    private let cache: AppIconImageCache
     private var request = UUID()
     private(set) var task: Task<Void, Never>?
     private(set) var representedSource: AppIconRequest?
     var representedPath: String? { representedSource?.path }
     private(set) var isDetached = false
 
-    init(read: @escaping @Sendable (AppIconRequest) async -> Data? = AppIconLoader.load) {
+    convenience init() { self.init(read: AppIconLoader.load, cache: .shared) }
+    init(read: @escaping @Sendable (AppIconRequest) async -> Data?, cache: AppIconImageCache = AppIconImageCache()) {
         self.read = read
+        self.cache = cache
         super.init(frame: .zero)
         image.imageScaling = .scaleProportionallyUpOrDown
         initial.alignment = .center; initial.textColor = .systemBlue
@@ -28,7 +31,11 @@ final class AppIconNSView: NSView {
         guard representedSource != source else { return }
         let changedApp = representedSource?.path != path
         representedSource = source; request = UUID()
-        task?.cancel()
+        task?.cancel(); task = nil
+        if let cached = cache.image(for: source) {
+            image.image = cached; initial.isHidden = true; needsDisplay = true
+            return
+        }
         if changedApp { image.image = nil; initial.isHidden = false }
         needsDisplay = true
         let token = request; let reader = read
@@ -36,6 +43,7 @@ final class AppIconNSView: NSView {
             let data = await reader(source)
             guard !Task.isCancelled, let self, !self.isDetached, self.request == token else { return }
             self.image.image = data.flatMap(NSImage.init(data:))
+            if let image = self.image.image { self.cache.insert(image, for: source) }
             self.initial.isHidden = self.image.image != nil
             self.needsDisplay = true; self.task = nil
         }
