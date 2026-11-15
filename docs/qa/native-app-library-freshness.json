@@ -1,0 +1,201 @@
+{
+  "sourceCommit": "e9af286",
+  "version": "0.8.39",
+  "build": 285,
+  "branch": "feat/native-workspace",
+  "nativeTests": {
+    "xctest": 370,
+    "swiftTesting": 227,
+    "total": 597,
+    "result": "passed",
+    "log": "/tmp/ebb-native-291-swift-tests-final-verified.log"
+  },
+  "nativeObservation": {
+    "scope": "Library page task; catalogue locations and chosen app paths",
+    "realOwnedFolderCallback": "passed",
+    "ownerReleaseClosesRetainedSequence": "passed",
+    "cancelledOpen": "passed",
+    "rootLimit": 128,
+    "perPathUTF8Bytes": 4096,
+    "totalPathBytes": 65536,
+    "callbackEntryLimit": 4096,
+    "pendingInvalidationLimit": 1,
+    "requestedLatencySeconds": 0.5,
+    "rawEventPathsRetained": false,
+    "rawEventPathsSentToHelper": false,
+    "backgroundSentinelImplemented": false
+  },
+  "injectedBurst": {
+    "invalidations": 10000,
+    "reads": 2,
+    "firstReadHeld": true,
+    "scope": "injected continuation, not a native-event benchmark"
+  },
+  "catalogueOwnership": {
+    "partialReadRetainsRows": "passed",
+    "newerManualReadWins": "passed",
+    "oldConnectionRefused": "passed",
+    "midReadInterlockDefers": "passed",
+    "sameValueReadinessResumes": "passed",
+    "selectedChangedAppExpiresContext": "passed",
+    "unchangedMetadataRetainsList": "passed"
+  },
+  "scrolling": {
+    "beforeInsertViewport": 272,
+    "expectedRetainedViewport": 4695,
+    "after": "passed",
+    "explicitNavigationOverridesPendingRestoration": "passed",
+    "filterSortModeContextPreserved": "passed",
+    "beforeLog": "/tmp/ebb-native-291-anchor-before.log",
+    "pendingRestorationBeforeLog": "/tmp/ebb-native-291-swift-tests-frozen.log"
+  },
+  "fixtureCorrections": {
+    "homebrewReadiness": "waits for operation entry before the existing PID deadline; product unchanged",
+    "preferenceIsolation": "new preference-using fixtures own and remove suites",
+    "presentationIsolation": "renders actual presentation independently of page-owned observation"
+  },
+  "renders": {
+    "finalCount": 24,
+    "retained": 4,
+    "obsoleteTrialsRemoved": 16,
+    "method": "nonvisible native AppKit/SwiftUI hosts",
+    "paneWidths": [
+      900,
+      1112
+    ],
+    "paneHeight": 622,
+    "listWidth": 330,
+    "popoverSize": [
+      430,
+      420
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "states": [
+      "watching",
+      "refreshing",
+      "partial",
+      "failed"
+    ],
+    "errorDetailInputByteLimit": 8192
+  },
+  "goAndWeb": {
+    "sourceChanged": false,
+    "testSuitesRepeated": false,
+    "embeddedWebProductionBuild": "passed with VITE_EBB_VERSION=0.8.39"
+  },
+  "package": {
+    "version": "0.8.39",
+    "build": 285,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.39-285/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "0a9092194b176a495455807fcf126a776507d7709d50b9c2312b444510557f82",
+    "candidateDesktopSHA256": "9b24878f05fb36333fcba2ee9e9e3f4d6a11845578c256df93fd2b00214185c4",
+    "isolatedQAHelperSHA256": "0a9092194b176a495455807fcf126a776507d7709d50b9c2312b444510557f82",
+    "isolatedQADesktopSHA256": "db81046f8ee00ff83b65c2fd251206f6820550391b94d50a37994ddcf631bd4a",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "e9af286, before packaging evidence commit"
+  },
+  "exactHelperProbes": {
+    "native": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-291-native-smoke.log"
+    },
+    "directApp": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-291-direct-app-smoke.log"
+    },
+    "handoff": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-291-handoff-smoke.log"
+    },
+    "serviceReview": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-291-service-review-smoke.log"
+    }
+  },
+  "directProbe": {
+    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.39-285/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "0a9092194b176a495455807fcf126a776507d7709d50b9c2312b444510557f82",
+    "checks": [
+      "live catalogue without a disk scan",
+      "native declared signature and kept group locations; group plan refused",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "version": "0.8.39",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "liveCUA": {
+    "result": "unavailable",
+    "error": "Sky Computer Use native pipe startup failed",
+    "isolatedQAObservedClosedAfterAttempt": true,
+    "preservedObservedProcesses": [
+      "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+        "dev": 16777234,
+        "ino": 434820507,
+        "uid": 501,
+        "allocatedBytes": 957874176,
+        "regularFiles": 8351,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-291-renders",
+        "dev": 16777234,
+        "ino": 434820508,
+        "uid": 501,
+        "allocatedBytes": 1773568,
+        "regularFiles": 24,
+        "removed": true
+      }
+    ],
+    "freeBefore": 28135948288,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz"
+    ],
+    "allocatedBytesRemoved": 959647744,
+    "freeAfter": 29101871104
+  },
+  "limits": [
+    "Advisory events do not prove uninstallation or exclusive data ownership",
+    "Missing or retargeted locations outside watched roots may require manual refresh",
+    "Cannot preempt an in-flight native filesystem/framework call",
+    "No real user-app mutation or successful live GUI verification",
+    "No FPS, perceived-smoothness, cold whole-app latency or zero-leak claim",
+    "Background removed-app observation and trusted absent-bundle review remain required work",
+    "Full product goal remains active"
+  ]
+}
