@@ -5,14 +5,17 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     public let label: String
     public let executable: String?
     public let scope: BackgroundItemScope
+    public let applicationPath: String?
     public let status: BackgroundItemStatus
     public var id: String { path }
+    init(path: String, label: String, executable: String?, scope: BackgroundItemScope, status: BackgroundItemStatus, applicationPath: String? = nil) {
+        self.path = path; self.label = label; self.executable = executable; self.scope = scope; self.status = status
+        self.applicationPath = applicationPath ?? executable.flatMap { BackgroundApplicationResolver.applicationPath(in: $0) }
+    }
     public var title: String {
+        if let applicationPath { return URL(fileURLWithPath: applicationPath).deletingPathExtension().lastPathComponent }
         guard let executable else { return label }
-        let url = URL(fileURLWithPath: executable)
-        if let app = url.pathComponents.first(where: { ($0 as NSString).pathExtension.lowercased() == "app" }) {
-            return (app as NSString).deletingPathExtension
-        }
-        return url.lastPathComponent.isEmpty ? label : url.lastPathComponent
+        let name = URL(fileURLWithPath: executable).lastPathComponent
+        return name.isEmpty ? label : name
     }
 }

@@ -5,7 +5,7 @@ extension EbbStore {
     func inspectApplication(_ app: ApplicationMetadata, force: Bool = false) {
         guard supportsDirectAppInspection, let client,
               !scanRunning, !duplicateRunning, !cleaning, busyAction == nil,
-              !maintenanceState.isRunning, !brewState.isRunning else { return }
+              !maintenanceState.isRunning, !brewState.isRunning, !backgroundItemsState.isRunning else { return }
         if !force, appInspection.phase.path == app.path,
            appInspection.phase.isBusy || appInspection.phase.ready != nil { return }
         appInspection.inspect(app, client: client, paths: appsState.chosenPaths)

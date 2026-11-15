@@ -1,0 +1,36 @@
+import Darwin
+import Foundation
+
+struct BackgroundPlistFile: Equatable, Sendable {
+    let path: String
+    let resolved: String
+    let alias: BackgroundFileIdentity
+    let target: BackgroundFileIdentity
+    let data: Data
+
+    static func read(_ url: URL, limit: Int = 1_048_576) throws -> BackgroundPlistFile {
+        let path = url.path, alias = try BackgroundFileIdentity.read(url.path)
+        let resolved = url.resolvingSymlinksInPath().path
+        let before = try BackgroundFileIdentity.read(resolved)
+        guard before.mode & S_IFMT == S_IFREG, before.flags & 0x40000000 == 0, before.size >= 0, before.size <= limit else { throw BackgroundControlError.unsupported }
+        let descriptor = open(resolved, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOCTTY)
+        guard descriptor >= 0 else { throw BackgroundControlError.unsupported }
+        defer { close(descriptor) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, BackgroundFileIdentity(info) == before else { throw BackgroundControlError.configurationChanged }
+        var data = Data(), buffer = [UInt8](repeating: 0, count: 16_384)
+        while true {
+            try Task.checkCancellation()
+            let amount = Darwin.read(descriptor, &buffer, min(buffer.count, limit + 1 - data.count))
+            if amount == 0 { break }
+            if amount < 0 { if errno == EINTR { continue }; throw BackgroundControlError.unsupported }
+            data.append(contentsOf: buffer.prefix(amount))
+            guard data.count <= limit else { throw BackgroundControlError.unsupported }
+        }
+        guard fstat(descriptor, &info) == 0, BackgroundFileIdentity(info) == before,
+              data.count == before.size, try BackgroundFileIdentity.read(path) == alias,
+              try BackgroundFileIdentity.read(resolved) == before,
+              url.resolvingSymlinksInPath().path == resolved else { throw BackgroundControlError.configurationChanged }
+        return BackgroundPlistFile(path: path, resolved: resolved, alias: alias, target: before, data: data)
+    }
+}

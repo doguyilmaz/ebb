@@ -42,6 +42,7 @@ struct EbbDesktopApp: App {
                     else { Task { await store.refresh() } }
                 }
                     .keyboardShortcut("r")
+                    .disabled(store.section == .background && (store.backgroundItemsState.loading || store.backgroundItemsState.isRunning))
                 Button("Scan every folder") { Task { await store.scan(root: store.status?.last?.root, full: true) } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(store.working)

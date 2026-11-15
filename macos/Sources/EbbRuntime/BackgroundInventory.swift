@@ -33,7 +33,7 @@ public actor BackgroundInventory {
                     let plist = try BackgroundPlistReader.read(url)
                     let label = (plist["Label"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? url.deletingPathExtension().lastPathComponent
                     let program = ((plist["Program"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (plist["ProgramArguments"] as? [String])?.first).flatMap { $0.isEmpty ? nil : $0 }
-                    items.append(BackgroundItem(path: url.path, label: label, executable: program, scope: scope, status: Self.status(program)))
+                    items.append(BackgroundItem(path: url.path, label: label, executable: program, scope: scope, status: Self.status(program), applicationPath: BackgroundApplicationResolver.resolve(plist, program: program)))
                 } catch is CancellationError { throw CancellationError() }
                 catch {
                     items.append(BackgroundItem(path: url.path, label: url.deletingPathExtension().lastPathComponent, executable: nil, scope: scope, status: .unreadable))

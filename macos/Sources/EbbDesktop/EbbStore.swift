@@ -17,6 +17,7 @@ final class EbbStore: ObservableObject {
             if section != .apps { appsState.pendingURL = nil; appInspection.cancel() }
             if section != .maintenance { maintenanceState.cancelFolderReview() }
             brewState.cancelReview()
+            backgroundItemsState.cancelReview()
         }
     }
     @Published var expandedChart: WorkspaceChart?
@@ -67,10 +68,11 @@ final class EbbStore: ObservableObject {
     let findingsState = FindingsState()
     let appsState: InstalledAppsState
     let appInspection = AppInspectionState()
-    let backgroundItemsState = BackgroundItemsState()
+    let backgroundItemsState: BackgroundItemsState
     let maintenanceState: MaintenanceState
     let brewState: BrewState
     let appUpdates: AppUpdatesState
+    private var backgroundChanges: AnyCancellable?
     private var brewChanges: AnyCancellable?
     private var appInspectionChanges: AnyCancellable?
     let historyState = HistoryState()
@@ -117,13 +119,15 @@ final class EbbStore: ObservableObject {
     @Published var restoreNotice: RestoreNotice?
     @Published var showRestoreNotice = false
 
-    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
+    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
+        self.backgroundItemsState = backgroundItemsState ?? BackgroundItemsState()
         self.appsState = appsState ?? InstalledAppsState()
         self.maintenanceState = maintenanceState ?? MaintenanceState()
         let catalog = brewState ?? BrewState()
         self.brewState = catalog
         appUpdates = AppUpdatesState(catalog: catalog)
         self.connectionProvider = connectionProvider
+        backgroundChanges = self.backgroundItemsState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         brewChanges = self.brewState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
@@ -135,9 +139,9 @@ final class EbbStore: ObservableObject {
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
     var duplicateRunning: Bool { duplicates?.running == true }
-    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy }
+    var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
-    var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning }
+    var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning && !backgroundItemsState.isRunning }
 
     func connect() async {
         guard client == nil, !stopping else { return }
@@ -226,6 +230,7 @@ final class EbbStore: ObservableObject {
         await connecting?.value
         await maintenanceState.stop()
         await brewState.stop()
+        await backgroundItemsState.stop()
         await appInspection.stop()
         await launcher.stop()
         connection = .opening

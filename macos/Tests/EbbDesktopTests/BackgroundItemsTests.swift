@@ -48,4 +48,31 @@ final class BackgroundItemsTests: XCTestCase {
         XCTAssertFalse(state.loading)
         XCTAssertNil(state.error)
     }
+
+    func testRefreshingRowsRetainsTheVisibleAnchorAndFilteringStartsAtTheTop() async throws {
+        let inventory = BackgroundWorkspaceFixture.inventory(count: 160)
+        let state = BackgroundWorkspaceFixture.state(inventory)
+        await state.load()
+        let scroll = NativeFileScrollView(frame: CGRect(x: 0, y: 0, width: 345, height: 300))
+        let table = NSTableView(); table.rowHeight = 76; table.intercellSpacing = .zero
+        table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item")))
+        scroll.documentView = table
+        let coordinator = BackgroundItemsListCoordinator(state: state)
+        coordinator.table = table; coordinator.scroll = scroll; table.dataSource = coordinator; table.delegate = coordinator
+        scroll.didScroll = { [weak coordinator] in coordinator?.scrolled($0) }
+        defer { coordinator.detach() }
+        coordinator.update(items: inventory.items, reveal: { _ in })
+        scroll.restore(to: 70 * 76 + 9)
+        state.selectedID = inventory.items[75].id
+        let inserted = BackgroundItem(path: "/owned/new.plist", label: "org.example.new", executable: nil, scope: .userAgents, status: .unverified)
+        coordinator.update(items: [inserted] + inventory.items, reveal: { _ in })
+        XCTAssertEqual(scroll.retainedPosition, 71 * 76 + 9, "The row above the viewport can be inserted without shifting the item being read")
+        XCTAssertEqual(table.selectedRow, 76)
+        state.query = "Studio 15"
+        coordinator.update(items: state.listing, reveal: { _ in })
+        XCTAssertEqual(scroll.retainedPosition, 0)
+        XCTAssertEqual(state.selectedID, state.listing.first?.id)
+        coordinator.detach()
+        XCTAssertNil(scroll.didScroll); XCTAssertNil(table.delegate); XCTAssertNil(table.dataSource)
+    }
 }
