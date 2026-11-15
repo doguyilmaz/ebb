@@ -1,0 +1,147 @@
+{
+  "sourceCommit": "f9c0a01",
+  "branch": "feat/native-workspace",
+  "scope": "Private absent-application verification, fresh related-data inspection and core approved Trash/Undo bridge; facade/API/native intake not integrated",
+  "proofBoundaries": {
+    "historicalIdentity": "one owned non-Apple, non-protected bundle observation, not public JSON",
+    "freshChecks": [
+      "complete same-recipe catalogue and unchanged available historical parent",
+      "old displayed and resolved app namespaces absent",
+      "NSWorkspace registered and Spotlight indexed exact/descendant identifiers",
+      "current-account matching executable path, directory object, readable bundle ID or kernel PID/start/UID-bound OS app ID"
+    ],
+    "kept": [
+      "historical name/documented matches",
+      "shared groups and other-app collisions",
+      "Application Scripts and LaunchAgents",
+      "unknown known-location lookup or matching running-app identity",
+      "data containing the historical app parent",
+      "cloud, dataless, mounted targets, partial or changed selected locations"
+    ],
+    "inspection": "fresh bounded native ancestry, exact selected scopes and measured report; missing bundle excluded",
+    "execution": "explicit measured selection and approval; catalogue/index once per execution batch, namespace and matching processes for every item; existing identity/measurement/configuration, Trash receipt and Undo checks remain"
+  },
+  "nativeBridge": {
+    "locationBounds": {
+      "paths": 256,
+      "bytes": 1048576,
+      "pathBytes": 4096,
+      "metadataGatheringSeconds": 5
+    },
+    "ownership": "Objective-C autorelease pool and query/scope cleanup on every exit; borrowed MDQuery attributes copied; cancellation watcher joined before freeing C owner",
+    "processIdentity": "kernel PID/start/UID checked before and after NSRunningApplication metadata; no process launched or changed",
+    "flatBundleRead": "process-only Info.plist identifier supports iOS/Simulator flat layout; normal catalogue/removal candidate still rejects that layout"
+  },
+  "checks": {
+    "fullGo": "passed across 29 tested packages, including cached unchanged packages",
+    "fullGoLog": "/tmp/ebb-native-295-go-tests.log",
+    "vet": "passed",
+    "vetLog": "/tmp/ebb-native-295-vet.log",
+    "race": "passed",
+    "racePackages": [
+      "apps",
+      "app",
+      "clean",
+      "server",
+      "sys",
+      "walk"
+    ],
+    "raceLog": "/tmp/ebb-native-295-race.log",
+    "explicitNativeProbes": "passed normally and under race; unique owned lookup and absent-app fixture, actual OS PID/start/UID positive/mismatch checks",
+    "nativeLog": "/tmp/ebb-native-295-native-final-probes.log",
+    "nativeRaceLog": "/tmp/ebb-native-295-native-race-probes.log",
+    "nativeAbsentVerificationMilliseconds": 181.812166,
+    "nativeRaceAbsentVerificationMilliseconds": 245.056792,
+    "workflow": "two owned measured data items moved to Trash and restored byte-for-byte; original app already in owned Trash retained; reinstall/known copy refuses batch; matching app launch after first item refuses remaining item and keeps partial receipt",
+    "workflowLog": "/tmp/ebb-native-295-absent-workflow-tests.log",
+    "apiTypeGeneration": "passed",
+    "webTypecheck": "passed",
+    "webTests": 80,
+    "webAssertions": 274,
+    "swiftRepeated": false,
+    "swiftReason": "No Swift/presentation changes or new native package"
+  },
+  "benchmark": {
+    "records": [
+      {
+        "name": "BenchmarkAbsentDataInspection-2",
+        "iterations": 100,
+        "nanosecondsPerOperation": 3737768,
+        "goAllocationBytesPerOperation": 7198385,
+        "goAllocationsPerOperation": 4741
+      },
+      {
+        "name": "BenchmarkAbsentDataInspection-2",
+        "iterations": 100,
+        "nanosecondsPerOperation": 3584722,
+        "goAllocationBytesPerOperation": 7165615,
+        "goAllocationsPerOperation": 4745
+      },
+      {
+        "name": "BenchmarkAbsentDataInspection-2",
+        "iterations": 100,
+        "nanosecondsPerOperation": 3545755,
+        "goAllocationBytesPerOperation": 7174469,
+        "goAllocationsPerOperation": 4745
+      }
+    ],
+    "medianMilliseconds": 3.584722,
+    "medianGoAllocationBytesPerOperation": 7174469,
+    "fixture": "128 cache files of 1024 bytes plus one 512-byte preference; complete scoped catalogue, native ancestry/measurement and exact selection; empty known-location/process providers injected",
+    "limits": "Warm owned fixture; excludes real Spotlight/NSWorkspace/process lookup latency; Go allocation traffic is not retained heap/RSS or native allocations; no UI/FPS/cold-latency/speedup claim"
+  },
+  "implementationCorrections": [
+    "Used actual SDK MDQueryGetAttributeValueOfResultAtIndex API and borrowed ownership, replacing an initial nonexistent Copy spelling",
+    "Real read-only process probe exposed unrelated flat Simulator bundles; added process-only identifier parsing without widening removal candidates",
+    "Unrelated unidentified app containers no longer imply selected-app activity; matching historical names stay uncertain and PID-specific OS IDs are checked separately, including a second process sharing a container"
+  ],
+  "packagedCandidateUnchanged": {
+    "version": "0.8.40",
+    "build": 286,
+    "sourceCommit": "3daa6af",
+    "normalFingerprintUnchanged": true,
+    "preparedStrictDeepSignature": "passed",
+    "qaStrictDeepSignature": "passed",
+    "qaObservedClosed": true,
+    "helperSHA256": "1e79c98984016028b1910353ce10bfff2fa27315c6b1a6ecd86cf47a51f3f924",
+    "preservedObservedProcesses": [
+      "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+      "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+      "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+    ]
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "race",
+        "path": "/private/tmp/ebb-native-295-race-cache",
+        "dev": 16777234,
+        "ino": 435512361,
+        "uid": 501,
+        "allocatedBytes": 209207296,
+        "regularFiles": 2424,
+        "removed": true
+      }
+    ],
+    "freeBefore": 25158168576,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz"
+    ],
+    "allocatedBytesRemoved": 209207296,
+    "freeAfter": 25369350144
+  },
+  "remaining": [
+    "Bind observation session/candidate ownership and expiry to facade inspection, planning and execution",
+    "Native opt-in observer, keepalive/cancellation and candidate review workspace",
+    "Exact-helper integrated probe and native UI validation"
+  ],
+  "limits": [
+    "Known registered/indexed locations and matching processes are not a whole-disk uninstallation proof or exhaustive all-process/file-use certification",
+    "An unidentified unrelated app-shaped container is not proof the selected app is running; matching historical names stay kept/uncertain",
+    "Batch index/catalogue caching is not an atomic launch/reinstall fence or a recursive content snapshot",
+    "Native synchronous framework/filesystem calls cannot always be preempted; five-second budget applies to metadata gathering, not every framework setup call",
+    "Fixture Go allocation bytes/op are allocation traffic, not retained memory, native allocation, RSS or a leak bound",
+    "No UI smoothness, FPS, cold-start speedup, reference parity, App Store readiness or full security audit claim",
+    "Broad product goal remains active"
+  ]
+}
