@@ -17,7 +17,7 @@ struct RemovedAppsView: View {
             } else if !store.watchesRemovedApps {
                 EmptyState(title: "Watch for leftover files", message: "Keep ebb open as you remove apps. Their remaining files get a separate check before you choose what to remove.", symbol: "app.dashed") {
                     Button("Watch for leftover files") { store.setApplicationObservation(true) }
-                        .buttonStyle(EbbButtonStyle(tone: .primary)).tint(EbbTheme.tide).disabled(!store.applicationObservationMayRead)
+                        .buttonStyle(EbbButtonStyle(tone: .primary)).tint(EbbTheme.tide).disabled(!store.canEnableApplicationObservation)
                 }
             } else if state.count == 0 {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.dashed") {
@@ -50,7 +50,7 @@ struct RemovedAppsView: View {
     private var toolbar: some View {
         HStack(spacing: 10) {
             ZStack {
-                Image(systemName: state.phase == .waiting || state.waitingForTask ? "clock" : state.automaticChecksNeedAttention ? "exclamationmark.circle" : "eye").opacity(state.isChecking ? 0 : 1)
+                Image(systemName: isWaiting ? "clock" : state.automaticChecksNeedAttention ? "exclamationmark.circle" : "eye").opacity(state.isChecking ? 0 : 1)
                 if state.isChecking { ProgressView().controlSize(.small) }
             }.frame(width: 18, height: 18).foregroundStyle(state.automaticChecksNeedAttention ? EbbTheme.orange : EbbTheme.secondary)
             Text(statusTitle).font(.system(size: 14)).lineLimit(1).accessibilityIdentifier("app-watch-status")
@@ -71,6 +71,7 @@ struct RemovedAppsView: View {
             }
         }.padding(.horizontal, 22).frame(height: 48)
     }
+    private var isWaiting: Bool { state.waitingForTask || state.phase == .waiting || store.watchesRemovedApps && state.phase == .off }
     private var statusTitle: String {
         if state.waitingForTask { return "Waiting for the current task" }
         switch state.phase {

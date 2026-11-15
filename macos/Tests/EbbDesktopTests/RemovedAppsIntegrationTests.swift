@@ -46,6 +46,7 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         let started = expectation(description: "Owned baseline accepted")
         let baseline = watch.$phase.sink { if $0 == .watching { started.fulfill() } }
         store.busyAction = "Owned foreground preparation"
+        XCTAssertTrue(store.canEnableApplicationObservation)
         store.setApplicationObservation(true)
         XCTAssertEqual(watch.phase, .off)
         XCTAssertNil(watch.session)

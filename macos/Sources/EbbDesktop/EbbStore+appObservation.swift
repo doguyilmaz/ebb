@@ -1,6 +1,7 @@
 import EbbCore
 
 extension EbbStore {
+    var canEnableApplicationObservation: Bool { supportsAppObservation && client != nil }
     var applicationObservationMayRead: Bool {
         client != nil && !working && !loading && reviewPlan == nil && !appsState.choosingApplication &&
             !maintenanceState.preparingFolder && !maintenanceState.choosingFolder &&

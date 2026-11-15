@@ -6,6 +6,30 @@ import XCTest
 
 @MainActor
 final class RemovedAppsStoreTests: XCTestCase {
+    func testForegroundWorkDoesNotBlockOptInAndCancellingItPreventsLaterStartup() async throws {
+        let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [ReviewURLProtocol.self]
+        let transport = URLSession(configuration: configuration); defer { transport.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "owned-watch-intent", session: transport)
+        let store = EbbStore()
+        XCTAssertFalse(store.canEnableApplicationObservation)
+        store.engineCapabilities = ["app-observation-review-v1"]
+        XCTAssertFalse(store.canEnableApplicationObservation)
+        store.connection = .ready(client)
+        store.busyAction = "Owned foreground task"
+        XCTAssertTrue(store.canEnableApplicationObservation)
+        XCTAssertFalse(store.applicationObservationMayRead)
+        store.setApplicationObservation(true)
+        XCTAssertTrue(store.watchesRemovedApps)
+        XCTAssertEqual(store.removedApps.phase, .off)
+        store.setApplicationObservation(false)
+        await store.removedApps.stop()
+        store.busyAction = nil
+        XCTAssertFalse(store.watchesRemovedApps)
+        XCTAssertEqual(store.removedApps.phase, .off)
+        XCTAssertNil(store.removedApps.session)
+        await store.stop()
+    }
+
     func testReadinessGateRequiresEveryForegroundOwnerAndPublishesSameValueCheckpoints() {
         let gate = AppObservationReadiness()
         var values: [Bool] = []; gate.changed = { values.append($0) }

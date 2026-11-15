@@ -73,8 +73,13 @@ final class RemovedAppsLayoutTests: XCTestCase {
         let store = EbbStore(removedApps: removed)
         addTeardownBlock { await backend.releaseAll(); await store.stop(); transport.invalidateAndCancel(); feed.continuation.finish() }
         store.connection = .ready(client); store.engineCapabilities = ["app-observation-review-v1"]
-        store.section = .apps; store.appsState.page = .leftovers; store.watchesRemovedApps = true
+        store.section = .apps; store.appsState.page = .leftovers
         store.busyAction = "Owned foreground task"
+        XCTAssertTrue(store.canEnableApplicationObservation)
+        for dark in [false, true] {
+            try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: 900, height: 704, dark: dark, name: "app-watch-opt-in-while-busy-900-\(dark ? "dark" : "light")") { _ in }
+        }
+        store.watchesRemovedApps = true
         let waiting = expectation(description: "Native queued state")
         let pending = removed.$phase.sink { if $0 == .waiting { waiting.fulfill() } }
         removed.start(client: backend, paths: [])

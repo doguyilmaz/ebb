@@ -5,6 +5,7 @@ The previous workspace implementation could end its initial baseline with an err
 | Before | After | Why |
 | --- | --- | --- |
 | A temporary busy response ends initial watch preparation | A quiet waiting state resumes from a newer real activity/status checkpoint | Keep the explicit watch intent without asking the person to restart it |
+| The opt-in button itself is disabled during a foreground task | A connected capable engine accepts the intent immediately; metadata waits | Let the person choose once and keep using the app |
 | An idle notification arriving during the held POST can be lost | One owned buffered checkpoint retains its sequence | Handle completion before or after the busy response without a delay |
 | An unchanged eligible value could invite an automatic retry loop | Each busy admission requires a checkpoint newer than its own start | Keep external readiness distinct from the worker's own state changes |
 | Manual reads can enter while the baseline is still preparing | Only a settled watching/needs-refresh owner accepts refresh or dismissal | Keep metadata reads serialized at the model boundary |
