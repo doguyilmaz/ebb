@@ -156,6 +156,34 @@ func (location InspectionLocation) Device() uint64 {
 	return location.chain[0].device
 }
 
+func (location InspectionLocation) SameObject(other InspectionLocation) bool {
+	return len(location.chain) > 0 && len(other.chain) > 0 && location.chain[0].device == other.chain[0].device && location.chain[0].inode == other.chain[0].inode
+}
+
+// Contains includes resolved and displayed ancestry: removing a folder that
+// contains a chosen alias would also remove that application path.
+func (location InspectionLocation) Contains(other InspectionLocation) bool {
+	if len(location.chain) == 0 || len(other.chain) == 0 {
+		return false
+	}
+	for _, ancestor := range other.chain {
+		if ancestor.device == location.chain[0].device && ancestor.inode == location.chain[0].inode {
+			return true
+		}
+	}
+	return false
+}
+
+// RetainedBytes conservatively charges path text even when ancestor strings
+// share storage. It is for inspection-cache admission, not process RSS.
+func (location InspectionLocation) RetainedBytes() uint64 {
+	bytes := uint64(len(location.path) + len(location.resolved) + 128*cap(location.chain))
+	for _, stamp := range location.chain {
+		bytes += uint64(len(stamp.location))
+	}
+	return bytes
+}
+
 func (location InspectionLocation) Revalidate(ctx context.Context) error {
 	if len(location.chain) == 0 {
 		return errors.New("inspection location did not come from an owned provenance read")

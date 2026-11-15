@@ -19,9 +19,10 @@ public actor EbbClient {
 
     public func get<Response: Decodable & Sendable>(
         _ path: String,
-        as type: Response.Type = Response.self
+        as type: Response.Type = Response.self,
+        timeout: TimeInterval? = nil
     ) async throws -> Response {
-        try await perform(path: path, method: "GET", body: nil, as: type)
+        try await perform(path: path, method: "GET", body: nil, as: type, timeout: timeout)
     }
 
     public func post<Response: Decodable & Sendable>(
@@ -66,9 +67,10 @@ public actor EbbClient {
         path: String,
         method: String,
         body: Data?,
-        as type: Response.Type
+        as type: Response.Type,
+        timeout: TimeInterval? = nil
     ) async throws -> Response {
-        let (data, http) = try await send(path: path, method: method, body: body)
+        let (data, http) = try await send(path: path, method: method, body: body, timeout: timeout)
         guard (200..<300).contains(http.statusCode) else {
             throw Self.httpError(status: http.statusCode, data: data)
         }
@@ -80,9 +82,8 @@ public actor EbbClient {
         catch { throw EbbClientError.decoding(error.localizedDescription) }
     }
 
-    func send(path: String, method: String, body: Data?) async throws -> (Data, HTTPURLResponse) {
-        let timeout: TimeInterval = method == "GET" ? 30 : 660
-        let request = try makeRequest(path: path, method: method, body: body, timeout: timeout)
+    func send(path: String, method: String, body: Data?, timeout: TimeInterval? = nil) async throws -> (Data, HTTPURLResponse) {
+        let request = try makeRequest(path: path, method: method, body: body, timeout: timeout ?? (method == "GET" ? 30 : 660))
         let data: Data
         let response: URLResponse
         do {

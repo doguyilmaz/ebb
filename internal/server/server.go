@@ -75,7 +75,7 @@ func (s *Server) api(pattern string, h func(http.ResponseWriter, *http.Request) 
 func (s *Server) local(pattern string, h func(http.ResponseWriter, *http.Request) (any, error)) {
 	s.mux.HandleFunc(pattern, s.auth(func(w http.ResponseWriter, r *http.Request) {
 		if !s.master(r) {
-			writeJSON(w, http.StatusForbidden, map[string]string{"error": "only ebb on this machine can manage web access", "code": "local-only"})
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "this action requires ebb on this machine", "code": "local-only"})
 			return
 		}
 		s.json(h)(w, r)

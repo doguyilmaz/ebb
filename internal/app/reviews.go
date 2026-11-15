@@ -77,6 +77,7 @@ func (a *App) DiscardPlan(id string) error {
 	if entry.ran {
 		return ErrPlanFinished
 	}
+	entry.retireAppInspectionProof()
 	delete(a.plans, id)
 	return nil
 }

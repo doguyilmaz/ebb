@@ -54,20 +54,22 @@ type Plan struct {
 }
 
 type Request struct {
-	FindingIDs []string            `json:"findingIds,omitempty"`
-	Paths      []string            `json:"paths,omitempty"`
-	Preset     string              `json:"preset,omitempty"`
-	App        string              `json:"app,omitempty"`
-	AppPaths   *[]string           `json:"appPaths,omitempty"` // nil selects the full app; an explicit list selects exact app-owned items
-	Source     string              `json:"source,omitempty"`
-	Duplicates *DuplicateSelection `json:"duplicates,omitempty"`
+	FindingIDs    []string            `json:"findingIds,omitempty"`
+	Paths         []string            `json:"paths,omitempty"`
+	Preset        string              `json:"preset,omitempty"`
+	App           string              `json:"app,omitempty"`
+	AppPaths      *[]string           `json:"appPaths,omitempty"`      // nil selects the full app; an explicit list selects exact app-owned items
+	AppInspection string              `json:"appInspection,omitempty"` // private completed inspection identity; resolved by the facade
+	Source        string              `json:"source,omitempty"`
+	Duplicates    *DuplicateSelection `json:"duplicates,omitempty"`
 }
 
 var ErrEmptyPlan = errors.New("nothing to clean: pick findings, a preset or paths")
 
 type Planner struct {
 	Env             sys.Env
-	Tree            *tree.Tree // optional: sizes for arbitrary paths
+	Tree            *tree.Tree            // optional: sizes for arbitrary paths
+	InspectionTrees map[string]*tree.Tree // nonnil restricts evidence to these exact physical target keys
 	Links           volume.Firmlinks
 	Findings        []finding.Finding
 	Apps            []apps.App // for uninstall requests
@@ -93,6 +95,9 @@ func (p *Planner) Plan(req Request) (*Plan, error) {
 func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if req.AppInspection != "" {
+		return nil, errors.New("application inspection identity must be resolved by its owner before planning")
 	}
 	if req.AppPaths != nil && req.App == "" {
 		return nil, errors.New("appPaths requires an application identity")
@@ -306,31 +311,38 @@ func OwnDirs(env sys.Env) []string { return []string{sys.ConfigDir(env), sys.Sta
 // (or spelled another way), a mounted disk or a folder holding one, and
 // anything in a cloud-synced folder, where a deletion reaches every device.
 func (p *Planner) scanned(real string) string {
-	if p.Tree == nil {
+	t := p.Tree
+	if p.InspectionTrees != nil {
+		t = p.InspectionTrees[real]
+		if t == nil {
+			return "not in this application inspection"
+		}
+	}
+	if t == nil {
 		return ""
 	}
-	id, ok := p.Tree.Lookup(real)
+	id, ok := t.Lookup(real)
 	small := false
 	if !ok {
 		// Files under 1 MiB are counted in their folder, not listed: the folder vouches for them.
-		parent, pok := p.Tree.Lookup(filepath.Dir(real))
-		if !pok || p.Tree.Node(parent).Kind != tree.KindDir || p.Tree.Node(parent).Flags&(tree.FlagDenied|tree.FlagMount|tree.FlagPartial) != 0 || !smallFile(real) {
+		parent, pok := t.Lookup(filepath.Dir(real))
+		if !pok || t.Node(parent).Kind != tree.KindDir || t.Node(parent).Flags&(tree.FlagDenied|tree.FlagMount|tree.FlagPartial) != 0 || !smallFile(real) {
 			return "not in the last scan: scan again first"
 		}
 		id, small = parent, true
 	}
 	switch {
-	case p.Tree.Node(id).Flags&tree.FlagPartial != 0:
+	case t.Node(id).Flags&tree.FlagPartial != 0:
 		return "only part of this folder was inspected: inspect the full location first"
-	case p.Tree.FlagAbove(id, tree.FlagSyncRoot):
+	case t.FlagAbove(id, tree.FlagSyncRoot):
 		return "inside a cloud-synced folder: deleting here deletes it on every device"
-	case p.Tree.Node(id).Flags&tree.FlagMount != 0:
+	case t.Node(id).Flags&tree.FlagMount != 0:
 		return "a mounted disk"
-	case !small && p.Tree.FlagBelow(id, tree.FlagMount|tree.FlagSyncRoot|tree.FlagPartial):
-		if p.Tree.FlagBelow(id, tree.FlagSyncRoot) {
+	case !small && t.FlagBelow(id, tree.FlagMount|tree.FlagSyncRoot|tree.FlagPartial):
+		if t.FlagBelow(id, tree.FlagSyncRoot) {
 			return "contains a cloud-synced folder: deleting here deletes it on every device"
 		}
-		if p.Tree.FlagBelow(id, tree.FlagMount) {
+		if t.FlagBelow(id, tree.FlagMount) {
 			return "holds a mounted disk"
 		}
 		return "contains files or folders that were not fully inspected: inspect them before removal"

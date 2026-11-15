@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/apps"
@@ -19,9 +20,13 @@ import (
 )
 
 type planEntry struct {
-	plan    *clean.Plan
-	ran     bool
-	running bool
+	plan                *clean.Plan
+	ran                 bool
+	running             bool
+	appInspection       *apps.InspectionProof
+	appInspectionConfig [32]byte
+	localOnly           bool
+	appInspectionExpiry *time.Timer
 }
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")
@@ -47,6 +52,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	a.mu.Unlock()
 	if admission != nil {
 		return nil, admission
+	}
+	if req.AppInspection != "" {
+		return a.planAppInspection(ctx, req)
 	}
 	r, err := a.Last()
 	if err != nil {
@@ -83,6 +91,7 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	now := a.Env.Now()
 	for id, e := range a.plans {
 		if !e.running && !now.Before(e.plan.Expires) {
+			e.retireAppInspectionProof()
 			delete(a.plans, id)
 		}
 	}
@@ -109,12 +118,19 @@ func (a *App) Pending() []clean.Plan {
 	now := a.Env.Now()
 	out := []clean.Plan{}
 	for _, e := range a.plans {
-		if p := *e.plan; p.NeedsApproval && !p.Approved && !e.ran && !e.running && p.Source != "ui" && p.Source != "native-apps" && p.Source != "native-app-reset" && now.Before(p.Expires) {
+		if p := *e.plan; !e.localOnly && p.NeedsApproval && !p.Approved && !e.ran && !e.running && p.Source != "ui" && p.Source != "native-apps" && p.Source != "native-app-reset" && now.Before(p.Expires) {
 			out = append(out, p)
 		}
 	}
 	slices.SortFunc(out, func(x, y clean.Plan) int { return x.Created.Compare(y.Created) })
 	return out
+}
+
+func (a *App) PlanNeedsLocalOwner(id string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	entry := a.plans[id]
+	return entry != nil && entry.localOnly
 }
 
 // Approve records the person's yes for a plan made elsewhere (the MCP server).
@@ -140,6 +156,9 @@ func (a *App) Approve(id string) (*clean.Plan, error) {
 		return nil, ErrPlanFinished
 	}
 	if !a.Env.Now().Before(e.plan.Expires) {
+		return nil, clean.ErrExpired
+	}
+	if e.localOnly && e.appInspection == nil {
 		return nil, clean.ErrExpired
 	}
 	e.plan.Approved = true
@@ -196,8 +215,17 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		a.mu.Lock()
 		a.cleaning = false
 		e.running = false
+		if e.localOnly && (e.ran || !a.Env.Now().Before(e.plan.Expires)) {
+			e.retireAppInspectionProof()
+		}
 		a.mu.Unlock()
 	}()
+	if e.localOnly {
+		if e.appInspection == nil {
+			return clean.Result{}, clean.ErrExpired
+		}
+		return a.executeAppInspection(ctx, e, &plan, fn)
+	}
 	r, err := a.refreshWorkSnapshot()
 	if err != nil {
 		return clean.Result{}, err

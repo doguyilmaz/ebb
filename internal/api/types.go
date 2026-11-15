@@ -299,23 +299,24 @@ type Error struct {
 
 // Server-sent event names.
 const (
-	EventHello           = "hello"
-	EventSyncRequired    = "sync.required" // this subscriber missed events; reread authoritative state
-	EventScanProgress    = "scan.progress"
-	EventScanDone        = "scan.done"
-	EventFindingsChanged = "findings.changed"
-	EventPlanProgress    = "plan.progress"
-	EventPlanDone        = "plan.done"
-	EventHistoryChanged  = "history.changed"
-	EventPlansChanged    = "plans.changed" // a plan waits for approval, or no longer does
-	EventDupesProgress   = "duplicates.progress"
-	EventDupesDone       = "duplicates.done"
+	EventHello                = "hello"
+	EventSyncRequired         = "sync.required" // this subscriber missed events; reread authoritative state
+	EventScanProgress         = "scan.progress"
+	EventScanDone             = "scan.done"
+	EventFindingsChanged      = "findings.changed"
+	EventPlanProgress         = "plan.progress"
+	EventPlanDone             = "plan.done"
+	EventHistoryChanged       = "history.changed"
+	EventPlansChanged         = "plans.changed" // a plan waits for approval, or no longer does
+	EventDupesProgress        = "duplicates.progress"
+	EventDupesDone            = "duplicates.done"
+	EventAppInspectionChanged = "apps.inspection.changed"
 )
 
 // Types lists everything the UI receives or sends, for the TS generator.
 var Types = []any{
 	Status{}, ConnectionSnapshot{}, DuplicateActivity{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
-	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
+	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, AppCatalogueRequest{}, AppInspectionRequest{}, AppInspectionState{}, apps.Catalogue{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
 	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, ServiceReview{}, DirectoryResponse{},
 }
 
@@ -329,7 +330,7 @@ var Names = map[reflect.Type]string{
 	reflect.TypeFor[clean.Op]():      "Op",
 }
 
-var Events = []string{EventHello, EventSyncRequired, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone}
+var Events = []string{EventHello, EventSyncRequired, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone, EventAppInspectionChanged}
 
 // DirectoryResponse combines scanned children with live small-file metadata.
 // Unreadable entries and newly created large files are reported, never silently

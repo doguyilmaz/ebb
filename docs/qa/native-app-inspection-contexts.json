@@ -1,0 +1,49 @@
+{
+  "stage": "private-app-inspection-contexts",
+  "baseCommit": "b5e737b",
+  "branch": "feat/native-workspace",
+  "preparedVersion": "0.8.34",
+  "preparedBuild": 280,
+  "capabilityAdvertised": false,
+  "visibleNativeUIConnected": false,
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed",
+    "vet": "passed",
+    "racePackages": 6,
+    "race": "passed",
+    "newRegressionFunctions": 15,
+    "logs": [
+      "/tmp/ebb-native-286-go-tests.log",
+      "/tmp/ebb-native-286-go-vet.log",
+      "/tmp/ebb-native-286-app-inspection-race.log"
+    ]
+  },
+  "swift": {
+    "build": "passed",
+    "xctest": 311,
+    "swiftTesting": 213,
+    "failures": 0,
+    "newTests": 3,
+    "preservedSkipBuildLog": "/tmp/ebb-native-286-swift-tests.log"
+  },
+  "web": {
+    "tests": 80,
+    "assertions": 274,
+    "failures": 0,
+    "typecheck": "passed"
+  },
+  "cleanup": {
+    "artifact": "/tmp/ebb-native-286-go-race-cache",
+    "allocatedBytesRemoved": 222392320,
+    "identityChecked": true,
+    "freeBytesAfter": 30523314176
+  },
+  "limits": [
+    "No live UI or FPS verification",
+    "No peak RSS or leak audit",
+    "Current blanket Apple-app policy remains",
+    "Existing generic executable-name running check remains",
+    "No package or installed-service change"
+  ]
+}

@@ -30,6 +30,27 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 	}
 	done := make(chan struct{})
 	a.shutdown = done
+	if entry := a.appInspections[a.activeAppInspection]; entry != nil && entry.stop != nil {
+		entry.stop()
+	}
+	for _, entry := range a.appInspections {
+		if entry.expiry != nil {
+			entry.expiry.Stop()
+			entry.expiry = nil
+		}
+		if entry.stop == nil {
+			entry.result = nil
+			entry.bytes = 0
+		}
+	}
+	for _, entry := range a.plans {
+		if !entry.running {
+			entry.retireAppInspectionProof()
+		} else if entry.appInspectionExpiry != nil {
+			entry.appInspectionExpiry.Stop()
+			entry.appInspectionExpiry = nil
+		}
+	}
 	a.releaseHandoffLocked()
 	stopScan, stopDuplicates := a.stop, a.dupes.stop
 	go func() {

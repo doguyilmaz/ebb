@@ -29,10 +29,16 @@ func (s *Server) cleanRoutes() {
 		return api.PendingPlans{Plans: s.app.Pending()}, nil
 	})
 	s.api("GET /api/v1/plans/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if err := s.localPlanOwner(r); err != nil {
+			return nil, err
+		}
 		p, err := s.app.GetPlan(r.PathValue("id"))
 		return p, planError(err)
 	})
 	s.api("POST /api/v1/plans/{id}/approve", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		if err := s.localPlanOwner(r); err != nil {
+			return nil, err
+		}
 		p, err := s.app.Approve(r.PathValue("id"))
 		if err == nil {
 			s.Notify(api.EventPlansChanged, nil)
@@ -104,6 +110,10 @@ func (s *Server) cleanRoutes() {
 
 func planError(err error) error {
 	switch {
+	case errors.Is(err, app.ErrNoAppInspection):
+		return coded(http.StatusGone, "app-inspection-expired", err.Error())
+	case errors.Is(err, app.ErrAppInspectionChanged):
+		return coded(http.StatusConflict, "app-inspection-changed", err.Error())
 	case errors.Is(err, app.ErrNoPlan):
 		return coded(http.StatusNotFound, "no-plan", err.Error())
 	case errors.Is(err, app.ErrPlanRunning):
@@ -125,10 +135,16 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
+	if req.AppInspection != "" && !s.master(r) {
+		return nil, coded(http.StatusForbidden, "local-only", "application inspections require ebb on this machine")
+	}
 	if req.Source == "" {
 		req.Source = "ui"
 	}
 	p, err := s.app.PlanContext(r.Context(), req)
+	if errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) {
+		return nil, planError(err)
+	}
 	if errors.Is(err, clean.ErrDuplicateResultChanged) {
 		return nil, coded(http.StatusConflict, "duplicates-changed", err.Error())
 	}
@@ -151,6 +167,9 @@ func operationUnavailable(err error) bool {
 // execute runs a plan and streams each item over the event stream; the
 // response carries the result once everything ran.
 func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if err := s.localPlanOwner(r); err != nil {
+		return nil, err
+	}
 	started := false
 	res, err := s.app.Execute(r.Context(), r.PathValue("id"), func(e clean.Event) {
 		if !started {
@@ -169,4 +188,11 @@ func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return api.PlanExecutionFailure{Error: err.Error(), Code: "cleanup-incomplete", Result: res}, coded(http.StatusInternalServerError, "cleanup-incomplete", err.Error())
 	}
 	return res, planError(err)
+}
+
+func (s *Server) localPlanOwner(r *http.Request) error {
+	if !s.master(r) && s.app.PlanNeedsLocalOwner(r.PathValue("id")) {
+		return coded(http.StatusForbidden, "local-only", "application inspection reviews require ebb on this machine")
+	}
+	return nil
 }

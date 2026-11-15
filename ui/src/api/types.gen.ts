@@ -289,6 +289,70 @@ export interface AppsResponse {
   note?: string;
 }
 
+export interface AppCatalogueRequest {
+  paths?: string[] | null;
+}
+
+export interface AppInspectionRequest {
+  id: string;
+  path: string;
+  paths?: string[] | null;
+}
+
+export interface Bundle {
+  name: string;
+  bundleId: string;
+  version?: string;
+  path: string;
+  executable?: string;
+  apple: boolean;
+  rootOwned: boolean;
+  requiresAuthorization: boolean;
+}
+
+export interface InspectedLocation {
+  path: string;
+  relation: string;
+  shared: boolean;
+  uncertain: boolean;
+  keptBecause?: string;
+  role: string;
+  state: string;
+  bytes?: number | null;
+  alloc?: number | null;
+  reason?: string;
+}
+
+export interface CatalogueIssue {
+  path: string;
+  message: string;
+}
+
+export interface InspectionSummary {
+  application: Bundle;
+  locations: InspectedLocation[] | null;
+  complete: boolean;
+  issues?: CatalogueIssue[] | null;
+}
+
+export interface AppInspectionState {
+  id: string;
+  path: string;
+  state: string;
+  created: string;
+  expires: string;
+  progress?: Progress | null;
+  report?: InspectionSummary | null;
+  error?: string;
+}
+
+export interface Catalogue {
+  apps: Bundle[] | null;
+  locations: string[] | null;
+  complete: boolean;
+  issues?: CatalogueIssue[] | null;
+}
+
 export interface PlanItem {
   path: string;
   title?: string;
@@ -496,6 +560,7 @@ export interface PlanRequest {
   preset?: string;
   app?: string;
   appPaths?: string[] | null | null;
+  appInspection?: string;
   source?: string;
   duplicates?: DuplicateSelection | null;
 }
@@ -600,5 +665,5 @@ export interface DirectoryResponse {
   changed: number;
 }
 
-export const EVENTS = ["hello", "sync.required", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done"] as const;
+export const EVENTS = ["hello", "sync.required", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done", "apps.inspection.changed"] as const;
 export type EventName = (typeof EVENTS)[number];

@@ -1,0 +1,21 @@
+import Foundation
+
+public struct ApplicationInspectionLocation: Codable, Sendable, Equatable, Identifiable {
+    public let path: String
+    public let relation: String
+    public let shared: Bool
+    public let uncertain: Bool
+    public let keptBecause: String?
+    public let role: String
+    public let state: String
+    public let bytes: UInt64?
+    public let alloc: UInt64?
+    public let reason: String?
+    public var id: String { path }
+    public var canSelectForRemoval: Bool { state == "measured" && bytes != nil && alloc != nil && !shared && !uncertain && (reason?.isEmpty ?? true) }
+
+    public init(path: String, relation: String = "", shared: Bool = false, uncertain: Bool = false, keptBecause: String? = nil, role: String, state: String, bytes: UInt64? = nil, alloc: UInt64? = nil, reason: String? = nil) {
+        self.path = path; self.relation = relation; self.shared = shared; self.uncertain = uncertain; self.keptBecause = keptBecause
+        self.role = role; self.state = state; self.bytes = bytes; self.alloc = alloc; self.reason = reason
+    }
+}

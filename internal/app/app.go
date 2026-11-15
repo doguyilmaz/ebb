@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
 
 	"github.com/doguyilmaz/ebb"
 	"github.com/doguyilmaz/ebb/internal/api"
@@ -81,11 +82,14 @@ type App struct {
 	// started before a newer result was set never puts the older one back.
 	curGen uint64
 	// curFile is last.json as it was when cur was read from it or saved.
-	curFile                os.FileInfo
-	loading                *lastLoad
-	plans                  map[string]*planEntry
-	restoreReceipts        []restoreReceipt
-	restoreReceiptRevision string
+	curFile                 os.FileInfo
+	loading                 *lastLoad
+	plans                   map[string]*planEntry
+	appInspections          map[string]*appInspectionEntry
+	activeAppInspection     string
+	cancelledAppInspections map[string]time.Time
+	restoreReceipts         []restoreReceipt
+	restoreReceiptRevision  string
 	// externalReload is called after Last accepts a result saved by another
 	// ebb process. The server uses it to refresh open pages after a terminal
 	// scan or cleanup.
