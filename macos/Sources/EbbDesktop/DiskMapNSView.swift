@@ -31,6 +31,11 @@ final class DiskMapNSView: NSView {
     private var appearanceChanged = false
     private var accessibilityChanged = false
     private(set) var pathMorph: UUID?
+    let centerReadout = DiskMapCenterReadout()
+    let hoverOwner = UUID()
+    var hoverBinding: DiskMapHoverBinding?
+    var linkedFocus: DiskMapHoverFocus?
+    private(set) var hoverIndices: [DiskMapHoverItem: Int] = [:]
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { !isDetached && isInteractive }
     var readyForInteraction: Bool {
@@ -41,6 +46,7 @@ final class DiskMapNSView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.isGeometryFlipped = true
+        centerReadout.isHidden = true; addSubview(centerReadout)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Interactive disk map")
     }
@@ -61,7 +67,7 @@ final class DiskMapNSView: NSView {
 
     func setInteractive(_ value: Bool) {
         guard !isDetached, isInteractive != value else { return }
-        if !value { highlight(nil, animated: false) }
+        if !value { disconnectHover(); highlight(nil, animated: false, broadcast: false, controlsCursor: false) }
         generation = UUID()
         isInteractive = value
         retireAccessibility()
@@ -77,6 +83,8 @@ final class DiskMapNSView: NSView {
             if appearanceChanged { refreshRendering() }
             if accessibilityChanged { updateAccessibility() }
         }
+        applyLinkedHover()
+        updateCenterReadout()
     }
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
@@ -97,6 +105,8 @@ final class DiskMapNSView: NSView {
         let clearedHover = hovered != nil
         hovered = nil; toolTip = nil
         regions = DiskMapGeometry.regions(configuration, size: bounds.size)
+        hoverIndices.removeAll(keepingCapacity: true)
+        for (index, region) in regions.enumerated() { hoverIndices[region.part.hoverItem] = index }
         let previous = layersByPath
         layersByPath.removeAll(keepingCapacity: true); regionLayers.removeAll(keepingCapacity: true)
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
@@ -242,7 +252,9 @@ final class DiskMapNSView: NSView {
             element.setAccessibilityFrameInParentSpace(CGRect(x: bounds.midX - radius, y: bounds.midY - radius, width: radius * 2, height: radius * 2))
             accessibleRegions.append(element)
         }
-        setAccessibilityChildren(accessibleRegions)
+        var children: [Any] = accessibleRegions
+        if configuration?.mode == .sunburst { children.append(centerReadout) }
+        setAccessibilityChildren(children)
     }
     private func removeAnimations() {
         pathMorph = nil
@@ -255,11 +267,13 @@ final class DiskMapNSView: NSView {
     func detach() {
         guard !isDetached else { return }
         isDetached = true; generation = UUID()
+        disconnectHover(); centerReadout.clear()
         retireAccessibility(); removeAnimations()
         if let tracking { removeTrackingArea(tracking) }; tracking = nil
         for shape in regionLayers { shape.removeFromSuperlayer() }
         regionLayers = []; layersByPath = [:]; regions = []; configuration = nil; renderedLayout = nil
         hovered = nil; toolTip = nil; keyboardDestination = nil
+        hoverIndices.removeAll()
         pathMorph = nil
         open = { _ in }; select = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
     }

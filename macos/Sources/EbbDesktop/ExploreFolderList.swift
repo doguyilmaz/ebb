@@ -28,7 +28,7 @@ struct ExploreFolderList: View {
                         let value = unique ? node.unique : node.alloc
                         let fraction = Double(value) / Double(max(1, unique ? root.unique : root.alloc))
                         let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : EbbTheme.palette[index % EbbTheme.palette.count]
-                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in store.togglePath(path) })) {
+                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: state.mapHover.contextID(root: root, base: store.path), selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in store.togglePath(path) })) {
                             if node.isMapSummary { let folder = store.path; Task { await store.showFolderContents(folder) } }
                             else if node.kind == 0 { open(path) }
                             else { state.inspectedPath = path }

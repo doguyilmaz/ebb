@@ -12,6 +12,7 @@ struct EbbWorkspaceView: View {
                 ZStack {
                     content.frame(maxWidth: .infinity, maxHeight: .infinity)
                         .id(store.section)
+                        .disabled(store.expandedChart != nil)
                         .opacity(store.expandedChart == nil ? 1 : 0)
                         .allowsHitTesting(store.expandedChart == nil)
                         .accessibilityHidden(store.expandedChart != nil)

@@ -2,15 +2,25 @@ import AppKit
 import QuartzCore
 
 extension DiskMapNSView {
-    func highlight(_ index: Int?, animated: Bool = true) {
+    func highlight(_ index: Int?, animated: Bool = true, broadcast: Bool = true, controlsCursor: Bool = true) {
         guard readyForInteraction else { return }
         let index = index.flatMap { regions.indices.contains($0) ? $0 : nil }
-        if !animated || configuration?.reduceMotion == true {
+        let part = index.map { regions[$0].part }
+        let token = generation
+        if broadcast, let binding = hoverBinding {
+            if let part { binding.state.focus(part.hoverItem, from: binding.lease) }
+            else { binding.state.clear(from: binding.lease) }
+        }
+        guard readyForInteraction, generation == token else { return }
+        if controlsCursor {
+            let actionable = part.map { $0.node.kind < 3 || $0.node.isMapSummary && showContents != nil } ?? false
+            if actionable { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
+        }
+        if !animated {
             for shape in regionLayers { shape.removeAnimation(forKey: "opacity") }
         }
         guard hovered != index else { return }
         hovered = index
-        let part = index.map { regions[$0].part }
         CATransaction.begin()
         CATransaction.setDisableActions(!animated || configuration?.reduceMotion == true)
         CATransaction.setAnimationDuration(0.12)
@@ -22,10 +32,9 @@ extension DiskMapNSView {
             shape.opacity = related ? 1 : 0.4
         }
         CATransaction.commit()
+        updateCenterReadout()
         hover(part)
         toolTip = part.map { "\($0.node.mapTitle) · \(DiskFormat.bytes(configuration?.unique == true ? $0.node.unique : $0.node.alloc))" + ($0.node.isMapSummary && showContents != nil ? " · Browse folder contents" : "") }
-        let actionable = part.map { $0.node.kind < 3 || $0.node.isMapSummary && showContents != nil } ?? false
-        if actionable { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
     }
 
     func region(at point: CGPoint) -> Int? {
@@ -101,8 +110,8 @@ extension DiskMapNSView {
             goUp(generation: generation, keyboard: true); return true
         }
         switch event.keyCode {
-        case 123, 126: highlight(max(0, (hovered ?? 1) - 1), animated: false)
-        case 124, 125: if !regions.isEmpty { highlight(min(regions.count - 1, (hovered ?? -1) + 1), animated: false) }
+        case 123, 126: highlight(max(0, (hovered ?? 1) - 1), animated: false, controlsCursor: false)
+        case 124, 125: if !regions.isEmpty { highlight(min(regions.count - 1, (hovered ?? -1) + 1), animated: false, controlsCursor: false) }
         case 36: if let hovered { perform(DiskMapAction(generation: generation, key: regions[hovered].part.layerKey), keyboard: true) }
         case 53: if let escape { escape() } else { highlight(nil, animated: false) }
         default: return false

@@ -7,9 +7,10 @@ struct ExploreFolderListRow: View {
     let value: UInt64
     let fraction: Double
     let color: Color
+    let hoverState: DiskMapHoverState
+    let hoverContext: UUID?
     @Binding var selected: Bool
     let open: () -> Void
-    @State private var hovered = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -37,7 +38,7 @@ struct ExploreFolderListRow: View {
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).help(node.isMapSummary ? "Chart summary · browse the real folder contents" : path)
         }.padding(.horizontal, 10).padding(.vertical, 11)
-            .background(selected && !node.isMapSummary ? EbbTheme.tide.opacity(0.08) : hovered ? EbbTheme.selected.opacity(0.65) : .clear, in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(Rectangle()).onHover { hovered = $0 }
+            .background { DiskMapRowHighlight(item: DiskMapHoverItem(node: node, path: path), state: hoverState, context: hoverContext, selected: selected && !node.isMapSummary, color: color) }
+            .contentShape(Rectangle())
     }
 }

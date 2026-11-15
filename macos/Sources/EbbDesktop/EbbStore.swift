@@ -91,7 +91,9 @@ final class EbbStore: ObservableObject {
     @Published var loading = false
     @Published var error: String?
     @Published var eventWarning: String?
-    @Published var slice: DiskSlice?
+    @Published var slice: DiskSlice? {
+        didSet { exploreState.mapHover.configure(slice) }
+    }
     @Published var ages: AgeDistribution?
     @Published var latestDiff: DiffResponse?
     @Published var presets: [CleanupPreset] = []

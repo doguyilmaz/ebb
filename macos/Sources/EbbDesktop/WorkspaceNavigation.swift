@@ -32,7 +32,7 @@ struct WorkspaceNavigation: View {
             ForEach(state.showsTools ? WorkspaceNavigationState.tools : WorkspaceNavigationState.primary) { section in item(section, height: state.showsTools ? 54 : 60) }
             Spacer(minLength: 8)
             if !state.showsTools {
-                Button { state.showTools(from: selection); toolsSwitchFocused = false; focused = .sources } label: {
+                Button { state.showTools(from: selection); toolsSwitchFocused = false; focused = nil } label: {
                     VStack(spacing: 7) {
                         Image(systemName: "square.grid.3x3").font(.system(size: 20))
                         Text("More").font(.system(size: 12, weight: .medium))

@@ -4,6 +4,7 @@ import Foundation
 
 @MainActor
 final class ExploreState: ObservableObject {
+    let mapHover = DiskMapHoverState()
     var tableSortColumn = "size"
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
@@ -18,6 +19,7 @@ final class ExploreState: ObservableObject {
     @Published var inspectedPath: String?
 
     func reset() {
+        mapHover.configure(nil)
         filesRequest = UUID()
         directoryRequest = UUID()
         directory = .idle
