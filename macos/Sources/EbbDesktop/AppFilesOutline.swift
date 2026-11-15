@@ -38,7 +38,7 @@ struct AppFilesOutline: NSViewRepresentable {
         table.copyCurrent = { [weak coordinator] in coordinator?.copyCurrent() }
         table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
         table.setAccessibilityLabel("Application and related files")
-        let scroll = NSScrollView()
+        let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder
         scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
@@ -62,6 +62,7 @@ struct AppFilesOutline: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: AppFilesOutlineCoordinator) {
         coordinator.dismantle()
+        (scroll as? NativeFileScrollView)?.cancelRestoration()
         scroll.documentView = nil
     }
 }

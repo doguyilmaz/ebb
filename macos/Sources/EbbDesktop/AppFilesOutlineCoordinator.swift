@@ -21,6 +21,12 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         guard !isDetached else { return }
         if roots.map(\.key) != inventory.roots.map(\.key) || roots.elementsEqual(inventory.roots, by: { $0 === $1 }) == false {
             closeEvidence()
+            let scroll = table?.enclosingScrollView as? NativeFileScrollView
+            let position = scroll?.retainedPosition ?? 0
+            let rowHeight = max(1, (table?.rowHeight ?? 58) + (table?.intercellSpacing.height ?? 0))
+            let topRow = max(0, Int(position / rowHeight))
+            let anchor = table.flatMap { ($0.item(atRow: topRow) as? AppFileNode)?.key }
+            let offset = position - CGFloat(topRow) * rowHeight
             let selectedKey = table.flatMap { table in
                 table.selectedRow >= 0 ? (table.item(atRow: table.selectedRow) as? AppFileNode)?.key : nil
             }
@@ -40,6 +46,8 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
                 if let selectedKey, let row = (0..<table.numberOfRows).first(where: { (table.item(atRow: $0) as? AppFileNode)?.key == selectedKey }) {
                     table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
                 } else { table.deselectAll(nil) }
+                let anchorRow = anchor.flatMap { key in (0..<table.numberOfRows).first { (table.item(atRow: $0) as? AppFileNode)?.key == key } }
+                scroll?.restore(to: anchorRow.map { CGFloat($0) * rowHeight + offset } ?? position)
             }
         }
         refreshChecks()

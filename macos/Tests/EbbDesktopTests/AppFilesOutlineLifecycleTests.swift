@@ -132,4 +132,28 @@ final class AppFilesOutlineLifecycleTests: XCTestCase {
         XCTAssertEqual(scroll.contentView.bounds.origin.y, origin.y, accuracy: 0.5)
         XCTAssertEqual(table.selectedRow, table.numberOfRows - 1)
     }
+
+    func testRefreshRetainsTheReadPositionWithoutAHighlightedRowWhenFilesAreInsertedAboveIt() throws {
+        let targets = (0..<100).map { Target(path: "/Users/sample/Library/Caches/com.example/item-\($0)", bytes: UInt64($0 + 1), alloc: UInt64($0 + 1)) }
+        func inventory(extra: Bool) -> AppFileInventory {
+            let new = Target(path: "/Users/sample/Library/Caches/com.example/new", bytes: 500, alloc: 500)
+            return .init(app: .init(name: "Example", bundleId: "com.example", path: "/Applications/Example.app", bytes: 100, alloc: 100, apple: false, rootOwned: false, executable: "Example", leftovers: extra ? targets + [new] : targets))
+        }
+        let coordinator = AppFilesOutlineCoordinator(selection: .constant([]))
+        let scroll = try XCTUnwrap(AppFilesOutline.makeScrollView(coordinator: coordinator) as? NativeFileScrollView)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        scroll.frame = NSRect(x: 0, y: 0, width: 610, height: 350)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(inventory(extra: false))
+        scroll.layoutSubtreeIfNeeded()
+        scroll.restore(to: 20 * 58 + 9); scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.selectedRow, -1)
+        let anchor = try XCTUnwrap(table.item(atRow: 20) as? AppFileNode).key
+        coordinator.update(inventory(extra: true))
+        XCTAssertEqual(scroll.retainedPosition, 21 * 58 + 9)
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(scroll.contentView.bounds.minY, 21 * 58 + 9, accuracy: 0.5)
+        XCTAssertEqual((table.item(atRow: 21) as? AppFileNode)?.key, anchor)
+        XCTAssertEqual(table.selectedRow, -1)
+    }
 }
