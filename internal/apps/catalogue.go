@@ -3,6 +3,7 @@ package apps
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
@@ -31,6 +32,8 @@ type Catalogue struct {
 	source      CatalogueSource
 	valid       bool
 	fingerprint [32]byte
+	directories []catalogueDirectory
+	nonBundles  map[[32]byte]bool
 }
 
 type CatalogueIssue struct {
@@ -68,11 +71,7 @@ func (source CatalogueSource) Read(ctx context.Context) (Catalogue, error) {
 		}
 	}
 	paths := map[string]bool{}
-	type observedDirectory struct {
-		path  string
-		stamp fileIdentity
-	}
-	var observed []observedDirectory
+	var observed []catalogueDirectory
 	visited := map[fileIdentity]bool{}
 	remaining := 32768
 	var readDirectory func(string, bool) error
@@ -124,7 +123,7 @@ func (source CatalogueSource) Read(ctx context.Context) (Catalogue, error) {
 			issue(path, "This application location changed while opening it.")
 			return nil
 		}
-		observed = append(observed, observedDirectory{path, id})
+		observed = append(observed, catalogueDirectory{path, id})
 		for {
 			if err := ctx.Err(); err != nil {
 				return err
@@ -141,6 +140,15 @@ func (source CatalogueSource) Read(ctx context.Context) (Catalogue, error) {
 					return nil
 				}
 				if !entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
+					// A link, file or unavailable entry with an app-shaped name
+					// is not an app disappearance. Retain only a bounded path
+					// hash (the shared directory-entry budget also bounds this).
+					if strings.EqualFold(filepath.Ext(entry.Name()), ".app") {
+						if out.nonBundles == nil {
+							out.nonBundles = map[[32]byte]bool{}
+						}
+						out.nonBundles[sha256.Sum256([]byte(strings.ToLower(filepath.Join(path, entry.Name()))))] = true
+					}
 					continue
 				}
 				child := filepath.Join(path, entry.Name())
@@ -265,6 +273,7 @@ func (source CatalogueSource) Read(ctx context.Context) (Catalogue, error) {
 	})
 	out.fingerprint = catalogueFingerprint(out)
 	out.Revision = hex.EncodeToString(out.fingerprint[:])
+	out.directories = observed
 	return out, nil
 }
 
