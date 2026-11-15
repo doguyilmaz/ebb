@@ -1,0 +1,212 @@
+{
+  "sourceCommits": [
+    "2ef0e03",
+    "90e70d2"
+  ],
+  "branch": "feat/native-workspace",
+  "nativeSuite": {
+    "configuration": "debug",
+    "xctestDiscovered": 436,
+    "xctestSkipped": 1,
+    "xctestPassed": 435,
+    "swiftTestingPassed": 232,
+    "ordinaryTotalPassed": 667,
+    "status": "passed",
+    "logSHA256": "5c2197eba542110bf40b70bb30e9cc6c06ada1d7302449fdd3599f953b5f6d3c"
+  },
+  "nativeProcessCases": {
+    "count": 8,
+    "status": "passed",
+    "coverage": [
+      "field-only updates preserve selection/viewport without full reload",
+      "identity-order changes retain top-row identity and selected IDs",
+      "PID start-microsecond changes retire old selection/actions",
+      "per-rank selection and viewport bookmarks",
+      "late teardown and callbacks cannot overwrite a replacement native owner",
+      "native key/responder copy and multi-row context actions",
+      "disabled, pending-rank and detached controls reject old actions",
+      "writer capture released on detach",
+      "unknown CPU remains unavailable instead of measured zero",
+      "newer native clip-scroll survives a value-only tick",
+      "actual SystemActivityPanel retains Memory ranking/selection/viewport after chart expansion",
+      "large numeric identity recognized in native bitmap; full Unicode tooltip retained"
+    ]
+  },
+  "debugComponentWork": {
+    "trace": "SYSTEM_PROCESS_UPDATES count=200 reloads=0 visibleCells=28 milliseconds=14.239666634239256",
+    "fieldUpdates": 200,
+    "fullReloads": 0,
+    "visibleNativeCells": 28,
+    "rows": 20,
+    "scope": "Warm debug component harness, including assertions/view enumeration; fixed identities/order. Not a production latency, before/after speedup or FPS claim"
+  },
+  "scrollReproduction": {
+    "baseCommit": "2ef0e03",
+    "case": "testAValueTickCannotOverrideANewerScroll",
+    "expectedPosition": 420,
+    "oldActualPosition": 320,
+    "assertionFailures": 1,
+    "logSHA256": "09710ba19a842c24fb80b3404f52c9219e3d6ebc7b720a831c6bca372d570cec",
+    "fixedIn": "90e70d2",
+    "scope": "controlled native clip-scroll before layout, not a live wheel/trackpad recording or a universal structural-reload scroll proof"
+  },
+  "componentCoverage": {
+    "captures": 54,
+    "newProcessCaptures": 10,
+    "schemes": [
+      "light",
+      "dark"
+    ],
+    "workspaceWidths": [
+      900,
+      1112
+    ],
+    "workspaceHeight": 704,
+    "rowHeight": 38,
+    "processScrollHeightReported": 234,
+    "numericIdentityOCR": "2147483647",
+    "nativeRowCellsContainSwiftUIHosts": false,
+    "liveGUIExercised": false
+  },
+  "retainedImages": [
+    {
+      "path": "docs/qa/images/native-system-processes-memory-900-dark.png",
+      "sha256": "ea97258b5b33a62c4812570bb5d8310e20c0b1eeaf102fdf8a80bb2ceced7a72",
+      "bytes": 108771,
+      "dimensions": [
+        900,
+        704
+      ],
+      "source": "unmodified native component render"
+    },
+    {
+      "path": "docs/qa/images/native-system-processes-cpu-1112-light.png",
+      "sha256": "98501637d920f59fde2bb13332a260ddc5e719c89373d7089d99c3c1b6d1a48b",
+      "bytes": 103489,
+      "dimensions": [
+        1112,
+        704
+      ],
+      "source": "unmodified native component render"
+    },
+    {
+      "path": "docs/qa/images/native-system-processes-extreme-light.png",
+      "sha256": "5f19d1f210a6d5427fd182fda8e5e523c9985716577331f823802f7a0e3777a8",
+      "bytes": 19152,
+      "dimensions": [
+        852,
+        270
+      ],
+      "source": "unmodified native component render"
+    }
+  ],
+  "package": {
+    "version": "0.8.48",
+    "build": 294,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.48-294/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "7a85bc033df5245502e572280dfaabe6614a64e3fa450a5dbb22b2ad26859bd9",
+    "candidateDesktopSHA256": "dbe9e1e05c4525e1d9f79acd50cea55e4caa7612caf071f5af6a3104c7040bc3",
+    "isolatedQAHelperSHA256": "7a85bc033df5245502e572280dfaabe6614a64e3fa450a5dbb22b2ad26859bd9",
+    "isolatedQADesktopSHA256": "378d1433a820875e7d7cb95e0de5525fbf76ea47b595342500f17008fffa0c76",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "90e70d2 (includes 2ef0e03), before packaging evidence commit",
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436306527,
+      "files": {
+        "Info.plist": "cae02c4fc8f0ac6c6b6e3ea55e5387b3c7346c2a22cdfceceee612ca1cede3d8",
+        "MacOS/EbbDesktop": "dbe9e1e05c4525e1d9f79acd50cea55e4caa7612caf071f5af6a3104c7040bc3",
+        "Helpers/ebb": "7a85bc033df5245502e572280dfaabe6614a64e3fa450a5dbb22b2ad26859bd9",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "903ccc4fdf13280d49e59174788d68be9f2063d895bbe858baeb1f91933d5731"
+      }
+    },
+    "liveGUI": "not retried against unchanged native-pipe failure; QA closed",
+    "supersededIntermediateVersion": "0.8.47 /293"
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-303-build",
+        "dev": 16777234,
+        "ino": 436219908,
+        "uid": 501,
+        "allocatedBytes": 1020817408,
+        "regularFiles": 9314,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-303-renders",
+        "dev": 16777234,
+        "ino": 436219909,
+        "uid": 501,
+        "allocatedBytes": 4595712,
+        "regularFiles": 54,
+        "removed": true
+      },
+      {
+        "kind": "superseded",
+        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.47-293",
+        "dev": 16777234,
+        "ino": 436283823,
+        "uid": 501,
+        "allocatedBytes": 38305792,
+        "regularFiles": 6,
+        "removed": true
+      }
+    ],
+    "freeBefore": 24170381312,
+    "allocatedBytesRemoved": 1063718912,
+    "freeAfter": 25242271744,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 2
+  },
+  "postCleanup": {
+    "candidateFingerprintUnchanged": true,
+    "previousCandidateVersion": "0.8.46 /292",
+    "previousCandidateFingerprintUnchanged": true,
+    "normalFingerprintUnchanged": true,
+    "candidateQANormalPreviousSignatures": "passed",
+    "qaClosed": true,
+    "qaAndInstallerBytesUnchanged": true,
+    "originalNormalPreviewInstalledServicePIDsPreserved": [
+      94172,
+      25368,
+      4392
+    ],
+    "ownedBuildRenderSupersededRootsRemoved": true,
+    "unrelatedDirectoriesPreserved": [
+      ".agents",
+      "semantic-review"
+    ]
+  },
+  "limits": [
+    "Actual live focus, keyboard menu traversal, trackpad/momentum and frame delivery remain unverified against the unavailable native computer-use pipe",
+    "Copy tests invoke native handlers with injected clipboard writers; no user pasteboard mutation",
+    "No new process control or sampler; existing top-20 rankings and partial coverage retained",
+    "Field-only updates skip restoration; identity-order/rank updates still restore required bookmarks, not a universal no-jump proof",
+    "No whole-app leak, resident-memory, cold-start or FPS claim",
+    "No Go/web/API-wire/native-reader changes; prior Go/vet/race/real-helper/reader timing checks not repeated; existing helper-gated native test skipped",
+    "The initial read-only environment-key test fixture was corrected before verification",
+    "Intermediate 0.8.47 /293 was superseded before delivery and removed"
+  ]
+}
