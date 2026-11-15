@@ -16,8 +16,8 @@ struct LiveInstalledAppDetail: View {
     private var phase: AppInspectionPhase { inspection.phase.path == app.path ? inspection.phase : .idle }
     private var running: Bool { activity.runningPaths.contains(app.path) }
     private var displayedApp: ApplicationMetadata { if case .expired = phase { return app }; return phase.displayed?.report.application ?? app }
-    private var selection: Set<String> { inspection.selected.intersection(phase.ready?.inventory.removablePaths ?? []) }
-    private var selectedBytes: UInt64 { phase.ready?.inventory.bytes(in: selection) ?? 0 }
+    private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
+    private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,18 +38,19 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: app.path, name: displayedApp.name, size: 54, revision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(displayedApp.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(displayedApp.name)
                     Text(displayedApp.version.map { "Version " + $0 } ?? "Application").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(displayedApp.bundleId)
-                }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 70)
-                VStack(alignment: .trailing, spacing: 5) {
-                    Text(phase.displayed.map { DiskFormat.bytes($0.inventory.bytes(in: $0.inventory.removablePaths)) } ?? "—")
-                        .font(EbbTheme.number(24)).monospacedDigit().fixedSize()
-                    Text(phase.displayed == nil ? "Not checked" : phase.ready == nil ? "Earlier check" : "Reviewable files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-                }
+                }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 72)
+                let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
+                VStack(spacing: 9) {
+                    sizeLine("App", value: sizes.app, color: EbbTheme.blue)
+                    sizeLine("Data", value: sizes.data, color: EbbTheme.violet)
+                }.frame(width: 148)
+                    .help("Measured app and related data, including kept files when measured. ≥ means some data is not measured. Your selection is totaled below.")
             }
             HStack(spacing: 14) {
                 Button("Show in Finder") { store.reveal(app.path) }
@@ -63,17 +64,29 @@ struct LiveInstalledAppDetail: View {
                 if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
                 Spacer(minLength: 0)
             }.font(.system(size: 13)).frame(height: 22)
-        }.padding(22)
+        }.padding(.horizontal, 22).padding(.vertical, 14)
+    }
+
+    private func sizeLine(_ title: String, value: String, color: Color) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
+            Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+            Spacer(minLength: 2)
+            Text(value).font(EbbTheme.number(17)).monospacedDigit().fixedSize()
+        }.accessibilityElement(children: .combine)
     }
 
     private var statusLine: some View {
         HStack(spacing: 10) {
             if phase.isBusy { ProgressView().controlSize(.small).frame(width: 14, height: 14) }
-            Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
+            }
             if let displayed = phase.displayed {
                 let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
                 if !kept.isEmpty || !displayed.report.issues.isEmpty {
-                    Button("\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
                         .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report) }
                 }
             }
@@ -89,13 +102,13 @@ struct LiveInstalledAppDetail: View {
                     Button("Deselect all") { inspection.selected = [] }
                 }.fixedSize().disabled(store.working)
             }
-        }.padding(.horizontal, 22).frame(height: 54)
+        }.padding(.horizontal, 22).frame(height: 68)
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                Text((phase.ready == nil && phase.displayed != nil ? "Previous selection · " : "") + "\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
                 Text(running ? "Quit this app before reviewing removal" : phase.ready == nil ? "Check files before reviewing removal" : selection.contains(app.path) ? "Move to Trash · you can put items back" : "App stays · selected data moves to Trash")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -116,10 +129,18 @@ struct LiveInstalledAppDetail: View {
         case .idle: "Application files"
         case .checking, .refreshing: "Checking app and related files…"
         case .cancelling: "Stopping check…"
-        case .ready(let ready): ready.report.complete ? "Files checked" : "Some locations need a separate review"
-        case .expired: "Check again before removal"
+        case .ready(let ready): ready.report.complete ? "Ready to review" : "Partial check · review notes"
+        case .expired: "Earlier results · check again"
         case .failed: "Couldn’t check this app"
         }
+    }
+    private var freshnessDetail: String {
+        if let displayed = phase.displayed {
+            let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
+            if case .refreshing = phase { return "Previous result received " + date }
+            return "Result received " + date
+        }
+        return "Checks this app directly · no disk scan needed"
     }
     private var placeholderTitle: String {
         switch phase { case .checking, .refreshing: "Checking this app"; case .failed: "Check unavailable"; case .cancelling: "Stopping check"; default: "Check this app’s files" }

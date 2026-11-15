@@ -7,11 +7,13 @@ struct AppInspectionReady {
     let inventory: AppFileInventory
     let expires: Date
     let observation: ApplicationInspection
+    let receivedAt: Date
 
-    init?(_ inspection: ApplicationInspection) {
+    init?(_ inspection: ApplicationInspection, receivedAt: Date = Date()) {
         guard inspection.state == "ready", let report = inspection.report,
               report.application.path == inspection.path,
               let expires = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(inspection.expires)) ?? (try? Date.ISO8601FormatStyle().parse(inspection.expires)) else { return nil }
         id = inspection.id; self.report = report; inventory = AppFileInventory(report: report); self.expires = expires; observation = inspection
+        self.receivedAt = receivedAt
     }
 }

@@ -73,7 +73,7 @@ struct InstalledAppsLibraryPane: View {
                                 }.labelsHidden().frame(width: 130)
                             } else { Text("A–Z").foregroundStyle(EbbTheme.muted) }
                         }.font(.system(size: 13)).padding(.horizontal, 18)
-                        InstalledAppsList(listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }), context: state.listContext)
+                        InspectedAppsList(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }), context: state.listContext, isLive: state.usesLiveCatalogue)
                             .disabled(store.loading)
                     }.frame(width: 330)
                     Divider()

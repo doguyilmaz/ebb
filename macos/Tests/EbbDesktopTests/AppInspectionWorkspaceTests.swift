@@ -163,7 +163,8 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [reviewed], complete: true))
         store.engineCapabilities = ["direct-app-inspection-v1"]
         var frames: [String: CGRect] = [:]
-        for state in ["ready", "refreshing"] {
+        for state in ["ready", "expired", "refreshing"] {
+            if state == "expired" { store.appInspection.needsRecheck(id: try XCTUnwrap(store.appInspection.phase.ready).id) }
             if state == "refreshing" { await client.holdNextWaits(); store.appInspection.inspect(app, client: client, paths: []) }
             for width in [CGFloat(610), 781] {
                 for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
@@ -176,6 +177,11 @@ final class AppInspectionWorkspaceTests: XCTestCase {
                     let key = "\(width)-\(appearance)", frame = scroll.convert(scroll.bounds, to: host)
                     if state == "ready" { frames[key] = frame } else { XCTAssertEqual(frame, frames[key]) }
                     XCTAssertGreaterThan(table.visibleRect.height, 116)
+                    let coordinator = try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator)
+                    XCTAssertEqual(coordinator.selectionEnabled, state == "ready")
+                    let first = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? AppFileNameCell)
+                    XCTAssertEqual(first.check.state, .on, "Previous selection stays visible during refresh and expiry")
+                    XCTAssertEqual(first.check.isEnabled, state == "ready", "Old results cannot change the removal selection")
                     if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
                         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)

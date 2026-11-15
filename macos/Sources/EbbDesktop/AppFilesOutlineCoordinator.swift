@@ -6,9 +6,13 @@ import SwiftUI
 final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
     var selection: Binding<Set<String>>
     var reveal: (String) -> Void = { _ in }
-    var selectionEnabled = true
+    var selectionEnabled = true {
+        didSet { if oldValue && !selectionEnabled { closeEvidence() } }
+    }
     weak var table: NSOutlineView?
     private var roots: [AppFileNode] = []
+    private var nodesByKey: [String: AppFileNode] = [:]
+    private let evidencePopover = NSPopover()
     private(set) var isDetached = false
 
     init(selection: Binding<Set<String>>) { self.selection = selection }
@@ -16,11 +20,18 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     func update(_ inventory: AppFileInventory) {
         guard !isDetached else { return }
         if roots.map(\.key) != inventory.roots.map(\.key) || roots.elementsEqual(inventory.roots, by: { $0 === $1 }) == false {
+            closeEvidence()
             let selectedKey = table.flatMap { table in
                 table.selectedRow >= 0 ? (table.item(atRow: table.selectedRow) as? AppFileNode)?.key : nil
             }
             let expansion = Dictionary(uniqueKeysWithValues: roots.filter { !$0.children.isEmpty }.map { ($0.key, table?.isItemExpanded($0) == true) })
             roots = inventory.roots
+            nodesByKey = [:]
+            var pending = roots
+            while let node = pending.popLast() {
+                nodesByKey[node.key] = node
+                pending.append(contentsOf: node.children)
+            }
             table?.reloadData()
             for node in roots where !node.children.isEmpty {
                 if expansion[node.key] ?? !node.removablePaths.isEmpty { table?.expandItem(node) }
@@ -48,24 +59,27 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.node = node
             cell.name.stringValue = node.title
             cell.name.font = .systemFont(ofSize: 14, weight: node.children.isEmpty ? .medium : .semibold)
-            cell.detail.stringValue = node.children.isEmpty ? node.keptReason ?? node.detail : node.keptReason == nil ? node.detail : node.detail + " · kept"
+            cell.detail.stringValue = node.children.isEmpty ? (node.keptReason == nil ? node.detail : "Kept · " + node.detail) : node.keptReason == nil ? node.detail : node.detail + " · kept"
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
-            cell.symbol.contentTintColor = node.keptReason == nil && node.symbol == "app.fill" ? .systemBlue : .secondaryLabelColor
+            cell.symbol.contentTintColor = node.keptReason != nil ? .secondaryLabelColor : node.symbol == "app.fill" ? .systemBlue : node.children.isEmpty ? .secondaryLabelColor : .systemTeal
             cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
             configure(cell.check, node: node)
             cell.check.target = self
             cell.check.action = #selector(toggleCheck(_:))
             return cell
         }
-        if id.rawValue == "finder" {
+        if id.rawValue == "finder" || id.rawValue == "details" {
             guard node.path != nil else { return nil }
             let cell = outlineView.makeView(withIdentifier: id, owner: self) as? AppFileRevealCell ?? AppFileRevealCell()
             cell.identifier = id
             cell.node = node
             cell.button.target = self
-            cell.button.action = #selector(revealFile(_:))
-            cell.button.setAccessibilityLabel("Show \(node.title) in Finder")
+            let details = id.rawValue == "details"
+            cell.button.image = NSImage(systemSymbolName: details ? "info.circle" : "arrow.up.forward.square", accessibilityDescription: nil)
+            cell.button.action = details ? #selector(showEvidence(_:)) : #selector(revealFile(_:))
+            cell.button.setAccessibilityLabel(details ? "Why \(node.title) is listed" : "Show \(node.title) in Finder")
+            cell.button.toolTip = details ? "Why this file is listed" : "Show in Finder"
             return cell
         }
         let cell = outlineView.makeView(withIdentifier: id, owner: self) as? NSTableCellView ?? NSTableCellView()
@@ -106,7 +120,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     func toggle(_ node: AppFileNode) {
-        guard !isDetached, selectionEnabled, !node.removablePaths.isEmpty else { return }
+        guard isCurrent(node), selectionEnabled, !node.removablePaths.isEmpty else { return }
         var next = selection.wrappedValue
         if node.removablePaths.isSubset(of: next) { next.subtract(node.removablePaths) }
         else { next.formUnion(node.removablePaths) }
@@ -128,13 +142,13 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     func menu(row: Int) -> NSMenu? {
         guard !isDetached, let node = table?.item(atRow: row) as? AppFileNode else { return nil }
         let menu = NSMenu()
-        if let path = node.path {
+        if node.path != nil {
             let copy = NSMenuItem(title: "Copy location", action: #selector(copyLocation(_:)), keyEquivalent: "")
-            copy.representedObject = path
+            copy.representedObject = node
             copy.target = self
             menu.addItem(copy)
             let finder = NSMenuItem(title: "Show in Finder", action: #selector(revealLocation(_:)), keyEquivalent: "")
-            finder.representedObject = path
+            finder.representedObject = node
             finder.target = self
             menu.addItem(finder)
         }
@@ -150,11 +164,14 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     @objc private func selectNode(_ item: NSMenuItem) { if let node = item.representedObject as? AppFileNode { toggle(node) } }
     @objc private func copyLocation(_ item: NSMenuItem) {
-        guard !isDetached, let path = item.representedObject as? String else { return }
+        guard let node = item.representedObject as? AppFileNode, isCurrent(node), let path = node.path else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(path, forType: .string)
     }
-    @objc private func revealLocation(_ item: NSMenuItem) { if let path = item.representedObject as? String { reveal(path) } }
+    @objc private func revealLocation(_ item: NSMenuItem) {
+        guard let node = item.representedObject as? AppFileNode, isCurrent(node), let path = node.path else { return }
+        reveal(path)
+    }
 
     @objc private func toggleCheck(_ sender: NSButton) {
         guard let node = (sender.superview as? AppFileNameCell)?.node else { return }
@@ -162,12 +179,31 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     @objc private func revealFile(_ sender: NSButton) {
-        if let path = (sender.superview as? AppFileRevealCell)?.node?.path { reveal(path) }
+        guard let node = (sender.superview as? AppFileRevealCell)?.node, isCurrent(node), let path = node.path else { return }
+        reveal(path)
+    }
+
+    @objc private func showEvidence(_ sender: NSButton) {
+        guard let node = (sender.superview as? AppFileRevealCell)?.node, isCurrent(node), sender.window?.isVisible == true else { return }
+        closeEvidence()
+        evidencePopover.behavior = .transient
+        evidencePopover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        evidencePopover.contentViewController = NSHostingController(rootView: AppFileEvidenceView(node: node, isCurrent: selectionEnabled))
+        evidencePopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minX)
+    }
+
+    private func isCurrent(_ node: AppFileNode) -> Bool { !isDetached && nodesByKey[node.key] === node }
+
+    private func closeEvidence() {
+        evidencePopover.animates = false
+        evidencePopover.performClose(nil)
+        evidencePopover.contentViewController = nil
     }
 
     func dismantle() {
         guard !isDetached else { return }
         isDetached = true
+        closeEvidence()
         if let table {
             let visible = table.rows(in: table.visibleRect)
             if visible.location != NSNotFound {
@@ -190,6 +226,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         }
         table = nil
         roots = []
+        nodesByKey = [:]
         selection = .constant([])
         reveal = { _ in }
     }

@@ -53,6 +53,7 @@ final class AppFileInventoryTests: XCTestCase {
         var selected: Set<String> = [bundle]
         let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selected }, set: { selected = $0 }))
         let inventory = AppFileInventory(app: app())
+        coordinator.update(inventory)
         let group = try XCTUnwrap(inventory.roots.first { $0.children.contains { $0.path == cache } })
         coordinator.toggle(group)
         XCTAssertEqual(selected, [bundle, cache])

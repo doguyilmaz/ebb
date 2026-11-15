@@ -10,8 +10,9 @@ final class AppFileNode: NSObject {
     let keptReason: String?
     let children: [AppFileNode]
     let removablePaths: Set<String>
+    let evidence: AppFileEvidence
 
-    init(key: String, title: String, detail: String, symbol: String, bytes: UInt64?, path: String? = nil, keptReason: String? = nil, children: [AppFileNode] = []) {
+    init(key: String, title: String, detail: String, symbol: String, bytes: UInt64?, path: String? = nil, keptReason: String? = nil, children: [AppFileNode] = [], evidence: AppFileEvidence = .init()) {
         self.key = key
         self.title = title
         self.detail = detail
@@ -20,6 +21,7 @@ final class AppFileNode: NSObject {
         self.path = path
         self.keptReason = keptReason
         self.children = children
+        self.evidence = evidence
         removablePaths = path.map { keptReason == nil ? [$0] : [] } ?? children.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
     }
 }
