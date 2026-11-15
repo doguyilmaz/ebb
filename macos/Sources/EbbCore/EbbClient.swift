@@ -52,71 +52,14 @@ public actor EbbClient {
         try await perform(path: path, method: "DELETE", body: nil, as: type)
     }
 
-    /// Opens an authenticated live event stream using the native client's header.
-    /// The returned stream owns the HTTP request and cancels it when its consumer
-    /// is cancelled or releases the stream.
-    public func events() async throws -> AsyncThrowingStream<EbbEvent, Error> {
-        var request = try makeRequest(path: "/events", method: "GET", body: nil, timeout: 60)
+    /// Opens one authenticated, bounded live event subscription. The iterator
+    /// owns request cancellation; progress may coalesce between control events.
+    public func events() async throws -> EbbEventStream {
+        try Task.checkCancellation()
+        var request = try makeRequest(path: "/events?resync=1", method: "GET", body: nil, timeout: 60)
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        let streamRequest = request
-        let session = self.session
-
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                do {
-                    let (bytes, response) = try await session.bytes(for: streamRequest)
-                    guard let http = response as? HTTPURLResponse else {
-                        throw EbbClientError.invalidResponse
-                    }
-                    guard (200..<300).contains(http.statusCode) else {
-                        throw Self.httpError(status: http.statusCode, data: nil)
-                    }
-
-                    var parser = SSEParser()
-                    var lineBytes: [UInt8] = []
-                    lineBytes.reserveCapacity(256)
-                    for try await byte in bytes {
-                        try Task.checkCancellation()
-                        if byte == 0x0A {
-                            var line = String(decoding: lineBytes, as: UTF8.self)
-                            if line.last == "\r" {
-                                line.removeLast()
-                            }
-                            if let event = parser.consume(line) {
-                                continuation.yield(event)
-                            }
-                            lineBytes.removeAll(keepingCapacity: true)
-                        } else {
-                            lineBytes.append(byte)
-                            if lineBytes.count > 1_048_576 {
-                                throw EbbClientError.decoding("SSE line exceeds 1 MiB")
-                            }
-                        }
-                    }
-                    if !lineBytes.isEmpty {
-                        let line = String(decoding: lineBytes, as: UTF8.self)
-                        if let event = parser.consume(line) {
-                            continuation.yield(event)
-                        }
-                    }
-                    if let event = parser.finish() {
-                        continuation.yield(event)
-                    }
-                    continuation.finish()
-                } catch is CancellationError {
-                    continuation.finish()
-                } catch let error as EbbClientError {
-                    continuation.finish(throwing: error)
-                } catch let error as URLError {
-                    continuation.finish(throwing: EbbClientError.transport(error))
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in
-                task.cancel()
-            }
-        }
+        let streamRequest = request, session = self.session
+        return EbbEventStream { queue in try await SSEEventReader.read(streamRequest, session: session, into: queue) }
     }
 
     private func perform<Response: Decodable & Sendable>(

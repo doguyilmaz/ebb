@@ -1,15 +1,17 @@
 import EbbCore
 
 extension EbbStore {
-    func refresh() async {
+    func refresh(includeDuplicates: Bool = false) async {
         guard !Task.isCancelled, let client else { return }
         if let request = workspaceRefresh, request.client === client, let task = request.task {
             request.repeatRequested = true
+            request.includeDuplicates = request.includeDuplicates || includeDuplicates
             await task.value
             return
         }
         cancelRefresh()
         let request = WorkspaceRefreshRequest(client: client)
+        request.includeDuplicates = includeDuplicates
         workspaceRefresh = request
         let task = Task { [weak self] in
             defer { request.task = nil }
@@ -35,7 +37,8 @@ extension EbbStore {
                 let current: Status = try await client.get("/status")
                 guard ownsRefresh(client, request: request) else { return }
                 accept(current)
-                if duplicateRunning {
+                if duplicateRunning || request.includeDuplicates {
+                    request.includeDuplicates = false
                     let state: DuplicatesState = try await client.get("/duplicates")
                     guard ownsRefresh(client, request: request) else { return }
                     duplicates = state

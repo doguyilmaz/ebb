@@ -600,5 +600,5 @@ export interface DirectoryResponse {
   changed: number;
 }
 
-export const EVENTS = ["hello", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done"] as const;
+export const EVENTS = ["hello", "sync.required", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done"] as const;
 export type EventName = (typeof EVENTS)[number];

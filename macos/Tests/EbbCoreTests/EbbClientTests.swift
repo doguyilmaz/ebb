@@ -171,7 +171,7 @@ final class EbbClientTests: XCTestCase {
             XCTAssertEqual(request.httpMethod, "GET")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-token-123")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
-            XCTAssertNil(request.url?.query)
+            XCTAssertEqual(request.url?.query, "resync=1")
             let sse = "event: hello\ndata: {\"ok\":true}\n\n: keep-alive\nevent: scan.progress\ndata: {\"dirs\":1,\ndata: \"files\":2,\ndata: \"bytes\":0,\ndata: \"problems\":0,\ndata: \"path\":\"\",\ndata: \"elapsedMs\":0}\n\n"
             return Self.response(for: request, status: 200, body: Data(sse.utf8), contentType: "text/event-stream")
         }
@@ -188,6 +188,32 @@ final class EbbClientTests: XCTestCase {
         let progress = try events[1].decode(Progress.self)
         XCTAssertEqual(progress.dirs, 1)
         XCTAssertEqual(progress.files, 2)
+    }
+
+    func testEventsRejectAnOversizedMultilinePayloadBeforePublishingIt() async throws {
+        let client = try makeClient { request in
+            let sse = "event: oversized\n" + String(repeating: "data: " + String(repeating: "a", count: 1024) + "\n", count: 1024) + "\n"
+            return Self.response(for: request, status: 200, body: Data(sse.utf8), contentType: "text/event-stream")
+        }
+        let stream = try await client.events()
+        do {
+            for try await _ in stream { XCTFail("Oversized event reached the consumer") }
+            XCTFail("Oversized event ended successfully")
+        } catch EbbClientError.decoding(let message) { XCTAssertTrue(message.contains("event exceeds")) }
+    }
+
+    func testEventsKeepHTTPFailureAndCRLFWithoutATrailingNewline() async throws {
+        let refused = try makeClient { request in Self.response(for: request, status: 401, body: Data()) }
+        do {
+            for try await _ in try await refused.events() { XCTFail("Unauthorized event") }
+            XCTFail("HTTP failure disappeared")
+        } catch EbbClientError.http(let status, _, _) { XCTAssertEqual(status, 401) }
+        let client = try makeClient { request in
+            Self.response(for: request, status: 200, body: Data("event: hello\r\ndata: {}\r".utf8), contentType: "text/event-stream")
+        }
+        var received: [EbbEvent] = []
+        for try await event in try await client.events() { received.append(event) }
+        XCTAssertEqual(received, [EbbEvent(name: "hello", data: Data("{}".utf8))])
     }
 
     private func makeClient(handler: @escaping (URLRequest) throws -> (HTTPURLResponse, Data)) throws -> EbbClient {

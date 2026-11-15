@@ -10,6 +10,11 @@ extension EbbStore {
     func receive(_ event: EbbEvent, from source: EbbClient? = nil) async throws {
         guard !Task.isCancelled, source == nil || client === source else { return }
         switch event.name {
+        case "sync.required":
+            progress = nil
+            liveOperations.duplicates = nil
+            invalidateResults()
+            await refresh(includeDuplicates: true)
         case "scan.progress": progress = try event.decode(EbbCore.Progress.self)
         case "duplicates.progress":
             liveOperations.duplicates = try event.decode(DuplicateProgress.self)

@@ -1,0 +1,39 @@
+import Foundation
+
+/// One owned HTTP subscription, consumed once. Releasing the stream or its
+/// iterator, or cancelling the consuming task, cancels the request.
+public final class EbbEventStream: AsyncSequence, Sendable {
+    public typealias Element = EbbEvent
+    public typealias AsyncIterator = EbbEventIterator
+    private let queue: EbbEventQueue
+    private let producer: Task<Void, Never>
+
+    init(queue: EbbEventQueue = EbbEventQueue(), produce: @escaping @Sendable (EbbEventQueue) async throws -> Void) {
+        self.queue = queue
+        producer = Task {
+            do { try await produce(queue); await queue.finish() }
+            catch is CancellationError { await queue.cancel() }
+            catch { await queue.finish(throwing: error) }
+        }
+    }
+    deinit { producer.cancel(); let queue = queue; Task { await queue.cancel() } }
+
+    public func makeAsyncIterator() -> EbbEventIterator { EbbEventIterator(stream: self) }
+
+    func next() async throws -> EbbEvent? {
+        try await withTaskCancellationHandler {
+            do {
+                try Task.checkCancellation()
+                let event = try await queue.next()
+                try Task.checkCancellation()
+                return event
+            } catch { try Task.checkCancellation(); throw error }
+        } onCancel: { cancel() }
+    }
+
+    func cancel() {
+        producer.cancel()
+        let queue = queue
+        Task { await queue.cancel() }
+    }
+}

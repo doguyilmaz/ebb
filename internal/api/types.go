@@ -300,6 +300,7 @@ type Error struct {
 // Server-sent event names.
 const (
 	EventHello           = "hello"
+	EventSyncRequired    = "sync.required" // this subscriber missed events; reread authoritative state
 	EventScanProgress    = "scan.progress"
 	EventScanDone        = "scan.done"
 	EventFindingsChanged = "findings.changed"
@@ -328,7 +329,7 @@ var Names = map[reflect.Type]string{
 	reflect.TypeFor[clean.Op]():      "Op",
 }
 
-var Events = []string{EventHello, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone}
+var Events = []string{EventHello, EventSyncRequired, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone}
 
 // DirectoryResponse combines scanned children with live small-file metadata.
 // Unreadable entries and newly created large files are reported, never silently

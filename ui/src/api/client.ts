@@ -216,29 +216,38 @@ export function subscribe(on: (name: string, data: unknown) => void, names: read
   let es: EventSource | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let connected = false;
   const open = async () => {
     try {
       const { ticket } = await api.post<{ ticket: string }>("/events/ticket");
       if (closed) return;
-      es = new EventSource(`${apiBase()}/api/v1/events?ticket=${encodeURIComponent(ticket)}`);
+      es = new EventSource(`${apiBase()}/api/v1/events?ticket=${encodeURIComponent(ticket)}&resync=1`);
     } catch {
       if (!closed) retry = setTimeout(open, 3000);
       return;
     }
+    const source = es;
     for (const n of names) {
-      es.addEventListener(n, (e) => {
+      source.addEventListener(n, (e) => {
+        if (closed || es !== source) return;
         let data: unknown = null;
         try {
           data = JSON.parse((e as MessageEvent).data ?? "null");
         } catch {
           data = null;
         }
+        if (n === "hello") {
+          if (connected) on("sync.required", {});
+          connected = true;
+        }
         on(n, data);
       });
     }
-    es.onerror = () => {
-      es?.close();
-      if (!closed) retry = setTimeout(open, 2000);
+    source.onerror = () => {
+      if (closed || es !== source) return;
+      source.close();
+      es = null;
+      retry = setTimeout(open, 2000);
     };
   };
   void open();
