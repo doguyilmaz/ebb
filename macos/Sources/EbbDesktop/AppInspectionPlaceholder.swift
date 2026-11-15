@@ -15,7 +15,7 @@ struct AppInspectionPlaceholder: View {
             if showsDetails {
                 Button("Details…") { detailsOpen = true }.buttonStyle(.borderless)
                     .popover(isPresented: $detailsOpen) {
-                        ScrollView { Text(message).font(.system(size: 13)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(20) }
+                        WorkspaceScrollView { Text(message).font(.system(size: 13)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(20) }
                             .frame(width: 430, height: 260)
                     }
             }

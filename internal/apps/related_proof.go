@@ -11,7 +11,8 @@ func relatedFingerprint(candidates RelatedCandidates) [32]byte {
 	data, _ := json.Marshal(struct {
 		Locations []RelatedLocation
 		Complete  bool
-	}{candidates.Locations, candidates.Complete})
+		Signature AppSignature
+	}{candidates.Locations, candidates.Complete, candidates.signature})
 	return sha256.Sum256(data)
 }
 

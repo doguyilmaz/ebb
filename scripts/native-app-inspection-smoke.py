@@ -52,6 +52,17 @@ def run(engine, output):
         "CFBundleShortVersionString": "1.2.3",
         "CFBundleExecutable": "Fixture",
     }))
+    executable = contents / "MacOS" / "Fixture"
+    executable.parent.mkdir(mode=0o700)
+    shutil.copy2("/usr/bin/true", executable)
+    executable.chmod(0o700)
+    entitlement_file = scratch / "owned-entitlements.plist"
+    declared_group = "group.org.example.ebbInspectionSuite"
+
+    def sign(groups):
+        entitlement_file.write_bytes(plistlib.dumps({"com.apple.security.application-groups": groups}))
+        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--entitlements", str(entitlement_file), str(app)], check=True, capture_output=True)
+
     payload = contents / "payload.bin"
     payload.write_bytes(b"owned bundle fixture" * 1024)
     preferences = home / "Library" / "Preferences" / "com.example.ebbInspectionFixture.plist"
@@ -61,7 +72,14 @@ def run(engine, output):
     cache.mkdir(parents=True, mode=0o700)
     cached_file = cache / "cache.bin"
     cached_file.write_bytes(b"owned cache" * 1024)
-    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file]}
+    group_files = []
+    for directory in ["Group Containers", "Application Scripts"]:
+        file = home / "Library" / directory / declared_group / "keep.bin"
+        file.parent.mkdir(parents=True, mode=0o700)
+        file.write_bytes(b"shared owned fixture bytes")
+        group_files.append(file)
+    sign([declared_group])
+    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, *group_files]}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -99,7 +117,12 @@ def run(engine, output):
                 check(code == 202, "owned application check was not accepted")
                 code, checked = request(base, token, "GET", "/apps/inspections/" + identifier + "?wait=1")
                 check(code == 200 and checked.get("state") == "ready", "owned application check did not become ready")
+                signature = checked["report"].get("signature", {})
+                check(signature.get("state") == "recorded" and signature.get("adHoc") is True and signature.get("metadataChecked") is True and declared_group in signature.get("groups", []), "native declared signature metadata missing from packaged helper")
                 locations = checked["report"]["locations"]
+                for file in group_files:
+                    location = next((item for item in locations if item["path"] == str(file.parent)), None)
+                    check(location is not None and location.get("relation") == "entitlement" and location.get("shared") is True and location.get("state") == "kept" and "bytes" not in location, "declared shared group did not stay kept and unmeasured")
                 measured = {item["path"] for item in locations if item["state"] == "measured" and "bytes" in item and "alloc" in item and not item.get("reason") and not item.get("shared") and not item.get("uncertain")}
                 check({str(app), str(preferences), str(cache)} <= measured, "fixture related locations were not eligible measurements")
                 return identifier
@@ -119,6 +142,9 @@ def run(engine, output):
                 return receipt
 
             identifier = inspect()
+            code, refused_group = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(group_files[0].parent)], "source": "native-app-smoke"})
+            check(code == 400 and "not measured as an eligible application item" in refused_group.get("error", ""), "shared group selection was not refused at the API boundary")
+            result["checks"].append("native declared signature and kept group locations; group plan refused")
             stale = review(identifier, [preferences])
             preferences.write_bytes(b"changed after the review")
             code, changed = request(base, token, "POST", "/plans/" + stale["id"] + "/execute")
@@ -128,6 +154,15 @@ def run(engine, output):
             check(code == 204, "stale fixture review was not discarded")
             preferences.write_bytes(expected[preferences])
             result["checks"].append("changed reviewed data refused without removal")
+            signed_review = review(inspect(), [preferences])
+            sign([declared_group, "group.org.example.ebbAddedAfterReview"])
+            code, changed_signature = request(base, token, "POST", "/plans/" + signed_review["id"] + "/execute")
+            check(code == 409 and changed_signature.get("code") == "app-inspection-changed" and preferences.exists(), "changed signing metadata reused an old data review")
+            code, _ = request(base, token, "POST", "/plans/" + signed_review["id"] + "/discard")
+            check(code == 204, "changed-signature review could not be discarded")
+            expected[executable] = executable.read_bytes()
+            check(not (home / "Library/Group Containers/group.org.example.ebbAddedAfterReview").exists(), "signature reading created an absent group container")
+            result["checks"].append("changed signing metadata refused and missing containers not created")
             reset = execute(review(inspect(), [preferences]), 1)
             check(app.exists() and not preferences.exists(), "owned reset did not keep its application")
             code, _ = request(base, token, "POST", "/ops/" + reset["ops"][0]["id"] + "/undo")
@@ -135,6 +170,7 @@ def run(engine, output):
             result["checks"].append("data-only reset and exact undo")
             removal = execute(review(inspect(), [app, preferences, cache]), 3)
             check(not app.exists() and not preferences.exists() and not cache.exists(), "owned app removal left a selected path behind")
+            check(all(file.read_bytes() == expected[file] for file in group_files), "app removal changed shared group data")
             for operation in reversed(removal["ops"]):
                 code, _ = request(base, token, "POST", "/ops/" + operation["id"] + "/undo")
                 check(code == 204, "owned app operation could not be restored")

@@ -16,7 +16,7 @@ import (
 // exclusive ownership claim. Shared/uncertain data stays out of automatic removal.
 type RelatedLocation struct {
 	Path        string `json:"path"`
-	Relation    string `json:"relation"` // identifier | name | documented
+	Relation    string `json:"relation"` // identifier | name | documented | entitlement
 	Shared      bool   `json:"shared"`
 	Uncertain   bool   `json:"uncertain"`
 	KeptBecause string `json:"keptBecause,omitempty"`
@@ -31,6 +31,7 @@ type RelatedCandidates struct {
 	homeStamp          fileIdentity
 	bundle             Bundle
 	catalogue          CatalogueProof
+	signature          AppSignature
 	fingerprint        [32]byte
 	valid              bool
 }
@@ -93,6 +94,18 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			out.Issues = append(out.Issues, CatalogueIssue{Path: path, Message: message})
 		}
 	}
+	signature, err := readAppSignature(ctx, bundle)
+	if err != nil {
+		return RelatedCandidates{}, err
+	}
+	out.signature = signature
+	groups := map[string]bool{}
+	for _, group := range signature.Groups {
+		groups[strings.ToLower(group)] = true
+	}
+	if signature.State == "recorded" && !signature.Complete {
+		issue(bundle.Path, "Some declared app groups could not be read; additional shared data may exist.")
+	}
 	claims := compileRelatedClaims(home, bundle, catalogue.Bundles)
 	names := relatedNames(bundle)
 	id := strings.ToLower(bundle.BundleID)
@@ -103,6 +116,9 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			return err
 		}
 		path := filepath.Join(home, relative)
+		if relation == "entitlement" {
+			shared = true
+		}
 		if len(path) > 4096 || !utf8.ValidString(path) {
 			issue(home, "A related location has an unsupported path.")
 			return nil
@@ -198,6 +214,9 @@ func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	for _, place := range places {
 		err := list(filepath.Join("Library", place.dir), func(name string) (string, bool) {
 			folded := strings.ToLower(name)
+			if (place.dir == "Group Containers" || place.dir == "Application Scripts") && groups[folded] {
+				return "entitlement", true
+			}
 			if !place.match(folded, id, names) {
 				return "", false
 			}

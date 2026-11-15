@@ -31,6 +31,7 @@ type InspectedLocation struct {
 }
 
 type InspectionSummary struct {
+	Signature   *AppSignature       `json:"signature,omitempty"`
 	Application Bundle              `json:"application"`
 	Locations   []InspectedLocation `json:"locations"`
 	Complete    bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
@@ -57,7 +58,8 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 	if err != nil {
 		return nil, err
 	}
-	i := &Inspection{options: opt, related: related, report: InspectionSummary{Application: bundle, Locations: []InspectedLocation{{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"}}, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
+	signature := cloneAppSignature(related.signature)
+	i := &Inspection{options: opt, related: related, report: InspectionSummary{Signature: &signature, Application: bundle, Locations: []InspectedLocation{{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"}}, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
 	for _, location := range related.Locations {
 		i.report.Locations = append(i.report.Locations, InspectedLocation{RelatedLocation: location, Role: "data"})
 	}
@@ -202,6 +204,10 @@ func (i *Inspection) Summary() InspectionSummary {
 		return InspectionSummary{Locations: []InspectedLocation{}}
 	}
 	report := i.report
+	if report.Signature != nil {
+		signature := cloneAppSignature(*report.Signature)
+		report.Signature = &signature
+	}
 	report.Locations = slices.Clone(i.report.Locations)
 	report.Issues = slices.Clone(i.report.Issues)
 	for index := range report.Locations {

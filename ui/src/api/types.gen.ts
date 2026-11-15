@@ -299,6 +299,18 @@ export interface AppInspectionRequest {
   paths?: string[] | null;
 }
 
+export interface AppSignature {
+  metadataChecked?: boolean;
+  state: string;
+  adHoc?: boolean;
+  identifier?: string;
+  team?: string;
+  signer?: string;
+  codeHash?: string;
+  groups: string[] | null;
+  complete: boolean;
+}
+
 export interface Bundle {
   name: string;
   bundleId: string;
@@ -330,6 +342,7 @@ export interface CatalogueIssue {
 }
 
 export interface InspectionSummary {
+  signature?: AppSignature | null;
   application: Bundle;
   locations: InspectedLocation[] | null;
   complete: boolean;

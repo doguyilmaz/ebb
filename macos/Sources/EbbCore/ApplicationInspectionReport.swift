@@ -1,18 +1,20 @@
 import Foundation
 
 public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
+    public let signature: ApplicationSignature?
     public let application: ApplicationMetadata
     public let locations: [ApplicationInspectionLocation]
     public let complete: Bool
     public let issues: [ApplicationCatalogueIssue]
 
-    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = []) {
-        self.application = application; self.locations = locations; self.complete = complete; self.issues = issues
+    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil) {
+        self.signature = signature; self.application = application; self.locations = locations; self.complete = complete; self.issues = issues
     }
 
-    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues }
+    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        signature = try c.decodeIfPresent(ApplicationSignature.self, forKey: .signature)
         application = try c.decode(ApplicationMetadata.self, forKey: .application)
         locations = try decodeArray(ApplicationInspectionLocation.self, from: c, forKey: .locations)
         complete = try c.decode(Bool.self, forKey: .complete)

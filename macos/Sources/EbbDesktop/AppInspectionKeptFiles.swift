@@ -6,7 +6,7 @@ struct AppInspectionKeptFiles: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Kept on your Mac").font(.system(size: 17, weight: .semibold))
-            ScrollView {
+            WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(report.locations.filter { !$0.canSelectForRemoval }) { location in
                         VStack(alignment: .leading, spacing: 5) {

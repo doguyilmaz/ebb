@@ -7,6 +7,7 @@ struct LiveInstalledAppDetail: View {
     @ObservedObject private var inspection: AppInspectionState
     let app: ApplicationMetadata
     @State private var showsKept = false
+    @State private var showsIdentity = false
 
     init(store: EbbStore, activity: AppActivity, app: ApplicationMetadata) {
         self.store = store; self.activity = activity; self.app = app; inspection = store.appInspection
@@ -33,7 +34,7 @@ struct LiveInstalledAppDetail: View {
             }
             Divider()
             footer
-        }
+        }.onChange(of: app.path) { _ in showsIdentity = false; showsKept = false }
     }
 
     private var header: some View {
@@ -53,6 +54,8 @@ struct LiveInstalledAppDetail: View {
             HStack(spacing: 14) {
                 Button("Show in Finder") { store.reveal(app.path) }
                 AppUpdateLink(store: store, path: app.path)
+                Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
+                    .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(app: displayedApp, signature: phase.displayed?.report.signature) }
                 if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
                     Button("Reset app…") { inspection.selected = ready.inventory.dataPaths; review(ready) }
                         .disabled(running || store.working).help("Keep the app and review its data for removal")
