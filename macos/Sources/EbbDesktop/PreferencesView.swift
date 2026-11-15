@@ -41,6 +41,7 @@ struct PreferencesView: View {
                     WorkspaceScrollView {
                         ServiceSettingsView(store: store, service: service).padding(24)
                             .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(RetainedScrollVisibility(visible: page == .connections).frame(width: 0, height: 0))
                     }.opacity(page == .connections ? 1 : 0).allowsHitTesting(page == .connections)
                         .accessibilityHidden(page != .connections).disabled(page != .connections)
                 }

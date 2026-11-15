@@ -29,9 +29,14 @@ final class PreferencesNavigationTests: XCTestCase {
         let draft = store.preferencesState.draft
         picker.selectedSegment = 3; XCTAssertTrue(NSApp.sendAction(action, to: picker.target, from: picker)); host.layoutSubtreeIfNeeded()
         await fulfillment(of: [loaded], timeout: 2)
+        let visibility = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? RetainedScrollVisibilityView }.first)
+        let retainedScroll = try XCTUnwrap(visibility.enclosingScrollView)
         for segment in [1, 2, 0, 3] {
             picker.selectedSegment = segment; XCTAssertTrue(NSApp.sendAction(action, to: picker.target, from: picker)); host.layoutSubtreeIfNeeded()
             XCTAssertEqual(store.preferencesState.draft, draft); XCTAssertTrue(store.preferencesState.dirty)
+            XCTAssertEqual(retainedScroll.isHidden, segment != 3)
+            XCTAssertEqual(retainedScroll.isAccessibilityHidden(), segment != 3)
+            XCTAssertTrue(visibility.enclosingScrollView === retainedScroll)
         }
         await fulfillment(of: [repeated], timeout: 0.15)
         XCTAssertEqual(reads, 1)

@@ -11,8 +11,9 @@ struct PreferencesProtectionPane: View {
                 .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
             Group {
                 if editingPatterns {
-                    TextEditor(text: $state.protect).font(.system(size: 14, design: .monospaced))
-                        .modifier(EbbListSurface()).padding(10).background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 8))
+                    PreferencePatternEditor(text: $state.protect)
+                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 8))
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(EbbTheme.line, lineWidth: 0.5))
                         .accessibilityLabel("Folders excluded from cleanup")
                 } else if patterns.isEmpty {
