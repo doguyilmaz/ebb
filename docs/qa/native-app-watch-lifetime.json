@@ -1,0 +1,192 @@
+{
+  "sourceCommit": "c94b500",
+  "branch": "feat/native-workspace",
+  "reproduction": {
+    "baseCommit": "fda82ba",
+    "cases": 3,
+    "expectedAssertionFailures": 5,
+    "logSHA256": "c7d751eb1cfdc46c9cddf011e5b3daf841a4bc5edd4992ecfefd39104a1f5332"
+  },
+  "nativeSuite": {
+    "xctestDiscovered": 425,
+    "xctestSkipped": 1,
+    "xctestPassed": 424,
+    "swiftTestingPassed": 230,
+    "ordinaryTotalPassed": 654,
+    "status": "passed",
+    "logSHA256": "0c2084273ed97c994f16b662d2a37aed299917d229a9ba3d4e3f77c5a6b17b0a"
+  },
+  "focusedFreshnessAndRemovedState": {
+    "cases": 24,
+    "failures": 0,
+    "status": "passed"
+  },
+  "componentGeometry": {
+    "variants": [
+      "off",
+      "preparing",
+      "watching",
+      "refreshing",
+      "partial",
+      "failed"
+    ],
+    "schemes": [
+      "light",
+      "dark"
+    ],
+    "paneWidths": [
+      900,
+      1112
+    ],
+    "paneHeight": 622,
+    "nativeListWidth": 330,
+    "listFramesAcrossPhases": "identical for each width/appearance",
+    "popoverSize": [
+      430,
+      420
+    ],
+    "popoverScrollFrames": "identical across phases and appearances",
+    "scrollerStyle": "small native overlay",
+    "captures": 36,
+    "liveGUIExercised": false
+  },
+  "sourceHelperProbe": {
+    "helperSHA256": "268ed7b0af5941922fb95ae4683e7dbd8659582b4225a9ae225f246ee8cc1d6d",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "retainedImages": [
+    {
+      "path": "docs/qa/images/native-app-library-preparing-900-light.png",
+      "sha256": "2613379e1d2a709b58b5a8d0e70e9a96fd0027815fc8d190c81681f219c5beee",
+      "bytes": 86891,
+      "source": "unmodified native component render"
+    },
+    {
+      "path": "docs/qa/images/native-app-library-preparing-status-dark.png",
+      "sha256": "8762a562b2074471bf23d620adb4c2b5b7fcf5f7c51602ce3881aebdaa85f020",
+      "bytes": 31613,
+      "source": "unmodified native component render"
+    },
+    {
+      "path": "docs/qa/images/native-app-library-stopped-status-light.png",
+      "sha256": "792b288eaa23d0e61c168b3140fd48e9e1b7f4e4d77d9ae44d71aecd612445b7",
+      "bytes": 31773,
+      "source": "unmodified native component render"
+    }
+  ],
+  "scopeLimits": [
+    "No Go, web or API/wire code changed; prior Go/vet/race/web results were not repeated",
+    "Offscreen components do not prove frame pacing, live keyboard focus or trackpad behavior",
+    "Lifecycle tests verify exercised owners, not universal absence of memory leaks",
+    "The earlier unexplained 0.8.41 execution refusal remains open",
+    "No real application was removed or launched by the observation fixture"
+  ],
+  "packagedOwnerProbe": {
+    "helperSHA256": "4ee9bc74333bd1fa2c1f95c84bd2228c1be9820ecc7049eadb178b3f0a08ba20",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "package": {
+    "version": "0.8.45",
+    "build": 291,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.45-291/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "4ee9bc74333bd1fa2c1f95c84bd2228c1be9820ecc7049eadb178b3f0a08ba20",
+    "candidateDesktopSHA256": "6bc2ba7ebdc4b665f97a98584eae139d598ce178125bdcf247180fc3fc40ab38",
+    "isolatedQAHelperSHA256": "4ee9bc74333bd1fa2c1f95c84bd2228c1be9820ecc7049eadb178b3f0a08ba20",
+    "isolatedQADesktopSHA256": "44d372d6c2e0a7497a442b1af151845ffc06e089c520cd73963fc4156fcf3d92",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "c94b500, before packaging evidence commit",
+    "liveWindowAttempt": {
+      "tool": "cua_repl",
+      "error": "Sky Computer Use native pipe startup failed",
+      "observedGUI": false,
+      "isolatedQAClosedAfterAttempt": true,
+      "fallbackUIAutomationUsed": false
+    },
+    "postAttemptCandidateFingerprint": {
+      "device": 16777234,
+      "inode": 436111203,
+      "files": {
+        "Info.plist": "9fbd95d30151fa0bdb9f326b7252a0bc0fddaef53c114659575f2bdef43c69ce",
+        "MacOS/EbbDesktop": "6bc2ba7ebdc4b665f97a98584eae139d598ce178125bdcf247180fc3fc40ab38",
+        "Helpers/ebb": "4ee9bc74333bd1fa2c1f95c84bd2228c1be9820ecc7049eadb178b3f0a08ba20",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "567f1921032b15fbf9b2f82fbc6c78e4306bb3738fa7d8697365b84000b03ef6"
+      }
+    }
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-300-build",
+        "dev": 16777234,
+        "ino": 436048885,
+        "uid": 501,
+        "allocatedBytes": 1013125120,
+        "regularFiles": 9141,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-300-renders",
+        "dev": 16777234,
+        "ino": 436048886,
+        "uid": 501,
+        "allocatedBytes": 2662400,
+        "regularFiles": 36,
+        "removed": true
+      }
+    ],
+    "freeBefore": 21304471552,
+    "allocatedBytesRemoved": 1015787520,
+    "freeAfter": 22324801536,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 3
+  },
+  "postCleanup": {
+    "signaturesVerified": 6,
+    "candidateFingerprintUnchanged": true,
+    "normalFingerprintUnchanged": true,
+    "qaClosed": true,
+    "fixtureInstallerBytesUnchanged": true,
+    "normalPreviewInstalledServicePIDsPreserved": [
+      94172,
+      25368,
+      4392
+    ],
+    "ownedScratchRootsRemoved": true,
+    "unrelatedUntrackedDirectoriesPreserved": [
+      ".agents",
+      "semantic-review"
+    ]
+  }
+}
