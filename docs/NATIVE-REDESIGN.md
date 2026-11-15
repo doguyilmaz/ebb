@@ -26,7 +26,7 @@ The next navigation/quick-action design should explain tasks in short phrases an
 | --- | --- | --- |
 | Recreated app cells clear their image and await even the actor's cached PNG | A bounded main-actor presentation cache reuses the exact-revision NSImage synchronously; cold reads stay outside the UI actor | Prevent a warm return from showing placeholder icons one by one |
 | Homebrew state exists but sits in a quiet 13-point line | Fixed-height operation region with prominent action, an honest explanation, stop and error details; package-specific completion | Make ongoing work and its result easier to understand without fake progress |
-| All quick actions are plain menu entries | Planned grouped native task surface with concise explanations | Help people choose an operation by intent |
+| All quick actions are plain menu entries | Grouped native task surface with concise explanations, native dismissal ownership and keyboard focus | Help people choose an operation by intent |
 
 At the start of this work, the Homebrew execution failure reported by the user has not been reproduced. Source inspection shows running state in both Homebrew and Apps Updates, plus a footer link. This is evidence of insufficient presentation, not proof that a process failed to start. Current work preserves real-operation review and uses controlled fixture tasks for validation.
 
@@ -43,3 +43,5 @@ In ebb's current source, `internal/apps/related_candidates.go` already discovers
 Use targeted reproductions first, then relevant full functional checks. Test late/cancelled responses, action ownership, wrong-path/revision rejection, retained data, failure recovery, resource bounds and actual native layouts. Measure performance separately from screenshots. Inspect live interaction where supported; report tool limitations without claiming a pass. Security/destructive-operation checks use owned fixtures, never user data. Test/reference software is not executed merely to inspect a repository.
 
 Keep comparable `.app` candidates and existing branches. Remove only finished, identity-checked build/render artifacts. Normal/Preview/installed apps remain under the user's control. Packaging/signature, exact-source and verification evidence will be recorded per delivered checkpoint. The full redesign goal remains active until all required work is handled.
+
+First delivery: `0.8.53 /299`, source `b56fb2a`. [Entry-point implementation and verification](qa/native-redesign-entry.md) records warm icon presentation, visible Homebrew work and the grouped Quick actions panel. These do not complete the Apps, Homebrew or global screen redesign. Next, make app-selection freshness and ownership understandable in the list/detail journey, followed by the main-screen and duplicate-comparison workstreams; preserve all earlier backend safety gaps.
