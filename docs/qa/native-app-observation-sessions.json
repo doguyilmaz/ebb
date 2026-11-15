@@ -134,7 +134,7 @@
     ],
     "iterationsPerRun": 100,
     "samplesPerBenchmark": 3,
-    "scope": "64 pending records and 64 currently present owned apps; warm fixtures",
+    "scope": "Catalogue comparison: 64 unchanged owned bundles; history/facade: 64 pending records and 64 currently present owned apps; warm fixtures",
     "limits": "No native GUI, cold real-app I/O, whole-app heap/RSS/leak or FPS measurement; retained-charge-B is conservative accounting, not measured heap"
   },
   "exactHelperProbe": {
