@@ -13,15 +13,19 @@ extension EbbNativeSmoke {
             if expected == nil { unavailable += 1 } else { matched += 1 }
         }
         var durations: [Double] = []; durations.reserveCapacity(10_000)
+        var observed: [String: Int] = [:]
         for _ in 0..<10_000 {
             let start = ProcessInfo.processInfo.systemUptime
-            _ = SystemActivityMemoryPressure.read()
+            let pressure = SystemActivityMemoryPressure.read()
             durations.append(ProcessInfo.processInfo.systemUptime - start)
+            // Consume every result outside its timing window.
+            observed[pressure.map { String($0.rawValue) } ?? "unavailable", default: 0] += 1
         }
         durations.sort()
         let lastPressure: Any = if let pressure = SystemActivityMemoryPressure.read() { Int(pressure.rawValue) } else { NSNull() }
         let report: [String: Any] = [
             "readOnly": true, "samples": durations.count, "stableBracketAgreements": matched,
+            "observedPressureFlags": observed,
             "unavailableBrackets": unavailable, "changedBrackets": changed,
             "lastPressureFlag": lastPressure,
             "medianReadMicroseconds": durations[durations.count / 2] * 1_000_000,
