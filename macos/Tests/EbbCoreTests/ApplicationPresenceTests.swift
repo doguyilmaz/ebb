@@ -54,6 +54,7 @@ final class ApplicationPresenceTests: XCTestCase {
             let body: Data
             if path == "/api/v1/apps/inspections" {
                 XCTAssertEqual(request.httpMethod, "POST")
+                XCTAssertEqual(request.timeoutInterval, 30)
                 let data = try XCTUnwrap(request.httpBody ?? request.httpBodyStream.map { stream in
                     stream.open(); defer { stream.close() }
                     var bytes = [UInt8](repeating: 0, count: 4096)
@@ -66,12 +67,14 @@ final class ApplicationPresenceTests: XCTestCase {
                 status = 202
                 body = Data("{\"id\":\"\(id)\",\"path\":\"/Applications/Studio.app\",\"state\":\"running\",\"created\":\"\",\"expires\":\"\"}".utf8)
             } else if path == "/api/v1/apps/presence/" + id && request.httpMethod == "DELETE" {
+                XCTAssertEqual(request.timeoutInterval, 30)
                 status = 204; body = Data()
             } else {
                 let methods = ["/api/v1/apps/presence": "POST", "/api/v1/apps/presence/" + id: "GET",
                                "/api/v1/apps/presence/" + id + "/refresh": "POST", "/api/v1/apps/presence/" + id + "/keepalive": "POST",
                                "/api/v1/apps/presence/" + id + "/candidates/" + candidate: "DELETE"]
                 XCTAssertEqual(request.httpMethod, try XCTUnwrap(methods[path]))
+                XCTAssertEqual(request.timeoutInterval, path == "/api/v1/apps/presence" || path.hasSuffix("/refresh") ? 150 : 30)
                 status = 200; body = sessionBody
             }
             return (HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, body)

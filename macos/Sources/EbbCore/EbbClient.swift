@@ -27,15 +27,17 @@ public actor EbbClient {
 
     public func post<Response: Decodable & Sendable>(
         _ path: String,
-        as type: Response.Type = Response.self
+        as type: Response.Type = Response.self,
+        timeout: TimeInterval? = nil
     ) async throws -> Response {
-        try await perform(path: path, method: "POST", body: nil, as: type)
+        try await perform(path: path, method: "POST", body: nil, as: type, timeout: timeout)
     }
 
     public func post<Body: Encodable & Sendable, Response: Decodable & Sendable>(
         _ path: String,
         body: Body,
-        as type: Response.Type = Response.self
+        as type: Response.Type = Response.self,
+        timeout: TimeInterval? = nil
     ) async throws -> Response {
         let encoded: Data
         do {
@@ -43,14 +45,15 @@ public actor EbbClient {
         } catch {
             throw EbbClientError.decoding("request could not be encoded: " + error.localizedDescription)
         }
-        return try await perform(path: path, method: "POST", body: encoded, as: type)
+        return try await perform(path: path, method: "POST", body: encoded, as: type, timeout: timeout)
     }
 
     public func delete<Response: Decodable & Sendable>(
         _ path: String,
-        as type: Response.Type = Response.self
+        as type: Response.Type = Response.self,
+        timeout: TimeInterval? = nil
     ) async throws -> Response {
-        try await perform(path: path, method: "DELETE", body: nil, as: type)
+        try await perform(path: path, method: "DELETE", body: nil, as: type, timeout: timeout)
     }
 
     /// Opens one authenticated, bounded live event subscription. The iterator
