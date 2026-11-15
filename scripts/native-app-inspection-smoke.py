@@ -39,6 +39,23 @@ def request(base, token, method, path, body=None):
 def run(engine, output):
     scratch = Path(tempfile.mkdtemp(prefix="ebb-native-app-inspection-"))
     identity = scratch.stat()
+    owner = {"safeToRemove": True}
+    result = None
+    try:
+        result = run_owned(engine, scratch, owner)
+    finally:
+        if owner["safeToRemove"]:
+            current = scratch.lstat()
+            check((current.st_dev, current.st_ino, current.st_uid) == (identity.st_dev, identity.st_ino, os.getuid()) and not scratch.is_symlink(), "owned fixture directory identity changed")
+            shutil.rmtree(scratch)
+            if result is not None:
+                result["fixtureRemovedAfterOwnerExit"] = True
+    if output:
+        output.write_text(json.dumps(result, indent=2) + "\n")
+    print("all packaged app inspection, review, reset, removal and undo checks passed")
+
+
+def run_owned(engine, scratch, owner):
     home = scratch / "home"
     home.mkdir(mode=0o700)
     temporary = scratch / "tmp"
@@ -54,16 +71,21 @@ def run(engine, output):
     }))
     executable = contents / "MacOS" / "Fixture"
     executable.parent.mkdir(mode=0o700)
-    shutil.copy2("/usr/bin/true", executable)
+    shutil.copyfile("/usr/bin/true", executable)
     executable.chmod(0o700)
     entitlement_file = scratch / "owned-entitlements.plist"
     declared_group = "group.org.example.ebbInspectionSuite"
 
     def sign(groups):
         entitlement_file.write_bytes(plistlib.dumps({"com.apple.security.application-groups": groups}))
-        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--entitlements", str(entitlement_file), str(app)], check=True, capture_output=True)
+        try:
+            subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", "--entitlements", str(entitlement_file), str(app)], check=True, capture_output=True)
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError("Owned fixture signing failed: " + error.stderr.decode("utf-8", errors="replace")[-2048:]) from error
 
-    payload = contents / "payload.bin"
+    resources = contents / "Resources"
+    resources.mkdir(mode=0o700)
+    payload = resources / "payload.bin"
     payload.write_bytes(b"owned bundle fixture" * 1024)
     preferences = home / "Library" / "Preferences" / "com.example.ebbInspectionFixture.plist"
     preferences.parent.mkdir(parents=True, mode=0o700)
@@ -88,6 +110,7 @@ def run(engine, output):
     result = {"helper": str(engine), "helperSHA256": hashlib.sha256(engine.read_bytes()).hexdigest(), "checks": [], "globalScanCreated": False}
     try:
         with tempfile.TemporaryFile() as log:
+            owner["safeToRemove"] = False
             process = subprocess.Popen([str(engine), "serve", "--port", str(port)], env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
             state = home / ".local" / "state" / "ebb"
             deadline = time.monotonic() + 15
@@ -189,15 +212,10 @@ def run(engine, output):
             except subprocess.TimeoutExpired:
                 pass
         if process is None or process.poll() is not None:
-            current = scratch.lstat()
-            check((current.st_dev, current.st_ino, current.st_uid) == (identity.st_dev, identity.st_ino, os.getuid()) and not scratch.is_symlink(), "owned fixture directory identity changed")
-            shutil.rmtree(scratch)
-            result["fixtureRemovedAfterOwnerExit"] = True
+            owner["safeToRemove"] = True
         else:
             print("Owned helper is still draining; retained fixture at " + str(scratch))
-    if output:
-        output.write_text(json.dumps(result, indent=2) + "\n")
-    print("all packaged app inspection, review, reset, removal and undo checks passed")
+    return result
 
 
 if __name__ == "__main__":
