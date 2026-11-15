@@ -1,0 +1,369 @@
+{
+  "sourceCommits": [
+    "9e57871",
+    "a02ad7b"
+  ],
+  "branch": "feat/native-workspace",
+  "scope": "Opt-in during foreground work, owned baseline readiness queue and stable empty-state presentation",
+  "reproducedDefects": [
+    "Original held baseline returned operation-busy, retired its nonce and never resumed from the foreground completion checkpoint; regression observed one admission instead of two",
+    "Original one-line/two-line empty message moved the 900-point light heading center from 426 to 418 points",
+    "Original opt-in control was disabled by foreground work even though choosing the intent needs no metadata read"
+  ],
+  "implementation": {
+    "owner": "One captured client/root recipe; release the rejected nonce before a fresh admission",
+    "readiness": "One buffered sequence, newer than the prior admission; completion during a held POST is retained",
+    "retryBound": "At most one admission per newer external activity/status checkpoint; no self-yield, readiness sleep or added retry timer",
+    "cancellation": "Stop/replacement/deallocation finish and drain the waiter; failed release requires attention",
+    "manualReads": "Baseline/waiting phases cannot admit refresh or dismissal",
+    "presentation": "Fixed status slot and minimum 34-point message area; longer text remains unconstrained",
+    "optIn": "Connected capable engine accepts intent while busy; actual reads still require all foreground/review/picker gates"
+  },
+  "checks": {
+    "fullXCTestDiscovered": 418,
+    "fullXCTestPassed": 417,
+    "fullXCTestSkipped": 1,
+    "swiftTestingPassed": 230,
+    "normalSuitePassed": 647,
+    "failures": 0,
+    "skipReason": "Single real-helper integration test is explicitly gated and passed separately",
+    "startupOwnershipTests": 10,
+    "storeTests": 6,
+    "fullSuiteLog": "/tmp/ebb-native-299-native-final.log",
+    "testExecutableSHA256": "ba64710144db4d3eb9a9f11453f21fc62d63c64be2549223d6581b2cc2b0ea93",
+    "keyCases": [
+      "completion before/after held response",
+      "10000-checkpoint burst retains one admission",
+      "fresh nonce after each busy response; no self-retry",
+      "stop/weak deallocation while queued",
+      "different-client replacement preserves exact root recipe and retirement client",
+      "release failure never becomes an automatic retry",
+      "no manual metadata reads during baseline",
+      "busy opt-in may be cancelled before any baseline starts"
+    ],
+    "realHelper": "Actual EbbStore opts in while busy, starts from the published idle event without manual restart, then native FSEvents, empty selection, exact approval/Trash/Undo and owner stop",
+    "pixelAnchors": [
+      {
+        "phase": "waiting",
+        "widthAppearance": "900-false",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "900-false",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "1112-false",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "1112-false",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "900-true",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "900-true",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "1112-true",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "waiting",
+        "widthAppearance": "1112-true",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "900-false",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "900-false",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "1112-false",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "1112-false",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "900-true",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "900-true",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "1112-true",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "starting",
+        "widthAppearance": "1112-true",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "900-false",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "900-false",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "1112-false",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "1112-false",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "900-true",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "900-true",
+        "kind": "content",
+        "topPoints": 366.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "1112-true",
+        "kind": "action",
+        "topPoints": 95.0
+      },
+      {
+        "phase": "watching",
+        "widthAppearance": "1112-true",
+        "kind": "content",
+        "topPoints": 366.0
+      }
+    ],
+    "goWebRaceRepeated": false,
+    "reason": "No Go, web, wire model or API changes; previous Go29/vet/race evidence remains separate. Swift ownership and UI changes were reverified."
+  },
+  "visualVerification": {
+    "captures": 12,
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "workspaceWidths": [
+      900,
+      1112
+    ],
+    "states": [
+      "waiting",
+      "starting",
+      "watching"
+    ],
+    "extraOptInCaptures": 2,
+    "geometryMethod": "Read visible ink rows from unmodified native bitmap; tolerance 0.5 point",
+    "textMethod": "Test-only native Vision recognizes available Check/Stop words and headings with whitespace normalization",
+    "beforeHeadingMeasurementLog": "/tmp/ebb-native-299-title-before.log",
+    "verifierCorrections": [
+      "Offscreen SwiftUI AX tree is empty and native NSButton implementation cannot be assumed",
+      "OCR spacing and glyph boxes vary; geometry moved to direct pixels, not wider OCR tolerances",
+      "Disabled native text is not an OCR contract"
+    ],
+    "retainedImages": [
+      {
+        "file": "docs/qa/images/native-app-watch-opt-in-while-busy-900-dark.png",
+        "bytes": 45731,
+        "sha256": "fca66b054d3cbd27d92632ab11dbf5de51ce01a095f590823e2b4ca22cb1992c"
+      },
+      {
+        "file": "docs/qa/images/native-app-watch-waiting-900-dark.png",
+        "bytes": 42525,
+        "sha256": "cd3701c488000abee44f8fb1b6efcde6f0912c6cdfb253bec5e4998fa7eecf04"
+      },
+      {
+        "file": "docs/qa/images/native-app-watch-starting-1112-light.png",
+        "bytes": 43610,
+        "sha256": "c36b0e5610d2cc2be6912311d0f868103792cbace1af3393dfedbbe6432d86dc"
+      },
+      {
+        "file": "docs/qa/images/native-app-watch-watching-900-dark.png",
+        "bytes": 44940,
+        "sha256": "80eb555fe1140eeb8df24734295268eb28b69ca862423393e1d8c3b557521256"
+      }
+    ],
+    "liveGUI": {
+      "attemptedCandidate": "0.8.43 /289",
+      "result": "Sky Computer Use native pipe startup failed",
+      "verified": false,
+      "repeatedForOptInOnlyRepackage": false
+    }
+  },
+  "package": {
+    "version": "0.8.44",
+    "build": 290,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.44-290/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "268ed7b0af5941922fb95ae4683e7dbd8659582b4225a9ae225f246ee8cc1d6d",
+    "candidateDesktopSHA256": "ffae75ce5223abd3720fa60aa90c21e8ef18c770062cfd477b15c10bc1c86494",
+    "isolatedQAHelperSHA256": "268ed7b0af5941922fb95ae4683e7dbd8659582b4225a9ae225f246ee8cc1d6d",
+    "isolatedQADesktopSHA256": "aa72a8f2d6f04c3b6da484fa762791fa5821dcd3bff29ee95175cda3ab4cb505",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "a02ad7b, before packaging evidence commit"
+  },
+  "exactPackagedHelperProbe": {
+    "helperSHA256": "268ed7b0af5941922fb95ae4683e7dbd8659582b4225a9ae225f246ee8cc1d6d",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "prototype": {
+    "version": "0.8.43",
+    "build": 289,
+    "source": "9e57871",
+    "removedAsSuperseded": true
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-299-build",
+        "dev": 16777234,
+        "ino": 435950221,
+        "uid": 501,
+        "allocatedBytes": 1156980736,
+        "regularFiles": 9263,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-299-renders",
+        "dev": 16777234,
+        "ino": 435950222,
+        "uid": 501,
+        "allocatedBytes": 34742272,
+        "regularFiles": 405,
+        "removed": true
+      },
+      {
+        "kind": "superseded",
+        "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.43-289",
+        "dev": 16777234,
+        "ino": 436017672,
+        "uid": 501,
+        "allocatedBytes": 38141952,
+        "regularFiles": 6,
+        "removed": true
+      }
+    ],
+    "freeBefore": 21156106240,
+    "allocatedBytesRemoved": 1229864960,
+    "freeAfter": 22391795712,
+    "foreignCompilerWorkingDirectoryCount": 1
+  },
+  "cleanupMeasurement": "Removed st_blocks artifact footprint, not an exact physical APFS free-space guarantee",
+  "unrelatedUntrackedPreserved": [
+    ".agents",
+    "semantic-review"
+  ],
+  "remaining": [
+    "Original 0.8.41 app-inspection-changed refusal remains unexplained; no safety guard or execution retry was relaxed",
+    "Actual live AX/keyboard/focus/trackpad and frame delivery remain unverified",
+    "Next source audit: reproduce freshness.stop/replacement diagnostic/phase lifetime before claiming a stale-state defect",
+    "Broader native UI/charts/scroll/quick actions, reference coverage, performance and distribution requirements remain active"
+  ],
+  "limits": [
+    "No full security audit, whole-app leak freedom, exhaustive reference parity, whole-Mac absence or App Store readiness claim",
+    "Real helper probe runs EbbStore in XCTest; it does not exercise the packaged desktop GUI"
+  ],
+  "preserved": {
+    "fiveStrictDeepSignaturesPassed": true,
+    "normalFingerprintUnchanged": true,
+    "candidateFingerprintUnchanged": true,
+    "qaObservedClosed": true,
+    "observedProcesses": [
+      {
+        "pid": 4392,
+        "command": "/Applications/ebb.app/Contents/MacOS/ebb"
+      },
+      {
+        "pid": 25368,
+        "command": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop"
+      },
+      {
+        "pid": 94172,
+        "command": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+      }
+    ],
+    "comparisonCandidates": [
+      "0.8.40 /286",
+      "0.8.42 /288"
+    ]
+  }
+}
