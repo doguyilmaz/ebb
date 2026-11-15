@@ -1,0 +1,94 @@
+import EbbCore
+import SwiftUI
+
+struct RemovedAppsView: View {
+    @ObservedObject var store: EbbStore
+    @ObservedObject private var state: RemovedAppsState
+    @State private var showsDetails = false
+
+    init(store: EbbStore) { self.store = store; state = store.removedApps }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            toolbar
+            Divider().opacity(0.5)
+            if !store.supportsAppObservation {
+                EmptyState(title: "A newer ebb engine is needed", message: "Connect to an engine that supports watching app changes. Your app library is still available.", symbol: "app.badge") { EmptyView() }
+            } else if !store.watchesRemovedApps {
+                EmptyState(title: "Watch for leftover files", message: "Keep ebb open as you remove apps. Their remaining files get a separate check before you choose what to remove.", symbol: "app.dashed") {
+                    Button("Watch for leftover files") { store.setApplicationObservation(true) }
+                        .buttonStyle(EbbButtonStyle(tone: .primary)).tint(EbbTheme.tide).disabled(!store.applicationObservationMayRead)
+                }
+            } else if state.count == 0 {
+                EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.dashed") {
+                    if case .failed = state.phase {
+                        Button("Restart watch") { store.retryApplicationObservation() }.disabled(!store.applicationObservationMayRead)
+                    }
+                }
+            } else {
+                HStack(spacing: 0) {
+                    VStack(spacing: 12) {
+                        EbbSearchField(prompt: "Find an app", text: $state.query).padding(.horizontal, 16).padding(.top, 16)
+                        HStack {
+                            Text("\(state.listing.count) \(state.listing.count == 1 ? "app" : "apps")")
+                            Spacer()
+                            Text("Recent first")
+                        }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 18)
+                        InstalledAppsList(listing: state.appListing, running: [], selection: Binding(get: { state.selected?.application.path }, set: { path in state.selectedID = state.listing.first { $0.application.path == path }?.id }), captions: state.captions, accessibilityLabel: "Applications with files to review")
+                    }.frame(width: 330)
+                    Divider()
+                    if let selected = state.selected { RemovedAppDetail(store: store, entry: selected).id(selected.id) }
+                    else { EmptyState(title: "No matching apps", message: "Try another name or bundle identifier.", symbol: "magnifyingglass") { EmptyView() } }
+                }.background(EbbTheme.panel.opacity(0.35))
+            }
+        }.task(id: state.phase == .watching ? state.selectedID : nil) {
+            guard let selected = state.selected else { return }
+            store.inspectRemovedApplication(selected)
+        }
+    }
+
+    private var toolbar: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Image(systemName: state.automaticChecksNeedAttention ? "exclamationmark.circle" : "eye").opacity(state.isChecking ? 0 : 1)
+                if state.isChecking { ProgressView().controlSize(.small) }
+            }.frame(width: 18, height: 18).foregroundStyle(state.automaticChecksNeedAttention ? EbbTheme.orange : EbbTheme.secondary)
+            Text(statusTitle).font(.system(size: 14)).lineLimit(1)
+            if state.session != nil || state.phase != .off {
+                Button { showsDetails = true } label: { Image(systemName: "info.circle") }
+                    .buttonStyle(.borderless).help("Checked locations and watch status").accessibilityLabel("Checked locations and watch status")
+                    .popover(isPresented: $showsDetails) { RemovedAppsStatusPopover(state: state) }
+            }
+            Spacer(minLength: 16)
+            if store.watchesRemovedApps {
+                Button("Check now") { state.refresh() }.disabled(!store.applicationObservationMayRead || state.isRequesting || state.phase.isChanging || !state.phase.isEnabled)
+                Button("Stop & forget") { store.setApplicationObservation(false) }.disabled(state.phase == .stopping)
+            }
+        }.padding(.horizontal, 22).frame(height: 48)
+    }
+    private var statusTitle: String {
+        if state.waitingForTask { return "Waiting for the current task" }
+        switch state.phase {
+        case .off: return "Optional · nothing is removed automatically"
+        case .starting: return "Preparing app watch…"
+        case .stopping: return "Stopping watch…"
+        case .watching: return state.isChecking ? "Checking app locations…" : state.automaticChecksNeedAttention ? "Manual checks available" : "Watching app changes"
+        case .needsRefresh: return "Some locations need another check"
+        case .failed: return "Watch needs attention"
+        }
+    }
+    private var emptyTitle: String {
+        switch state.phase {
+        case .starting: "Getting ready to watch"
+        case .failed, .needsRefresh: "Let’s check app locations"
+        default: "Nothing left behind to review"
+        }
+    }
+    private var emptyMessage: String {
+        switch state.phase {
+        case .starting: "Reading the app locations. You can keep using ebb."
+        case .failed, .needsRefresh: "Your files are kept. Open watch details, then check again when you’re ready."
+        default: "When an app leaves the checked locations, it appears here. Keep ebb open while removing apps."
+        }
+    }
+}

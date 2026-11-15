@@ -8,6 +8,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
     weak var table: NSTableView?
     private var listing = InstalledAppsListing(apps: [])
     private var running: Set<String> = []
+    private var captions: [String: String] = [:]
     private var updating = false
     private var lastSelection: String?
     private var context: UUID?
@@ -17,7 +18,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
 
     init(selection: Binding<String?>) { self.selection = selection }
 
-    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil) {
+    func update(listing: InstalledAppsListing, running: Set<String>, context: UUID? = nil, captions: [String: String] = [:]) {
         guard !isDetached else { return }
         updating = true
         defer { updating = false }
@@ -28,12 +29,12 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let anchor = self.listing.entries.indices.contains(top) ? self.listing.entries[top].path : nil
         let offset = position - CGFloat(top) * height
         let dataChanged = self.listing !== listing
-        let statusChanged = self.running != running
+        let statusChanged = self.running != running || self.captions != captions
         let requested = selection.wrappedValue
         let selectionChanged = requested != lastSelection
         let contextChanged = context != self.context
         self.context = context
-        self.listing = listing; self.running = running
+        self.listing = listing; self.running = running; self.captions = captions
         if dataChanged { table?.reloadData() }
         else if statusChanged { refreshRunning() }
         let index = listing.row(for: requested) ?? -1
@@ -55,7 +56,8 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound where listing.entries.indices.contains(row) {
-            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.setRunning(running.contains(listing.entries[row].path))
+            let entry = listing.entries[row]
+            (table.view(atColumn: 0, row: row, makeIfNecessary: false) as? InstalledAppListCell)?.configure(entry: entry, running: running.contains(entry.path), caption: captions[entry.path])
         }
     }
 
@@ -72,7 +74,7 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         let id = NSUserInterfaceItemIdentifier("app")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? InstalledAppListCell ?? InstalledAppListCell()
         cell.identifier = id; cells.add(cell)
-        cell.configure(entry: listing.entries[row], running: running.contains(listing.entries[row].path))
+        cell.configure(entry: listing.entries[row], running: running.contains(listing.entries[row].path), caption: captions[listing.entries[row].path])
         return cell
     }
 
@@ -89,6 +91,6 @@ final class InstalledAppsListCoordinator: NSObject, NSTableViewDataSource, NSTab
         table?.delegate = nil; table?.dataSource = nil
         if let native = table as? NativeFileTableView { native.contextMenuProvider = nil; native.keyHandler = nil }
         table?.reloadData(); table = nil
-        listing = InstalledAppsListing(apps: []); running = []; selection = .constant(nil); lastSelection = nil; context = nil
+        listing = InstalledAppsListing(apps: []); running = []; captions = [:]; selection = .constant(nil); lastSelection = nil; context = nil
     }
 }

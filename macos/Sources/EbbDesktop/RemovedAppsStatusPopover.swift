@@ -1,0 +1,50 @@
+import EbbCore
+import SwiftUI
+
+struct RemovedAppsStatusPopover: View {
+    @ObservedObject var state: RemovedAppsState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("App watch").font(.system(size: 18, weight: .semibold))
+            Text("Watching while ebb is open. Stopping forgets these observations and keeps your files.")
+                .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+            if let checked = state.session?.checkedDate {
+                HStack {
+                    Text("Last checked").foregroundStyle(EbbTheme.secondary)
+                    Spacer(minLength: 12)
+                    Text(checked, format: .dateTime.day().month(.abbreviated).hour().minute()).monospacedDigit()
+                }.font(.system(size: 13)).lineLimit(1)
+            }
+            Divider()
+            WorkspaceScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let message = message {
+                        Text(message).font(.system(size: 14)).textSelection(.enabled)
+                    }
+                    if let details = state.watchDetails {
+                        DisclosureGroup("More details") { Text(details).font(.system(size: 14)).textSelection(.enabled).padding(.top, 8) }.font(.system(size: 14))
+                    }
+                    Text("Checked locations").font(.system(size: 14, weight: .semibold))
+                    ForEach(Array(Set(state.session?.locations ?? [])).sorted(), id: \.self) { path in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(path).font(.system(size: 14)).textSelection(.enabled)
+                            if state.omittedPaths.contains(path) { Text("Use Check now for this location").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
+                        }
+                    }
+                    ForEach(Array((state.session?.issues ?? []).enumerated()), id: \.offset) { _, issue in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(issue.path).font(.system(size: 13, weight: .medium)).textSelection(.enabled)
+                            Text(issue.message).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14)
+            }
+            Divider()
+            Text("Not found here can also mean moved elsewhere. Files are checked again before you choose what to remove.")
+                .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+        }.padding(22).frame(width: 430, height: 430).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
+    }
+    private var message: String? {
+        switch state.phase { case .failed(let value), .needsRefresh(let value): value; default: nil }
+    }
+}

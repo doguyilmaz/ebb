@@ -56,6 +56,9 @@ final class EbbMenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         add("Review cleanup", action: #selector(reviewCleanup), to: menu)
         add("Remove an app…", action: #selector(openApps), to: menu)
+        if store.supportsAppObservation {
+            add(store.removedApps.count > 0 ? "Left behind files · \(store.removedApps.count)" : "Left behind files", action: #selector(openLeftBehind), to: menu)
+        }
         add("Find large files", action: #selector(largeFiles), to: menu)
         menu.addItem(.separator())
         if store.scanRunning {
@@ -78,7 +81,8 @@ final class EbbMenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openWorkspace() { store?.activateWorkspace() }
     @objc private func reviewCleanup() { store?.showCleanup(); openWorkspace() }
-    @objc private func openApps() { store?.section = .apps; openWorkspace() }
+    @objc private func openApps() { store?.showAppsPage(.library); openWorkspace() }
+    @objc private func openLeftBehind() { store?.showAppsPage(.leftovers); openWorkspace() }
     @objc private func largeFiles() { store?.showLargeFiles(); openWorkspace() }
     @objc private func fullScan() { openWorkspace(); Task { [weak store] in await store?.scan(root: store?.status?.last?.root, full: true) } }
     @objc private func checkChanges() { openWorkspace(); Task { [weak store] in await store?.scan(root: store?.status?.last?.root, full: false) } }

@@ -16,16 +16,17 @@ final class AppInspectionState: ObservableObject {
     private var choiceKey: String?
 
     var isBusy: Bool { phase.isBusy }
+    var presenceSelection: ApplicationPresenceSelection? { job?.request.presence }
 
     func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, paths: [String]) {
         inspect(app, client: client, request: ApplicationInspectionRequest(path: app.path, paths: paths))
     }
 
-    func inspect(_ app: ApplicationMetadata, presence: ApplicationPresenceSelection, client: any AppInspectionClient) {
-        inspect(app, client: client, request: ApplicationInspectionRequest(presence: presence))
+    func inspect(_ app: ApplicationMetadata, presence: ApplicationPresenceSelection, client: any AppInspectionClient, beforeStart: (@MainActor () async throws -> Void)? = nil) {
+        inspect(app, client: client, request: ApplicationInspectionRequest(presence: presence), beforeStart: beforeStart)
     }
 
-    private func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, request: ApplicationInspectionRequest) {
+    private func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, request: ApplicationInspectionRequest, beforeStart: (@MainActor () async throws -> Void)? = nil) {
         rememberChoice()
         let previous = pendingRetirement ?? job
         let previousWork = worker
@@ -47,8 +48,11 @@ final class AppInspectionState: ObservableObject {
             }
             guard !Task.isCancelled, self?.revision == token else { return }
             self?.pendingRetirement = nil
-            request.started = true
             do {
+                try await beforeStart?()
+                try Task.checkCancellation()
+                guard self?.revision == token else { return }
+                request.started = true
                 let started = try await client.startApplicationInspection(request.request)
                 let result = started.isTerminal ? started : try await client.waitForApplicationInspection(id: request.request.id)
                 try Task.checkCancellation()

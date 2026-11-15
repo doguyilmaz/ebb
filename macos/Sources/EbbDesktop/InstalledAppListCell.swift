@@ -26,13 +26,14 @@ final class InstalledAppListCell: NSTableCellView {
         configure(entry: .scanned(app), running: running)
     }
 
-    func configure(entry app: ApplicationLibraryEntry, running: Bool) {
+    func configure(entry app: ApplicationLibraryEntry, running: Bool, caption: String? = nil) {
         representedPath = app.path
         name.stringValue = app.name
         let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
         let size = app.measuredBytes.map(DiskFormat.bytes)
-        detail.stringValue = size.map { $0 + " · " + parent } ?? parent
-        accessibilityName = app.name + ", " + (size ?? "Not checked") + ", " + app.path + (app.apple ? ", Apple app" : "")
+        detail.stringValue = caption ?? size.map { $0 + " · " + parent } ?? parent
+        detail.font = caption == nil ? .monospacedDigitSystemFont(ofSize: 13, weight: .regular) : .systemFont(ofSize: 13)
+        accessibilityName = app.name + ", " + (caption ?? size ?? "Not checked") + ", " + app.path + (app.apple ? ", Apple app" : "")
         icon.configure(path: app.path, name: app.name, revision: app.iconRevision)
         setRunning(running)
         toolTip = app.name + "\n" + app.path

@@ -1,0 +1,113 @@
+import AppKit
+import Combine
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class RemovedAppsLayoutTests: XCTestCase {
+    func testReadyAndRefreshingKeepNativeOutlineAndScrollbarGeometryAtBothWidths() async throws {
+        let (store, backend, feed, inspector) = try await fixture()
+        addTeardownBlock { await backend.releaseAll(); await inspector.releaseWaits(); await store.stop(); feed.continuation.finish() }
+        let entry = try XCTUnwrap(store.removedApps.selected)
+        var frames: [String: CGRect] = [:]
+        for phase in ["ready", "refreshing"] {
+            if phase == "refreshing" {
+                await inspector.holdNextWaits()
+                store.appInspection.inspect(entry.application, presence: try XCTUnwrap(store.removedApps.selection), client: inspector)
+            }
+            for width in [CGFloat(569), 781] {
+                for dark in [false, true] {
+                    let key = "\(Int(width))-\(dark)", label = "left-behind-\(phase)-\(Int(width))-\(dark ? "dark" : "light")"
+                    try render(RemovedAppDetail(store: store, entry: entry), width: width, height: 540, dark: dark, name: label) { host in
+                        let outline = try XCTUnwrap(self.outline(in: host)), scroll = try XCTUnwrap(outline.enclosingScrollView)
+                        let frame = scroll.convert(scroll.bounds, to: host)
+                        if phase == "ready" { frames[key] = frame } else { XCTAssertEqual(frame, frames[key]) }
+                        XCTAssertGreaterThan(outline.visibleRect.height, 116)
+                        XCTAssertEqual(scroll.scrollerStyle, .overlay)
+                        XCTAssertEqual(scroll.verticalScroller?.controlSize, .small)
+                    }
+                }
+            }
+        }
+        await inspector.releaseWaits(); await store.stop()
+    }
+
+    func testWorkspaceAndDetailsStayReadableWithLongNamesAndNoNestedListBackgrounds() async throws {
+        let (store, backend, feed, inspector) = try await fixture()
+        addTeardownBlock { await backend.releaseAll(); await inspector.releaseWaits(); await store.stop(); feed.continuation.finish() }
+        for dark in [false, true] {
+            for width in [CGFloat(900), 1112] {
+                try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: width, height: 704, dark: dark, name: "left-behind-workspace-\(Int(width))-\(dark ? "dark" : "light")") { host in
+                    XCTAssertNotNil(self.outline(in: host))
+                    let tables = self.tables(in: host)
+                    XCTAssertTrue(tables.contains { $0.accessibilityLabel() == "Applications with files to review" })
+                }
+            }
+            try render(RemovedAppsStatusPopover(state: store.removedApps), width: 430, height: 430, dark: dark, name: "left-behind-details-\(dark ? "dark" : "light")") { _ in }
+            try render(RemovedAppIdentityPopover(entry: try XCTUnwrap(store.removedApps.selected)), width: 420, height: 350, dark: dark, name: "left-behind-identity-\(dark ? "dark" : "light")") { _ in }
+        }
+        XCTAssertTrue(store.appInspection.selected.isEmpty)
+        await store.stop()
+    }
+
+    func testWelcomeAndUnavailableStatesRetainAppFeaturesAndUseAvailableNativeSymbols() throws {
+        for symbol in ["app.dashed", "app.badge", "eye", "exclamationmark.circle"] { XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil)) }
+        let store = EbbStore(); store.appsState.page = .leftovers
+        for supported in [false, true] {
+            store.engineCapabilities = supported ? ["direct-app-inspection-v1", "app-observation-review-v1"] : ["direct-app-inspection-v1"]
+            for dark in [false, true] {
+                try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: 900, height: 704, dark: dark, name: "left-behind-\(supported ? "welcome" : "unsupported")-\(dark ? "dark" : "light")") { _ in }
+            }
+        }
+        XCTAssertTrue(AppsPage.allCases.contains(.library)); XCTAssertTrue(AppsPage.allCases.contains(.updates))
+    }
+
+    private func fixture() async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
+        let candidate = AppPresenceFixtureClient.candidate(name: "Archive Studio — customer workspace 東京 — production projects and shared media")
+        let backend = AppPresenceFixtureClient(initialCandidates: [candidate]), feed = AppLibraryFeedFixture()
+        let removed = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))
+        let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        addTeardownBlock { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "owned-left-behind-render", session: session)
+        let store = EbbStore(removedApps: removed)
+        store.connection = .ready(client); store.engineCapabilities = ["direct-app-inspection-v1", "app-observation-review-v1"]
+        store.appsState.page = .leftovers; store.section = .apps
+        let watched = expectation(description: "Owned historical fixture visible")
+        let observation = removed.$phase.sink { if $0 == .watching { watched.fulfill() } }
+        removed.start(client: backend, paths: [])
+        await fulfillment(of: [watched], timeout: 2); observation.cancel()
+        store.watchesRemovedApps = true
+        let report = ApplicationInspectionReport(application: candidate.application, locations: [
+            ApplicationInspectionLocation(path: "/Users/sample/Library/Caches/org.example.NativeObservation1", relation: "identifier", role: "data", state: "measured", bytes: 52_428_800, alloc: 52_428_800),
+            ApplicationInspectionLocation(path: "/Users/sample/Library/Preferences/org.example.NativeObservation1.plist", relation: "identifier", role: "data", state: "measured", bytes: 4096, alloc: 4096),
+            ApplicationInspectionLocation(path: "/Users/sample/Library/Group Containers/group.org.example.Studio", relation: "identifier", shared: true, keptBecause: "Shared with other apps and extensions.", role: "data", state: "kept")
+        ], complete: true, applicationMissing: true)
+        let inspector = AppInspectionFixtureClient(report: report)
+        let checked = expectation(description: "Data-only native fixture ready")
+        let inspection = store.appInspection.$phase.sink { if $0.ready != nil { checked.fulfill() } }
+        store.appInspection.inspect(candidate.application, presence: try XCTUnwrap(removed.selection), client: inspector)
+        await fulfillment(of: [checked], timeout: 2); inspection.cancel()
+        return (store, backend, feed, inspector)
+    }
+
+    private func render<V: View>(_ view: V, width: CGFloat, height: CGFloat, dark: Bool, name: String, check: (NSView) throws -> Void) throws {
+        // Keep the typed host local; callers inspect native descendants only.
+        let root = view.frame(width: width, height: height).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper)
+        let host = NSHostingView(rootView: root)
+        host.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); window.contentView = host
+        defer { window.contentView = nil }
+        window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+        try check(host)
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)
+            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+        }
+    }
+    private func outline(in view: NSView) -> NSOutlineView? { if let table = view as? NSOutlineView { return table }; return view.subviews.lazy.compactMap { self.outline(in: $0) }.first }
+    private func tables(in view: NSView) -> [NSTableView] { (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap { self.tables(in: $0) } }
+}

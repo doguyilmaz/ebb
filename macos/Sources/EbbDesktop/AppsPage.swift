@@ -1,3 +1,3 @@
 enum AppsPage: String, CaseIterable {
-    case library = "Library", updates = "Updates"
+    case library = "Library", leftovers = "Left behind", updates = "Updates"
 }

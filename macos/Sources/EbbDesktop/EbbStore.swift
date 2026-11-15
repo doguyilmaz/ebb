@@ -68,6 +68,10 @@ final class EbbStore: ObservableObject {
     let findingsState = FindingsState()
     let appsState: InstalledAppsState
     let appInspection = AppInspectionState()
+    let removedApps: RemovedAppsState
+    let observationReadiness = AppObservationReadiness()
+    var observationActivitySubscriptions: Set<AnyCancellable> = []
+    @Published var watchesRemovedApps = false
     let backgroundItemsState: BackgroundItemsState
     let maintenanceState: MaintenanceState
     let brewState: BrewState
@@ -75,6 +79,7 @@ final class EbbStore: ObservableObject {
     private var backgroundChanges: AnyCancellable?
     private var brewChanges: AnyCancellable?
     private var appInspectionChanges: AnyCancellable?
+    private var removedAppsChanges: AnyCancellable?
     let historyState = HistoryState()
     let packageBrowser = PackageBrowserState()
     let sourceFlowState = SourceFlowState()
@@ -119,9 +124,10 @@ final class EbbStore: ObservableObject {
     @Published var restoreNotice: RestoreNotice?
     @Published var showRestoreNotice = false
 
-    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
+    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, removedApps: RemovedAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
         self.backgroundItemsState = backgroundItemsState ?? BackgroundItemsState()
         self.appsState = appsState ?? InstalledAppsState()
+        self.removedApps = removedApps ?? RemovedAppsState()
         self.maintenanceState = maintenanceState ?? MaintenanceState()
         let catalog = brewState ?? BrewState()
         self.brewState = catalog
@@ -130,6 +136,8 @@ final class EbbStore: ObservableObject {
         backgroundChanges = self.backgroundItemsState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         brewChanges = self.brewState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        removedAppsChanges = self.removedApps.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        bindApplicationObservation()
     }
 
     var client: EbbClient? {
@@ -141,6 +149,7 @@ final class EbbStore: ObservableObject {
     var duplicateRunning: Bool { duplicates?.running == true }
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
+    var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
     var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning && !backgroundItemsState.isRunning }
 
     func connect() async {
@@ -175,6 +184,7 @@ final class EbbStore: ObservableObject {
             }
             try Task.checkCancellation()
             invalidateResults()
+            await removedApps.stop()
             await appInspection.stop()
             appsState.resetConnection()
             engineCapabilities = capabilities
@@ -190,6 +200,7 @@ final class EbbStore: ObservableObject {
             accept(initial)
             duplicates = currentDuplicates
             connection = .ready(client)
+            if watchesRemovedApps, supportsAppObservation, applicationObservationMayRead { removedApps.start(client: client, paths: appsState.chosenPaths) }
             observe(client)
             startReviewRefresh()
         } catch is CancellationError {
@@ -228,6 +239,7 @@ final class EbbStore: ObservableObject {
         let connecting = connectionTask
         connecting?.cancel()
         await connecting?.value
+        await removedApps.stop()
         await maintenanceState.stop()
         await brewState.stop()
         await backgroundItemsState.stop()
@@ -308,6 +320,10 @@ final class EbbStore: ObservableObject {
         busyAction = "Preparing cleanup…"
         defer { if self.client === client { busyAction = nil } }
         do {
+            if request.source == "native-left-behind" {
+                try await removedApps.waitForCurrentRead()
+                guard let inspectionID = request.appInspection, self.client === client, !Task.isCancelled, appInspection.phase.ready?.id == inspectionID else { return }
+            }
             if request.appPaths != nil {
                 let health: Health = try await client.get("/health")
                 guard self.client === client, !Task.isCancelled else { return }

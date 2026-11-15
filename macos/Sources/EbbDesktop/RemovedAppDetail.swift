@@ -1,0 +1,134 @@
+import EbbCore
+import SwiftUI
+
+struct RemovedAppDetail: View {
+    @ObservedObject var store: EbbStore
+    @ObservedObject private var inspection: AppInspectionState
+    let entry: RemovedAppEntry
+    @State private var showsIdentity = false
+    @State private var showsKept = false
+
+    init(store: EbbStore, entry: RemovedAppEntry) {
+        self.store = store; self.entry = entry; inspection = store.appInspection
+    }
+    private var app: ApplicationMetadata { entry.application }
+    private var phase: AppInspectionPhase { inspection.presenceSelection?.candidate == entry.id ? inspection.phase : .idle }
+    private var selection: Set<String> { inspection.selected.intersection(phase.ready?.inventory.removablePaths ?? []) }
+    private var selectedBytes: UInt64 { phase.ready?.inventory.bytes(in: selection) ?? 0 }
+    private var current: Bool { store.removedApps.phase == .watching && entry.canCheck }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            statusLine
+            Divider().opacity(0.5)
+            if let displayed = phase.displayed {
+                AppFilesOutline(inventory: displayed.inventory, selection: $inspection.selected, reveal: store.reveal, selectionEnabled: current && phase.ready != nil && !store.working && store.client != nil)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            Divider()
+            footer
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(app.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(app.name)
+                    Text(app.version.map { "Last observed · " + $0 } ?? "Earlier app observation")
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+                }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 70)
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text(phase.displayed.map { DiskFormat.bytes($0.inventory.bytes(in: $0.inventory.removablePaths)) } ?? "—")
+                        .font(EbbTheme.number(24)).monospacedDigit().fixedSize()
+                    Text(phase.displayed == nil ? "Not checked" : phase.ready == nil ? "Earlier check" : "Reviewable data")
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                }.frame(width: 145, alignment: .trailing)
+            }
+            HStack(spacing: 14) {
+                Button("Earlier location") { store.reveal(URL(fileURLWithPath: app.path).deletingLastPathComponent().path) }
+                Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
+                    .popover(isPresented: $showsIdentity) { RemovedAppIdentityPopover(entry: entry) }
+                Spacer(minLength: 0)
+                Button("Forget this app") { Task { await store.dismissRemovedApplication(entry) } }
+                    .buttonStyle(.borderless).help("Keep its files and remove this app from the watch list")
+                    .disabled(!store.applicationObservationMayRead || store.removedApps.isRequesting)
+            }.font(.system(size: 13)).frame(height: 22)
+        }.padding(22)
+    }
+
+    private var statusLine: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Image(systemName: "checkmark.circle").opacity(phase.isBusy || phase.ready == nil ? 0 : 1)
+                if phase.isBusy { ProgressView().controlSize(.small) }
+            }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
+            Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
+            if let displayed = phase.displayed {
+                let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
+                if !kept.isEmpty || !displayed.report.issues.isEmpty {
+                    Button("\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report) }
+                }
+            }
+            Spacer(minLength: 8)
+            Group {
+                if phase.isBusy { Button("Stop") { inspection.cancel() } }
+                else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!current || store.working || store.client == nil) }
+            }.frame(width: 98, alignment: .trailing)
+            if let ready = phase.displayed, !ready.inventory.removablePaths.isEmpty {
+                Menu("Select…") {
+                    Button("Caches only") { inspection.selected = ready.inventory.cachePaths }
+                    Button("All reviewable files") { inspection.selected = ready.inventory.removablePaths }
+                    Divider()
+                    Button("Deselect all") { inspection.selected = [] }
+                }.fixedSize().disabled(!current || phase.ready == nil || store.working)
+            }
+        }.padding(.horizontal, 22).frame(height: 54)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))")
+                    .font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                Text(phase.ready == nil ? "Check current files before choosing what to remove" : selection.isEmpty ? "Choose the files you want to review" : "Selected files move to Trash · Undo is available")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Button("Review selected files…") { review() }
+                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
+                .disabled(!current || phase.ready == nil || selection.isEmpty || store.working || store.client == nil)
+        }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
+    }
+    private func review() {
+        guard current, let ready = phase.ready, !selection.isEmpty else { return }
+        let paths = selection.sorted()
+        Task { await store.plan(PlanRequest(app: app.path, appPaths: paths, appInspection: ready.id, source: "native-left-behind")) }
+    }
+    private var statusTitle: String {
+        if !entry.canCheck { return "Earlier app location needs a check" }
+        switch phase {
+        case .idle: return "Check current files before removal"
+        case .checking, .refreshing: return "Checking remaining files…"
+        case .cancelling: return "Stopping check…"
+        case .ready(let ready): return ready.report.complete ? "Files checked" : "Some locations are kept"
+        case .expired: return "Check again before removal"
+        case .failed: return "Couldn’t check these files"
+        }
+    }
+    private var placeholderTitle: String {
+        if !entry.canCheck { return "The earlier location is unavailable" }
+        switch phase { case .checking, .refreshing: return "Checking remaining files"; case .failed: return "Check unavailable"; case .cancelling: return "Stopping check"; default: return "Review remaining files" }
+    }
+    private var placeholderMessage: String {
+        if !entry.canCheck { return "Use Check now to read app locations again. Your files are kept." }
+        if case .failed(_, let message) = phase { return message }
+        return "Only current, reviewable files appear here. Shared or uncertain locations stay kept."
+    }
+}

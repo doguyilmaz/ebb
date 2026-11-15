@@ -39,5 +39,6 @@ extension EbbStore {
             exploreState.reset()
         }
         if status != newStatus { status = newStatus }
+        else { observationReadiness.setBusy(.scan, newStatus.scan.running) }
     }
 }

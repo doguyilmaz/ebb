@@ -12,7 +12,13 @@ public final class ApplicationLibraryObservation: Sendable {
     }
     public static func open(paths: [String]) async throws -> ApplicationLibraryObservation {
         guard !paths.isEmpty, paths.count <= 128, paths.reduce(0, { $0 + $1.utf8.count }) <= 65_536,
-              paths.allSatisfy({ $0.hasPrefix("/") && $0 != "/" && $0.utf8.count <= 4096 && !$0.utf8.contains(0) && URL(fileURLWithPath: $0).standardizedFileURL.path == $0 }) else { throw ApplicationLibraryWatchError.locations }
+              paths.allSatisfy({ path in
+                  path.hasPrefix("/") && path != "/" && path.utf8.count <= 4096 && !path.utf8.contains(0) &&
+                      path.split(separator: "/", omittingEmptySubsequences: false).dropFirst().allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
+              }) else { throw ApplicationLibraryWatchError.locations }
+        // Validate lexical components, not Foundation's filesystem-dependent
+        // standardization: an existing /private/var or /private/tmp alias may
+        // become /var or /tmp. The native session resolves its actual roots.
         let (stream, continuation) = AsyncStream<ApplicationLibraryInvalidation>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let session = ApplicationLibraryWatchSession(continuation: continuation)
         continuation.onTermination = { [weak session] _ in session?.stopSoon() }

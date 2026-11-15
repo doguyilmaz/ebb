@@ -37,10 +37,23 @@ final class ApplicationLibraryObservationTests: XCTestCase {
         }
         do { let unexpected = try await cancelled.value; await unexpected.stop(); XCTFail("Already cancelled open") }
         catch is CancellationError {}
-        for paths in [[], ["/"], ["relative"], ["/a/../b"], [String(repeating: "/a", count: 3000)]] {
+        for paths in [[], ["/"], ["relative"], ["/a/../b"], ["/a/./b"], ["/a//b"], ["/a/"], [String(repeating: "/a", count: 3000)]] {
             do { let unexpected = try await ApplicationLibraryObservation.open(paths: paths); await unexpected.stop(); XCTFail("Unbounded or non-plain locations") }
             catch ApplicationLibraryWatchError.locations {}
         }
+    }
+    func testExistingPrivateTemporaryAliasRemainsAValidNativeWatchRoot() async throws {
+        let raw = "/private/tmp/ebb-library-watch-alias-" + UUID().uuidString
+        let root = URL(fileURLWithPath: raw)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertNotEqual(root.standardizedFileURL.path, raw, "This fixture must exercise Foundation's existing alias normalization")
+        let observation = try await ApplicationLibraryObservation.open(paths: [raw])
+        XCTAssertTrue(observation.omittedPaths.isEmpty)
+        var iterator = observation.changes.makeAsyncIterator()
+        let initial = await iterator.next(); XCTAssertEqual(initial, .initial)
+        await observation.stop()
+        let ended = await iterator.next(); XCTAssertNil(ended)
     }
     func testEventFilteringIgnoresOrdinaryDownloadsAndAcceptsBundleAndVendorChanges() {
         let roots = ["/owned/Apps", "/owned/Downloads"]

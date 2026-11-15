@@ -14,6 +14,13 @@ if [[ ! "$build" =~ ^[0-9]+$ ]]; then
   exit 2
 fi
 swift_args=(--package-path macos -c release)
+if [[ -n "${EBB_NATIVE_BUILD_PATH:-}" ]]; then
+  if [[ "$EBB_NATIVE_BUILD_PATH" != /* ]]; then
+    echo "EBB_NATIVE_BUILD_PATH must be an absolute path" >&2
+    exit 2
+  fi
+  swift_args+=(--scratch-path "$EBB_NATIVE_BUILD_PATH")
+fi
 if [[ -n "${EBB_NATIVE_BUILD_JOBS:-}" ]]; then
   if [[ ! "$EBB_NATIVE_BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
     echo "EBB_NATIVE_BUILD_JOBS must be a positive integer" >&2

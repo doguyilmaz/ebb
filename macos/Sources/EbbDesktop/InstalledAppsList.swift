@@ -7,18 +7,21 @@ struct InstalledAppsList: NSViewRepresentable {
     let running: Set<String>
     @Binding var selection: String?
     let context: UUID?
+    let captions: [String: String]
+    let accessibilityLabel: String
 
-    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil) {
+    init(listing: InstalledAppsListing, running: Set<String>, selection: Binding<String?>, context: UUID? = nil, captions: [String: String] = [:], accessibilityLabel: String = "Installed applications") {
         self.listing = listing; self.running = running; _selection = selection; self.context = context
+        self.captions = captions; self.accessibilityLabel = accessibilityLabel
     }
 
     func makeCoordinator() -> InstalledAppsListCoordinator { InstalledAppsListCoordinator(selection: $selection) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        Self.makeScroll(coordinator: context.coordinator)
+        Self.makeScroll(coordinator: context.coordinator, accessibilityLabel: accessibilityLabel)
     }
 
-    static func makeScroll(coordinator: InstalledAppsListCoordinator, table: NSTableView = NativeFileTableView()) -> NSScrollView {
+    static func makeScroll(coordinator: InstalledAppsListCoordinator, table: NSTableView = NativeFileTableView(), accessibilityLabel: String = "Installed applications") -> NSScrollView {
         table.headerView = nil
         table.rowHeight = 66
         table.intercellSpacing = .zero
@@ -31,7 +34,7 @@ struct InstalledAppsList: NSViewRepresentable {
         table.addTableColumn(column)
         table.dataSource = coordinator
         table.delegate = coordinator
-        table.setAccessibilityLabel("Installed applications")
+        table.setAccessibilityLabel(accessibilityLabel)
         let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder
         scroll.drawsBackground = false
@@ -50,7 +53,7 @@ struct InstalledAppsList: NSViewRepresentable {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.setInteractive(context.environment.isEnabled)
-        context.coordinator.update(listing: listing, running: running, context: self.context)
+        context.coordinator.update(listing: listing, running: running, context: self.context, captions: captions)
     }
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: InstalledAppsListCoordinator) { coordinator.detach() }
 }

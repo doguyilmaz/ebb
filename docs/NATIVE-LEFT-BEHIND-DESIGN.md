@@ -1,8 +1,8 @@
-# Native Left behind workspace — integration in progress
+# Native Left behind workspace — integrated owner and review
 
-The complete product objective remains in NATIVE-CRAFT-PLAN and NATIVE-COVERAGE. This note records the next UI integration of the verified observation/review API; it is not a delivered-screen or smoothness claim. Prepared 0.8.40 /286 stays unchanged until the integrated successor is verified.
+The complete product objective remains in NATIVE-CRAFT-PLAN and NATIVE-COVERAGE. The app-owned opt-in observer, visible Left behind workspace, quiet inline status, native selection list and data-only inspector are now implemented. Live window interaction and smoothness remain separate verification requirements. See [integrated workspace evidence](qa/native-left-behind-workspace.md).
 
-The Swift typed client and inspector bridge are implemented in `dc4d78d`. Installed-app and observed-candidate requests are separate enum cases. Observed checks start with no removal selection, retain a user's edited choice only for the same session/candidate, and clear it for a new disappearance cycle. HTTP 410 for an already retired inspection counts as released. The full first native run passed 382 XCTest and 230 Swift Testing tests (612 total). Explicit metadata request deadlines and a real Swift-client/helper smoke path are also implemented. Metadata baseline/refresh calls have a 150-second HTTP deadline around the helper’s two-minute read, while keepalive/dismiss/stop use 30 seconds; long cleanup defaults remain unchanged. The native observer/workspace below remains pending.
+The Swift typed client and inspector bridge were implemented in `dc4d78d` and `d54bca5`. Installed-app and observed-candidate requests are separate enum cases. Observed checks start with no removal selection, retain a user's edited choice only for the same session/candidate, and clear it for a new disappearance cycle. HTTP 410 for an already retired inspection counts as released. Explicit metadata request deadlines and a real Swift-client/helper smoke path are also implemented. Metadata baseline/refresh calls have a 150-second HTTP deadline around the helper’s two-minute read, while keepalive/dismiss/stop use 30 seconds; long cleanup defaults remain unchanged.
 
 ## UI decisions
 
@@ -27,6 +27,8 @@ A private job captures the exact client and request nonce before start. Cancel/s
 Serialize refresh, keepalive and dismissal publication per owner. Coalesce invalidations while a read is active; defer metadata work during foreground scans/cleanup/inspection, package/system/helper work, app picking and open cleanup review. Use a small MainActor readiness gate fed by published activity values, not dispatch delays. The real refresh closure also checks the current store state. Existing helper-status checkpoints may wake a deferred read for an external busy lease; do not add a retry timer. At most one metadata request is admitted by this native owner at a time.
 
 Starting a native watch after the baseline must request an initial refresh to close the baseline/watch-registration gap. A failed watch can retain a live session for manual checks, with an explicit attention state, until the owner stops; keep cleanup authority tied to the helper's current candidate and fresh review. Stop/dismiss/return/configuration changes must also retire the displayed inspection. Reuse ordinary approval, Trash receipts and Undo; no missing bundle enters a plan.
+
+Foreground absent-app inspection and cleanup preparation first close the readiness gate, then await any already admitted metadata read. Cancellation stops only that waiter. This uses the owned publication boundary and Combine's [asynchronous publisher sequence](https://developer.apple.com/documentation/combine/publisher/values-1dm9r), without a delay or retry workaround. Native watch input validation checks lexical path components; Foundation can normalize valid existing `/private/var` and `/private/tmp` aliases to different spellings. Actual roots still resolve on the native queue, while helper API identity retains its configured spelling.
 
 ## Required verification before packaging
 
