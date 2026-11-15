@@ -1,0 +1,186 @@
+{
+  "sourceCommit": "7bbc59e",
+  "probeCommit": "a8664da",
+  "version": "0.8.37",
+  "build": 283,
+  "branch": "feat/native-workspace",
+  "nativeTests": {
+    "xctest": 337,
+    "swiftTesting": 220,
+    "total": 557,
+    "result": "passed",
+    "log": "/tmp/ebb-native-289-swift-tests-final.log"
+  },
+  "goTests": {
+    "testedPackages": 29,
+    "result": "passed",
+    "log": "/tmp/ebb-native-289-go-tests-final.log"
+  },
+  "goVet": {
+    "result": "passed",
+    "log": "/tmp/ebb-native-289-go-vet.log"
+  },
+  "racePackages": [
+    "internal/apps",
+    "internal/app",
+    "internal/clean",
+    "internal/server"
+  ],
+  "raceResult": "passed",
+  "raceLog": "/tmp/ebb-native-289-go-race.log",
+  "web": {
+    "typecheck": "passed",
+    "tests": 80,
+    "assertions": 274,
+    "result": "passed"
+  },
+  "warmOwnedFixtureBenchmark": {
+    "iterationsPerRun": 10,
+    "runs": 3,
+    "millisecondsPerOp": [
+      0.660575,
+      0.73585,
+      0.602983
+    ],
+    "goBytesPerOp": 31080,
+    "goAllocsPerOp": 358,
+    "log": "/tmp/ebb-native-289-signature-bench.log",
+    "limits": "Warm small owned app only; excludes native peak allocation and whole-app latency"
+  },
+  "renders": {
+    "count": 28,
+    "retained": 3,
+    "method": "nonvisible native AppKit/SwiftUI hosts",
+    "popoverSize": [
+      450,
+      390
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "keptScrollerBefore": "regular control size assertion failed",
+    "keptScrollerAfter": "small overlay assertion passed"
+  },
+  "package": {
+    "version": "0.8.37",
+    "build": 283,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.37-283/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "eb62919d299565d7e0c305e3c0305baba8028de1bc689bb7378b44dd463029b4",
+    "candidateDesktopSHA256": "4a0eff7ce12044629d62a4a633f047dbc5d7aa0641f1f031c62dd09543236c2e",
+    "isolatedQAHelperSHA256": "eb62919d299565d7e0c305e3c0305baba8028de1bc689bb7378b44dd463029b4",
+    "isolatedQADesktopSHA256": "cbe55e62a16b7d6fe2a22abad7e999bcdd868ca9aefb38f982f48b38167f237d",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "7bbc59e, before packaging evidence commit"
+  },
+  "exactHelperProbes": {
+    "native": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-289-native-smoke.log"
+    },
+    "directAppSignatureAndLifecycle": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-289-direct-app-probe.log"
+    },
+    "handoff": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-289-handoff-smoke.log"
+    },
+    "serviceReview": {
+      "result": "passed",
+      "log": "/tmp/ebb-native-289-service-review-smoke.log"
+    }
+  },
+  "directProbe": {
+    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.37-283/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "eb62919d299565d7e0c305e3c0305baba8028de1bc689bb7378b44dd463029b4",
+    "checks": [
+      "live catalogue without a disk scan",
+      "native declared signature and kept group locations; group plan refused",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "version": "0.8.37",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+        "dev": 16777234,
+        "ino": 434666398,
+        "uid": 501,
+        "allocatedBytes": 933425152,
+        "regularFiles": 8026,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-289-renders",
+        "dev": 16777234,
+        "ino": 434666399,
+        "uid": 501,
+        "allocatedBytes": 1527808,
+        "regularFiles": 28,
+        "removed": true
+      },
+      {
+        "kind": "race",
+        "path": "/private/tmp/ebb-native-289-race-cache",
+        "dev": 16777234,
+        "ino": 434666400,
+        "uid": 501,
+        "allocatedBytes": 198361088,
+        "regularFiles": 2375,
+        "removed": true
+      }
+    ],
+    "freeBefore": 27472760832,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz"
+    ],
+    "allocatedBytesRemoved": 1133314048,
+    "freeAfter": 28613021696
+  },
+  "preservedObservedProcesses": [
+    "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+    "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+    "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+  ],
+  "liveCUA": {
+    "result": "unavailable",
+    "error": "Sky Computer Use native pipe startup failed",
+    "isolatedQAObservedClosedAfterAttempt": true
+  },
+  "limits": [
+    "Selected top-level signature and macOS-selected architecture only",
+    "Basic offline metadata check; no executable/resource integrity, notarization or online revocation assessment",
+    "Shared group declarations do not authorize deletion",
+    "Cannot preempt an in-flight Security.framework call or atomically exclude external writers",
+    "No live UI, FPS, whole-app leak, full security-audit or full reference-parity claim",
+    "Product-wide goal remains active"
+  ]
+}
