@@ -16,6 +16,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"syscall"
 	"unsafe"
 )
 
@@ -23,11 +24,17 @@ func nativeStringsFile(ctx context.Context, path string, keys []string) (map[str
 	if err := ctx.Err(); err != nil {
 		return nil, true, err
 	}
-	f, err := os.Open(path)
+	if info, err := os.Stat(path); err == nil && !info.Mode().IsRegular() {
+		return nil, true, errors.New("property list must be a regular file")
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, false, nil
 	} // Preserve Env's portable/mock fallback.
 	defer f.Close()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, true, errors.New("property list must be a regular file")
+	}
 	const limit = 16 << 20
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
@@ -41,6 +48,11 @@ func nativeStringsFile(ctx context.Context, path string, keys []string) (map[str
 		err = ctx.Err()
 	}
 	return result, true, err
+}
+
+func nativeStringsBytes(data []byte, keys []string) (map[string]string, bool, error) {
+	values, err := nativeStringsData(data, keys)
+	return values, true, err
 }
 
 func nativeStringsData(data []byte, keys []string) (map[string]string, error) {

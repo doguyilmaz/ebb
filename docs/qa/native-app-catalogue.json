@@ -1,0 +1,104 @@
+{
+  "baseCommit": "5a58207",
+  "workBatch": 282,
+  "basePreparedVersion": "0.8.34",
+  "basePreparedBuild": 280,
+  "status": "Live read-only metadata catalogue and private revalidation proof implemented/tested; unshipped; no direct-app inspection/plan/UI bridge yet",
+  "newRegressionFunctions": 13,
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed before final two regression functions; final apps/plist focused suite passed afterward",
+    "vet": "passed",
+    "focusedRacePackages": 2,
+    "focusedRace": "passed on final source and tests"
+  },
+  "bounds": {
+    "sourceDirectories": 64,
+    "additionalBundles": 64,
+    "perPathBytes": 4096,
+    "combinedInputPathBytes": 1048576,
+    "directories": 1024,
+    "entries": 32768,
+    "appCandidates": 8192,
+    "workers": 4,
+    "perPlistBytes": 1048576,
+    "aggregatePlistBytes": 67108864,
+    "retainedMetadataTextBytes": 4194304,
+    "reportedIssues": 128
+  },
+  "identity": {
+    "sameDescriptorBytesParsedAndHashed": true,
+    "zeroOrJSONDecodedProofRejected": true,
+    "internalWrappedBundleDirectoryLink": "supported within os.Root",
+    "outsideMetadataLinksAndNonregularFiles": "rejected",
+    "wholeBundleContentProof": false,
+    "wholeMacCompleteness": false,
+    "removalAuthority": false,
+    "ancestorCloudMountProvenance": "pending inspection bridge"
+  },
+  "benchmark": {
+    "machine": "Apple M2 Pro, darwin/arm64",
+    "apps": 64,
+    "runs": 3,
+    "samples": [
+      {
+        "iterations": 5,
+        "nsPerOp": 7471558,
+        "bytesAllocatedPerOp": 1091860,
+        "allocationsPerOp": 12128
+      },
+      {
+        "iterations": 5,
+        "nsPerOp": 6905325,
+        "bytesAllocatedPerOp": 1074452,
+        "allocationsPerOp": 12122
+      },
+      {
+        "iterations": 5,
+        "nsPerOp": 7112342,
+        "bytesAllocatedPerOp": 1074782,
+        "allocationsPerOp": 12123
+      }
+    ],
+    "medianMs": 7.112342,
+    "scope": "Warm owned metadata-only fixture; no host app catalogue, app-content measurement, related-data matching, API, plan, UI or cold-disk claim"
+  },
+  "packaging": {
+    "newPackage": false,
+    "currentPrepared": "dist/native-refined/Prepared/0.8.34-280/ebb Refined.app",
+    "ordinaryTargetChanged": false,
+    "isolatedQAChanged": false,
+    "installedServiceChanged": false
+  },
+  "unchangedSources": {
+    "swift": "No changes/no fresh build; prior build280 evidence only",
+    "web": "No source/schema changes/no fresh build; prior build280 evidence only"
+  },
+  "remainingBeforeDirectAppFlow": [
+    "Verified per-volume roots, canonical paths and root/ancestor cloud/mount provenance",
+    "Bounded expiring inspection identity with exact measured allowed targets",
+    "Related-file/shared collision decisions using catalogue without claiming exclusive whole-Mac ownership",
+    "Trusted plan/execution revalidation with existing work lease/admission, protections, approval and single-use execution",
+    "Trash receipts/undo and optional global-snapshot refresh without requiring or replacing a disk scan",
+    "Native discovery/intake/inspector states and retained browsing",
+    "Owned-fixture uninstall/reset/undo plus live native UI verification"
+  ],
+  "logs": [
+    "/tmp/ebb-native-282-go-tests.log",
+    "/tmp/ebb-native-282-go-vet.log",
+    "/tmp/ebb-native-282-catalogue-focused.log",
+    "/tmp/ebb-native-282-catalogue-race.log",
+    "/tmp/ebb-native-282-catalogue-benchmark.log"
+  ],
+  "cleanup": {
+    "paths": [
+      "/tmp/ebb-native-282-go-race-cache"
+    ],
+    "removedAllocatedMiB": 82.86,
+    "removedLogicalMiB": 78.6,
+    "freeBeforeGiB": 30.46,
+    "freeAfterGiB": 30.55,
+    "exclusiveCreationAndIdentityVerified": true,
+    "scope": "Completed exclusively created job-specific race cache, after every test/benchmark terminated; owner/device/inode verified. Test fixtures cleaned by test owners. No worktree or Swift build created. Existing normal/Prepared/Preview/QA apps and installed service preserved. Global free-space changes are not wholly attributable to this cleanup."
+  }
+}

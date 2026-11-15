@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"syscall"
 	"testing"
 	"time"
 
@@ -28,6 +30,10 @@ func TestNativeStringsPreservesBinaryPlistStringSemantics(t *testing.T) {
 	want := map[string]string{"CFBundleIdentifier": "com.example.Native", "CFBundleName": "Native & Café 東京", "CFBundleShortVersionString": "1.2.0"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("native values: %v", got)
+	}
+	fromBytes, err := StringsData(context.Background(), data, keys...)
+	if err != nil || !reflect.DeepEqual(fromBytes, want) {
+		t.Fatalf("owned binary bytes: %v %v", fromBytes, err)
 	}
 	xml, err := sys.Real().Run(context.Background(), "", "plutil", "-convert", "xml1", "-o", "-", "testdata/mixed.plist")
 	if err != nil {
@@ -50,6 +56,31 @@ func TestNativeStringsPreservesBinaryPlistStringSemantics(t *testing.T) {
 	cancel()
 	if _, handled, err := nativeStringsFile(ctx, "testdata/mixed.plist", keys); !handled || err != context.Canceled {
 		t.Fatalf("cancellation: %v %v", handled, err)
+	}
+}
+
+func TestNativeStringsRejectsSpecialFileWithoutWriter(t *testing.T) {
+	if path := os.Getenv("EBB_PLIST_FIFO_CHILD"); path != "" {
+		if _, handled, err := nativeStringsFile(context.Background(), path, []string{"Name"}); !handled || err == nil {
+			t.Fatalf("special file accepted: %v %v", handled, err)
+		}
+		return
+	}
+	root := t.TempDir()
+	path := filepath.Join(root, "Info.plist")
+	if err := syscall.Mkfifo(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestNativeStringsRejectsSpecialFileWithoutWriter$")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "TMPDIR=" + root, "EBB_PLIST_FIFO_CHILD=" + path}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("FIFO reader did not reject promptly (child reaped): %v %s", err, out)
 	}
 }
 

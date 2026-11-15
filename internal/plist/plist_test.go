@@ -1,6 +1,11 @@
 package plist
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+)
 
 func TestTopStrings(t *testing.T) {
 	doc := []byte(`<?xml version="1.0" encoding="UTF-8"?>
@@ -33,6 +38,33 @@ func TestTopStrings(t *testing.T) {
 	for k, v := range want {
 		if got[k] != v {
 			t.Fatalf("%s: got %q, want %q", k, got[k], v)
+		}
+	}
+}
+
+func TestStringsDataUsesBoundedOwnedBytes(t *testing.T) {
+	doc := []byte(`<plist version="1.0"><dict><key>Name</key><string>Café &amp; 東京</string><key>Number</key><integer>12</integer><key>Nested</key><dict><key>Name</key><string>wrong</string></dict></dict></plist>`)
+	want := map[string]string{"Name": "Café & 東京"}
+	got, err := StringsData(context.Background(), doc, "Name", "Number", "Nested", "Missing")
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("values: %v %v", got, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := StringsData(ctx, doc, "Name"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancellation: %v", err)
+	}
+	for _, data := range [][]byte{nil, make([]byte, (16<<20)+1), []byte("invalid"), []byte(`<plist><array/></plist>`), []byte(`<plist><dict><key>MissingValue</key></dict></plist>`)} {
+		if _, err := StringsData(context.Background(), data, "Name"); err == nil {
+			t.Fatal("invalid/unbounded property list accepted")
+		}
+	}
+}
+
+func TestPortableStringsRequireOneCompleteDictionary(t *testing.T) {
+	for _, doc := range []string{"", "invalid", `<plist><array/></plist>`, `<dict/>`, `<plist><dict>`, `<plist><dict/><dict/></plist>`, `<plist><dict/></plist><plist><dict/></plist>`, `<plist><dict><string>no-key</string></dict></plist>`, `<plist><dict><key>dangling</key></dict></plist>`, `<plist><dict><key>A</key><key>B</key><string>C</string></dict></plist>`} {
+		if _, err := topStrings([]byte(doc), []string{"A"}); err == nil {
+			t.Fatalf("accepted %s", doc)
 		}
 	}
 }
