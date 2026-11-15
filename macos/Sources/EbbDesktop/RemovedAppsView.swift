@@ -50,10 +50,10 @@ struct RemovedAppsView: View {
     private var toolbar: some View {
         HStack(spacing: 10) {
             ZStack {
-                Image(systemName: state.automaticChecksNeedAttention ? "exclamationmark.circle" : "eye").opacity(state.isChecking ? 0 : 1)
+                Image(systemName: state.phase == .waiting || state.waitingForTask ? "clock" : state.automaticChecksNeedAttention ? "exclamationmark.circle" : "eye").opacity(state.isChecking ? 0 : 1)
                 if state.isChecking { ProgressView().controlSize(.small) }
             }.frame(width: 18, height: 18).foregroundStyle(state.automaticChecksNeedAttention ? EbbTheme.orange : EbbTheme.secondary)
-            Text(statusTitle).font(.system(size: 14)).lineLimit(1)
+            Text(statusTitle).font(.system(size: 14)).lineLimit(1).accessibilityIdentifier("app-watch-status")
             if state.session != nil || state.phase != .off {
                 Button { showsDetails = true } label: { Image(systemName: "info.circle") }
                     .buttonStyle(.borderless).help("Checked locations and watch status").accessibilityLabel("Checked locations and watch status")
@@ -61,15 +61,21 @@ struct RemovedAppsView: View {
             }
             Spacer(minLength: 16)
             if store.watchesRemovedApps {
-                Button("Check now") { state.refresh() }.disabled(!store.applicationObservationMayRead || state.isRequesting || state.phase.isChanging || !state.phase.isEnabled)
+                Button("Check now") {
+                    if state.phase == .waiting || state.phase == .off { store.retryApplicationObservation() }
+                    else { state.refresh() }
+                }.disabled(!store.applicationObservationMayRead || state.isRequesting || state.phase.isChanging || !(state.phase.isEnabled || state.phase == .waiting || state.phase == .off))
+                    .accessibilityIdentifier("app-watch-check")
                 Button("Stop & forget") { store.setApplicationObservation(false) }.disabled(state.phase == .stopping)
+                    .accessibilityIdentifier("app-watch-stop")
             }
         }.padding(.horizontal, 22).frame(height: 48)
     }
     private var statusTitle: String {
         if state.waitingForTask { return "Waiting for the current task" }
         switch state.phase {
-        case .off: return "Optional · nothing is removed automatically"
+        case .off: return store.watchesRemovedApps ? "Waiting to start app watch" : "Optional · nothing is removed automatically"
+        case .waiting: return "Waiting for the current task"
         case .starting: return "Preparing app watch…"
         case .stopping: return "Stopping watch…"
         case .watching: return state.isChecking ? "Checking app locations…" : state.automaticChecksNeedAttention ? "Manual checks available" : "Watching app changes"
@@ -79,6 +85,7 @@ struct RemovedAppsView: View {
     }
     private var emptyTitle: String {
         switch state.phase {
+        case .off, .waiting: "Waiting to watch app changes"
         case .starting: "Getting ready to watch"
         case .failed, .needsRefresh: "Let’s check app locations"
         default: "Nothing left behind to review"
@@ -86,6 +93,7 @@ struct RemovedAppsView: View {
     }
     private var emptyMessage: String {
         switch state.phase {
+        case .off, .waiting: "It starts when the current task finishes. You can keep using ebb."
         case .starting: "Reading the app locations. You can keep using ebb."
         case .failed, .needsRefresh: "Your files are kept. Open watch details, then check again when you’re ready."
         default: "When an app leaves the checked locations, it appears here. Keep ebb open while removing apps."

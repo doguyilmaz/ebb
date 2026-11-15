@@ -1,8 +1,8 @@
 enum RemovedAppsPhase: Equatable {
-    case off, starting, watching, stopping, needsRefresh(String), failed(String)
+    case off, waiting, starting, watching, stopping, needsRefresh(String), failed(String)
 
     var isEnabled: Bool {
-        switch self { case .starting, .watching, .needsRefresh: true; default: false }
+        switch self { case .watching, .needsRefresh: true; default: false }
     }
     var isChanging: Bool { self == .starting || self == .stopping }
 }

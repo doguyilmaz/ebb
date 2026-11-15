@@ -12,7 +12,9 @@ extension EbbStore {
         if value { retryApplicationObservation() } else { removedApps.cancel() }
     }
     func startApplicationObservationIfNeeded() {
-        guard watchesRemovedApps, supportsAppObservation, applicationObservationMayRead,
+        // Published activity values reach this gate before their stored values
+        // change. The worker rechecks actual state after admission/drain.
+        guard watchesRemovedApps, supportsAppObservation, observationReadiness.isEligible,
               removedApps.phase == .off, let client else { return }
         removedApps.start(client: client, paths: appsState.chosenPaths)
     }

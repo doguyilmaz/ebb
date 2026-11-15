@@ -45,7 +45,12 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         addTeardownBlock { await store.stop() }
         let started = expectation(description: "Owned baseline accepted")
         let baseline = watch.$phase.sink { if $0 == .watching { started.fulfill() } }
+        store.busyAction = "Owned foreground preparation"
         store.setApplicationObservation(true)
+        XCTAssertEqual(watch.phase, .off)
+        XCTAssertNil(watch.session)
+        // The published idle checkpoint precedes busyAction's stored update.
+        store.busyAction = nil
         await fulfillment(of: [started], timeout: 15); baseline.cancel()
         XCTAssertEqual(watch.phase, .watching)
         let session = try XCTUnwrap(watch.session)

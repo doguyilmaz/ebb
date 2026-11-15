@@ -64,6 +64,67 @@ final class RemovedAppsLayoutTests: XCTestCase {
         XCTAssertTrue(AppsPage.allCases.contains(.library)); XCTAssertTrue(AppsPage.allCases.contains(.updates))
     }
 
+    func testStartupStatesKeepVisualAnchorsInPlaceAndShowCheckWhenReady() async throws {
+        let backend = AppPresenceFixtureClient(holdFirstStart: true), feed = AppLibraryFeedFixture()
+        let removed = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))
+        let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [ReviewURLProtocol.self]
+        let transport = URLSession(configuration: configuration)
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "owned-startup-render", session: transport)
+        let store = EbbStore(removedApps: removed)
+        addTeardownBlock { await backend.releaseAll(); await store.stop(); transport.invalidateAndCancel(); feed.continuation.finish() }
+        store.connection = .ready(client); store.engineCapabilities = ["app-observation-review-v1"]
+        store.section = .apps; store.appsState.page = .leftovers; store.watchesRemovedApps = true
+        store.busyAction = "Owned foreground task"
+        let waiting = expectation(description: "Native queued state")
+        let pending = removed.$phase.sink { if $0 == .waiting { waiting.fulfill() } }
+        removed.start(client: backend, paths: [])
+        await fulfillment(of: [waiting], timeout: 2); pending.cancel()
+        XCTAssertNotNil(NSImage(systemSymbolName: "clock", accessibilityDescription: nil))
+        var anchors: [String: CGFloat] = [:]
+        for phase in ["waiting", "starting", "watching"] {
+            if phase == "starting" {
+                let posted = expectation(description: "Native preparing state")
+                await backend.expect("start", posted)
+                store.busyAction = nil
+                await fulfillment(of: [posted], timeout: 2)
+                XCTAssertEqual(removed.phase, .starting)
+            } else if phase == "watching" {
+                let ready = expectation(description: "Native watch ready")
+                let accepted = removed.$phase.sink { if $0 == .watching { ready.fulfill() } }
+                await backend.releaseStarts(); await fulfillment(of: [ready], timeout: 2); accepted.cancel()
+            }
+            for dark in [false, true] {
+                for width in [CGFloat(900), 1112] {
+                    let key = "\(Int(width))-\(dark)"
+                    try render(InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])), width: width, height: 704, dark: dark, name: "app-watch-\(phase)-\(Int(width))-\(dark ? "dark" : "light")") { host in
+                        // Native disabled text is intentionally faint and is not
+                        // an OCR contract. Measure available actions only; live
+                        // AX/keyboard checks remain a separate verification.
+                        let title = phase == "waiting" ? "Waiting to watch app changes" : phase == "starting" ? "Getting ready to watch" : "Nothing left behind to review"
+                        let labels = (phase == "watching" ? ["Check", "Stop"] : ["Stop"]) + [title]
+                        let rendered = try RenderedViewText.frames(in: host, labels: labels)
+                        for label in labels {
+                            let frame = try XCTUnwrap(rendered[label], "Missing rendered label: \(label)")
+                            XCTAssertGreaterThan(frame.width, 20); XCTAssertGreaterThan(frame.height, 8)
+                            XCTAssertTrue(host.bounds.contains(frame))
+                        }
+                        let stop = try XCTUnwrap(rendered["Stop"])
+                        let stopCenterY = host.isFlipped ? stop.midY : host.bounds.height - stop.midY
+                        let actionTop = try RenderedViewPixels.firstInkRow(in: host, topRect: CGRect(x: stop.midX - 10, y: stopCenterY - 18, width: 20, height: 36), contrast: 0.025)
+                        let contentTop = try RenderedViewPixels.firstInkRow(in: host, topRect: CGRect(x: width / 2 - 40, y: 704 / 3, width: 80, height: 704 / 3))
+                        for (name, value) in [("action", actionTop), ("content", contentTop)] {
+                            let anchorKey = key + name
+                            if let earlier = anchors[anchorKey] { XCTAssertEqual(value, earlier, accuracy: 0.5) }
+                            else { anchors[anchorKey] = value }
+                            print("APP_WATCH_ANCHOR", phase, key, name, value)
+                        }
+                    }
+                }
+            }
+        }
+        await store.stop()
+    }
+
     private func fixture() async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
         let candidate = AppPresenceFixtureClient.candidate(name: "Archive Studio — customer workspace 東京 — production projects and shared media")
         let backend = AppPresenceFixtureClient(initialCandidates: [candidate]), feed = AppLibraryFeedFixture()
@@ -102,11 +163,11 @@ final class RemovedAppsLayoutTests: XCTestCase {
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); window.contentView = host
         defer { window.contentView = nil }
         window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
-        try check(host)
         if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
             let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)
             try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
         }
+        try check(host)
     }
     private func outline(in view: NSView) -> NSOutlineView? { if let table = view as? NSOutlineView { return table }; return view.subviews.lazy.compactMap { self.outline(in: $0) }.first }
     private func tables(in view: NSView) -> [NSTableView] { (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap { self.tables(in: $0) } }

@@ -12,6 +12,7 @@ struct EmptyState<Actions: View>: View {
             Text(title).font(EbbTheme.strong(19))
             Text(message).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 450)
+                .frame(minHeight: 34, alignment: .top)
             actions()
         }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
             .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())

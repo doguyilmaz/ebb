@@ -13,13 +13,14 @@ actor AppPresenceFixtureClient: AppPresenceClient {
     private var stopFails = false
     private var partial = false
     private var busyReads = 0
+    private var busyStarts = 0
     private var expired = false
     private var locations = ["/owned/Applications"]
     private var calls: [String: Int] = [:]
     private var expectations: [String: [(Int, XCTestExpectation)]] = [:]
     private var activeReads = 0
     private var maximumReads = 0
-    private var startedIDs: [String] = []
+    private var startedRequests: [ApplicationPresenceRequest] = []
     private var stoppedIDs: [String] = []
 
     init(initialCandidates: [ApplicationPresenceCandidate] = [], holdFirstStart: Bool = false) {
@@ -35,11 +36,13 @@ actor AppPresenceFixtureClient: AppPresenceClient {
         else { expectations[event, default: []].append((count, expectation)) }
     }
     func counts() -> [String: Int] { calls }
-    func ids() -> (started: [String], stopped: [String]) { (startedIDs, stoppedIDs) }
+    func ids() -> (started: [String], stopped: [String]) { (startedRequests.map(\.id), stoppedIDs) }
+    func requests() -> [ApplicationPresenceRequest] { startedRequests }
     func maxConcurrentReads() -> Int { maximumReads }
     func setCandidates(_ value: [ApplicationPresenceCandidate]) { candidates = value }
     func setPartial(_ value: Bool) { partial = value }
     func setBusyReads(_ count: Int) { busyReads = count }
+    func setBusyStarts(_ count: Int) { busyStarts = count }
     func setExpired(_ value: Bool) { expired = value }
     func setLocations(_ paths: [String]) { locations = paths }
     func setStopFailure(_ value: Bool) { stopFails = value }
@@ -50,8 +53,9 @@ actor AppPresenceFixtureClient: AppPresenceClient {
 
     func startApplicationPresence(_ request: ApplicationPresenceRequest) async throws -> ApplicationPresenceSession {
         beginRead(); defer { activeReads -= 1 }
-        startedIDs.append(request.id); record("start")
-        if holdFirstStart && startedIDs.count == 1 { await withCheckedContinuation { heldStarts.append($0) } }
+        startedRequests.append(request); record("start")
+        if holdFirstStart && startedRequests.count == 1 { await withCheckedContinuation { heldStarts.append($0) } }
+        if busyStarts > 0 { busyStarts -= 1; throw EbbClientError.http(status: 409, message: "Owned foreground task", code: "operation-busy") }
         return snapshot(request.id, candidates: initialCandidates)
     }
     func refreshApplicationPresence(id: String) async throws -> ApplicationPresenceSession {

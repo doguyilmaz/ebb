@@ -27,6 +27,8 @@ final class RemovedAppsState: ObservableObject {
     private var revision = UUID()
     private var entries: [RemovedAppEntry] = []
     private var eligible = true
+    private var readinessSequence: UInt64 = 0
+    private var startupReadiness: AsyncStream<UInt64>.Continuation?
 
     init(freshness: AppLibraryFreshnessState? = nil, waitForKeepalive: @escaping @Sendable () async throws -> Void = { try await Task.sleep(nanoseconds: 600_000_000_000) }) {
         self.freshness = freshness ?? AppLibraryFreshnessState(); self.waitForKeepalive = waitForKeepalive
@@ -44,7 +46,11 @@ final class RemovedAppsState: ObservableObject {
         return ApplicationPresenceSelection(session: session.id, candidate: selected.id)
     }
 
-    func setEligible(_ value: Bool) { eligible = value; freshness.setEligible(value && read == nil) }
+    func setEligible(_ value: Bool) {
+        eligible = value; readinessSequence &+= 1
+        freshness.setEligible(value && read == nil)
+        startupReadiness?.yield(readinessSequence)
+    }
 
     // Foreground intake first owns the readiness gate, then awaits the current
     // publication. Cancelling this waiter leaves the observation read owned here.
@@ -61,11 +67,15 @@ final class RemovedAppsState: ObservableObject {
     func start(client: any AppPresenceClient, paths: [String]) {
         let previous = pendingRetirement ?? owner, previousWork = worker, previousRead = read, previousHeartbeat = heartbeat
         previousWork?.cancel(); heartbeat?.cancel(); read?.task.cancel()
+        startupReadiness?.finish()
+        let (checkpoints, startup) = AsyncStream<UInt64>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        startupReadiness = startup
         let job = AppPresenceJob(client: client, paths: paths), token = UUID()
         revision = token; owner = job; clearSnapshot(); phase = .starting
         let source = freshness
         let (lifetime, finish) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         worker = Task { [weak self] in
+            defer { startup.finish(); if self?.revision == token { self?.startupReadiness = nil } }
             let previousReleased = await previous?.release() ?? true
             if let previousRead { _ = await previousRead.task.result }
             await previousWork?.value
@@ -78,36 +88,67 @@ final class RemovedAppsState: ObservableObject {
                 return
             }
             self?.pendingRetirement = nil
-            job.started = true
-            do {
-                let value = try await client.startApplicationPresence(job.request)
-                try Task.checkCancellation()
-                guard self?.owns(job, token) == true else { _ = await job.release(); return }
-                try self?.accept(value, job: job)
-                self?.startHeartbeat(job, token)
-                let paths = Array(Set(value.locations.filter { $0 != "/" && $0.hasPrefix("/") && $0.utf8.count <= 4096 && !$0.utf8.contains(0) })).sorted()
-                self?.unsupportedPaths = Array(Set(value.locations.filter { !paths.contains($0) })).sorted()
-                source.setEligible(self?.eligible == true)
-                await withTaskCancellationHandler {
-                    await source.observe(paths: paths) { [weak self] in
-                        guard self?.canRead() == true, self?.eligible == true else { return .deferred }
-                        guard let request = self?.begin(.refresh, job, token) else { return .deferred }
-                        let result = await request.result()
-                        return self?.finish(request, result: result, job: job, token: token) ?? .retired
+            var attempt = job, lastAdmission: UInt64?
+            while !Task.isCancelled, self?.owns(attempt, token) == true {
+                let current = attempt
+                if lastAdmission != nil || self?.eligible != true || self?.canRead() != true {
+                    if self?.phase != .waiting { self?.phase = .waiting }
+                    var ready = false
+                    for await sequence in checkpoints {
+                        guard !Task.isCancelled, self?.owns(current, token) == true else { break }
+                        if let lastAdmission, sequence <= lastAdmission { continue }
+                        guard self?.eligible == true, self?.canRead() == true else { continue }
+                        ready = true; break
                     }
-                    // A failed/ended native feed leaves an explicit manual-check
-                    // mode. The session remains owned until stop/deallocation.
-                    for await _ in lifetime {}
-                } onCancel: { finish.finish() }
-            } catch {
-                if !Task.isCancelled, self?.owns(job, token) == true { self?.phase = .failed(Self.details(error)) }
+                    guard ready else { _ = await current.release(); return }
+                }
+                if self?.phase != .starting { self?.phase = .starting }
+                lastAdmission = self?.readinessSequence
+                current.started = true
+                var busy = false
+                do {
+                    let value = try await client.startApplicationPresence(current.request)
+                    try Task.checkCancellation()
+                    guard self?.owns(current, token) == true else { _ = await current.release(); return }
+                    try self?.accept(value, job: current)
+                    guard self?.owns(current, token) == true else { _ = await current.release(); return }
+                    startup.finish(); self?.startupReadiness = nil
+                    self?.startHeartbeat(current, token)
+                    let roots = Array(Set(value.locations.filter { $0 != "/" && $0.hasPrefix("/") && $0.utf8.count <= 4096 && !$0.utf8.contains(0) })).sorted()
+                    self?.unsupportedPaths = Array(Set(value.locations.filter { !roots.contains($0) })).sorted()
+                    source.setEligible(self?.eligible == true)
+                    await withTaskCancellationHandler {
+                        await source.observe(paths: roots) { [weak self] in
+                            guard self?.canRead() == true, self?.eligible == true else { return .deferred }
+                            guard let request = self?.begin(.refresh, current, token) else { return .deferred }
+                            let result = await request.result()
+                            return self?.finish(request, result: result, job: current, token: token) ?? .retired
+                        }
+                        // An ended native feed retains explicit manual checks.
+                        for await _ in lifetime {}
+                    } onCancel: { finish.finish() }
+                } catch EbbClientError.http(409, _, let code) where code == "operation-busy" {
+                    busy = !Task.isCancelled && self?.owns(current, token) == true
+                } catch {
+                    if !Task.isCancelled, self?.owns(current, token) == true { self?.phase = .failed(Self.details(error)) }
+                }
+                let released = await current.release()
+                guard self?.owns(current, token) == true else { return }
+                if busy, released {
+                    // Consume only a real checkpoint newer than this admission.
+                    // A completion that arrived during the held POST stays in
+                    // the one-slot stream; this branch never yields its own retry.
+                    attempt = AppPresenceJob(client: client, paths: paths)
+                    self?.owner = attempt; self?.clearSnapshot(); self?.phase = .waiting
+                    continue
+                }
+                self?.heartbeat?.cancel(); self?.owner = nil
+                if !released { self?.pendingRetirement = current }
+                self?.clearSnapshot()
+                if case .some(.failed) = self?.phase {} else { self?.phase = released ? .off : .failed("The watch couldn’t be stopped. Retry or reconnect.") }
+                return
             }
-            let released = await job.release()
-            guard self?.owns(job, token) == true else { return }
-            self?.heartbeat?.cancel(); self?.owner = nil
-            if !released { self?.pendingRetirement = job }
-            self?.clearSnapshot()
-            if case .some(.failed) = self?.phase {} else { self?.phase = released ? .off : .failed("The watch couldn’t be stopped. Retry or reconnect.") }
+            _ = await attempt.release()
         }
     }
 
@@ -115,6 +156,7 @@ final class RemovedAppsState: ObservableObject {
     func cancel() -> Task<Void, Never> {
         let previous = pendingRetirement ?? owner, previousWork = worker, previousRead = read, previousHeartbeat = heartbeat
         previousWork?.cancel(); heartbeat?.cancel(); read?.task.cancel()
+        startupReadiness?.finish(); startupReadiness = nil
         let token = UUID(); revision = token
         phase = .stopping; clearSnapshot()
         let source = freshness
@@ -229,5 +271,5 @@ final class RemovedAppsState: ObservableObject {
     private static func details(_ error: Error) -> String {
         String(decoding: error.localizedDescription.utf8.prefix(8192), as: UTF8.self)
     }
-    deinit { worker?.cancel(); heartbeat?.cancel(); read?.task.cancel() }
+    deinit { startupReadiness?.finish(); worker?.cancel(); heartbeat?.cancel(); read?.task.cancel() }
 }
