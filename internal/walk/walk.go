@@ -489,9 +489,16 @@ func (s *Session) apply(b *batch) {
 			var flags tree.Flag
 			if e.flags&sfDataless != 0 {
 				alloc = 0
+				if s.selection != nil {
+					// A placeholder is not complete inspection evidence. Keep
+					// its own node and the containing folder incomplete, so
+					// folding cannot authorize deleting it through a parent.
+					flags |= tree.FlagPartial
+					w.SetFlags(b.dir, tree.FlagPartial)
+				}
 			}
 			// Explicitly selected small files need their own evidence nodes.
-			big := e.alloc >= s.threshold || !complete
+			big := e.alloc >= s.threshold || !complete || flags&tree.FlagPartial != 0
 			linked := e.nlink > 1 && e.kind == tree.KindFile
 			if linked && shared(true, e.ino) {
 				alloc = 0

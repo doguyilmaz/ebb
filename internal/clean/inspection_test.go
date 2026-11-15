@@ -2,10 +2,12 @@ package clean
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
@@ -47,5 +49,39 @@ func TestASymlinkNodeCannotVouchForAnUnscannedSmallDescendant(t *testing.T) {
 	p.Tree = res.Tree
 	if p.scanned(filepath.Join(alias, "secret")) == "" {
 		t.Fatal("a symlink was accepted as a scanned parent directory")
+	}
+}
+
+func TestSelectedFolderCannotAuthorizePartialOrSyncedDescendants(t *testing.T) {
+	for _, flag := range []tree.Flag{tree.FlagPartial, tree.FlagSyncRoot} {
+		t.Run(fmt.Sprintf("flag=%d", flag), func(t *testing.T) {
+			env, home := sandboxEnv(t)
+			parent := filepath.Join(home, "work", "selected")
+			child := filepath.Join(parent, "nested")
+			sibling := filepath.Join(parent, "known-file")
+			mkfile(t, filepath.Join(child, "data"), 512)
+			mkfile(t, sibling, 512)
+			res, err := walk.Scan(context.Background(), walk.Options{Root: home}, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id, ok := res.Tree.Lookup(child)
+			if !ok {
+				t.Fatal("fixture child missing")
+			}
+			res.Tree.Write(func(w *tree.Writer) { w.SetFlags(id, flag) })
+			p := planner(env)
+			p.Tree = res.Tree
+			plan, err := p.Plan(Request{Paths: []string{parent}})
+			if err != nil || len(plan.Items) != 1 {
+				t.Fatalf("plan: %+v %v", plan, err)
+			}
+			if plan.Items[0].Blocked == "" {
+				t.Fatal("parent removal bypassed descendant inspection/sync boundary")
+			}
+			if p.scanned(sibling) != "" {
+				t.Fatal("unrelated measured file was refused")
+			}
+		})
 	}
 }

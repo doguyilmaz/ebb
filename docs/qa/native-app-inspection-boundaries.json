@@ -1,0 +1,64 @@
+{
+  "baseCommit": "da55689",
+  "workBatch": 285,
+  "basePreparedVersion": "0.8.34",
+  "basePreparedBuild": 280,
+  "status": "Specific enclosing-folder plan and offline-file inspection boundary omissions reproduced and fixed; unshipped; direct app flow remains in progress",
+  "newRegressionFunctions": 2,
+  "go": {
+    "testedPackages": 29,
+    "fullSuite": "passed on final source/tests",
+    "vet": "passed",
+    "focusedRacePackages": 3,
+    "focusedRace": "passed on final source/tests"
+  },
+  "reproduction": {
+    "preFixRegression": "failed as expected on prior production code; both omissions recorded",
+    "preFixLog": "/tmp/ebb-native-285-boundaries-before.log",
+    "parentCase": "Owned directory fixture with injected nested FlagPartial/FlagSyncRoot; planner initially returned an unblocked enclosing item",
+    "offlineFileCase": "Native dataless metadata injected into common builder; a small placeholder initially lost its partial evidence through folding",
+    "liveCloudProviderOrExternalMountDeletion": false,
+    "hostDataLossObserved": false
+  },
+  "fix": {
+    "enclosingFolder": "Planner refuses recorded nested sync/partial boundaries, retaining existing mount check",
+    "specificity": "Known small sibling in same parent remains eligible",
+    "offlineInspectionFile": "Explicit partial file node plus partial containing directory",
+    "ordinaryScan": "Existing publishable allocation behavior retained",
+    "executionScope": "Recorded flags at planning time; fresh execution-time subtree provenance remains part of pending direct-app bridge"
+  },
+  "packaging": {
+    "newPackage": false,
+    "currentPrepared": "dist/native-refined/Prepared/0.8.34-280/ebb Refined.app",
+    "ordinaryTargetChangedByThisWork": false,
+    "isolatedQAChangedByThisWork": false,
+    "installedServiceChangedByThisWork": false
+  },
+  "remainingBeforeDirectAppFlow": [
+    "Verified per-volume measurement scopes and bounded expiring private contexts",
+    "Exact eligible target membership and current target/content/provenance checks",
+    "Current configuration/protection/shared-data revalidation with existing work lease/admission/approval/single-use rules",
+    "Selected-bundle running ownership and downloaded-versus-built-in Apple app policy",
+    "Trash/undo receipts and optional compatible global scan refresh",
+    "Native discovery/intake/inspector states with retained browsing",
+    "Owned-fixture removal/reset/undo and live native UI checks"
+  ],
+  "logs": [
+    "/tmp/ebb-native-285-boundaries-before.log",
+    "/tmp/ebb-native-285-boundaries-focused.log",
+    "/tmp/ebb-native-285-go-tests.log",
+    "/tmp/ebb-native-285-go-vet.log",
+    "/tmp/ebb-native-285-boundaries-race.log"
+  ],
+  "cleanup": {
+    "paths": [
+      "/tmp/ebb-native-285-go-race-cache"
+    ],
+    "removedAllocatedMiB": 104.14,
+    "removedLogicalMiB": 99.3,
+    "freeBeforeGiB": 29.75,
+    "freeAfterGiB": 29.85,
+    "exclusiveCreationAndIdentityVerified": true,
+    "scope": "Only the completed exclusively created job-specific race cache, after all owned jobs terminated; test fixtures cleaned by owners. Existing app bundles/service and unrelated artifacts preserved. No worktree/Swift build/package created. Global free-space change is not wholly attributable to this cleanup."
+  }
+}

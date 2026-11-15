@@ -326,8 +326,14 @@ func (p *Planner) scanned(real string) string {
 		return "inside a cloud-synced folder: deleting here deletes it on every device"
 	case p.Tree.Node(id).Flags&tree.FlagMount != 0:
 		return "a mounted disk"
-	case !small && p.Tree.FlagBelow(id, tree.FlagMount):
-		return "holds a mounted disk"
+	case !small && p.Tree.FlagBelow(id, tree.FlagMount|tree.FlagSyncRoot|tree.FlagPartial):
+		if p.Tree.FlagBelow(id, tree.FlagSyncRoot) {
+			return "contains a cloud-synced folder: deleting here deletes it on every device"
+		}
+		if p.Tree.FlagBelow(id, tree.FlagMount) {
+			return "holds a mounted disk"
+		}
+		return "contains files or folders that were not fully inspected: inspect them before removal"
 	}
 	return ""
 }

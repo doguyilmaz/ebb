@@ -16,6 +16,8 @@ Selected subtrees retain their normal folded-small-file behavior and hardlink/cl
 
 Planner small-file fallback now requires an actual readable, non-mount, non-partial directory. A symlink node is not proof that a descendant file was scanned. A partial folder itself cannot become a removal target. App matching reads only recorded children under partial Library places and cannot offer uninspected siblings or a partial ancestor as a whole target. A private inspection cannot establish a complete installed-app/orphan inventory.
 
+The later [descendant-boundary fix](native-app-inspection-boundaries.md) also refuses enclosing sync/partial folders and preserves offline-file evidence inside selected subtrees.
+
 Visited cloud-root/mount flags are retained. Offline/dataless folders are left unread and marked partial in inspections. The own-Trash permission fallback respects the selected user/path boundary. This does not establish cloud/mount provenance for ancestors outside the chosen inspection root; the direct app bridge must validate its per-volume roots/ancestors before authorizing operations.
 
 ## Checks and measurement

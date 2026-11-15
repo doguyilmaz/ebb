@@ -223,3 +223,30 @@ func TestInspectOwnTrashFallbackDoesNotAddUnselectedUserFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestInspectionKeepsDatalessFileEvidenceInsideSelectedSubtree(t *testing.T) {
+	for _, inspection := range []bool{true, false} {
+		root := t.TempDir()
+		s := newSession(context.Background(), Options{}, tree.New(root), root, root)
+		if inspection {
+			var err error
+			s.selection, err = newPathSelection(root, root, []string{root})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		s.apply(&batch{dir: s.t.Root(), path: root, names: []byte("offline"), entries: []entry{{nameLen: 7, kind: tree.KindFile, flags: sfDataless, logical: 4096, nlink: 1, ino: 123}}})
+		s.t.Finish()
+		id, ok := s.t.Lookup(filepath.Join(root, "offline"))
+		if inspection {
+			if !ok || s.t.Node(id).Flags&tree.FlagPartial == 0 || s.t.Node(s.t.Root()).Flags&tree.FlagPartial == 0 {
+				t.Fatal("folding erased offline file evidence in selected subtree")
+			}
+		} else {
+			var output bytes.Buffer
+			if s.t.Save(&output) != nil || s.t.Node(s.t.Root()).Flags&tree.FlagPartial != 0 {
+				t.Fatal("ordinary scan became an unpublishable inspection")
+			}
+		}
+	}
+}
