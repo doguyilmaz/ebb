@@ -4,9 +4,24 @@ import Testing
 
 @MainActor
 struct AppIconLifecycleTests {
+    @Test func samePathRevisionChangesKeepTheirImageWhileLoadingAndRejectLatePixels() async throws {
+        let gate = AppIconReadGate()
+        let view = AppIconNSView(read: { await gate.read($0.path + "|" + ($0.revision ?? "")) })
+        view.configure(path: "/A.app", name: "Archive", revision: "one"); let first = try #require(view.task)
+        await gate.waitUntilRequested("/A.app|one"); await gate.release("/A.app|one", data: try png(.red)); await first.value
+        view.configure(path: "/A.app", name: "Archive", revision: "two"); let old = try #require(view.task)
+        #expect(view.image.image != nil)
+        await gate.waitUntilRequested("/A.app|two")
+        view.configure(path: "/A.app", name: "Archive", revision: "three"); let current = try #require(view.task)
+        await gate.waitUntilRequested("/A.app|three"); await gate.release("/A.app|three", data: try png(.blue)); await current.value
+        await gate.release("/A.app|two", data: try png(.red)); await old.value
+        #expect(try pixel(view).blueComponent > 0.9)
+        #expect(view.representedSource?.revision == "three")
+        view.configure(path: "/A.app", name: "Archive", revision: "three"); #expect(view.task == nil)
+    }
     @Test func reusingAnIconImmediatelyClearsThePreviousImageUntilTheNewOneIsReady() async throws {
         let gate = AppIconReadGate()
-        let view = AppIconNSView(read: { await gate.read($0) })
+        let view = AppIconNSView(read: { await gate.read($0.path) })
         view.configure(path: "/A.app", name: "Archive")
         let first = try #require(view.task)
         await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", data: try png(.red)); await first.value
@@ -22,7 +37,7 @@ struct AppIconLifecycleTests {
 
     @Test func aLateUncancelledImageReadCannotReplaceTheNewApplicationIcon() async throws {
         let gate = AppIconReadGate()
-        let view = AppIconNSView(read: { await gate.read($0) })
+        let view = AppIconNSView(read: { await gate.read($0.path) })
         view.configure(path: "/A.app", name: "Archive"); let old = try #require(view.task)
         await gate.waitUntilRequested("/A.app")
         view.configure(path: "/B.app", name: "Browser"); let current = try #require(view.task)
@@ -35,7 +50,7 @@ struct AppIconLifecycleTests {
 
     @Test func dismantlingAViewRejectsItsPendingImageAndCannotRestartIt() async throws {
         let gate = AppIconReadGate()
-        let view = AppIconNSView(read: { await gate.read($0) })
+        let view = AppIconNSView(read: { await gate.read($0.path) })
         view.configure(path: "/A.app", name: "Archive"); let task = try #require(view.task)
         await gate.waitUntilRequested("/A.app")
         NativeInstalledAppIcon.dismantleNSView(view, coordinator: ())
@@ -50,7 +65,7 @@ struct AppIconLifecycleTests {
         weak var released: AppIconNSView?
         var task: Task<Void, Never>?
         autoreleasepool {
-            let view = AppIconNSView(read: { await gate.read($0) })
+            let view = AppIconNSView(read: { await gate.read($0.path) })
             released = view; view.configure(path: "/A.app", name: "Archive"); task = view.task
         }
         #expect(released == nil)

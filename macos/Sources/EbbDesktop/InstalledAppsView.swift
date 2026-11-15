@@ -94,7 +94,7 @@ struct InstalledAppsView: View {
         let scan = store.status?.last
         let client = store.client
         let catalogue = (state.usesLiveCatalogue ? state.catalogue : nil).map { catalogue in
-            ApplicationCatalogue(apps: entries.compactMap { if case .live(let app) = $0 { app } else { nil } }, locations: catalogue.locations, complete: catalogue.complete, issues: catalogue.issues)
+            ApplicationCatalogue(apps: entries.compactMap { if case .live(let app) = $0 { app } else { nil } }, locations: catalogue.locations, complete: catalogue.complete, issues: catalogue.issues, revision: catalogue.revision)
         }
         let report = store.appInspection.phase.displayed?.observation
         let panel = NSSavePanel()

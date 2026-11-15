@@ -27,9 +27,15 @@ struct ApplicationIdentityLayoutTests {
             ("long", ApplicationSignature(state: "recorded", signer: String(repeating: "Example studio 東京 İstanbul ", count: 60), groups: (0..<64).map { "group.org.example.workspace.archive-\($0)" }, complete: false), .details),
             ("groups", ApplicationSignature(state: "recorded", groups: (0..<64).map { "group.org.example.workspace.archive-\($0)" }), .groups)
         ]
+        let prior = ApplicationMetadata(name: "Archive Studio — before update 東京", bundleId: app.bundleId, version: "1.0.0", path: app.path, metadataRevision: "prior-observation")
+        let signature = ApplicationSignature(state: "recorded", metadataChecked: true, identifier: app.bundleId, team: "OLDTEAM", signer: "Earlier Developer ID — Example Studio", groups: (0..<64).map { "group.org.example.previous-\($0)" })
+        let previous = ApplicationInspectionReport(application: prior, locations: [], complete: true, signature: signature, catalogueRevision: "prior-catalogue")
+        let observations: [(String, ApplicationIdentityObservation, ApplicationIdentitySection)] = variants.map { variant, signature, section in
+            (variant, signature.map { .checked(ApplicationInspectionReport(application: app, locations: [], complete: true, signature: $0)) } ?? .notChecked(app), section)
+        } + [("previous", .previous(previous), .details), ("previous-groups", .previous(previous), .groups), ("checked-missing", .checked(ApplicationInspectionReport(application: app, locations: [], complete: true)), .details)]
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            for (variant, signature, section) in variants {
-                let host = NSHostingView(rootView: ApplicationIdentityDetails(app: app, signature: signature, section: section).environment(\.colorScheme, scheme))
+            for (variant, observation, section) in observations {
+                let host = NSHostingView(rootView: ApplicationIdentityDetails(observation: observation, section: section).environment(\.colorScheme, scheme))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
@@ -38,7 +44,7 @@ struct ApplicationIdentityLayoutTests {
                 let scrollers = SourcesFixture.views(host).compactMap { $0 as? NSScrollView }
                 #expect(scrollers.count == 1)
                 #expect(scrollers.allSatisfy { $0.scrollerStyle == .overlay && $0.verticalScroller?.controlSize == .small })
-                if variant == "long" || variant == "groups" { #expect((scrollers[0].documentView?.bounds.height ?? 0) > scrollers[0].contentSize.height) }
+                if ["long", "groups", "previous-groups"].contains(variant) { #expect((scrollers[0].documentView?.bounds.height ?? 0) > scrollers[0].contentSize.height) }
                 if let directory = ProcessInfo.processInfo.environment["EBB_IDENTITY_RENDER_DIR"] {
                     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
                     let png = try #require(bitmap.representation(using: .png, properties: [:]))

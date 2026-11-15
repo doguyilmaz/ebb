@@ -3,6 +3,7 @@ package apps
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"errors"
 	"io"
 	"os"
@@ -26,6 +27,7 @@ type Catalogue struct {
 	Locations   []string         `json:"locations"`
 	Complete    bool             `json:"complete"` // only the requested locations, never an exhaustive whole-Mac claim
 	Issues      []CatalogueIssue `json:"issues,omitempty"`
+	Revision    string           `json:"revision,omitempty"` // observation hint, never planning authority
 	source      CatalogueSource
 	valid       bool
 	fingerprint [32]byte
@@ -262,11 +264,12 @@ func (source CatalogueSource) Read(ctx context.Context) (Catalogue, error) {
 		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.Path, b.Path))
 	})
 	out.fingerprint = catalogueFingerprint(out)
+	out.Revision = hex.EncodeToString(out.fingerprint[:])
 	return out, nil
 }
 
 func (catalogue Catalogue) Revalidate(ctx context.Context) error {
-	if !catalogue.valid {
+	if !catalogue.valid || catalogue.Revision != hex.EncodeToString(catalogue.fingerprint[:]) {
 		return errors.New("application catalogue did not come from an owned metadata read")
 	}
 	current, err := catalogue.source.Read(ctx)

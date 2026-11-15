@@ -94,6 +94,18 @@ final class AppInspectionState: ObservableObject {
         else if phase.isBusy { cancel() }
     }
 
+    func reconcileCatalogue(_ catalogue: ApplicationCatalogue, previous: ApplicationMetadata?) {
+        guard let displayed = phase.displayed else { return }
+        if let current = catalogue.revision, let captured = displayed.report.catalogueRevision {
+            if current != captured { libraryChanged(path: displayed.report.application.path) }
+            return
+        }
+        // Older helpers have no observation tags; retain their metadata-based
+        // behavior without treating a UI-supplied token as execution proof.
+        if let previous, previous.path == displayed.report.application.path,
+           catalogue.apps.first(where: { $0.path == previous.path }) != previous { libraryChanged(path: previous.path) }
+    }
+
     private var metadata: ApplicationMetadata? {
         switch phase {
         case .idle: nil

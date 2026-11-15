@@ -2,6 +2,7 @@ package apps
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -31,11 +32,12 @@ type InspectedLocation struct {
 }
 
 type InspectionSummary struct {
-	Signature   *AppSignature       `json:"signature,omitempty"`
-	Application Bundle              `json:"application"`
-	Locations   []InspectedLocation `json:"locations"`
-	Complete    bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
-	Issues      []CatalogueIssue    `json:"issues,omitempty"`
+	CatalogueRevision string              `json:"catalogueRevision,omitempty"` // UI observation link; the private proof remains owned here
+	Signature         *AppSignature       `json:"signature,omitempty"`
+	Application       Bundle              `json:"application"`
+	Locations         []InspectedLocation `json:"locations"`
+	Complete          bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
+	Issues            []CatalogueIssue    `json:"issues,omitempty"`
 }
 
 // Inspection retains private measured scopes. Report copies never expose the
@@ -59,7 +61,7 @@ func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 		return nil, err
 	}
 	signature := cloneAppSignature(related.signature)
-	i := &Inspection{options: opt, related: related, report: InspectionSummary{Signature: &signature, Application: bundle, Locations: []InspectedLocation{{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"}}, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
+	i := &Inspection{options: opt, related: related, report: InspectionSummary{CatalogueRevision: hex.EncodeToString(related.catalogue.digest[:]), Signature: &signature, Application: bundle, Locations: []InspectedLocation{{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"}}, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
 	for _, location := range related.Locations {
 		i.report.Locations = append(i.report.Locations, InspectedLocation{RelatedLocation: location, Role: "data"})
 	}

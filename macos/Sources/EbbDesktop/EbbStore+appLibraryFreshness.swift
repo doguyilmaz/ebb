@@ -16,9 +16,8 @@ extension EbbStore {
         guard catalogue.complete else { return .incomplete(catalogue.issues) }
         let previous = appsState.entry(at: appsState.selectedPath)
         appsState.replaceCatalogue(catalogue)
-        if let previous, appsState.entry(at: previous.path) != previous {
-            appInspection.libraryChanged(path: previous.path)
-        }
+        let metadata: ApplicationMetadata? = if case .live(let app)? = previous { app } else { nil }
+        appInspection.reconcileCatalogue(catalogue, previous: metadata)
         return .updated
     }
 }

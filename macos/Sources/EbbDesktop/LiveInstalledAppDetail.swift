@@ -40,7 +40,7 @@ struct LiveInstalledAppDetail: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
-                InstalledAppIcon(path: app.path, name: displayedApp.name, size: 54)
+                InstalledAppIcon(path: app.path, name: displayedApp.name, size: 54, revision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(displayedApp.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(displayedApp.name)
                     Text(displayedApp.version.map { "Version " + $0 } ?? "Application").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(displayedApp.bundleId)
@@ -48,14 +48,14 @@ struct LiveInstalledAppDetail: View {
                 VStack(alignment: .trailing, spacing: 5) {
                     Text(phase.displayed.map { DiskFormat.bytes($0.inventory.bytes(in: $0.inventory.removablePaths)) } ?? "—")
                         .font(EbbTheme.number(24)).monospacedDigit().fixedSize()
-                    Text(phase.displayed == nil ? "Not checked" : "Reviewable files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    Text(phase.displayed == nil ? "Not checked" : phase.ready == nil ? "Earlier check" : "Reviewable files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }
             }
             HStack(spacing: 14) {
                 Button("Show in Finder") { store.reveal(app.path) }
                 AppUpdateLink(store: store, path: app.path)
                 Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
-                    .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(app: displayedApp, signature: phase.displayed?.report.signature) }
+                    .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
                 if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
                     Button("Reset app…") { inspection.selected = ready.inventory.dataPaths; review(ready) }
                         .disabled(running || store.working).help("Keep the app and review its data for removal")

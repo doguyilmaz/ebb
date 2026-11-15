@@ -12,8 +12,9 @@ actor AppInspectionFixtureClient: AppInspectionClient {
     private var holdFirst: Bool
     private var holdWaits = false
     private let startFailure: String?
+    private let reportOverride: ApplicationInspectionReport?
 
-    init(holdFirstStart: Bool = false, startFailure: String? = nil) { holdFirst = holdFirstStart; self.startFailure = startFailure }
+    init(holdFirstStart: Bool = false, startFailure: String? = nil, report: ApplicationInspectionReport? = nil) { holdFirst = holdFirstStart; self.startFailure = startFailure; reportOverride = report }
     func startedRequests() -> [ApplicationInspectionRequest] { requests }
     func waitForStarts(_ count: Int) async {
         if requests.count >= count { return }
@@ -53,7 +54,7 @@ actor AppInspectionFixtureClient: AppInspectionClient {
     private func result(id: String, state: String) -> ApplicationInspection {
         let path = requests.first { $0.id == id }?.path ?? "/Applications/Unknown.app"
         let app = ApplicationMetadata(name: "Archive Studio — customer workspace 東京", bundleId: "com.example.Studio", version: "2.3.1", path: path, systemProtected: false)
-        let report = ApplicationInspectionReport(application: app, locations: [
+        let report = reportOverride ?? ApplicationInspectionReport(application: app, locations: [
             ApplicationInspectionLocation(path: path, role: "application", state: "measured", bytes: 734_003_200, alloc: 734_003_200),
             ApplicationInspectionLocation(path: "/Users/sample/Library/Caches/com.example.Studio", relation: "identifier", role: "data", state: "measured", bytes: 0, alloc: 0),
             ApplicationInspectionLocation(path: "/Users/sample/Library/Group Containers/group.com.example.Studio", relation: "identifier", shared: true, keptBecause: "Shared with other apps and extensions.", role: "data", state: "kept")

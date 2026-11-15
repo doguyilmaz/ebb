@@ -29,7 +29,10 @@ type Bundle struct {
 	SystemProtected       bool   `json:"systemProtected"`
 	RootOwned             bool   `json:"rootOwned"`
 	RequiresAuthorization bool   `json:"requiresAuthorization"`
-	stamp                 bundleStamp
+	// UI cache hint for this metadata observation, never a planning proof or
+	// executable/resource integrity assessment. Older clients may ignore it.
+	MetadataRevision string `json:"metadataRevision,omitempty"`
+	stamp            bundleStamp
 }
 
 type bundleStamp struct {
@@ -183,7 +186,8 @@ func readBundle(ctx context.Context, path string, reserve func(int64) bool) (Bun
 	if err := ctx.Err(); err != nil {
 		return Bundle{}, err
 	}
-	return Bundle{Name: name, BundleID: id, Version: version, Path: path, Executable: executable, Apple: strings.HasPrefix(strings.ToLower(id), "com.apple."), SystemProtected: systemProtectedBundle(path, resolved, opened), RootOwned: directory.owner == 0, RequiresAuthorization: authorization, stamp: bundleStamp{resolved: resolved, directory: directory, infoPath: infoPath, infoDirectory: metadataDirectory, info: infoID, digest: sha256.Sum256(data)}}, nil
+	stamp := bundleStamp{resolved: resolved, directory: directory, infoPath: infoPath, infoDirectory: metadataDirectory, info: infoID, digest: sha256.Sum256(data)}
+	return Bundle{Name: name, BundleID: id, Version: version, Path: path, Executable: executable, Apple: strings.HasPrefix(strings.ToLower(id), "com.apple."), SystemProtected: systemProtectedBundle(path, resolved, opened), RootOwned: directory.owner == 0, RequiresAuthorization: authorization, MetadataRevision: metadataRevision(stamp), stamp: stamp}, nil
 }
 
 func readBundlePlist(file *os.File, observed os.FileInfo, reserve func(int64) bool) ([]byte, fileIdentity, error) {

@@ -33,7 +33,7 @@ final class InstalledAppListCell: NSTableCellView {
         let size = app.measuredBytes.map(DiskFormat.bytes)
         detail.stringValue = size.map { $0 + " · " + parent } ?? parent
         accessibilityName = app.name + ", " + (size ?? "Not checked") + ", " + app.path + (app.apple ? ", Apple app" : "")
-        icon.configure(path: app.path, name: app.name)
+        icon.configure(path: app.path, name: app.name, revision: app.iconRevision)
         setRunning(running)
         toolTip = app.name + "\n" + app.path
         needsLayout = true

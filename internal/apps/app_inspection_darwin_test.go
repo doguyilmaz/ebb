@@ -67,6 +67,9 @@ func TestPrivateAppInspectionMeasuresOnlyRelatedScopesAndKeepsUnknownSizes(t *te
 		t.Fatal(err)
 	}
 	report := i.Summary()
+	if report.CatalogueRevision != c.Revision || report.Application.MetadataRevision == "" {
+		t.Fatal("inspection did not retain its own catalogue and bundle observations")
+	}
 	if !report.Complete || len(report.Locations) != 3 {
 		t.Fatalf("inspection: %+v", report)
 	}

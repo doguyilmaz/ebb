@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import socket
 import subprocess
@@ -135,11 +136,17 @@ def run_owned(engine, scratch, owner):
             result["checks"].append("live catalogue without a disk scan")
 
             def inspect():
+                code, observed = request(base, token, "POST", "/apps/catalogue", {})
+                check(code == 200 and re.fullmatch(r"[a-f0-9]{64}", observed.get("revision", "")), "catalogue observation tag missing")
+                metadata = next((item for item in observed["apps"] if item["path"] == str(app)), {})
+                check(re.fullmatch(r"[a-f0-9]{64}", metadata.get("metadataRevision", "")) is not None, "bundle metadata observation tag missing")
                 identifier = uuid.uuid4().hex
                 code, _ = request(base, token, "POST", "/apps/inspections", {"id": identifier, "path": str(app)})
                 check(code == 202, "owned application check was not accepted")
                 code, checked = request(base, token, "GET", "/apps/inspections/" + identifier + "?wait=1")
                 check(code == 200 and checked.get("state") == "ready", "owned application check did not become ready")
+                check(checked["report"].get("catalogueRevision") == observed["revision"], "inspection is linked to a different catalogue observation")
+                check(checked["report"]["application"].get("metadataRevision") == metadata["metadataRevision"], "inspection metadata observation changed unexpectedly")
                 signature = checked["report"].get("signature", {})
                 check(signature.get("state") == "recorded" and signature.get("adHoc") is True and signature.get("metadataChecked") is True and declared_group in signature.get("groups", []), "native declared signature metadata missing from packaged helper")
                 locations = checked["report"]["locations"]
@@ -165,6 +172,7 @@ def run_owned(engine, scratch, owner):
                 return receipt
 
             identifier = inspect()
+            result["checks"].append("catalogue and bundle observation tags match the owned inspection")
             code, refused_group = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(group_files[0].parent)], "source": "native-app-smoke"})
             check(code == 400 and "not measured as an eligible application item" in refused_group.get("error", ""), "shared group selection was not refused at the API boundary")
             result["checks"].append("native declared signature and kept group locations; group plan refused")

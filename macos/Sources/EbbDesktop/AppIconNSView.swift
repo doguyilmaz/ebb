@@ -3,13 +3,14 @@ import AppKit
 final class AppIconNSView: NSView {
     let image = NSImageView()
     private let initial = NSTextField(labelWithString: "")
-    private let read: @Sendable (String) async -> Data?
+    private let read: @Sendable (AppIconRequest) async -> Data?
     private var request = UUID()
     private(set) var task: Task<Void, Never>?
-    private(set) var representedPath: String?
+    private(set) var representedSource: AppIconRequest?
+    var representedPath: String? { representedSource?.path }
     private(set) var isDetached = false
 
-    init(read: @escaping @Sendable (String) async -> Data? = AppIconLoader.load) {
+    init(read: @escaping @Sendable (AppIconRequest) async -> Data? = AppIconLoader.load) {
         self.read = read
         super.init(frame: .zero)
         image.imageScaling = .scaleProportionallyUpOrDown
@@ -20,15 +21,19 @@ final class AppIconNSView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     deinit { task?.cancel() }
 
-    func configure(path: String, name: String) {
+    func configure(path: String, name: String, revision: String? = nil) {
         guard !isDetached else { return }
         initial.stringValue = String(name.prefix(1))
-        guard representedPath != path else { return }
-        representedPath = path; request = UUID()
-        task?.cancel(); image.image = nil; initial.isHidden = false; needsDisplay = true
+        let source = AppIconRequest(path: path, revision: revision)
+        guard representedSource != source else { return }
+        let changedApp = representedSource?.path != path
+        representedSource = source; request = UUID()
+        task?.cancel()
+        if changedApp { image.image = nil; initial.isHidden = false }
+        needsDisplay = true
         let token = request; let reader = read
         task = Task { [weak self] in
-            let data = await reader(path)
+            let data = await reader(source)
             guard !Task.isCancelled, let self, !self.isDetached, self.request == token else { return }
             self.image.image = data.flatMap(NSImage.init(data:))
             self.initial.isHidden = self.image.image != nil
@@ -52,6 +57,6 @@ final class AppIconNSView: NSView {
     }
     func clear() {
         request = UUID(); task?.cancel(); task = nil
-        representedPath = nil; image.image = nil; initial.stringValue = ""
+        representedSource = nil; image.image = nil; initial.stringValue = ""
     }
 }

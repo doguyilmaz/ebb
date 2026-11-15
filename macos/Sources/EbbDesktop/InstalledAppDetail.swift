@@ -23,7 +23,7 @@ struct InstalledAppDetail: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 16) {
-                    InstalledAppIcon(path: app.path, name: app.name, size: 54)
+                    InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.version)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(app.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(app.name)
                             .fixedSize(horizontal: false, vertical: true)

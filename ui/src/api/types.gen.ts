@@ -321,6 +321,7 @@ export interface Bundle {
   systemProtected: boolean;
   rootOwned: boolean;
   requiresAuthorization: boolean;
+  metadataRevision?: string;
 }
 
 export interface InspectedLocation {
@@ -342,6 +343,7 @@ export interface CatalogueIssue {
 }
 
 export interface InspectionSummary {
+  catalogueRevision?: string;
   signature?: AppSignature | null;
   application: Bundle;
   locations: InspectedLocation[] | null;
@@ -365,6 +367,7 @@ export interface Catalogue {
   locations: string[] | null;
   complete: boolean;
   issues?: CatalogueIssue[] | null;
+  revision?: string;
 }
 
 export interface PlanItem {

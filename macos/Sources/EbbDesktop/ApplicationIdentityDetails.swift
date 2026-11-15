@@ -2,25 +2,34 @@ import EbbCore
 import SwiftUI
 
 struct ApplicationIdentityDetails: View {
-    let app: ApplicationMetadata
-    let signature: ApplicationSignature?
+    let observation: ApplicationIdentityObservation
+    private var app: ApplicationMetadata { observation.app }
+    private var signature: ApplicationSignature? { observation.signature }
     @State private var section: ApplicationIdentitySection
 
-    init(app: ApplicationMetadata, signature: ApplicationSignature?, section: ApplicationIdentitySection = .details) {
-        self.app = app; self.signature = signature; _section = State(initialValue: section)
+    init(observation: ApplicationIdentityObservation, section: ApplicationIdentitySection = .details) {
+        self.observation = observation; _section = State(initialValue: section)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("App details").font(.system(size: 18, weight: .semibold))
+            HStack {
+                Text("App details").font(.system(size: 18, weight: .semibold))
+                Spacer(minLength: 8)
+                if observation.isPrevious { Label("Earlier check", systemImage: "clock").font(.system(size: 13)).foregroundStyle(EbbTheme.orange) }
+            }
             Picker("App details section", selection: $section) {
                 ForEach(ApplicationIdentitySection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(app.name).font(.system(size: 15, weight: .medium)).lineLimit(2).help(app.name)
+                        if let version = app.version { Text("Version " + version).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle).help(version).textSelection(.enabled) }
+                    }
                     if section == .details { details } else { groups }
                 }.font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14)
             }
-            Text(section == .groups ? "Group files stay kept because other apps can share them." : "Signing metadata only. App integrity and notarization aren’t verified.")
+            Text(section == .groups ? (observation.isPrevious ? "Earlier check. Group files stay kept; other apps may share them." : "Group files stay kept because other apps can share them.") : (observation.isPrevious ? "Earlier check. Metadata only; integrity and notarization aren’t verified." : "Signing metadata only. App integrity and notarization aren’t verified."))
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 .frame(height: 34, alignment: .topLeading)
         }.padding(22).frame(width: 450, height: 390).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
@@ -39,7 +48,7 @@ struct ApplicationIdentityDetails: View {
                     if let identifier = signature.identifier, identifier != app.bundleId { field("Signing identifier", identifier) }
                 default: Text("Signing details couldn’t be read").foregroundStyle(EbbTheme.secondary)
                 }
-            } else { Text("Check this app’s files to read its signing details.").foregroundStyle(EbbTheme.secondary) }
+            } else { Text(observation.wasChecked ? "Signing details weren’t available for this check." : "Check this app’s files to read its signing details.").foregroundStyle(EbbTheme.secondary) }
         }
         Divider()
         field("Bundle ID", app.bundleId)
@@ -50,7 +59,7 @@ struct ApplicationIdentityDetails: View {
             Text("\(signature.groups.count) reported app group\(signature.groups.count == 1 ? "" : "s")").font(.system(size: 15, weight: .semibold))
             if !signature.complete { Text("Some group details couldn’t be read.").foregroundStyle(EbbTheme.secondary) }
             ForEach(Array(signature.groups.enumerated()), id: \.offset) { _, group in Text(group).textSelection(.enabled) }
-        } else { Text(signature == nil ? "Check this app’s files to read its shared groups." : "No shared-group details available").foregroundStyle(EbbTheme.secondary) }
+        } else { Text(!observation.wasChecked ? "Check this app’s files to read its shared groups." : "No shared-group details available in this check").foregroundStyle(EbbTheme.secondary) }
     }
     private func field(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {

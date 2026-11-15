@@ -6,12 +6,14 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
     public let locations: [ApplicationInspectionLocation]
     public let complete: Bool
     public let issues: [ApplicationCatalogueIssue]
+    public let catalogueRevision: String?
 
-    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil) {
+    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil, catalogueRevision: String? = nil) {
         self.signature = signature; self.application = application; self.locations = locations; self.complete = complete; self.issues = issues
+        self.catalogueRevision = catalogueRevision
     }
 
-    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature }
+    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature, catalogueRevision }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         signature = try c.decodeIfPresent(ApplicationSignature.self, forKey: .signature)
@@ -19,5 +21,6 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
         locations = try decodeArray(ApplicationInspectionLocation.self, from: c, forKey: .locations)
         complete = try c.decode(Bool.self, forKey: .complete)
         issues = try decodeArray(ApplicationCatalogueIssue.self, from: c, forKey: .issues)
+        catalogueRevision = try ApplicationRevisionDecoder.decode(from: c, key: .catalogueRevision)
     }
 }

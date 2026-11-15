@@ -3,6 +3,7 @@ package apps
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 )
@@ -33,7 +34,7 @@ func stampValues(s fileIdentity) []any {
 }
 
 func (c Catalogue) Proof() CatalogueProof {
-	if !c.valid || catalogueFingerprint(c) != c.fingerprint {
+	if !c.valid || c.Revision != hex.EncodeToString(c.fingerprint[:]) || catalogueFingerprint(c) != c.fingerprint {
 		return CatalogueProof{}
 	}
 	return CatalogueProof{source: c.source, digest: c.fingerprint, complete: c.Complete, valid: true}
