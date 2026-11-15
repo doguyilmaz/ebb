@@ -1,0 +1,145 @@
+{
+  "sourceCommit": "08ddcc5",
+  "branch": "feat/native-workspace",
+  "version": "0.8.36",
+  "build": 282,
+  "nativeTests": {
+    "xctest": 334,
+    "swiftTesting": 218,
+    "total": 552,
+    "result": "passed",
+    "log": "/tmp/ebb-native-288-swift-tests.log"
+  },
+  "focusedHomebrew": {
+    "runtimeXCTest": 39,
+    "desktopSwiftTesting": 23,
+    "result": "passed",
+    "log": "/tmp/ebb-native-288-brew-tests-final.log"
+  },
+  "publisherTests": {
+    "count": 13,
+    "result": "passed",
+    "log": "/tmp/ebb-native-288-publication-tests.log"
+  },
+  "renders": {
+    "count": 50,
+    "retained": 4,
+    "method": "nonvisible AppKit/SwiftUI hosts",
+    "newReviewWidth": 550,
+    "newReviewHeights": [
+      380,
+      426,
+      479,
+      541
+    ],
+    "appsListFrame": [
+      0,
+      238,
+      345,
+      411
+    ],
+    "widths": [
+      900,
+      1112
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "liveInteractionVerified": false
+  },
+  "package": {
+    "version": "0.8.36",
+    "build": 282,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.36-282/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "bc0aee836bce046db6a0e015e29ed89508f86e68260c6eb9fd610be880905f81",
+    "candidateDesktopSHA256": "7f5c112116379d3c4f52d2fd4029e94b883f61e4055f209d6727ac537610d04b",
+    "isolatedQAHelperSHA256": "bc0aee836bce046db6a0e015e29ed89508f86e68260c6eb9fd610be880905f81",
+    "isolatedQADesktopSHA256": "c859ef4ab0c4901488aa432dc2c31afe48d07dab8060493ba47a9aa247220178",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "08ddcc5, before packaging evidence commit"
+  },
+  "exactHelperProbes": {
+    "nativeIntegration": {
+      "log": "/tmp/ebb-native-288-native-smoke.log",
+      "marker": "all native integration checks passed",
+      "result": "passed"
+    },
+    "directAppLifecycle": {
+      "log": "/tmp/ebb-native-288-direct-app-probe.log",
+      "marker": "all packaged app inspection, review, reset, removal and undo checks passed",
+      "result": "passed"
+    },
+    "handoff": {
+      "log": "/tmp/ebb-native-288-handoff-smoke.log",
+      "marker": "all packaged engine handoff checks passed",
+      "result": "passed"
+    },
+    "serviceReview": {
+      "log": "/tmp/ebb-native-288-service-review-smoke.log",
+      "marker": "all packaged service review checks passed",
+      "result": "passed"
+    }
+  },
+  "cleanup": {
+    "build": {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/macos/.build",
+      "dev": 16777234,
+      "ino": 434625450,
+      "removed": true,
+      "allocatedBytes": null,
+      "measurementLimit": "The prior owned cleanup removed its identity-checked build tree, then stopped on the /tmp versus /private/tmp spelling check for the separate render root. Its in-memory build allocation total was not persisted."
+    },
+    "render": {
+      "path": "/private/tmp/ebb-native-288-brew-renders",
+      "dev": 16777234,
+      "ino": 434625451,
+      "allocatedBytes": 4972544,
+      "regularFiles": 50,
+      "removed": true
+    },
+    "normalPreparedAndQABundlesPreserved": true,
+    "foreignCompilerWorkingDirectoriesPreserved": [
+      "/Users/doguyilmaz/Developer/FORK/notesandtasks/Packages/CreataskKit",
+      "/Users/doguyilmaz"
+    ],
+    "freeAfter": 29250232320
+  },
+  "preservedObservedProcesses": [
+    "4392 /Applications/ebb.app/Contents/MacOS/ebb",
+    "25368 /Users/doguyilmaz/Developer/FORK/discain/dist/native-preview/ebb Preview.app/Contents/MacOS/EbbDesktop",
+    "94172 /Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app/Contents/MacOS/EbbDesktop"
+  ],
+  "liveCUA": {
+    "result": "unavailable",
+    "error": "Sky Computer Use native pipe startup failed",
+    "qaObservedClosedAfterAttempt": true,
+    "normalAppRestarted": false
+  },
+  "limits": [
+    "No real host Homebrew command or mutation",
+    "No live pointer/keyboard/menu/trackpad/sheet QA",
+    "No host Homebrew speedup, FPS or whole-app leak claim",
+    "Homebrew scripts and external changes are not transactional; completed effects can remain",
+    "Custom/dual prefixes and Sparkle/App Store update orchestration remain open",
+    "The product-wide goal remains active"
+  ]
+}
