@@ -71,20 +71,21 @@ def run(engine):
         with tempfile.TemporaryFile() as log:
             safe_to_remove = False
             process = subprocess.Popen([str(engine), "serve", "--port", str(port)], env=environment, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-            discovery = home / ".local" / "state" / "ebb" / "server.json"
+            state_root = home / ".local" / "state" / "ebb"
+            discovery = state_root / "server.json"
             deadline = time.monotonic() + 15
             record = None
             while time.monotonic() < deadline:
                 check(process.poll() is None, "owned helper exited before startup")
                 try:
                     record = json.loads(discovery.read_text())
-                    if record.get("token"):
+                    if record.get("pid") == process.pid and record.get("port") == port and (state_root / "ui-token").is_file():
                         break
                 except (FileNotFoundError, json.JSONDecodeError):
                     pass
                 time.sleep(0.05)
-            check(record and record.get("token"), "owned helper discovery did not become ready")
-            base, token = "http://127.0.0.1:" + str(port) + "/api/v1", record["token"]
+            check(record and record.get("pid") == process.pid and record.get("port") == port, "owned helper discovery did not become ready")
+            base, token = "http://127.0.0.1:" + str(port) + "/api/v1", (state_root / "ui-token").read_text().strip()
             code, health = request(base, token, "GET", "/health")
             check(code == 200, "owned helper health unavailable")
             result["helperVersion"] = health.get("version")
