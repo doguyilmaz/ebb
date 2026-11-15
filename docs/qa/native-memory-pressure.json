@@ -1,0 +1,253 @@
+{
+  "productSourceCommit": "5e759e4",
+  "probeCommit": "a026acd",
+  "branch": "feat/native-workspace",
+  "nativeSuite": {
+    "xctestDiscovered": 428,
+    "xctestSkipped": 1,
+    "xctestPassed": 427,
+    "swiftTestingPassed": 232,
+    "ordinaryTotalPassed": 659,
+    "status": "passed",
+    "logSHA256": "56afd2975910612cdb83ae6d1c8469aa35329c786aa52eb01f23bff11ba4bc30"
+  },
+  "focusedChecks": {
+    "nativeLayoutCases": 1,
+    "swiftTestingCases": 19,
+    "status": "passed",
+    "finalLayoutLogSHA256": "565bfc9a36e6e4b818cdca0014f2edbf1510a311f79eec1e67b865899710449b"
+  },
+  "componentCoverage": {
+    "totalFocusedCaptures": 44,
+    "newPressureCaptures": 28,
+    "states": [
+      "normal",
+      "warning",
+      "critical",
+      "unavailable"
+    ],
+    "schemes": [
+      "light",
+      "dark"
+    ],
+    "paneWidths": [
+      900,
+      1112
+    ],
+    "paneHeight": 704,
+    "pressureAndInUseLabelsReadableInNativeBitmap": true,
+    "nativeProcessScrollFramesAcrossPressureStates": "identical at each width/appearance",
+    "memoryGuideSizesAcrossPressureStates": "identical at each appearance and below 420 points tall",
+    "expandedMemoryPane": "both widths and appearances",
+    "liveGUIExercised": false
+  },
+  "nativeReleaseProbes": {
+    "probeCommit": "a026acd",
+    "memoryPressure": {
+      "changedBrackets": 0,
+      "lastPressureFlag": 2,
+      "maxReadMicroseconds": 11.083320714533329,
+      "medianReadMicroseconds": 1.20833283290267,
+      "observedPressureFlags": {
+        "2": 10000
+      },
+      "p95ReadMicroseconds": 1.583306584507227,
+      "readOnly": true,
+      "samples": 10000,
+      "scope": "Native synchronous read on this host, including measurement overhead; no induced pressure or memory clearing",
+      "stableBracketAgreements": 100,
+      "unavailableBrackets": 0
+    },
+    "systemActivity": {
+      "checksum": "11383958308855112849",
+      "cpuAvailable": true,
+      "diskRateAvailable": true,
+      "fileDescriptorsAfter": 4,
+      "fileDescriptorsBefore": 4,
+      "getrusageCPUSeconds": 0.23559500000000003,
+      "hostSendReferencesAfter": 2,
+      "hostSendReferencesBefore": 2,
+      "listedProcesses": 1308,
+      "maxReadMilliseconds": 4.659708356484771,
+      "medianReadMilliseconds": 2.849249984137714,
+      "memoryAvailable": true,
+      "memoryPressureFlag": 2,
+      "nativeCPUSeconds": 0.239227292,
+      "nativeCPUToGetrusageRatio": 1.0154175258388336,
+      "networkRateAvailable": true,
+      "p95ReadMilliseconds": 3.634166670963168,
+      "portNamesAfter": 31,
+      "portNamesBefore": 31,
+      "processCollectionLimited": false,
+      "readableProcesses": 1047,
+      "readOnly": true,
+      "samples": 200,
+      "scope": "Native release reader on this host; not a whole-app leak or FPS proof"
+    }
+  },
+  "reference": {
+    "commit": "f6217f891ac0bb64f3d375211650a4c1ff8ca1ea",
+    "files": [
+      {
+        "path": "bsd/kern/kern_memorystatus.c",
+        "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/kern_memorystatus.c",
+        "sha256": "d6c27445f00c811232320e968013d82898b54b86326d95310436d6515a3c719c"
+      },
+      {
+        "path": "bsd/kern/kern_memorystatus_notify.c",
+        "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/f6217f891ac0bb64f3d375211650a4c1ff8ca1ea/bsd/kern/kern_memorystatus_notify.c",
+        "sha256": "03ace4b49a83108b087d35b70d921d3862aa6ed48b881e198addbe7c118ceec4"
+      }
+    ]
+  },
+  "retainedImages": [
+    {
+      "path": "docs/qa/images/native-memory-pressure-warning-900-dark.png",
+      "sha256": "dc23c6366375c6db7feec46362e095cede22a263323466d693db7aa8420181e1",
+      "bytes": 107617,
+      "dimensions": [
+        900,
+        704
+      ],
+      "source": "unmodified native component bitmap"
+    },
+    {
+      "path": "docs/qa/images/native-memory-pressure-guide-critical-dark.png",
+      "sha256": "8f9837c02f4e408dc88d63be3b18a9eb8c905b2d5ca00563fe6ae3cc01185e03",
+      "bytes": 38094,
+      "dimensions": [
+        370,
+        375
+      ],
+      "source": "unmodified native component bitmap"
+    },
+    {
+      "path": "docs/qa/images/native-memory-pressure-expanded-1112-light.png",
+      "sha256": "88389073c2160c6064740df6b9fbb05664867f4db11dc06720e61ff6a9e1e91c",
+      "bytes": 40616,
+      "dimensions": [
+        1112,
+        704
+      ],
+      "source": "unmodified native component bitmap"
+    },
+    {
+      "path": "docs/qa/images/native-memory-pressure-unavailable-900-light.png",
+      "sha256": "d7200c0746e88b57d525cdb600e8ed48d97ab51db9d023b2c6ae0afafb981bee",
+      "bytes": 103601,
+      "dimensions": [
+        900,
+        704
+      ],
+      "source": "unmodified native component bitmap"
+    }
+  ],
+  "package": {
+    "version": "0.8.46",
+    "build": 292,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.46-292/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "6950756d53a5029355cc78b80fadf5d844f4856a9294e60b091ef8e1e21f71e0",
+    "candidateDesktopSHA256": "a87e0854c0972eb1fda26c23f339af388a519c1a66069eeb87e4895e69126640",
+    "isolatedQAHelperSHA256": "6950756d53a5029355cc78b80fadf5d844f4856a9294e60b091ef8e1e21f71e0",
+    "isolatedQADesktopSHA256": "538919aa661dd76312930aeac06fb9dff4d351656a68d4e962f465d900877e9c",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "5e759e4, before packaging evidence commit",
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436202316,
+      "files": {
+        "Info.plist": "77035dc6763d9577add8706020032c570163a84a9d3ded4b8bd9a86576d24169",
+        "MacOS/EbbDesktop": "a87e0854c0972eb1fda26c23f339af388a519c1a66069eeb87e4895e69126640",
+        "Helpers/ebb": "6950756d53a5029355cc78b80fadf5d844f4856a9294e60b091ef8e1e21f71e0",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "2a27824b11248a6505b05178826b79469a70b59e56e95fe191261c8ae78450e6"
+      }
+    },
+    "liveGUI": "not attempted again against unchanged native-pipe failure; QA closed"
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-302-build",
+        "dev": 16777234,
+        "ino": 436184211,
+        "uid": 501,
+        "allocatedBytes": 1026895872,
+        "regularFiles": 9222,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-302-renders",
+        "dev": 16777234,
+        "ino": 436184212,
+        "uid": 501,
+        "allocatedBytes": 3641344,
+        "regularFiles": 44,
+        "removed": true
+      },
+      {
+        "kind": "research",
+        "path": "/private/tmp/ebb-native-302-research",
+        "dev": 16777234,
+        "ino": 436184290,
+        "uid": 501,
+        "allocatedBytes": 397312,
+        "regularFiles": 3,
+        "removed": true
+      }
+    ],
+    "freeBefore": 26154930176,
+    "allocatedBytesRemoved": 1030934528,
+    "freeAfter": 27191496704,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 1
+  },
+  "postCleanup": {
+    "candidateFingerprintUnchanged": true,
+    "previousCandidateVersion": "0.8.45 /291",
+    "previousCandidateFingerprintUnchanged": true,
+    "normalFingerprintUnchanged": true,
+    "candidateQANormalPreviousSignatures": "passed",
+    "qaClosed": true,
+    "qaAndInstallerBytesUnchanged": true,
+    "originalNormalPreviewInstalledServicePIDsPreserved": [
+      94172,
+      25368,
+      4392
+    ],
+    "ownedBuildRenderResearchRootsRemoved": true,
+    "unrelatedDirectoriesPreserved": [
+      ".agents",
+      "semantic-review"
+    ]
+  },
+  "limits": [
+    "The pressure sysctl is an undocumented masked interface; optional unavailability is supported, not a guarantee of future platform or App Store acceptance",
+    "Three coarse current kernel states, not Activity Monitor graph parity or pressure history",
+    "No induced memory pressure, cache clearing or process control",
+    "Warm release reader timings on this host, not cold launch, whole-app latency, CPU utilization or FPS proof",
+    "200 back-to-back full reads preserve tested resources, not universal absence of memory leaks",
+    "Native live-window pipe failure not retried without an external-state change",
+    "No Go/web/API-wire changes; prior Go/vet/race/helper cleanup checks not repeated; existing helper-gated native test skipped in ordinary suite",
+    "Probe-only result-consumption follow-up compiled and executed in release; packaged app sources remain 5e759e4"
+  ]
+}
