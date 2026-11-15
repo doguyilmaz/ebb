@@ -8,10 +8,18 @@ struct SystemActivityPanel: View {
     let paused: Bool
     let togglePause: () -> Void
     let retry: () -> Void
-    @State var expanded: SystemActivityMetric?
+    @StateObject private var presentation: SystemActivityPresentationState
     @State private var showingGuide = false
     @State private var showingFailure = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(snapshot: SystemActivitySnapshot?, history: SystemActivityHistory, phase: SystemActivityPhase, paused: Bool,
+         togglePause: @escaping () -> Void, retry: @escaping () -> Void, expanded: SystemActivityMetric? = nil,
+         presentation: SystemActivityPresentationState? = nil) {
+        self.snapshot = snapshot; self.history = history; self.phase = phase; self.paused = paused
+        self.togglePause = togglePause; self.retry = retry
+        _presentation = StateObject(wrappedValue: presentation ?? SystemActivityPresentationState(expanded: expanded))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -43,7 +51,7 @@ struct SystemActivityPanel: View {
                     .popover(isPresented: $showingGuide) { SystemActivityGuide() }
             }.frame(height: 56)
 
-            if let expanded {
+            if let expanded = presentation.expanded {
                 SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { changeExpansion(nil) }
                     .frame(maxHeight: .infinity).transition(.opacity)
             } else {
@@ -53,10 +61,10 @@ struct SystemActivityPanel: View {
                             .frame(maxWidth: .infinity)
                     }
                 }.frame(height: 212)
-                SystemActivityProcesses(snapshot: snapshot, phase: phase).frame(maxHeight: .infinity)
+                SystemActivityProcesses(snapshot: snapshot, phase: phase, state: presentation.processes).frame(maxHeight: .infinity)
             }
         }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .onExitCommand { expanded = nil }
+            .onExitCommand { presentation.expanded = nil }
             .onChange(of: phase) { _ in showingFailure = false }
     }
 
@@ -70,7 +78,7 @@ struct SystemActivityPanel: View {
     }
 
     private func changeExpansion(_ metric: SystemActivityMetric?) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { expanded = metric }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { presentation.expanded = metric }
     }
 
     private func failureDetails(_ message: String) -> some View {
