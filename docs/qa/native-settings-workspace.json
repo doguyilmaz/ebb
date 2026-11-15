@@ -1,0 +1,77 @@
+{
+  "version": "0.8.58",
+  "build": 304,
+  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.58-304/ebb Refined.app",
+  "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "normalTargetVersion": "0.8.31",
+  "normalTargetUnchanged": true,
+  "normalBaselinePreviouslyObservedRunning": true,
+  "normalObservedRunningAfterQA": false,
+  "normalObservedPIDs": [],
+  "normalRestartedByAgent": false,
+  "normalInMemoryBuildVerified": false,
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "candidateHelperSHA256": "7b6e34254dbfc875c8029a2c6cc07abfe0ac00206db0a01dcb860fab77ef53ba",
+  "candidateDesktopSHA256": "d959a5bf43145101f7ea9c13ffee6a80a777641d9767b02c1d5a0fe8d167d774",
+  "isolatedQAHelperSHA256": "7b6e34254dbfc875c8029a2c6cc07abfe0ac00206db0a01dcb860fab77ef53ba",
+  "isolatedQADesktopSHA256": "3a3249eaa9bd66cf3f2b8be5713f656108c9f4edb8e5cbbabeddfefbfe72ea01",
+  "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+  "candidateStrictDeepSignature": "passed",
+  "isolatedQAStrictDeepSignature": "passed",
+  "normalTargetStrictDeepSignature": "passed",
+  "isolatedQA": "Live checked and quit; observed absent",
+  "qaIdentityAndEnvironmentPreserved": true,
+  "candidateSourceBytesUnchanged": true,
+  "installedServiceChanged": false,
+  "packagedFrom": "c65e6f5, before verification evidence commit",
+  "previousCandidateUnchanged": true,
+  "postPackagingFingerprint": {
+    "device": 16777234,
+    "inode": 437349889,
+    "files": {
+      "Info.plist": "da501b4334f86e32deabd7d98e91ea0994ef24da48d61531e7a0aac486b78cac",
+      "MacOS/EbbDesktop": "d959a5bf43145101f7ea9c13ffee6a80a777641d9767b02c1d5a0fe8d167d774",
+      "Helpers/ebb": "7b6e34254dbfc875c8029a2c6cc07abfe0ac00206db0a01dcb860fab77ef53ba",
+      "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "_CodeSignature/CodeResources": "53e2405cea0de81efc702ecfd6a5aaebf9337857d0b71ffcc6d2b11f2c166cc0"
+    }
+  },
+  "finalCandidateAndComparisonsUnchanged": true,
+  "finalNormalTargetUnchanged": true,
+  "finalInstallerUnchanged": true,
+  "finalStrictDeepSignatures": "302,303,304,normal,isolatedQA passed",
+  "tests": {
+    "xctestDiscovered": 504,
+    "xctestPassed": 502,
+    "xctestSkipped": 2,
+    "swiftTestingPassed": 234,
+    "totalPassed": 736,
+    "focusedPassed": 13
+  },
+  "live": {
+    "candidate303": [
+      "unfocused search cancel restores 12 apps",
+      "cleared filter survives List to Icons",
+      "draft survives navigation and discard restores baseline",
+      "General Scanning Protection Connections and light/dark inspected",
+      "initial Storage fits without outer scrolling"
+    ],
+    "candidate304": [
+      "empty native pattern editor has no visible scrollbar",
+      "Unicode and quoted patterns preserved through native paste and folder-row presentation",
+      "Discard restores empty protection draft without saving",
+      "hidden service/web/disk actions absent and restored on return"
+    ],
+    "limitations": [
+      "CUA raw AX dump still lists an empty retained scroll wrapper; native isHidden and accessibilityHidden are separately asserted",
+      "CUA typeText dropped some Unicode characters; native paste and direct native insertText tests preserved them",
+      "No physical hover/FPS or whole-app leak claim",
+      "No real cleanup, settings Save, service change or Homebrew mutation performed"
+    ]
+  },
+  "ownedArtifactCleanup": {
+    "allocatedBytesRemoved": 1112190976,
+    "allOwnedItemsRemoved": true,
+    "preparedAppsPreserved": true
+  }
+}
