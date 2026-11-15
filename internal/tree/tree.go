@@ -29,12 +29,14 @@ const (
 type Flag uint8
 
 const (
-	FlagShared   Flag = 1 << iota // hardlink counted at another location
-	FlagClone                     // may share blocks with another file (APFS clone)
-	FlagMount                     // mount point, not descended
-	FlagDenied                    // directory could not be read
-	FlagSyncRoot                  // iCloud sync root
-	FlagProject                   // directory contains a project marker file
+	FlagShared     Flag = 1 << iota // hardlink counted at another location
+	FlagClone                       // may share blocks with another file (APFS clone)
+	FlagMount                       // mount point, not descended
+	FlagDenied                      // directory could not be read
+	FlagSyncRoot                    // iCloud sync root
+	FlagProject                     // directory contains a project marker file
+	FlagPartial                     // only selected descendants inspected; not a complete removable folder
+	FlagInspection                  // volatile inspection context; never a published disk snapshot
 )
 
 type Node struct {

@@ -108,6 +108,13 @@ func (s Source) entries() map[string][]libraryEntry {
 		if !ok || s.Tree.Node(id).Flags&(tree.FlagDenied|tree.FlagMount) != 0 {
 			continue
 		}
+		if s.Tree.Node(id).Flags&tree.FlagPartial != 0 {
+			for _, child := range s.Tree.Children(id) {
+				name := s.Tree.Node(child).Name
+				out[p.dir] = append(out[p.dir], libraryEntry{name: name, folded: strings.ToLower(name)})
+			}
+			continue
+		}
 		des, _ := os.ReadDir(dir)
 		for _, de := range des {
 			name := de.Name()
@@ -122,6 +129,9 @@ func (s Source) entries() map[string][]libraryEntry {
 func (s Source) target(path string) (finding.Target, bool) {
 	t := finding.Target{Path: s.Links.Display(path)}
 	if id, ok := s.Tree.Lookup(s.Links.Real(path)); ok {
+		if s.Tree.Node(id).Flags&tree.FlagPartial != 0 {
+			return t, false
+		}
 		t.Bytes, t.Alloc = s.Tree.Reclaimable(id), s.Tree.Node(id).Alloc
 		return t, true
 	}
@@ -134,7 +144,7 @@ func (s Source) target(path string) (finding.Target, bool) {
 		return t, false
 	}
 	n := s.Tree.Node(parent)
-	if n.Kind != tree.KindDir || n.Flags&(tree.FlagDenied|tree.FlagMount) != 0 {
+	if n.Kind != tree.KindDir || n.Flags&(tree.FlagDenied|tree.FlagMount|tree.FlagPartial) != 0 {
 		return t, false
 	}
 	fi, err := os.Lstat(path)
@@ -170,7 +180,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 		})
 	}
 	wg.Wait()
-	complete = len(bundles) > 0
+	complete = len(bundles) > 0 && s.Tree.Node(s.Tree.Root()).Flags&tree.FlagInspection == 0
 	entries := s.entries()
 	for i, b := range bundles {
 		in := infos[i]

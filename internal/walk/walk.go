@@ -183,6 +183,7 @@ type Session struct {
 	current                       atomic.Pointer[string]
 
 	root, ioRoot string
+	selection    *pathSelection
 	removed      bool // a refresh took nodes out; the arena needs compacting
 	update       bool // an update sorts only the folders it touched
 	touched      []tree.ID
@@ -197,6 +198,10 @@ type Session struct {
 
 // Start validates the root and begins scanning in the background.
 func Start(ctx context.Context, opt Options) (*Session, error) {
+	return start(ctx, opt, nil)
+}
+
+func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
 	root, err := filepath.Abs(opt.Root)
 	if err != nil {
 		return nil, err
@@ -214,7 +219,19 @@ func Start(ctx context.Context, opt Options) (*Session, error) {
 	if !st.IsDir() {
 		return nil, fmt.Errorf("%s is not a directory", root)
 	}
+	selection, err := newPathSelection(root, ioRoot, paths)
+	if err != nil {
+		return nil, err
+	}
 	s := newSession(ctx, opt, tree.New(root), root, ioRoot)
+	s.selection = selection
+	if selection != nil {
+		flags := tree.FlagInspection
+		if !selection.complete(ioRoot) {
+			flags |= tree.FlagPartial
+		}
+		s.t.Write(func(w *tree.Writer) { w.SetFlags(s.t.Root(), flags) })
+	}
 	s.run([]job{{path: ioRoot, dir: s.t.Root()}})
 	return s, nil
 }
@@ -374,6 +391,7 @@ func (s *Session) apply(b *batch) {
 		s.touched = append(s.touched, b.dir)
 	}
 	var files, bytes uint64
+	complete := s.selection == nil || s.selection.complete(b.path)
 	s.t.Write(func(w *tree.Writer) {
 		var smallN uint32
 		var smallAlloc, smallUnique, smallLogical uint64
@@ -420,6 +438,13 @@ func (s *Session) apply(b *batch) {
 		for i := range b.entries {
 			e := &b.entries[i]
 			name := b.name(e)
+			selectedPath := ""
+			if !complete {
+				selectedPath = childPath(b.path, name)
+				if !s.selection.contains(selectedPath) {
+					continue
+				}
+			}
 			if e.err != 0 {
 				s.problem(childPath(b.path, name), e.err)
 				continue
@@ -442,12 +467,19 @@ func (s *Session) apply(b *batch) {
 				if e.flags&sfDataless != 0 {
 					// An iCloud folder whose contents are not on this Mac:
 					// listing it would download it.
-					w.AddDir(b.dir, name, e.mtime, 0)
+					var flags tree.Flag
+					if s.selection != nil {
+						flags |= tree.FlagPartial
+					}
+					w.AddDir(b.dir, name, e.mtime, flags)
 					continue
 				}
 				var df tree.Flag
+				if !complete && !s.selection.complete(selectedPath) {
+					df |= tree.FlagPartial
+				}
 				if e.ext&efIsSyncRoot != 0 {
-					df = tree.FlagSyncRoot
+					df |= tree.FlagSyncRoot
 				}
 				s.push(b, name, w.AddDir(b.dir, name, e.mtime, df), false)
 				continue
@@ -458,7 +490,8 @@ func (s *Session) apply(b *batch) {
 			if e.flags&sfDataless != 0 {
 				alloc = 0
 			}
-			big := e.alloc >= s.threshold
+			// Explicitly selected small files need their own evidence nodes.
+			big := e.alloc >= s.threshold || !complete
 			linked := e.nlink > 1 && e.kind == tree.KindFile
 			if linked && shared(true, e.ino) {
 				alloc = 0
@@ -517,6 +550,10 @@ func (s *Session) ownTrash(b *batch) bool {
 		return false
 	}
 	name := strconv.Itoa(os.Getuid())
+	path := childPath(b.path, []byte(name))
+	if s.selection != nil && !s.selection.contains(path) {
+		return true
+	}
 	// Lstat: a link here (on a disk anyone could have prepared) is not followed.
 	fi, err := os.Lstat(childPath(b.path, []byte(name)))
 	if err != nil || !fi.IsDir() {
@@ -531,7 +568,11 @@ func (s *Session) ownTrash(b *batch) bool {
 				return
 			}
 		}
-		id = w.AddDir(b.dir, []byte(name), fi.ModTime().Unix(), 0)
+		var flags tree.Flag
+		if s.selection != nil && !s.selection.complete(path) {
+			flags |= tree.FlagPartial
+		}
+		id = w.AddDir(b.dir, []byte(name), fi.ModTime().Unix(), flags)
 	})
 	s.push(&batch{path: b.path}, []byte(name), id, known)
 	return true

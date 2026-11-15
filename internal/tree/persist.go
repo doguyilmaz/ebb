@@ -19,6 +19,11 @@ var le = binary.LittleEndian
 func (t *Tree) Save(w io.Writer) error {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
+	for _, flags := range t.flags {
+		if flags&(FlagPartial|FlagInspection) != 0 {
+			return errors.New("partial inspections cannot be saved as complete scan snapshots")
+		}
+	}
 	zw, _ := gzip.NewWriterLevel(w, gzip.BestSpeed)
 	bw := bufio.NewWriterSize(zw, 1<<20)
 	put := func(v any) error { return binary.Write(bw, le, v) }

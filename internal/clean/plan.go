@@ -314,12 +314,14 @@ func (p *Planner) scanned(real string) string {
 	if !ok {
 		// Files under 1 MiB are counted in their folder, not listed: the folder vouches for them.
 		parent, pok := p.Tree.Lookup(filepath.Dir(real))
-		if !pok || !smallFile(real) {
+		if !pok || p.Tree.Node(parent).Kind != tree.KindDir || p.Tree.Node(parent).Flags&(tree.FlagDenied|tree.FlagMount|tree.FlagPartial) != 0 || !smallFile(real) {
 			return "not in the last scan: scan again first"
 		}
 		id, small = parent, true
 	}
 	switch {
+	case p.Tree.Node(id).Flags&tree.FlagPartial != 0:
+		return "only part of this folder was inspected: inspect the full location first"
 	case p.Tree.FlagAbove(id, tree.FlagSyncRoot):
 		return "inside a cloud-synced folder: deleting here deletes it on every device"
 	case p.Tree.Node(id).Flags&tree.FlagMount != 0:
