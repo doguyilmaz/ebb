@@ -13,6 +13,10 @@ final class AppInspectionJob {
         self.client = client; request = ApplicationInspectionRequest(path: app.path, paths: paths)
     }
 
+    init(client: any AppInspectionClient, request: ApplicationInspectionRequest) {
+        self.client = client; self.request = request
+    }
+
     func release() async -> Bool {
         if released { return true }
         if !started { released = true; return true }
@@ -21,6 +25,7 @@ final class AppInspectionJob {
         else {
             task = Task { [client, request] in
                 do { _ = try await client.cancelApplicationInspection(id: request.id); return true }
+                catch EbbClientError.http(410, _, let code) where code == "app-inspection-expired" { return true }
                 catch { return false }
             }
             releaseTask = task

@@ -6,7 +6,9 @@ extension EbbClient {
     }
 
     public func startApplicationInspection(_ request: ApplicationInspectionRequest) async throws -> ApplicationInspection {
-        try await post("/apps/inspections", body: request)
+        let ids = [request.id] + (request.presence.map { [$0.session, $0.candidate] } ?? [])
+        guard ids.allSatisfy({ id in id.count == 32 && id.allSatisfy({ "0123456789abcdef".contains($0) }) }) else { throw EbbClientError.invalidEndpoint }
+        return try await post("/apps/inspections", body: request)
     }
 
     public func waitForApplicationInspection(id: String) async throws -> ApplicationInspection {

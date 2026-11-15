@@ -13,18 +13,29 @@ final class AppInspectionState: ObservableObject {
     private var revision = UUID()
     private var choices: [String: Set<String>] = [:]
     private var choiceOrder: [String] = []
+    private var choiceKey: String?
 
     var isBusy: Bool { phase.isBusy }
 
     func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, paths: [String]) {
+        inspect(app, client: client, request: ApplicationInspectionRequest(path: app.path, paths: paths))
+    }
+
+    func inspect(_ app: ApplicationMetadata, presence: ApplicationPresenceSelection, client: any AppInspectionClient) {
+        inspect(app, client: client, request: ApplicationInspectionRequest(presence: presence))
+    }
+
+    private func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, request: ApplicationInspectionRequest) {
         rememberChoice()
         let previous = pendingRetirement ?? job
         let previousWork = worker
         previousWork?.cancel(); expiry?.cancel()
-        let request = AppInspectionJob(client: client, app: app, paths: paths)
+        let nextKey = request.presence.map { "observed:" + $0.session + ":" + $0.candidate } ?? "installed:" + app.path
+        let request = AppInspectionJob(client: client, request: request)
         let token = UUID(); revision = token; job = request
-        if let displayed = phase.displayed, displayed.report.application.path == app.path { phase = .refreshing(displayed) }
+        if let displayed = phase.displayed, displayed.report.application.path == app.path, choiceKey == nextKey { phase = .refreshing(displayed) }
         else { phase = .checking(app); selected = [] }
+        choiceKey = nextKey
         worker = Task { [weak self] in
             let released = await previous?.release() ?? true
             await previousWork?.value
@@ -47,7 +58,12 @@ final class AppInspectionState: ObservableObject {
                     _ = await request.release()
                     return
                 }
-                self?.accept(ready, token: token)
+                guard ready.report.applicationMissing == (request.request.presence != nil) else {
+                    self?.phase = .failed(app, "This check doesn’t match the selected app observation. Check again.")
+                    _ = await request.release()
+                    return
+                }
+                self?.accept(ready, token: token, choiceKey: nextKey)
             } catch {
                 let cancelled = Task.isCancelled
                 let released = await request.release()
@@ -114,9 +130,10 @@ final class AppInspectionState: ObservableObject {
         }
     }
 
-    private func accept(_ ready: AppInspectionReady, token: UUID) {
+    private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: String) {
         phase = .ready(ready)
-        selected = (choices[ready.report.application.path] ?? ready.inventory.removablePaths).intersection(ready.inventory.removablePaths)
+        let initial = ready.report.applicationMissing ? Set<String>() : ready.inventory.removablePaths
+        selected = (choices[choiceKey] ?? initial).intersection(ready.inventory.removablePaths)
         expiry = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(min(86_400, max(0, ready.expires.timeIntervalSinceNow)) * 1_000_000_000)) }
             catch { return }
@@ -126,10 +143,9 @@ final class AppInspectionState: ObservableObject {
     }
 
     private func rememberChoice() {
-        guard let ready = phase.displayed else { return }
-        let path = ready.report.application.path
-        choices[path] = selected.intersection(ready.inventory.removablePaths)
-        choiceOrder.removeAll { $0 == path }; choiceOrder.append(path)
+        guard let ready = phase.displayed, let choiceKey else { return }
+        choices[choiceKey] = selected.intersection(ready.inventory.removablePaths)
+        choiceOrder.removeAll { $0 == choiceKey }; choiceOrder.append(choiceKey)
         while choiceOrder.count > 32 { choices.removeValue(forKey: choiceOrder.removeFirst()) }
     }
 
