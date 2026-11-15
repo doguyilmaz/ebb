@@ -1,0 +1,244 @@
+{
+  "sourceCommit": "b932ef2",
+  "branch": "feat/native-workspace",
+  "nativeSuite": {
+    "configuration": "debug, jobs=1",
+    "xctestDiscovered": 470,
+    "xctestPassed": 468,
+    "optionalIntegrationGatesSkipped": 2,
+    "swiftTestingPassed": 232,
+    "totalSuccessfulFunctions": 700,
+    "failures": 0,
+    "laterChange": "timing-log field only, one focused case rerun; production and assertions unchanged"
+  },
+  "regression": {
+    "retainedUnderlyingMapBeforeFix": "interactive; old captured accessibility action ran",
+    "baselineAssertionFailures": 2,
+    "afterFix": "disabled, retired action rejected; restore admits fresh action"
+  },
+  "layout": {
+    "componentCaptures": 48,
+    "modes": [
+      "Rings",
+      "Blocks",
+      "Columns"
+    ],
+    "weights": [
+      "allocated",
+      "unique"
+    ],
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "states": [
+      "idle",
+      "row",
+      "chart",
+      "clear"
+    ],
+    "workspaceSize": [
+      1112,
+      704
+    ],
+    "nativeChartAndRowFramesUnchanged": true,
+    "chartGeometryRetained": true,
+    "cleanupSelectionUnchanged": true,
+    "storePublicationsDuringHover": 0,
+    "exploreStatePublicationsDuringHover": 0,
+    "hiddenHostsOnly": true
+  },
+  "nativeWorkSamples": [
+    {
+      "checksum": 111680,
+      "geometryBuilds": 0,
+      "liveInputOrFPS": false,
+      "medianMicroseconds": 469.667,
+      "mode": "Sunburst",
+      "p95Microseconds": 1262,
+      "reduceMotion": true,
+      "regions": 240,
+      "rows": 12,
+      "stationaryPublications": 0,
+      "transitions": 1000
+    },
+    {
+      "checksum": 93444,
+      "geometryBuilds": 0,
+      "liveInputOrFPS": false,
+      "medianMicroseconds": 343.833,
+      "mode": "Treemap",
+      "p95Microseconds": 1035.875,
+      "reduceMotion": true,
+      "regions": 220,
+      "rows": 12,
+      "stationaryPublications": 0,
+      "transitions": 1000
+    },
+    {
+      "checksum": 18191,
+      "geometryBuilds": 0,
+      "liveInputOrFPS": false,
+      "medianMicroseconds": 142.625,
+      "mode": "Icicle",
+      "p95Microseconds": 393.083,
+      "reduceMotion": true,
+      "regions": 68,
+      "rows": 12,
+      "stationaryPublications": 0,
+      "transitions": 1000
+    }
+  ],
+  "measurementScope": {
+    "treeNodes": 241,
+    "stationaryInputsPerMode": 1000,
+    "changingTransitionsPerMode": 1000,
+    "changingInputWarmup": false,
+    "reduceMotion": true,
+    "includesTimerOverhead": true,
+    "hostLoadControlled": false,
+    "beforeAfterSpeedup": false,
+    "liveFPSOrEndToEndLatency": false
+  },
+  "liveUI": {
+    "tool": "CUA",
+    "isolatedVersion": "0.8.51 /297",
+    "windowScreenshotSize": [
+      1200,
+      794
+    ],
+    "defaultStorageNoOuterScrollObserved": true,
+    "moreHasNoMisleadingInsightsFocus": true,
+    "backReturnsToStorage": true,
+    "ringsKeyboardUpdatesNativeReadoutAndRow": true,
+    "fileCheckboxesRemainUnchecked": true,
+    "blocksAndColumnsRendered": true,
+    "paneExpansionModeChangeAndEscapeRestore": true,
+    "pointerHoverVerified": false,
+    "pointerObservation": "Blank row-padding clicks did not visibly change hover; no dedicated move/hover tool; input delivery vs tracking cause unresolved",
+    "frameRateOrWholeAppSmoothnessMeasured": false,
+    "launchAppOptionalMethod": "unavailable: cua.computer.launch_app is not a function",
+    "normalAppRestarted": false,
+    "scanCleanupOrRemovalRun": false,
+    "qaQuitAndAbsentInAppInventory": true,
+    "screenshotsSavedToDisk": false,
+    "syntheticInputFallback": false
+  },
+  "retainedImages": [
+    {
+      "path": "docs/qa/images/wave306-linked-map-Icicle-allocated-light-chart.png",
+      "sha256": "38e8cd8730b862f4e8fcb12e5fc99216a56f40747661a76bf78b5864ac4e8ed7"
+    },
+    {
+      "path": "docs/qa/images/wave306-linked-map-Sunburst-unique-dark-row.png",
+      "sha256": "70dec0796849a081427b3ef152bccbff56e7ad8957db0d00de3929fe6c3e3b42"
+    },
+    {
+      "path": "docs/qa/images/wave306-linked-map-Treemap-unique-dark-row.png",
+      "sha256": "bc9f633d22eba84b1f5a601fe82dba0c6288a17f4c8411145c641c80cdd81304"
+    }
+  ],
+  "package": {
+    "version": "0.8.51",
+    "build": 297,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.51-297/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalObservedRunningBeforePackaging": true,
+    "normalObservedRunningAfterQA": true,
+    "normalObservedPIDs": [
+      94172
+    ],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "ef827113c020ecfe779ea0489a41967c328a2315234f6092ac00eca2c9301108",
+    "candidateDesktopSHA256": "979e5fc2dcc579e2910946a24e62f6b3e82d9d70a2e4a283cc2c39d95f4f50fd",
+    "isolatedQAHelperSHA256": "ef827113c020ecfe779ea0489a41967c328a2315234f6092ac00eca2c9301108",
+    "isolatedQADesktopSHA256": "361bf0b01737fb34a772f025a80f7901e22ed5ef1b4058c992f22106c98e6318",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; launched through CUA; quit and verified closed",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "b932ef2, before packaging evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 436726389,
+      "files": {
+        "Info.plist": "9fdb3db26decb38340174fe3bbc13d76c5917c8d7afe3c9cb8c12ff38cf6f8e8",
+        "MacOS/EbbDesktop": "979e5fc2dcc579e2910946a24e62f6b3e82d9d70a2e4a283cc2c39d95f4f50fd",
+        "Helpers/ebb": "ef827113c020ecfe779ea0489a41967c328a2315234f6092ac00eca2c9301108",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "d1a6a92c28a9d3d4cf192aaa0bd10fc471176b4a0f41a55dfec82b04eeccca2a"
+      }
+    }
+  },
+  "cleanup": {
+    "items": [
+      {
+        "kind": "build",
+        "path": "/private/tmp/ebb-native-306-build",
+        "dev": 16777234,
+        "ino": 436584169,
+        "uid": 501,
+        "allocatedBytes": 1044234240,
+        "regularFiles": 9614,
+        "removed": true
+      },
+      {
+        "kind": "render",
+        "path": "/private/tmp/ebb-native-306-renders",
+        "dev": 16777234,
+        "ino": 436584170,
+        "uid": 501,
+        "allocatedBytes": 4579328,
+        "regularFiles": 48,
+        "removed": true
+      }
+    ],
+    "freeBefore": 20218060800,
+    "allocatedBytesRemoved": 1048813568,
+    "freeAfter": 21272338432,
+    "foreignCompilerWorkingDirectoriesPreservedCount": 1
+  },
+  "postCleanup": {
+    "candidatePreviousNormalQASignatures": "passed",
+    "candidateFingerprintUnchanged": true,
+    "previousVersion": "0.8.50 /296",
+    "previousFingerprintUnchanged": true,
+    "normalFingerprintUnchanged": true,
+    "qaClosed": true,
+    "qaAndInstallerBytesUnchanged": true,
+    "originalNormalPreviewInstalledServicePIDsObservedUnchanged": [
+      94172,
+      25368,
+      4392
+    ],
+    "ownedBuildRenderRootsRemoved": true,
+    "unrelatedDirectoriesPreserved": [
+      ".agents",
+      "semantic-review"
+    ]
+  },
+  "delivery": {
+    "sameBundleIdentifierAsNormal": true,
+    "normalTargetOnDisk": "0.8.31 /277",
+    "normalInMemoryVersionVerified": false,
+    "candidateDirectlyLaunched": false,
+    "identicalSourceInIsolatedQALiveChecked": true,
+    "comparisonInstruction": "Quit the old Refined app, then open the exact prepared 0.8.51-297 candidate"
+  },
+  "limits": [
+    "No live pointer-hover pass inferred from row-padding clicks",
+    "No whole-app FPS, leak-free or complete security-audit claim",
+    "No Go/web/API source change; broad suites and exact packaged-helper integration not repeated",
+    "All native product/reference features not yet complete",
+    "Allocated bytes removed are not a guaranteed physical APFS free-space delta"
+  ]
+}
