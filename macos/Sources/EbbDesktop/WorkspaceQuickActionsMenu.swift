@@ -6,10 +6,11 @@ struct WorkspaceQuickActionsMenu: NSViewRepresentable {
     func makeCoordinator() -> QuickActionsCoordinator { QuickActionsCoordinator(store: store) }
     func makeNSView(context: Context) -> NSButton {
         let button = NSButton(title: "Quick actions", target: context.coordinator, action: #selector(QuickActionsCoordinator.toggle(_:)))
-        button.image = NSImage(systemSymbolName: "bolt", accessibilityDescription: nil)
+        button.image = NSImage(systemSymbolName: "bolt", accessibilityDescription: "Quick actions")
         button.imagePosition = .imageLeading; button.bezelStyle = .texturedRounded
         button.toolTip = "Choose a task for your files, apps or Mac"
         button.setAccessibilityLabel("Quick actions")
+        button.setAccessibilityTitle("Quick actions")
         button.setContentHuggingPriority(.required, for: .horizontal)
         return button
     }

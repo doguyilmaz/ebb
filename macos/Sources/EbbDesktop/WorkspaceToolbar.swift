@@ -11,6 +11,7 @@ struct WorkspaceToolbar: ToolbarContent {
             ScanControl(store: store)
             NativeCommandSearch(store: store).frame(width: 34, height: 28)
             WorkspaceQuickActionsMenu(store: store)
+                .accessibilityLabel("Quick actions")
         }
     }
 }
