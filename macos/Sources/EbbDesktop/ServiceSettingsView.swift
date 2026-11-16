@@ -9,6 +9,7 @@ struct ServiceSettingsView: View {
     @State private var daemon: DaemonState?
     @State private var web: WebAccess?
     @State private var ignored: [FindingView] = []
+    @State private var ignoredLoaded = false
     @State private var disks: [MountedDisk] = []
     @State private var action: String?
     @State private var error: String?
@@ -27,7 +28,7 @@ struct ServiceSettingsView: View {
     private var serviceRunning: Bool { serviceChange?.isFinished == false || (action != nil && action != "web") }
     private var sampleWorkspace: Bool { store.status?.sandboxed == true || ProcessInfo.processInfo.environment["EBB_SANDBOX"] == "1" }
     private var details: String {
-        [daemon == nil ? error : nil, serviceError, serviceChange?.error, daemon?.error].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        [error, serviceError, serviceChange?.error, daemon?.error].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
     private var statusDescription: String {
         guard let daemon else { return error == nil ? "Checking the background service…" : "The service status couldn’t be read." }
@@ -38,6 +39,7 @@ struct ServiceSettingsView: View {
         if let serviceError { return serviceError }
         if daemon == nil { return error == nil ? "Reading the current setup. No service changes are being made." : "Try again, or open Details for the full error." }
         if let serviceChange, !serviceChange.isFinished { return serviceChange.summary }
+        if error != nil { return "Some connection details couldn’t be read. Retry or open Details." }
         if !(daemon?.error ?? "").isEmpty { return "A background check needs attention." }
         return serviceChange?.summary ?? "Your saved results stay available during service changes."
     }
@@ -47,30 +49,14 @@ struct ServiceSettingsView: View {
             if serviceOnly { serviceCard }
             else {
                 HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 16) {
                         serviceCard
-                        if !ignored.isEmpty {
-                            EbbCard {
-                                Text("Ignored findings").font(EbbTheme.strong(15))
-                                WorkspaceScrollView {
-                                    VStack(spacing: 12) {
-                                        ForEach(ignored) { finding in
-                                            HStack {
-                                                Text(finding.title).lineLimit(2)
-                                                Spacer()
-                                                Button("Show again") { Task { await store.ignore(finding); await load() } }
-                                            }
-                                        }
-                                    }
-                                }.frame(height: min(144, CGFloat(ignored.count) * 42))
+                        ConnectionFindingsCard(findings: ignored, loaded: ignoredLoaded,
+                            connected: store.client != nil, failed: error != nil, busy: store.working) { finding in
+                                Task { await store.ignore(finding); await load() }
                             }
-                        }
-                        if daemon != nil, let error {
-                            Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.orange).lineLimit(3).help(error)
-                            Button("Retry") { Task { await load() } }
-                        }
                     }.frame(maxWidth: .infinity, alignment: .topLeading)
-                    VStack(spacing: 18) {
+                    VStack(spacing: 16) {
                         ConnectionAccessCard(access: web, connected: store.client != nil, failed: error != nil, busy: action != nil) { origin in
                             Task { await deny(origin) }
                         }
@@ -82,7 +68,7 @@ struct ServiceSettingsView: View {
             }
         }.font(EbbTheme.body(14)).task(id: store.client.map(ObjectIdentifier.init)) {
             reviewState.close()
-            web = nil; disks = []; ignored = []
+            web = nil; disks = []; ignored = []; ignoredLoaded = false
             if action == "web" { webRequest = nil; action = nil }
             await load()
         }
@@ -124,7 +110,7 @@ struct ServiceSettingsView: View {
                     if serviceRunning || (daemon == nil && error == nil) { ProgressView().controlSize(.small) }
                 }.frame(width: 16, height: 16)
                 Text(summary)
-                    .font(.system(size: 13)).foregroundStyle(serviceError != nil || (daemon == nil && error != nil) || !(daemon?.error ?? "").isEmpty || ["failed", "restored"].contains(serviceChange?.phase ?? "") ? EbbTheme.orange : EbbTheme.muted)
+                    .font(.system(size: 13)).foregroundStyle(serviceError != nil || error != nil || !(daemon?.error ?? "").isEmpty || ["failed", "restored"].contains(serviceChange?.phase ?? "") ? EbbTheme.orange : EbbTheme.muted)
                     .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             }.frame(height: 38, alignment: .top)
             VStack(alignment: .leading, spacing: 8) {
@@ -139,6 +125,9 @@ struct ServiceSettingsView: View {
                     let hasLog = !(serviceChange?.log ?? "").isEmpty
                     Button("Change log") { if let log = serviceChange?.log { store.reveal(log) } }
                         .opacity(hasLog ? 1 : 0).disabled(!hasLog).accessibilityHidden(!hasLog)
+                    let canRetry = daemon != nil && error != nil
+                    Button("Retry") { Task { await load() } }
+                        .opacity(canRetry ? 1 : 0).disabled(!canRetry).accessibilityHidden(!canRetry)
                 }.frame(height: 24)
                 let needsRecovery = serviceChange?.recovery == true
                 Button("Restore previous setup…") { perform("recover") }
@@ -168,8 +157,8 @@ struct ServiceSettingsView: View {
             web = result.0; disks = result.1
             if store.status?.last != nil {
                 let found: FindingsResponse = try await client.get("/findings?ignored=1")
-                if !Task.isCancelled, store.client === client { ignored = found.findings.filter(\.ignored) }
-            }
+                if !Task.isCancelled, store.client === client { ignored = found.findings.filter(\.ignored); ignoredLoaded = true }
+            } else { ignored = []; ignoredLoaded = true }
         } catch { if !Task.isCancelled, store.client === client { self.error = error.localizedDescription } }
     }
 
