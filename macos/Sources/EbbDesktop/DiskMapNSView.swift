@@ -128,6 +128,9 @@ final class DiskMapNSView: NSView {
                 shape.frame = bounds; shape.path = region.shape
                 shape.fillColor = color(region.part, configuration: configuration).cgColor
                 shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
+                // Hover belongs to the old map. Keep the folder morph, but retire
+                // its old dimming target before reusing this layer for new geometry.
+                shape.removeAnimation(forKey: "opacity")
                 shape.lineWidth = 0.6; shape.contentsScale = scale; shape.opacity = 1
                 if shape.superlayer == nil { layer.addSublayer(shape) }
                 shape.zPosition = CGFloat(regionLayers.count)

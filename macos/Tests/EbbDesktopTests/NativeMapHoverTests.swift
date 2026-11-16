@@ -1,9 +1,34 @@
 import AppKit
+import QuartzCore
 import XCTest
 @testable import EbbDesktop
 
 @MainActor
 final class NativeMapHoverTests: XCTestCase {
+    func testFolderNavigationRetiresThePreviousHoverFadeOnReusedLayers() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let configuration = try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: false)
+            let folder = try XCTUnwrap(configuration.root.children?.first { $0.name == "Work" })
+            let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            map.configure(configuration); map.layoutSubtreeIfNeeded()
+            defer { map.detach() }
+            let path = "/SampleDisk/Work/report.bin"
+            let reused = try XCTUnwrap(map.renderingLayer(for: path))
+            // Model the in-flight hover fade independently of an attached compositor.
+            // Its old target must not carry into the newly selected folder.
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1; fade.toValue = 0.4; fade.duration = 0.12
+            reused.opacity = 0.4; reused.add(fade, forKey: "opacity")
+            XCTAssertNotNil(reused.animation(forKey: "opacity"))
+            map.configure(.init(root: folder, base: "/SampleDisk/Work", mode: mode, unique: false, age: false, now: configuration.now, canGoUp: true, reduceMotion: false))
+            map.layoutSubtreeIfNeeded()
+            XCTAssertTrue(map.renderingLayer(for: path) === reused)
+            XCTAssertEqual(reused.opacity, 1)
+            XCTAssertNil(reused.animation(forKey: "opacity"), "An old hover fade must not dim the new folder in \(mode)")
+            XCTAssertNotNil(reused.animation(forKey: "folderPath"), "Keep the intended folder transition")
+            XCTAssertNil(map.hovered)
+        }
+    }
     func testRowsAndEachMapModeShareNativeHighlightWithoutChangingSelectionOrGeometry() throws {
         let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
         let work = try XCTUnwrap(root.children?.first { $0.name == "Work" })
