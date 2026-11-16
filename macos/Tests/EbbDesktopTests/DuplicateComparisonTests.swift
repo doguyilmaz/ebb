@@ -120,7 +120,11 @@ final class DuplicateComparisonTests: XCTestCase {
                 store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "2026-11-16T10:00:00Z", groups: (0..<30).map { group($0) }, minSize: 10_000_000, verification: "stable-files-v1"))
                 let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: size)
                 defer { window.contentView = nil }; window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
-                let words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Review extra copies"])
+                var words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies"])
+                // The disabled native button is visible but whole-window OCR can
+                // drop its last glyph. Recognize the unchanged label in its footer.
+                let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)
+                words.merge(try RenderedViewText.frames(in: host, labels: ["Review extra copies"], region: footer)) { _, new in new }
                 for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Review extra copies"] { XCTAssertNotNil(words[label], label) }
                 let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
                 XCTAssertGreaterThanOrEqual(outline.enclosingScrollView?.contentSize.height ?? 0, 120, "At least two copies must fit at the supported minimum size")
@@ -132,7 +136,8 @@ final class DuplicateComparisonTests: XCTestCase {
                 if let compactCopiesHeading {
                     XCTAssertGreaterThanOrEqual(copiesHeading - compactCopiesHeading, 90, "A taller window must give the paired previews more room")
                 } else { compactCopiesHeading = copiesHeading }
-                XCTAssertEqual(try XCTUnwrap(words["Kept copy"]).minY, try XCTUnwrap(words["Compare with"]).minY, accuracy: 2)
+                let headingEdges = try RenderedHeadingPixels.topEdges(in: host, headings: ["Kept copy", "Compare with"].map { try XCTUnwrap(words[$0]) })
+                XCTAssertEqual(headingEdges[0], headingEdges[1], accuracy: 1)
                 let matches = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
                 XCTAssertLessThanOrEqual(matches.tableColumns[0].width, (matches.enclosingScrollView?.contentSize.width ?? 0) + 1, "The filename column must fit, not clip its trailing text")
                 if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {

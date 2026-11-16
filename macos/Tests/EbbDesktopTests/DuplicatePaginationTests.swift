@@ -91,7 +91,13 @@ final class DuplicatePaginationTests: XCTestCase {
                 // Inspect the actual controls/footer, not the document's own graphics,
                 // which can redirect Vision's whole-image text segmentation.
                 let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 120 : 0, width: host.bounds.width, height: 120)
-                let labels = try RenderedViewText.frames(in: host, labels: ["Page", "of 120", "document.pdf"], region: footer)
+                var labels = try RenderedViewText.frames(in: host, labels: ["Page", "of 120", "document.pdf"], region: footer)
+                // Separate the total from the editable number: in the combined
+                // line Vision misreads visible "of" as "ot" in dark appearance.
+                if labels["of 120"] == nil {
+                    let totalRegion = CGRect(x: footer.midX, y: footer.minY, width: footer.width / 2, height: footer.height)
+                    labels.merge(try RenderedViewText.frames(in: host, labels: ["of 120"], region: totalRegion)) { _, new in new }
+                }
                 print("PDF_PAGE_LAYOUT height=\(height) dark=\(dark) labels=\(labels)")
                 for label in ["Page", "of 120", "document.pdf"] { XCTAssertNotNil(labels[label], label) }
                 let filename = try XCTUnwrap(labels["document.pdf"]), page = try XCTUnwrap(labels["Page"])

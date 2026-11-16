@@ -28,13 +28,13 @@ struct DashboardMapView: View {
                 Button { Task { await store.openFolder(snapshot.root) } } label: { Label("Browse", systemImage: "arrow.right") }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map")
             }
             if let root = store.overviewSlice?.root {
-                SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: { path in Task { await store.openFolder(path) } }, select: store.togglePath, inspect: { path in
-                    Task {
-                        await store.openFolder(URL(fileURLWithPath: path).deletingLastPathComponent().path)
-                        store.exploreState.inspectedPath = path
+                Group {
+                    if expanded {
+                        SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: open, select: store.togglePath, inspect: inspect, escape: { store.expandedChart = nil }, showContents: showContents)
+                    } else {
+                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: open, select: store.togglePath, inspect: inspect, showContents: showContents)
                     }
-                }, escape: expanded ? { store.expandedChart = nil } : nil, showContents: { path in Task { await store.showFolderContents(path) } })
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if store.loading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
             else {
                 VStack(spacing: 10) {
@@ -51,6 +51,15 @@ struct DashboardMapView: View {
                     Text("On-disk size")
                 }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).frame(height: 20)
             }
+        }
+    }
+
+    private func open(_ path: String) { Task { await store.openFolder(path) } }
+    private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
+    private func inspect(_ path: String) {
+        Task {
+            await store.openFolder(URL(fileURLWithPath: path).deletingLastPathComponent().path)
+            store.exploreState.inspectedPath = path
         }
     }
 }
