@@ -4,6 +4,8 @@ Initial review against ebb `c6de5de` on November 16, 2026; the ByHost row was up
 
 References remain pinned to [Pearcleaner 7724df7](https://github.com/alienator88/Pearcleaner/tree/7724df7111bff82ae243301cf701992ef05ecf19) and [Mole 4abf105](https://github.com/tw93/Mole/tree/4abf1058879572bb4c073685efc3572b552bf248). Previously cached full-checkout directories contained no files when rechecked; their existence was not treated as source evidence. Required files were retrieved at the pinned revisions; hashes are recorded alongside this review.
 
+Current follow-up: [November 16 discovery contract](../NATIVE-APP-DISCOVERY.md) rechecks these boundaries at ebb `f0bc65c`, pins newer Mole `ee7be60`, and itemizes additional UUID-container, browser-registration, embedded-ID, recent-document and managed-app gaps. Initial rows below retain their stated source scope.
+
 ## Confirmed coverage differences
 
 | Area | Source evidence | ebb consequence / required work |
