@@ -10,6 +10,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     weak var scroll: DuplicateOutlineScrollView?
     private var roots: [DuplicateOutlineNode] = []
     private var groups: [DuplicateGroup] = []
+    var showsGroups = true
+    private var presentedGroups = true
     private var keptPaths: [String: String] = [:]
     private var updating = false
     private var choiceObservation: AnyCancellable?
@@ -32,12 +34,17 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         keptPaths = groups.reduce(into: [:]) { paths, group in
             paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
         }
-        if self.groups != groups {
-            let position = self.groups.isEmpty ? choices.scrollPosition : 0
+        if self.groups != groups || presentedGroups != showsGroups {
+            let position = showsGroups ? (self.groups.isEmpty ? choices.scrollPosition : 0) : groups.first.flatMap { choices.comparisonScrollPositions[$0.id] } ?? 0
             updating = true
             self.groups = groups
-            roots = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
-            choices.collapsedGroups.formIntersection(groups.map(\.id))
+            presentedGroups = showsGroups
+            let nodes = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
+            roots = showsGroups ? nodes : nodes.flatMap(\.children)
+            if showsGroups { choices.collapsedGroups.formIntersection(groups.map(\.id)) }
+            table?.rowHeight = showsGroups ? 66 : 60
+            scroll?.contentInsets.top = showsGroups ? 6 : 0
+            scroll?.contentInsets.bottom = showsGroups ? 12 : 6
             scroll?.restorePosition = position
             table?.reloadData()
             for node in roots {
@@ -49,12 +56,22 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         refreshVisibleChoices()
     }
 
-    func didScroll(_ y: CGFloat) { if !updating { choices.scrollPosition = y } }
+    func didScroll(_ y: CGFloat) {
+        guard !updating else { return }
+        if showsGroups { choices.scrollPosition = y }
+        else if let group = groups.first { choices.comparisonScrollPositions[group.id] = y }
+    }
 
     func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? DuplicateOutlineNode)?.children.count ?? roots.count }
     func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? DuplicateOutlineNode)?.children ?? roots)[index] }
     func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? DuplicateOutlineNode)?.children.isEmpty == false }
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { NativeFileRowView() }
+
+    func outlineViewSelectionDidChange(_ notification: Notification) {
+        guard !updating, let table, let node = table.item(atRow: table.selectedRow) as? DuplicateOutlineNode,
+              case let .copy(groupID, copy) = node.content else { return }
+        choices.compared[groupID] = copy.path
+    }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? DuplicateOutlineNode, let column = tableColumn else { return nil }

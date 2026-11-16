@@ -394,13 +394,13 @@ final class EbbStore: ObservableObject {
         return outcome
     }
 
-    func findDuplicates(minSize: UInt64) async {
+    func findDuplicates(minSize: UInt64, path: String? = nil) async {
         guard !Task.isCancelled, let client, !working else { return }
         busyAction = "Starting duplicate search…"
         liveOperations.duplicates = nil
         defer { if self.client === client { busyAction = nil } }
         do {
-            let state: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(minSize: minSize))
+            let state: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(path: path, minSize: minSize))
             guard self.client === client, !Task.isCancelled else { return }
             duplicates = state
         } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }

@@ -10,6 +10,7 @@ actor DesktopTransport {
     private var holdsComparison = false
     private var scanRequest: ScanRequest?
     private var planRequest: PlanRequest?
+    private var duplicateRequest: DuplicatesRequest?
     private var retainsOldScan = false
     private var duplicatesRunning = false
     private var capabilities: [String]?
@@ -20,7 +21,7 @@ actor DesktopTransport {
     private var heldDetailEndpoint: String?
     private var ageFailure = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
@@ -32,6 +33,7 @@ actor DesktopTransport {
     func retainOldScan() { retainsOldScan = true }
     func lastScanRequest() -> ScanRequest? { scanRequest }
     func lastPlanRequest() -> PlanRequest? { planRequest }
+    func lastDuplicateRequest() -> DuplicatesRequest? { duplicateRequest }
     func rejectStalePlan() { stalePlan = true }
     func statusCode(for request: URLRequest) -> Int {
         if request.url?.lastPathComponent == "ages", ageFailure { return 503 }
@@ -59,6 +61,9 @@ actor DesktopTransport {
         }
         let object: [String: Any]
         switch endpoint {
+        case "duplicates":
+            if request.httpMethod == "POST" { duplicateRequest = try JSONDecoder().decode(DuplicatesRequest.self, from: body(of: request)) }
+            return try JSONEncoder().encode(DuplicatesState(running: request.httpMethod == "POST" || duplicatesRunning))
         case "current":
             if url.path.contains("/duplicates/") { return try JSONEncoder().encode(DuplicatesState(running: duplicatesRunning)) }
             return try JSONEncoder().encode(ScanState(running: false))
@@ -106,7 +111,6 @@ actor DesktopTransport {
         case "tree": object = ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]
         case "ops": object = ["ops": []]
-        case "duplicates": object = ["running": duplicatesRunning, "stopped": false, "result": NSNull(), "error": ""]
         default: throw URLError(.badURL)
         }
         return try JSONSerialization.data(withJSONObject: object)

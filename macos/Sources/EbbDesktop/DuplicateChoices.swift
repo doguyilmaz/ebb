@@ -1,9 +1,24 @@
 import Combine
+import EbbCore
 import Foundation
 
 @MainActor
 final class DuplicateChoices: ObservableObject {
     @Published var kept: [String: String] = [:]
+    @Published var selectedGroupID: String?
+    @Published var compared: [String: String] = [:]
+    @Published var filter = ""
+    @Published var scopePath: String?
+    @Published var scopeRoot: String?
+    @Published var choosingFolder = false
     var collapsedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
+    var comparisonScrollPositions: [String: CGFloat] = [:]
+
+    func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
+    func comparison(in group: DuplicateGroup) -> DuplicateCopy? {
+        let keeper = group.copyToKeep(preferred: kept[group.id])?.path
+        return group.copies.first { $0.path == compared[group.id] && $0.path != keeper }
+            ?? group.copies.first { $0.path != keeper }
+    }
 }

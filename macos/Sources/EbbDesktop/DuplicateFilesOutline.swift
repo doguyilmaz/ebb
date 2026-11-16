@@ -6,6 +6,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     let groups: [DuplicateGroup]
     let choices: DuplicateChoices
     let reveal: (String) -> Void
+    var showsGroups = true
 
     func makeCoordinator() -> DuplicateOutlineCoordinator { DuplicateOutlineCoordinator(choices: choices) }
 
@@ -13,6 +14,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
 
     func updateNSView(_ scroll: DuplicateOutlineScrollView, context: Context) {
         context.coordinator.reveal = reveal
+        context.coordinator.showsGroups = showsGroups
         context.coordinator.update(groups)
     }
 
@@ -31,7 +33,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         for (key, width) in [("name", CGFloat(650)), ("keep", 112), ("finder", 38)] {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             column.width = width
-            column.minWidth = key == "name" ? 250 : width
+            column.minWidth = key == "name" ? 180 : width
             column.maxWidth = key == "name" ? 3000 : width
             column.resizingMask = key == "name" ? [.autoresizingMask] : []
             table.addTableColumn(column)

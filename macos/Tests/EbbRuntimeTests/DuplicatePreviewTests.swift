@@ -1,0 +1,89 @@
+import AppKit
+import Darwin
+import EbbCore
+import XCTest
+@testable import EbbRuntime
+
+final class DuplicatePreviewTests: XCTestCase {
+    private func directory() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-duplicate-preview-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+    private func request(_ url: URL, bytes: UInt64? = nil, modified: Int64? = nil) throws -> DuplicatePreviewRequest {
+        var info = stat(); XCTAssertEqual(lstat(url.path, &info), 0)
+        let identity = BackgroundFileIdentity(info)
+        let stamp = DuplicateFileStamp(dev: Int64(info.st_dev), ino: info.st_ino, size: info.st_size, modified: identity.modified, changed: identity.changed, mode: UInt32(info.st_mode & 0o777), links: UInt64(info.st_nlink))
+        return .init(path: url.path, logicalBytes: bytes ?? UInt64(max(0, info.st_size)), modified: modified ?? Int64(info.st_mtimespec.tv_sec), resultTime: "fixture", stamp: stamp)
+    }
+    func testPNGThumbnailIsBoundedAndOriginalRemainsUnchanged() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("image.png")
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1600, height: 800, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0.2, green: 0.6, blue: 0.8, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 1600, height: 800))
+        let data = try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
+        try data.write(to: file)
+        let preview = try await DuplicatePreviewLoader().load(request(file))
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: preview.png))
+        XCTAssertLessThanOrEqual(max(bitmap.pixelsWide, bitmap.pixelsHigh), 768)
+        XCTAssertEqual(preview.detail, "1600 × 800")
+        XCTAssertEqual(try Data(contentsOf: file), data)
+    }
+    func testPDFFirstPageUsesNativeRendererAndRecordsPageCount() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("document.pdf"), data = NSMutableData()
+        let consumer = try XCTUnwrap(CGDataConsumer(data: data))
+        var box = CGRect(x: 0, y: 0, width: 400, height: 600)
+        let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &box, nil))
+        for _ in 0..<2 { context.beginPDFPage(nil); context.setFillColor(CGColor(gray: 0.4, alpha: 1)); context.fill(box.insetBy(dx: 20, dy: 20)); context.endPDFPage() }
+        context.closePDF(); try (data as Data).write(to: file)
+        let preview = try await DuplicatePreviewLoader().load(request(file))
+        XCTAssertEqual(preview.detail, "Page 1 of 2"); XCTAssertNotNil(NSBitmapImageRep(data: preview.png))
+    }
+    func testChangedSizeDateOversizedAndUnsupportedFilesAreRejectedBeforePreview() throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("image.png"); try Data([1, 2, 3]).write(to: file)
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, bytes: 4)))
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, modified: 1)))
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(request(file, bytes: DuplicatePreviewReader.maximumBytes + 1)))
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(.init(path: root.appendingPathComponent("file.html").path, logicalBytes: 3, modified: 1, resultTime: "fixture")))
+    }
+    func testSymlinkLeafSymlinkParentAndFIFOAreNotRead() throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("image.png"); try Data([1, 2, 3]).write(to: file)
+        let base = try request(file), alias = root.appendingPathComponent("alias.png"), parent = root.appendingPathComponent("linked")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: file)
+        try FileManager.default.createSymbolicLink(at: parent, withDestinationURL: root)
+        for path in [alias.path, parent.appendingPathComponent("image.png").path] {
+            XCTAssertThrowsError(try DuplicatePreviewReader.read(.init(path: path, logicalBytes: base.logicalBytes, modified: base.modified, resultTime: "fixture", stamp: base.stamp)))
+        }
+        let fifo = root.appendingPathComponent("pipe.png"); XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(.init(path: fifo.path, logicalBytes: 3, modified: base.modified, resultTime: "fixture", stamp: base.stamp)))
+    }
+    func testSameSizeReplacementWithTheSameSecondTimestampIsRejected() throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("image.png"); try Data([1, 2, 3]).write(to: file)
+        let before = try request(file)
+        try Data([4, 5, 6]).write(to: file, options: .atomic)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(before.modified))], ofItemAtPath: file.path)
+        var current = stat(); XCTAssertEqual(lstat(file.path, &current), 0)
+        XCTAssertEqual(current.st_size, 3); XCTAssertEqual(Int64(current.st_mtimespec.tv_sec), before.modified)
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(before)) { error in
+            guard case DuplicatePreviewError.changed = error else { return XCTFail("Expected changed identity, got \(error)") }
+        }
+    }
+    func testOlderResultWithoutIdentityCannotReadTheFile() throws {
+        XCTAssertThrowsError(try DuplicatePreviewReader.read(.init(path: "/missing/image.png", logicalBytes: 3, modified: 1, resultTime: "old"))) { error in
+            guard case DuplicatePreviewError.unverified = error else { return XCTFail("Expected unverified result") }
+        }
+    }
+    @MainActor
+    func testPreviewReadDoesNotRunOnTheUIThread() async {
+        let loader = DuplicatePreviewLoader(read: { _ in
+            XCTAssertFalse(Thread.isMainThread, "Preview file reads must not block the UI thread")
+            throw DuplicatePreviewError.unsupported
+        })
+        do { _ = try await loader.load(.init(path: "/unused/image.png", logicalBytes: 3, modified: 1, resultTime: "fixture")); XCTFail("Fixture should throw") }
+        catch DuplicatePreviewError.unsupported {} catch { XCTFail("Unexpected error: \(error)") }
+    }
+}
