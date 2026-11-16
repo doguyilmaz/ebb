@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime/cgo"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -85,7 +86,12 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 	}
 	sameVolume := rootInfo.Sys().(*syscall.Stat_t).Dev == fenceInfo.Sys().(*syscall.Stat_t).Dev
 	var pending atomic.Pointer[deliveryFence]
-	h := cgo.NewHandle(func(evs []Event) {
+	var delivery sync.Mutex
+	deliver := func(evs []Event) {
+		// The initial catch-up briefly overlaps the live stream. Keep the
+		// consumer's single-callback-at-a-time contract across both queues.
+		delivery.Lock()
+		defer delivery.Unlock()
 		active := pending.Load()
 		seen := false
 		visible := evs[:0]
@@ -107,7 +113,8 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 		if seen && pending.CompareAndSwap(active, nil) {
 			close(active.seen)
 		}
-	})
+	}
+	h := cgo.NewHandle(deliver)
 	defer h.Delete()
 	croot := C.CString(root)
 	defer C.free(unsafe.Pointer(croot))
@@ -118,6 +125,38 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 		return errors.New("fsevents: could not watch " + root)
 	}
 	defer C.ebb_watch_stop(w)
+	// A newly opened stream can report HistoryDone before recent pre-start
+	// changes appear in its historical view. A marker alone only proves live
+	// delivery. After that marker, replay the original cursor while this live
+	// stream keeps collecting changes. Do this once per stream, not per scan.
+	historyReplayed := since == 0 || since == ^uint64(0)
+	replayHistory := func(requestCtx context.Context) bool {
+		replayed := make(chan struct{})
+		var once sync.Once
+		replayHandle := cgo.NewHandle(func(events []Event) {
+			done := false
+			for _, event := range events {
+				done = done || event.Flags&HistoryDone != 0
+			}
+			deliver(events)
+			if done {
+				once.Do(func() { close(replayed) })
+			}
+		})
+		defer replayHandle.Delete()
+		replay := C.ebb_watch_start(croot, cfence, C.uint64_t(since), C.double(latency.Seconds()), C.uintptr_t(replayHandle))
+		if replay == nil {
+			return false
+		}
+		defer C.ebb_watch_stop(replay)
+		select {
+		case <-replayed:
+			return requestCtx.Err() == nil && ctx.Err() == nil
+		case <-requestCtx.Done():
+		case <-ctx.Done():
+		}
+		return false
+	}
 	var sequence uint64
 	for {
 		select {
@@ -140,7 +179,8 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 				C.ebb_watch_flush(w)
 				select {
 				case <-fence.seen:
-					verified = true
+					verified = historyReplayed || replayHistory(request.Context)
+					historyReplayed = verified
 				case <-request.Context.Done():
 				case <-ctx.Done():
 				}

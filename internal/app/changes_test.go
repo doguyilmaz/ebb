@@ -56,6 +56,28 @@ func newTestChanges() *changes {
 	return newChanges(func(p string) (string, bool) { return p, strings.HasPrefix(p, "/Users") }, "/Users/me/.local/state/ebb")
 }
 
+func TestOverlappingHistoryKeepsPathsWithoutRegressingTheCursor(t *testing.T) {
+	c := newTestChanges()
+	c.good, c.last = 100, 100
+	c.add([]fsevents.Event{
+		{Path: "/Users/me/new-folder", ID: 97},
+		{Path: "/Users/me/new-folder", ID: 99},
+		{Path: "/Users/me/subtree", ID: 98, Flags: fsevents.MustScanSubDirs},
+		{Flags: fsevents.HistoryDone, ID: 100},
+	})
+	set, ok, wait := c.takeSettled()
+	if !ok || wait || set.last != 100 || c.good != 100 ||
+		!slices.Equal(set.dirs, []string{"/Users/me/new-folder"}) ||
+		!slices.Equal(set.subtrees, []string{"/Users/me/subtree"}) {
+		t.Fatalf("overlapping replay: set=%+v good=%d ok=%v wait=%v", set, c.good, ok, wait)
+	}
+	c.add([]fsevents.Event{{Path: "/Users/me/live", ID: 102}, userDropped(104)})
+	from, ok := c.restarted()
+	if !ok || from != 102 {
+		t.Fatalf("drop recovery regressed after overlap: from=%d ok=%v", from, ok)
+	}
+}
+
 func TestUserDroppedIsRecoveredNotLost(t *testing.T) {
 	c := newTestChanges()
 	c.good = 5

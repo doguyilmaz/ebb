@@ -61,8 +61,12 @@ ebb_watch *ebb_watch_start(const char *root, const char *fence, uint64_t since, 
 		return NULL;
 	}
 	FSEventStreamContext ctx = {0, w, NULL, NULL, NULL};
+	/* Include the entire history chunk containing since. Its coalesced paths
+	 * can carry IDs at/before the cursor and would otherwise be skipped. The
+	 * consumer deduplicates paths and never moves its cursor backwards. */
 	w->stream = FSEventStreamCreate(NULL, callback, &ctx, paths, since ? since : kFSEventStreamEventIdSinceNow, latency,
-	                                kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagWatchRoot);
+	                                kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagFileEvents |
+	                                kFSEventStreamCreateFlagWatchRoot | kFSEventStreamCreateFlagFullHistory);
 	CFRelease(paths);
 	CFRelease(path);
 	CFRelease(marker);
