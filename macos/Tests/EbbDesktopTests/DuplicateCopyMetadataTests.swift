@@ -23,13 +23,11 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
                 let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
-                let metadataColumn = table.column(withIdentifier: .init("metadata"))
-                let keepColumn = table.column(withIdentifier: .init("keep"))
-                XCTAssertGreaterThanOrEqual(metadataColumn, 0)
                 XCTAssertLessThanOrEqual(table.rect(ofColumn: table.numberOfColumns - 1).maxX, table.visibleRect.maxX + 1)
                 let priorSelection = store.duplicates?.result?.removalSelection(keeping: store.duplicateChoices.kept)
                 for row in copies.indices {
-                    let metadata = try XCTUnwrap(table.view(atColumn: metadataColumn, row: row, makeIfNecessary: false) as? DuplicateCopyMetadataCell)
+                    let copyRow = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell)
+                    let metadata = copyRow.metadataCell
                     XCTAssertEqual(metadata.size.stringValue, DiskFormat.bytes(copies[row].bytes) + " recoverable")
                     XCTAssertEqual(metadata.modified.stringValue, DiskFormat.fileDate(copies[row].mtime))
                     XCTAssertEqual(metadata.modified.accessibilityValue() as? String,
@@ -42,13 +40,13 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                         XCTAssertGreaterThanOrEqual(field.frame.width, ceil((field.stringValue as NSString).size(withAttributes: [.font: field.font!]).width))
                         XCTAssertFalse(field.visibleRect.isEmpty)
                     }
-                    let action = try XCTUnwrap(table.view(atColumn: keepColumn, row: row, makeIfNecessary: false) as? DuplicateActionCell)
+                    let action = copyRow.keepCell
                     XCTAssertFalse(action.button.visibleRect.isEmpty)
                     XCTAssertTrue(host.bounds.contains(action.button.convert(action.button.bounds, to: host)))
                 }
                 XCTAssertEqual(store.duplicates?.result?.removalSelection(keeping: store.duplicateChoices.kept), priorSelection)
                 XCTAssertTrue(store.duplicateChoices.kept.isEmpty, "Showing metadata must not change the keeper")
-                let second = try XCTUnwrap(table.view(atColumn: keepColumn, row: 1, makeIfNecessary: false) as? DuplicateActionCell)
+                let second = try XCTUnwrap(table.view(atColumn: 0, row: 1, makeIfNecessary: false) as? DuplicateCopyRowCell).keepCell
                 second.button.performClick(nil)
                 XCTAssertEqual(store.duplicateChoices.kept[group.id], copies[1].path, "The explicit Keep action must remain wired to the correct copy")
             }

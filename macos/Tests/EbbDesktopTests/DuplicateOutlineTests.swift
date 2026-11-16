@@ -65,7 +65,7 @@ final class DuplicateOutlineTests: XCTestCase {
         let first = group(1, copies: 2), second = group(2, copies: 2)
         coordinator.update([first, second])
         let table = try XCTUnwrap(coordinator.table)
-        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[table.column(withIdentifier: .init("keep"))], item: table.item(atRow: 5)!) as? DuplicateActionCell)
+        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[0], item: table.item(atRow: 5)!) as? DuplicateCopyRowCell).keepCell
         table.collapseItem(table.item(atRow: 0))
         cell.button.performClick(nil)
         XCTAssertEqual(choices.kept[second.id], second.copies[1].path)
@@ -90,7 +90,7 @@ final class DuplicateOutlineTests: XCTestCase {
         let old = try XCTUnwrap(table.item(atRow: 3) as? DuplicateOutlineNode)
         let refreshed = DuplicateGroup(size: original.size, copies: Array(original.copies.prefix(2)))
         coordinator.update([refreshed])
-        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[table.column(withIdentifier: .init("keep"))], item: table.item(atRow: 1)!) as? DuplicateActionCell)
+        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[0], item: table.item(atRow: 1)!) as? DuplicateCopyRowCell).keepCell
         XCTAssertEqual(cell.button.state, .on)
         coordinator.keep(old)
         XCTAssertEqual(choices.kept[original.id], original.copies[2].path, "An obsolete action must not rewrite current choices")
@@ -105,7 +105,7 @@ final class DuplicateOutlineTests: XCTestCase {
         let group = group(1, copies: 2)
         coordinator.update([group])
         let table = try XCTUnwrap(coordinator.table)
-        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[0], item: table.item(atRow: 1)!) as? DuplicateFileNameCell)
+        let cell = try XCTUnwrap(coordinator.outlineView(table, viewFor: table.tableColumns[0], item: table.item(atRow: 1)!) as? DuplicateCopyRowCell).nameCell
         XCTAssertEqual(cell.toolTip, group.copies[0].path)
         XCTAssertEqual(cell.name.stringValue, URL(fileURLWithPath: group.copies[0].path).lastPathComponent)
         coordinator.update([])
@@ -126,8 +126,8 @@ final class DuplicateOutlineTests: XCTestCase {
         scroll.layoutSubtreeIfNeeded()
         let table = try XCTUnwrap(coordinator.table)
         table.layoutSubtreeIfNeeded()
-        let first = try XCTUnwrap(table.view(atColumn: table.column(withIdentifier: .init("keep")), row: 1, makeIfNecessary: true) as? DuplicateActionCell)
-        let second = try XCTUnwrap(table.view(atColumn: table.column(withIdentifier: .init("keep")), row: 2, makeIfNecessary: true) as? DuplicateActionCell)
+        let first = try XCTUnwrap(table.view(atColumn: 0, row: 1, makeIfNecessary: true) as? DuplicateCopyRowCell).keepCell
+        let second = try XCTUnwrap(table.view(atColumn: 0, row: 2, makeIfNecessary: true) as? DuplicateCopyRowCell).keepCell
         XCTAssertEqual(second.button.state, .on)
 
         // A new result can clear choices after AppKit has already received

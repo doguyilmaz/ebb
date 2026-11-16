@@ -31,21 +31,19 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         table.headerView = nil
         table.rowHeight = 66
         table.indentationPerLevel = 14
-        table.intercellSpacing = NSSize(width: 8, height: 0)
+        table.intercellSpacing = .zero
         table.backgroundColor = .clear
         table.gridStyleMask = []
         table.usesAlternatingRowBackgroundColors = false
         table.allowsMultipleSelection = false
         table.allowsColumnReordering = false
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        for (key, width) in [("name", CGFloat(650)), ("metadata", 140), ("keep", 112), ("finder", 38)] {
-            let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
-            column.width = width
-            column.minWidth = key == "name" ? 180 : width
-            column.maxWidth = key == "name" ? 3000 : width
-            column.resizingMask = key == "name" ? [.autoresizingMask] : []
-            table.addTableColumn(column)
-        }
+        let column = NSTableColumn(identifier: .init("copy"))
+        column.width = 650
+        column.minWidth = 0
+        column.maxWidth = 3000
+        column.resizingMask = [.autoresizingMask]
+        table.addTableColumn(column)
         table.outlineTableColumn = table.tableColumns.first
         table.dataSource = coordinator
         table.delegate = coordinator

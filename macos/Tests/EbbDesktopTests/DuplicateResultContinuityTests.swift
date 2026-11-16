@@ -87,14 +87,14 @@ final class DuplicateResultContinuityTests: XCTestCase {
                     XCTAssertEqual(Set(captions.map(\.path)), Set((reference ? document : photograph).copies.map(\.path)))
                     let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
                     for row in 0..<2 {
-                        for column in ["keep", "finder"].map({ table.column(withIdentifier: .init($0)) }) {
-                            let cell = try XCTUnwrap(table.view(atColumn: column, row: row, makeIfNecessary: false) as? DuplicateActionCell,
-                                "Visible action cell must exist without asking AppKit to create it")
+                        let copyRow = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell,
+                            "Visible copy row must exist without asking AppKit to create it")
+                        for cell in [copyRow.keepCell, copyRow.finderCell] {
                             let button = cell.button
                             XCTAssertGreaterThan(button.bounds.width, 0)
                             XCTAssertGreaterThan(button.bounds.height, 0)
                             XCTAssertTrue(cell.bounds.contains(button.frame))
-                            XCTAssertFalse(button.visibleRect.isEmpty, "mode=\(reference) row=\(row) column=\(column) cell=\(cell.frame) button=\(button.frame)")
+                            XCTAssertFalse(button.visibleRect.isEmpty, "mode=\(reference) row=\(row) cell=\(cell.frame) button=\(button.frame)")
                             XCTAssertTrue(host.bounds.contains(button.convert(button.bounds, to: host)))
                         }
                     }

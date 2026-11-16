@@ -65,8 +65,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             if visible.location != NSNotFound {
                 for row in visible.location..<visible.upperBound {
                     guard let node = table.item(atRow: row) as? DuplicateOutlineNode, case let .copy(_, copy) = node.content,
-                          let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateFileNameCell else { continue }
-                    cell.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
+                          let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell else { continue }
+                    cell.nameCell.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
                 }
             }
         }
@@ -92,61 +92,54 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? DuplicateOutlineNode, let column = tableColumn else { return nil }
-        let id = column.identifier
-        if id.rawValue == "name" {
+        switch node.content {
+        case let .group(index, group):
+            let id = NSUserInterfaceItemIdentifier("group")
             let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateFileNameCell ?? DuplicateFileNameCell()
             cell.identifier = id
-            switch node.content {
-            case let .group(index, group):
-                cell.name.stringValue = "Group \(index.formatted()) · \(group.copies.count.formatted()) identical copies"
-                cell.name.font = .systemFont(ofSize: 15, weight: .semibold)
-                cell.location.stringValue = DiskFormat.bytes(group.size) + " each"
-                cell.location.setAccessibilityHelp(nil)
-                cell.symbol.isHidden = true
-                cell.toolTip = cell.name.stringValue + "\n" + cell.location.stringValue
-            case let .copy(_, copy):
-                let url = URL(fileURLWithPath: copy.path)
-                cell.name.stringValue = url.lastPathComponent
-                cell.name.font = .systemFont(ofSize: 15, weight: .medium)
-                cell.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
-                cell.location.setAccessibilityHelp(url.deletingLastPathComponent().path)
-                cell.symbol.isHidden = false
-                cell.symbol.image = NSImage(systemSymbolName: "doc", accessibilityDescription: nil)
-                cell.symbol.contentTintColor = .secondaryLabelColor
-                cell.toolTip = copy.path
+            cell.name.stringValue = group.copies.first.map { URL(fileURLWithPath: $0.path).lastPathComponent } ?? "Matching files"
+            cell.name.font = .systemFont(ofSize: 15, weight: .semibold)
+            cell.location.stringValue = "\(group.copies.count.formatted()) identical copies · \(DiskFormat.bytes(group.size)) each"
+            cell.location.setAccessibilityHelp(nil)
+            cell.symbol.isHidden = true
+            cell.toolTip = "Group \(index.formatted()) · " + cell.name.stringValue + "\n" + cell.location.stringValue
+            cell.needsLayout = true
+            return cell
+        case let .copy(_, copy):
+            let cell = outlineView.makeView(withIdentifier: column.identifier, owner: self) as? DuplicateCopyRowCell ?? DuplicateCopyRowCell()
+            cell.identifier = column.identifier
+            let url = URL(fileURLWithPath: copy.path)
+            let name = cell.nameCell
+            name.name.stringValue = url.lastPathComponent
+            name.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
+            name.location.setAccessibilityHelp(url.deletingLastPathComponent().path)
+            name.symbol.image = NSImage(systemSymbolName: DuplicateFileCategory.category(path: copy.path).symbol, accessibilityDescription: nil)
+            name.symbol.contentTintColor = .secondaryLabelColor
+            name.toolTip = copy.path
+            cell.toolTip = copy.path
+            cell.metadataCell.configure(copy)
+            for button in [cell.keepCell.button, cell.finderCell.button] {
+                button.node = node
+                button.isBordered = false
+                button.font = .systemFont(ofSize: 13)
+                button.target = self
             }
+            let keep = cell.keepCell.button
+            keep.imagePosition = .imageLeading
+            keep.alignment = .left
+            keep.action = #selector(keepCopy(_:))
+            configure(keep, node: node)
+            let finder = cell.finderCell.button
+            finder.title = ""
+            finder.imagePosition = .imageOnly
+            finder.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+            finder.contentTintColor = .secondaryLabelColor
+            finder.action = #selector(revealCopy(_:))
+            finder.toolTip = "Show in Finder"
+            finder.setAccessibilityLabel("Show \(url.lastPathComponent) in Finder")
             cell.needsLayout = true
             return cell
         }
-        guard case let .copy(_, copy) = node.content else { return nil }
-        if id.rawValue == "metadata" {
-            let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateCopyMetadataCell ?? DuplicateCopyMetadataCell()
-            cell.identifier = id
-            cell.configure(copy)
-            return cell
-        }
-        let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateActionCell ?? DuplicateActionCell()
-        cell.identifier = id
-        let button = cell.button
-        button.node = node
-        button.isBordered = false
-        button.font = .systemFont(ofSize: 13)
-        button.target = self
-        if id.rawValue == "keep" {
-            button.imagePosition = .imageLeading
-            button.alignment = .left
-            button.action = #selector(keepCopy(_:))
-            configure(button, node: node)
-        } else {
-            button.title = ""
-            button.imagePosition = .imageOnly
-            button.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
-            button.contentTintColor = .secondaryLabelColor
-            button.action = #selector(revealCopy(_:))
-            button.toolTip = "Show in Finder"
-            button.setAccessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
-        }
-        return cell
     }
 
     func outlineViewItemDidCollapse(_ notification: Notification) {
@@ -205,12 +198,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func refreshVisibleChoices() {
         guard let table else { return }
-        let keepColumn = table.column(withIdentifier: .init("keep"))
-        guard keepColumn >= 0 else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound {
-            if let cell = table.view(atColumn: keepColumn, row: row, makeIfNecessary: false) as? DuplicateActionCell, let node = cell.button.node { configure(cell.button, node: node) }
+            if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell, let node = cell.keepCell.button.node { configure(cell.keepCell.button, node: node) }
         }
     }
 
