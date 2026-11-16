@@ -1,1 +1,1 @@
-enum DiskMapHoverSource: Equatable, Sendable { case chart, row }
+enum DiskMapHoverSource: Equatable, Sendable { case chart, row, caption }

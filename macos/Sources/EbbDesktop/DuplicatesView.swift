@@ -96,6 +96,10 @@ struct DuplicatesView: View {
                     canReview: !store.working && review.canReview) { group in
                         Task { await store.reviewDuplicateMatches(result, groups: [group.id]) }
                     }
+                    // Only a change between broad and reference presentation
+                    // needs a new native sizing tree. A refreshed result keeps
+                    // the reader's existing tables and viewport.
+                    .id(result.referencePath != nil)
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
@@ -130,10 +134,7 @@ struct DuplicatesView: View {
                     .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
-        // A completed search owns a fresh native layout tree. AppKit document
-        // sizing from the previous result must not leak into a different search
-        // mode. Search options and keep/preview ownership live in choices.
-        }.id(result?.time).onChange(of: store.displayedDuplicates?.result) { _ in
+        }.onChange(of: store.displayedDuplicates?.result) { _ in
             choices.kept.removeAll(); choices.compared.removeAll(); choices.comparisonScrollPositions.removeAll()
             choices.previews.clear()
         }

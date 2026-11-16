@@ -28,19 +28,23 @@ struct ExplorerChartSurface: View {
                 }
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            HStack(spacing: 6) {
+            HStack(spacing: 14) {
+                DiskMapCaption(configuration: DiskMapConfiguration(root: root, base: store.path, mode: mode, unique: unique, age: age, now: now, canGoUp: !atRoot, reduceMotion: true), state: store.exploreState.mapHover)
+                    .frame(maxWidth: .infinity).frame(height: 36)
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text(unique ? "Unique data" : "On-disk size")
                 if age {
+                    HStack(spacing: 6) {
                     Circle().fill(EbbTheme.ageColor(modified: Int64(now), now: now)).frame(width: 6, height: 6)
                     Text("Recent")
                     LinearGradient(colors: [EbbTheme.ageColor(modified: Int64(now), now: now), EbbTheme.ageColor(modified: Int64(now - 731 * 86_400), now: now)], startPoint: .leading, endPoint: .trailing).frame(width: 65, height: 4).clipShape(Capsule())
                     Text("2+ years")
-                } else {
-                    Image(systemName: "cursorarrow.rays")
-                    Text(mode == .sunburst && !atRoot ? "Choose a folder · Center goes back" : "Choose a folder to look inside")
+                    }
+                } else if mode == .sunburst && !atRoot {
+                    Text("Center goes back")
                 }
-                Spacer()
-                Text(unique ? "Unique data" : "On-disk size")
-            }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                }.fixedSize()
+            }.frame(height: 36).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
         }
     }
 
