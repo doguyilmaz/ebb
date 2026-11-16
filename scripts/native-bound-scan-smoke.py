@@ -47,15 +47,28 @@ def run(engine):
     home = scratch / "home"
     folder = home / "Documents"
     folder.mkdir(parents=True, mode=0o700)
-    original = b"owned bound scan fixture\n" * 4096
+    original = b"owned bound scan fixture\n" * 65536
     (folder / "keep.bin").write_bytes(original)
+    alias = scratch / "home-alias"
+    alias.symlink_to(home, target_is_directory=True)
+    rule_dir = home / ".config/ebb/rules"
+    rule_dir.mkdir(parents=True)
+    (rule_dir / "owned-fixture.toml").write_text('''[[rule]]
+id = "qa.bound-home"
+title = "Owned fixture"
+category = "package-cache"
+safety = "caution"
+paths = ["~/Documents"]
+min_size = "1MiB"
+min_target = "1MiB"
+''')
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     process = None
     try:
         with tempfile.TemporaryFile() as log:
-            process = subprocess.Popen([str(engine), "serve", "--port", str(port)], env=dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1"), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            process = subprocess.Popen([str(engine), "serve", "--port", str(port)], env=dict(os.environ, EBB_HOME=str(alias), EBB_SANDBOX="1"), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
             state = home / ".local/state/ebb"
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
@@ -94,10 +107,15 @@ def run(engine):
                 last = status.get("last")
                 check(last and last.get("rootIdentity") == identity and last.get("root") == str(folder), "saved result lost selected identity")
                 check(not last.get("incremental"), "bound request silently used unbound incremental reading")
+                code, found = request(base, token, "GET", "/findings")
+                matches = [item for item in found.get("findings", []) if item.get("ruleId") == "qa.bound-home"]
+                check(code == 200 and len(matches) == 1, "canonical bound scan lost the aliased home's finding")
+                check([item["path"] for item in matches[0]["targets"]] == [str(folder)], "finding target did not retain scanned path")
                 if previous:
                     check(last["id"] != previous["id"], "rescan reused old result")
                 previous = last
             print("ok    packaged capture, catalog observation, bound scan/rescan and saved identity")
+            print("ok    home-relative findings retained through canonical bound scan and rescan")
             moved = home / "Documents.original"
             folder.rename(moved)
             folder.mkdir()

@@ -1,0 +1,33 @@
+{
+  "version": "0.8.102",
+  "build": 348,
+  "sourceCommit": "604e175",
+  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.102-348/ebb Refined.app",
+  "desktopBinaryReusedFromBuild": 347,
+  "swiftSourcesUnchanged": true,
+  "helperRebuilt": true,
+  "signatureVerified": true,
+  "helperSignatureVerified": true,
+  "priorAppsPreserved": 74,
+  "priorFilesPreserved": 370,
+  "qaBuild": "348",
+  "goTestedPackages": 30,
+  "goPackagesWithoutTests": 4,
+  "affectedRaceSuites": [
+    "app",
+    "detect",
+    "clean",
+    "storage"
+  ],
+  "newNativeFilesystemTestFunctions": 4,
+  "packagedBoundAndHomeSpellingSmokePassed": true,
+  "liveFixtureFindings": 11,
+  "liveFixtureReclaimableDisplay": "113.3 MB",
+  "nativeScanIdentityRetained": true,
+  "ownedPreviewFilesUnchanged": 6,
+  "cleanupExecuted": false,
+  "temporaryPackageStageRemoved": true,
+  "swiftScratchCreated": false,
+  "duplicateFirstFrameAcceptance": "open; active-window control still shows intermittent missing content",
+  "wholeGoalComplete": false
+}
