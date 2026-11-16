@@ -36,7 +36,7 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                     XCTAssertTrue(metadata.modified.toolTip?.contains(":") == true, "The tooltip includes the recorded time as well as the displayed day")
                     XCTAssertTrue(metadata.toolTip?.contains(copies[row].path) == true)
                     for field in [metadata.size, metadata.modified] {
-                        XCTAssertTrue(metadata.bounds.contains(field.frame))
+                        XCTAssertTrue(metadata.bounds.contains(field.frame), "metadata=\(metadata.bounds) field=\(field.frame)")
                         XCTAssertGreaterThanOrEqual(field.frame.width, ceil((field.stringValue as NSString).size(withAttributes: [.font: field.font!]).width))
                         XCTAssertFalse(field.visibleRect.isEmpty)
                     }
