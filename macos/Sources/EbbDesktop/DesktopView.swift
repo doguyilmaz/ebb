@@ -32,6 +32,7 @@ struct DesktopView: View {
             .sheet(item: $store.reviewPlan) { plan in PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly) }
             .sheet(isPresented: $store.showHelp) { NativeHelpView(store: store) }
             .sheet(isPresented: $store.showServiceSettings) { ServiceManagementView(store: store) }
+            .sheet(isPresented: $store.showStoragePicker, onDismiss: { store.finishStoragePickerDismissal() }) { StorageLocationPicker(store: store) }
             .alert("Could not finish", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
                 Button("OK") { store.error = nil }
             } message: { Text(store.error ?? "") }

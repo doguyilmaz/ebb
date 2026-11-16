@@ -12,7 +12,7 @@ struct ScanWelcomeView: View {
                     .font(.system(size: 15)).foregroundStyle(EbbTheme.muted).multilineTextAlignment(.center).lineSpacing(4)
             }
             HStack(spacing: 12) {
-                Button("Choose a folder…") { Task { await store.browseForScan() } }.controlSize(.large)
+                Button("Choose a location…") { store.showStoragePicker = true }.controlSize(.large)
                 Button("Start scan") { Task { await store.scan(full: true) } }
                     .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tide)
             }.disabled(store.working)

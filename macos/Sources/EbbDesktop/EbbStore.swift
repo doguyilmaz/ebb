@@ -115,6 +115,8 @@ final class EbbStore: ObservableObject {
     var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false
     @Published var showServiceSettings = false
+    @Published var showStoragePicker = false
+    var pendingStorageAction: StoragePickerAction?
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
     private let connectionProvider: (() async throws -> EbbClient)?
@@ -238,6 +240,8 @@ final class EbbStore: ObservableObject {
         cancelRefresh()
         cancelReviewRefresh()
         showServiceSettings = false
+        pendingStorageAction = nil
+        showStoragePicker = false
         pendingPaletteDestination = nil
         commandSearchOwner = nil
         showCommands = false
@@ -312,12 +316,13 @@ final class EbbStore: ObservableObject {
     }
 
     func browseForScan() async {
+        guard !working, let owner = client else { return }
         let picker = NSOpenPanel()
         picker.canChooseDirectories = true
         picker.canChooseFiles = false
         picker.allowsMultipleSelection = false
         picker.prompt = "Scan folder"
-        guard await picker.begin() == .OK, let url = picker.url else { return }
+        guard await picker.begin() == .OK, let url = picker.url, client === owner, !Task.isCancelled else { return }
         await scan(root: url.path)
     }
 

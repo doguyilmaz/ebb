@@ -11,7 +11,7 @@ enum PaletteCatalog {
             PaletteCommand(id: "app-updates", title: "App updates", symbol: "arrow.down.app", hint: "Review updates for managed apps", keywords: ["update apps", "application updates", "new versions", "upgrade apps"], destination: .appUpdates),
             PaletteCommand(id: "changes", title: "Check for changes", symbol: "arrow.clockwise", hint: "Recheck reported changes", keywords: ["incremental", "rescan", "quick scan"], destination: .changes),
             PaletteCommand(id: "full", title: "Scan everything again", symbol: "internaldrive", hint: "Read every folder again", keywords: ["full scan", "rescan", "all folders"], destination: .fullScan),
-            PaletteCommand(id: "choose", title: "Scan a folder…", symbol: "folder.badge.plus", keywords: ["choose folder", "location", "directory"], destination: .chooseFolder),
+            PaletteCommand(id: "choose", title: "Choose a scan location…", symbol: "externaldrive.badge.plus", keywords: ["choose folder", "location", "directory", "cloud", "disk"], destination: .chooseFolder),
             PaletteCommand(id: "help", title: "Help and Full Disk Access", symbol: "questionmark.circle", keywords: ["permissions", "privacy", "access", "support"], destination: .help),
         ]
         result += store.presets.filter { $0.bytes > 0 }.map { preset in

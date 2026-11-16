@@ -1,0 +1,72 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class StoragePickerLayoutTests: XCTestCase {
+    func testLongLocationListReachesItsLastRowWithoutMovingActions() throws {
+        let catalog = try StoragePickerFixture.catalog(count: 80)
+        let view = StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(nil), checking: false,
+            actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+        let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 740, height: 548))
+        defer { window.contentView = nil }
+        let before = try RenderedViewText.frames(in: host, labels: ["Cancel"])
+        let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+        let document = try XCTUnwrap(scroll.documentView)
+        XCTAssertGreaterThan(document.bounds.height, scroll.contentView.bounds.height)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: document.bounds.height - scroll.contentView.bounds.height))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        host.layoutSubtreeIfNeeded()
+        let after = try RenderedViewText.frames(in: host, labels: ["Cloud folder 79", "Cancel"])
+        let last = try XCTUnwrap(after["Cloud folder 79"])
+        XCTAssertTrue(scroll.convert(scroll.bounds, to: host).contains(last))
+        XCTAssertEqual(try XCTUnwrap(after["Cancel"]).minY, try XCTUnwrap(before["Cancel"]).minY, accuracy: 2)
+    }
+
+    func testLoadingEmptyFailureAndLongSelectionsKeepPanelAndFooterFixed() throws {
+        let catalog = try StoragePickerFixture.catalog(count: 80)
+        let empty = StorageLocationCatalog(checkedAt: "", disks: [], folders: [], issues: [], truncated: false)
+        for scheme in [ColorScheme.light, .dark] {
+            func panel(_ phase: StoragePickerPhase, selection: String? = nil, checking: Bool = false) -> some View {
+                StoragePickerPanel(phase: phase, selectedID: .constant(selection), checking: checking,
+                    actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+                    .environment(\.colorScheme, scheme)
+            }
+            let (host, window) = AppLibraryFixture.mount(panel(.loading), size: CGSize(width: 740, height: 548))
+            window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            defer { window.contentView = nil }
+            let reference = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel"])
+            let size = host.fittingSize
+            let variants: [(String, StoragePickerPhase, String?, Bool)] = [
+                ("empty", .ready(empty, legacy: false), nil, false),
+                ("failed", .failed(String(repeating: "A detailed network error. ", count: 20)), nil, false),
+                ("loaded", .ready(catalog, legacy: false), "folder:" + catalog.folders[0].path, false),
+                ("checking", .ready(catalog, legacy: false), "disk:" + catalog.disks[0].path, true),
+                ("placeholder", .ready(try StoragePickerFixture.catalog(state: "placeholder"), legacy: false), "folder:" + catalog.folders[0].path, false),
+                ("offline", .disconnected, nil, false)
+            ]
+            for (name, phase, selection, checking) in variants {
+                host.rootView = AnyView(panel(phase, selection: selection, checking: checking))
+                host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(host.fittingSize, size, name)
+                XCTAssertLessThanOrEqual(host.fittingSize.height, 548)
+                let frames = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel"])
+                for label in ["Choose a scan location", "Cancel"] {
+                    let frame = try XCTUnwrap(frames[label], name + " " + label)
+                    XCTAssertTrue(host.bounds.contains(frame), name + " " + label)
+                    XCTAssertEqual(frame.minY, try XCTUnwrap(reference[label]).minY, accuracy: 2, name + " " + label)
+                }
+                for scroll in AppLibraryFixture.views(host).compactMap({ $0 as? NSScrollView }) {
+                    XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(scroll.convert(scroll.bounds, to: host)), name)
+                }
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("storage-picker-\(name)-\(scheme).png"))
+                }
+            }
+        }
+    }
+}

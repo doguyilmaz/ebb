@@ -1,0 +1,92 @@
+import SwiftUI
+
+struct StoragePickerPanel: View {
+    let phase: StoragePickerPhase
+    @Binding var selectedID: String?
+    let checking: Bool
+    var refreshing = false
+    let actionMessage: String?
+    let busy: Bool
+    let refresh: () -> Void
+    let cancel: () -> Void
+    let chooseFolder: () -> Void
+    let scan: () -> Void
+    @State private var showingDetails = false
+
+    private var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Choose a scan location").font(.system(size: 23, weight: .semibold))
+                    Text("Your Mac, a connected disk, or a folder you choose.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                }
+                Spacer()
+                Button(action: refresh) { Image(systemName: "arrow.clockwise").frame(width: 20, height: 20) }
+                    .help("Refresh locations").accessibilityLabel("Refresh locations").disabled(checking || refreshing)
+            }.frame(height: 52, alignment: .top)
+            HStack(alignment: .top, spacing: 24) {
+                WorkspaceScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if case .ready(let catalog, _) = phase {
+                            if !catalog.disks.isEmpty {
+                                groupTitle("Disks")
+                                ForEach(catalog.disks) { disk in row(.disk(disk)) }
+                            }
+                            if !catalog.folders.isEmpty {
+                                groupTitle("Cloud folder locations").padding(.top, catalog.disks.isEmpty ? 0 : 14)
+                                ForEach(catalog.folders, id: \.path) { folder in row(.folder(folder)) }
+                            }
+                            if catalog.disks.isEmpty && catalog.folders.isEmpty { placeholder("No locations reported", symbol: "folder") }
+                        } else if case .loading = phase {
+                            placeholder("Reading locations…", symbol: "externaldrive")
+                        } else {
+                            placeholder("Locations unavailable", symbol: "externaldrive.badge.exclamationmark")
+                        }
+                    }.padding(.trailing, 6).frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(width: 308)
+                Rectangle().fill(EbbTheme.line).frame(width: 1)
+                StoragePickerDetail(source: selected)
+            }.frame(height: 300)
+            Divider()
+            HStack(alignment: .center, spacing: 8) {
+                Text(checking ? "Checking this location…" : refreshing ? "Refreshing locations…" : actionMessage ?? phase.status)
+                    .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let details = phase.details {
+                    Button("Details") { showingDetails.toggle() }
+                        .popover(isPresented: $showingDetails) {
+                            ScrollView { Text(details).font(.system(size: 13)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16) }
+                                .frame(width: 380, height: 220)
+                        }
+                }
+            }.frame(height: 34)
+            HStack(spacing: 10) {
+                Button("Choose folder…", action: chooseFolder).disabled(checking || busy)
+                Spacer()
+                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button(checking ? "Checking…" : "Scan location", action: scan)
+                    .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
+                    .disabled(checking || refreshing || busy || selected?.canScan != true).frame(width: 126)
+            }.frame(height: 32)
+        }.padding(24).frame(width: 740, height: 548)
+            .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+    }
+
+    private func groupTitle(_ title: String) -> some View {
+        Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 12).frame(height: 22)
+    }
+
+    private func row(_ source: StoragePickerSource) -> some View {
+        StoragePickerRow(source: source, selected: selectedID == source.id) { selectedID = source.id }.disabled(checking)
+    }
+
+    private func placeholder(_ title: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(EbbTheme.secondary)
+            Text(title).font(.system(size: 14, weight: .medium))
+            Text("You can still choose a folder yourself.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
