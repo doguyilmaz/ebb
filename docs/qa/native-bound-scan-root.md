@@ -1,6 +1,6 @@
 # Descriptor-bound scan roots — engine contract
 
-November 16, 2026. Engine implementation `49c5b4b`; dedicated admission route `9b2548d`. Source-tested only: the prepared application remains 0.8.95 /341 and does not yet send this contract. Workstream 6 remains open.
+November 16, 2026. Engine implementation `49c5b4b`; dedicated admission route `9b2548d`. Native integration is now packaged in 0.8.97 /343 (`9d86f69`, `454d5df`); see [client and package verification](native-bound-source-picker.md). Workstream 6 remains open.
 
 ## Implemented
 
@@ -12,13 +12,13 @@ Bound root read failure is a terminal error rather than an ordinary denied-folde
 
 Saved metadata includes optional `rootIdentity` for bound results. This is the observed root identity, not an authorization token or a transactional filesystem snapshot. Files can change during enumeration, and the namespace can change after a successful observation. Removal still requires its existing independent guards/review.
 
-## Native-client protocol to integrate next
+## Native-client protocol
 
-1. After an explicit source choice, machine-token-only `POST /api/v1/storage/selection` with `{"path":"/absolute/selected/folder"}` captures an identity without enumerating file contents or starting a scan. The response contains `path` and an opaque `identity`.
+1. After an explicit source choice, machine-token-only `POST /api/v1/storage/selection` with `{"path":"/absolute/selected/folder"}` captures an identity without enumerating file contents or starting a scan. The response contains `path`, an opaque `identity` and the captured `objectIdentity`. For a catalog folder, send its observation as `expectedObjectIdentity` and require the same `objectIdentity` in the response; missing/mismatched acknowledgement must not enable scanning.
 2. Retain that selection with its originating engine connection; invalidate it on a changed choice, refresh/identity change, cancellation or reconnection. Reconcile it with the displayed catalog observation rather than silently accepting a different folder at the same path.
 3. Submit `root` and `expectedRootIdentity` to machine-token-only **`POST /api/v1/storage/scans`**. Missing identity/root is refused. Full scanning is enforced even if a caller sends `full:false`.
 4. **Never downgrade this request to `/scans` on 404 or other failure.** Older engines ignore unknown JSON fields, so using only the old route would not enforce the new contract across an engine replacement. The distinct route makes an unsupported old engine refuse the operation instead. The `bound-scan-root-v1` capability describes support.
-5. Carry the observed identity through subsequent relevant native rescan workflows and custom folder intake. Keep update/access/unsupported-filesystem outcomes visible within stable panel geometry. The existing 341 native preflight reread alone remains insufficient.
+5. Carry the observed identity through subsequent relevant native rescan workflows and custom folder intake. Keep update/access/unsupported-filesystem outcomes visible within stable panel geometry. The older 341 preflight reread alone was insufficient; the integrated flow is in 343.
 
 ## Verification
 
@@ -34,4 +34,4 @@ The first broad run exposed an early-cancellation compatibility regression and a
 
 ## Remaining evidence
 
-Wire the native chooser and appropriate rescan/custom-location flows to selection capture plus the dedicated bound endpoint, then package and verify the real helper journey. Actual provider/offline/removable-volume disconnection, unsupported filesystem UX, kernel-call latency/cancellation and live native interactions are still required. A context cancellation cannot itself interrupt a blocked filesystem syscall. This work is not full cloud provider support, a whole-app leak result or a complete safety audit. No current/retained .app bundle or user data was changed in this engine-only step.
+Native chooser/rescan/custom-location and disk actions are now connected to the contract; owned fixture checks against the packaged helper pass. Live native UI and real provider verification remain outstanding. Actual provider/offline/removable-volume disconnection, unsupported filesystem UX, kernel-call latency/cancellation and live native interactions are still required. A context cancellation cannot itself interrupt a blocked filesystem syscall. This work is not full cloud provider support, a whole-app leak result or a complete safety audit. The engine-only commits changed no current/retained .app bundle or user data; later packages preserve their predecessors.
