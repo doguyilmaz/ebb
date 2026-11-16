@@ -1,0 +1,95 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class AppReviewPresentationTests: XCTestCase {
+    private let container = "/SampleDisk/Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF"
+
+    func testLegacyReviewsKeepTheirExactFilenameWithoutInferringARelationship() throws {
+        let data = Data(#"{"path":"/Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF","bytes":128,"safety":"caution","action":{"kind":"trash"}}"#.utf8)
+        let item = try JSONDecoder().decode(PlanItem.self, from: data)
+        XCTAssertNil(item.appContext)
+        XCTAssertEqual(PlanItemPresentation(item: item).title, "01234567-89AB-CDEF-0123-456789ABCDEF")
+        XCTAssertNil(PlanItemPresentation(item: item).relationship)
+        XCTAssertEqual(PlanItemPresentation(item: item).detailFields.map(\.0), ["Location"])
+    }
+
+    func testRecordedContextRoundTripsAndKeepsExactTargetsAccessible() throws {
+        let context = AppReviewContext(name: "Harbor", role: "data", relation: "container-metadata", identifier: "org.fixture.Harbor")
+        let item = PlanItem(path: container, safety: "caution", action: .init(kind: "trash"), appContext: context)
+        let decoded = try JSONDecoder().decode(PlanItem.self, from: JSONEncoder().encode(item))
+        XCTAssertEqual(decoded, item)
+        let presentation = PlanItemPresentation(item: decoded)
+        XCTAssertEqual(presentation.title, "App container · 01234567…CDEF")
+        XCTAssertEqual(presentation.relationship, "Documents and settings")
+        XCTAssertEqual(presentation.detailFields.map(\.1), ["Harbor", "org.fixture.Harbor", container])
+        let future = PlanItem(path: container, safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor", role: "data", relation: "future-rule"))
+        XCTAssertEqual(PlanItemPresentation(item: future).title, "01234567-89AB-CDEF-0123-456789ABCDEF")
+        XCTAssertNil(PlanItemPresentation(item: future).relationship)
+    }
+
+    func testBrowserReviewNamesTheConnectionAndPreservesItsProgram() {
+        let program = "/Applications/Harbor.app/Contents/MacOS/Host"
+        let item = PlanItem(path: "/Library/NativeMessagingHosts/connection.json", safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor", role: "data", relation: "native-host", browser: "Google Chrome", program: program))
+        let presentation = PlanItemPresentation(item: item)
+        XCTAssertEqual(presentation.title, "connection.json")
+        XCTAssertEqual(presentation.relationship, "Google Chrome connection")
+        XCTAssertEqual(presentation.detailFields.map(\.1), ["Harbor", program, item.path])
+    }
+
+    func testLongReviewRowsAndDetailsStayBoundedInBothAppearances() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for relation in ["native-host", "container-metadata"] {
+                let name = String(repeating: "Harbor 東京 — workspace ", count: 16)
+                let context = AppReviewContext(name: name, role: "data", relation: relation, identifier: String(repeating: "org.fixture.", count: 30), browser: "Google Chrome", program: "/Applications/" + name + ".app/Contents/MacOS/Host")
+                let item = PlanItem(path: relation == "container-metadata" ? container : "/SampleDisk/Library/NativeMessagingHosts/" + name + ".json", bytes: 128, safety: "caution", action: .init(kind: "trash"), appContext: context)
+                let row = NSHostingView(rootView: PlanReviewItemRow(item: item, showsSafety: false, detailedPath: .constant(nil)).frame(width: 772).environment(\.colorScheme, scheme))
+                XCTAssertLessThanOrEqual(row.fittingSize.height, 140)
+                let details = NSHostingView(rootView: PlanItemDetails(item: item).background(EbbTheme.paper).environment(\.colorScheme, scheme))
+                details.frame.size = details.fittingSize
+                XCTAssertEqual(details.bounds.width, 420, accuracy: 1)
+                XCTAssertLessThanOrEqual(details.bounds.height, 420)
+                let window = NSWindow(contentRect: details.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.contentView = details
+                window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                defer { window.contentView = nil }
+                details.layoutSubtreeIfNeeded()
+                let bitmap = try XCTUnwrap(details.bitmapImageRepForCachingDisplay(in: details.bounds))
+                details.cacheDisplay(in: details.bounds, to: bitmap)
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-review-\(relation)-\(scheme == .dark ? "dark" : "light").png"))
+                }
+            }
+        }
+    }
+
+    func testTwoAssociationReviewFitsWithoutAnUnnecessaryListScroll() throws {
+        let items = [
+            PlanItem(path: container, bytes: 8192, safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor Studio", role: "data", relation: "container-metadata", identifier: "org.fixture.Harbor")),
+            PlanItem(path: "/SampleDisk/Library/Application Support/Google/Chrome/NativeMessagingHosts/connection.json", bytes: 4096, safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor Studio", role: "data", relation: "native-host", browser: "Google Chrome", program: "/Applications/Harbor Studio.app/Contents/MacOS/Host")),
+        ]
+        let plan = Plan(id: "fixture", created: "2026-11-17T00:00:00Z", expires: "2100-01-01T00:00:00Z", source: "native-app-reset", items: items, bytes: 12288, needsApproval: true)
+        for scheme in [ColorScheme.light, .dark] {
+            let host = NSHostingView(rootView: PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme))
+            host.frame.size = host.fittingSize
+            let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            window.contentView = host
+            defer { window.contentView = nil }
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.bounds.width, 820, accuracy: 1)
+            XCTAssertEqual(host.bounds.height, 560, accuracy: 1)
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+            XCTAssertLessThanOrEqual(try XCTUnwrap(scroll.documentView).bounds.height, scroll.contentView.bounds.height + 1)
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-review-sheet-\(scheme == .dark ? "dark" : "light").png"))
+            }
+        }
+    }
+}

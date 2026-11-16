@@ -1,0 +1,90 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/clean"
+)
+
+func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *testing.T) {
+	a, application, preferences := inspectionApp(t)
+	program := filepath.Join(application, "Contents/MacOS/Host")
+	write(t, program, 64)
+	container := filepath.Join(a.Env.Home(), "Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF")
+	document := filepath.Join(container, "Data/Documents/owned.txt")
+	write(t, document, 256)
+	metadata := filepath.Join(container, ".com.apple.containermanagerd.metadata.plist")
+	metadataBytes := []byte(`<plist version="1.0"><dict><key>MCMMetadataIdentifier</key><string>com.example.Notely</string></dict></plist>`)
+	if err := os.WriteFile(metadata, metadataBytes, 0600); err != nil {
+		t.Fatal(err)
+	}
+	registration := filepath.Join(a.Env.Home(), "Library/Application Support/Google/Chrome/NativeMessagingHosts/connection.json")
+	write(t, registration, 0)
+	manifest, _ := json.Marshal(map[string]any{"name": "fixture.connection", "type": "stdio", "path": program, "unrelatedPrivateField": "must-not-be-carried-into-review"})
+	if err := os.WriteFile(registration, manifest, 0600); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("7", 32)
+	readyInspection(t, a, application, id)
+	paths := []string{container, registration}
+	plan, err := a.Plan(clean.Request{App: application, AppInspection: id, AppPaths: &paths, Source: "native-app-reset"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Items) != 2 {
+		t.Fatalf("unexpected review targets: %+v", plan.Items)
+	}
+	for _, item := range plan.Items {
+		context := item.AppContext
+		if context == nil || context.Name != "Notely" || context.Role != "data" {
+			t.Fatalf("missing app context: %+v", item)
+		}
+		switch item.Path {
+		case container:
+			if context.Relation != "container-metadata" || context.Identifier != "com.example.Notely" || context.Program != "" {
+				t.Fatalf("container context: %+v", context)
+			}
+		case registration:
+			if context.Relation != "native-host" || context.Browser != "Google Chrome" || context.Program != program || context.Identifier != "" {
+				t.Fatalf("browser context: %+v", context)
+			}
+		default:
+			t.Fatalf("unselected target entered review: %s", item.Path)
+		}
+	}
+	saved, err := a.GetPlan(plan.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(saved)
+	if err != nil || !strings.Contains(string(encoded), `"appContext"`) || strings.Contains(string(encoded), "must-not-be-carried-into-review") {
+		t.Fatalf("review serialization: %s %v", encoded, err)
+	}
+	// Presentation fields cannot replace the private identity proof, even if a
+	// caller changes them to agree with newly substituted container metadata.
+	for index := range plan.Items {
+		plan.Items[index].AppContext.Identifier = "com.example.Other"
+		plan.Items[index].AppContext.Program = preferences
+	}
+	changed := strings.ReplaceAll(string(metadataBytes), "com.example.Notely", "com.example.Other")
+	if err := os.WriteFile(metadata, []byte(changed), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Approve(plan.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Execute(context.Background(), plan.ID, nil); !errors.Is(err, ErrAppInspectionChanged) {
+		t.Fatalf("changed observation was not refused: %v", err)
+	}
+	for _, path := range []string{application, preferences, registration, document, program} {
+		if _, err := os.Lstat(path); err != nil {
+			t.Fatalf("refused review changed %s: %v", path, err)
+		}
+	}
+}

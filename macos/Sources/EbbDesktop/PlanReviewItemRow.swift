@@ -22,12 +22,13 @@ struct PlanReviewItemRow: View {
     }
 
     var body: some View {
+        let presentation = PlanItemPresentation(item: item)
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: item.blocked != nil || item.action.kind == "manual" ? "lock" : item.action.kind == "command" ? "terminal" : "trash")
                 .font(.system(size: 17)).foregroundStyle(EbbTheme.muted).frame(width: 23).padding(.top, 3).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(URL(fileURLWithPath: item.path).lastPathComponent).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                    Text(presentation.title).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle)
                     Spacer(minLength: 0)
                     if showsSafety { EbbBadge(text: item.safety) }
                     Text(DiskFormat.bytes(item.bytes)).font(.system(size: 14, weight: .medium)).monospacedDigit().fixedSize()
@@ -42,8 +43,10 @@ struct PlanReviewItemRow: View {
                     }.buttonStyle(.plain).focused($detailsFocused).modifier(QuietFocusStyle())
                         .popover(isPresented: showingDetails, arrowEdge: .leading) { PlanItemDetails(item: item).onExitCommand { detailedPath = nil } }
                 }.foregroundStyle(EbbTheme.muted)
-                Text(unprocessed ? "Not processed · prepare a new review to include this item" : item.blocked.map { "Kept · " + $0 } ?? action)
+                Text(unprocessed ? "Not processed · prepare a new review to include this item" : item.blocked.map { "Kept · " + $0 } ?? [presentation.relationship, action].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 13)).foregroundStyle(item.blocked != nil || item.action.kind == "delete" || item.action.kind == "empty-trash" ? EbbTheme.orange : EbbTheme.secondary)
+                    .lineLimit(2)
+                    .help(item.blocked ?? presentation.relationship ?? action)
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(item.warnings, id: \.self) { Text($0).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
                 if let hint = item.action.hint { Text(hint).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }

@@ -418,6 +418,15 @@ export interface Catalogue {
   revision?: string;
 }
 
+export interface AppReviewContext {
+  name: string;
+  role: string;
+  relation?: string;
+  identifier?: string;
+  browser?: string;
+  program?: string;
+}
+
 export interface PlanItem {
   path: string;
   title?: string;
@@ -428,6 +437,7 @@ export interface PlanItem {
   findingId?: string;
   warnings?: string[] | null;
   blocked?: string;
+  appContext?: AppReviewContext | null;
 }
 
 export interface Plan {

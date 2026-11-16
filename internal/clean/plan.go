@@ -27,17 +27,18 @@ import (
 const planLifetime = 10 * time.Minute
 
 type Item struct {
-	Path            string         `json:"path"`
-	Title           string         `json:"title,omitempty"`
-	Dev             int64          `json:"-"`
-	Ino             uint64         `json:"-"`
-	Bytes           uint64         `json:"bytes"`
-	Safety          finding.Safety `json:"safety"`
-	Action          finding.Action `json:"action"`
-	Command         []string       `json:"command,omitempty"`
-	FindingID       string         `json:"findingId,omitempty"`
-	Warnings        []string       `json:"warnings,omitempty"`
-	Blocked         string         `json:"blocked,omitempty"`
+	Path            string            `json:"path"`
+	Title           string            `json:"title,omitempty"`
+	Dev             int64             `json:"-"`
+	Ino             uint64            `json:"-"`
+	Bytes           uint64            `json:"bytes"`
+	Safety          finding.Safety    `json:"safety"`
+	Action          finding.Action    `json:"action"`
+	Command         []string          `json:"command,omitempty"`
+	FindingID       string            `json:"findingId,omitempty"`
+	Warnings        []string          `json:"warnings,omitempty"`
+	Blocked         string            `json:"blocked,omitempty"`
+	AppContext      *AppReviewContext `json:"appContext,omitempty"`
 	duplicate       *duplicateProof
 	folderDuplicate *dupes.FolderSelection
 	fileVersion     *dupes.FileStamp

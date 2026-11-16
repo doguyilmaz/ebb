@@ -14,6 +14,7 @@ struct ReviewDescription {
     }
 
     private var appSubject: String {
+        if let name = review.plan.items.compactMap(\.appContext?.name).first(where: { !$0.isEmpty }) { return name }
         if let bundle = review.plan.items.first(where: { URL(fileURLWithPath: $0.path).pathExtension == "app" }) {
             return URL(fileURLWithPath: bundle.path).deletingPathExtension().lastPathComponent
         }

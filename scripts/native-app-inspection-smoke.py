@@ -182,6 +182,15 @@ def run_owned(engine, scratch, owner):
                 code, plan = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(path) for path in paths], "source": "native-app-smoke"})
                 check(code == 200 and plan["needsApproval"], "owned private review was not created with explicit approval")
                 check(all(not item.get("blocked") for item in plan["items"]), "owned private review contains a blocked item")
+                for item in plan["items"]:
+                    context = item.get("appContext", {})
+                    check(context.get("name") == "Ebb Inspection Fixture" and context.get("role") == ("application" if item["path"] == str(app) else "data"), "review lost its selected-app context")
+                    if item["path"] == str(registration):
+                        check(context.get("relation") == "native-host" and context.get("browser") == "Google Chrome" and context.get("program") == str(executable), "review lost its exact browser connection")
+                    if item["path"] == str(container):
+                        check(context.get("relation") == "container-metadata" and context.get("identifier") == "com.example.ebbInspectionFixture", "review lost its recorded container identity")
+                code, saved = request(base, token, "GET", "/plans/" + plan["id"])
+                check(code == 200 and saved["items"] == plan["items"], "saved review changed its recorded item context")
                 code, _ = request(base, token, "POST", "/plans/" + plan["id"] + "/approve")
                 check(code == 200, "owned private review could not be approved")
                 return plan
@@ -201,6 +210,7 @@ def run_owned(engine, scratch, owner):
                 code, refused = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(unselected)], "source": "native-app-smoke"})
                 check(code == 400, "browser reference broadened selection beyond the exact registration")
             connection_review = review(identifier, [registration])
+            result["checks"].append("prepared and saved reviews retain exact selected-app relationship context")
             registration.write_bytes(expected[registration] + b" ")
             code, stale_connection = request(base, token, "POST", "/plans/" + connection_review["id"] + "/execute")
             check(code == 409 and stale_connection.get("code") == "app-inspection-changed" and registration.exists(), "changed browser registration was removed")

@@ -27,7 +27,7 @@ struct PlanReviewView: View {
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
         if approvedElsewhere { return "Waiting for the client" }
-        return appReset ? "Review the app reset" : appRemoval ? "Review the removal" : "Review the cleanup"
+        return appReset ? "Review app data" : appRemoval ? "Review the removal" : "Review the cleanup"
     }
     private var subtitle: String {
         if finished {
@@ -36,6 +36,10 @@ struct PlanReviewView: View {
             return "The result for each selected item is shown below."
         }
         if approvedElsewhere { return "This review is approved. The requesting client can run it until it expires." }
+        if appReset && !approveOnly {
+            let name = plan.items.compactMap(\.appContext?.name).first ?? "The app"
+            return "\(name) stays installed. Review only the selected data below."
+        }
         return approveOnly ? "Approval lets the requesting client run these actions. Every item is checked again first." : "Check the files and locations before anything changes."
     }
 

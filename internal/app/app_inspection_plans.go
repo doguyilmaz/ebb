@@ -66,6 +66,7 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 	}
 	// Every direct app removal, including data reset, is an explicit review.
 	plan.NeedsApproval = true
+	attachAppReviewContext(plan, inspection.Summary())
 	if entry.state.Expires.Before(plan.Expires) {
 		plan.Expires = entry.state.Expires
 	}

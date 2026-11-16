@@ -53,6 +53,23 @@ struct ReviewLifecycleTests {
         }
     }
 
+    @Test func savedAppReviewRetainsItsRecordedContextWithoutChangingSelection() async throws {
+        let context = AppReviewContext(name: "Harbor", role: "data", relation: "container-metadata", identifier: "org.fixture.Harbor")
+        let item = PlanItem(path: "/SampleDisk/Library/Containers/fixture", bytes: 128, safety: "caution", action: .init(kind: "trash"), appContext: context)
+        try await fixture(source: "native-app-reset", items: [item]) { store, review, token in
+            #expect(ReviewDescription(review: review).title == "Harbor · app data")
+            store.selectedPaths = ["/unrelated/selection"]
+            await store.refreshReviews()
+            await store.openReview(review)
+            #expect(store.reviewPlan?.items.first?.appContext == context)
+            store.reviewPlan = nil
+            await store.openReview(review)
+            #expect(store.reviewPlan?.items == [item])
+            #expect(store.selectedPaths == ["/unrelated/selection"])
+            #expect(await ReviewFixtureTransport.shared.writes(token).isEmpty)
+        }
+    }
+
     @Test func runningOrUnknownReviewsNeverBecomeExecutable() async throws {
         for state in ["running", "future-state"] {
             try await fixture(state: state) { store, review, token in
