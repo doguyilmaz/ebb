@@ -2,13 +2,15 @@
 
 Source review: November 16, 2026, ebb `f0bc65c`. This adds concrete work to parent workstream 4 in [NATIVE-REMAINING.md](NATIVE-REMAINING.md); it does not replace the other six workstreams or the broader product brief. Current native package remains **0.8.108 /354**. This review changes no discovery/removal code and certifies no runtime security property.
 
+Implementation follow-up: source `e6a9b39`, prepared **0.8.109 /355**, delivers four per-user browser registry adapters, native presentation and exact review/Trash/Undo fixture verification. [Current evidence and pending live/coverage gates](qa/native-browser-connections.md). The source comparison below retains its original `f0bc65c` boundary; its missing-adapter statements are historical.
+
 ## Reference revisions and review boundary
 
 GitHub's `main` commit and complete tree responses were read directly. Pearcleaner is still `7724df7111bff82ae243301cf701992ef05ecf19`; Mole is now `ee7be609c70a568d7bc386b1442963f47c6a33ed`, 24 commits after the earlier `4abf105` review. In the compared uninstall/protection/receipt paths, only `lib/core/app_protection.sh` changed. Its added rule protects Claude conversation/file-history data; it is not a newly added uninstall discovery mechanism. The gaps below were present at the reference revision even when the earlier ebb matrix did not itemize them.
 
 The [reference manifest](qa/native-app-discovery-review.json) records exact URLs, hashes, reviewed ranges and unreviewed retrieved files. No reference source, asset or executable is incorporated into ebb. No reference code, target build, test, launchd command or user's configuration was executed/read as a runtime probe. This is focused source/feature analysis using security-audit guidance, not the six-phase full security audit or a claim of exhaustive repository coverage.
 
-## Source-traced differences
+## Source-traced differences at f0bc65c
 
 | Capability | Reference behavior | Current ebb boundary and delivery requirement |
 | --- | --- | --- |

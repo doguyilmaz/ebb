@@ -1,6 +1,6 @@
 # Native redesign workstream
 
-Current remaining-work index: [NATIVE-REMAINING.md](NATIVE-REMAINING.md). Update this index across sessions; completed checkpoints below do not close the broader workstreams. Latest prepared/live-verified package is **0.8.108 /354**; all delivery entries below retain their historical observation date. [Current app-discovery requirements](NATIVE-APP-DISCOVERY.md) supplement the original feature scope.
+Current remaining-work index: [NATIVE-REMAINING.md](NATIVE-REMAINING.md). Update this index across sessions; completed checkpoints below do not close the broader workstreams. Latest prepared package is **0.8.109 /355** ([browser connection evidence and pending live QA](qa/native-browser-connections.md)); latest live-verified package remains **0.8.108 /354**; all delivery entries below retain their historical observation date. [Current app-discovery requirements](NATIVE-APP-DISCOVERY.md) supplement the original feature scope.
 
 Prepared **0.8.90 /336**, source `e7cedda`: [preference save-state geometry](qa/native-preferences-stability.md). Corrected roughly 55-point action and 30-point feedback shifts during saving, with fixed progress/error space and stable controls. Eleven related functions passed across validation runs; live sandbox save and restoration passed. Earlier 62 apps are preserved; 893 MB of completed scratch output removed. The persistent backlog remains open beyond this verified item.
 
