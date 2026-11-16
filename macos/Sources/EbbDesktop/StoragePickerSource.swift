@@ -38,6 +38,10 @@ enum StoragePickerSource: Equatable, Identifiable {
         case .folder(let value): return value.state == "observed" && value.observation?.identity.isEmpty == false
         }
     }
+    var objectIdentity: String? {
+        guard case .folder(let value) = self else { return nil }
+        return value.observation?.identity
+    }
     var explanation: String {
         switch self {
         case .disk(let value):

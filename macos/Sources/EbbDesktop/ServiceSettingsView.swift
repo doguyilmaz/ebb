@@ -61,7 +61,7 @@ struct ServiceSettingsView: View {
                             Task { await deny(origin) }
                         }
                         ConnectionDisksCard(disks: disks, loaded: web != nil, connected: store.client != nil, failed: error != nil, busy: store.working) { disk in
-                            Task { await store.scan(root: disk.path) }
+                            Task { await store.scan(root: disk.path, bindChosenLocation: true) }
                         }
                     }.frame(maxWidth: .infinity, alignment: .topLeading)
                 }.fixedSize(horizontal: false, vertical: true)

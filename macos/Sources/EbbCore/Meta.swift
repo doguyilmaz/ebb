@@ -4,6 +4,7 @@ public struct Meta: Codable, Sendable, Equatable, Identifiable {
     public let id: String
     public let time: String
     public let root: String
+    public let rootIdentity: String?
     public let used: UInt64
     public let free: UInt64
     public let scanned: UInt64
@@ -15,10 +16,11 @@ public struct Meta: Codable, Sendable, Equatable, Identifiable {
     public let incremental: Bool?
     public let changed: UInt64?
 
-    public init(id: String, time: String, root: String, used: UInt64 = 0, free: UInt64 = 0, scanned: UInt64 = 0, elapsed: Int64 = 0, dirs: UInt64 = 0, files: UInt64 = 0, eventId: UInt64? = nil, fseventsUuid: String? = nil, incremental: Bool? = nil, changed: UInt64? = nil) {
+    public init(id: String, time: String, root: String, used: UInt64 = 0, free: UInt64 = 0, scanned: UInt64 = 0, elapsed: Int64 = 0, dirs: UInt64 = 0, files: UInt64 = 0, eventId: UInt64? = nil, fseventsUuid: String? = nil, incremental: Bool? = nil, changed: UInt64? = nil, rootIdentity: String? = nil) {
         self.id = id
         self.time = time
         self.root = root
+        self.rootIdentity = rootIdentity
         self.used = used
         self.free = free
         self.scanned = scanned

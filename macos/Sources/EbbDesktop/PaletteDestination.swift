@@ -14,7 +14,7 @@ enum PaletteDestination {
         case .fullScan: Task { await store.scan(root: store.status?.last?.root, full: true) }
         case .chooseFolder: store.showStoragePicker = true
         case .appUpdates: store.showAppsPage(.updates)
-        case .disk(let path): Task { await store.scan(root: path) }
+        case .disk(let path): Task { await store.scan(root: path, bindChosenLocation: true) }
         case .preset(let id): Task { await store.plan(.init(preset: id, source: "ui")) }
         case .file(let item):
             Task {

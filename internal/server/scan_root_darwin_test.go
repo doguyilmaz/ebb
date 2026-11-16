@@ -61,3 +61,40 @@ func TestBoundScanHTTPSelectionRejectsReplacementWithoutChangingLast(t *testing.
 		t.Fatal("missing identity started a scan")
 	}
 }
+
+func TestStorageSelectionBindsCatalogObservationWithoutStartingScan(t *testing.T) {
+	c, root := scanned(t)
+	t.Cleanup(func() { <-c.app.BeginShutdown() })
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"path": root})
+	code, selected := c.post("/api/v1/storage/selection", "", true, string(body))
+	if code != 200 {
+		t.Fatalf("capture: %d %+v", code, selected)
+	}
+	identity, ok := selected["identity"].(string)
+	if !ok {
+		t.Fatal("missing identity")
+	}
+	parts := strings.Split(identity, ":")
+	if len(parts) != 5 {
+		t.Fatalf("identity shape: %q", identity)
+	}
+	object := parts[1] + ":" + parts[2]
+	for _, expected := range []string{object, "changed-object"} {
+		body, _ = json.Marshal(map[string]string{"path": root, "expectedObjectIdentity": expected})
+		code, response := c.post("/api/v1/storage/selection", "", true, string(body))
+		if expected == object {
+			if code != 200 || response["identity"] != identity {
+				t.Fatalf("matching observation: %d %+v", code, response)
+			}
+		} else if code != 409 || response["code"] != "scan-location-changed" {
+			t.Fatalf("changed observation: %d %+v", code, response)
+		}
+		if c.app.ScanState().Running {
+			t.Fatal("metadata capture started a scan")
+		}
+	}
+}

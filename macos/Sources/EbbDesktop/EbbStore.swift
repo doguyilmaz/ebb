@@ -275,26 +275,42 @@ final class EbbStore: ObservableObject {
         } catch { if self.client === client, settingsReadRequest == request, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
-    func scan(root: String? = nil, full: Bool = true) async {
+    func scan(root: String? = nil, full: Bool = true, expectedRootIdentity: String? = nil, bindChosenLocation: Bool = false) async {
         guard !Task.isCancelled, let client, !working else { return }
         busyAction = "Starting scan…"
         let location = root ?? status?.defaultRoot ?? "/System/Volumes/Data"
         let previous = status?.last
+        var identity = expectedRootIdentity ?? (previous?.root == location ? previous?.rootIdentity : nil)
+        let requiresBinding = bindChosenLocation || identity != nil
+        let readsAllFolders = full || requiresBinding
         liveScan.notice = nil
         liveScan.stopped = false
         liveScan.stopRequested = false
-        liveScan.command = .starting(full ? .full : .changes, root: location)
+        liveScan.command = .starting(readsAllFolders ? .full : .changes, root: location)
         defer { if self.client === client { busyAction = nil; liveScan.command = .idle } }
         do {
-            let _: ScanState = try await client.post("/scans", body: ScanRequest(root: location, full: full))
+            if bindChosenLocation {
+                busyAction = "Checking location…"
+                let selection: StorageSelection = try await client.post("/storage/selection", body: StorageSelectionRequest(path: location), timeout: 12)
+                guard self.client === client, !Task.isCancelled else { return }
+                guard selection.path == location, !selection.identity.isEmpty, selection.identity.count <= 160 else {
+                    error = "This location couldn’t be verified. Choose it again."
+                    return
+                }
+                identity = selection.identity
+                busyAction = "Starting scan…"
+            }
+            let _: ScanState = try await client.post(identity == nil ? "/scans" : "/storage/scans", body: ScanRequest(root: location, full: readsAllFolders, expectedRootIdentity: identity))
             guard self.client === client, !Task.isCancelled else { return }
             let current: Status = try await client.get("/status")
             guard self.client === client, !Task.isCancelled else { return }
             await reconcile(current)
             guard self.client === client, !Task.isCancelled else { return }
-            if full, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
+            if readsAllFolders, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
                 error = "The engine did not confirm a new scan. Reconnect and try again."
             }
+        } catch EbbClientError.http(let status, _, _) where requiresBinding && (status == 404 || status == 405) {
+            if self.client === client, !Task.isCancelled { error = "Update the background service before scanning this location. Your previous results are still available." }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
             if self.client === client, !Task.isCancelled { liveScan.notice = .operationBusy }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "engine-updating" {
@@ -323,7 +339,7 @@ final class EbbStore: ObservableObject {
         picker.allowsMultipleSelection = false
         picker.prompt = "Scan folder"
         guard await picker.begin() == .OK, let url = picker.url, client === owner, !Task.isCancelled else { return }
-        await scan(root: url.path)
+        await scan(root: url.path, bindChosenLocation: true)
     }
 
     func openFolder(_ path: String) async {

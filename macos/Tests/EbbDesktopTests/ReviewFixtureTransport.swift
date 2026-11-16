@@ -7,6 +7,7 @@ actor ReviewFixtureTransport {
         var reviews: [PendingReview]
         var writes: [String] = []
         var reads: [String] = []
+        var requests: [RecordedFixtureRequest] = []
         var execution: PlanResult?
         var issue: String?
         var readFailure: String?
@@ -41,6 +42,7 @@ actor ReviewFixtureTransport {
     func failWrites(_ token: String, message: String) { fixtures[token]?.writeFailure = message }
     func writes(_ token: String) -> [String] { fixtures[token]?.writes ?? [] }
     func reads(_ token: String) -> [String] { fixtures[token]?.reads ?? [] }
+    func requests(_ token: String) -> [RecordedFixtureRequest] { fixtures[token]?.requests ?? [] }
     func setOperationPages(_ token: String, pages: [String: OperationPageResponse], failures: [String: Int] = [:]) {
         fixtures[token]?.operationPages = pages; fixtures[token]?.operationPageFailures = failures
     }
@@ -51,6 +53,19 @@ actor ReviewFixtureTransport {
 
     func respond(_ request: URLRequest) async throws -> (Int, Data) {
         let token = String((request.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
+        if let url = request.url {
+            var body = request.httpBody ?? Data()
+            if body.isEmpty, let stream = request.httpBodyStream {
+                stream.open(); defer { stream.close() }
+                var buffer = [UInt8](repeating: 0, count: 4096)
+                while true {
+                    let count = stream.read(&buffer, maxLength: buffer.count)
+                    if count <= 0 { break }
+                    body.append(contentsOf: buffer.prefix(count))
+                }
+            }
+            fixtures[token]?.requests.append(.init(method: request.httpMethod ?? "GET", path: url.path, body: body))
+        }
         if let gate = gates[token], let endpoint = request.url?.lastPathComponent { await gate.pause(endpoint) }
         guard var fixture = fixtures[token], let url = request.url else { throw URLError(.badURL) }
         let endpoint = url.lastPathComponent

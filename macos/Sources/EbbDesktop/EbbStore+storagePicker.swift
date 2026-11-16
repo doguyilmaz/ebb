@@ -3,8 +3,8 @@ extension EbbStore {
         guard let action = pendingStorageAction else { return }
         pendingStorageAction = nil
         switch action {
-        case .scan(let path, let owner):
-            Task { if client === owner { await scan(root: path, full: true) } }
+        case .scan(let selection, let owner):
+            Task { if client === owner { await scan(root: selection.path, full: true, expectedRootIdentity: selection.identity) } }
         case .chooseFolder: Task { await browseForScan() }
         }
     }

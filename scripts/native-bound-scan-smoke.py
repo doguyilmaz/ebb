@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Verify bound selection/scanning using a packaged helper and an owned sandbox."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def request(base, token, method, path, body=None):
+    req = Request(base + path, data=None if body is None else json.dumps(body).encode(), method=method)
+    req.add_header("Authorization", "Bearer " + token)
+    req.add_header("Content-Type", "application/json")
+    try:
+        response = urlopen(req, timeout=10)
+    except HTTPError as error:
+        response = error
+    with response:
+        raw = response.read()
+        return response.status, json.loads(raw) if raw else None
+
+
+def settled(base, token):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        code, value = request(base, token, "GET", "/status")
+        check(code == 200 and value.get("sandboxed"), "lost sandbox connection")
+        if not value["scan"]["running"]:
+            return value
+        time.sleep(0.05)
+    raise RuntimeError("owned scan did not settle")
+
+
+def run(engine):
+    scratch = Path(tempfile.mkdtemp(prefix="ebb-bound-scan-smoke-")).resolve()
+    home = scratch / "home"
+    folder = home / "Documents"
+    folder.mkdir(parents=True, mode=0o700)
+    original = b"owned bound scan fixture\n" * 4096
+    (folder / "keep.bin").write_bytes(original)
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    process = None
+    try:
+        with tempfile.TemporaryFile() as log:
+            process = subprocess.Popen([str(engine), "serve", "--port", str(port)], env=dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1"), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            state = home / ".local/state/ebb"
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                check(process.poll() is None, "owned helper exited during startup")
+                record = state / "server.json"
+                if record.exists():
+                    value = json.loads(record.read_text())
+                    if value.get("pid") == process.pid and value.get("port") == port:
+                        break
+                time.sleep(0.05)
+            else:
+                raise RuntimeError("owned helper did not publish its record")
+            token = (state / "ui-token").read_text().strip()
+            base = f"http://127.0.0.1:{port}/api/v1"
+            code, health = request(base, token, "GET", "/health")
+            check(code == 200 and "bound-scan-root-v1" in health.get("capabilities", []), "packaged capability missing")
+            settled(base, token)
+            code, selection = request(base, token, "POST", "/storage/selection", {"path": str(folder)})
+            check(code == 200 and selection.get("path") == str(folder), "selection capture failed")
+            identity = selection["identity"]
+            parts = identity.split(":")
+            check(len(parts) == 5 and parts[0] == "mac1", "native volume identity missing")
+            observed = ":".join(parts[1:3])
+            for expected, wanted in [(observed, 200), ("changed-object", 409)]:
+                code, _ = request(base, token, "POST", "/storage/selection", {"path": str(folder), "expectedObjectIdentity": expected})
+                check(code == wanted, "catalog observation was not enforced")
+            check(not settled(base, token).get("last"), "metadata capture unexpectedly scanned")
+            previous = None
+            for _ in range(2):
+                code, _ = request(base, token, "POST", "/storage/scans", {"root": str(folder), "expectedRootIdentity": identity, "full": False})
+                check(code == 202, "bound scan admission failed")
+                status = settled(base, token)
+                check(not status["scan"].get("error"), "bound scan failed")
+                last = status.get("last")
+                check(last and last.get("rootIdentity") == identity and last.get("root") == str(folder), "saved result lost selected identity")
+                check(not last.get("incremental"), "bound request silently used unbound incremental reading")
+                if previous:
+                    check(last["id"] != previous["id"], "rescan reused old result")
+                previous = last
+            print("ok    packaged capture, catalog observation, bound scan/rescan and saved identity")
+            moved = home / "Documents.original"
+            folder.rename(moved)
+            folder.mkdir()
+            replacement = b"replacement must not become the selected result"
+            (folder / "replacement.bin").write_bytes(replacement)
+            code, _ = request(base, token, "POST", "/storage/scans", {"root": str(folder), "expectedRootIdentity": identity, "full": True})
+            check(code == 202, "stale selection admission failed unexpectedly")
+            rejected = settled(base, token)
+            check("selected scan location changed" in rejected["scan"].get("error", ""), "replacement not rejected")
+            check(rejected.get("last") == previous, "failed scan replaced saved results")
+            check((moved / "keep.bin").read_bytes() == original and (folder / "replacement.bin").read_bytes() == replacement, "fixture contents changed")
+            print("ok    replacement refused, previous result and both trees preserved")
+    finally:
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+        if process is None or process.poll() is not None:
+            shutil.rmtree(scratch)
+        else:
+            print("Owned helper is still draining; fixture retained at " + str(scratch))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("engine", type=Path)
+    engine = parser.parse_args().engine.resolve(strict=True)
+    check(engine.is_file() and os.access(engine, os.X_OK), "engine must be executable")
+    run(engine)

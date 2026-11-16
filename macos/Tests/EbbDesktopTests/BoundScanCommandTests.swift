@@ -1,0 +1,113 @@
+import EbbCore
+import Foundation
+import Testing
+@testable import EbbDesktop
+
+@MainActor
+struct BoundScanCommandTests {
+    private func fixture(_ body: (EbbStore, EbbClient, String) async throws -> Void) async throws {
+        let token = "bound-command-" + UUID().uuidString
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let store = EbbStore(); store.connection = .ready(client)
+        store.status = Status(version: "0.8.96", scan: ScanState(running: false), last: Meta(id: "saved", time: "", root: "/chosen", rootIdentity: "saved-identity"), defaultRoot: "/chosen", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        do { try await body(store, client, token) }
+        catch { await store.stop(); await ReviewFixtureTransport.shared.unregister(token); throw error }
+        await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    @Test func boundScansAndRescansUseOnlyTheDedicatedRouteWithTheChosenIdentity() async throws {
+        for supplied in [false, true] {
+            try await fixture { store, _, token in
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 409, data: Data(#"{"error":"fixture busy","code":"operation-busy"}"#.utf8))
+                await store.scan(full: false, expectedRootIdentity: supplied ? "chosen-identity" : nil)
+                let writes = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
+                #expect(writes.count == 1)
+                let request = try #require(writes.first)
+                #expect(request.path == "/api/v1/storage/scans")
+                let body = try JSONDecoder().decode(ScanRequest.self, from: request.body)
+                #expect(body.root == "/chosen" && body.full)
+                #expect(body.expectedRootIdentity == (supplied ? "chosen-identity" : "saved-identity"))
+                #expect(store.busyAction == nil && store.error == nil)
+            }
+        }
+    }
+
+    @Test func differentRootsNeverInheritThePreviousRootIdentity() async throws {
+        try await fixture { store, _, token in
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/scans", status: 409, data: Data(#"{"error":"fixture busy","code":"operation-busy"}"#.utf8))
+            await store.scan(root: "/different", full: false)
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            let request = try #require(requests.first)
+            #expect(request.path == "/api/v1/scans")
+            let body = try JSONDecoder().decode(ScanRequest.self, from: request.body)
+            #expect(body.root == "/different" && !body.full && body.expectedRootIdentity == nil)
+        }
+    }
+
+    @Test func unavailableBoundRouteDoesNotDowngradeOrReplacePreviousResults() async throws {
+        for status in [404, 405] {
+            try await fixture { store, _, token in
+                let previous = store.status?.last
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: status, data: Data(#"{"error":"unsupported"}"#.utf8))
+                await store.scan()
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(requests.map(\.path) == ["/api/v1/storage/scans"])
+                #expect(store.status?.last == previous)
+                #expect(store.error?.contains("Update the background service") == true)
+                #expect(store.busyAction == nil && store.liveScan.command == .idle)
+            }
+        }
+    }
+
+    @Test func customFolderCapturesBeforeScanningAndNeverAcceptsMismatchedCapture() async throws {
+        for matches in [true, false] {
+            try await fixture { store, _, token in
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: try JSONSerialization.data(withJSONObject: ["path": matches ? "/custom" : "/wrong", "identity": "custom-identity"]))
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 409, data: Data(#"{"error":"fixture busy","code":"operation-busy"}"#.utf8))
+                await store.scan(root: "/custom", bindChosenLocation: true)
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(requests.map(\.path) == (matches ? ["/api/v1/storage/selection", "/api/v1/storage/scans"] : ["/api/v1/storage/selection"]))
+                if matches {
+                    let body = try JSONDecoder().decode(ScanRequest.self, from: #require(requests.last).body)
+                    #expect(body.root == "/custom" && body.full && body.expectedRootIdentity == "custom-identity")
+                } else { #expect(store.error?.contains("couldn’t be verified") == true) }
+            }
+        }
+    }
+
+    @Test func retiredOrCancelledCustomFolderCaptureCannotStartAScan() async throws {
+        for retirement in ["stop", "cancel"] {
+            try await fixture { store, client, token in
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: Data(#"{"path":"/custom","identity":"custom-identity"}"#.utf8))
+                let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
+                let pending = Task { await store.scan(root: "/custom", bindChosenLocation: true) }
+                await gate.waitUntilHeld()
+                #expect(store.busyAction == "Checking location…")
+                if retirement == "stop" { await store.stop(); #expect(store.client !== client) }
+                else { pending.cancel() }
+                await gate.release(); await pending.value
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(requests.map(\.path) == ["/api/v1/storage/selection"])
+                #expect(store.error == nil && store.busyAction == nil)
+            }
+        }
+    }
+    @Test func acknowledgedBoundScanPublishesRunningStatusWithoutLosingSavedIdentity() async throws {
+        try await fixture { store, _, token in
+            let previous = try #require(store.status?.last)
+            let running = Status(version: "0.8.96", scan: ScanState(running: true), last: previous, defaultRoot: "/chosen", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202, data: try JSONEncoder().encode(ScanState(running: true)))
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(running))
+            await store.scan(root: "/chosen")
+            #expect(store.status?.scan.running == true && store.status?.last?.rootIdentity == "saved-identity")
+            #expect(store.busyAction == nil && store.error == nil)
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/storage/scans", "/api/v1/status"])
+        }
+    }
+
+}

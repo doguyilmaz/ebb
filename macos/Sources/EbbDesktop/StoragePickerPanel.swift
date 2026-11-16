@@ -5,6 +5,7 @@ struct StoragePickerPanel: View {
     @Binding var selectedID: String?
     let checking: Bool
     var refreshing = false
+    var selectionReady = true
     let actionMessage: String?
     let busy: Bool
     let refresh: () -> Void
@@ -63,12 +64,12 @@ struct StoragePickerPanel: View {
                 }
             }.frame(height: 34)
             HStack(spacing: 10) {
-                Button("Choose folder…", action: chooseFolder).disabled(checking || busy)
+                Button("Choose folder…", action: chooseFolder).disabled(busy)
                 Spacer()
                 Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Button(checking ? "Checking…" : "Scan location", action: scan)
                     .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                    .disabled(checking || refreshing || busy || selected?.canScan != true).frame(width: 126)
+                    .disabled(checking || refreshing || busy || !selectionReady || selected?.canScan != true).frame(width: 126)
             }.frame(height: 32)
         }.padding(24).frame(width: 740, height: 548)
             .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
@@ -79,7 +80,7 @@ struct StoragePickerPanel: View {
     }
 
     private func row(_ source: StoragePickerSource) -> some View {
-        StoragePickerRow(source: source, selected: selectedID == source.id) { selectedID = source.id }.disabled(checking)
+        StoragePickerRow(source: source, selected: selectedID == source.id) { selectedID = source.id }.disabled(refreshing)
     }
 
     private func placeholder(_ title: String, symbol: String) -> some View {
