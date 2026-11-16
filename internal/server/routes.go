@@ -31,6 +31,7 @@ func (s *Server) dataRoutes() {
 	})
 	s.api("GET /api/v1/volumes", func(http.ResponseWriter, *http.Request) (any, error) { return volume.Disks(), nil })
 	s.local("GET /api/v1/storage/locations", s.storageLocations)
+	s.local("POST /api/v1/storage/selection", s.storageSelection)
 	s.api("GET /api/v1/sources", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Sources() })
 	s.api("GET /api/v1/packages", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Packages() })
 	s.api("GET /api/v1/apps", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.app.Apps(r.Context()) })
@@ -144,7 +145,10 @@ func (s *Server) startScan(_ http.ResponseWriter, r *http.Request) (any, error) 
 			return nil, err
 		}
 	}
-	if err := s.StartScan(app.ScanOptions{Root: req.Root, Threads: req.Threads, Gentle: req.Gentle, Full: req.Full}, nil); err != nil {
+	if req.ExpectedRootIdentity != "" && (req.Root == "" || len(req.ExpectedRootIdentity) > 160) {
+		return nil, badRequest("a bound scan needs an explicit root and a bounded identity")
+	}
+	if err := s.StartScan(app.ScanOptions{Root: req.Root, Threads: req.Threads, Gentle: req.Gentle, Full: req.Full, ExpectedRootIdentity: req.ExpectedRootIdentity}, nil); err != nil {
 		return nil, err
 	}
 	return accepted{s.app.ScanState()}, nil

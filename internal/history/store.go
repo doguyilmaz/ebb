@@ -24,15 +24,18 @@ const (
 )
 
 type Meta struct {
-	ID      string        `json:"id"`
-	Time    time.Time     `json:"time"`
-	Root    string        `json:"root"`
-	Used    uint64        `json:"used"`
-	Free    uint64        `json:"free"`
-	Scanned uint64        `json:"scanned"`
-	Elapsed time.Duration `json:"elapsed"`
-	Dirs    uint64        `json:"dirs"`
-	Files   uint64        `json:"files"`
+	ID   string    `json:"id"`
+	Time time.Time `json:"time"`
+	Root string    `json:"root"`
+	// RootIdentity describes a descriptor-bound scan's directory/volume at
+	// observation time. It is not a cleanup or removal authorization token.
+	RootIdentity string        `json:"rootIdentity,omitempty"`
+	Used         uint64        `json:"used"`
+	Free         uint64        `json:"free"`
+	Scanned      uint64        `json:"scanned"`
+	Elapsed      time.Duration `json:"elapsed"`
+	Dirs         uint64        `json:"dirs"`
+	Files        uint64        `json:"files"`
 	// EventID and FSEvents (the volume's FSEvents history UUID) mark where the
 	// scan stands in the volume's change history, for incremental updates.
 	EventID     uint64 `json:"eventId,omitempty"`

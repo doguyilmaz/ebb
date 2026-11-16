@@ -22,14 +22,15 @@ import (
 )
 
 type Options struct {
-	Root             string
-	Threads          int    // 0 → min(8, NumCPU)
-	Gentle           bool   // throttled I/O for background scans
-	SmallThreshold   uint64 // 0 → 1 MiB
-	Reader           string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
-	maxOpen          int64  // directories kept open at once; 0 derives it from the process limit
-	inspectionPolicy *InspectionPolicy
-	inspectionBudget *inspectionBudget
+	Root                 string
+	ExpectedRootIdentity string // optional, captured by CaptureScanRootIdentity; full native scans only
+	Threads              int    // 0 → min(8, NumCPU)
+	Gentle               bool   // throttled I/O for background scans
+	SmallThreshold       uint64 // 0 → 1 MiB
+	Reader               string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
+	maxOpen              int64  // directories kept open at once; 0 derives it from the process limit
+	inspectionPolicy     *InspectionPolicy
+	inspectionBudget     *inspectionBudget
 }
 
 type Progress struct {
@@ -173,14 +174,18 @@ func (q *queue) close() {
 }
 
 type Session struct {
-	ctx       context.Context
-	opt       Options
-	t         *tree.Tree
-	q         *queue
-	batches   chan *batch
-	pool      sync.Pool
-	threshold uint64
-	start     time.Time
+	ctx            context.Context
+	requestContext context.Context
+	boundRoot      *boundScanRoot
+	boundCancel    context.CancelFunc
+	scanErr        error // builder-owned, read only after done closes
+	opt            Options
+	t              *tree.Tree
+	q              *queue
+	batches        chan *batch
+	pool           sync.Pool
+	threshold      uint64
+	start          time.Time
 
 	dirs, files, bytes, nproblems atomic.Uint64
 	current                       atomic.Pointer[string]
@@ -205,28 +210,54 @@ func Start(ctx context.Context, opt Options) (*Session, error) {
 }
 
 func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
+	if err := ctx.Err(); err != nil && opt.ExpectedRootIdentity != "" {
+		return nil, err
+	}
 	root, err := filepath.Abs(opt.Root)
 	if err != nil {
 		return nil, err
 	}
-	st, err := os.Stat(root)
-	if err != nil {
-		return nil, err
+	var bound *boundScanRoot
+	if opt.ExpectedRootIdentity != "" {
+		if opt.Reader != "" || paths != nil {
+			return nil, ErrScanRootBindingUnsupported
+		}
+		bound, err = openBoundScanRoot(root, opt.ExpectedRootIdentity)
+		if err != nil {
+			return nil, err
+		}
+		// Ownership transfers only after all synchronous setup succeeds.
+		defer func() {
+			if bound != nil {
+				bound.close()
+			}
+		}()
 	}
 	// Reads go through the resolved root so no path component is a symlink;
 	// the tree keeps the name the caller used.
 	ioRoot := root
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		ioRoot = resolved
-	}
-	if !st.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory", root)
+	if bound == nil {
+		st, err := os.Stat(root)
+		if err != nil {
+			return nil, err
+		}
+		if !st.IsDir() {
+			return nil, fmt.Errorf("%s is not a directory", root)
+		}
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			ioRoot = resolved
+		}
 	}
 	selection, err := newPathSelection(root, ioRoot, paths)
 	if err != nil {
 		return nil, err
 	}
 	s := newSession(ctx, opt, tree.New(root), root, ioRoot)
+	if bound != nil {
+		s.boundRoot = bound
+		bound = nil
+		s.ctx, s.boundCancel = context.WithCancel(ctx)
+	}
 	s.selection = selection
 	if selection != nil {
 		flags := tree.FlagInspection
@@ -248,7 +279,7 @@ func newSession(ctx context.Context, opt Options, t *tree.Tree, root, ioRoot str
 		opt.SmallThreshold = 1 << 20
 	}
 	s := &Session{
-		ctx: ctx, opt: opt, t: t, q: newQueue(), batches: make(chan *batch, 256),
+		ctx: ctx, requestContext: ctx, opt: opt, t: t, q: newQueue(), batches: make(chan *batch, 256),
 		threshold: opt.SmallThreshold, start: time.Now(), done: make(chan struct{}), root: root, ioRoot: ioRoot,
 	}
 	s.pool.New = func() any { return &batch{} }
@@ -333,6 +364,13 @@ func (s *Session) build() {
 		s.t.Finish()
 	}
 	s.elapsed = time.Since(s.start)
+	if s.boundRoot != nil {
+		if s.scanErr == nil && s.requestContext.Err() == nil {
+			s.scanErr = s.boundRoot.validate(s.requestContext, s.root)
+		}
+		s.boundRoot.close()
+		s.boundCancel()
+	}
 	close(s.done)
 }
 
@@ -369,6 +407,10 @@ func (s *Session) problem(path string, err error) {
 
 func (s *Session) apply(b *batch) {
 	if b.err != nil {
+		if s.boundRoot != nil && s.scanErr == nil && (b.dir == s.t.Root() || errors.Is(b.err, ErrScanRootChanged)) && s.requestContext.Err() == nil {
+			s.scanErr = fmt.Errorf("%w: %v", ErrScanRootChanged, b.err)
+			s.boundCancel()
+		}
 		if errors.Is(b.err, context.Canceled) || errors.Is(b.err, context.DeadlineExceeded) {
 			return
 		}
@@ -629,8 +671,11 @@ func (s *Session) Progress() Progress {
 // Wait blocks until the scan ends; it returns ctx.Err() when it was cancelled.
 func (s *Session) Wait() (*Result, error) {
 	<-s.done
+	if s.scanErr != nil {
+		return nil, s.scanErr
+	}
 	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load()}
-	return res, s.ctx.Err()
+	return res, s.requestContext.Err()
 }
 
 // Scan runs a whole scan, reporting progress every interval when fn is set.

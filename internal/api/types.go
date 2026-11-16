@@ -69,9 +69,10 @@ type Changes struct {
 }
 
 type ScanRequest struct {
-	Root    string `json:"root,omitempty"`
-	Threads int    `json:"threads,omitempty"`
-	Gentle  bool   `json:"gentle,omitempty"`
+	Root                 string `json:"root,omitempty"`
+	ExpectedRootIdentity string `json:"expectedRootIdentity,omitempty"`
+	Threads              int    `json:"threads,omitempty"`
+	Gentle               bool   `json:"gentle,omitempty"`
 	// Full reads every folder; otherwise only folders changed since the last scan are listed again when that is known.
 	Full bool `json:"full,omitempty"`
 }

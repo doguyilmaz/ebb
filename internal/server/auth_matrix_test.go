@@ -30,6 +30,7 @@ var protectedRoutes = []protectedRoute{
 	{"DELETE", "/api/v1/scans/current"},
 	{"GET", "/api/v1/volumes"},
 	{"GET", "/api/v1/storage/locations"},
+	{"POST", "/api/v1/storage/selection"},
 	{"GET", "/api/v1/sources"},
 	{"GET", "/api/v1/packages"},
 	{"GET", "/api/v1/apps"},
@@ -110,6 +111,7 @@ func TestPairedTokenCannotCallMachineOnlyRoutes(t *testing.T) {
 	token := pairedToken(t, c)
 	for _, tc := range []protectedRoute{
 		{"GET", "/api/v1/storage/locations"},
+		{"POST", "/api/v1/storage/selection"},
 		{"GET", "/api/v1/daemon/change"},
 		{"GET", "/api/v1/reviews"},
 		{"GET", "/api/v1/reviews/nope"},

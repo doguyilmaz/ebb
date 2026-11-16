@@ -53,6 +53,9 @@ func (a *App) StopScan() bool {
 // StartScan runs a scan in the background. progress is called every 100 ms
 // and done once at the end.
 func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(*ScanResult, error)) error {
+	if opt.ExpectedRootIdentity != "" {
+		opt.Full = true
+	}
 	root := opt.Root
 	if root == "" {
 		root = a.DefaultRoot()

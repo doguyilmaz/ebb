@@ -21,6 +21,7 @@ export interface Meta {
   id: string;
   time: string;
   root: string;
+  rootIdentity?: string;
   used: number;
   free: number;
   scanned: number;
@@ -79,6 +80,7 @@ export interface Status {
 
 export interface ScanRequest {
   root?: string;
+  expectedRootIdentity?: string;
   threads?: number;
   gentle?: boolean;
   full?: boolean;

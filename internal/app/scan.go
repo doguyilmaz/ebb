@@ -15,9 +15,10 @@ import (
 )
 
 type ScanOptions struct {
-	Root    string
-	Threads int
-	Gentle  bool
+	Root                 string
+	ExpectedRootIdentity string
+	Threads              int
+	Gentle               bool
 	// Full reads every folder even when the folders changed since the last scan are known.
 	Full bool
 }
@@ -37,6 +38,9 @@ const keepProblems = 1000
 // Scan walks root, accounts for the volume, runs every detector and saves
 // the result as the last scan and as a history snapshot.
 func (a *App) Scan(ctx context.Context, opt ScanOptions, progress func(walk.Progress)) (*ScanResult, error) {
+	if opt.ExpectedRootIdentity != "" {
+		opt.Full = true
+	}
 	root := opt.Root
 	if root == "" {
 		root = a.DefaultRoot()
@@ -69,7 +73,12 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if threads == 0 {
 		threads = a.Config().Scan.Threads
 	}
-	wopt := walk.Options{Root: root, Threads: threads, Gentle: opt.Gentle}
+	wopt := walk.Options{Root: root, Threads: threads, Gentle: opt.Gentle, ExpectedRootIdentity: opt.ExpectedRootIdentity}
+	// A selected identity is a constraint on a fresh descriptor-backed walk;
+	// it must never silently enter the unbound incremental path.
+	if opt.ExpectedRootIdentity != "" {
+		opt.Full = true
+	}
 	if !opt.Full {
 		if progress != nil {
 			progress(walk.Progress{Phase: "checking-changes", Path: root})
@@ -92,7 +101,7 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if progress != nil {
 		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 	}
-	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta)
+	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +137,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		if progress != nil {
 			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 		}
-		return a.conclude(ctx, root, working, problems, started, meta)
+		return a.conclude(ctx, root, working, problems, started, meta, "")
 	}()
 	if err != nil {
 		// The published result stays intact. Retry the same changed paths on
@@ -140,7 +149,10 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 
 // conclude turns a finished tree into a scan result: what the volume holds,
 // the findings, a history snapshot and the saved last scan.
-func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta) (*ScanResult, error) {
+func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string) (*ScanResult, error) {
+	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
+		return nil, err
+	}
 	vol, _ := volume.Inspect(ctx, a.Env, root)
 	rootNode := t.Node(t.Root())
 	scanned := rootNode.Alloc
@@ -160,12 +172,16 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 		errText = append(errText, e.Error())
 	}
 	meta.Time, meta.Root, meta.Used, meta.Free, meta.Scanned = started, a.Links.Display(root), vol.Used, vol.Free, scanned
+	meta.RootIdentity = expectedRoot
 	meta.Dirs = t.DirectoryCount()
 	out := &ScanResult{Meta: meta, Tree: t, Volume: vol, Findings: findings, Problems: problems, ProblemCount: len(problems), Errors: errText}
 	if len(out.Problems) > keepProblems {
 		out.Problems = out.Problems[:keepProblems]
 	}
 	snap := &history.Snapshot{Meta: out.Meta, Volume: vol, Dirs: history.FromTree(t, 10<<20, a.Links.Display)}
+	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
+		return nil, err
+	}
 	if err := a.History.Save(snap); err != nil {
 		return nil, err
 	}
@@ -178,4 +194,21 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	a.cur, a.curGen, a.curFile = out, a.curGen+1, saved
 	a.mu.Unlock()
 	return out, nil
+}
+
+func revalidateScanRoot(ctx context.Context, root, expected string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if expected == "" {
+		return nil
+	}
+	current, err := walk.CaptureScanRootIdentity(ctx, root)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil || current != expected {
+		return walk.ErrScanRootChanged
+	}
+	return nil
 }

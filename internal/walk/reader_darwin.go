@@ -9,6 +9,7 @@ import "C"
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -71,14 +72,25 @@ func newBulkReader() *bulkReader {
 
 const openFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_CLOEXEC | oNoFollowAny
 
-func (r *bulkReader) open(j job) (int, error) {
-	if j.parent == nil {
+func (r *bulkReader) open(s *Session, j job) (int, error) {
+	if j.parent == nil && s.boundRoot == nil {
 		return syscall.Open(j.path, openFlags, 0)
 	}
 	sc := r.scratch.Get().(*scratch)
 	defer r.scratch.Put(sc)
-	sc.name = append(append(sc.name[:0], j.path[strings.LastIndexByte(j.path, '/')+1:]...), 0)
-	fd := int(C.ebb_openat(C.int(j.parent.fd), (*C.char)(unsafe.Pointer(&sc.name[0])), C.int(openFlags)))
+	parent, name := 0, j.path[strings.LastIndexByte(j.path, '/')+1:]
+	if j.parent != nil {
+		parent = j.parent.fd
+	} else {
+		parent = s.boundRoot.fd
+		var err error
+		name, err = filepath.Rel(s.ioRoot, j.path)
+		if err != nil || !filepath.IsLocal(name) {
+			return -1, ErrScanRootChanged
+		}
+	}
+	sc.name = append(append(sc.name[:0], name...), 0)
+	fd := int(C.ebb_openat(C.int(parent), (*C.char)(unsafe.Pointer(&sc.name[0])), C.int(openFlags)))
 	if fd < 0 {
 		return -1, syscall.Errno(-fd)
 	}
@@ -87,9 +99,16 @@ func (r *bulkReader) open(j job) (int, error) {
 
 func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 	path := j.path
-	fd, err := r.open(j)
+	fd, err := r.open(s, j)
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	if s.boundRoot != nil {
+		var st syscall.Stat_t
+		if syscall.Fstat(fd, &st) != nil || uint64(st.Dev) != s.boundRoot.device || st.Flags&sfDataless != 0 {
+			syscall.Close(fd)
+			return ErrScanRootChanged
+		}
 	}
 	if err := r.readContext(s.ctx, fd, path, b); err != nil {
 		syscall.Close(fd)

@@ -21,6 +21,9 @@ func Update(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt Opti
 
 // UpdateWith is Update reporting progress every interval, like Scan.
 func UpdateWith(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt Options, every time.Duration, fn func(Progress)) (*Result, error) {
+	if opt.ExpectedRootIdentity != "" {
+		return nil, ErrScanRootBindingUnsupported
+	}
 	if t.Node(t.Root()).Flags&(tree.FlagPartial|tree.FlagInspection) != 0 {
 		return nil, errors.New("partial inspections must be read again; incremental scan update is unavailable")
 	}
