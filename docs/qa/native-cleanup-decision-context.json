@@ -1,0 +1,61 @@
+{
+  "version": "0.8.82",
+  "build": 328,
+  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.82-328/ebb Refined.app",
+  "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "normalTargetVersion": "0.8.31",
+  "normalTargetUnchanged": true,
+  "normalBaselinePreviouslyObservedRunning": true,
+  "normalObservedRunningAfterQA": false,
+  "normalObservedPIDs": [],
+  "normalRestartedByAgent": false,
+  "normalInMemoryBuildVerified": false,
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "candidateHelperSHA256": "99e68c523dc84add46c41146c8af91cd8e71a070e84463fddfe1874d7b536669",
+  "candidateDesktopSHA256": "69da2e8780f73a64185c87308efa42d21dc862ea16f70d07a75a95ca66cbe629",
+  "isolatedQAHelperSHA256": "99e68c523dc84add46c41146c8af91cd8e71a070e84463fddfe1874d7b536669",
+  "isolatedQADesktopSHA256": "ef3385bf102467281aa00a2795969058e8b33cf0e546f244b99954b38e9d2a84",
+  "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+  "candidateStrictDeepSignature": "passed",
+  "isolatedQAStrictDeepSignature": "passed",
+  "normalTargetStrictDeepSignature": "passed",
+  "isolatedQA": "updated to328 while closed; final live replay deferred when user prioritized project disk cleanup",
+  "qaIdentityAndEnvironmentPreserved": true,
+  "candidateSourceBytesUnchanged": true,
+  "installedServiceChanged": false,
+  "packagedFrom": "7d8e78d3450b966dc068d8351ee2f693638c8f01",
+  "previousCandidateUnchanged": true,
+  "postPackagingFingerprint": {
+    "device": 16777234,
+    "inode": 438315222,
+    "files": {
+      "Info.plist": "03d53f1f0a96fec84e6fa899210f21eb9af93cdcc39ee34b6f6bf3fcc48c3738",
+      "MacOS/EbbDesktop": "69da2e8780f73a64185c87308efa42d21dc862ea16f70d07a75a95ca66cbe629",
+      "Helpers/ebb": "99e68c523dc84add46c41146c8af91cd8e71a070e84463fddfe1874d7b536669",
+      "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "_CodeSignature/CodeResources": "a1b0ef11c5b2fe00aae52451997d355187169ab2e86b7fa65af5dba8066e203b"
+    }
+  },
+  "tests": {
+    "xctestPassed": 14,
+    "swiftTestingPassed": 21,
+    "failures": 0,
+    "log": "/tmp/ebb-cleanup-328-tests-verified.log",
+    "sameSourceBuildLog": "/tmp/ebb-cleanup-328-tests-final3.log",
+    "artifactWriteFailure": "The full final-source build succeeded; two tests could not write PNG files because the disk filled. After removing the completed owned index, the identical compiled tests were rerun with --skip-build and all passed."
+  },
+  "baseline327Live": [
+    "Overview hides the single recorded location behind a second tab",
+    "Locations shows 1 recorded locations",
+    "permanent deletion uses a wrench symbol"
+  ],
+  "final328Live": "pending",
+  "trashExecuted": false,
+  "serviceControlExecuted": false,
+  "projectCleanupEvidence": "native-project-disk-cleanup-328.json",
+  "preservedAppPackages": 58,
+  "preservedSourceFiles": 2211,
+  "preservedFixtureFiles": 367,
+  "buildRootRemoved": true,
+  "goalComplete": false
+}

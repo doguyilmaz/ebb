@@ -1,0 +1,186 @@
+{
+  "sourceHead": "7d8e78d3450b966dc068d8351ee2f693638c8f01",
+  "removed": [
+    {
+      "path": "/private/tmp/ebb-redesign-313-build",
+      "dev": 16777234,
+      "ino": 437561028,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 640532689,
+      "allocatedBytes": 489934848
+    },
+    {
+      "path": "/private/tmp/ebb-cleanup-328-renders-d18gege6",
+      "dev": 16777234,
+      "ino": 438246488,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 9823791,
+      "allocatedBytes": 9904128
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+      "dev": 16777234,
+      "ino": 418813152,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 120290981,
+      "allocatedBytes": 138010624
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/bin/ebb",
+      "dev": 16777234,
+      "ino": 423134234,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 18102434,
+      "allocatedBytes": 18104320
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/web/.cloudflare",
+      "dev": 16777234,
+      "ino": 384042503,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 1354731,
+      "allocatedBytes": 1449984
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/site/.cloudflare",
+      "dev": 16777234,
+      "ino": 384238330,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 1265808,
+      "allocatedBytes": 1306624
+    },
+    {
+      "path": "/private/tmp/ebb-native-font-convert",
+      "dev": 16777234,
+      "ino": 423497402,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 11664016,
+      "allocatedBytes": 13688832
+    },
+    {
+      "path": "/private/tmp/ebb-craft-engine",
+      "dev": 16777234,
+      "ino": 425289951,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 18169074,
+      "allocatedBytes": 18169856
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/index.html",
+      "dev": 16777234,
+      "ino": 435071334,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 2457,
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
+      "dev": 16777234,
+      "ino": 435071302,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 31919,
+      "allocatedBytes": 32768
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/theme.js",
+      "dev": 16777234,
+      "ino": 435071310,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 102,
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/_headers",
+      "dev": 16777234,
+      "ino": 435071301,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 538,
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/fonts",
+      "dev": 16777234,
+      "ino": 435071304,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 100824,
+      "allocatedBytes": 106496
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/assets",
+      "dev": 16777234,
+      "ino": 435071311,
+      "uid": 501,
+      "isDirectory": true,
+      "logicalBytes": 593341,
+      "allocatedBytes": 647168
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
+      "dev": 16777234,
+      "ino": 435071303,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 9798,
+      "allocatedBytes": 12288
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/heap.prof",
+      "dev": 16777234,
+      "ino": 381584579,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 5144,
+      "allocatedBytes": 8192
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/full.prof",
+      "dev": 16777234,
+      "ino": 381582235,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 18197,
+      "allocatedBytes": 20480
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/walk.test",
+      "dev": 16777234,
+      "ino": 381532241,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 4598130,
+      "allocatedBytes": 4599808
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/.superpowers/sdd/2026-10-17-ebb/cpu.prof",
+      "dev": 16777234,
+      "ino": 381532249,
+      "uid": 501,
+      "isDirectory": false,
+      "logicalBytes": 5761,
+      "allocatedBytes": 8192
+    }
+  ],
+  "sourceFilesUnchanged": 2211,
+  "appPackagesUnchanged": 58,
+  "fixtureFilesUnchanged": 367,
+  "removedLogicalBytes": 826569735,
+  "removedAllocatedBytes": 696016896,
+  "freeBytesBefore": 2329157632,
+  "freeBytesAfter": 9032577024,
+  "extraWorktrees": 0,
+  "sharedCachesDeleted": false,
+  "appPackagesDeleted": false
+}
