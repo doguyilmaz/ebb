@@ -57,5 +57,11 @@
   "preservedSourceFiles": 2211,
   "preservedFixtureFiles": 367,
   "buildRootRemoved": true,
-  "goalComplete": false
+  "goalComplete": false,
+  "subsequentLiveReplay": {
+    "version": "0.8.83",
+    "build": 329,
+    "result": "passed without removal",
+    "evidence": "native-expanded-folder-navigation.json"
+  }
 }

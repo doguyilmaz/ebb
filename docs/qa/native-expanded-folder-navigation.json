@@ -1,0 +1,61 @@
+{
+  "version": "0.8.83",
+  "build": 329,
+  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.83-329/ebb Refined.app",
+  "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "normalTargetVersion": "0.8.31",
+  "normalTargetUnchanged": true,
+  "normalBaselinePreviouslyObservedRunning": true,
+  "normalObservedRunningAfterQA": false,
+  "normalObservedPIDs": [],
+  "normalRestartedByAgent": false,
+  "normalInMemoryBuildVerified": false,
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "candidateHelperSHA256": "7a8bfcc056325cc72ebb34ab89a757b506ade1691d9d6c7630ee41617437068e",
+  "candidateDesktopSHA256": "391b924e266e8e23d5522ae26376b3a30956f82dfccf43393fd81302f6535f2d",
+  "isolatedQAHelperSHA256": "7a8bfcc056325cc72ebb34ab89a757b506ade1691d9d6c7630ee41617437068e",
+  "isolatedQADesktopSHA256": "78d3f0047577d3a092ee9dd0ecb097dfcb64cf225ae3acb48942462249225157",
+  "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+  "candidateStrictDeepSignature": "passed",
+  "isolatedQAStrictDeepSignature": "passed",
+  "normalTargetStrictDeepSignature": "passed",
+  "isolatedQA": "live Browse and Cleanup replay passed; app closed",
+  "qaIdentityAndEnvironmentPreserved": true,
+  "candidateSourceBytesUnchanged": true,
+  "installedServiceChanged": false,
+  "packagedFrom": "f93dc807d3532bc75fe918e2791ff16aabe5d6f9",
+  "previousCandidateUnchanged": true,
+  "postPackagingFingerprint": {
+    "device": 16777234,
+    "inode": 438486322,
+    "files": {
+      "Info.plist": "e86eccc3560a138abaaf1c721927ddae760dbee27b14f1911fa7ee94a01966ae",
+      "MacOS/EbbDesktop": "391b924e266e8e23d5522ae26376b3a30956f82dfccf43393fd81302f6535f2d",
+      "Helpers/ebb": "7a8bfcc056325cc72ebb34ab89a757b506ade1691d9d6c7630ee41617437068e",
+      "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "_CodeSignature/CodeResources": "4886cfa4a64fb1fe5feb7ff9a31a1dea903bc570a7aab93730f8430f39509894"
+    }
+  },
+  "tests": {
+    "xctestPassed": 10,
+    "failures": 0,
+    "renderedStates": 24,
+    "log": "/tmp/ebb-breadcrumb-329-tests-final.log"
+  },
+  "liveChecks": [
+    "Rings deep sha512 expansion shows a single-line folder trail",
+    "Earlier folders opens exact .npm ancestor",
+    "Blocks switch and Command-Up return to root while expanded",
+    "Escape restores regular layout and preserves Blocks",
+    "Cleanup permanent action and exact recorded node_modules location visible together",
+    "Open list shows 1 recorded location; Overview returns",
+    "Installer review shows exact Setup-2.3.dmg path, unchecked acknowledgement, disabled Trash action",
+    "Discard preserves files; selection survives Locations and Overview; clear selection returns to zero"
+  ],
+  "trashExecuted": false,
+  "serviceControlExecuted": false,
+  "physicalFrameRateVerified": false,
+  "preservedPriorComparisonPackages": 57,
+  "cleanupEvidence": "native-breadcrumb-329-cleanup.json",
+  "goalComplete": false
+}

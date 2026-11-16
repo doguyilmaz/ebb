@@ -31,3 +31,8 @@ Removed: the finished owned Swift scratch tree (including module cache), tempora
 To resume: restore web dependencies with `bun install --frozen-lockfile` in `ui` before web checks/builds; `make build` rebuilds the CLI/web assets. Allocate and record a new owned Swift scratch directory before a future build—the old313 scratch identity is now intentionally absent. The signed328 prepared app and isolated QA app already exist; first replay Overview → locations → back and exact review/discard in the isolated app without executing cleanup. Preserve all prior broad design, parity, duplicate, cloud and performance gaps.
 
 Retained images (mounted components, not live screenshots): [workspace](images/cleanup328-cleanup-normal-light.png), [long details](images/cleanup328-cleanup-long-dark.png), [minimum inspector](images/cleanup328-decision-690-light.png), [wide dark inspector](images/cleanup328-decision-902-dark.png).
+
+
+## Subsequent packaged replay
+
+The unchanged Cleanup implementation was verified live in **0.8.83 /329**: Overview → exact recorded location list → Overview, correct singular count, permanent versus Trash impact, exact installer review/discard and retained/cleared selection all passed. No removal was executed; the authored installer hash remained unchanged. See [live replay evidence](native-expanded-folder-navigation.md). The earlier pending statements above record delivery-time status, superseded by this replay.
