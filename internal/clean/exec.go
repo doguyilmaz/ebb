@@ -134,9 +134,6 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		return "", refuse("%s", it.Blocked)
 	}
 	real := e.Links.Real(it.Path)
-	if sys.Sandboxed(e.Env) && !within(canonical(real), canonical(e.Env.Home())) && it.Action.Kind != "command" {
-		return "", refuse("sandboxed sessions only change files inside %s", e.Env.Home())
-	}
 	if it.Action.Kind != "empty-trash" {
 		if err := e.Guard.Check(it.Path); err != nil {
 			return "", refuse("%v", err)
@@ -162,6 +159,21 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 	dir, err := filepath.EvalSymlinks(filepath.Dir(real))
 	if err != nil {
 		return "", refuse("no longer exists")
+	}
+	if sys.Sandboxed(e.Env) && it.Action.Kind != "command" {
+		home, homeErr := filepath.EvalSymlinks(e.Env.Home())
+		// Resolve the parent, not a leaf link being removed: /tmp and
+		// /private/tmp can name the same home, while a parent inside that
+		// home can also redirect outside it. Empty Trash enters its target
+		// directory, so that action must resolve the final component too.
+		target := filepath.Join(dir, filepath.Base(real))
+		var targetErr error
+		if it.Action.Kind == "empty-trash" {
+			target, targetErr = filepath.EvalSymlinks(target)
+		}
+		if homeErr != nil || targetErr != nil || !within(canonical(target), canonical(home)) {
+			return "", refuse("sandboxed sessions only change files inside %s", e.Env.Home())
+		}
 	}
 	parent, err := os.OpenRoot(dir)
 	if err != nil {
