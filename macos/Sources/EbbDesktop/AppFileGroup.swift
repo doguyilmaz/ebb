@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 enum AppFileGroup: String, CaseIterable, Identifiable {
     case support = "Application support"
@@ -11,6 +12,18 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
     case other = "Other related files"
 
     var id: String { rawValue }
+    var nativeColor: NSColor {
+        switch self {
+        case .support: EbbTheme.nativePalette[0]
+        case .containers: EbbTheme.nativePalette[1]
+        case .preferences: EbbTheme.nativePalette[2]
+        case .caches: EbbTheme.nativePalette[3]
+        case .webData: EbbTheme.nativePalette[5]
+        case .logs: EbbTheme.nativePalette[6]
+        case .helpers: EbbTheme.nativePalette[4]
+        case .other: EbbTheme.nativePalette[7]
+        }
+    }
     var symbol: String {
         switch self {
         case .support: "folder"

@@ -10,6 +10,7 @@ struct InstalledAppRemovalFooter: View {
     let supportsRemoval: Bool
     let canReconnect: Bool
     let engineVersion: String
+    var hiddenSelectedCount = 0
     let review: () -> Void
     let quit: () -> Void
     let reconnect: () -> Void
@@ -21,7 +22,7 @@ struct InstalledAppRemovalFooter: View {
                 Text("\(selected.count.formatted()) selected · \(DiskFormat.bytes(bytes))")
                     .font(.system(size: 15, weight: .semibold)).monospacedDigit()
                 HStack(spacing: 6) {
-                    Text(hint).font(.system(size: 13)).lineLimit(2)
+                    Text((hiddenSelectedCount > 0 ? "\(hiddenSelectedCount) selected outside this view · " : "") + hint).font(.system(size: 13)).lineLimit(2)
                     if !app.apple, !supportsRemoval {
                         Button { showsConnectionHelp = true } label: { Image(systemName: "info.circle") }
                             .buttonStyle(.borderless).accessibilityLabel("Why app removal is unavailable")
@@ -37,7 +38,7 @@ struct InstalledAppRemovalFooter: View {
             Button(selected.isEmpty || selected.contains(app.path) ? "Review removal…" : "Review app data…", action: review)
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
                 .disabled(selected.isEmpty || working || running || app.apple || !supportsRemoval)
-        }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
+        }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }
 
     private var hint: String {

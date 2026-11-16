@@ -11,15 +11,21 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
     weak var table: NSOutlineView?
     private var roots: [AppFileNode] = []
+    private var sourceRoots: [AppFileNode] = []
+    private var currentFilter = AppFileFilter()
+    private var filteredSelection = Set<String>()
+    private var rememberedExpansion: [String: Bool] = [:]
     private var nodesByKey: [String: AppFileNode] = [:]
     private let evidencePopover = NSPopover()
     private(set) var isDetached = false
 
     init(selection: Binding<Set<String>>) { self.selection = selection }
 
-    func update(_ inventory: AppFileInventory) {
+    func update(_ inventory: AppFileInventory, filter: AppFileFilter = .init()) {
         guard !isDetached else { return }
-        if roots.map(\.key) != inventory.roots.map(\.key) || roots.elementsEqual(inventory.roots, by: { $0 === $1 }) == false {
+        let nextSelection = filter.scope == .selected ? selection.wrappedValue.intersection(inventory.removablePaths) : []
+        let filterChanged = currentFilter != filter
+        if filterChanged || filteredSelection != nextSelection || !sourceRoots.elementsEqual(inventory.roots, by: { $0 === $1 }) {
             closeEvidence()
             let scroll = table?.enclosingScrollView as? NativeFileScrollView
             let position = scroll?.retainedPosition ?? 0
@@ -30,8 +36,13 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             let selectedKey = table.flatMap { table in
                 table.selectedRow >= 0 ? (table.item(atRow: table.selectedRow) as? AppFileNode)?.key : nil
             }
-            let expansion = Dictionary(uniqueKeysWithValues: roots.filter { !$0.children.isEmpty }.map { ($0.key, table?.isItemExpanded($0) == true) })
-            roots = inventory.roots
+            if !currentFilter.isActive {
+                for root in roots where !root.children.isEmpty { rememberedExpansion[root.key] = table?.isItemExpanded(root) == true }
+            }
+            sourceRoots = inventory.roots
+            currentFilter = filter
+            filteredSelection = nextSelection
+            roots = filter.visibleRoots(in: inventory, selection: selection.wrappedValue)
             nodesByKey = [:]
             var pending = roots
             while let node = pending.popLast() {
@@ -40,14 +51,15 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             }
             table?.reloadData()
             for node in roots where !node.children.isEmpty {
-                if expansion[node.key] ?? !node.removablePaths.isEmpty { table?.expandItem(node) }
+                if filter.isActive || (rememberedExpansion[node.key] ?? !node.removablePaths.isEmpty) { table?.expandItem(node) }
+                else { table?.collapseItem(node) }
             }
             if let table {
                 if let selectedKey, let row = (0..<table.numberOfRows).first(where: { (table.item(atRow: $0) as? AppFileNode)?.key == selectedKey }) {
                     table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
                 } else { table.deselectAll(nil) }
                 let anchorRow = anchor.flatMap { key in (0..<table.numberOfRows).first { (table.item(atRow: $0) as? AppFileNode)?.key == key } }
-                scroll?.restore(to: anchorRow.map { CGFloat($0) * rowHeight + offset } ?? position)
+                scroll?.restore(to: filterChanged ? 0 : anchorRow.map { CGFloat($0) * rowHeight + offset } ?? position)
             }
         }
         refreshChecks()
@@ -70,7 +82,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.detail.stringValue = node.children.isEmpty ? (node.keptReason == nil ? node.detail : "Kept · " + node.detail) : node.keptReason == nil ? node.detail : node.detail + " · kept"
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
-            cell.symbol.contentTintColor = node.keptReason != nil ? .secondaryLabelColor : node.symbol == "app.fill" ? .systemBlue : node.children.isEmpty ? .secondaryLabelColor : .systemTeal
+            cell.symbol.contentTintColor = node.keptReason != nil ? .secondaryLabelColor : node.symbol == "app.fill" ? .systemBlue : node.children.isEmpty ? .secondaryLabelColor : AppFileGroup(rawValue: node.title)?.nativeColor ?? EbbTheme.nativeTide
             cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
             configure(cell.check, node: node)
             cell.check.target = self
@@ -234,6 +246,9 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         }
         table = nil
         roots = []
+        sourceRoots = []
+        rememberedExpansion = [:]
+        filteredSelection = []
         nodesByKey = [:]
         selection = .constant([])
         reveal = { _ in }

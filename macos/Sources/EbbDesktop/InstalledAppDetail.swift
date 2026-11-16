@@ -6,6 +6,7 @@ struct InstalledAppDetail: View {
     @ObservedObject var activity: AppActivity
     let app: InstalledApp
     @StateObject private var removal: AppRemovalState
+    @State private var fileFilter = AppFileFilter()
 
     init(store: EbbStore, activity: AppActivity, app: InstalledApp) {
         self.store = store
@@ -21,7 +22,7 @@ struct InstalledAppDetail: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 16) {
                     InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.version)
                     VStack(alignment: .leading, spacing: 6) {
@@ -50,31 +51,25 @@ struct InstalledAppDetail: View {
                     }
                     Spacer(minLength: 0)
                 }.font(.system(size: 13))
-            }.padding(22)
+                HStack {
+                    Text("From your disk scan").font(.system(size: 14, weight: .medium))
+                    Spacer()
+                    Text(app.apple ? "Apple app and data stay kept" : "Shared data stays on your Mac")
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                }.frame(height: 38)
+            }.padding(.horizontal, AppWorkspaceMetrics.inset).frame(height: AppWorkspaceMetrics.profileHeight)
+                .background(EbbTheme.panel.opacity(0.5))
             Divider()
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Files to remove").font(.system(size: 15, weight: .semibold))
-                    Text(app.apple ? "Apple apps and their data stay on your Mac." : "Choose what goes. Shared data stays on your Mac.")
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-                }
-                Spacer(minLength: 12)
-                Menu("Select…") {
-                    Button("App and related files") { removal.selected = removal.inventory.removablePaths }
-                    Button("App data only — keep the app") { removal.selected = removal.inventory.dataPaths }
-                    Button("Caches only") { removal.selected = removal.inventory.cachePaths }
-                    Divider()
-                    Button("Deselect all") { removal.selected = [] }
-                }.fixedSize().disabled(app.apple)
-            }.padding(.horizontal, 22).padding(.vertical, 14)
-            AppFilesOutline(inventory: removal.inventory, selection: $removal.selected, reveal: store.reveal)
+            AppFileFilterBar(filter: $fileFilter, selection: $removal.selected, inventory: removal.inventory, canSelect: !app.apple && !store.working)
+            Divider().opacity(0.35)
+            AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileFilter, reveal: store.reveal, selectionEnabled: !store.working)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if app.leftovers.isEmpty {
                 Text("No related files were found in this scan.")
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
             }
             Divider()
-            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown", review: {
+            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown", hiddenSelectedCount: fileFilter.hiddenSelectionCount(in: removal.inventory, selection: selected), review: {
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }

@@ -1,0 +1,144 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class AppFileFilterTests: XCTestCase {
+    private let app = ApplicationMetadata(name: "Studio", bundleId: "com.example.Studio", path: "/Applications/Studio.app")
+    private let first = "/Users/sample/Library/Preferences/com.example.Studio.plist"
+    private let second = "/Users/sample/Library/Preferences/ByHost/com.example.Studio.host.plist"
+    private let shared = "/Users/sample/Library/Preferences/com.example.Studio.shared.plist"
+
+    private func inventory() -> AppFileInventory {
+        .init(report: .init(application: app, locations: [
+            .init(path: app.path, role: "application", state: "measured", bytes: 100, alloc: 100),
+            .init(path: first, relation: "identifier", role: "data", state: "measured", bytes: 10, alloc: 10),
+            .init(path: second, relation: "identifier", role: "data", state: "measured", bytes: 20, alloc: 20),
+            .init(path: shared, relation: "identifier", shared: true, keptBecause: "Another app uses these settings", role: "data", state: "kept")
+        ], complete: true))
+    }
+
+    func testSearchMatchesCategoryAndFullPathWithoutChangingAuthority() {
+        let inventory = inventory(), selected: Set<String> = [first, second]
+        XCTAssertEqual(AppFileFilter(query: "  PREFERENCES \n").visiblePaths(in: inventory, selection: selected), [first, second, shared])
+        XCTAssertEqual(AppFileFilter(query: "ByHost").visiblePaths(in: inventory, selection: selected), [second])
+        XCTAssertEqual(AppFileFilter(scope: .kept).visiblePaths(in: inventory, selection: selected), [shared])
+        XCTAssertEqual(AppFileFilter(scope: .selected).visiblePaths(in: inventory, selection: selected.union([shared, "/unverified"])), selected)
+        XCTAssertEqual(AppFileFilter(query: "ByHost").hiddenSelectionCount(in: inventory, selection: selected), 1)
+        XCTAssertEqual(inventory.removablePaths, [app.path, first, second])
+        XCTAssertEqual(inventory.bytes(in: selected), 30)
+    }
+
+    func testFilteredCategoryToggleTouchesOnlyItsVisibleEligibleFiles() throws {
+        let inventory = inventory()
+        var selection: Set<String> = [first]
+        let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        let filter = AppFileFilter(query: "ByHost")
+        coordinator.update(inventory, filter: filter)
+        let group = try XCTUnwrap(table.item(atRow: 0) as? AppFileNode)
+        XCTAssertEqual(group.detail, "1 of 3 locations")
+        XCTAssertEqual(group.removablePaths, [second])
+        XCTAssertEqual(group.bytes, 20)
+        XCTAssertTrue(table.isItemExpanded(group))
+        coordinator.toggle(group)
+        XCTAssertEqual(selection, [first, second], "A visible group cannot deselect the hidden first file")
+        coordinator.update(inventory, filter: filter)
+        XCTAssertTrue(table.item(atRow: 0) as? AppFileNode === group, "Plain checkbox updates must not recreate the filtered outline")
+        coordinator.toggle(group)
+        XCTAssertEqual(selection, [first])
+        coordinator.update(inventory, filter: .init(scope: .kept))
+        let kept = try XCTUnwrap(table.item(atRow: 0) as? AppFileNode)
+        XCTAssertTrue(kept.removablePaths.isEmpty)
+        coordinator.toggle(kept)
+        XCTAssertEqual(selection, [first])
+        coordinator.toggle(group)
+        XCTAssertEqual(selection, [first], "A retired category from another filter cannot act")
+    }
+
+    func testSelectedViewRemovesDeselectedRowsWithoutSelectingTheirReplacement() throws {
+        let inventory = inventory()
+        var selection: Set<String> = [first, second]
+        let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        let filter = AppFileFilter(scope: .selected)
+        coordinator.update(inventory, filter: filter)
+        let file = try XCTUnwrap((0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? AppFileNode }.first { $0.path == first })
+        table.selectRowIndexes(IndexSet(integer: table.row(forItem: file)), byExtendingSelection: false)
+        coordinator.toggleCurrent()
+        coordinator.update(inventory, filter: filter)
+        XCTAssertEqual(selection, [second])
+        XCTAssertEqual(table.selectedRow, -1)
+        coordinator.toggleCurrent(); coordinator.toggle(file)
+        XCTAssertEqual(selection, [second])
+        coordinator.update(inventory)
+        XCTAssertEqual(AppFileFilter().visiblePaths(in: inventory, selection: selection).count, 4)
+    }
+
+    func testSearchExpandsItsMatchesAndRestoresUnfilteredDisclosureChoices() throws {
+        let inventory = inventory()
+        let coordinator = AppFilesOutlineCoordinator(selection: .constant([]))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(inventory)
+        let group = try XCTUnwrap(inventory.roots.first { !$0.children.isEmpty })
+        table.collapseItem(group)
+        coordinator.update(inventory, filter: .init(query: "Preferences"))
+        XCTAssertTrue(table.isItemExpanded(group))
+        coordinator.update(inventory)
+        XCTAssertFalse(table.isItemExpanded(group))
+    }
+
+    func testFilteredOutlineRetainsReadOnlySelectionBoundaryAndReleasesAfterTeardown() throws {
+        let inventory = inventory()
+        var selection: Set<String> = []
+        let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        coordinator.selectionEnabled = false
+        coordinator.update(inventory, filter: .init(query: "ByHost"))
+        let node = try XCTUnwrap(coordinator.table?.item(atRow: 1) as? AppFileNode)
+        coordinator.toggle(node)
+        XCTAssertTrue(selection.isEmpty)
+        AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator)
+        coordinator.selectionEnabled = true
+        coordinator.update(inventory, filter: .init(scope: .kept))
+        coordinator.toggle(node)
+        XCTAssertTrue(selection.isEmpty)
+    }
+
+    func testFileViewsKeepTheSameViewportAcrossSearchAndScopeAtBothWidths() throws {
+        let inventory = inventory(), selection: Set<String> = [first, second]
+        for width in [CGFloat(610), 781] {
+            for (appearance, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+                var initialFrame: CGRect?
+                for (name, filter) in [("all", AppFileFilter()), ("kept", .init(scope: .kept)), ("selected", .init(scope: .selected)), ("search", .init(query: "ByHost")), ("empty", .init(query: "no matching file"))] {
+                    let view = VStack(spacing: 0) {
+                        AppFileFilterBar(filter: .constant(filter), selection: .constant(selection), inventory: inventory, canSelect: true)
+                        AppFilesFilteredView(inventory: inventory, selection: .constant(selection), filter: filter, reveal: { _ in })
+                    }.environment(\.colorScheme, scheme).background(EbbTheme.paper)
+                    let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: width, height: 400))
+                    window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                    defer { window.contentView = nil }
+                    window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                    let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSOutlineView }.first)
+                    let scroll = try XCTUnwrap(table.enclosingScrollView)
+                    let frame = scroll.convert(scroll.bounds, to: host)
+                    if let initialFrame { XCTAssertEqual(frame, initialFrame) } else { initialFrame = frame }
+                    XCTAssertEqual(scroll.bounds.width, width, accuracy: 1)
+                    XCTAssertGreaterThanOrEqual(scroll.bounds.height, 348)
+                    if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+                        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-file-filter-\(name)-\(Int(width))-\(appearance).png"))
+                    }
+                }
+            }
+        }
+    }
+}

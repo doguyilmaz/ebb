@@ -6,6 +6,7 @@ struct AppFilesOutline: NSViewRepresentable {
     @Binding var selection: Set<String>
     let reveal: (String) -> Void
     var selectionEnabled = true
+    var filter = AppFileFilter()
 
     func makeCoordinator() -> AppFilesOutlineCoordinator { AppFilesOutlineCoordinator(selection: $selection) }
 
@@ -57,7 +58,7 @@ struct AppFilesOutline: NSViewRepresentable {
         context.coordinator.selection = $selection
         context.coordinator.reveal = reveal
         context.coordinator.selectionEnabled = selectionEnabled && context.environment.isEnabled
-        context.coordinator.update(inventory)
+        context.coordinator.update(inventory, filter: filter)
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: AppFilesOutlineCoordinator) {

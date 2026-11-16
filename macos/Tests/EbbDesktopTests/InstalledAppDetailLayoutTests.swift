@@ -99,6 +99,14 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         let scroll = try XCTUnwrap(table.enclosingScrollView)
         XCTAssertEqual(scroll.bounds.width, 781, accuracy: 1)
         XCTAssertGreaterThan(table.visibleRect.height, 174)
+        let library = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
+        let libraryScroll = try XCTUnwrap(library.enclosingScrollView)
+        XCTAssertEqual(libraryScroll.convert(libraryScroll.bounds, to: host).maxY,
+            scroll.convert(scroll.bounds, to: host).maxY, accuracy: 1,
+            "Library and file review must end at the same footer boundary")
+        let labels = try RenderedViewText.frames(in: host, labels: ["Choose app", "Review removal"])
+        let choose = try XCTUnwrap(labels["Choose app"]), review = try XCTUnwrap(labels["Review removal"])
+        XCTAssertEqual(choose.midY, review.midY, accuracy: 2, "Footer actions should share a visual baseline")
         print("APP_WORKSPACE_MINIMUM detailWidth=\(Int(scroll.bounds.width)) listHeight=\(Int(table.visibleRect.height))")
         if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
             let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

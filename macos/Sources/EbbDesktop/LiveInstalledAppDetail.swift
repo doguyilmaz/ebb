@@ -8,6 +8,7 @@ struct LiveInstalledAppDetail: View {
     let app: ApplicationMetadata
     @State private var showsKept = false
     @State private var showsIdentity = false
+    @State private var fileFilter = AppFileFilter()
 
     init(store: EbbStore, activity: AppActivity, app: ApplicationMetadata) {
         self.store = store; self.activity = activity; self.app = app; inspection = store.appInspection
@@ -23,10 +24,10 @@ struct LiveInstalledAppDetail: View {
         VStack(spacing: 0) {
             header
             Divider()
-            statusLine
-            Divider().opacity(0.5)
+            AppFileFilterBar(filter: $fileFilter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
+            Divider().opacity(0.35)
             if let displayed = phase.displayed {
-                AppFilesOutline(inventory: displayed.inventory, selection: $inspection.selected, reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working)
+                AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileFilter, reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())
@@ -38,7 +39,7 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: app.path, name: displayedApp.name, size: 54, revision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version)
                 VStack(alignment: .leading, spacing: 6) {
@@ -64,7 +65,9 @@ struct LiveInstalledAppDetail: View {
                 if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
                 Spacer(minLength: 0)
             }.font(.system(size: 13)).frame(height: 22)
-        }.padding(.horizontal, 22).padding(.vertical, 14)
+            statusLine
+        }.padding(.horizontal, AppWorkspaceMetrics.inset).frame(height: AppWorkspaceMetrics.profileHeight)
+            .background(EbbTheme.panel.opacity(0.5))
     }
 
     private func sizeLine(_ title: String, value: String, color: Color) -> some View {
@@ -78,9 +81,12 @@ struct LiveInstalledAppDetail: View {
 
     private var statusLine: some View {
         HStack(spacing: 10) {
-            if phase.isBusy { ProgressView().controlSize(.small).frame(width: 14, height: 14) }
+            ZStack {
+                Image(systemName: statusSymbol).foregroundStyle(statusColor).opacity(phase.isBusy ? 0 : 1)
+                if phase.isBusy { ProgressView().controlSize(.small) }
+            }.frame(width: 18, height: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(statusTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(statusColor).lineLimit(1)
                 Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
             }
             if let displayed = phase.displayed {
@@ -93,30 +99,45 @@ struct LiveInstalledAppDetail: View {
             Spacer(minLength: 8)
             if phase.isBusy { Button("Stop") { inspection.cancel() } }
             else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
-            if let ready = phase.ready, !ready.inventory.removablePaths.isEmpty {
-                Menu("Select…") {
-                    Button("App and related files") { inspection.selected = ready.inventory.removablePaths }
-                    Button("App data only — keep the app") { inspection.selected = ready.inventory.dataPaths }
-                    Button("Caches only") { inspection.selected = ready.inventory.cachePaths }
-                    Divider()
-                    Button("Deselect all") { inspection.selected = [] }
-                }.fixedSize().disabled(store.working)
-            }
-        }.padding(.horizontal, 22).frame(height: 68)
+        }.frame(height: 38)
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
                 Text((phase.ready == nil && phase.displayed != nil ? "Previous selection · " : "") + "\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                Text(running ? "Quit this app before reviewing removal" : phase.ready == nil ? "Check files before reviewing removal" : selection.contains(app.path) ? "Move to Trash · you can put items back" : "App stays · selected data moves to Trash")
+                Text(selectionHint)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if running { Button("Quit app") { activity.requestQuit(path: app.path) }.disabled(store.working) }
             Button(selection.contains(app.path) || selection.isEmpty ? "Review removal…" : "Review app data…") { if let ready = phase.ready { review(ready) } }
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
                 .disabled(selection.isEmpty || running || store.working || phase.ready == nil)
-        }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
+        }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
+    }
+
+    private var selectionHint: String {
+        let hidden = phase.displayed.map { fileFilter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
+        let prefix = hidden > 0 ? "\(hidden) selected outside this view · " : ""
+        let hint = running ? "Quit this app before reviewing removal" : phase.ready == nil ? "Check files before reviewing removal" : selection.isEmpty ? "Select files above to review removal" : selection.contains(app.path) ? "Move to Trash · you can put items back" : "App stays · selected data moves to Trash"
+        return prefix + hint
+    }
+
+    private var statusColor: Color {
+        switch phase {
+        case .ready(let ready): ready.report.complete ? EbbTheme.tide : EbbTheme.orange
+        case .expired, .failed: EbbTheme.orange
+        default: EbbTheme.ink
+        }
+    }
+
+    private var statusSymbol: String {
+        switch phase {
+        case .ready(let ready): ready.report.complete ? "checkmark.circle" : "exclamationmark.circle"
+        case .expired: "clock"
+        case .failed: "exclamationmark.circle"
+        default: "doc.text.magnifyingglass"
+        }
     }
 
     private func review(_ ready: AppInspectionReady) {
