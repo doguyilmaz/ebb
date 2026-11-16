@@ -1,0 +1,57 @@
+# Native delivery backlog
+
+Authoritative remaining-work index, November 16, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
+
+Latest delivered checkpoint: **0.8.89 /335**, source `57863a6`, live verification in [stable workspace](qa/native-stable-workspace.md). No whole-product design/performance/security acceptance is claimed.
+
+## 1. UI and UX — open
+
+- [ ] Cohesive, distinctive ebb design across Storage, Browse, Cleanup, Apps, Duplicates, Settings and secondary tools. Readable native typography, consistent icons/control sizes, matched comparable containers and baselines; spacious without unused wrappers or compressed text.
+- [ ] Improve Blocks/Columns colors, hierarchy, side-list/chart relationships and pointer/trackpad response; preserve Rings, pane expansion and all features.
+- [ ] Make quick actions and Spotlight/search understandable by intent; concise contextual hints, no forced tutorial. Preserve everyday, detailed and developer workflows.
+- [ ] Review Homebrew operation feedback across starting/running/stopping/success/failure and navigation. Existing implementation is not final UX acceptance.
+- [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
+
+## 2. Stable layout and interaction — active
+
+- [ ] Audit every page in first-open/loading/empty/error/result/refresh states at supported sizes and both appearances. No jump, slide, bounce, overflow or focus-ring artifacts; deliberate motion must preserve geometry.
+- [ ] Settings: measure same-host save-state transitions, then correct any verified horizontal movement. Immediate next task.
+- [ ] Resolve remaining first-frame paint concern in duplicate result presentation; settled screenshots are insufficient.
+- [x] 335: comparison enlargement retained through refresh/navigation, status-location loading shift removed, duplicate error feedback no longer inserts a row. 21 tests and live comparison verified.
+- [x] Default Storage no outer scroll at minimum supported content size; Browse pending layout checked across Rings/Blocks/Columns. Broader page matrix remains open.
+
+## 3. Measured performance and resources — open
+
+- [ ] Cold launch/scan, large inventories, fast page changes, chart interaction and search latency: reproducible measurements and budgets.
+- [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks.
+- [ ] Cold-load/complex-glob search, large live libraries and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
+
+## 4. Apps, removal and reference parity — open
+
+- [ ] Explicit source/feature comparison against Pearcleaner and open-source Mole; CleanMyMac as UI reference. Do not claim full parity from README inventories.
+- [ ] Broader app roots/vendor nesting, metadata/signature/nested-extension identities, related-file and orphan discovery. Explain association, freshness and reasons for retaining uncertain/shared/protected files.
+- [ ] Investigate leftover LaunchAgent/service plists with provenance. Existing Apps → Helpers journey is partial coverage, not ownership proof or removal authority.
+- [ ] PKG/plugin, language pruning, safe binary slimming with exact-original recovery, Steam-related coverage and broader developer/system maintenance.
+- [ ] Updater coverage beyond existing Homebrew flow, custom/dual prefixes; app-removal watch persistence, closed-app operation and notifications.
+- [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
+
+## 5. Duplicate discovery and comparison — partial
+
+- [x] Independent selected-folder discovery, exact-content groups, reference-file search, PNG/multi-page PDF preview, chosen keepers, reviewed Trash and byte-for-byte Undo verified against the real helper and owned fixtures.
+- [ ] Similar-image/content discovery and richer visual comparison; keep resemblance distinct from exact identity and never make it automatic deletion authority.
+- [ ] Refine alternative result presentations, metadata comparison and large-result usability beyond existing Compare/Groups filters and targeted review.
+
+## 6. Cloud and external storage — open
+
+- [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
+- [ ] Placeholder/no-unrequested-download policy, offline access, permissions, disconnection, volume identity changes and sync-deletion semantics; explicit safe review boundaries.
+
+## 7. Distribution and final verification — open
+
+- [ ] End-to-end functional/correctness/security/reliability audit, cancellation/race/failure recovery and user-visible truthful outcomes. Use fixtures; no blanket safety guarantee.
+- [ ] Direct-distribution readiness and Mac App Store sandbox/security-scoped roots/helper/entitlements feasibility. Preserve feature roadmap when capabilities differ.
+- [ ] Later phase: native-service connection for the web UI, with API compatibility and measured current-versus-native benchmarks before adoption.
+
+## Working rules
+
+No worktrees; use the current redesign branch. Preserve earlier checkpoints and comparison .app bundles; do not reconstruct missing old packages unnecessarily. Remove only completed owned build/QA artifacts after checking they are unused. Existing source, user files and unrelated tools remain intact. Keep evidence linked per change; mark only verified scope complete. Disk/application/system maintenance is the reference scope; paid Mole fan/camera/microphone tools are excluded by the user's choice.

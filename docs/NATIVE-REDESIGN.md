@@ -1,5 +1,7 @@
 # Native redesign workstream
 
+Current remaining-work index: [NATIVE-REMAINING.md](NATIVE-REMAINING.md). Update this index across sessions; completed checkpoints below do not close the broader workstreams.
+
 Prepared **0.8.89 /335**, source `57863a6`: [stable workspace geometry](qa/native-stable-workspace.md). Three reproduced shifts corrected: enlarged comparison collapsing on refresh, the loading spinner moving footer text, and refresh errors inserting a row above the comparison. Twenty-one related native tests passed; live 335 retained enlargement through refresh/navigation and restored the table on Escape. Earlier 61 apps are preserved. Removed 899 MB of finished scratch output; whole-app motion/overflow acceptance and the broader redesign remain open.
 
 Prepared **0.8.88 /334**, presentation source `dabafee`, following safety `c15fe27` and integration `f478982`: [independent-folder native delivery](qa/native-folder-delivery.md). Real-helper and live 333 verified targeted folder discovery, PNG/multi-page PDF comparison, exact keeper review, Trash/Undo and unchanged saved scan; 334 fixes live-discovered PDF accessibility and shortens copy locations, both rechecked natively. Complete Go (29 packages), affected race suites, 842 broad native test passes and two real-helper integrations passed; 32 focused presentation checks passed. Previous 60 applications are preserved. This delivers the independent-folder native flow, not the full premium redesign, reference parity, cloud/external policy, similarity or measured whole-app performance/leak goal.
