@@ -19,7 +19,9 @@ struct DuplicatePreviewPageControls: View {
                 .onSubmit {
                     guard let number = Int(input.trimmingCharacters(in: .whitespacesAndNewlines)), let count = preview.pageCount,
                           (1...count).contains(number) else { invalid = true; return }
-                    invalid = false; preview.showPage(number, for: request)
+                    invalid = false
+                    input = String(preview.pageNumber)
+                    preview.showPage(number, for: request)
                 }
                 .help(invalid ? "Enter a page from 1 to \(preview.pageCount ?? 1)" : "Enter a page number and press Return")
             Text("of \(preview.pageCount ?? 1)").foregroundStyle(EbbTheme.secondary).monospacedDigit()
