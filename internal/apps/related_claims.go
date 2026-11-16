@@ -44,12 +44,27 @@ func claimedByAnother(ctx context.Context, home, path string, claims []relatedCl
 	folded := strings.ToLower(path)
 	var matchingPlace *place
 	var entry string
+	longestPrefix := 0
 	for i := range places {
 		prefix := strings.ToLower(filepath.Join(home, "Library", places[i].dir)) + string(filepath.Separator)
-		if rest, ok := strings.CutPrefix(folded, prefix); ok {
+		if rest, ok := strings.CutPrefix(folded, prefix); ok && len(prefix) > longestPrefix {
 			matchingPlace = &places[i]
 			entry, _, _ = strings.Cut(rest, string(filepath.Separator))
-			break
+			longestPrefix = len(prefix)
+		}
+	}
+	var matches func(string, string, []string) bool
+	if matchingPlace != nil {
+		matches = matchingPlace.match
+		if matchingPlace.dir == byHostPreferences {
+			// The candidate's domain is invariant across catalogue claims.
+			// Do not parse and validate the same host suffix once per app.
+			domain, _, ok := byHostDomain(entry)
+			if ok {
+				entry, matches = domain, byID
+			} else {
+				matches = nil
+			}
 		}
 	}
 	for i, claim := range claims {
@@ -61,7 +76,7 @@ func claimedByAnother(ctx context.Context, home, path string, claims []relatedCl
 		if claim.sameBundle {
 			return true, nil
 		}
-		if matchingPlace != nil && matchingPlace.match(entry, claim.id, claim.names) {
+		if matches != nil && matches(entry, claim.id, claim.names) {
 			return true, nil
 		}
 		for _, known := range claim.known {

@@ -18,6 +18,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/volume"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 type App struct {
@@ -74,6 +75,7 @@ var places = []place{
 	{"WebKit", byID},
 	{"Application Scripts", byID},
 	{"Preferences", withSuffix(".plist")},
+	{byHostPreferences, byHostPreference},
 	{"Cookies", withSuffix(".binarycookies")},
 	{"LaunchAgents", withSuffix(".plist")},
 }
@@ -110,7 +112,7 @@ func withSuffix(sfx string) func(string, string, []string) bool {
 func (s Source) library(dir string) string { return filepath.Join(s.Env.Home(), "Library", dir) }
 
 // entries lists each place once, for every app to match against.
-func (s Source) entries() map[string][]libraryEntry {
+func (s Source) entries(ctx context.Context) map[string][]libraryEntry {
 	out := map[string][]libraryEntry{}
 	for _, p := range places {
 		dir := s.library(p.dir)
@@ -120,8 +122,39 @@ func (s Source) entries() map[string][]libraryEntry {
 		}
 		if s.Tree.Node(id).Flags&tree.FlagPartial != 0 {
 			for _, child := range s.Tree.Children(id) {
+				if p.dir == byHostPreferences && s.Tree.Node(child).Kind != tree.KindFile {
+					continue
+				}
 				name := s.Tree.Node(child).Name
 				out[p.dir] = append(out[p.dir], libraryEntry{name: name, folded: strings.ToLower(name)})
+			}
+			continue
+		}
+		if p.dir == byHostPreferences {
+			// Enumerate through the bounded home root, never an escaped parent
+			// alias. The ordinary saved inventory has no uncertain-candidate UI.
+			before, err := os.Lstat(dir)
+			if err != nil || !before.IsDir() {
+				continue
+			}
+			home, err := filepath.EvalSymlinks(s.Env.Home())
+			if err != nil {
+				continue
+			}
+			remaining := 32768
+			err = walk.VisitDirectory(ctx, home, filepath.Join("Library", p.dir), func(entry walk.DirectoryEntry) error {
+				remaining--
+				if remaining < 0 {
+					return errRelatedBudget
+				}
+				if entry.Err == nil && entry.Kind == tree.KindFile {
+					out[p.dir] = append(out[p.dir], libraryEntry{name: entry.Name, folded: strings.ToLower(entry.Name)})
+				}
+				return nil
+			})
+			after, afterErr := os.Lstat(dir)
+			if err != nil || afterErr != nil || !os.SameFile(before, after) {
+				delete(out, p.dir)
 			}
 			continue
 		}
@@ -191,7 +224,7 @@ func (s Source) Installed(ctx context.Context) (out []App, complete bool) {
 	}
 	wg.Wait()
 	complete = len(bundles) > 0 && s.Tree.Node(s.Tree.Root()).Flags&tree.FlagInspection == 0
-	entries := s.entries()
+	entries := s.entries(ctx)
 	for i, b := range bundles {
 		in := infos[i]
 		if errs[i] != nil || in.id == "" {
@@ -236,7 +269,21 @@ func (s Source) leftovers(entries map[string][]libraryEntry, id string, names []
 			if !p.match(e.folded, id, ln) {
 				continue
 			}
-			if t, ok := s.target(filepath.Join(s.library(p.dir), e.name)); ok {
+			path := filepath.Join(s.library(p.dir), e.name)
+			if p.dir == byHostPreferences {
+				_, standard, _ := byHostDomain(e.folded)
+				if !standard {
+					continue
+				}
+				info, err := os.Lstat(path)
+				if err != nil || !info.Mode().IsRegular() {
+					continue
+				}
+				if node, found := s.Tree.Lookup(s.Links.Real(path)); found && s.Tree.Node(node).Kind != tree.KindFile {
+					continue
+				}
+			}
+			if t, ok := s.target(path); ok {
 				out = append(out, t)
 			}
 		}

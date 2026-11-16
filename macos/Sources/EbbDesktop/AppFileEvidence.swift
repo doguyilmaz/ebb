@@ -1,4 +1,5 @@
 import EbbCore
+import Foundation
 
 /// An explanation of discovery, never additional removal authority.
 struct AppFileEvidence {
@@ -14,8 +15,13 @@ struct AppFileEvidence {
         } else {
             switch location.relation {
             case "identifier":
-                title = "Bundle identifier match"
-                explanation = "This location matches the app’s identifier. Shared use and filesystem checks are considered separately."
+                if URL(fileURLWithPath: location.path).deletingLastPathComponent().path.hasSuffix("/Library/Preferences/ByHost") {
+                    title = "Host-specific preferences"
+                    explanation = "App identifier plus a host suffix. These settings may come from another Mac. Shared or unverified files stay kept."
+                } else {
+                    title = "Bundle identifier match"
+                    explanation = "This location matches the app’s identifier. Shared use and filesystem checks are considered separately."
+                }
             case "name":
                 title = "App name match"
                 explanation = "Found using an app name. A name match alone does not establish exclusive ownership."

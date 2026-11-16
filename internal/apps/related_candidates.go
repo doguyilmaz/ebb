@@ -153,12 +153,21 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			issue(path, "This matching location is unavailable, a link/special file or not downloaded; it is kept.")
 			return nil
 		}
+		unrecognizedHost := false
+		if filepath.Dir(relative) == filepath.Join("Library", byHostPreferences) {
+			if !info.Mode().IsRegular() {
+				issue(path, "A host-specific preference must be a regular file; this location is kept.")
+				return nil
+			}
+			_, standard, _ := byHostDomain(strings.ToLower(filepath.Base(relative)))
+			unrecognizedHost = !standard
+		}
 		if len(out.Locations) == 512 || retained+len(path) > 1<<20 {
 			issue(home, "The app reached its related-location budget; review additional files separately.")
 			return errRelatedBudget
 		}
 		historicalUncertain := absent != nil && (relation != "identifier" || relatedWithin(path, filepath.Join(home, "Library", "Application Scripts")) || relatedWithin(path, filepath.Join(home, "Library", "LaunchAgents")))
-		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete || historicalUncertain}
+		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete || historicalUncertain || unrecognizedHost}
 		if !location.Shared {
 			var err error
 			location.Shared, err = claimedByAnother(ctx, home, path, claims)
@@ -173,6 +182,8 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
 		case historicalUncertain:
 			location.KeptBecause = "A historical name or helper relationship does not establish current ownership. Review this location separately."
+		case unrecognizedHost:
+			location.KeptBecause = "The filename resembles host-specific preferences, but its host suffix is not recognized. This file stays kept."
 		case location.Uncertain:
 			location.KeptBecause = "The app catalogue is incomplete; another app may use this data."
 		}
