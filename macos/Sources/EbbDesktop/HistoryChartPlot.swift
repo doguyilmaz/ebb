@@ -32,7 +32,7 @@ struct HistoryChartPlot: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(EbbTheme.line)
-                AxisValueLabel { if let bytes = value.as(Double.self) { Text(DiskFormat.bytes(Int64(bytes))).font(.system(size: 12)) } }
+                AxisValueLabel { if let bytes = value.as(Double.self) { Text(DiskFormat.axisBytes(bytes)).font(.system(size: 12)) } }
             }
         }
         .chartXAxis {

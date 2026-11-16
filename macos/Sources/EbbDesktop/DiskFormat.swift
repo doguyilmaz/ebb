@@ -3,7 +3,8 @@ import Foundation
 @MainActor
 enum DiskFormat {
     static func bytes<T: BinaryInteger>(_ count: T) -> String {
-        count == 0 ? "0 B" : ByteCountFormatter.string(fromByteCount: Int64(clamping: count), countStyle: .decimal)
+        guard let signed = Int64(exactly: count) else { return exabytes(Double(count)) }
+        return signed == 0 ? "0 B" : ByteCountFormatter.string(fromByteCount: signed, countStyle: .decimal)
     }
 
     private static let countDisplay: ByteCountFormatter = {
@@ -20,8 +21,31 @@ enum DiskFormat {
         formatter.allowsNonnumericFormatting = false
         return formatter
     }()
-    static func byteNumber(_ count: UInt64) -> String { count == 0 ? "0" : countDisplay.string(fromByteCount: Int64(clamping: count)) }
-    static func byteUnit(_ count: UInt64) -> String { count == 0 ? "B" : unitDisplay.string(fromByteCount: Int64(clamping: count)) }
+    static func byteNumber(_ count: UInt64) -> String {
+        guard let signed = Int64(exactly: count) else { return exabyteNumber(Double(count)) }
+        return signed == 0 ? "0" : countDisplay.string(fromByteCount: signed)
+    }
+
+    static func byteUnit(_ count: UInt64) -> String {
+        // UInt64's upper half still uses the same decimal exabyte unit.
+        count == 0 ? "B" : unitDisplay.string(fromByteCount: Int64(exactly: count) ?? .max)
+    }
+
+    static func axisBytes(_ count: Double) -> String {
+        guard count.isFinite else { return "—" }
+        guard let signed = Int64(exactly: count.rounded(.towardZero)) else { return exabytes(count) }
+        return bytes(signed)
+    }
+
+    private static func exabyteNumber(_ count: Double) -> String {
+        // Round only for presentation; never truncate the underlying unsigned count.
+        (count / 1e18).formatted(.number.precision(.fractionLength(0...2)))
+    }
+
+    private static func exabytes(_ count: Double) -> String {
+        guard count.isFinite else { return "—" }
+        return exabyteNumber(count) + " " + unitDisplay.string(fromByteCount: .max)
+    }
 
     private static let fractional: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
