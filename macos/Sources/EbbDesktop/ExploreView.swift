@@ -97,14 +97,16 @@ struct ExploreView: View {
                 EmptyState(title: "No scan yet", message: "Scan this Mac or choose a folder to explore its space.", symbol: "internaldrive") { EmptyView() }
             }
         }
-        .sheet(isPresented: Binding(get: { state.inspectedPath != nil }, set: { if !$0 { state.inspectedPath = nil } })) {
-            if let path = state.inspectedPath { PathDetailView(store: store, path: path).id(path) }
+        .sheet(item: $state.detailTarget) { target in
+            PathDetailView(store: store, target: target).id(target.id)
         }
     }
 
     private var fileList: some View {
         VStack(spacing: 0) {
-            NativeFileTable(items: visible, state: state, contextKey: store.path + "|" + mode.rawValue, basePath: store.path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { state.inspectedPath = $0 }, reveal: store.reveal, isUpdating: mode == .list && supportsDirectory && !directoryReady)
+            NativeFileTable(items: visible, state: state, contextKey: store.path + "|" + mode.rawValue, basePath: store.path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
+                state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
+            }, reveal: store.reveal, isUpdating: mode == .list && supportsDirectory && !directoryReady)
                 .disabled(store.loading || (mode == .files ? state.filesLoading : supportsDirectory && !directoryReady))
                 .opacity(mode == .list && supportsDirectory && directoryResponse == nil ? 0 : 1)
                 .overlay {

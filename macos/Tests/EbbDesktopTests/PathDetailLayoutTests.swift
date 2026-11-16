@@ -35,27 +35,84 @@ final class PathDetailLayoutTests: XCTestCase {
         ]
         for (fixture, phase, agePhase) in fixtures {
             for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-                let state = PathDetailState()
-                state.phase = phase; state.ages = agePhase
-                let panel = PathDetailPanel(store: EbbStore(), state: state, path: phase.details?.item.path ?? file.path, dismiss: {}, retry: {})
-                let host = NSHostingView(rootView: panel.environment(\.colorScheme, scheme).background(Color(nsColor: .windowBackgroundColor)))
-                let size = host.fittingSize
-                XCTAssertEqual(size.width, 740, accuracy: 1, fixture)
-                XCTAssertEqual(size.height, 560, accuracy: 1, fixture)
-                host.frame = CGRect(origin: .zero, size: size)
-                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
-                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
-                window.contentView = host
-                defer { window.contentView = nil }
-                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
-                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
-                    let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-                    host.cacheDisplay(in: host.bounds, to: rep)
-                    let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
-                    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-                    try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("path-detail-\(fixture)-\(appearance).png"))
+                for layout in [PathDetailLayout.file, .standard] {
+                    let state = PathDetailState()
+                    state.phase = phase; state.ages = agePhase
+                    let panel = PathDetailPanel(store: EbbStore(), state: state, path: phase.details?.item.path ?? file.path, layout: layout, dismiss: {}, retry: {})
+                    let host = NSHostingView(rootView: panel.environment(\.colorScheme, scheme).background(Color(nsColor: .windowBackgroundColor)))
+                    let size = host.fittingSize
+                    XCTAssertEqual(size.width, layout.size.width, accuracy: 1, fixture)
+                    XCTAssertEqual(size.height, layout.size.height, accuracy: 1, fixture)
+                    host.frame = CGRect(origin: .zero, size: size)
+                    let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                    window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                    window.contentView = host
+                    defer { window.contentView = nil }
+                    window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                    if layout == .file && ["file", "long-file"].contains(fixture) {
+                        let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
+                        XCTAssertFalse(scrolls.isEmpty, "Measure the actual detail viewport")
+                        for scroll in scrolls {
+                            let document = try XCTUnwrap(scroll.documentView)
+                            XCTAssertLessThanOrEqual(document.frame.height, scroll.contentView.bounds.height + 1, "Basic file metadata and a short existing note should fit without scrolling")
+                            XCTAssertLessThanOrEqual(document.frame.width, scroll.contentView.bounds.width + 1, "File detail must not overflow horizontally")
+                        }
+                    }
+                    if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                        let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                        host.cacheDisplay(in: host.bounds, to: rep)
+                        let data = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+                        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+                        try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent("path-detail-\(fixture)-\(appearance)-\(layout == .file ? "compact" : "standard").png"))
+                    }
                 }
             }
         }
     }
+
+    func testMountedFileTransitionsKeepHeaderAndCleanupActionInPlace() throws {
+        let item = FileItem(path: "/SampleDisk/Archive.zip", name: "Archive.zip", kind: "file", alloc: 7_340_032, bytes: 6_000_000, files: 1, modified: 1_794_613_234)
+        for dark in [false, true] {
+            let store = EbbStore(), state = PathDetailState()
+            state.phase = .loaded(PathExplanation(item: item))
+            let panel = PathDetailPanel(store: store, state: state, path: item.path, layout: .file, dismiss: {}, retry: {})
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(panel, size: PathDetailLayout.file.size)
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            defer { window.contentView = nil }
+            host.layoutSubtreeIfNeeded()
+            let initial = try RenderedViewText.frames(in: host, labels: ["Done", "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable"])
+            XCTAssertNotNil(initial["Done"])
+            XCTAssertNotNil(initial["Add to cleanup"])
+            let doneRegion = CGRect(x: PathDetailLayout.file.size.width - 90, y: 25, width: 75, height: 52)
+            let donePixels = try pixels(in: host, rect: doneRegion)
+            // A basic file's useful content fits without first-open scrolling.
+            for label in ["Add a note", "Last modified", "Estimated reclaimable"] {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(initial[label], label)))
+            }
+            for phase in [PathDetailPhase.loading, .failed("The scan changed. Read these details again."), .unavailable, .loaded(PathExplanation(item: item))] {
+                state.phase = phase
+                host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
+                let current = try RenderedViewText.frames(in: host, labels: ["Done"])
+                XCTAssertNotNil(current["Done"])
+                XCTAssertEqual(try pixels(in: host, rect: doneRegion), donePixels, "The Done control's painted region must not move during detail state changes")
+            }
+            let buttonRegion = CGRect(x: PathDetailLayout.file.size.width - 210, y: PathDetailLayout.file.size.height - 56, width: 200, height: 44)
+            let edges = try RenderedHeadingPixels.leadingEdges(in: host, headings: [buttonRegion], minimumContrast: 0.025)
+            let top = try RenderedViewPixels.firstInkRow(in: host, topRect: buttonRegion, contrast: 0.025)
+            store.togglePath(item.path)
+            host.layoutSubtreeIfNeeded()
+            let selected = try RenderedViewText.frames(in: host, labels: ["Remove from cleanup"])
+            XCTAssertNotNil(selected["Remove from cleanup"])
+            XCTAssertEqual(try RenderedHeadingPixels.leadingEdges(in: host, headings: [buttonRegion], minimumContrast: 0.025), edges)
+            XCTAssertEqual(try RenderedViewPixels.firstInkRow(in: host, topRect: buttonRegion, contrast: 0.025), top)
+        }
+    }
+    private func pixels(in host: NSView, rect: CGRect) throws -> Data {
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        return try RenderedViewPixels.bytes(in: bitmap, pointSize: host.bounds.size, topRect: rect)
+    }
+
 }

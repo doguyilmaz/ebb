@@ -57,9 +57,10 @@ struct DashboardMapView: View {
     private func open(_ path: String) { Task { await store.openFolder(path) } }
     private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
     private func inspect(_ path: String) {
+        let target = store.overviewSlice?.root.map { PathDetailTarget(path: path, root: $0, base: snapshot.root) } ?? PathDetailTarget(path: path)
         Task {
             await store.openFolder(URL(fileURLWithPath: path).deletingLastPathComponent().path)
-            store.exploreState.inspectedPath = path
+            store.exploreState.detailTarget = target
         }
     }
 }

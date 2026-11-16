@@ -6,20 +6,29 @@ struct PathDetailSummary: View {
     var stacked = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(DiskFormat.bytes(item.alloc)).font(EbbTheme.number(32)).monospacedDigit()
-                Text("on disk").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
-                Spacer(minLength: 16)
-                if item.kind == "dir", !stacked { fileCount }
-            }
+        Group {
             if stacked {
-                if item.kind == "dir" { fileCount }
-                VStack(alignment: .leading, spacing: 18) { metadata }
+                VStack(alignment: .leading, spacing: 18) {
+                    amount
+                    if item.kind == "dir" { fileCount }
+                    VStack(alignment: .leading, spacing: 18) { metadata }
+                }
             } else {
-                HStack(alignment: .top, spacing: 32) { metadata; Spacer(minLength: 0) }
+                HStack(alignment: .center, spacing: 32) {
+                    amount
+                    Spacer(minLength: 16)
+                    metadata
+                    if item.kind == "dir" { fileCount }
+                }
             }
         }.accessibilityElement(children: .contain)
+    }
+
+    private var amount: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(DiskFormat.bytes(item.alloc)).font(EbbTheme.number(32)).monospacedDigit()
+            Text("on disk").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+        }.fixedSize(horizontal: true, vertical: false)
     }
 
     private var fileCount: some View {

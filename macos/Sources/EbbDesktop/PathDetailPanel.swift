@@ -5,6 +5,7 @@ struct PathDetailPanel: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: PathDetailState
     let path: String
+    var layout: PathDetailLayout = .standard
     let dismiss: () -> Void
     let retry: () -> Void
     @State private var showsLocation = false
@@ -42,7 +43,7 @@ struct PathDetailPanel: View {
             Divider()
             actions
         }
-        .frame(width: 740, height: 560)
+        .frame(width: layout.size.width, height: layout.size.height)
         .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
         .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
     }
@@ -144,8 +145,9 @@ struct PathDetailPanel: View {
                 Button("Browse folder") { dismiss(); Task { await store.openFolder(path) } }
             }
             Spacer(minLength: 16)
-            Button(selected ? "Remove from cleanup" : "Add to cleanup") { store.togglePath(path) }
-                .frame(minWidth: 144).buttonStyle(EbbButtonStyle(tone: selected ? .secondary : .primary))
+            Button { store.togglePath(path) } label: {
+                Text(selected ? "Remove from cleanup" : "Add to cleanup").frame(width: 144)
+            }.buttonStyle(EbbButtonStyle(tone: selected ? .secondary : .primary))
                 .tint(EbbTheme.tide).disabled(item == nil)
                 .help("Choose items here, then review the cleanup before anything is removed.")
         }.padding(.horizontal, 24).frame(height: 70)

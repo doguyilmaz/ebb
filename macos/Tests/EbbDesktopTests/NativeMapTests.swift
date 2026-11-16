@@ -130,7 +130,7 @@ final class NativeMapTests: XCTestCase {
                 let store = EbbStore()
                 let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
                 view.open = { store.path = $0 }
-                view.inspect = { store.exploreState.inspectedPath = $0 }
+                view.inspect = { store.exploreState.detailTarget = PathDetailTarget(path: $0) }
                 view.configure(config)
                 view.layoutSubtreeIfNeeded()
                 view.updateTrackingAreas()

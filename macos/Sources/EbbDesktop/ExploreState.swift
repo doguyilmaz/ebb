@@ -17,7 +17,7 @@ final class ExploreState: ObservableObject {
     @Published var directory: DirectoryListingPhase = .idle
     @Published var directoryLimit = 2000
     var directoryRequest = UUID()
-    @Published var inspectedPath: String?
+    @Published var detailTarget: PathDetailTarget?
 
     func reset() {
         mapHover.configure(nil)
@@ -30,6 +30,6 @@ final class ExploreState: ObservableObject {
         filter = ""
         files = []
         filesKey = ""
-        inspectedPath = nil
+        detailTarget = nil
     }
 }

@@ -19,7 +19,7 @@ enum PaletteDestination {
         case .file(let item):
             Task {
                 await store.openFolder(item.kind == "dir" ? item.path : URL(fileURLWithPath: item.path).deletingLastPathComponent().path)
-                if item.kind != "dir" { store.exploreState.inspectedPath = item.path }
+                if item.kind != "dir" { store.exploreState.detailTarget = PathDetailTarget(item: item) }
             }
         }
     }

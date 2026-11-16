@@ -37,13 +37,13 @@ struct ExploreFolderList: View {
                         ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in store.togglePath(path) })) {
                             if node.isMapSummary { let folder = store.path; Task { await store.showFolderContents(folder) } }
                             else if node.kind == 0 { open(path) }
-                            else { state.inspectedPath = path }
+                            else { state.detailTarget = PathDetailTarget(path: path, layout: node.kind == 1 || node.kind == 2 ? .file : .standard) }
                         }
                     }
                     if rows.isEmpty { Text("No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }
                 }.padding(.trailing, 12)
             }
-            Button { state.inspectedPath = store.path } label: {
+            Button { state.detailTarget = PathDetailTarget(path: store.path) } label: {
                 HStack { Label("Folder details", systemImage: "info.circle"); Spacer(); Image(systemName: "arrow.up.right") }.font(.system(size: 13))
             }.buttonStyle(.borderless).foregroundStyle(EbbTheme.blue)
         }.padding(18).frame(width: 370, alignment: .topLeading).frame(maxHeight: .infinity)

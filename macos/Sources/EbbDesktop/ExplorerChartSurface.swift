@@ -49,6 +49,6 @@ struct ExplorerChartSurface: View {
     }
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }
-    private func inspect(_ path: String) { store.exploreState.inspectedPath = path }
+    private func inspect(_ path: String) { store.exploreState.detailTarget = PathDetailTarget(path: path, root: root, base: store.path) }
     private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
 }

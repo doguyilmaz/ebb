@@ -1,0 +1,37 @@
+import EbbCore
+import Foundation
+
+struct PathDetailTarget: Identifiable, Sendable, Equatable {
+    let path: String
+    let layout: PathDetailLayout
+    var id: String { path }
+
+    init(path: String, layout: PathDetailLayout = .standard) {
+        self.path = path
+        self.layout = layout
+    }
+
+    init(item: FileItem) {
+        self.init(path: item.path, layout: item.kind == "file" || item.kind == "link" ? .file : .standard)
+    }
+
+    /// Uses only the already-rendered tree, never filesystem I/O or a second
+    /// service request. Summary/out-of-tree nodes remain unknown-sized targets.
+    init(path: String, root: DiskNode, base: String) {
+        var node = root
+        if path != base {
+            let prefix = base.hasSuffix("/") ? base : base + "/"
+            guard path.hasPrefix(prefix) else { self.init(path: path); return }
+            let components = path.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+            guard !components.isEmpty, components.count <= 256 else { self.init(path: path); return }
+            for component in components {
+                guard !component.isEmpty, component != ".", component != "..",
+                      let child = node.children?.first(where: { $0.name == component && !$0.isMapSummary }) else {
+                    self.init(path: path); return
+                }
+                node = child
+            }
+        }
+        self.init(path: path, layout: (node.kind == 1 || node.kind == 2) && !node.isMapSummary ? .file : .standard)
+    }
+}
