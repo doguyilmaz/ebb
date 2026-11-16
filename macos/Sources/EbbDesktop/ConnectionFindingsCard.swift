@@ -27,24 +27,7 @@ struct ConnectionFindingsCard: View {
                         .disabled(findings.isEmpty || !connected || failed || busy)
                         .fixedSize()
                         .popover(isPresented: $reviewing) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Hidden from cleanup").font(EbbTheme.strong(17))
-                                Text("Showing a suggestion again does not remove its files.")
-                                    .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
-                                WorkspaceScrollView {
-                                    VStack(alignment: .leading, spacing: 14) {
-                                        ForEach(findings) { finding in
-                                            HStack(spacing: 12) {
-                                                Text(finding.title).lineLimit(2).help(finding.title)
-                                                Spacer(minLength: 0)
-                                                Button("Show again") { restore(finding) }
-                                                    .disabled(busy || failed || !connected).fixedSize()
-                                            }
-                                        }
-                                        if findings.isEmpty { Text("No hidden suggestions remain.").foregroundStyle(EbbTheme.secondary) }
-                                    }.frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                            }.padding(20).frame(width: 460, height: 320)
+                            ConnectionFindingsReview(findings: findings, enabled: !busy && !failed && connected, restore: restore)
                         }
                 }.frame(height: 28)
                 Text(summary).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
