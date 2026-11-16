@@ -1,0 +1,71 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class AppBrowserConnectionTests: XCTestCase {
+    private let app = ApplicationMetadata(name: "Studio", bundleId: "org.example.Studio", path: "/Applications/Studio.app")
+    private let path = "/Users/sample/Library/Application Support/Google/Chrome/NativeMessagingHosts/different.registration.json"
+
+    private func location(kept: Bool = false, long: Bool = false) -> ApplicationInspectionLocation {
+        let program = app.path + "/Contents/MacOS/" + (long ? String(repeating: "Readable application component ", count: 12) : "browser helper")
+        return .init(path: path, relation: "native-host", uncertain: kept, keptBecause: kept ? "The program is unavailable; this connection stays kept." : nil,
+                     role: "data", state: kept ? "kept" : "measured", bytes: kept ? nil : 512, alloc: kept ? nil : 4096,
+                     nativeHost: .init(browser: "Google Chrome", program: program))
+    }
+
+    func testBrowserRegistrationIsAnExplicitExactFileChoiceWithItsOwnGroup() throws {
+        for kept in [false, true] {
+            let reference = location(kept: kept)
+            let report = ApplicationInspectionReport(application: app, locations: [reference], complete: true)
+            let inventory = AppFileInventory(report: report)
+            let group = try XCTUnwrap(inventory.roots.first)
+            let node = try XCTUnwrap(group.children.first)
+            XCTAssertEqual(group.title, "Browser connections")
+            XCTAssertEqual(node.symbol, "link")
+            XCTAssertEqual(node.detail, "Google Chrome")
+            XCTAssertEqual(node.evidence.title, "Browser connection")
+            XCTAssertEqual(node.evidence.target, reference.nativeHost?.program)
+            XCTAssertTrue(node.evidence.explanation.contains("Not selected by default"))
+            XCTAssertEqual(inventory.removablePaths, kept ? [] : [path])
+            XCTAssertTrue(inventory.initialSelection.isEmpty)
+            XCTAssertFalse(inventory.removablePaths.contains(URL(fileURLWithPath: path).deletingLastPathComponent().path))
+            if kept {
+                XCTAssertEqual(AppKeptFilesPresentation(report: report, query: "Google Chrome").visible, [reference])
+                XCTAssertEqual(AppKeptFilesPresentation(report: report, query: "browser helper").visible, [reference])
+            }
+        }
+    }
+
+    func testReferenceSurvivesDecodingButDoesNotGrantRemovalAuthority() throws {
+        let kept = location(kept: true)
+        let decoded = try JSONDecoder().decode(ApplicationInspectionLocation.self, from: JSONEncoder().encode(kept))
+        XCTAssertEqual(decoded, kept)
+        XCTAssertFalse(decoded.canSelectForRemoval)
+        let older = Data(#"{"path":"/Applications/Studio.app","relation":"","shared":false,"uncertain":false,"role":"application","state":"kept"}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(ApplicationInspectionLocation.self, from: older).nativeHost)
+    }
+
+    func testLongBrowserTargetFitsExistingBoundedEvidenceInspectorInBothAppearances() throws {
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let report = ApplicationInspectionReport(application: app, locations: [location(kept: true, long: true)], complete: true)
+            let node = try XCTUnwrap(AppFileInventory(report: report).roots.first?.children.first)
+            let host = NSHostingView(rootView: AppFileEvidenceView(node: node).environment(\.colorScheme, scheme))
+            host.frame.size = host.fittingSize
+            XCTAssertEqual(host.bounds.width, 400, accuracy: 1)
+            XCTAssertLessThanOrEqual(host.bounds.height, 450)
+            let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+            window.contentView = host
+            defer { window.contentView = nil }
+            host.layoutSubtreeIfNeeded()
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-browser-connection-\(name).png"))
+            }
+        }
+    }
+}

@@ -101,14 +101,19 @@ def run_owned(engine, scratch, owner):
         file.parent.mkdir(parents=True, mode=0o700)
         file.write_bytes(b"shared owned fixture bytes")
         group_files.append(file)
+    registration = home / "Library/Application Support/Google/Chrome/NativeMessagingHosts/different.registration.json"
+    registration.parent.mkdir(parents=True, mode=0o700)
+    registration.write_text(json.dumps({"name": "different.registration", "type": "stdio", "path": str(executable), "allowed_origins": ["dummy-origin"]}))
+    unrelated_registration = registration.with_name("another.app.json")
+    unrelated_registration.write_text(json.dumps({"type": "stdio", "path": "/Applications/Unrelated.app/Contents/MacOS/Host"}))
     sign([declared_group])
-    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, *group_files]}
+    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, *group_files]}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     environment = {"PATH": "/usr/bin:/bin", "TMPDIR": str(temporary), "EBB_HOME": str(home), "EBB_SANDBOX": "1"}
     process = None
-    result = {"helper": str(engine), "helperSHA256": hashlib.sha256(engine.read_bytes()).hexdigest(), "checks": [], "globalScanCreated": False}
+    result = {"helper": str(engine), "helperSHA256": hashlib.sha256(engine.read_bytes()).hexdigest(), "checks": [], "globalScanCreated": False, "inspectionMilliseconds": []}
     try:
         with tempfile.TemporaryFile() as log:
             owner["safeToRemove"] = False
@@ -140,6 +145,7 @@ def run_owned(engine, scratch, owner):
                 check(code == 200 and re.fullmatch(r"[a-f0-9]{64}", observed.get("revision", "")), "catalogue observation tag missing")
                 metadata = next((item for item in observed["apps"] if item["path"] == str(app)), {})
                 check(re.fullmatch(r"[a-f0-9]{64}", metadata.get("metadataRevision", "")) is not None, "bundle metadata observation tag missing")
+                started = time.monotonic()
                 identifier = uuid.uuid4().hex
                 code, _ = request(base, token, "POST", "/apps/inspections", {"id": identifier, "path": str(app)})
                 check(code == 202, "owned application check was not accepted")
@@ -155,6 +161,11 @@ def run_owned(engine, scratch, owner):
                     check(location is not None and location.get("relation") == "entitlement" and location.get("shared") is True and location.get("state") == "kept" and "bytes" not in location, "declared shared group did not stay kept and unmeasured")
                 measured = {item["path"] for item in locations if item["state"] == "measured" and "bytes" in item and "alloc" in item and not item.get("reason") and not item.get("shared") and not item.get("uncertain")}
                 check({str(app), str(preferences), str(cache)} <= measured, "fixture related locations were not eligible measurements")
+                connection = next((item for item in locations if item["path"] == str(registration)), None)
+                check(connection is not None and connection.get("relation") == "native-host" and connection.get("nativeHost") == {"browser": "Google Chrome", "program": str(executable)}, "native browser reference missing")
+                check(str(registration) in measured and str(unrelated_registration) not in measured, "native registration selection was not exact")
+                check("dummy-origin" not in json.dumps(connection), "browser origin list escaped into the report")
+                result["inspectionMilliseconds"].append(round((time.monotonic() - started) * 1000, 3))
                 return identifier
 
             def review(identifier, paths):
@@ -176,6 +187,22 @@ def run_owned(engine, scratch, owner):
             code, refused_group = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(group_files[0].parent)], "source": "native-app-smoke"})
             check(code == 400 and "not measured as an eligible application item" in refused_group.get("error", ""), "shared group selection was not refused at the API boundary")
             result["checks"].append("native declared signature and kept group locations; group plan refused")
+            for unselected in [registration.parent, unrelated_registration, executable]:
+                code, refused = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(unselected)], "source": "native-app-smoke"})
+                check(code == 400, "browser reference broadened selection beyond the exact registration")
+            connection_review = review(identifier, [registration])
+            registration.write_bytes(expected[registration] + b" ")
+            code, stale_connection = request(base, token, "POST", "/plans/" + connection_review["id"] + "/execute")
+            check(code == 409 and stale_connection.get("code") == "app-inspection-changed" and registration.exists(), "changed browser registration was removed")
+            code, _ = request(base, token, "POST", "/plans/" + connection_review["id"] + "/discard")
+            check(code == 204, "changed browser review could not be discarded")
+            registration.write_bytes(expected[registration])
+            connection_reset = execute(review(inspect(), [registration]), 1)
+            check(not registration.exists() and app.exists() and unrelated_registration.read_bytes() == expected[unrelated_registration], "connection-only removal touched another target")
+            code, _ = request(base, token, "POST", "/ops/" + connection_reset["ops"][0]["id"] + "/undo")
+            check(code == 204 and registration.read_bytes() == expected[registration], "browser registration did not restore byte-for-byte")
+            result["checks"].append("exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo")
+            identifier = inspect()
             stale = review(identifier, [preferences])
             preferences.write_bytes(b"changed after the review")
             code, changed = request(base, token, "POST", "/plans/" + stale["id"] + "/execute")
@@ -199,8 +226,8 @@ def run_owned(engine, scratch, owner):
             code, _ = request(base, token, "POST", "/ops/" + reset["ops"][0]["id"] + "/undo")
             check(code == 204 and preferences.read_bytes() == expected[preferences], "owned reset receipt could not restore exact data")
             result["checks"].append("data-only reset and exact undo")
-            removal = execute(review(inspect(), [app, preferences, cache]), 3)
-            check(not app.exists() and not preferences.exists() and not cache.exists(), "owned app removal left a selected path behind")
+            removal = execute(review(inspect(), [app, preferences, cache, registration]), 4)
+            check(not app.exists() and not preferences.exists() and not cache.exists() and not registration.exists(), "owned app removal left a selected path behind")
             check(all(file.read_bytes() == expected[file] for file in group_files), "app removal changed shared group data")
             for operation in reversed(removal["ops"]):
                 code, _ = request(base, token, "POST", "/ops/" + operation["id"] + "/undo")

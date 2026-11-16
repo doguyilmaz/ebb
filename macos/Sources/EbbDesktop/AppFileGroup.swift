@@ -9,6 +9,7 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
     case webData = "Web data"
     case logs = "Logs and saved state"
     case helpers = "Background helpers"
+    case connections = "Browser connections"
     case other = "Other related files"
 
     var id: String { rawValue }
@@ -21,6 +22,7 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
         case .webData: EbbTheme.nativePalette[5]
         case .logs: EbbTheme.nativePalette[6]
         case .helpers: EbbTheme.nativePalette[4]
+        case .connections: EbbTheme.nativePalette[5]
         case .other: EbbTheme.nativePalette[7]
         }
     }
@@ -33,6 +35,7 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
         case .webData: "globe"
         case .logs: "clock"
         case .helpers: "gearshape.2"
+        case .connections: "link"
         case .other: "doc"
         }
     }

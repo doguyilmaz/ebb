@@ -6,9 +6,11 @@ struct AppFileEvidence {
     let title: String
     let explanation: String
     let source: String
+    let target: String?
 
     init(location: ApplicationInspectionLocation) {
         source = "Selected-app check"
+        target = location.relation == "native-host" ? location.nativeHost?.program : nil
         if location.role == "application" {
             title = "Selected application"
             explanation = "This is the application bundle included in this check."
@@ -31,6 +33,10 @@ struct AppFileEvidence {
             case "entitlement":
                 title = "Declared app group"
                 explanation = "The app’s signing metadata declares this group. Other apps and extensions may use it too."
+            case "native-host":
+                title = "Browser connection"
+                let browser = location.nativeHost?.browser ?? "The browser"
+                explanation = "\(browser) connection to this app. Removing this registration can disable the connection. Not selected by default."
             default:
                 title = "Reported association"
                 explanation = "The check did not provide a recognized discovery rule. Not selected by default; review this location before including it."
@@ -39,6 +45,7 @@ struct AppFileEvidence {
     }
 
     init() {
+        target = nil
         source = "Disk scan"
         title = "Found in the disk scan"
         explanation = "This size inventory has no selected-app ownership explanation. Related data isn’t selected by default. Use the live library for a fresh app check."

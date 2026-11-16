@@ -14,12 +14,24 @@ func relatedFingerprint(candidates RelatedCandidates) [32]byte {
 		Signature AppSignature
 		Absent    bool
 	}{candidates.Locations, candidates.Complete, candidates.signature, candidates.absent != nil})
-	return sha256.Sum256(data)
+	digest := sha256.New()
+	digest.Write(data)
+	for _, proof := range candidates.nativeHosts {
+		digest.Write(proof.digest[:])
+	}
+	var result [32]byte
+	copy(result[:], digest.Sum(nil))
+	return result
 }
 
 func (candidates RelatedCandidates) Revalidate(ctx context.Context) error {
 	if !candidates.valid || relatedFingerprint(candidates) != candidates.fingerprint {
 		return errors.New("related-file evidence did not come from an unchanged owned discovery")
+	}
+	for _, proof := range candidates.nativeHosts {
+		if err := proof.revalidate(ctx); err != nil {
+			return err
+		}
 	}
 	catalogue, err := candidates.catalogue.source.Read(ctx)
 	if err != nil {

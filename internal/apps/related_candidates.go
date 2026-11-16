@@ -15,11 +15,12 @@ import (
 // RelatedLocation is a relationship candidate, not a size measurement or
 // exclusive ownership claim. Shared/uncertain data stays out of automatic removal.
 type RelatedLocation struct {
-	Path        string `json:"path"`
-	Relation    string `json:"relation"` // identifier | name | documented | entitlement
-	Shared      bool   `json:"shared"`
-	Uncertain   bool   `json:"uncertain"`
-	KeptBecause string `json:"keptBecause,omitempty"`
+	Path        string               `json:"path"`
+	Relation    string               `json:"relation"` // identifier | name | documented | entitlement | native-host
+	Shared      bool                 `json:"shared"`
+	Uncertain   bool                 `json:"uncertain"`
+	KeptBecause string               `json:"keptBecause,omitempty"`
+	NativeHost  *NativeHostReference `json:"nativeHost,omitempty"`
 }
 
 type RelatedCandidates struct {
@@ -33,14 +34,15 @@ type RelatedCandidates struct {
 	catalogue          CatalogueProof
 	signature          AppSignature
 	absent             *AbsentApplication
+	nativeHosts        []nativeHostProof
 	fingerprint        [32]byte
 	valid              bool
 }
 
 var errRelatedBudget = errors.New("related-file discovery reached its bounds")
 
-// DiscoverRelated lists only immediate Library entries and documented defaults.
-// It never walks a matched subtree, measures it, opens its files or runs a tool.
+// DiscoverRelated lists immediate Library entries, documented defaults and bounded
+// browser native-host manifests. It never walks a matched subtree or runs a tool.
 func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue) (RelatedCandidates, error) {
 	return discoverRelated(ctx, home, bundle, catalogue, nil)
 }
@@ -280,6 +282,11 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			if err != nil {
 				return RelatedCandidates{}, err
 			}
+		}
+	}
+	if !limited && absent == nil {
+		if err := discoverNativeHosts(ctx, &out, catalogue, seen, &retained, issue); err != nil {
+			return RelatedCandidates{}, err
 		}
 	}
 	after, err := os.Stat(home)

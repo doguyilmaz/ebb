@@ -332,12 +332,18 @@ export interface Bundle {
   metadataRevision?: string;
 }
 
+export interface NativeHostReference {
+  browser: string;
+  program: string;
+}
+
 export interface InspectedLocation {
   path: string;
   relation: string;
   shared: boolean;
   uncertain: boolean;
   keptBecause?: string;
+  nativeHost?: NativeHostReference | null;
   role: string;
   state: string;
   bytes?: number | null;

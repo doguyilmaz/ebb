@@ -25,10 +25,18 @@ struct AppFileEvidenceView: View {
                         Text(node.evidence.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let target = node.evidence.target {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Connects to").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                            Text(target).font(.system(size: 13)).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                                .fixedSize(horizontal: false, vertical: true).help(target)
+                        }
+                    }
                     if let path = node.path {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Location").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
-                            Text(path).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            Text(path).font(.system(size: 13)).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                                .fixedSize(horizontal: false, vertical: true).help(path)
                         }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 12)

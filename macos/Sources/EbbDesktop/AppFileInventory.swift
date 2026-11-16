@@ -42,9 +42,10 @@ struct AppFileInventory {
         var applications: [AppFileNode] = []
         var sizes: [String: UInt64] = [:]
         for location in report.locations {
-            let group = AppFileGroup.containing(location.path)
+            let group: AppFileGroup = location.relation == "native-host" ? .connections : .containing(location.path)
             let reason = location.canSelectForRemoval ? nil : location.reason ?? location.keptBecause ?? "Not fully checked · kept"
-            let node = AppFileNode(key: location.path, title: URL(fileURLWithPath: location.path).lastPathComponent, detail: Self.location(of: location.path), symbol: location.role == "application" ? "app.fill" : group.symbol, bytes: location.bytes, path: location.path, keptReason: reason, evidence: AppFileEvidence(location: location))
+            let detail = location.relation == "native-host" ? location.nativeHost?.browser ?? "Browser registration" : Self.location(of: location.path)
+            let node = AppFileNode(key: location.path, title: URL(fileURLWithPath: location.path).lastPathComponent, detail: detail, symbol: location.role == "application" ? "app.fill" : group.symbol, bytes: location.bytes, path: location.path, keptReason: reason, evidence: AppFileEvidence(location: location))
             if location.role == "application" { applications.append(node) }
             else { groups[group, default: []].append(node) }
             if location.canSelectForRemoval, let bytes = location.bytes { sizes[location.path] = bytes }

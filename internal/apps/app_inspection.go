@@ -238,6 +238,10 @@ func (i *Inspection) Summary() InspectionSummary {
 	report.Issues = slices.Clone(i.report.Issues)
 	for index := range report.Locations {
 		location := &report.Locations[index]
+		if location.NativeHost != nil {
+			reference := *location.NativeHost
+			location.NativeHost = &reference
+		}
 		if location.Bytes != nil {
 			value := *location.Bytes
 			location.Bytes = &value
@@ -319,6 +323,9 @@ func (i *Inspection) RetainedBytes() uint64 {
 	bytes := uint64(4 << 20)
 	if i.related.absent != nil {
 		bytes += i.related.absent.RetainedBytes()
+	}
+	for _, proof := range i.related.nativeHosts {
+		bytes += proof.manifest.RetainedBytes() + proof.program.RetainedBytes() + 128
 	}
 	seen := map[*tree.Tree]bool{}
 	for _, scope := range i.scopes {
