@@ -1,0 +1,27 @@
+{
+  "source": "5365d90",
+  "version": "0.8.126",
+  "build": 372,
+  "successfulUniqueFunctions": 83,
+  "skippedIntegrationFunctions": 1,
+  "exactPathJoinMilliseconds": [
+    1.9976249895989895,
+    1.0051666758954525,
+    1.0142916580662131,
+    1.009124971460551,
+    1.0130833252333105,
+    1.297874958254397,
+    1.185041619464755
+  ],
+  "configurations": 6000,
+  "referencesPerConfiguration": 33,
+  "liveInstalledReferenceCount": 1,
+  "liveHistoricalReferenceCount": 2,
+  "liveHistoricalRemovalSelectionCount": 0,
+  "originalFixtureHashesPreserved": 10,
+  "priorComparisonApps": 98,
+  "serviceControlsExecuted": false,
+  "removalExecuted": false,
+  "fullSecurityAudit": false,
+  "liveOtherResolvedCopyVerified": false
+}
