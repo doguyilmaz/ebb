@@ -9,6 +9,7 @@ final class ExploreState: ObservableObject {
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
     @Published var filter = ""
+    @Published var folderOrder: ExploreFolderOrder = .largest
     @Published var files: [FileItem] = []
     @Published var filesKey = ""
     @Published var filesLoading = false

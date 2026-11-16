@@ -17,19 +17,22 @@ struct ExploreFolderListRow: View {
             Button(action: open) {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: node.isMapSummary ? "list.bullet" : node.kind == 0 ? "folder.fill" : "doc.fill")
-                        .foregroundStyle(color).font(.system(size: 19)).frame(width: 26, height: 24)
+                        .foregroundStyle(color).font(.system(size: 18)).frame(width: 24, height: 22)
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(spacing: 6) {
                             Text(node.mapTitle).font(.system(size: 15, weight: .medium)).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 0)
-                            if node.kind == 0 || node.isMapSummary { Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium)).foregroundStyle(EbbTheme.muted) }
+                            if node.kind == 0 || node.isMapSummary { Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(EbbTheme.muted) }
                         }
                         HStack(spacing: 7) {
-                            Text(DiskFormat.bytes(value)).font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.ink).monospacedDigit().fixedSize()
                             Text(node.isMapSummary ? "Browse contents" : node.kind == 0 ? "\(node.files.formatted()) \(node.files == 1 ? "file" : "files")" : "File").lineLimit(1)
+                            if !node.isMapSummary {
+                                Text("·").accessibilityHidden(true)
+                                Text(fraction.formatted(.percent.precision(.fractionLength(0...1)))).monospacedDigit().fixedSize()
+                            }
                             Spacer(minLength: 0)
-                            if !node.isMapSummary { Text(fraction.formatted(.percent.precision(.fractionLength(0...1)))).monospacedDigit().fixedSize() }
-                        }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                            Text(DiskFormat.bytes(value)).font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.ink).monospacedDigit().fixedSize()
+                        }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                         GeometryReader { geometry in
                             Capsule().fill(EbbTheme.line.opacity(0.4))
                             Capsule().fill(color.opacity(0.75)).frame(width: geometry.size.width * min(1, max(0, fraction)))

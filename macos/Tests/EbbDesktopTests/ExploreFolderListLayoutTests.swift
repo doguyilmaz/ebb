@@ -11,8 +11,8 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             let store = try OverviewFixture.store(); store.path = "/SampleDisk"
             store.selectedPaths = ["/SampleDisk/Work"]
-            let host = NSHostingView(rootView: ExploreFolderList(store: store, state: store.exploreState, root: root, unique: false, age: false, now: 1_800_000_000, open: { _ in }).frame(width: 350, height: 566).environment(\.colorScheme, scheme).background(EbbTheme.paper))
-            host.frame.size = CGSize(width: 350, height: 566)
+            let host = NSHostingView(rootView: ExploreFolderList(store: store, state: store.exploreState, root: root, unique: false, age: false, now: 1_800_000_000, open: { _ in }).frame(width: 370, height: 566).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+            host.frame.size = CGSize(width: 370, height: 566)
             let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
             defer { window.contentView = nil }; host.layoutSubtreeIfNeeded()

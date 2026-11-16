@@ -35,8 +35,9 @@ struct ExploreView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 14) {
-                    Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Image(systemName: "chevron.left") }
-                        .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder")
+                    Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
+                        .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
+                        .keyboardShortcut(.upArrow, modifiers: .command)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(store.path.isEmpty ? "Browse" : DiskFormat.locationName(store.path))
                             .font(.system(size: 23, weight: .semibold)).lineLimit(1).truncationMode(.middle).help(store.path)

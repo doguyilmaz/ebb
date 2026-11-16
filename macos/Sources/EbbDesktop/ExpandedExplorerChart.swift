@@ -11,8 +11,9 @@ struct ExpandedExplorerChart: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Button { Task { await store.openFolder(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } } label: { Image(systemName: "arrow.up") }
-                    .disabled(atRoot).accessibilityLabel("Parent folder")
+                Button { Task { await store.openFolder(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } } label: { Label("Up", systemImage: "arrow.up") }
+                    .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
+                    .keyboardShortcut(.upArrow, modifiers: .command)
                 FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path) { path in Task { await store.openFolder(path) } }
                 ExplorerNavigationFeedback(path: store.pendingFolderPath)
                 ExplorerModePicker(selection: $mode, modes: [.sunburst, .treemap, .icicle]).fixedSize(horizontal: true, vertical: false)

@@ -5,24 +5,32 @@ struct FolderBreadcrumbs: View {
     let path: String
     let root: String
     let open: (String) -> Void
-    private var descendants: [String] {
-        let prefix = root == "/" ? "/" : root + "/"
-        guard path != root, path.hasPrefix(prefix) else { return [] }
-        return path.dropFirst(prefix.count).split(separator: "/").map(String.init)
-    }
-
     var body: some View {
+        let trail = FolderBreadcrumb.trail(path: path, root: root)
+        let descendants = Array(trail.dropFirst())
         HStack(spacing: 7) {
-            Button { open(root) } label: { Text(DiskFormat.locationName(root)).lineLimit(1).truncationMode(.middle) }
-                .buttonStyle(.borderless).foregroundStyle(EbbTheme.muted)
-            if descendants.count > 3 { Image(systemName: "ellipsis").foregroundStyle(EbbTheme.muted) }
-            ForEach(Array(descendants.enumerated().suffix(3)), id: \.offset) { index, name in
+            if let first = trail.first { crumb(first, current: descendants.isEmpty) }
+            if descendants.count > 3 {
+                Menu {
+                    ForEach(descendants.dropLast(3)) { item in
+                        Button { open(item.path) } label: { Label(item.name, systemImage: "folder") }
+                            .help(item.path).accessibilityLabel("Open " + item.path)
+                    }
+                } label: { Image(systemName: "ellipsis").frame(width: 24, height: 20) }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .accessibilityLabel("Earlier folders").help("Open an earlier folder in this path")
+            }
+            ForEach(descendants.suffix(3)) { item in
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.control)
-                Button(name) { open(URL(fileURLWithPath: root).appendingPathComponent(descendants.prefix(index + 1).joined(separator: "/")).path) }
-                    .buttonStyle(.borderless).foregroundStyle(index == descendants.count - 1 ? EbbTheme.ink : EbbTheme.muted)
-                    .lineLimit(1).truncationMode(.middle)
+                crumb(item, current: item == trail.last)
             }
             Spacer(minLength: 0)
         }.font(.system(size: 13)).help(path)
+    }
+
+    private func crumb(_ item: FolderBreadcrumb, current: Bool) -> some View {
+        Button(item.name) { open(item.path) }
+            .buttonStyle(.borderless).foregroundStyle(current ? EbbTheme.ink : EbbTheme.muted)
+            .lineLimit(1).truncationMode(.middle).help(item.path).accessibilityLabel("Open " + item.path)
     }
 }

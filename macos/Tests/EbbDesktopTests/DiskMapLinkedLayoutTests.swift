@@ -45,6 +45,14 @@ final class DiskMapLinkedLayoutTests: XCTestCase {
                     XCTAssertEqual(map.convert(map.bounds, to: host), mapFrame); XCTAssertEqual(row.convert(row.bounds, to: host), rowFrame)
                     XCTAssertEqual(map.geometryBuilds, builds); XCTAssertEqual(store.selectedPaths, ["/SampleDisk/Work"])
                     XCTAssertEqual(counters.storeUpdates, 0); XCTAssertEqual(counters.pageUpdates, 0)
+                    store.exploreState.folderOrder = .name; host.layoutSubtreeIfNeeded()
+                    let sortedRow = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? DiskMapRowHighlightView }.first { $0.representedItem?.path == "/SampleDisk/Work" })
+                    sortedRow.beginHover(); host.layoutSubtreeIfNeeded()
+                    XCTAssertEqual(map.hovered.flatMap { map.regions[$0].part.path }, "/SampleDisk/Work")
+                    XCTAssertEqual(map.geometryBuilds, builds, "Sorting the companion list must not rebuild the map")
+                    XCTAssertEqual(map.convert(map.bounds, to: host), mapFrame)
+                    XCTAssertEqual(store.selectedPaths, ["/SampleDisk/Work"])
+                    sortedRow.endHover()
                     try render(host, name: name + "-clear")
                     withExtendedLifetime((rootObservation, pageObservation)) {}
                 }
