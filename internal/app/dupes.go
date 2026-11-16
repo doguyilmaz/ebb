@@ -74,6 +74,9 @@ func (a *App) startDuplicates(path string, minSize uint64, reference string, pro
 	}
 	// Resolved once the search holds its turn, so no scan moves the tree in between.
 	r, id, err := a.Resolve(a.dupesRoot(path))
+	if err == nil {
+		err = dupes.ValidateScope(r.Tree, id)
+	}
 	if err != nil {
 		a.endSearch(nil, nil)
 		finish()

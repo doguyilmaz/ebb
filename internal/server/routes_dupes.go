@@ -51,6 +51,9 @@ func (s *Server) dupesRoutes() {
 		if errors.Is(err, dupes.ErrReferenceUnavailable) {
 			return nil, coded(http.StatusBadRequest, "invalid-reference", err.Error())
 		}
+		if errors.Is(err, dupes.ErrExcludedScope) || errors.Is(err, dupes.ErrInvalidScope) {
+			return nil, coded(http.StatusBadRequest, "invalid-duplicate-scope", err.Error())
+		}
 		if err != nil {
 			return nil, err
 		}

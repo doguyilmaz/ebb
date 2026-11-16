@@ -65,7 +65,7 @@ var bundleExts = []string{".app", ".bundle", ".framework", ".photoslibrary", ".m
 	".playground", ".xcassets", ".xcdatamodeld", ".scptd", ".appex", ".prefpane", ".qlgenerator", ".mdimporter", ".saver"}
 
 func skipped(name string) bool {
-	return strings.HasPrefix(name, ".") || slices.Contains(skipNames, name) || slices.Contains(bundleExts, strings.ToLower(filepath.Ext(name)))
+	return strings.HasPrefix(name, ".") || slices.ContainsFunc(skipNames, func(excluded string) bool { return strings.EqualFold(name, excluded) }) || slices.Contains(bundleExts, strings.ToLower(filepath.Ext(name)))
 }
 
 const sample = 64 << 10
@@ -104,6 +104,9 @@ func FindReference(ctx context.Context, t *tree.Tree, links volume.Firmlinks, ro
 func find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, reference tree.ID, progress func(Progress)) (Result, error) {
 	start := time.Now()
 	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	if err := ValidateScope(t, root); err != nil {
 		return Result{}, err
 	}
 	if progress == nil {

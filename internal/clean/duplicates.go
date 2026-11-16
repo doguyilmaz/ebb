@@ -63,6 +63,12 @@ func (p *Planner) duplicateItems(selection DuplicateSelection) ([]Item, error) {
 				return nil, ErrDuplicateResultChanged
 			}
 			real := p.Links.Real(copy.Path)
+			// Results persisted by older versions may have been searched from
+			// inside an excluded directory. Fresh stamps do not make app-owned
+			// files appropriate duplicate-removal candidates.
+			if err := dupes.CheckSearchFolder(filepath.Dir(real)); err != nil {
+				return nil, fmt.Errorf("%w: %w", ErrDuplicateResultChanged, err)
+			}
 			if p.Tree == nil {
 				return nil, ErrDuplicateResultChanged
 			}
