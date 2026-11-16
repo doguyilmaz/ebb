@@ -3,6 +3,7 @@ import Foundation
 public struct DuplicateCopy: Codable, Sendable, Equatable, Identifiable {
     public let path: String
     public let mtime: Int64
+    /// Estimated space freed by removing this copy, accounting for shared blocks.
     public let bytes: UInt64
     public let stamp: DuplicateFileStamp?
 

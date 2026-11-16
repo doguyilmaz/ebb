@@ -99,8 +99,8 @@ final class DuplicateResultContinuityTests: XCTestCase {
                         }
                     }
                     let labels = ["Kept copy", "Compare with", "Keep this", "All copies",
-                                  reference ? "1 MB on disk" : "3 MB on disk",
-                                  reference ? "2 MB on disk" : "4 MB on disk"]
+                                  reference ? "1 MB recoverable" : "3 MB recoverable",
+                                  reference ? "2 MB recoverable" : "4 MB recoverable"]
                     let painted = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels {
                         XCTAssertNotNil(painted[label], "mode=\(reference) pass=\(index) width=\(width) dark=\(dark): \(label)")

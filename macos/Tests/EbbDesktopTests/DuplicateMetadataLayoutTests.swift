@@ -26,7 +26,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 let detailWidth = width - 48 - 301, contentWidth = detailWidth - 40
                 let rightX = 345 + (contentWidth + 41) / 2
                 let regions = [CGRect(x: 345, y: 0, width: (contentWidth-41)/2, height: 704), CGRect(x: rightX, y: 0, width: (contentWidth-41)/2, height: 704)]
-                for (index, label) in ["1 MB on disk", "2 MB on disk"].enumerated() {
+                for (index, label) in ["1 MB recoverable", "2 MB recoverable"].enumerated() {
                     XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [label], region: regions[index])[label], "\(label), width=\(width), dark=\(dark)")
                 }
                 let matching = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })

@@ -30,7 +30,7 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                 let priorSelection = store.duplicates?.result?.removalSelection(keeping: store.duplicateChoices.kept)
                 for row in copies.indices {
                     let metadata = try XCTUnwrap(table.view(atColumn: metadataColumn, row: row, makeIfNecessary: false) as? DuplicateCopyMetadataCell)
-                    XCTAssertEqual(metadata.size.stringValue, DiskFormat.bytes(copies[row].bytes) + " on disk")
+                    XCTAssertEqual(metadata.size.stringValue, DiskFormat.bytes(copies[row].bytes) + " recoverable")
                     XCTAssertEqual(metadata.modified.stringValue, DiskFormat.fileDate(copies[row].mtime))
                     XCTAssertTrue(metadata.modified.toolTip?.contains(":") == true, "The tooltip includes the recorded time as well as the displayed day")
                     XCTAssertTrue(metadata.toolTip?.contains(copies[row].path) == true)
@@ -56,7 +56,7 @@ final class DuplicateCopyMetadataTests: XCTestCase {
         let cell = DuplicateCopyMetadataCell()
         cell.configure(.init(path: "/scan/older.pdf", mtime: 1_700_000_000, bytes: 1_000_000))
         cell.configure(.init(path: "/scan/sparse.pdf", mtime: 0, bytes: 0))
-        XCTAssertEqual(cell.size.stringValue, "0 B on disk")
+        XCTAssertEqual(cell.size.stringValue, "0 B recoverable")
         XCTAssertEqual(cell.modified.stringValue, "—")
         XCTAssertEqual(cell.modified.toolTip, "Modified: Not recorded")
         XCTAssertFalse(cell.toolTip?.contains("older.pdf") == true)
