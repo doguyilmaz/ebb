@@ -31,3 +31,7 @@ Completed owned build/test/render artifacts and the partial offline-install dire
 Live native verification could not start: CUA returned `cgWindowNotFound` for the existing QA application by both bundle ID and exact path; its optional `launch_app` method was unavailable. Build355 has **not** passed live row expansion, selection, keyboard, recheck continuity or review-sheet QA. That is a delivery gate still to execute, not an app defect established by this tool error.
 
 Additional browser/channel/system-wide/custom-profile roots, external native-host programs, post-removal historical registration discovery, saved-entry live journeys and large-library measurements remain in the contract. UUID containers, embedded identities, receipts, plugins and the other reference gaps remain separate work. This delivery does not claim exhaustive ownership, full security-audit coverage, zero leaks, full reference parity or completion of the redesign.
+
+## Later live acceptance
+
+QA361 subsequently verifies the protected/incomplete-catalogue association path, native groups and evidence popovers, recheck continuity, and app-only review/discard. [Scoped results and remaining gates](native-app-associations-live.md). This advances the original blocked live check without claiming complete-catalogue eligible selection or full parity.

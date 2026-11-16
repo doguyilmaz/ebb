@@ -37,3 +37,7 @@ The exact358 packaged helper passes the extended owned-app fixture: native binar
 Packaging and strict deep signature verification pass. The normal target and running QA354 remain unchanged. All **84 earlier comparison bundles /420 recorded files** are reverified with the source and retained QA artifacts after unused owned build files are removed. These are isolated application-mode fixtures, not an OS-enforced security-audit sandbox or a complete security audit.
 
 After an open-file check, the unused owned build, Go-cache and render directories were removed: **1,825,603,584 allocated bytes /16,200 files**. The source, prepared package, two retained renders and all 84 prior comparison bundles were hash-checked again after cleanup.
+
+## Later live acceptance
+
+QA361 subsequently verifies the protected/incomplete-catalogue association path, native groups and evidence popovers, recheck continuity, and app-only review/discard. [Scoped results and remaining gates](native-app-associations-live.md). This advances the original blocked live check without claiming complete-catalogue eligible selection or full parity.
