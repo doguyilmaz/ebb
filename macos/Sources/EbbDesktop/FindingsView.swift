@@ -45,7 +45,7 @@ struct FindingsView: View {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("\(groups.count) categories · \(listed.count) items")
+                        Text("\(groups.count) \(groups.count == 1 ? "category" : "categories") · \(listed.count) \(listed.count == 1 ? "item" : "items")")
                         Spacer()
                         if state.showIgnored { Text("Includes ignored") }
                     }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38).padding(.horizontal, 18)

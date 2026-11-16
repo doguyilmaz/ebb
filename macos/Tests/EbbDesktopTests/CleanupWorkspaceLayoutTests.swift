@@ -62,10 +62,12 @@ struct CleanupWorkspaceLayoutTests {
                     print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
                 }
                 if fixture == "selected" {
-                    let labels = try RenderedViewText.frames(in: host, labels: ["Review selected", "selected outside this filter", "Clear selection"])
-                    #expect(labels["Review selected"] != nil)
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Review selected", "Review this item", "selected outside this filter", "Clear"])
+                    let selectedAction = try #require(labels["Review selected"])
+                    let itemAction = try #require(labels["Review this item"])
+                    #expect(abs(selectedAction.midY - itemAction.midY) <= 2, "Related review actions must share the same visual baseline")
                     #expect(labels["selected outside this filter"] != nil)
-                    #expect(labels["Clear selection"] != nil)
+                    #expect(labels["Clear"] != nil)
                 }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
