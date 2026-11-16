@@ -31,7 +31,8 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 		return nil, coded(http.StatusConflict, "scan-location-changed", "this folder changed after it was listed; refresh and choose it again")
 	}
 	return struct {
-		Path     string `json:"path"`
-		Identity string `json:"identity"`
-	}{req.Path, identity}, nil
+		Path           string `json:"path"`
+		Identity       string `json:"identity"`
+		ObjectIdentity string `json:"objectIdentity"`
+	}{req.Path, identity, parts[1] + ":" + parts[2]}, nil
 }

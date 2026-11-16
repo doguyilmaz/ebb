@@ -72,13 +72,15 @@ def run(engine):
             base = f"http://127.0.0.1:{port}/api/v1"
             code, health = request(base, token, "GET", "/health")
             check(code == 200 and "bound-scan-root-v1" in health.get("capabilities", []), "packaged capability missing")
-            settled(base, token)
+            initial = settled(base, token)
+            check(Path(initial["defaultRoot"]).resolve() == home, "helper default root is not the owned fixture")
             code, selection = request(base, token, "POST", "/storage/selection", {"path": str(folder)})
             check(code == 200 and selection.get("path") == str(folder), "selection capture failed")
             identity = selection["identity"]
             parts = identity.split(":")
             check(len(parts) == 5 and parts[0] == "mac1", "native volume identity missing")
             observed = ":".join(parts[1:3])
+            check(selection.get("objectIdentity") == observed, "capture did not report its observed object")
             for expected, wanted in [(observed, 200), ("changed-object", 409)]:
                 code, _ = request(base, token, "POST", "/storage/selection", {"path": str(folder), "expectedObjectIdentity": expected})
                 check(code == wanted, "catalog observation was not enforced")

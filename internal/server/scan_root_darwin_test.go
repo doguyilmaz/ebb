@@ -87,7 +87,7 @@ func TestStorageSelectionBindsCatalogObservationWithoutStartingScan(t *testing.T
 		body, _ = json.Marshal(map[string]string{"path": root, "expectedObjectIdentity": expected})
 		code, response := c.post("/api/v1/storage/selection", "", true, string(body))
 		if expected == object {
-			if code != 200 || response["identity"] != identity {
+			if code != 200 || response["identity"] != identity || response["objectIdentity"] != object {
 				t.Fatalf("matching observation: %d %+v", code, response)
 			}
 		} else if code != 409 || response["code"] != "scan-location-changed" {

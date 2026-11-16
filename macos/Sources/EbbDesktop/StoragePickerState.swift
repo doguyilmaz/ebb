@@ -69,6 +69,10 @@ final class StoragePickerState: ObservableObject {
                 actionMessage = "This location couldn’t be verified. Refresh and choose it again."
                 return
             }
+            if let expected = fresh.objectIdentity, captured.objectIdentity != expected {
+                actionMessage = "This location couldn’t be verified. Update the background service, then refresh."
+                return
+            }
             prepared = captured
         } catch {
             guard !Task.isCancelled, selectionRequest == current else { return }
