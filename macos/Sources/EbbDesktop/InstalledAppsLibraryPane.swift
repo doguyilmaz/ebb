@@ -90,6 +90,7 @@ struct InstalledAppsLibraryPane: View {
     private func libraryControls(listed: [ApplicationLibraryEntry]) -> some View {
         HStack(spacing: 12) {
             Button("Choose app…") { Task { await store.chooseApplication() } }
+                .buttonStyle(.bordered).controlSize(.large)
                 .disabled(state.choosingApplication)
             Menu(exporting ? "Exporting…" : "Export…") {
                 ForEach(AppExportFormat.allCases, id: \.self) { format in
