@@ -14,6 +14,7 @@ struct DuplicateComparisonWorkspace: View {
         let matches = matches
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
         GeometryReader { geometry in
+        let previewHeight = enlarged ? max(100, geometry.size.height - 196) : min(220, max(100, geometry.size.height - 430))
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack { Text("Matching files").font(.system(size: 17, weight: .semibold)); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }
@@ -31,10 +32,10 @@ struct DuplicateComparisonWorkspace: View {
                             .buttonStyle(.borderless).accessibilityLabel(enlarged ? "Show all copies" : "Enlarge comparison").help(enlarged ? "Show all copies · Esc" : "Enlarge comparison")
                     }
                     HStack(alignment: .top, spacing: 20) {
-                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: enlarged ? max(100, geometry.size.height - 196) : 100).id(result.time + keeper.path)
+                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight).id(result.time + keeper.path)
                         Divider()
-                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: enlarged ? max(100, geometry.size.height - 196) : 100).id(result.time + other.path)
-                    }.frame(height: enlarged ? max(220, geometry.size.height - 79) : 220)
+                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight).id(result.time + other.path)
+                    }.frame(height: enlarged ? max(220, geometry.size.height - 79) : previewHeight + 120)
                     if !enlarged {
                     HStack {
                         Text("All copies").font(.system(size: 14, weight: .semibold))

@@ -39,6 +39,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             updating = true
             self.groups = groups
             presentedGroups = showsGroups
+            table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : "Copies of the selected file")
+            table?.setAccessibilityHelp(showsGroups
+                ? "Expand a group to compare its files. Select a file and press Space to keep it."
+                : "Select a copy to compare it. Press Space to keep the selected copy instead.")
             let nodes = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
             roots = showsGroups ? nodes : nodes.flatMap(\.children)
             if showsGroups { choices.collapsedGroups.formIntersection(groups.map(\.id)) }

@@ -18,6 +18,8 @@ final class DuplicateComparisonTests: XCTestCase {
         coordinator.update([group])
         let table = try XCTUnwrap(coordinator.table)
         XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertEqual(table.accessibilityLabel(), "Copies of the selected file")
+        XCTAssertEqual(table.accessibilityHelp(), "Select a copy to compare it. Press Space to keep the selected copy instead.")
         table.selectRowIndexes([2], byExtendingSelection: false)
         XCTAssertEqual(choices.comparison(in: group)?.path, group.copies[2].path)
         XCTAssertTrue(choices.kept.isEmpty)
@@ -26,6 +28,9 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(group.copyToKeep(preferred: choices.kept[group.id])?.path, group.copies[2].path)
         XCTAssertNotEqual(choices.comparison(in: group)?.path, group.copies[2].path)
         XCTAssertNotNil(scroll.documentView)
+        coordinator.showsGroups = true; coordinator.update([group])
+        XCTAssertEqual(table.accessibilityLabel(), "Duplicate groups and copies")
+        XCTAssertTrue(table.accessibilityHelp()?.contains("Expand a group") == true)
     }
     func testComparisonUsesAValidFallbackAfterTheSelectedCopyDisappears() {
         let choices = DuplicateChoices(), original = group(1)
@@ -89,6 +94,7 @@ final class DuplicateComparisonTests: XCTestCase {
     }
     func testNativeComparisonLayoutsKeepBothCopiesReadableWithoutOuterScrolling() throws {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            var compactCopiesHeading: CGFloat?
             for size in [CGSize(width: 1112, height: 704), CGSize(width: 1292, height: 864)] {
                 let store = try OverviewFixture.store(); store.section = .duplicates
                 store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "2026-11-16T10:00:00Z", groups: (0..<30).map { group($0) }, minSize: 10_000_000, verification: "stable-files-v1"))
@@ -98,6 +104,14 @@ final class DuplicateComparisonTests: XCTestCase {
                 for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Review extra copies"] { XCTAssertNotNil(words[label], label) }
                 let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
                 XCTAssertGreaterThanOrEqual(outline.enclosingScrollView?.contentSize.height ?? 0, 120, "At least two copies must fit at the supported minimum size")
+                let lastRequiredRow = size.height > 704 ? 2 : 1
+                let row = outline.rect(ofRow: lastRequiredRow)
+                XCTAssertGreaterThan(row.height, 0)
+                XCTAssertGreaterThanOrEqual(outline.visibleRect.maxY, row.maxY, "The actual last required copy row must fit without scrolling")
+                let copiesHeading = try XCTUnwrap(words["All copies"]).minY
+                if let compactCopiesHeading {
+                    XCTAssertGreaterThanOrEqual(copiesHeading - compactCopiesHeading, 90, "A taller window must give the paired previews more room")
+                } else { compactCopiesHeading = copiesHeading }
                 XCTAssertEqual(try XCTUnwrap(words["Kept copy"]).minY, try XCTUnwrap(words["Compare with"]).minY, accuracy: 2)
                 let matches = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
                 XCTAssertLessThanOrEqual(matches.tableColumns[0].width, (matches.enclosingScrollView?.contentSize.width ?? 0) + 1, "The filename column must fit, not clip its trailing text")
