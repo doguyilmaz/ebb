@@ -6,16 +6,20 @@ struct DuplicatesView: View {
     @AppStorage("duplicates.minimum") private var minimum = 10
     @AppStorage("duplicates.comparison") private var comparison = true
     @ObservedObject private var choices: DuplicateChoices
+    @StateObject private var projection = DuplicateResultProjectionCache()
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
     private var groups: [DuplicateGroup] { store.duplicates?.result?.groups ?? [] }
-    private var hasExtras: Bool {
+    private var visibleGroups: [DuplicateGroup] {
+        guard let result = store.duplicates?.result else { projection.clear(); return [] }
+        return projection.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
+    }
+    private func hasExtras(in groups: [DuplicateGroup]) -> Bool {
         groups.contains { group in
             let keeper = group.copyToKeep(preferred: choices.kept[group.id])?.path
             return group.copies.contains { $0.path != keeper }
         }
     }
-    private var extraBytes: UInt64 { groups.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) } }
     private var optionsChanged: Bool {
         guard let result = store.duplicates?.result else { return false }
         let size = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
@@ -25,6 +29,8 @@ struct DuplicatesView: View {
 
     var body: some View {
         let result = store.duplicates?.result
+        let visible = visibleGroups
+        let extraBytes = visible.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) }
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: store.supportsVerifiedDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime)
         VStack(spacing: 0) {
@@ -55,27 +61,42 @@ struct DuplicatesView: View {
                 EmptyState(title: store.duplicateRunning ? "Searching for duplicates…" : result == nil ? "Find identical files" : "No duplicates found",
                     message: store.duplicateRunning ? "Comparing file content in the chosen location." : result == nil ? "Search the whole scan or choose a folder. Images, PDFs and other files are matched by their exact content." : "No identical files were found in the last search.", symbol: "doc.on.doc") { EmptyView() }
             } else if comparison, let result {
-                DuplicateComparisonWorkspace(result: result, choices: choices, reveal: store.reveal)
+                DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
+                    canReview: !store.working && review.canReview) { group in
+                        let selection = result.removalSelection(keeping: choices.kept, including: [group.id])
+                        Task { await store.plan(.init(source: "ui", duplicates: selection)) }
+                    }
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
-                DuplicateFilesOutline(groups: groups, choices: choices, reveal: store.reveal)
+                VStack(spacing: 0) {
+                    DuplicateResultControls(choices: choices, horizontal: true).padding(18)
+                    Divider()
+                    if visible.isEmpty {
+                        Text("No matches in this view. Try another type, name or location.")
+                            .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal)
+                    }
+                }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16))
                     .padding(.horizontal, 24).padding(.bottom, 14)
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(groups.count.formatted()) matches · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
+                    Text((choices.resultFilter.isActive ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) matches") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
                     Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
-                Button("Review extra copies") {
+                Button(choices.resultFilter.isActive ? "Review filtered matches" : "Review extra copies") {
                     if let result {
-                        let selection = result.removalSelection(keeping: choices.kept)
+                        let selection = result.removalSelection(keeping: choices.kept, including: Set(visible.map(\.id)))
                         Task { await store.plan(.init(source: "ui", duplicates: selection)) }
                     }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras || store.working || !review.canReview)
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
+                    .help(choices.resultFilter.isActive ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.onChange(of: store.duplicates?.result) { _ in

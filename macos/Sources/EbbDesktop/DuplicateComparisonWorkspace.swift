@@ -3,33 +3,34 @@ import SwiftUI
 
 struct DuplicateComparisonWorkspace: View {
     let result: DuplicateResult
+    let matches: [DuplicateGroup]
     @ObservedObject var choices: DuplicateChoices
     let reveal: (String) -> Void
+    var canReview = false
+    var reviewMatch: (DuplicateGroup) -> Void = { _ in }
     @State private var enlarged = false
-    private var matches: [DuplicateGroup] {
-        if choices.filter.isEmpty { return result.groups }
-        return result.groups.filter { group in group.copies.contains { $0.path.localizedCaseInsensitiveContains(choices.filter) } }
-    }
     var body: some View {
-        let matches = matches
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
         GeometryReader { geometry in
         let previewHeight = enlarged ? max(100, geometry.size.height - 196) : min(220, max(100, geometry.size.height - 430))
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("Matching files").font(.system(size: 17, weight: .semibold)); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }
-                EbbSearchField(prompt: "Find a name or location", text: $choices.filter)
+                HStack { Text("Matching files").font(.system(size: 17, weight: .semibold)); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
+                DuplicateResultControls(choices: choices)
                 DuplicateMatchList(groups: matches, choices: choices)
-            }.padding(18).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
+            }.padding(20).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
             Divider()
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack {
                         Text("\(group.copies.count.formatted()) identical copies").font(.system(size: 17, weight: .semibold))
                         Spacer()
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                        Button("Review match…") { reviewMatch(group) }
+                            .disabled(!canReview).help("Review only the extra copies of this matching file")
+                            .accessibilityLabel("Review this match")
                         comparisonSizeButton
-                    }
+                    }.frame(height: 24)
                     HStack(alignment: .top, spacing: 20) {
                         DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).id(result.time + keeper.path)
                         Divider()
@@ -46,7 +47,12 @@ struct DuplicateComparisonWorkspace: View {
                     }
                 }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                Text("No matching files. Try another name or location.").foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 12) {
+                    Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))
+                    Text("No matches in this view").font(.system(size: 17, weight: .semibold))
+                    Text("Try another type, name or location.").font(.system(size: 13))
+                    Button("Show all matches") { choices.filter = ""; choices.category = .all }
+                }.foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
         }.onExitCommand { enlarged = false }

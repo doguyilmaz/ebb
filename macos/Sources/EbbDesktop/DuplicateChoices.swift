@@ -8,6 +8,8 @@ final class DuplicateChoices: ObservableObject {
     @Published var selectedGroupID: String?
     @Published var compared: [String: String] = [:]
     @Published var filter = ""
+    @Published var category: DuplicateFileCategory = .all
+    @Published var order: DuplicateMatchOrder = .space
     @Published var scopePath: String?
     @Published var scopeRoot: String?
     @Published var choosingFolder = false
@@ -15,6 +17,8 @@ final class DuplicateChoices: ObservableObject {
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
     let previews = DuplicatePreviewCache()
+
+    var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
     func comparison(in group: DuplicateGroup) -> DuplicateCopy? {

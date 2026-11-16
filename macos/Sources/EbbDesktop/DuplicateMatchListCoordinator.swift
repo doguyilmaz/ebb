@@ -6,13 +6,22 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
     let choices: DuplicateChoices
     weak var table: NSTableView?
     private var groups: [DuplicateGroup] = []
+    private var keeps: [String: String] = [:]
     private var updating = false
     init(choices: DuplicateChoices) { self.choices = choices }
     func update(_ groups: [DuplicateGroup]) {
         guard let table else { return }
         updating = true
         defer { updating = false }
-        if self.groups != groups { self.groups = groups; table.reloadData() }
+        if self.groups != groups || keeps != choices.kept {
+            let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
+            let anchor = self.groups.indices.contains(top) ? self.groups[top].id : nil
+            let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
+            self.groups = groups; keeps = choices.kept; table.reloadData()
+            if let anchor, let index = groups.firstIndex(where: { $0.id == anchor }) {
+                table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
+            } else { table.scroll(.zero) }
+        }
         let selected = groups.firstIndex { $0.id == choices.selectedGroupID } ?? (groups.isEmpty ? nil : 0)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
         if table.selectedRowIndexes != indexes { table.selectRowIndexes(indexes, byExtendingSelection: false) }
@@ -26,11 +35,11 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         cell.identifier = id
         let name = URL(fileURLWithPath: group.copies.first?.path ?? "").lastPathComponent
         cell.name.stringValue = name.isEmpty ? "Matching files" : name
-        let folder = URL(fileURLWithPath: group.copies.first?.path ?? "").deletingLastPathComponent().lastPathComponent
-        cell.location.stringValue = "\(group.copies.count.formatted()) copies · \(folder)"
-        cell.symbol.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)
-        cell.symbol.contentTintColor = EbbTheme.nativePalette[1]
-        cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.location.stringValue
+        cell.location.stringValue = "\(group.copies.count.formatted()) copies · \(DiskFormat.bytes(group.extraBytes(keeping: keeps[group.id]))) extra"
+        let category = DuplicateFileCategory.category(path: group.copies.first?.path ?? "")
+        cell.symbol.image = NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil)
+        cell.symbol.contentTintColor = EbbTheme.nativePalette[category == .images ? 1 : category == .pdfs ? 4 : 0]
+        cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.location.stringValue + "\n" + (group.copies.first?.path ?? "")
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {

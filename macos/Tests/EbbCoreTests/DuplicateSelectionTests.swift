@@ -58,4 +58,16 @@ final class DuplicateSelectionTests: XCTestCase {
         let restored = try JSONDecoder().decode(DuplicateResult.self, from: JSONEncoder().encode(result))
         XCTAssertEqual(restored.verification, "stable-files-v1")
     }
+
+    func testScopedReviewIncludesOnlyCurrentResultGroupsAndNeverFallsBackToAll() {
+        let first = DuplicateGroup(size: 100, copies: [.init(path: "/scan/a.pdf"), .init(path: "/scan/b.pdf")])
+        let hidden = DuplicateGroup(size: 200, copies: [.init(path: "/scan/a.png"), .init(path: "/scan/b.png")])
+        let result = DuplicateResult(root: "/scan", time: "shown", groups: [first, hidden])
+        let selected = result.removalSelection(keeping: [first.id: "/scan/b.pdf", hidden.id: "/scan/b.png"], including: [first.id])
+        XCTAssertEqual(selected.resultTime, "shown")
+        XCTAssertEqual(selected.keepPaths, ["/scan/b.pdf"])
+        XCTAssertTrue(result.removalSelection(including: []).keepPaths.isEmpty)
+        XCTAssertTrue(result.removalSelection(including: ["retired-group"]).keepPaths.isEmpty)
+        XCTAssertEqual(result.removalSelection().keepPaths, ["/scan/a.pdf", "/scan/a.png"])
+    }
 }

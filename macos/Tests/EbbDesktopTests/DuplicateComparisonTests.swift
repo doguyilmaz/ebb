@@ -25,6 +25,7 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertTrue(choices.kept.isEmpty)
         XCTAssertEqual(choices.collapsedGroups, ["unrelated-group"])
         coordinator.keep(try XCTUnwrap(table.item(atRow: 2) as? DuplicateOutlineNode))
+        XCTAssertEqual(choices.selectedGroupID, group.id, "Keeping a copy must pin the open match even if its space ranking changes")
         XCTAssertEqual(group.copyToKeep(preferred: choices.kept[group.id])?.path, group.copies[2].path)
         XCTAssertNotEqual(choices.comparison(in: group)?.path, group.copies[2].path)
         XCTAssertNotNil(scroll.documentView)

@@ -143,6 +143,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func keep(_ node: DuplicateOutlineNode) {
         guard case let .copy(groupID, copy) = node.content,
               groups.first(where: { $0.id == groupID })?.copies.contains(where: { $0.path == copy.path }) == true else { return }
+        choices.selectedGroupID = groupID
         choices.kept[groupID] = copy.path
     }
 

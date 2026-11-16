@@ -178,3 +178,40 @@ func TestDuplicateSelectionRejectsAmbiguityLegacyResultsAndMixedRequests(t *test
 		t.Fatalf("explicit manual path selection regressed: %v", err)
 	}
 }
+
+func TestDuplicateReviewSubsetDoesNotIncludeHiddenGroups(t *testing.T) {
+	pl, _, paths := duplicatePlanner(t)
+	home := filepath.Dir(filepath.Dir(paths[0]))
+	hidden := []string{filepath.Join(home, "pdf", "first.pdf"), filepath.Join(home, "pdf", "second.pdf")}
+	for _, path := range hidden {
+		mkfile(t, path, 2<<20)
+	}
+	pl.Tree = scanTree(t, home)
+	result, err := dupes.Find(context.Background(), pl.Tree, volume.Firmlinks{}, pl.Tree.Root(), 1<<20, nil)
+	if err != nil || len(result.Groups) != 2 {
+		t.Fatalf("two-group fixture: %v, %d groups", err, len(result.Groups))
+	}
+	pl.DuplicateResult = &result
+	// A hidden, edited group must not be reviewed or accidentally pulled into
+	// a single-match request. The selected group still gets full stamp checks.
+	editKeepingSizeAndMtime(t, hidden[0])
+	plan, err := pl.Plan(duplicateRequest(pl, paths[1]))
+	if err != nil || len(plan.Items) != 2 || !plan.NeedsApproval {
+		t.Fatalf("scoped review: %+v, %v", plan, err)
+	}
+	for _, item := range plan.Items {
+		if !slices.Contains([]string{paths[0], paths[2]}, item.Path) {
+			t.Fatalf("unselected file entered review: %s", item.Path)
+		}
+	}
+	for _, path := range append(paths, hidden...) {
+		if !exists(path) {
+			t.Fatalf("review changed a file: %s", path)
+		}
+	}
+	req := duplicateRequest(pl, paths[1])
+	req.Duplicates.KeepPaths = nil
+	if _, err := pl.Plan(req); !errors.Is(err, ErrEmptyPlan) {
+		t.Fatalf("empty filtered view widened to all groups: %v", err)
+	}
+}
