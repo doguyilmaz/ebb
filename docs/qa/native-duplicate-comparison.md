@@ -1,6 +1,6 @@
 # Native duplicate comparison — source checkpoint
 
-Source: `7752346` on `feat/native-redesign` (initial implementation `4ae171b`). **Packaging in progress; no current-source live-QA result yet.** The latest verified comparison remains `0.8.59 /305`; its bytes/signature and normal `0.8.31 /277` were previously rechecked unchanged.
+Source: `566a6ca` on `feat/native-redesign` (initial implementation `4ae171b`, adaptive layout `7752346`). **Corrected package in progress after a reproduced live-QA failure.** The latest fully verified comparison remains `0.8.59 /305`. Intermediate `0.8.60 /306` is preserved; its package/signature passed but its scoped-search live-QA gate failed.
 
 Duplicates now has a named native match list, equally sized kept/comparison panels, an in-pane enlargement action and the copies table. Groups remains available. Selecting a row changes only the comparison; Keep is explicit. Folder-scoped search uses the current scan and existing engine admission. Last-result scope/time remains distinct from next-search options. Starting/running/stopping feedback occupies a fixed region.
 
@@ -26,6 +26,10 @@ Two earlier full-suite attempts were interrupted by `No space left on device`; n
 
 After processes drained, 432,984,064 allocated bytes of intermediate files were removed, followed by 92,672,000 bytes of remaining owned build/render artifacts and unchanged generated media fixtures. Prior lossless PCM compression saved 134,582,272 bytes. Existing apps/user data were preserved. The 312 test bundle was not retained. Run 313 rebuilt the suite and currently retains its owned cache for release packaging.
 
-Current-source live QA has **not** run; release packaging for `0.8.60 /306` is in progress. Still required: private image/PDF loading, enlargement/Escape, selection/Keep, both views and scoped-search QA; release package/signature/source evidence. No production FPS or leak guarantee is claimed.
+The `0.8.60 /306` release package was prepared and strictly deep-signature verified. Normal `0.8.31 /277`, previous `305`, and the authored installer fixture remained unchanged. In the isolated QA app, a full scan completed with 340 files. Selecting the authored media folder through NSOpenPanel returned `/private/tmp/...` while the scan recorded `/tmp/...`; Search again then displayed **“path is outside the scanned folder”**. No deletion was attempted. QA was closed and shutdown was confirmed by process inventory.
+
+Correction `566a6ca` translates the selected descendant to the recorded root's spelling before sending the request. It does not resolve arbitrary symlinks or relax engine admission. **25 focused tests passed**, including both system-alias directions, root/trailing-slash handling, Unicode names, the actual serialized request, and rejection of sibling prefixes, traversal outside the root, relative paths and NUL. Log: `/tmp/ebb-redesign-313-scope-fix.log`. The corrected `0.8.61 /307` package is being prepared separately; `306` remains available as an intermediate comparison.
+
+Corrected-source live QA is still required: scoped search, private image/PDF loading, enlargement/Escape, selection/Keep and both views; final package/signature/source evidence. No production FPS or leak guarantee is claimed.
 
 Perceptually similar images, multi-page PDF comparison, selected-file-versus-folder search, arbitrary unscanned locations, cloud/disconnect rules and reference parity remain open. The stronger brand/design request also remains open: equal panels alone are not final acceptance.
