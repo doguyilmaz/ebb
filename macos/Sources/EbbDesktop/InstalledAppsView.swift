@@ -35,7 +35,8 @@ struct InstalledAppsView: View {
             Divider().opacity(0.5)
             ZStack {
                 libraryPane.opacity(state.page == .library ? 1 : 0)
-                    .allowsHitTesting(state.page == .library).disabled(state.page != .library).accessibilityHidden(state.page != .library)
+                    .allowsHitTesting(state.page == .library).disabled(state.page != .library)
+                    .accessibilityElement(children: .contain).accessibilityHidden(state.page != .library)
                 if state.page == .updates { AppUpdatesView(store: store) }
                 if state.page == .leftovers { RemovedAppsView(store: store) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
