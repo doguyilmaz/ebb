@@ -2,7 +2,7 @@
 
 Authoritative remaining-work index, November 16, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-Latest delivered checkpoint: **0.8.90 /336**, source `e7cedda`, verified [preference save-state geometry](qa/native-preferences-stability.md), following [stable workspace](qa/native-stable-workspace.md). No whole-product design/performance/security acceptance is claimed.
+Latest delivered checkpoint: **0.8.91 /337**, source `57d15dd`, verified [Connections and secondary state geometry](qa/native-connections-layout.md), following [preference save-state geometry](qa/native-preferences-stability.md) and [stable workspace](qa/native-stable-workspace.md). No whole-product design/performance/security acceptance is claimed.
 
 ## 1. UI and UX — open
 
@@ -16,7 +16,8 @@ Latest delivered checkpoint: **0.8.90 /336**, source `e7cedda`, verified [prefer
 
 - [ ] Audit every page in first-open/loading/empty/error/result/refresh states at supported sizes and both appearances. No jump, slide, bounce, overflow or focus-ring artifacts; deliberate motion must preserve geometry.
 - [x] 336 Settings: same-host saving/error/retry transitions measured and corrected; eleven related test functions passed across validation runs, live save/restoration verified. General Settings redesign remains open.
-- [ ] Next layout pass: first-open and asynchronous failure geometry in secondary tools, plus editable scan-location controls. Measure before classifying source observations as bugs.
+- [x] 337 source `57d15dd`: measured and corrected scan-location resizing, history refresh-label movement and empty-to-service-card insertion. Connections now has bounded two-column content; twenty focused functions passed. [Evidence](qa/native-connections-layout.md). Prepared package and live Connections, scan-path reset and history refresh verified.
+- [ ] Continue the first-open/loading/empty/error matrix in remaining secondary tools; Settings connection-list read failures and ignored-findings arrival still need transition-specific coverage.
 - [ ] Resolve remaining first-frame paint concern in duplicate result presentation; settled screenshots are insufficient.
 - [x] 335: comparison enlargement retained through refresh/navigation, status-location loading shift removed, duplicate error feedback no longer inserts a row. 21 tests and live comparison verified.
 - [x] Default Storage no outer scroll at minimum supported content size; Browse pending layout checked across Rings/Blocks/Columns. Broader page matrix remains open.
@@ -24,7 +25,7 @@ Latest delivered checkpoint: **0.8.90 /336**, source `e7cedda`, verified [prefer
 ## 3. Measured performance and resources — open
 
 - [ ] Cold launch/scan, large inventories, fast page changes, chart interaction and search latency: reproducible measurements and budgets.
-- [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks.
+- [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
 - [ ] Cold-load/complex-glob search, large live libraries and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 
 ## 4. Apps, removal and reference parity — open
