@@ -20,7 +20,11 @@ New checks cover native/generic exclusion parity, no visits below excluded nodes
 
 A retained benchmark builds 2,000 authored small files in 40 folders. Three runs of ten iterations each on the current M2 Pro measured normal scan 1.72–2.12 ms/op and bounded inventory 1.77–1.94 ms/op; allocations were roughly 4.6 MB/op. This is a warm metadata-only fixture, not a speedup claim, cold-disk profile, content-hash benchmark or UI smoothness proof. The benchmark was added after functional/race checks and introduced no production change. Its owned files were removed by the test runner. No new Swift build or comparison app was produced.
 
-## Next required integration
+## Follow-on integration status
+
+Content matching, job/result ownership and the engine/API search capability are now implemented in `dd7d9dc`; see [matching and lifecycle evidence](native-independent-folder-matches.md). The original integration list below remains as provenance: items 1–2 and the API portion of 3 are covered by that follow-on. Native intake, private review/execution and end-to-end native verification remain open.
+
+## Original integration requirements
 
 1. Bind each candidate's native ancestry/identity around its content reads, then verify exact file content using the existing sampled/full digest machinery. Root provenance alone is insufficient file/content proof.
 2. Give standalone jobs/results an owned, cancellable lifetime and reject late/replaced contexts. Keep the main saved scan intact. A restarted app must not infer removal authority from a persisted report lacking its private inventory/proofs.
