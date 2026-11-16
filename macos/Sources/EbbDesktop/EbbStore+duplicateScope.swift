@@ -16,11 +16,11 @@ extension EbbStore {
               section == .duplicates, !working, status?.last?.root == root else { return }
         // This is a presentation boundary only. The engine resolves the path
         // against its current scan and is the authority for admitting work.
-        guard DuplicateSearchScope.contains(url.path, in: root) else {
+        guard let path = DuplicateSearchScope.pathInScan(url.path, root: root) else {
             error = "Choose a folder inside \(DiskFormat.locationName(root)), or scan the other location first."
             return
         }
         duplicateChoices.scopeRoot = root
-        duplicateChoices.scopePath = url.path
+        duplicateChoices.scopePath = path
     }
 }

@@ -55,6 +55,26 @@ final class DuplicateComparisonTests: XCTestCase {
         let choices = DuplicateChoices(); choices.scopeRoot = "/scan"; choices.scopePath = "/scan/Photos"
         XCTAssertNil(choices.scope(for: "/different")); XCTAssertEqual(choices.scope(for: "/scan"), "/scan/Photos")
     }
+    func testFolderPickerAliasesUseTheRecordedScanRootWithoutWideningScope() async throws {
+        let selected = "/private/tmp/scan/Photos + Family/İstanbul 東京"
+        let path = try XCTUnwrap(DuplicateSearchScope.pathInScan(selected, root: "/tmp/scan"))
+        XCTAssertEqual(path, "/tmp/scan/Photos + Family/İstanbul 東京")
+        XCTAssertEqual(DuplicateSearchScope.pathInScan("/var/folders/scan/PDFs", root: "/private/var/folders/scan"), "/private/var/folders/scan/PDFs")
+        XCTAssertEqual(DuplicateSearchScope.pathInScan("/private/tmp/scan", root: "/tmp/scan"), "/tmp/scan")
+        XCTAssertEqual(DuplicateSearchScope.pathInScan("/private/tmp/scan/Photos", root: "/tmp/scan/"), "/tmp/scan/Photos")
+        XCTAssertEqual(DuplicateSearchScope.pathInScan("/Users/fixture", root: "/"), "/Users/fixture")
+        for outside in ["/private/tmp/scanner/Photos", "/private/tmp/scan/../elsewhere", "/tmp/scan-link/Photos", "scan/Photos", "/tmp/scan/Photos\0"] {
+            XCTAssertNil(DuplicateSearchScope.pathInScan(outside, root: "/tmp/scan"), outside)
+        }
+        await DesktopTransport.shared.reset()
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [DesktopURLProtocol.self]
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47340/api/v1")!, token: "fixture", session: URLSession(configuration: config))
+        let store = EbbStore(); store.connection = .ready(client)
+        await store.findDuplicates(minSize: 1_000_000, path: path)
+        let sent = await DesktopTransport.shared.lastDuplicateRequest()
+        XCTAssertEqual(sent?.path, "/tmp/scan/Photos + Family/İstanbul 東京")
+        await store.stop()
+    }
     func testLeavingAComparisonReleasesItsOwnerWhilePreviewWorkIsPending() async {
         let gate = DuplicatePreviewGate()
         var state: DuplicatePreviewState? = DuplicatePreviewState(load: { _ in await gate.load() })
