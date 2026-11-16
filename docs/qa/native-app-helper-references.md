@@ -24,7 +24,9 @@ The Go scanner/removal protocol, `AppFileInventory`, selection/review grants, `B
 - A seven-run debug stress measurement joins **6,000 configurations × 33 references**. Repeated full scanning took 49.87–50.82 ms; the final indexed lookup/join took **1.43–1.90 ms**, median 1.43 ms. The index is built once off the UI actor. This measures only the pure lookup/join; it excludes filesystem/Launch Services reads, index construction, full view rendering and physical frame timing.
 - Release packaging and strict/deep signatures passed. Identity-checked owned release/render intermediates totaling 153,300,992 allocated bytes were removed; reusable debug/SDK caches and comparison apps remain. Prepared 314, previous 313 and normal 277 fingerprints remain unchanged after the QA attempt. Thirteen authored app/preference/helper fixtures and the installer remain unchanged. No file removal or service-control action was executed.
 
-## Live interaction remains unverified
+## Original live-capture limitation
+
+**Follow-up:** The required live and saved Apps journeys, source disclosure, search/refresh, exact multi-app configuration navigation and retained app-file selection passed in326/327. See [completed live verification](native-helper-inspector.md). The original blocked attempt below is retained as historical evidence.
 
 CUA launched the isolated QA app/helper, but native window access failed with **`Computer Use server error -10005: cgWindowNotFound`**. The same error occurred for already-running Finder, so this is not evidence of an ebb-specific launch failure. No window state or live screenshot could be obtained; button/sheet transitions, disclosure/search/refresh and exact navigation are **not marked live-passed**. Both identity-verified owned QA processes were terminated, and the private port was confirmed closed. Normal and Preview apps and the installed daemon were not changed.
 
