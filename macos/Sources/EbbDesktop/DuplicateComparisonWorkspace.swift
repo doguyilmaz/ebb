@@ -8,7 +8,7 @@ struct DuplicateComparisonWorkspace: View {
     let reveal: (String) -> Void
     var canReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
-    @State private var enlarged = false
+    private var enlarged: Bool { choices.comparisonExpanded }
     var body: some View {
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
         GeometryReader { geometry in
@@ -63,7 +63,7 @@ struct DuplicateComparisonWorkspace: View {
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
-        }.onExitCommand { enlarged = false }
+        }.onExitCommand { choices.comparisonExpanded = false }
     }
 
     @ViewBuilder private var comparisonSizeButton: some View {
@@ -72,7 +72,7 @@ struct DuplicateComparisonWorkspace: View {
     }
 
     private var resizeButton: some View {
-        Button { enlarged.toggle() } label: { Image(systemName: enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+        Button { choices.comparisonExpanded.toggle() } label: { Image(systemName: enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
             .buttonStyle(.borderless).accessibilityLabel(enlarged ? "Show all copies" : "Enlarge comparison")
             .help(enlarged ? "Show all copies · Esc" : "Enlarge comparison")
     }

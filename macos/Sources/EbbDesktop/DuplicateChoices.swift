@@ -16,6 +16,8 @@ final class DuplicateChoices: ObservableObject {
     @Published var referencePath: String?
     @Published var referenceRoot: String?
     @Published var choosingFolder = false
+    // Presentation survives refreshed result trees; removal choices do not.
+    @Published var comparisonExpanded = false
     var collapsedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]

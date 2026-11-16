@@ -7,6 +7,7 @@ struct DuplicatesView: View {
     @AppStorage("duplicates.comparison") private var comparison = true
     @ObservedObject private var choices: DuplicateChoices
     @StateObject private var projection = DuplicateResultProjectionCache()
+    @State private var showingSearchError = false
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
     private var groups: [DuplicateGroup] { store.displayedDuplicates?.result?.groups ?? [] }
@@ -59,6 +60,16 @@ struct DuplicatesView: View {
                     Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 } else if store.duplicateRunning {
                     DuplicateSearchProgress(state: store.liveOperations).frame(width: 240, alignment: .leading)
+                } else if let message = store.displayedDuplicates?.error, !message.isEmpty {
+                    Label("Search needs attention", systemImage: "exclamationmark.circle")
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.orange).lineLimit(1)
+                    Button("Details") { showingSearchError = true }.buttonStyle(.borderless)
+                        .help(message)
+                        .popover(isPresented: $showingSearchError) {
+                            WorkspaceScrollView {
+                                Text(message).font(.system(size: 14)).textSelection(.enabled).padding(18)
+                            }.frame(width: 390, height: 210)
+                        }
                 } else if let result {
                     let record = DuplicateSearchRecord(result)
                     Text(record.title)
@@ -78,9 +89,6 @@ struct DuplicatesView: View {
                 }
                 Spacer(minLength: 0)
             }.frame(height: 30).padding(.horizontal, 24).padding(.bottom, 12)
-            if let message = store.displayedDuplicates?.error, !message.isEmpty {
-                Text(message).font(.system(size: 13)).foregroundStyle(EbbTheme.orange).lineLimit(2).help(message).padding(.horizontal, 24).padding(.bottom, 10)
-            }
             if groups.isEmpty {
                 EmptyState(title: outcome.title, message: outcome.message, symbol: "doc.on.doc") { EmptyView() }
             } else if comparison, let result {

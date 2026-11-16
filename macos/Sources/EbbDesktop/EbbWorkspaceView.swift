@@ -33,7 +33,9 @@ struct EbbWorkspaceView: View {
 
     private var statusBar: some View {
         HStack(spacing: 8) {
-            if store.loading { ProgressView().controlSize(.mini) }
+            ZStack {
+                if store.loading { ProgressView().controlSize(.mini) }
+            }.frame(width: 12, height: 12)
             if let work = store.brewState.work {
                 Button(work.title) { store.section = .homebrew }.font(.system(size: 12)).lineLimit(1).help("Show the active Homebrew operation")
             } else if let work = store.backgroundItemsState.work {
