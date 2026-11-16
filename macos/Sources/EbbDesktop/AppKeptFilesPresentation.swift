@@ -1,0 +1,26 @@
+import EbbCore
+import Foundation
+
+struct AppKeptFilesPresentation {
+    let kept: [ApplicationInspectionLocation]
+    let visible: [ApplicationInspectionLocation]
+
+    init(report: ApplicationInspectionReport, query: String) {
+        kept = report.locations.filter { !$0.canSelectForRemoval }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        visible = term.isEmpty ? kept : kept.filter { location in
+            [location.path, location.reason ?? "", location.keptBecause ?? "", AppFileEvidence(location: location).title]
+                .contains { $0.localizedStandardContains(term) }
+        }
+    }
+
+    func selected(_ path: String?) -> ApplicationInspectionLocation? {
+        visible.first { $0.path == path } ?? visible.first
+    }
+
+    func node(for location: ApplicationInspectionLocation) -> AppFileNode {
+        AppFileNode(key: location.path, title: URL(fileURLWithPath: location.path).lastPathComponent, detail: "",
+                    symbol: AppFileGroup.containing(location.path).symbol, bytes: location.bytes, path: location.path,
+                    keptReason: location.reason ?? location.keptBecause ?? "This location wasn’t fully checked.", evidence: AppFileEvidence(location: location))
+    }
+}

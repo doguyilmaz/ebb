@@ -94,7 +94,7 @@ struct LiveInstalledAppDetail: View {
                 let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
                 if !kept.isEmpty || !displayed.report.issues.isEmpty {
                     Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
-                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report) }
+                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report, isCurrent: phase.ready != nil) }
                 }
             }
             Spacer(minLength: 8)

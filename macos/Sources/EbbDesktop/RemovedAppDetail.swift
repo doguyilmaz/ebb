@@ -73,8 +73,8 @@ struct RemovedAppDetail: View {
             if let displayed = phase.displayed {
                 let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
                 if !kept.isEmpty || !displayed.report.issues.isEmpty {
-                    Button("\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
-                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report) }
+                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report, isCurrent: current && phase.ready != nil) }
                 }
             }
             Spacer(minLength: 8)
