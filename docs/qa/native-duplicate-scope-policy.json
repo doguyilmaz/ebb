@@ -1,0 +1,25 @@
+{
+  "source": "c6ca14b976187d77c3fc11154f4769543b719ab9",
+  "packaged": false,
+  "baseline": {
+    "test": "TestSearchScopeCannotEnterExcludedFolder",
+    "excludedFolderKinds": 5,
+    "failedAssertions": 25,
+    "effect": "Broad searches skipped the fixtures; directly scoped and selected-file searches produced a matching group."
+  },
+  "verification": {
+    "packages": [
+      "internal/dupes",
+      "internal/clean",
+      "internal/app",
+      "internal/server"
+    ],
+    "topLevelPassed": 290,
+    "passedIncludingSubtests": 412,
+    "failed": 0,
+    "skipped": 1,
+    "skip": "TestNativeAPIComparison requires EBB_NATIVE_BENCH_ROOT"
+  },
+  "realUserFilesChanged": false,
+  "fullGoalComplete": false
+}
