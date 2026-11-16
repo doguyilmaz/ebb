@@ -79,7 +79,7 @@ func (a *App) retireAbsentAppReviewsLocked(owner *appPresenceSession, candidate 
 	}
 	for _, entry := range a.plans {
 		if !entry.running && entry.appPresence == owner && (candidate == "" || entry.appCandidate == candidate) {
-			entry.retireAppInspectionProof()
+			entry.retirePrivateProofs()
 		}
 	}
 }
@@ -92,7 +92,7 @@ func (a *App) reconcileAbsentAppReviewsLocked(owner *appPresenceSession) {
 	}
 	for _, entry := range a.plans {
 		if !entry.running && entry.appPresence == owner && a.absentInspectionOwnerLocked(owner, entry.appCandidate, entry.appInspectionConfig) != nil {
-			entry.retireAppInspectionProof()
+			entry.retirePrivateProofs()
 		}
 	}
 }

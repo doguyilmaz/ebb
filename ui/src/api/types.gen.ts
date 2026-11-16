@@ -643,6 +643,7 @@ export interface PlanRequest {
   app?: string;
   appPaths?: string[] | null | null;
   appInspection?: string;
+  folderSearch?: string;
   source?: string;
   duplicates?: DuplicateSelection | null;
 }

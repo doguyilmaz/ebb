@@ -327,7 +327,7 @@ func TestAppInspectionReleasedReviewCannotFallBackToOrdinaryScanExecution(t *tes
 	}
 	a.mu.Lock()
 	entry := a.plans[plan.ID]
-	entry.appInspectionExpiry.Reset(time.Millisecond)
+	entry.privateProofExpiry.Reset(time.Millisecond)
 	a.mu.Unlock()
 	deadline := time.NewTimer(5 * time.Second)
 	defer deadline.Stop()

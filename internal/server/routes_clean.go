@@ -110,6 +110,10 @@ func (s *Server) cleanRoutes() {
 
 func planError(err error) error {
 	switch {
+	case errors.Is(err, app.ErrNoFolderSearch):
+		return coded(http.StatusGone, "folder-search-expired", err.Error())
+	case errors.Is(err, app.ErrFolderDuplicatesChanged):
+		return coded(http.StatusConflict, "folder-duplicates-changed", err.Error())
 	case errors.Is(err, app.ErrNoAppInspection):
 		return coded(http.StatusGone, "app-inspection-expired", err.Error())
 	case errors.Is(err, app.ErrAppInspectionChanged):
@@ -135,14 +139,14 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
-	if req.AppInspection != "" && !s.master(r) {
-		return nil, coded(http.StatusForbidden, "local-only", "application inspections require ebb on this machine")
+	if (req.AppInspection != "" || req.FolderSearch != "") && !s.master(r) {
+		return nil, coded(http.StatusForbidden, "local-only", "private inspections require ebb on this machine")
 	}
 	if req.Source == "" {
 		req.Source = "ui"
 	}
 	p, err := s.app.PlanContext(r.Context(), req)
-	if errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) {
+	if errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
 		return nil, planError(err)
 	}
 	if errors.Is(err, clean.ErrDuplicateResultChanged) {
@@ -192,7 +196,7 @@ func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Server) localPlanOwner(r *http.Request) error {
 	if !s.master(r) && s.app.PlanNeedsLocalOwner(r.PathValue("id")) {
-		return coded(http.StatusForbidden, "local-only", "application inspection reviews require ebb on this machine")
+		return coded(http.StatusForbidden, "local-only", "private inspection reviews require ebb on this machine")
 	}
 	return nil
 }

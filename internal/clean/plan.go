@@ -27,20 +27,21 @@ import (
 const planLifetime = 10 * time.Minute
 
 type Item struct {
-	Path        string         `json:"path"`
-	Title       string         `json:"title,omitempty"`
-	Dev         int64          `json:"-"`
-	Ino         uint64         `json:"-"`
-	Bytes       uint64         `json:"bytes"`
-	Safety      finding.Safety `json:"safety"`
-	Action      finding.Action `json:"action"`
-	Command     []string       `json:"command,omitempty"`
-	FindingID   string         `json:"findingId,omitempty"`
-	Warnings    []string       `json:"warnings,omitempty"`
-	Blocked     string         `json:"blocked,omitempty"`
-	duplicate   *duplicateProof
-	fileVersion *dupes.FileStamp
-	application *appProcessProof
+	Path            string         `json:"path"`
+	Title           string         `json:"title,omitempty"`
+	Dev             int64          `json:"-"`
+	Ino             uint64         `json:"-"`
+	Bytes           uint64         `json:"bytes"`
+	Safety          finding.Safety `json:"safety"`
+	Action          finding.Action `json:"action"`
+	Command         []string       `json:"command,omitempty"`
+	FindingID       string         `json:"findingId,omitempty"`
+	Warnings        []string       `json:"warnings,omitempty"`
+	Blocked         string         `json:"blocked,omitempty"`
+	duplicate       *duplicateProof
+	folderDuplicate *dupes.FolderSelection
+	fileVersion     *dupes.FileStamp
+	application     *appProcessProof
 }
 
 type Plan struct {
@@ -61,6 +62,7 @@ type Request struct {
 	App           string              `json:"app,omitempty"`
 	AppPaths      *[]string           `json:"appPaths,omitempty"`      // nil selects the full app; an explicit list selects exact app-owned items
 	AppInspection string              `json:"appInspection,omitempty"` // private completed inspection identity; resolved by the facade
+	FolderSearch  string              `json:"folderSearch,omitempty"`  // live independent duplicate result; requires Duplicates and facade resolution
 	Source        string              `json:"source,omitempty"`
 	Duplicates    *DuplicateSelection `json:"duplicates,omitempty"`
 }
@@ -97,8 +99,8 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if req.AppInspection != "" {
-		return nil, errors.New("application inspection identity must be resolved by its owner before planning")
+	if req.AppInspection != "" || req.FolderSearch != "" {
+		return nil, errors.New("private inspection identity must be resolved by its owner before planning")
 	}
 	if req.AppPaths != nil && req.App == "" {
 		return nil, errors.New("appPaths requires an application identity")
@@ -146,6 +148,10 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 		}
 		items = append(items, its...)
 	}
+	return p.planItems(ctx, items, req.Source)
+}
+
+func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*Plan, error) {
 	items = outermost(items)
 	// Emptying a Trash goes first, so what this plan moves to the Trash stays
 	// there and can still be put back.
@@ -168,7 +174,7 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 	}
 	now := p.Env.Now()
 	// A value ebb does not know (a typo, "Never") asks, as "never" does.
-	plan := &Plan{ID: newID(), Created: now, Expires: now.Add(planLifetime), Source: req.Source, NeedsApproval: p.AutoExecute != "regenerable"}
+	plan := &Plan{ID: newID(), Created: now, Expires: now.Add(planLifetime), Source: source, NeedsApproval: p.AutoExecute != "regenerable"}
 	processSnapshot := &appProcessSnapshot{}
 	for i := range items {
 		if err := ctx.Err(); err != nil {

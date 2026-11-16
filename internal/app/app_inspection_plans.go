@@ -14,7 +14,7 @@ import (
 var ErrAppInspectionChanged = errors.New("application inspection changed; inspect the app again")
 
 func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.Plan, error) {
-	if req.App == "" || req.AppPaths == nil || len(req.Paths) > 0 || len(req.FindingIDs) > 0 || req.Preset != "" || req.Duplicates != nil {
+	if req.App == "" || req.AppPaths == nil || len(req.Paths) > 0 || len(req.FindingIDs) > 0 || req.Preset != "" || req.Duplicates != nil || req.FolderSearch != "" {
 		return nil, errors.New("an application inspection needs its exact app path and an explicit app-item selection")
 	}
 	cfg := a.reloadConfig()
@@ -89,7 +89,7 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 	var retained uint64
 	for id, pending := range a.plans {
 		if !pending.running && (pending.ran || !a.Env.Now().Before(pending.plan.Expires)) {
-			pending.retireAppInspectionProof()
+			pending.retirePrivateProofs()
 			delete(a.plans, id)
 			continue
 		}
@@ -102,11 +102,11 @@ func (a *App) planAppInspection(ctx context.Context, req clean.Request) (*clean.
 	}
 	registered := &planEntry{plan: plan, appInspection: proof, appInspectionConfig: configStamp, appPresence: entry.presence, appCandidate: entry.candidate, localOnly: true}
 	a.plans[plan.ID] = registered
-	registered.appInspectionExpiry = time.AfterFunc(plan.Expires.Sub(a.Env.Now()), func() {
+	registered.privateProofExpiry = time.AfterFunc(plan.Expires.Sub(a.Env.Now()), func() {
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if a.plans[plan.ID] == registered && !registered.running {
-			registered.retireAppInspectionProof()
+			registered.retirePrivateProofs()
 		}
 	})
 	return plan, nil
@@ -166,7 +166,7 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 	}
 	a.mu.Lock()
 	entry.ran = true
-	entry.retireAppInspectionProof()
+	entry.retirePrivateProofs()
 	for _, inspection := range a.appInspections {
 		if inspection.result != nil {
 			inspection.result = nil
@@ -198,12 +198,17 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 
 // Called under a.mu: a private review never falls back to ordinary scan
 // execution after releasing its proof.
-func (entry *planEntry) retireAppInspectionProof() {
+func (entry *planEntry) retirePrivateProofs() {
+	if entry.folderDuplicates != nil {
+		entry.plan.ReleaseFolderProof()
+		entry.folderDuplicates = nil
+	}
+	entry.folderOwner = nil
 	entry.appInspection = nil
 	entry.appPresence = nil
 	entry.appCandidate = ""
-	if entry.appInspectionExpiry != nil {
-		entry.appInspectionExpiry.Stop()
-		entry.appInspectionExpiry = nil
+	if entry.privateProofExpiry != nil {
+		entry.privateProofExpiry.Stop()
+		entry.privateProofExpiry = nil
 	}
 }

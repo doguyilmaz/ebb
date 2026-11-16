@@ -13,6 +13,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/apps"
 	"github.com/doguyilmaz/ebb/internal/clean"
+	"github.com/doguyilmaz/ebb/internal/dupes"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
@@ -24,11 +25,13 @@ type planEntry struct {
 	ran                 bool
 	running             bool
 	appInspection       *apps.InspectionProof
+	folderDuplicates    *dupes.FolderSelection
+	folderOwner         *folderSearchEntry
 	appPresence         *appPresenceSession
 	appCandidate        string
 	appInspectionConfig [32]byte
 	localOnly           bool
-	appInspectionExpiry *time.Timer
+	privateProofExpiry  *time.Timer
 }
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")
@@ -57,6 +60,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	}
 	if req.AppInspection != "" {
 		return a.planAppInspection(ctx, req)
+	}
+	if req.FolderSearch != "" {
+		return a.planFolderDuplicates(ctx, req)
 	}
 	r, err := a.Last()
 	if err != nil {
@@ -93,7 +99,7 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	now := a.Env.Now()
 	for id, e := range a.plans {
 		if !e.running && !now.Before(e.plan.Expires) {
-			e.retireAppInspectionProof()
+			e.retirePrivateProofs()
 			delete(a.plans, id)
 		}
 	}
@@ -160,8 +166,13 @@ func (a *App) Approve(id string) (*clean.Plan, error) {
 	if !a.Env.Now().Before(e.plan.Expires) {
 		return nil, clean.ErrExpired
 	}
-	if e.localOnly && e.appInspection == nil {
+	if e.localOnly && e.appInspection == nil && e.folderDuplicates == nil {
 		return nil, clean.ErrExpired
+	}
+	if e.folderOwner != nil {
+		if err := a.folderReviewOwnerLocked(e.folderOwner.state.ID, e.folderOwner); err != nil {
+			return nil, err
+		}
 	}
 	e.plan.Approved = true
 	p := *e.plan
@@ -218,11 +229,14 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		a.cleaning = false
 		e.running = false
 		if e.localOnly && (e.ran || !a.Env.Now().Before(e.plan.Expires)) {
-			e.retireAppInspectionProof()
+			e.retirePrivateProofs()
 		}
 		a.mu.Unlock()
 	}()
 	if e.localOnly {
+		if e.folderDuplicates != nil {
+			return a.executeFolderDuplicates(ctx, e, &plan, fn)
+		}
 		if e.appInspection == nil {
 			return clean.Result{}, clean.ErrExpired
 		}

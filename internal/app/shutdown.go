@@ -57,10 +57,10 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 	}
 	for _, entry := range a.plans {
 		if !entry.running {
-			entry.retireAppInspectionProof()
-		} else if entry.appInspectionExpiry != nil {
-			entry.appInspectionExpiry.Stop()
-			entry.appInspectionExpiry = nil
+			entry.retirePrivateProofs()
+		} else if entry.privateProofExpiry != nil {
+			entry.privateProofExpiry.Stop()
+			entry.privateProofExpiry = nil
 		}
 	}
 	a.releaseHandoffLocked()

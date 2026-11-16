@@ -187,6 +187,14 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 			return "", refuse("the copy selected to stay changed or is no longer available; no duplicate is removed")
 		}
 	}
+	if it.folderDuplicate != nil {
+		if it.Action.Kind != "trash" {
+			return "", refuse("folder duplicates must use the Trash")
+		}
+		if err := it.folderDuplicate.CheckTarget(ctx, it.Path); err != nil {
+			return "", refuse("folder duplicate changed or expired: %v", err)
+		}
+	}
 	switch it.Action.Kind {
 	case "delete":
 		// Move the verified entry to a private name first, then check that

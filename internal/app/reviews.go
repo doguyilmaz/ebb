@@ -30,6 +30,9 @@ func (a *App) Reviews() []api.PlanReview {
 	defer a.mu.Unlock()
 	out := []api.PlanReview{}
 	for _, entry := range a.plans {
+		if !entry.running && entry.folderOwner != nil && a.folderReviewOwnerLocked(entry.folderOwner.state.ID, entry.folderOwner) != nil {
+			continue
+		}
 		if entry.running || (!entry.ran && a.Env.Now().Before(entry.plan.Expires)) {
 			out = append(out, reviewOf(entry))
 		}
@@ -56,6 +59,11 @@ func (a *App) Review(id string) (api.PlanReview, error) {
 	if entry.ran {
 		return api.PlanReview{}, ErrPlanFinished
 	}
+	if entry.folderOwner != nil {
+		if err := a.folderReviewOwnerLocked(entry.folderOwner.state.ID, entry.folderOwner); err != nil {
+			return api.PlanReview{}, err
+		}
+	}
 	if !a.Env.Now().Before(entry.plan.Expires) {
 		return api.PlanReview{}, clean.ErrExpired
 	}
@@ -77,7 +85,7 @@ func (a *App) DiscardPlan(id string) error {
 	if entry.ran {
 		return ErrPlanFinished
 	}
-	entry.retireAppInspectionProof()
+	entry.retirePrivateProofs()
 	delete(a.plans, id)
 	return nil
 }
