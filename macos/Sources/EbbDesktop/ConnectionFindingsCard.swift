@@ -9,6 +9,7 @@ struct ConnectionFindingsCard: View {
     let busy: Bool
     let restore: (FindingView) -> Void
     @State private var reviewing = false
+    @State private var reviewHeight: CGFloat = 320
 
     private var summary: String {
         if !connected { return "Connect to read hidden cleanup suggestions." }
@@ -23,11 +24,14 @@ struct ConnectionFindingsCard: View {
                 HStack(spacing: 12) {
                     Text("Ignored findings").font(EbbTheme.strong(15))
                     Spacer(minLength: 8)
-                    Button("Review…") { reviewing = true }
+                    Button("Review…") {
+                        reviewHeight = ConnectionFindingsReview.preferredHeight(count: findings.count)
+                        reviewing = true
+                    }
                         .disabled(findings.isEmpty || !connected || failed || busy)
                         .fixedSize()
                         .popover(isPresented: $reviewing) {
-                            ConnectionFindingsReview(findings: findings, enabled: !busy && !failed && connected, restore: restore)
+                            ConnectionFindingsReview(findings: findings, enabled: !busy && !failed && connected, height: reviewHeight, restore: restore)
                         }
                 }.frame(height: 28)
                 Text(summary).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)

@@ -4,7 +4,12 @@ import SwiftUI
 struct ConnectionFindingsReview: View {
     let findings: [FindingView]
     let enabled: Bool
+    var height: CGFloat = 320
     let restore: (FindingView) -> Void
+
+    static func preferredHeight(count: Int) -> CGFloat {
+        112 + CGFloat(min(max(count, 1), 5)) * 40
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -24,6 +29,6 @@ struct ConnectionFindingsReview: View {
                     if findings.isEmpty { Text("No hidden suggestions remain.").foregroundStyle(EbbTheme.secondary) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.padding(20).frame(width: 460, height: 320)
+        }.padding(20).frame(width: 460, height: height)
     }
 }

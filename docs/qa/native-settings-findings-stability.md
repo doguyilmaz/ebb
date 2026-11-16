@@ -27,3 +27,13 @@ Live native QA in the SampleDisk sandbox verified: zero hidden suggestions; hidi
 Two live findings remain open: the fixed 320-point review is unnecessarily tall for a single suggestion; Space on the accessibility-reported focused Show again button closed the panel without changing the count. Mouse activation subsequently succeeded. Do not infer a confirmed keyboard implementation defect or successful keyboard support from this one automation sequence; reproduce with explicit window/focus ownership and fix as needed. These prevent full interaction/design acceptance, while the mouse flow and bounded long-list tests are verified.
 
 The completed owned Swift scratch was removed after compiler/test-owner and open-file checks; package/evidence and earlier apps were retained. All seven parent workstreams remain open.
+
+## Compact review and keyboard follow-up
+
+A second live check on build 339 used explicit Tab traversal before Space. The native accessibility focus stayed on Show again, Space restored the owned suggestion, the summary changed to zero and Escape dismissed the panel. The earlier one-shot key attempt is not classified as a confirmed product defect; this observed keyboard route is now verified.
+
+The next source revision sets the panel height once when Review opens: 152 points for one suggestion, increasing to a bounded 312 points for longer lists. The captured height stays fixed while suggestions are restored, preventing an open popover from shrinking under the pointer. The existing long-list viewport and full 460-point reading width remain.
+
+`/tmp/ebb-settings-340-verified.log`: four focused XCTest functions passed, covering summary states, long-list bounds, compact long-name/empty-result geometry in both appearances, and the held connection-failure path. The first compact test queried a detached old scroll object after replacing its host root; it now preserves the mounting frame and compares the current mounted viewport. No tolerance was loosened. The [compact light render](native-settings-review-compact.png) was visually inspected.
+
+This sizing refinement is source-tested but not yet packaged/live-verified. Latest comparison app remains 0.8.93 /339; `/private/tmp/ebb-settings-340-build` is retained for the immediate packaging step. No build/test process is still running. The broader design and all other remaining workstreams stay open.

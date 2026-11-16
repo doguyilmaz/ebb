@@ -15,7 +15,12 @@
     "escapeDismissed": true,
     "keyboardActivationVerified": false,
     "keyboardObservation": "Space dismissed the panel without restoring the finding; mouse activation then succeeded. Root cause remains open.",
-    "singleItemHeightRefinementPending": true
+    "singleItemHeightRefinementPending": true,
+    "keyboardFollowup": {
+      "route": "Open Review, Tab, Space, observe zero hidden, Escape",
+      "restoredFixtureSuggestion": true,
+      "previousUnfocusedAttemptNotClassifiedAsProductDefect": true
+    }
   },
   "cleanup": {
     "allocatedFileBytesRemoved": 1168744448,
