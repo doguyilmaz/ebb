@@ -30,7 +30,7 @@ struct AppBackgroundHelpersView: View {
             }.padding(24)
             HStack(spacing: 12) {
                 EbbSearchField(prompt: "Find a configuration", text: $query)
-                Text("\(relationships.count) \(relationships.count == 1 ? "reference" : "references")")
+                Text((visible.count == relationships.count ? "\(relationships.count)" : "\(visible.count) of \(relationships.count)") + " \(relationships.count == 1 ? "reference" : "references")")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).monospacedDigit().fixedSize()
             }.padding(.horizontal, 24).padding(.bottom, 16)
             Divider()

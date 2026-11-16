@@ -24,7 +24,7 @@ struct AppBackgroundHelperRow: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(relationship.item.path).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                    BackgroundReferenceDetails(references: relationship.references)
+                    BackgroundReferenceDetails(references: relationship.references, showsSource: relationship.references.count > 1)
                 }.padding(.top, 10)
             } label: {
                 Text(relationship.references.first?.source.title ?? "Configuration reference")
