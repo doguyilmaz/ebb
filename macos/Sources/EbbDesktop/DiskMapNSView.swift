@@ -126,7 +126,7 @@ final class DiskMapNSView: NSView {
                 let presentedPath = shape.presentation()?.path ?? shape.path
                 let presentedColor = shape.presentation()?.fillColor ?? shape.fillColor
                 shape.frame = bounds; shape.path = region.shape
-                shape.fillColor = color(region.part, configuration: configuration).cgColor
+                shape.fillColor = color(region, configuration: configuration).cgColor
                 shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
                 // Hover belongs to the old map. Keep the folder morph, but retire
                 // its old dimming target before reusing this layer for new geometry.
@@ -169,7 +169,7 @@ final class DiskMapNSView: NSView {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             for (index, shape) in regionLayers.enumerated() {
-                let fill = color(regions[index].part, configuration: configuration)
+                let fill = color(regions[index], configuration: configuration)
                 shape.removeAnimation(forKey: "folderColor")
                 shape.fillColor = fill.cgColor
                 shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
@@ -186,30 +186,48 @@ final class DiskMapNSView: NSView {
         guard let region = regions.first(where: { $0.part.path == path && $0.part.node.kind < 3 }) else { return nil }
         return layersByPath[region.part.layerKey]
     }
-    private func color(_ part: DiskChartPart, configuration: DiskMapConfiguration) -> NSColor {
+    private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
+        let part = region.part
         // Shape fills must be opaque: label contrast is calculated against this color.
         guard part.node.kind < 3 else { return EbbTheme.nativePalette[7].blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? EbbTheme.nativePanel }
         let base = configuration.age ? EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now) : EbbTheme.nativePalette[part.colorIndex % EbbTheme.nativePalette.count]
+        if configuration.mode != .sunburst && !configuration.age {
+            // Quiet parent surfaces explain containment; terminal areas carry the branch color.
+            // Age mode retains its continuous scale instead of encoding hierarchy in its tint.
+            let blend: CGFloat = region.isBranch ? 0.82 : 0.06
+            return base.blended(withFraction: blend, of: EbbTheme.nativePanel) ?? base
+        }
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
     private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, scale: CGFloat, configuration: DiskMapConfiguration) {
         let rect = region.labelRect
         let visible = rect.width > 60 && rect.height >= 19
         shape.nameText.isHidden = !visible
-        shape.sizeText.isHidden = !visible || !region.showsSize || rect.height < 44
+        shape.sizeText.isHidden = true
         guard visible else { return }
-        let ink = DiskMapInk.color(on: color(region.part, configuration: configuration))
+        let ink = DiskMapInk.color(on: color(region, configuration: configuration))
+        let rectangular = configuration.mode != .sunburst
+        let fontSize: CGFloat = rectangular ? 14 : 13
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
+        let wraps = rectangular && rect.height >= 70
+        let measured = wraps ? (region.part.node.mapTitle as NSString).boundingRect(
+            with: CGSize(width: rect.width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
+        ).height : 20
+        let nameHeight = min(40, max(20, ceil(measured)))
         let label = shape.nameText
-        label.string = region.part.node.mapTitle; label.font = NSFont.systemFont(ofSize: 13, weight: .medium); label.fontSize = 13
+        label.string = region.part.node.mapTitle; label.font = font; label.fontSize = fontSize
+        label.isWrapped = wraps
         label.foregroundColor = ink.cgColor; label.contentsScale = scale; label.setAffineTransform(.identity)
-        label.frame = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 20)
+        label.frame = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: nameHeight)
         label.alignmentMode = configuration.mode == .sunburst ? .center : .left
         if configuration.mode == .sunburst { label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation)) }
         let value = shape.sizeText
+        value.isHidden = !region.showsSize || rect.height < nameHeight + 4 + 19
         value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
-        value.font = NSFont.systemFont(ofSize: 12); value.fontSize = 12
+        value.font = NSFont.systemFont(ofSize: rectangular ? 13 : 12); value.fontSize = rectangular ? 13 : 12
         value.foregroundColor = ink.cgColor; value.contentsScale = scale
-        value.frame = CGRect(x: rect.minX, y: rect.minY + 23, width: rect.width, height: 19)
+        value.frame = CGRect(x: rect.minX, y: rect.minY + nameHeight + 4, width: rect.width, height: 19)
     }
 
     override func updateTrackingAreas() {

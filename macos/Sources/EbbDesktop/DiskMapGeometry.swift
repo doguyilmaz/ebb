@@ -11,7 +11,7 @@ enum DiskMapGeometry {
                 let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
                 guard rect.width > 1, rect.height > 1 else { return nil }
                 let label = tile.hasChildren ? CGRect(x: rect.minX + 8, y: rect.minY + 5, width: max(0, rect.width - 16), height: 20) : rect.insetBy(dx: 10, dy: 9)
-                return DiskMapRegion(part: tile.part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: label, showsSize: !tile.hasChildren)
+                return DiskMapRegion(part: tile.part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: label, showsSize: !tile.hasChildren, isBranch: tile.hasChildren)
             }
         }
         let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base, unique: configuration.unique)
@@ -23,7 +23,8 @@ enum DiskMapGeometry {
                 let height = (part.end - part.start) / (.pi * 2) * bounds.height
                 let rect = CGRect(x: CGFloat(part.depth - 1) * width, y: y, width: width, height: height).insetBy(dx: 1.5, dy: 1.5)
                 guard rect.width > 1, rect.height > 1 else { return nil }
-                return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: rect.insetBy(dx: 10, dy: 8), showsSize: rect.height > 50)
+                let isBranch = part.depth < 4 && (part.node.children ?? []).contains { configuration.unique ? $0.unique > 0 : $0.alloc > 0 }
+                return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: rect.insetBy(dx: 10, dy: 8), showsSize: rect.height > 50, isBranch: isBranch)
             }
         }
         let outer = max(1, min(size.width, size.height) / 2 - 18)

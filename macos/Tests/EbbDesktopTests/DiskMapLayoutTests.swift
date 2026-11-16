@@ -31,6 +31,19 @@ struct DiskMapLayoutTests {
                     #expect(native.configuration?.age == (state == "age"))
                     #expect(native.bounds.height >= 400)
                     #expect(native.regions.allSatisfy { native.bounds.contains($0.shape.boundingBoxOfPath) })
+                    if mode != .sunburst {
+                        for (index, region) in native.regions.enumerated() {
+                            let layer = native.regionLayers[index]
+                            if !layer.nameText.isHidden {
+                                #expect(region.labelRect.insetBy(dx: -0.1, dy: -0.1).contains(layer.nameText.frame))
+                                #expect(layer.nameText.fontSize == 14)
+                            }
+                            if !layer.sizeText.isHidden {
+                                #expect(region.labelRect.insetBy(dx: -0.1, dy: -0.1).contains(layer.sizeText.frame))
+                                #expect(layer.sizeText.frame.minY > layer.nameText.frame.maxY)
+                            }
+                        }
+                    }
                     let labels = (native.accessibilityChildren() ?? []).compactMap { ($0 as? DiskMapAccessibilityElement)?.accessibilityLabel() }
                     #expect(labels.contains { $0.hasPrefix("Other items,") })
                     #expect(labels.contains { $0.hasPrefix("2 small files,") })

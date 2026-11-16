@@ -20,7 +20,9 @@ struct ExploreFolderListRow: View {
                         .foregroundStyle(color).font(.system(size: 18)).frame(width: 24, height: 22)
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(spacing: 6) {
-                            Text(node.mapTitle).font(.system(size: 15, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                            Text(node.mapTitle).font(.system(size: 15, weight: .medium))
+                                .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                             if node.kind == 0 || node.isMapSummary { Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(EbbTheme.muted) }
                         }
