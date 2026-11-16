@@ -16,6 +16,10 @@ struct ExpandedChartPane: View {
                             .help(store.status?.last?.root ?? "")
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
+                if chart == .explorer {
+                    // Reserve feedback in the title row; loading must not squeeze the folder trail.
+                    ExplorerNavigationFeedback(path: store.pendingFolderPath).frame(width: 220)
+                }
                 Button { store.expandedChart = nil } label: {
                     Label("Restore layout", systemImage: "arrow.down.right.and.arrow.up.left").font(.system(size: 13, weight: .medium))
                 }.keyboardShortcut(.cancelAction).help("Restore layout · Esc")

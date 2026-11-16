@@ -15,7 +15,6 @@ struct ExpandedExplorerChart: View {
                     .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
                     .keyboardShortcut(.upArrow, modifiers: .command)
                 FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path) { path in Task { await store.openFolder(path) } }
-                ExplorerNavigationFeedback(path: store.pendingFolderPath)
                 ExplorerModePicker(selection: $mode, modes: [.sunburst, .treemap, .icicle]).fixedSize(horizontal: true, vertical: false)
                 ExplorerDisplayMenu(unique: $unique, age: $age)
             }
