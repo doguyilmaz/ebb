@@ -36,8 +36,7 @@ struct PlanReviewView: View {
             return "The result for each selected item is shown below."
         }
         if approvedElsewhere { return "This review is approved. The requesting client can run it until it expires." }
-        if appReset && !approveOnly {
-            let name = plan.items.compactMap(\.appContext?.name).first ?? "The app"
+        if !approveOnly, let name = plan.retainedApplicationName {
             return "\(name) stays installed. Review only the selected data below."
         }
         return approveOnly ? "Approval lets the requesting client run these actions. Every item is checked again first." : "Check the files and locations before anything changes."

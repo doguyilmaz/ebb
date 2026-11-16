@@ -40,6 +40,22 @@ final class AppReviewPresentationTests: XCTestCase {
         XCTAssertEqual(presentation.detailFields.map(\.1), ["Harbor", program, item.path])
     }
 
+    func testSourceLabelCannotClaimThatTheAppStaysWhenItemContextDisagrees() {
+        func item(_ context: AppReviewContext?) -> PlanItem {
+            PlanItem(path: "/SampleDisk/selected", safety: "caution", action: .init(kind: "trash"), appContext: context)
+        }
+        func plan(_ items: [PlanItem], source: String = "native-app-reset") -> Plan {
+            Plan(id: "fixture", created: "", expires: "", source: source, items: items)
+        }
+        let data = item(.init(name: "Harbor", role: "data"))
+        XCTAssertEqual(plan([data]).retainedApplicationName, "Harbor")
+        XCTAssertNil(plan([]).retainedApplicationName)
+        XCTAssertNil(plan([data, item(nil)]).retainedApplicationName)
+        XCTAssertNil(plan([data, item(.init(name: "Harbor", role: "application"))]).retainedApplicationName)
+        XCTAssertNil(plan([data, item(.init(name: "Other", role: "data"))]).retainedApplicationName)
+        XCTAssertNil(plan([data], source: "native-apps").retainedApplicationName)
+    }
+
     func testLongReviewRowsAndDetailsStayBoundedInBothAppearances() throws {
         for scheme in [ColorScheme.light, .dark] {
             for relation in ["native-host", "container-metadata"] {
