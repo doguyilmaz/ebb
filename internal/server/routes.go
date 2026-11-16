@@ -32,6 +32,7 @@ func (s *Server) dataRoutes() {
 	s.api("GET /api/v1/volumes", func(http.ResponseWriter, *http.Request) (any, error) { return volume.Disks(), nil })
 	s.local("GET /api/v1/storage/locations", s.storageLocations)
 	s.local("POST /api/v1/storage/selection", s.storageSelection)
+	s.local("POST /api/v1/storage/scans", s.startBoundScan)
 	s.api("GET /api/v1/sources", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Sources() })
 	s.api("GET /api/v1/packages", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Packages() })
 	s.api("GET /api/v1/apps", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.app.Apps(r.Context()) })
@@ -139,11 +140,24 @@ func (s *Server) status(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) startScan(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.startScanRequest(r, false)
+}
+
+// A distinct endpoint prevents an older engine from ignoring an unknown
+// identity field and silently starting an unbound scan after a service swap.
+func (s *Server) startBoundScan(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.startScanRequest(r, true)
+}
+
+func (s *Server) startScanRequest(r *http.Request, requireIdentity bool) (any, error) {
 	var req api.ScanRequest
 	if r.ContentLength != 0 {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
+	}
+	if requireIdentity && req.ExpectedRootIdentity == "" {
+		return nil, badRequest("a bound scan requires the selected root identity")
 	}
 	if req.ExpectedRootIdentity != "" && (req.Root == "" || len(req.ExpectedRootIdentity) > 160) {
 		return nil, badRequest("a bound scan needs an explicit root and a bounded identity")

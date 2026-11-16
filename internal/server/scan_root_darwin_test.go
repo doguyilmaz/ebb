@@ -36,7 +36,7 @@ func TestBoundScanHTTPSelectionRejectsReplacementWithoutChangingLast(t *testing.
 		t.Fatal(err)
 	}
 	request, _ = json.Marshal(map[string]any{"root": root, "expectedRootIdentity": identity, "full": false})
-	if code, response := c.post("/api/v1/scans", "", true, string(request)); code != 202 {
+	if code, response := c.post("/api/v1/storage/scans", "", true, string(request)); code != 202 {
 		t.Fatalf("admission: %d %+v", code, response)
 	}
 	deadline := time.Now().Add(5 * time.Second)
@@ -53,5 +53,11 @@ func TestBoundScanHTTPSelectionRejectsReplacementWithoutChangingLast(t *testing.
 	}
 	if code, _ := c.post("/api/v1/scans", "", true, `{"expectedRootIdentity":"missing-root"}`); code != 400 {
 		t.Fatalf("implicit root accepted: %d", code)
+	}
+	if code, _ := c.post("/api/v1/storage/scans", "", true, `{}`); code != 400 {
+		t.Fatalf("bound endpoint silently became a default scan: %d", code)
+	}
+	if c.app.ScanState().Running {
+		t.Fatal("missing identity started a scan")
 	}
 }
