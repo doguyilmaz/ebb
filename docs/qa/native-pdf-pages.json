@@ -1,0 +1,164 @@
+{
+  "version": "0.8.69",
+  "build": 315,
+  "fullSource": "0dceb47",
+  "finalSource": "4fc79be",
+  "fullTests": {
+    "successfulXCTest": 543,
+    "skippedXCTest": 2,
+    "swiftTesting": 235,
+    "successfulTotal": 778,
+    "exit": 0,
+    "log": "/tmp/ebb-pdf-321-full-final.log"
+  },
+  "finalFocusedTests": {
+    "xctest": 47,
+    "swiftTesting": 3,
+    "successfulTotal": 50,
+    "exit": 0,
+    "log": "/tmp/ebb-pdf-321-input-final.log"
+  },
+  "earlierFailure": {
+    "log": "/tmp/ebb-pdf-321-full.log",
+    "exit": 1,
+    "cause": "Whole-image OCR failed to recognize visibly present filename in populated document render",
+    "correction": "Crop rendered-text recognition to the controls and file-information region; preserve presence and order assertions",
+    "applicationLayoutChangeRequired": false
+  },
+  "renders": [
+    {
+      "path": "docs/qa/images/pdf321-pdf-pages-100-light.png",
+      "sha256": "0f5fe8aa40702d16dfcc0a4e8eecfdf007832e16a5a21591a721a9ba227e2e0a",
+      "source": "4fc79be",
+      "kind": "mounted native component with authored bitmap document illustration"
+    },
+    {
+      "path": "docs/qa/images/pdf321-pdf-pages-220-light.png",
+      "sha256": "3324c3c137a33e1fd25fcab6520baa2efb37af0f572da9ffbec12cf7abd4c069",
+      "source": "4fc79be",
+      "kind": "mounted native component with authored bitmap document illustration"
+    },
+    {
+      "path": "docs/qa/images/pdf321-pdf-pages-480-dark.png",
+      "sha256": "7fa0e8769bb598ce81faa4bf79d94cdda0b26f63dadab253a6b4d6c9f4f98006",
+      "source": "4fc79be",
+      "kind": "mounted native component with authored bitmap document illustration"
+    }
+  ],
+  "liveQA": {
+    "status": "pending",
+    "toolError": "Computer Use server error -10005: cgWindowNotFound",
+    "observedFor": "Already-running Finder before attempting any QA launch",
+    "qaLaunchedThisTurn": false
+  },
+  "safety": {
+    "removalAuthorityChanged": false,
+    "newCloudHydration": false,
+    "realUserFilesChanged": false,
+    "previewCacheMaximumImages": 8,
+    "previewMaximumDimension": 768,
+    "previewMaximumInputBytes": 33554432
+  },
+  "fixtures": {
+    "folder": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate pages QA 321-kjbkzskn",
+    "device": 16777234,
+    "inode": 437985499,
+    "pages": 3,
+    "files": [
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate pages QA 321-kjbkzskn/Archive report.pdf",
+        "device": 16777234,
+        "inode": 437985500,
+        "bytes": 1202006,
+        "sha256": "8755ca7d6f5ad1985e7b314b6eab0a6a37db5f4ab5d66935cc8fa0164f6ba6d1"
+      },
+      {
+        "path": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk/Duplicate pages QA 321-kjbkzskn/Archive report copy.pdf",
+        "device": 16777234,
+        "inode": 437985501,
+        "bytes": 1202006,
+        "sha256": "8755ca7d6f5ad1985e7b314b6eab0a6a37db5f4ab5d66935cc8fa0164f6ba6d1"
+      }
+    ],
+    "livePreviewVerified": false,
+    "nativeDocumentCheck": {
+      "pageCount": 3,
+      "pageBoxes": [
+        500,
+        650
+      ],
+      "encrypted": false,
+      "bytes": 1202006,
+      "method": "CoreGraphics CGPDFDocument with all three page handles; not live app interaction"
+    }
+  },
+  "package": {
+    "version": "0.8.69",
+    "build": 315,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalBaselinePreviouslyObservedRunning": true,
+    "normalObservedRunningAfterQA": false,
+    "normalObservedPIDs": [],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "29ce20b8b7b636c6dea6aee8dc7f3819532d689f52a50f45dbaca9819b598410",
+    "candidateDesktopSHA256": "abae18b79dffb6b9dcad7b11574ec0dac72d9a1d05c7d85d8717e274b6c4290c",
+    "isolatedQAHelperSHA256": "29ce20b8b7b636c6dea6aee8dc7f3819532d689f52a50f45dbaca9819b598410",
+    "isolatedQADesktopSHA256": "6bf853ec1873be2a8584d8ae2a6e34b2566e1519f0b040fd0cb76fe5a458fc08",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "updated while closed; not launched",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "4fc79be58ce263b4c5be989481b4d3bfb6ec2104",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 437988436,
+      "files": {
+        "Info.plist": "b6925a655b83c9996615a89c582c6e72bf17dfeb3e7ecdc1b877f8a92c068cb0",
+        "MacOS/EbbDesktop": "abae18b79dffb6b9dcad7b11574ec0dac72d9a1d05c7d85d8717e274b6c4290c",
+        "Helpers/ebb": "29ce20b8b7b636c6dea6aee8dc7f3819532d689f52a50f45dbaca9819b598410",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "d9ebd8c71848a70ac6fa6911025f3c3626d0c932e86625d218e105b2c3583f6b"
+      }
+    }
+  },
+  "preservation": {
+    "candidate315Unchanged": true,
+    "previous314Unchanged": true,
+    "normal277Unchanged": true,
+    "signatures": "passed",
+    "qaClosed": true,
+    "qaLaunchedThisTurn": false,
+    "privatePortClosed": true,
+    "fixtureFilesUnchanged": 15,
+    "removalExecuted": false,
+    "serviceControlExecuted": false,
+    "installedDaemonChanged": false,
+    "liveQA": "pending: CUA cgWindowNotFound for Finder"
+  },
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+        "allocatedBytes": 110092288
+      },
+      {
+        "path": "/private/tmp/ebb-pdf-321-apeo_zla",
+        "allocatedBytes": 753664
+      }
+    ],
+    "allocatedBytes": 110845952,
+    "reusableDebugAndSDKCacheRetained": true,
+    "comparisonAppsRetained": true,
+    "authoredPDFsRetained": true
+  }
+}
