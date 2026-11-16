@@ -6,7 +6,7 @@ final class DuplicateOutlineScrollView: NSScrollView {
 
     override func layout() {
         super.layout()
-        // Fit the complete row, including its two fixed action columns, to the
+        // Fit the complete row, including metadata and fixed action columns, to the
         // current viewport after both expansion and narrowing.
         if let table = documentView as? NSOutlineView, let name = table.tableColumns.first, contentSize.width > 0 {
             if abs(table.frame.width - contentSize.width) > 0.5 {

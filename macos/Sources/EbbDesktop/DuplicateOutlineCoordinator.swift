@@ -119,6 +119,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             return cell
         }
         guard case let .copy(_, copy) = node.content else { return nil }
+        if id.rawValue == "metadata" {
+            let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateCopyMetadataCell ?? DuplicateCopyMetadataCell()
+            cell.identifier = id
+            cell.configure(copy)
+            return cell
+        }
         let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateActionCell ?? DuplicateActionCell()
         cell.identifier = id
         let button = cell.button
@@ -199,10 +205,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func refreshVisibleChoices() {
         guard let table else { return }
+        let keepColumn = table.column(withIdentifier: .init("keep"))
+        guard keepColumn >= 0 else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound {
-            if let cell = table.view(atColumn: 1, row: row, makeIfNecessary: false) as? DuplicateActionCell, let node = cell.button.node { configure(cell.button, node: node) }
+            if let cell = table.view(atColumn: keepColumn, row: row, makeIfNecessary: false) as? DuplicateActionCell, let node = cell.button.node { configure(cell.button, node: node) }
         }
     }
 

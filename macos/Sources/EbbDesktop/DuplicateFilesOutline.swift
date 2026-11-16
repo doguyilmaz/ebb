@@ -38,7 +38,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         table.allowsMultipleSelection = false
         table.allowsColumnReordering = false
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        for (key, width) in [("name", CGFloat(650)), ("keep", 112), ("finder", 38)] {
+        for (key, width) in [("name", CGFloat(650)), ("metadata", 140), ("keep", 112), ("finder", 38)] {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             column.width = width
             column.minWidth = key == "name" ? 180 : width

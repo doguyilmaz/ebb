@@ -54,9 +54,66 @@ final class DuplicateResultContinuityTests: XCTestCase {
             XCTAssertEqual(current.numberOfRows, 2)
             let frame = viewport.convert(viewport.bounds, to: host)
             XCTAssertTrue(host.bounds.contains(frame))
-            XCTAssertLessThanOrEqual(current.rect(ofColumn: 2).maxX, current.visibleRect.maxX + 1)
+            XCTAssertLessThanOrEqual(current.rect(ofColumn: current.numberOfColumns - 1).maxX, current.visibleRect.maxX + 1)
         }
         await store.stop()
+    }
+
+    func testReplacingBroadAndReferenceResultsPaintsBothComparisonColumns() async throws {
+        for dark in [false, true] {
+            for width in [1112.0, 1292.0] {
+                let store = try OverviewFixture.store(); store.section = .duplicates
+                let photograph = DuplicateGroup(size: 4_000_000, copies: [
+                    .init(path: "/SampleDisk/Originals/Photograph.png", bytes: 3_000_000),
+                    .init(path: "/SampleDisk/Copies/Photograph.png", bytes: 4_000_000)])
+                let document = DuplicateGroup(size: 2_000_000, copies: [
+                    .init(path: "/SampleDisk/Originals/Report.pdf", bytes: 1_000_000),
+                    .init(path: "/SampleDisk/Copies/Report.pdf", bytes: 2_000_000)])
+                store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "initial", groups: [photograph, document], verification: "stable-files-v1"))
+                let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store)
+                    .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light)
+                    .background(EbbTheme.paper), size: CGSize(width: width, height: 704))
+                defer { window.contentView = nil }
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                host.layoutSubtreeIfNeeded()
+                for (index, reference) in [true, false, true, false].enumerated() {
+                    store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "changed-\(index)",
+                        groups: reference ? [document] : [photograph, document], verification: "stable-files-v1",
+                        referencePath: reference ? document.copies[0].path : nil))
+                    await Task.yield()
+                    host.layoutSubtreeIfNeeded()
+                    let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+                    XCTAssertEqual(captions.count, 2)
+                    XCTAssertEqual(Set(captions.map(\.path)), Set((reference ? document : photograph).copies.map(\.path)))
+                    let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+                    for row in 0..<2 {
+                        for column in ["keep", "finder"].map({ table.column(withIdentifier: .init($0)) }) {
+                            let cell = try XCTUnwrap(table.view(atColumn: column, row: row, makeIfNecessary: false) as? DuplicateActionCell,
+                                "Visible action cell must exist without asking AppKit to create it")
+                            let button = cell.button
+                            XCTAssertGreaterThan(button.bounds.width, 0)
+                            XCTAssertGreaterThan(button.bounds.height, 0)
+                            XCTAssertTrue(cell.bounds.contains(button.frame))
+                            XCTAssertFalse(button.visibleRect.isEmpty, "mode=\(reference) row=\(row) column=\(column) cell=\(cell.frame) button=\(button.frame)")
+                            XCTAssertTrue(host.bounds.contains(button.convert(button.bounds, to: host)))
+                        }
+                    }
+                    let labels = ["Kept copy", "Compare with", "Keep this", "All copies",
+                                  reference ? "1 MB on disk" : "3 MB on disk",
+                                  reference ? "2 MB on disk" : "4 MB on disk"]
+                    let painted = try RenderedViewText.frames(in: host, labels: labels)
+                    for label in labels {
+                        XCTAssertNotNil(painted[label], "mode=\(reference) pass=\(index) width=\(width) dark=\(dark): \(label)")
+                        if let frame = painted[label] { XCTAssertTrue(host.bounds.contains(frame)) }
+                    }
+                    for caption in captions {
+                        XCTAssertTrue(host.bounds.contains(caption.convert(caption.bounds, to: host)))
+                        XCTAssertFalse(caption.visibleRect.isEmpty)
+                    }
+                }
+                await store.stop()
+            }
+        }
     }
 
 }
