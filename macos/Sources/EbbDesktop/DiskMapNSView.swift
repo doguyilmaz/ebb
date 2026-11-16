@@ -209,7 +209,7 @@ final class DiskMapNSView: NSView {
         let rectangular = configuration.mode != .sunburst
         let fontSize: CGFloat = rectangular ? 14 : 13
         let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
-        let wraps = rectangular && rect.height >= 70
+        let wraps = rectangular && rect.width >= 140 && rect.height >= 70
         let measured = wraps ? (region.part.node.mapTitle as NSString).boundingRect(
             with: CGSize(width: rect.width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
