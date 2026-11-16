@@ -1,6 +1,6 @@
 {
   "source": "c6ca14b976187d77c3fc11154f4769543b719ab9",
-  "packaged": false,
+  "packaged": true,
   "baseline": {
     "test": "TestSearchScopeCannotEnterExcludedFolder",
     "excludedFolderKinds": 5,
@@ -21,5 +21,7 @@
     "skip": "TestNativeAPIComparison requires EBB_NATIVE_BENCH_ROOT"
   },
   "realUserFilesChanged": false,
-  "fullGoalComplete": false
+  "fullGoalComplete": false,
+  "preparedVersion": "0.8.86",
+  "preparedBuild": 332
 }

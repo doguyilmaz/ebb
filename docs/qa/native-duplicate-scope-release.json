@@ -1,0 +1,33 @@
+{
+  "version": "0.8.86",
+  "build": 332,
+  "packagedFrom": "b7a69be9af67f378d2bf9e8cd1c6ff29892a5ee7",
+  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.86-332/ebb Refined.app",
+  "candidateDesktopSHA256": "1cce8c977f8b3556d01d2a2215005a927854975dff79c1d2871a3071dca38131",
+  "candidateHelperSHA256": "be8ac91820cdb5965136a5d55671de5ae137eed4c61ffc3cb51a70f99d85b28c",
+  "candidateStrictDeepSignature": "passed",
+  "previousDistributionFilesPreserved": 350,
+  "existingFixtureFilesPreserved": 7,
+  "qaVersionUnchanged": "0.8.85 /331",
+  "qaRunningBundleNotModified": true,
+  "liveVerification": "pending: cgWindowNotFound for QA and Finder",
+  "smoke": {
+    "version": "0.8.86",
+    "build": 332,
+    "helperSHA256": "be8ac91820cdb5965136a5d55671de5ae137eed4c61ffc3cb51a70f99d85b28c",
+    "previousHelperSHA256": "6efc83b6c0e43d40b31f4fdb71ff23df05ffbf076c0dc4cc9da79f79cd8ef97b",
+    "checks": [
+      "331 packaged helper reproduced the excluded-folder group in owned files",
+      "332 CLI rejected excluded scope and preserved the previous result",
+      "332 reopened the real 331 result and rejected duplicate-removal review with HTTP 409",
+      "eight folder/reference API requests rejected before work; old result retained",
+      "ordinary search, exact extra-copy review and discard passed; no approval or execution"
+    ],
+    "fixtureFilesUnchanged": 6,
+    "removalExecuted": false,
+    "helperExited": true,
+    "fixtureRemovedAfterExit": true
+  },
+  "initialSmokeHarnessCorrection": "Discard returns HTTP 204, not the initially asserted 200; corrected to the established route contract, then verified GET returns 404. No product-source change.",
+  "fullGoalComplete": false
+}
