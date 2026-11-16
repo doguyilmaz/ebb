@@ -434,6 +434,7 @@ export interface PendingPlans {
 export interface DuplicatesRequest {
   path?: string;
   minSize?: number;
+  referencePath?: string;
 }
 
 export interface FileStamp {
@@ -462,11 +463,13 @@ export interface Group {
 
 export interface Result {
   root: string;
+  referencePath?: string;
   time: string;
   minSize?: number;
   groups: Group[] | null;
   wasted: number;
   hashed: number;
+  skipped?: number;
   elapsed: number;
   verification?: string;
 }

@@ -36,6 +36,17 @@ func readDigest(ctx context.Context, path string, size uint64, sampled bool) (st
 	if err := ctx.Err(); err != nil {
 		return "", FileStamp{}, err
 	}
+	if err := prepareContentRead(); err != nil {
+		return "", FileStamp{}, err
+	}
+	before, err := os.Lstat(path)
+	if err != nil {
+		return "", FileStamp{}, err
+	}
+	initial, ok := stamp(before)
+	if !ok || uint64(initial.Size) != size || !locallyAvailable(before) {
+		return "", FileStamp{}, errChanged
+	}
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return "", FileStamp{}, err
@@ -46,7 +57,7 @@ func readDigest(ctx context.Context, path string, size uint64, sampled bool) (st
 		return "", FileStamp{}, err
 	}
 	checked, ok := stamp(fi)
-	if !ok || uint64(checked.Size) != size {
+	if !ok || uint64(checked.Size) != size || initial != checked || !locallyAvailable(fi) {
 		return "", FileStamp{}, errChanged
 	}
 	noCache(f)

@@ -1,0 +1,27 @@
+import EbbCore
+
+struct DuplicateSearchOutcome {
+    let title: String
+    let message: String
+    init(result: DuplicateResult?, running: Bool, error: String? = nil, stopped: Bool = false) {
+        if running {
+            title = "Searching for duplicates…"; message = "Comparing file content in the chosen location."
+        } else if let error, !error.isEmpty {
+            title = "Search could not finish"
+            message = result == nil ? "Check the search message and try again." : "The previous search is still shown. Check the search message before trying again."
+        } else if stopped {
+            title = "Search stopped"; message = "Start a new search when you’re ready."
+        } else if let result {
+            if result.skipped > 0 {
+                title = "Some files could not be checked"
+                message = "No matches were confirmed. \(result.skipped.formatted()) \(result.skipped == 1 ? "file was" : "files were") unavailable; check the location and search again."
+            } else {
+                title = result.referencePath == nil ? "No duplicates found" : "No identical copies found"
+                message = result.referencePath == nil ? "No identical files were found in the last search." : "No checked file in this folder matched the selected file."
+            }
+        } else {
+            title = "Find identical files"
+            message = "Search the whole scan, a folder, or copies of one file. Images, PDFs and other files are matched by exact content."
+        }
+    }
+}

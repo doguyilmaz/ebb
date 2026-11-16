@@ -1,0 +1,87 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class DuplicateReferenceTests: XCTestCase {
+    func testReferenceRequestRequiresCapabilityAndDoesNotSendSizeThreshold() async throws {
+        await DesktopTransport.shared.reset()
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [DesktopURLProtocol.self]
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47340/api/v1")), token: "fixture", session: URLSession(configuration: config))
+        let store = EbbStore(); store.connection = .ready(client)
+        await store.findDuplicates(minSize: 100_000_000, path: "/scan/Photos", referencePath: "/scan/Photos/İstanbul 東京.png")
+        let refused = await DesktopTransport.shared.lastDuplicateRequest()
+        XCTAssertNil(refused); XCTAssertTrue(store.error?.contains("updated ebb engine") == true)
+        store.engineCapabilities.insert("duplicate-reference-search-v1")
+        await store.findDuplicates(minSize: 100_000_000, path: "/scan/Photos", referencePath: "/scan/Photos/İstanbul 東京.png")
+        let sent = await DesktopTransport.shared.lastDuplicateRequest()
+        XCTAssertEqual(sent, DuplicatesRequest(path: "/scan/Photos", referencePath: "/scan/Photos/İstanbul 東京.png"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(sent)) as? [String: Any])
+        XCTAssertNil(body["minSize"])
+        await store.stop()
+    }
+
+    func testSavedReferenceAndIncompleteResultDecodeWithoutBreakingLegacyResults() throws {
+        let old = Data(#"{"root":"/scan","time":"saved","groups":[],"wasted":0,"hashed":0,"elapsed":0}"#.utf8)
+        let legacy = try JSONDecoder().decode(DuplicateResult.self, from: old)
+        XCTAssertNil(legacy.referencePath); XCTAssertEqual(legacy.skipped, 0)
+        let reference = DuplicateResult(root: "/scan", time: "saved", referencePath: "/scan/chosen.pdf", skipped: 3)
+        XCTAssertEqual(try JSONDecoder().decode(DuplicateResult.self, from: JSONEncoder().encode(reference)), reference)
+        let choices = DuplicateChoices(); choices.referenceRoot = "/scan"; choices.referencePath = reference.referencePath
+        XCTAssertNil(choices.reference(for: "/other")); XCTAssertEqual(choices.reference(for: "/scan"), reference.referencePath)
+        choices.clearReference(); XCTAssertNil(choices.reference(for: "/scan")); XCTAssertNil(choices.referenceRoot)
+    }
+
+    func testIncompleteFailedAndStoppedSearchesNeverClaimThereAreNoCopies() {
+        let partial = DuplicateResult(root: "/scan", time: "saved", referencePath: "/scan/chosen.pdf", skipped: 1)
+        XCTAssertEqual(DuplicateSearchOutcome(result: partial, running: false).title, "Some files could not be checked")
+        XCTAssertTrue(DuplicateSearchOutcome(result: partial, running: false).message.contains("1 file was"))
+        XCTAssertEqual(DuplicateSearchOutcome(result: partial, running: false, error: "changed").title, "Search could not finish")
+        XCTAssertEqual(DuplicateSearchOutcome(result: partial, running: false, stopped: true).title, "Search stopped")
+        XCTAssertEqual(DuplicateSearchOutcome(result: partial, running: true).title, "Searching for duplicates…")
+        let checked = DuplicateResult(root: "/scan", time: "saved", referencePath: "/scan/chosen.pdf")
+        XCTAssertEqual(DuplicateSearchOutcome(result: checked, running: false).title, "No identical copies found")
+    }
+
+    func testReferenceControlsAndLongNamesFitWithoutMovingTheComparisonPanes() throws {
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for width: CGFloat in [1112, 1292] {
+                let store = try OverviewFixture.store(); store.section = .duplicates
+                store.engineCapabilities.insert("duplicate-reference-search-v1")
+                let reference = "/SampleDisk/Creative projects/Travel photograph — İstanbul 東京 — final original.png"
+                let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: reference), .init(path: "/SampleDisk/Backups/Travel photograph.png")])
+                let result = DuplicateResult(root: "/SampleDisk", time: "2026-11-16T10:00:00Z", groups: [group], minSize: 10_000_000, verification: "stable-files-v1")
+                store.duplicates = DuplicatesState(result: result)
+                let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: .init(width: width, height: 704))
+                defer { window.contentView = nil }
+                window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+                host.layoutSubtreeIfNeeded()
+                let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
+                let frames = scrolls.map { $0.convert($0.bounds, to: host) }
+                store.duplicateChoices.referenceRoot = "/SampleDisk"; store.duplicateChoices.referencePath = reference
+                store.duplicates = DuplicatesState(result: .init(root: result.root, time: result.time, groups: [group], verification: "stable-files-v1", referencePath: reference, skipped: 2))
+                host.layoutSubtreeIfNeeded()
+                let labels = try RenderedViewText.frames(in: host, labels: ["Search in", "Find copies", "Matching files", "Kept copy", "Compare with", "All copies", "2 unchecked"])
+                for label in ["Search in", "Find copies", "Matching files", "Kept copy", "Compare with", "All copies", "2 unchecked"] { XCTAssertNotNil(labels[label], label) }
+                for (index, scroll) in scrolls.enumerated() {
+                    XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
+                    XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index])
+                }
+                let headings = try RenderedHeadingPixels.topEdges(in: host, headings: ["Kept copy", "Compare with"].map { try XCTUnwrap(labels[$0]) })
+                XCTAssertEqual(headings[0], headings[1], accuracy: 1)
+                if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("reference-\(Int(width))-\(appearance).png"))
+                }
+                for (busy, running) in [("Starting duplicate search…", false), ("", true), ("Stopping duplicate search…", true)] {
+                    store.busyAction = busy.isEmpty ? nil : busy
+                    store.duplicates = DuplicatesState(running: running, result: store.duplicates?.result)
+                    host.layoutSubtreeIfNeeded()
+                    for (index, scroll) in scrolls.enumerated() { XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index]) }
+                }
+            }
+        }
+    }
+}

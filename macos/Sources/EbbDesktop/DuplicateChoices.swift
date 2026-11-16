@@ -12,6 +12,8 @@ final class DuplicateChoices: ObservableObject {
     @Published var order: DuplicateMatchOrder = .space
     @Published var scopePath: String?
     @Published var scopeRoot: String?
+    @Published var referencePath: String?
+    @Published var referenceRoot: String?
     @Published var choosingFolder = false
     var collapsedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
@@ -21,6 +23,8 @@ final class DuplicateChoices: ObservableObject {
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
+    func reference(for root: String?) -> String? { root == referenceRoot ? referencePath : nil }
+    func clearReference() { referencePath = nil; referenceRoot = nil }
     func comparison(in group: DuplicateGroup) -> DuplicateCopy? {
         let keeper = group.copyToKeep(preferred: kept[group.id])?.path
         return group.copies.first { $0.path == compared[group.id] && $0.path != keeper }

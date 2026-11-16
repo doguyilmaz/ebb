@@ -216,8 +216,9 @@ type Settings struct {
 }
 
 type DuplicatesRequest struct {
-	Path    string `json:"path,omitempty"`    // empty: the home folder
-	MinSize uint64 `json:"minSize,omitempty"` // at least 1 MiB
+	Path          string `json:"path,omitempty"`          // empty: the home folder
+	MinSize       uint64 `json:"minSize,omitempty"`       // at least 1 MiB
+	ReferencePath string `json:"referencePath,omitempty"` // optional eligible scanned file below Path; its size replaces MinSize
 }
 
 type DuplicatesState struct {

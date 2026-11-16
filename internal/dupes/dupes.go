@@ -7,10 +7,12 @@ package dupes
 import (
 	"cmp"
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
@@ -34,14 +36,16 @@ type Group struct {
 }
 
 type Result struct {
-	Root         string        `json:"root"`
-	Time         time.Time     `json:"time"`
-	MinSize      uint64        `json:"minSize,omitempty"` // actual search threshold; absent in older saved results
-	Groups       []Group       `json:"groups"`
-	Wasted       uint64        `json:"wasted"`
-	Hashed       int           `json:"hashed"` // files read
-	Elapsed      time.Duration `json:"elapsed"`
-	Verification string        `json:"verification,omitempty"`
+	Root          string        `json:"root"`
+	ReferencePath string        `json:"referencePath,omitempty"`
+	Time          time.Time     `json:"time"`
+	MinSize       uint64        `json:"minSize,omitempty"` // actual search threshold; absent in older saved results
+	Groups        []Group       `json:"groups"`
+	Wasted        uint64        `json:"wasted"`
+	Hashed        int           `json:"hashed"`            // files read
+	Skipped       int           `json:"skipped,omitempty"` // candidates whose content could not be checked
+	Elapsed       time.Duration `json:"elapsed"`
+	Verification  string        `json:"verification,omitempty"`
 }
 
 type Progress struct {
@@ -68,6 +72,8 @@ const sample = 64 << 10
 
 const StableFilesVerification = "stable-files-v1"
 
+var ErrReferenceUnavailable = errors.New("the selected file is unavailable, excluded, or changed; refresh the scan and choose it again")
+
 type cand struct {
 	id    tree.ID
 	path  string
@@ -82,7 +88,24 @@ type cand struct {
 // big that share their content. Hardlinks and pure clones share their data
 // already and are left out.
 func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, progress func(Progress)) (Result, error) {
+	return find(ctx, t, links, root, minSize, tree.None, progress)
+}
+
+// FindReference restricts content work to the selected file's size and returns
+// only its exact-content group. The selected file is the default copy to keep.
+// It must be an eligible file below root, already present in this scan.
+func FindReference(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root, reference tree.ID, progress func(Progress)) (Result, error) {
+	if t.Node(root).Kind != tree.KindDir || reference == tree.None || t.Node(reference).Kind != tree.KindFile {
+		return Result{}, ErrReferenceUnavailable
+	}
+	return find(ctx, t, links, root, 1<<20, reference, progress)
+}
+
+func find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, reference tree.ID, progress func(Progress)) (Result, error) {
 	start := time.Now()
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	if progress == nil {
 		progress = func(Progress) {}
 	}
@@ -96,13 +119,35 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 		return true
 	})
 	bySize := map[uint64][]cand{}
+	var selected *cand
+	var referenceSize uint64
+	if reference != tree.None {
+		referenceSize = t.Node(reference).Logical
+	}
 	for _, d := range dirs {
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
 		for _, c := range t.Children(d) {
 			f := t.Node(c)
-			if f.Kind != tree.KindFile || f.Logical < minSize || f.Flags&tree.FlagShared != 0 || f.Flags&tree.FlagClone != 0 && f.Unique == 0 {
+			if f.Kind != tree.KindFile || f.Logical < minSize || f.Flags&tree.FlagShared != 0 || f.Flags&tree.FlagClone != 0 && f.Unique == 0 || reference != tree.None && f.Logical != referenceSize {
 				continue
 			}
 			bySize[f.Logical] = append(bySize[f.Logical], cand{id: c, size: f.Logical, mtime: f.MaxMtime})
+			if c == reference {
+				selected = &cand{id: c, path: t.Path(c), size: f.Logical, mtime: f.MaxMtime}
+			}
+		}
+	}
+	if reference != tree.None {
+		if selected == nil {
+			return Result{}, ErrReferenceUnavailable
+		}
+		if _, err := digestCandidate(ctx, selected, true); err != nil {
+			if ctx.Err() != nil {
+				return Result{}, ctx.Err()
+			}
+			return Result{}, ErrReferenceUnavailable
 		}
 	}
 	var sized [][]cand
@@ -118,35 +163,84 @@ func Find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 		}
 	}
 	res := Result{Root: links.Display(t.Path(root)), Time: start, MinSize: minSize}
-	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c *cand) (string, error) { return digestCandidate(ctx, c, true) })
+	var skipped atomic.Int64
+	check := func(c *cand, sampled bool) (string, error) {
+		hash, err := digestCandidate(ctx, c, sampled)
+		if err != nil {
+			skipped.Add(1)
+		}
+		return hash, err
+	}
+	if selected != nil {
+		res.ReferencePath = links.Display(selected.path)
+	}
+	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c *cand) (string, error) {
+		if selected != nil && c.id == reference {
+			c.stamp, c.hash, c.mtime = selected.stamp, selected.hash, selected.mtime
+			return c.hash, nil
+		}
+		return check(c, true)
+	})
 	if err != nil {
 		return res, err
+	}
+	if selected != nil {
+		sampled = slices.DeleteFunc(sampled, func(group []cand) bool {
+			return !slices.ContainsFunc(group, func(c cand) bool { return c.id == reference })
+		})
 	}
 	total = 0
 	for _, g := range sampled {
 		total += len(g)
 	}
+	referenceChecked := len(sampled) == 0
 	full, err := regroup(ctx, sampled, total, "hash", progress, func(c *cand) (string, error) {
 		// A file of at most two samples was read whole already.
 		if c.size <= 2*sample {
 			if c.stamp == nil {
+				skipped.Add(1)
 				return "", errChanged
 			}
 			if err := c.stamp.Check(c.path); err != nil {
+				skipped.Add(1)
 				return "", err
 			}
 			return c.hash, nil
 		}
-		return digestCandidate(ctx, c, false)
+		hash, err := check(c, false)
+		// Exactly one candidate has this ID; regroup joins all workers before
+		// referenceChecked is read below.
+		if selected != nil && c.id == reference && err == nil {
+			referenceChecked = true
+		}
+		return hash, err
 	})
 	if err != nil {
 		return res, err
 	}
+	if selected != nil {
+		if !referenceChecked || selected.stamp.Check(selected.path) != nil {
+			return res, ErrReferenceUnavailable
+		}
+		full = slices.DeleteFunc(full, func(group []cand) bool {
+			return !slices.ContainsFunc(group, func(c cand) bool { return c.id == reference })
+		})
+	}
 	res.Hashed = total
+	res.Skipped = int(skipped.Load())
 	for _, g := range full {
 		// The copy to keep comes first: the one whose removal frees least (it
 		// shares its data elsewhere), then the newest.
 		slices.SortFunc(g, func(a, b cand) int {
+			if a.id == b.id {
+				return 0
+			}
+			if selected != nil && a.id == reference {
+				return -1
+			}
+			if selected != nil && b.id == reference {
+				return 1
+			}
 			return cmp.Or(cmp.Compare(a.bytes, b.bytes), cmp.Compare(b.mtime, a.mtime), cmp.Compare(a.path, b.path))
 		})
 		grp := Group{Size: g[0].size, Hash: g[0].hash}

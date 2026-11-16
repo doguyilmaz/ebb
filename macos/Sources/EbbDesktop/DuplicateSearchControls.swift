@@ -23,12 +23,7 @@ struct DuplicateSearchControls: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) {
-                Text("At least").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
-                Picker("Minimum size", selection: $minimum) {
-                    ForEach([1, 10, 100], id: \.self) { size in Text("\(size) MB").tag(size) }
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 210).disabled(store.working)
-            }
+            DuplicateSearchTarget(store: store, choices: choices, minimum: $minimum)
             HStack(spacing: 12) {
             if store.busyAction == "Starting duplicate search…" {
                 ProgressView().controlSize(.small)
@@ -38,10 +33,11 @@ struct DuplicateSearchControls: View {
                 Button(store.busyAction == "Stopping duplicate search…" ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
                     .disabled(store.busyAction != nil)
             } else {
-                Button(store.duplicates?.result == nil ? "Find duplicates" : "Search again") {
+                Button(choices.reference(for: root) != nil ? "Find copies" : store.duplicates?.result == nil ? "Find duplicates" : "Search again") {
                     let requestedPath = path, bytes = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
-                    Task { await store.findDuplicates(minSize: bytes, path: requestedPath) }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || root == nil)
+                    let reference = choices.reference(for: root)
+                    Task { await store.findDuplicates(minSize: bytes, path: requestedPath, referencePath: reference) }
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || root == nil || choices.reference(for: root) != nil && !store.supportsReferenceDuplicates)
             }
             }.frame(width: 290, height: 38, alignment: .trailing)
         }.frame(height: 38).padding(.horizontal, 24).padding(.bottom, 12)

@@ -394,13 +394,19 @@ final class EbbStore: ObservableObject {
         return outcome
     }
 
-    func findDuplicates(minSize: UInt64, path: String? = nil) async {
+    var supportsReferenceDuplicates: Bool { engineCapabilities.contains("duplicate-reference-search-v1") }
+
+    func findDuplicates(minSize: UInt64, path: String? = nil, referencePath: String? = nil) async {
         guard !Task.isCancelled, let client, !working else { return }
+        if let referencePath {
+            guard supportsReferenceDuplicates else { error = "Reconnect to an updated ebb engine to find copies of a selected file."; return }
+            guard !referencePath.isEmpty else { error = "Choose a file before finding its copies."; return }
+        }
         busyAction = "Starting duplicate search…"
         liveOperations.duplicates = nil
         defer { if self.client === client { busyAction = nil } }
         do {
-            let state: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(path: path, minSize: minSize))
+            let state: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(path: path, minSize: referencePath == nil ? minSize : nil, referencePath: referencePath))
             guard self.client === client, !Task.isCancelled else { return }
             duplicates = state
         } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }

@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"runtime"
 	"slices"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/dupes"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 var ErrSearching = errors.New("a duplicate search is running: try again when it is done")
@@ -43,13 +45,24 @@ func (a *App) FindDuplicates(ctx context.Context, path string, minSize uint64, p
 		a.endSearch(nil, nil)
 		return nil, err
 	}
-	res, err := a.findDuplicates(ctx, r, id, minSize, progress)
+	res, err := a.findDuplicates(ctx, r, id, minSize, tree.None, progress)
 	a.endSearch(res, err)
 	return res, err
 }
 
 // StartDuplicates searches in the background; done gets the result.
 func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.Progress), done func(*dupes.Result, error)) error {
+	return a.startDuplicates(path, minSize, "", progress, done)
+}
+
+func (a *App) StartDuplicatesForFile(path, reference string, progress func(dupes.Progress), done func(*dupes.Result, error)) error {
+	if reference == "" {
+		return dupes.ErrReferenceUnavailable
+	}
+	return a.startDuplicates(path, 0, reference, progress, done)
+}
+
+func (a *App) startDuplicates(path string, minSize uint64, reference string, progress func(dupes.Progress), done func(*dupes.Result, error)) error {
 	finish, err := a.beginSearch()
 	if err != nil {
 		return err
@@ -66,6 +79,19 @@ func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.P
 		finish()
 		return err
 	}
+	referenceID := tree.None
+	if reference != "" {
+		selected, found, err := a.Resolve(reference)
+		if err == nil && (selected.Tree != r.Tree || r.Tree.Node(id).Kind != tree.KindDir || selected.Tree.Node(found).Kind != tree.KindFile || !within(selected.Tree.Path(found), r.Tree.Path(id))) {
+			err = dupes.ErrReferenceUnavailable
+		}
+		if err != nil {
+			a.endSearch(nil, nil)
+			finish()
+			return err
+		}
+		referenceID = found
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.mu.Lock()
 	a.dupes.stop = cancel
@@ -75,7 +101,7 @@ func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.P
 	a.mu.Unlock()
 	go func() {
 		defer finish()
-		res, err := a.findDuplicates(ctx, r, id, minSize, func(p dupes.Progress) {
+		res, err := a.findDuplicates(ctx, r, id, minSize, referenceID, func(p dupes.Progress) {
 			a.mu.Lock()
 			a.dupes.progress = &p
 			a.mu.Unlock()
@@ -92,8 +118,27 @@ func (a *App) StartDuplicates(path string, minSize uint64, progress func(dupes.P
 	return nil
 }
 
-func (a *App) findDuplicates(ctx context.Context, r *ScanResult, id tree.ID, minSize uint64, progress func(dupes.Progress)) (*dupes.Result, error) {
-	res, err := dupes.Find(ctx, r.Tree, a.Links, id, max(minSize, 1<<20), progress)
+func (a *App) findDuplicates(ctx context.Context, r *ScanResult, id tree.ID, minSize uint64, reference tree.ID, progress func(dupes.Progress)) (*dupes.Result, error) {
+	var res dupes.Result
+	var err error
+	var proof walk.InspectionLocation
+	if reference != tree.None {
+		if err := dupes.PrepareContentReads(); err != nil {
+			return nil, err
+		}
+		if runtime.GOOS == "darwin" {
+			proof, err = walk.ReadInspectionLocation(ctx, r.Tree.Path(reference))
+			if err != nil {
+				return nil, err
+			}
+		}
+		res, err = dupes.FindReference(ctx, r.Tree, a.Links, id, reference, progress)
+		if err == nil && runtime.GOOS == "darwin" {
+			err = proof.Revalidate(ctx)
+		}
+	} else {
+		res, err = dupes.Find(ctx, r.Tree, a.Links, id, max(minSize, 1<<20), progress)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -23,7 +23,13 @@ func (s *Server) dupesRoutes() {
 		}
 		var mu sync.Mutex
 		var last time.Time
-		err := s.app.StartDuplicates(req.Path, req.MinSize,
+		start := func(progress func(dupes.Progress), done func(*dupes.Result, error)) error {
+			if req.ReferencePath != "" {
+				return s.app.StartDuplicatesForFile(req.Path, req.ReferencePath, progress, done)
+			}
+			return s.app.StartDuplicates(req.Path, req.MinSize, progress, done)
+		}
+		err := start(
 			func(p dupes.Progress) {
 				mu.Lock()
 				defer mu.Unlock()
@@ -41,6 +47,9 @@ func (s *Server) dupesRoutes() {
 			})
 		if errors.Is(err, app.ErrOutsideRoot) || errors.Is(err, app.ErrNotInScan) {
 			return nil, coded(http.StatusBadRequest, "outside-root", err.Error())
+		}
+		if errors.Is(err, dupes.ErrReferenceUnavailable) {
+			return nil, coded(http.StatusBadRequest, "invalid-reference", err.Error())
 		}
 		if err != nil {
 			return nil, err

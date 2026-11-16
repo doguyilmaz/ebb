@@ -24,11 +24,13 @@ struct DuplicatesView: View {
         guard let result = store.duplicates?.result else { return false }
         let size = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
         let path = choices.scope(for: store.status?.last?.root) ?? store.status?.last?.root
-        return result.minSize != max(size, 1 << 20) || path != result.root
+        let reference = choices.reference(for: store.status?.last?.root)
+        return path != result.root || reference != result.referencePath || reference == nil && result.minSize != max(size, 1 << 20)
     }
 
     var body: some View {
         let result = store.duplicates?.result
+        let outcome = DuplicateSearchOutcome(result: result, running: store.duplicateRunning, error: store.duplicates?.error, stopped: store.duplicates?.stopped ?? false)
         let visible = visibleGroups
         let extraBytes = visible.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) }
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
@@ -47,19 +49,23 @@ struct DuplicatesView: View {
                     Text("Groups").tag(false)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 176)
                 if let result {
-                    Text("Last search · " + DiskFormat.locationName(result.root) + " · " + DiskFormat.date(result.time))
+                    let record = DuplicateSearchRecord(result)
+                    Text(record.title)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
-                        .help(result.root + " · " + (result.minSize.map { "Files at least " + DiskFormat.bytes($0) } ?? "Minimum size not recorded"))
+                        .help(record.detail)
+                    if result.skipped > 0 {
+                        Text("\(result.skipped.formatted()) unchecked").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
+                            .help("These files could not be read or changed during the search. Shown matches were still verified by content.")
+                    }
                     if optionsChanged { Text("New options apply on search").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize() }
                 }
                 Spacer(minLength: 0)
             }.frame(height: 30).padding(.horizontal, 24).padding(.bottom, 12)
             if let message = store.duplicates?.error, !message.isEmpty {
-                Text(message).font(.system(size: 13)).foregroundStyle(EbbTheme.orange).lineLimit(2).padding(.horizontal, 24).padding(.bottom, 10)
+                Text(message).font(.system(size: 13)).foregroundStyle(EbbTheme.orange).lineLimit(2).help(message).padding(.horizontal, 24).padding(.bottom, 10)
             }
             if groups.isEmpty {
-                EmptyState(title: store.duplicateRunning ? "Searching for duplicates…" : result == nil ? "Find identical files" : "No duplicates found",
-                    message: store.duplicateRunning ? "Comparing file content in the chosen location." : result == nil ? "Search the whole scan or choose a folder. Images, PDFs and other files are matched by their exact content." : "No identical files were found in the last search.", symbol: "doc.on.doc") { EmptyView() }
+                EmptyState(title: outcome.title, message: outcome.message, symbol: "doc.on.doc") { EmptyView() }
             } else if comparison, let result {
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !store.working && review.canReview) { group in
@@ -85,7 +91,7 @@ struct DuplicatesView: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text((choices.resultFilter.isActive ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) matches") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
+                    Text((choices.resultFilter.isActive ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
                     Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
