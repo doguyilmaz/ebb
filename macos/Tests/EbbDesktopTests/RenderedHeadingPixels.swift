@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 enum RenderedHeadingPixels {
     /// Compare painted text edges, rather than Vision's approximate word boxes.
-    static func leadingEdges(in view: NSView, headings: [CGRect]) throws -> [CGFloat] {
+    static func leadingEdges(in view: NSView, headings: [CGRect], minimumContrast: CGFloat = 0.25) throws -> [CGFloat] {
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let scaleX = CGFloat(bitmap.pixelsWide) / view.bounds.width
@@ -19,7 +19,7 @@ enum RenderedHeadingPixels {
                 for y in y0..<y1 {
                     guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
                     let contrast = max(abs(color.redComponent - background.redComponent), abs(color.greenComponent - background.greenComponent), abs(color.blueComponent - background.blueComponent))
-                    if contrast > 0.25 { ink += 1 }
+                    if contrast > minimumContrast { ink += 1 }
                 }
                 if ink >= 3 { return CGFloat(x) / scaleX }
             }

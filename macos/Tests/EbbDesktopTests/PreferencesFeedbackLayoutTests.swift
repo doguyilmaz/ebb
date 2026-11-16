@@ -6,6 +6,43 @@ import XCTest
 
 @MainActor
 final class PreferencesFeedbackLayoutTests: XCTestCase {
+    func testMountedSaveTransitionsKeepFeedbackAndDiscardButtonStationary() throws {
+        for width in [CGFloat(720), 1112] {
+            for dark in [false, true] {
+                let store = EbbStore(), state = store.preferencesState
+                let settings = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: [], backgroundScans: true, lowSpaceGb: 20)
+                store.settings = settings; state.accept(settings); state.root = "/owned/draft"
+                let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store, service: ServiceReviewFixture.service("running"))
+                    .environment(\.colorScheme, dark ? .dark : .light), size: CGSize(width: width, height: 740))
+                defer { window.contentView = nil }
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                host.layoutSubtreeIfNeeded()
+                let region = CGRect(x: 0, y: 664, width: width, height: 76)
+                let initial = try RenderedViewText.frames(in: host, labels: ["Discard changes", "Changes across all categories"], region: region)
+                let labels = ["Discard changes", "Changes across all categories"]
+                let boxes = try labels.map { try XCTUnwrap(initial[$0]) }
+                // Disabled AppKit labels are intentionally lower contrast.
+                // OCR locates the words; painted pixels establish movement.
+                let left = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)
+                let top = boxes.map(\.minY)
+                for phase in ["saving", "failed", "retry", "dirty"] {
+                    state.saving = phase == "saving" || phase == "retry"
+                    state.saveError = phase == "failed" ? "Could not save these preferences." : nil
+                    host.layoutSubtreeIfNeeded()
+                    let current = try RenderedViewText.frames(in: host, labels: labels, region: region)
+                    let boxes = try labels.map { try XCTUnwrap(current[$0], "\(phase): \($0)") }
+                    let currentLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)
+                    let currentTop = boxes.map(\.minY)
+                    for index in labels.indices {
+                        XCTAssertEqual(currentLeft[index], left[index], accuracy: 1, "\(phase) moves \(labels[index]) horizontally")
+                        XCTAssertEqual(currentTop[index], top[index], accuracy: 2, "\(phase) moves \(labels[index]) vertically")
+                        XCTAssertTrue(region.contains(boxes[index]), "Footer text must stay inside its pane")
+                    }
+                }
+            }
+        }
+    }
+
     func testSaveFeedbackAndOfflineAppPreferencesStayReadableWithoutMovingTheFooter() throws {
         let suite = "ebb.preferences-feedback.\(UUID())", preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
