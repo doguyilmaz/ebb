@@ -14,11 +14,11 @@ final class AppBackgroundRelationshipTests: XCTestCase {
     }
 
     func testJoinUsesExactObservedBundlePathRatherThanLabelIdentifierOrTitle() {
-        let program = BackgroundApplicationReference(applicationPath: app, source: .program)
-        let argument = BackgroundApplicationReference(applicationPath: app, source: .argument)
+        let program = BackgroundApplicationReference.program(applicationPath: app)
+        let argument = BackgroundApplicationReference.argument(applicationPath: app)
         let related = item(1, references: [program, argument])
         let siblings = ["/Applications/Studio.app copy.app", "/Volumes/Disk/Studio.app", "/Applications/studio.app"]
-            .enumerated().map { index, path in item(index + 2, references: [BackgroundApplicationReference(applicationPath: path, source: .associatedIdentifier, declaredIdentifier: "org.example.studio")]) }
+            .enumerated().map { index, path in item(index + 2, references: [BackgroundApplicationReference.association(identifier: "org.example.studio", resolvedPath: path)]) }
         let spoofedTitle = BackgroundItem(path: "/fixture/other.plist", label: "Studio", executable: nil, scope: .userAgents, status: .unverified, applicationPath: app)
         let snapshot = BackgroundInventorySnapshot(items: [related] + siblings + [spoofedTitle], unreadableSources: [.systemDaemons], limited: true, checkedAt: Date())
         let result = AppBackgroundRelationship.matching(path: app, in: snapshot)
@@ -29,7 +29,7 @@ final class AppBackgroundRelationshipTests: XCTestCase {
     }
 
     func testOpeningAReferenceRestoresTheActualHelperAndDoesNotCheckOrPrepareIt() async {
-        let related = item(1, references: [BackgroundApplicationReference(applicationPath: app, source: .argument)])
+        let related = item(1, references: [BackgroundApplicationReference.argument(applicationPath: app)])
         let snapshot = BackgroundInventorySnapshot(items: [related], unreadableSources: [], limited: false, checkedAt: Date())
         let state = BackgroundItemsState(read: { snapshot }, check: { _ in XCTFail("Navigation must not check launchd"); return BackgroundWorkspaceFixture.launch() },
             prepare: { action, item in XCTFail("Navigation must not prepare a control"); return BackgroundWorkspaceFixture.review(action, item) },
@@ -46,11 +46,34 @@ final class AppBackgroundRelationshipTests: XCTestCase {
         XCTAssertEqual(state.selected, related)
     }
 
+    func testHistoricalIdentifierJoinKeepsUnresolvedAndOtherCopiesExplicitWithoutBroadeningInstalledMatches() {
+        let identifier = "org.example.studio"
+        let oldPath = BackgroundApplicationReference.program(applicationPath: app)
+        let unresolved = BackgroundApplicationReference.association(identifier: identifier, resolvedPath: nil)
+        let otherCopy = BackgroundApplicationReference.association(identifier: identifier, resolvedPath: "/Volumes/Other/Studio.app")
+        let direct = item(1, references: [oldPath, unresolved])
+        let missing = item(2, references: [unresolved])
+        let elsewhere = item(3, references: [otherCopy])
+        let unrelated = item(4, references: [.association(identifier: identifier + ".extra", resolvedPath: nil)])
+        let snapshot = BackgroundInventorySnapshot(items: [direct, missing, elsewhere, unrelated], unreadableSources: [], limited: false, checkedAt: Date())
+        let installed = AppBackgroundRelationship.matching(path: app, in: snapshot)
+        XCTAssertEqual(installed.map(\.id), [direct.id])
+        XCTAssertEqual(installed.first?.references, [oldPath])
+        let historical = AppBackgroundRelationship.matching(path: app, context: .earlier(identifier: identifier), in: snapshot)
+        XCTAssertEqual(historical.map(\.id), [direct.id, missing.id, elsewhere.id])
+        XCTAssertEqual(historical[0].references, [oldPath, unresolved])
+        XCTAssertEqual(historical[1].references, [unresolved])
+        XCTAssertEqual(historical[2].references, [otherCopy])
+        XCTAssertEqual(historical[2].references.first?.applicationPath, "/Volumes/Other/Studio.app")
+        XCTAssertEqual(historical.map(\.item), [direct, missing, elsewhere], "A historical join cannot mutate the recorded definition or status")
+        XCTAssertEqual(AppBackgroundRelationship.matching(path: app, context: .earlier(identifier: ""), in: snapshot).map(\.id), [direct.id])
+    }
+
     func testBoundedInventoryJoinRetainsAllMatchesAndRecordsItsCost() {
         // Inventory permits 2,000 entries in each of three roots; each configuration
         // can retain a program plus 16 argument and 16 declared-identifier references.
-        let references = [BackgroundApplicationReference(applicationPath: app, source: .program)] + (0..<32).map {
-            BackgroundApplicationReference(applicationPath: "/Applications/Other\($0).app", source: .argument)
+        let references = [BackgroundApplicationReference.program(applicationPath: app)] + (0..<32).map {
+            BackgroundApplicationReference.argument(applicationPath: "/Applications/Other\($0).app")
         }
         let snapshot = BackgroundInventorySnapshot(items: (0..<6_000).map { item($0, references: references) }, unreadableSources: [], limited: false, checkedAt: Date())
         var durations: [Double] = []
@@ -66,17 +89,22 @@ final class AppBackgroundRelationshipTests: XCTestCase {
 
     func testHelperSheetKeepsItsSizeAndReadableFooterAcrossEmptyPartialAndLongResults() async throws {
         for dark in [false, true] {
-            for variant in ["empty", "partial", "normal", "long"] {
-                let reference = BackgroundApplicationReference(applicationPath: app, source: .argument)
-                let count = ["empty", "partial"].contains(variant) ? 0 : 20
+            for variant in ["empty", "partial", "normal", "long", "historical", "historical-empty"] {
+                let reference = BackgroundApplicationReference.argument(applicationPath: app)
+                let count = ["empty", "partial", "historical-empty"].contains(variant) ? 0 : 20
                 var items = (0..<count).map { item($0, references: [reference]) }
                 if variant == "long" {
                     items[0] = BackgroundItem(path: "/fixture/long.plist", label: String(repeating: "studio.archive.東京.", count: 14), executable: "/bin/sh", scope: .systemDaemons, status: .targetUnavailable, applicationReferences: [reference])
                 }
+                let context: AppBackgroundReferenceContext = variant.hasPrefix("historical") ? .earlier(identifier: "org.example.studio") : .installed
+                if variant == "historical" {
+                    items[0] = item(0, references: [.association(identifier: "org.example.studio", resolvedPath: nil)])
+                    items[1] = item(1, references: [.association(identifier: "org.example.studio", resolvedPath: "/Volumes/Other/Studio.app")])
+                }
                 let snapshot = BackgroundInventorySnapshot(items: items, unreadableSources: variant == "partial" ? [.sharedAgents] : [], limited: variant == "partial", checkedAt: Date(timeIntervalSince1970: 1_794_700_000))
                 let state = BackgroundWorkspaceFixture.state(snapshot)
                 await state.load()
-                let host = NSHostingView(rootView: AppBackgroundHelpersView(state: state, appPath: app, appName: variant == "long" ? String(repeating: "Archive Studio 東京 ", count: 12) : "Archive Studio", open: { _ in })
+                let host = NSHostingView(rootView: AppBackgroundHelpersView(state: state, appPath: app, appName: variant == "long" ? String(repeating: "Archive Studio 東京 ", count: 12) : "Archive Studio", context: context, open: { _ in })
                     .font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -85,15 +113,46 @@ final class AppBackgroundRelationshipTests: XCTestCase {
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 XCTAssertEqual(host.bounds.width, 760, accuracy: 1)
                 XCTAssertEqual(host.bounds.height, 560, accuracy: 1)
-                let labels = try RenderedViewText.frames(in: host, labels: ["Background helpers", "Done", "ownership"])
-                XCTAssertNotNil(labels["Background helpers"])
+                let disclaimer = variant.hasPrefix("historical") ? "copies" : "ownership"
+                let labels = try RenderedViewText.frames(in: host, labels: [context.title, "Done", disclaimer])
+                XCTAssertNotNil(labels[context.title])
                 XCTAssertNotNil(labels["Done"])
-                XCTAssertNotNil(labels["ownership"], "The selection/ownership explanation must remain visible")
+                XCTAssertNotNil(labels[disclaimer], "The selection/ownership explanation must remain visible")
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-helpers-\(variant)-\(dark ? "dark" : "light").png"))
                 }
+            }
+        }
+    }
+
+    func testExpandedDeclarationsDistinguishUnresolvedIdentityFromAnotherInstalledCopy() throws {
+        for dark in [false, true] {
+            for path in [nil, "/Volumes/Other/Studio.app"] as [String?] {
+                let reference = BackgroundApplicationReference.association(identifier: "org.example.studio", resolvedPath: path)
+                let host = NSHostingView(rootView: BackgroundReferenceDetails(references: [reference])
+                    .padding(20).frame(width: 420).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
+                    .environment(\.colorScheme, dark ? .dark : .light))
+                host.frame.size = host.fittingSize
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); window.contentView = host
+                defer { window.contentView = nil }
+                window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
+                        .appendingPathComponent("app-reference-\(path == nil ? "unresolved" : "other-copy")-\(dark ? "dark" : "light").png"))
+                }
+                let labels = [path == nil ? "App location unresolved" : "Resolved app location", "org.example.studio", "ownership"] + (path == nil ? [] : ["Other/Studio.app"])
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels {
+                    let frame = try XCTUnwrap(frames[label], "Missing reference evidence: \(label)")
+                    XCTAssertTrue(host.bounds.contains(frame))
+                }
+                XCTAssertLessThan(host.bounds.height, 270, "A short reference must fit its content")
+
             }
         }
     }

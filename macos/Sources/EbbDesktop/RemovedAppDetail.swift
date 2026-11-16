@@ -55,6 +55,7 @@ struct RemovedAppDetail: View {
                 Button("Earlier location") { store.reveal(URL(fileURLWithPath: app.path).deletingLastPathComponent().path) }
                 Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
                     .popover(isPresented: $showsIdentity) { RemovedAppIdentityPopover(entry: entry) }
+                AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId))
                 Spacer(minLength: 0)
                 Button("Forget this app") { Task { await store.dismissRemovedApplication(entry) } }
                     .buttonStyle(.borderless).help("Keep its files and remove this app from the watch list")

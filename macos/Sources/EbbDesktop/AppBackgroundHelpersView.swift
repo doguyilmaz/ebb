@@ -5,6 +5,7 @@ struct AppBackgroundHelpersView: View {
     @ObservedObject var state: BackgroundItemsState
     let appPath: String
     let appName: String
+    var context: AppBackgroundReferenceContext = .installed
     let open: (BackgroundItem) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -16,13 +17,13 @@ struct AppBackgroundHelpersView: View {
     private var incomplete: Bool { state.snapshot.map { $0.limited || !$0.unreadableSources.isEmpty } ?? false }
 
     var body: some View {
-        let relationships = AppBackgroundRelationship.matching(path: appPath, in: state.snapshot)
+        let relationships = AppBackgroundRelationship.matching(path: appPath, context: context, in: state.snapshot)
         let visible = visible(in: relationships)
         return VStack(spacing: 0) {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: appPath, name: appName, size: 42)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Background helpers").font(.system(size: 22, weight: .semibold))
+                    Text(context.title).font(.system(size: 22, weight: .semibold))
                     Text(appName).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(appName)
                 }
                 Spacer(minLength: 12)
@@ -58,7 +59,7 @@ struct AppBackgroundHelpersView: View {
                 }.frame(width: 18, height: 18).foregroundStyle(EbbTheme.secondary)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(status).font(.system(size: 13, weight: .medium)).lineLimit(2).help(statusDetails)
-                    Text("References explain a connection, not ownership. Removal selection stays unchanged.")
+                    Text(context.explanation)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.bordered).controlSize(.large)

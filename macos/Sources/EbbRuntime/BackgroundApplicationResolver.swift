@@ -17,18 +17,18 @@ enum BackgroundApplicationResolver {
         return NSString.path(withComponents: Array(parts.prefix(index + 1)))
     }
     static func resolve(_ plist: [String: Any], program: String?, lookup: (String) -> String? = lookupApplication) -> String? {
-        references(plist, program: program, lookup: lookup).first?.applicationPath
+        references(plist, program: program, lookup: lookup).compactMap(\.applicationPath).first
     }
 
     static func references(_ plist: [String: Any], program: String?, lookup: (String) -> String? = lookupApplication) -> [BackgroundApplicationReference] {
         var result: [BackgroundApplicationReference] = []
         if let program, let app = applicationPath(in: program) {
-            result.append(BackgroundApplicationReference(applicationPath: app, source: .program))
+            result.append(.program(applicationPath: app))
         }
         for value in (plist["ProgramArguments"] as? [String] ?? []).prefix(16) {
             // argv[0] can be the already-recorded program. Other mentions stay hints.
             if value != program, let app = applicationPath(in: value) {
-                let reference = BackgroundApplicationReference(applicationPath: app, source: .argument)
+                let reference = BackgroundApplicationReference.argument(applicationPath: app)
                 if !result.contains(reference) { result.append(reference) }
             }
         }
@@ -36,10 +36,9 @@ enum BackgroundApplicationResolver {
         for identifier in identifiers.prefix(16) {
             guard identifier.utf8.count <= 255, !identifier.isEmpty,
                   !identifier.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { continue }
-            if let path = lookup(identifier), let app = applicationPath(in: path) {
-                let reference = BackgroundApplicationReference(applicationPath: app, source: .associatedIdentifier, declaredIdentifier: identifier)
-                if !result.contains(reference) { result.append(reference) }
-            }
+            let path = lookup(identifier).flatMap(applicationPath(in:))
+            let reference = BackgroundApplicationReference.association(identifier: identifier, resolvedPath: path)
+            if !result.contains(reference) { result.append(reference) }
         }
         return result
     }

@@ -12,9 +12,9 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     init(path: String, label: String, executable: String?, scope: BackgroundItemScope, status: BackgroundItemStatus, applicationPath: String? = nil, applicationReferences: [BackgroundApplicationReference]? = nil) {
         self.path = path; self.label = label; self.executable = executable; self.scope = scope; self.status = status
         self.applicationReferences = applicationReferences ?? executable.flatMap { program in
-            BackgroundApplicationResolver.applicationPath(in: program).map { [BackgroundApplicationReference(applicationPath: $0, source: .program)] }
+            BackgroundApplicationResolver.applicationPath(in: program).map { [.program(applicationPath: $0)] }
         } ?? []
-        self.applicationPath = applicationPath ?? self.applicationReferences.first?.applicationPath
+        self.applicationPath = applicationPath ?? self.applicationReferences.compactMap(\.applicationPath).first
     }
     public var title: String {
         if let applicationPath { return URL(fileURLWithPath: applicationPath).deletingPathExtension().lastPathComponent }

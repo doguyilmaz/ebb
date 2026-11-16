@@ -3,6 +3,24 @@ import XCTest
 @testable import EbbRuntime
 
 final class BackgroundApplicationReferenceTests: XCTestCase {
+    func testUnresolvedDeclarationsSurviveWithoutInventingAnApplicationPath() {
+        let identifiers = ["org.example.missing", "org.example.missing", "org.example.present"]
+        let references = BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": identifiers], program: nil,
+            lookup: { $0 == "org.example.present" ? "/Applications/Present.app" : nil })
+        XCTAssertEqual(references, [
+            .association(identifier: "org.example.missing", resolvedPath: nil),
+            .association(identifier: "org.example.present", resolvedPath: "/Applications/Present.app"),
+        ])
+        XCTAssertNil(references.first?.applicationPath)
+        XCTAssertEqual(references.first?.declaredIdentifier, "org.example.missing")
+        XCTAssertTrue(references[0].explanation.contains("did not resolve"))
+        XCTAssertEqual(BackgroundApplicationResolver.resolve(["AssociatedBundleIdentifiers": identifiers], program: nil,
+            lookup: { $0 == "org.example.present" ? "/Applications/Present.app" : nil }), "/Applications/Present.app")
+        let invalid = BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": "org.example.missing"], program: nil,
+            lookup: { _ in "/Applications/Present.app/../Different.app" })
+        XCTAssertEqual(invalid, [.association(identifier: "org.example.missing", resolvedPath: nil)])
+    }
+
     func testAllReferencesKeepTheirOriginWithoutRetainingArgumentsOrChangingInvocation() throws {
         let app = "/Applications/Studio.app", other = "/Applications/Viewer.app"
         let program = app + "/Contents/MacOS/helper"
@@ -38,7 +56,7 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
         ], program: "/Applications/Program.app/tool", lookup: { id in lookups += 1; return "/Applications/\(id).app" })
         XCTAssertEqual(lookups, 16)
         XCTAssertEqual(references.count, 33)
-        XCTAssertFalse(references.contains { $0.applicationPath.contains("Argument16") })
+        XCTAssertFalse(references.contains { $0.applicationPath?.contains("Argument16") == true })
         XCTAssertTrue(BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": ["bad\nid", "", String(repeating: "x", count: 256)]], program: nil,
             lookup: { _ in XCTFail("Invalid identifier reached lookup"); return nil }).isEmpty)
     }
@@ -56,7 +74,7 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
         let snapshot = try await inventory.scan()
         let item = try XCTUnwrap(snapshot.items.first)
         XCTAssertEqual(snapshot.items.count, 1)
-        XCTAssertEqual(item.applicationReferences, [BackgroundApplicationReference(applicationPath: app, source: .argument)])
+        XCTAssertEqual(item.applicationReferences, [BackgroundApplicationReference.argument(applicationPath: app)])
         XCTAssertEqual(item.executable, "/bin/sh")
         XCTAssertEqual(item.label, "vendor.worker")
         XCTAssertEqual(try Data(contentsOf: file), bytes)

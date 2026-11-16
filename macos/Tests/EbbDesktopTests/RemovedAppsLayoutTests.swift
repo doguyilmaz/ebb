@@ -27,6 +27,14 @@ final class RemovedAppsLayoutTests: XCTestCase {
                         XCTAssertGreaterThan(outline.visibleRect.height, 116)
                         XCTAssertEqual(scroll.scrollerStyle, .overlay)
                         XCTAssertEqual(scroll.verticalScroller?.controlSize, .small)
+                        let actions = ["Earlier location", "App details", "Helpers", "Forget this app"]
+                        let labels = try RenderedViewText.frames(in: host, labels: actions, region: CGRect(x: 0, y: host.isFlipped ? 90 : host.bounds.height - 145, width: width, height: 55))
+                        let bounds = try actions.map { try XCTUnwrap(labels[$0], "Missing header action: \($0), \(label)") }
+                        for frame in bounds { XCTAssertTrue(host.bounds.contains(frame)) }
+                        for index in 1..<bounds.count {
+                            XCTAssertGreaterThan(bounds[index].minX, bounds[index - 1].maxX)
+                            XCTAssertEqual(bounds[index].midY, bounds[0].midY, accuracy: 2)
+                        }
                     }
                 }
             }
