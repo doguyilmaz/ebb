@@ -337,6 +337,11 @@ export interface NativeHostReference {
   program: string;
 }
 
+export interface ContainerMetadataReference {
+  identifier: string;
+  metadataPath: string;
+}
+
 export interface InspectedLocation {
   path: string;
   relation: string;
@@ -344,6 +349,7 @@ export interface InspectedLocation {
   uncertain: boolean;
   keptBecause?: string;
   nativeHost?: NativeHostReference | null;
+  containerMetadata?: ContainerMetadataReference | null;
   role: string;
   state: string;
   bytes?: number | null;

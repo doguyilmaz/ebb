@@ -10,7 +10,7 @@ struct AppKeptFilesPresentation {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         visible = term.isEmpty ? kept : kept.filter { location in
             [location.path, location.reason ?? "", location.keptBecause ?? "", AppFileEvidence(location: location).title,
-             location.nativeHost?.browser ?? "", location.nativeHost?.program ?? ""]
+             location.nativeHost?.browser ?? "", location.nativeHost?.program ?? "", location.containerMetadata?.identifier ?? "", location.containerMetadata?.metadataPath ?? ""]
                 .contains { $0.localizedStandardContains(term) }
         }
     }

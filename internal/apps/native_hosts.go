@@ -61,7 +61,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 			break
 		}
 		physical := filepath.Join(out.resolvedHome, registry.relative)
-		directory, proof, err := openNativeHostObject(ctx, physical, true)
+		directory, proof, err := openRelatedObject(ctx, physical, true)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
@@ -91,7 +91,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 				continue
 			}
 			path := filepath.Join(display, name)
-			data, manifest, err := readNativeHostManifest(ctx, filepath.Join(physical, name), &remainingBytes)
+			data, manifest, err := readRelatedMetadata(ctx, filepath.Join(physical, name), &remainingBytes)
 			if err != nil {
 				issue(path, "This browser registration could not be safely read and stays kept.")
 				if errors.Is(err, errRelatedBudget) {
@@ -118,7 +118,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 			reference := &NativeHostReference{Browser: registry.browser, Program: program}
 			location := RelatedLocation{Path: path, Relation: "native-host", NativeHost: reference, Uncertain: !catalogue.Complete}
 			record := nativeHostProof{manifest: manifest, digest: sha256.Sum256(data)}
-			target, targetProof, targetErr := openNativeHostObject(ctx, filepath.Join(out.bundle.stamp.resolved, relative), false)
+			target, targetProof, targetErr := openRelatedObject(ctx, filepath.Join(out.bundle.stamp.resolved, relative), false)
 			if targetErr == nil {
 				target.Close()
 				record.program, record.hasProgram = targetProof, true

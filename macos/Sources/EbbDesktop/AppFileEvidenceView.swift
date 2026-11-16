@@ -25,9 +25,18 @@ struct AppFileEvidenceView: View {
                         Text(node.evidence.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if let target = node.evidence.target {
+                    if let identifier = node.evidence.identifier {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("Connects to").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                            Text("Recorded identifier").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                                .help(node.evidence.target.map { "Identity metadata: " + $0 } ?? "Container metadata")
+                                .accessibilityHint(node.evidence.target.map { "Identity metadata: " + $0 } ?? "Container metadata")
+                            Text(identifier).font(.system(size: 13)).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                                .fixedSize(horizontal: false, vertical: true).help(identifier)
+                        }
+                    }
+                    if let target = node.evidence.target, node.evidence.identifier == nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(node.evidence.targetTitle).font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
                             Text(target).font(.system(size: 13)).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
                                 .fixedSize(horizontal: false, vertical: true).help(target)
                         }

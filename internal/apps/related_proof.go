@@ -19,6 +19,9 @@ func relatedFingerprint(candidates RelatedCandidates) [32]byte {
 	for _, proof := range candidates.nativeHosts {
 		digest.Write(proof.digest[:])
 	}
+	for _, proof := range candidates.containers {
+		digest.Write(proof.digest[:])
+	}
 	var result [32]byte
 	copy(result[:], digest.Sum(nil))
 	return result
@@ -29,6 +32,11 @@ func (candidates RelatedCandidates) Revalidate(ctx context.Context) error {
 		return errors.New("related-file evidence did not come from an unchanged owned discovery")
 	}
 	for _, proof := range candidates.nativeHosts {
+		if err := proof.revalidate(ctx); err != nil {
+			return err
+		}
+	}
+	for _, proof := range candidates.containers {
 		if err := proof.revalidate(ctx); err != nil {
 			return err
 		}

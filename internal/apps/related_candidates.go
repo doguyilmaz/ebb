@@ -15,12 +15,13 @@ import (
 // RelatedLocation is a relationship candidate, not a size measurement or
 // exclusive ownership claim. Shared/uncertain data stays out of automatic removal.
 type RelatedLocation struct {
-	Path        string               `json:"path"`
-	Relation    string               `json:"relation"` // identifier | name | documented | entitlement | native-host
-	Shared      bool                 `json:"shared"`
-	Uncertain   bool                 `json:"uncertain"`
-	KeptBecause string               `json:"keptBecause,omitempty"`
-	NativeHost  *NativeHostReference `json:"nativeHost,omitempty"`
+	Path              string                      `json:"path"`
+	Relation          string                      `json:"relation"` // identifier | name | documented | entitlement | native-host | container-metadata
+	Shared            bool                        `json:"shared"`
+	Uncertain         bool                        `json:"uncertain"`
+	KeptBecause       string                      `json:"keptBecause,omitempty"`
+	NativeHost        *NativeHostReference        `json:"nativeHost,omitempty"`
+	ContainerMetadata *ContainerMetadataReference `json:"containerMetadata,omitempty"`
 }
 
 type RelatedCandidates struct {
@@ -35,6 +36,7 @@ type RelatedCandidates struct {
 	signature          AppSignature
 	absent             *AbsentApplication
 	nativeHosts        []nativeHostProof
+	containers         []containerMetadataProof
 	fingerprint        [32]byte
 	valid              bool
 }
@@ -282,6 +284,11 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			if err != nil {
 				return RelatedCandidates{}, err
 			}
+		}
+	}
+	if !limited {
+		if err := discoverContainerMetadata(ctx, &out, catalogue, seen, &retained, issue); err != nil {
+			return RelatedCandidates{}, err
 		}
 	}
 	if !limited && absent == nil {

@@ -106,8 +106,15 @@ def run_owned(engine, scratch, owner):
     registration.write_text(json.dumps({"name": "different.registration", "type": "stdio", "path": str(executable), "allowed_origins": ["dummy-origin"]}))
     unrelated_registration = registration.with_name("another.app.json")
     unrelated_registration.write_text(json.dumps({"type": "stdio", "path": "/Applications/Unrelated.app/Contents/MacOS/Host"}))
+    container = home / "Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF"
+    container.mkdir(parents=True, mode=0o700)
+    container_metadata = container / ".com.apple.containermanagerd.metadata.plist"
+    container_metadata.write_bytes(plistlib.dumps({"MCMMetadataIdentifier": "com.example.ebbInspectionFixture", "UnrelatedPrivateValue": "owned-private-metadata"}, fmt=plistlib.FMT_BINARY))
+    container_document = container / "Data/Documents/owned.txt"
+    container_document.parent.mkdir(parents=True, mode=0o700)
+    container_document.write_bytes(b"owned personal container fixture")
     sign([declared_group])
-    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, *group_files]}
+    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, *group_files]}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -165,6 +172,9 @@ def run_owned(engine, scratch, owner):
                 check(connection is not None and connection.get("relation") == "native-host" and connection.get("nativeHost") == {"browser": "Google Chrome", "program": str(executable)}, "native browser reference missing")
                 check(str(registration) in measured and str(unrelated_registration) not in measured, "native registration selection was not exact")
                 check("dummy-origin" not in json.dumps(connection), "browser origin list escaped into the report")
+                container_reference = next((item for item in locations if item["path"] == str(container)), None)
+                check(container_reference is not None and container_reference.get("relation") == "container-metadata" and container_reference.get("containerMetadata") == {"identifier": "com.example.ebbInspectionFixture", "metadataPath": str(container_metadata)}, "container identity reference missing")
+                check(str(container) in measured and "owned-private-metadata" not in json.dumps(container_reference), "container metadata was ineligible or leaked unrelated fields")
                 result["inspectionMilliseconds"].append(round((time.monotonic() - started) * 1000, 3))
                 return identifier
 
@@ -203,6 +213,22 @@ def run_owned(engine, scratch, owner):
             check(code == 204 and registration.read_bytes() == expected[registration], "browser registration did not restore byte-for-byte")
             result["checks"].append("exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo")
             identifier = inspect()
+            for unselected in [container.parent, container_metadata, container_document.parent]:
+                code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(unselected)], "source": "native-app-smoke"})
+                check(code == 400, "container selection broadened beyond the measured scope")
+            container_review = review(identifier, [container])
+            container_metadata.write_bytes(plistlib.dumps({"MCMMetadataIdentifier": "com.example.Other"}, fmt=plistlib.FMT_BINARY))
+            code, changed_container = request(base, token, "POST", "/plans/" + container_review["id"] + "/execute")
+            check(code == 409 and changed_container.get("code") == "app-inspection-changed" and container_document.exists(), "changed container identity retained deletion authority")
+            code, _ = request(base, token, "POST", "/plans/" + container_review["id"] + "/discard")
+            check(code == 204, "changed container review could not be discarded")
+            container_metadata.write_bytes(expected[container_metadata])
+            container_reset = execute(review(inspect(), [container]), 1)
+            check(not container.exists() and app.exists() and preferences.exists(), "container-only removal changed another target")
+            code, _ = request(base, token, "POST", "/ops/" + container_reset["ops"][0]["id"] + "/undo")
+            check(code == 204 and container_metadata.read_bytes() == expected[container_metadata] and container_document.read_bytes() == expected[container_document], "container did not restore byte-for-byte")
+            result["checks"].append("native binary container identity, exact selection, stale rejection, container-only Trash and byte-for-byte Undo")
+            identifier = inspect()
             stale = review(identifier, [preferences])
             preferences.write_bytes(b"changed after the review")
             code, changed = request(base, token, "POST", "/plans/" + stale["id"] + "/execute")
@@ -226,8 +252,8 @@ def run_owned(engine, scratch, owner):
             code, _ = request(base, token, "POST", "/ops/" + reset["ops"][0]["id"] + "/undo")
             check(code == 204 and preferences.read_bytes() == expected[preferences], "owned reset receipt could not restore exact data")
             result["checks"].append("data-only reset and exact undo")
-            removal = execute(review(inspect(), [app, preferences, cache, registration]), 4)
-            check(not app.exists() and not preferences.exists() and not cache.exists() and not registration.exists(), "owned app removal left a selected path behind")
+            removal = execute(review(inspect(), [app, preferences, cache, registration, container]), 5)
+            check(not app.exists() and not preferences.exists() and not cache.exists() and not registration.exists() and not container.exists(), "owned app removal left a selected path behind")
             check(all(file.read_bytes() == expected[file] for file in group_files), "app removal changed shared group data")
             for operation in reversed(removal["ops"]):
                 code, _ = request(base, token, "POST", "/ops/" + operation["id"] + "/undo")

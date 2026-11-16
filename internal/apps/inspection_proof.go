@@ -103,6 +103,9 @@ func (p *InspectionProof) RetainedBytes() uint64 {
 	for _, proof := range p.related.nativeHosts {
 		bytes += proof.manifest.RetainedBytes() + proof.program.RetainedBytes() + 128
 	}
+	for _, proof := range p.related.containers {
+		bytes += proof.container.RetainedBytes() + proof.metadata.RetainedBytes() + 128
+	}
 	if p.related.absent != nil {
 		bytes += p.related.absent.RetainedBytes()
 	}

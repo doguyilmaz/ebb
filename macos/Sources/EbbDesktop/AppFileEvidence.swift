@@ -7,10 +7,14 @@ struct AppFileEvidence {
     let explanation: String
     let source: String
     let target: String?
+    let targetTitle: String
+    let identifier: String?
 
     init(location: ApplicationInspectionLocation) {
         source = "Selected-app check"
-        target = location.relation == "native-host" ? location.nativeHost?.program : nil
+        identifier = location.relation == "container-metadata" ? location.containerMetadata?.identifier : nil
+        target = location.relation == "native-host" ? location.nativeHost?.program : location.relation == "container-metadata" ? location.containerMetadata?.metadataPath : nil
+        targetTitle = location.relation == "container-metadata" ? "Identity metadata" : "Connects to"
         if location.role == "application" {
             title = "Selected application"
             explanation = "This is the application bundle included in this check."
@@ -33,6 +37,9 @@ struct AppFileEvidence {
             case "entitlement":
                 title = "Declared app group"
                 explanation = "The app’s signing metadata declares this group. Other apps and extensions may use it too."
+            case "container-metadata":
+                title = "Container identity match"
+                explanation = "The container’s recorded identifier matches this app. It can hold documents and settings. Shared or unverified data stays kept. Not selected by default."
             case "native-host":
                 title = "Browser connection"
                 let browser = location.nativeHost?.browser ?? "The browser"
@@ -46,6 +53,8 @@ struct AppFileEvidence {
 
     init() {
         target = nil
+        identifier = nil
+        targetTitle = "Connects to"
         source = "Disk scan"
         title = "Found in the disk scan"
         explanation = "This size inventory has no selected-app ownership explanation. Related data isn’t selected by default. Use the live library for a fresh app check."
