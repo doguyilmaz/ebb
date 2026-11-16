@@ -16,7 +16,8 @@ final class DuplicateOutlineScrollView: NSScrollView {
             // as intercell spacing. Measure those instead of assuming that
             // column widths plus spacing describe the complete painted row.
             let trailingEdge = table.rect(ofColumn: table.numberOfColumns - 1).maxX
-            let width = max(name.minWidth, name.width + contentSize.width - trailingEdge)
+            let availableWidth = max(0, contentSize.width - contentInsets.left - contentInsets.right)
+            let width = max(name.minWidth, name.width + availableWidth - trailingEdge)
             if abs(name.width - width) > 0.5 { name.width = width }
         }
         guard let position = restorePosition, contentSize.height > 0, documentView != nil else { return }

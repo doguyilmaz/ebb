@@ -74,10 +74,6 @@ struct DuplicatesView: View {
                         let selection = result.removalSelection(keeping: choices.kept, including: [group.id])
                         Task { await store.plan(.init(source: "ui", duplicates: selection)) }
                     }
-                    // The one-file layout removes the matches pane. Give that
-                    // topology its own native view tree; cached row/preview
-                    // state remains owned by choices across this boundary.
-                    .id(result.referencePath != nil)
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
