@@ -48,11 +48,24 @@ struct CleanupWorkspaceLayoutTests {
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 let master = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
                 #expect((master.enclosingScrollView?.contentView.bounds.height ?? 0) >= 400)
+                if ["normal", "expanded", "long", "ignored", "personal", "manual", "busy", "disconnected"].contains(fixture) {
+                    let masterScroll = try #require(master.enclosingScrollView)
+                    let detailScroll = try #require(nativeViews(in: host).compactMap { $0 as? NSScrollView }.first { $0 !== masterScroll })
+                    let listBottom = masterScroll.convert(masterScroll.bounds, to: host).maxY
+                    let detailBottom = detailScroll.convert(detailScroll.bounds, to: host).maxY
+                    #expect(abs(listBottom - detailBottom) <= 1, "Both panes must end at the same action-footer boundary")
+                }
                 if fixture == "locations" || fixture == "selected" {
                     let targets = try #require(nativeViews(in: host).compactMap { $0 as? NativeFileTableView }.first)
                     #expect(targets.numberOfRows == 80)
                     #expect((targets.enclosingScrollView?.contentView.bounds.height ?? 0) >= 200)
                     print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
+                }
+                if fixture == "selected" {
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Review selected", "selected outside this filter", "Clear selection"])
+                    #expect(labels["Review selected"] != nil)
+                    #expect(labels["selected outside this filter"] != nil)
+                    #expect(labels["Clear selection"] != nil)
                 }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

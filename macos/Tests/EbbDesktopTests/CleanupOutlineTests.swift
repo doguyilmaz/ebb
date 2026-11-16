@@ -6,6 +6,17 @@ import Testing
 
 @MainActor
 struct CleanupOutlineTests {
+    @Test func categorySummaryStaysConciseWhileTheItemRetainsItsFullTitle() throws {
+        let finding = try #require(CleanupWorkspaceFixture.findings(long: true).first)
+        let category = CleanupOutlineNode(group: CleanupGroup(category: finding.category, findings: [finding]))
+        #expect(category.detail == "1 item · App-generated")
+        #expect(category.children.first?.title == finding.title)
+        let ignored = try #require(CleanupWorkspaceFixture.findings().first { $0.ignored })
+        #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).detail == "1 item · Ignored")
+        let manual = try #require(CleanupWorkspaceFixture.findings().first { $0.id == "system" })
+        #expect(CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual])).detail == "1 item · Guidance only")
+    }
+
     @Test func inspectionAndCheckboxSelectionAreIndependentAndCategoryChecksSkipKeptItems() throws {
         var selection: Set<String> = ["unrelated"]
         var expanded: Set<String> = ["app-cache"]

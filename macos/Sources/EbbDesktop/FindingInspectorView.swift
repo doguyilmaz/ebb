@@ -30,11 +30,14 @@ struct FindingInspectorView: View {
                     Text(DiskFormat.bytes(finding.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
                     Text("Estimated size").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
-            }.frame(height: 84).padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 14)
-            Picker("Cleanup item details", selection: $showsLocations) {
-                Text("Overview").tag(false)
-                Text("Locations (\(finding.targets.count.formatted()))").tag(true)
-            }.pickerStyle(.segmented).labelsHidden().frame(width: 340).padding(.bottom, 16)
+            }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
+            HStack {
+                Picker("Cleanup item details", selection: $showsLocations) {
+                    Text("Overview").tag(false)
+                    Text("Locations (\(finding.targets.count.formatted()))").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
+                Spacer(minLength: 0)
+            }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
             Divider()
             if showsLocations {
                 FindingLocationsView(targets: finding.targets, findingID: finding.id, state: locationsState, reveal: store.reveal)
@@ -64,7 +67,7 @@ struct FindingInspectorView: View {
                     Text(ignored ? "Ignored" : "Guidance only").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                         .frame(width: 142, height: 30)
                 }
-            }.frame(height: 72).padding(.horizontal, 24)
+            }.frame(height: CleanupWorkspaceMetrics.footerHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(EbbTheme.panel.opacity(0.55))
     }
 }

@@ -52,7 +52,7 @@ struct FindingsView: View {
                     CleanupOutline(groups: groups, highlightedKey: inspected?.key, selection: $store.selectedFindings, expanded: $state.expandedGroups,
                         inspect: { state.inspectedKey = $0 }, showLocations: { state.showsLocations = true })
                     Divider()
-                    selectionSummary(listed)
+                    CleanupSelectionFooter(store: store, visibleIDs: Set(listed.map(\.id)))
                 }.frame(width: 420)
                 Divider()
                 if let inspected {
@@ -74,19 +74,6 @@ struct FindingsView: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
-    }
-
-    private func selectionSummary(_ findings: [FindingView]) -> some View {
-        let hidden = store.selectedFindings.subtracting(Set(findings.map(\.id))).count
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(store.selectedFindings.isEmpty ? "Choose items with the checkboxes." : "\(store.selectedFindings.count) cleanup items selected")
-                    .font(.system(size: 13, weight: .medium))
-                Text(hidden > 0 ? "\(hidden) selected outside this filter." : "Opening details doesn’t select an item.")
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            Button("Clear") { store.selectedFindings.removeAll() }.buttonStyle(.borderless).disabled(store.selectedFindings.isEmpty)
-        }.padding(.horizontal, 18).frame(height: 64)
     }
 
     private func inspection(groups: [CleanupGroup], findings: [FindingView]) -> (key: String, content: CleanupOutlineContent)? {
