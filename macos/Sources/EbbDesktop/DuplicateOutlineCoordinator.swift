@@ -10,6 +10,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     weak var scroll: DuplicateOutlineScrollView?
     private var roots: [DuplicateOutlineNode] = []
     private var groups: [DuplicateGroup] = []
+    private var root: String?
     var showsGroups = true
     private var presentedGroups = true
     private var keptPaths: [String: String] = [:]
@@ -30,7 +31,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         }
     }
 
-    func update(_ groups: [DuplicateGroup]) {
+    func update(_ groups: [DuplicateGroup], root: String? = nil) {
+        let rootChanged = self.root != root
+        self.root = root
         keptPaths = groups.reduce(into: [:]) { paths, group in
             paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
         }
@@ -56,6 +59,16 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
             scroll?.needsLayout = true
             updating = false
+        }
+        if rootChanged, let table {
+            let visible = table.rows(in: table.visibleRect)
+            if visible.location != NSNotFound {
+                for row in visible.location..<visible.upperBound {
+                    guard let node = table.item(atRow: row) as? DuplicateOutlineNode, case let .copy(_, copy) = node.content,
+                          let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateFileNameCell else { continue }
+                    cell.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
+                }
+            }
         }
         refreshVisibleChoices()
     }
@@ -88,13 +101,15 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 cell.name.stringValue = "Group \(index.formatted()) · \(group.copies.count.formatted()) identical copies"
                 cell.name.font = .systemFont(ofSize: 15, weight: .semibold)
                 cell.location.stringValue = DiskFormat.bytes(group.size) + " each"
+                cell.location.setAccessibilityHelp(nil)
                 cell.symbol.isHidden = true
                 cell.toolTip = cell.name.stringValue + "\n" + cell.location.stringValue
             case let .copy(_, copy):
                 let url = URL(fileURLWithPath: copy.path)
                 cell.name.stringValue = url.lastPathComponent
                 cell.name.font = .systemFont(ofSize: 15, weight: .medium)
-                cell.location.stringValue = url.deletingLastPathComponent().path
+                cell.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
+                cell.location.setAccessibilityHelp(url.deletingLastPathComponent().path)
                 cell.symbol.isHidden = false
                 cell.symbol.image = NSImage(systemSymbolName: "doc", accessibilityDescription: nil)
                 cell.symbol.contentTintColor = .secondaryLabelColor

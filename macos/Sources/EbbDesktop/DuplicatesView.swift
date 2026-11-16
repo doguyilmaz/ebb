@@ -100,7 +100,7 @@ struct DuplicatesView: View {
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal)
+                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal, root: result?.root)
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

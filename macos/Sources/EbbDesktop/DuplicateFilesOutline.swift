@@ -7,6 +7,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     let choices: DuplicateChoices
     let reveal: (String) -> Void
     var showsGroups = true
+    var root: String?
 
     func makeCoordinator() -> DuplicateOutlineCoordinator { DuplicateOutlineCoordinator(choices: choices) }
 
@@ -15,7 +16,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     func updateNSView(_ scroll: DuplicateOutlineScrollView, context: Context) {
         context.coordinator.reveal = reveal
         context.coordinator.showsGroups = showsGroups
-        context.coordinator.update(groups)
+        context.coordinator.update(groups, root: root)
     }
 
     @available(macOS 13.0, *)

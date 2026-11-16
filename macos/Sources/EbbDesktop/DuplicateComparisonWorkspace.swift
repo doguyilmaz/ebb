@@ -49,7 +49,7 @@ struct DuplicateComparisonWorkspace: View {
                         Spacer()
                         Text("Select a row to compare. Choose which copy to keep.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                     }.frame(width: contentWidth)
-                    DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false)
+                    DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
                         .frame(width: contentWidth).frame(maxHeight: .infinity)
                     }
                 }.padding(20).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)

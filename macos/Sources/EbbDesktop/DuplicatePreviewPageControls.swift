@@ -27,8 +27,12 @@ struct DuplicatePreviewPageControls: View {
             Text("of \(preview.pageCount ?? 1)").foregroundStyle(EbbTheme.secondary).monospacedDigit()
             Button { preview.showPage(preview.pageNumber + 1, for: request) } label: { Image(systemName: "chevron.right") }
                 .disabled(preview.isLoading || preview.pageNumber >= (preview.pageCount ?? 1)).accessibilityLabel("Next PDF page · \(role)")
-            Image(systemName: "exclamationmark.circle").foregroundStyle(EbbTheme.orange).frame(width: 14)
-                .opacity(invalid ? 1 : 0).accessibilityHidden(!invalid).accessibilityLabel("Page number is outside the document")
+            Group {
+                if invalid {
+                    Image(systemName: "exclamationmark.circle").foregroundStyle(EbbTheme.orange)
+                        .accessibilityLabel("Page number is outside the document")
+                } else { Color.clear.accessibilityHidden(true) }
+            }.frame(width: 14)
         }.buttonStyle(.borderless).font(.system(size: 12)).controlSize(.small).frame(height: 24)
             .onAppear { input = String(preview.pageNumber) }
             .onChange(of: preview.pageNumber) { value in input = String(value); invalid = false }
