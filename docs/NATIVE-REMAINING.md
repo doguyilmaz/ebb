@@ -50,6 +50,7 @@ Latest prepared checkpoint: **0.8.94 /340**, source `20f42a6`. [Connections stat
 ## 6. Cloud and external storage — open
 
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
+- [x] Read-only source catalog foundation: mounted disks remain separate from bounded CloudStorage/conventional-folder candidates; native metadata, placeholder/unknown/alias states and incomplete discovery are explicit. Local-token-only API, cancellation, path limits, changed-container rejection and native owned fixtures passed focused race checks. [Implementation and evidence](qa/native-storage-catalog.md). This is source-only: the native chooser, custom roots, action-time volume binding and actual provider/offline journeys remain open; prepared 340 is unchanged.
 - [ ] Placeholder/no-unrequested-download policy, offline access, permissions, disconnection, volume identity changes and sync-deletion semantics; explicit safe review boundaries. Source starting points: `walk/inspection_location.go` binds ancestor identity and refuses native sync-root/dataless provenance; `walk/walk.go` skips dataless directory traversal and marks selected placeholders incomplete. `clean/guard.go` also protects CloudStorage/Mobile Documents plus a finite legacy provider-name list. This is existing protection, not complete provider discovery/support: custom roots, Mega and real provider/disconnection journeys need explicit coverage without relaxing removal guards.
 
 ## 7. Distribution and final verification — open

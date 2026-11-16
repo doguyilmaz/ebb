@@ -30,6 +30,7 @@ func (s *Server) dataRoutes() {
 		return accepted{s.app.ScanState()}, nil
 	})
 	s.api("GET /api/v1/volumes", func(http.ResponseWriter, *http.Request) (any, error) { return volume.Disks(), nil })
+	s.local("GET /api/v1/storage/locations", s.storageLocations)
 	s.api("GET /api/v1/sources", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Sources() })
 	s.api("GET /api/v1/packages", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Packages() })
 	s.api("GET /api/v1/apps", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.app.Apps(r.Context()) })

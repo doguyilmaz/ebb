@@ -1,6 +1,6 @@
 # Storage source workstream: current boundaries
 
-Read-only source investigation, November 16, 2026. No provider coverage or deletion permission is inferred from the findings below.
+Source investigation and initial implementation, November 16, 2026. No complete provider coverage or deletion permission is inferred from the findings below.
 
 ## Current authoritative behavior
 
@@ -13,6 +13,8 @@ Read-only source investigation, November 16, 2026. No provider coverage or delet
 Apple documents [volumeIsLocalKey](https://developer.apple.com/documentation/foundation/urlresourcekey/volumeislocalkey) as local-device membership; it is not proof that content is unsynced. [isUbiquitousItemKey](https://developer.apple.com/documentation/foundation/urlresourcekey/isubiquitousitemkey) identifies iCloud membership, not all third-party providers. [URLResourceKey](https://developer.apple.com/documentation/foundation/urlresourcekey) distinguishes volume identity, removability and mount triggers. Do not label a path safe/local merely because one of these optional values is absent or false.
 
 ## Next implementation and verification
+
+The initial bounded catalog is now implemented and tested in source: [catalog evidence](qa/native-storage-catalog.md). It separates mount records, conventional path candidates and native metadata, with an authenticated machine-token-only endpoint. It does not yet supply the native chooser or custom-root/action lifecycle below.
 
 Build one optional source chooser that distinguishes mounted disks from explicitly selected/provider folders, with truthful path, availability, read-only/network/sync metadata and unknown states. Use bounded metadata-only discovery; never recursively inventory or download providers just to populate the chooser. Bind scope to filesystem identity and invalidate on disconnect/replacement. Display sync-deletion implications at the actual action boundary. Existing scan, inspection and removal rules remain authoritative until provider-specific handling has independent correctness evidence.
 
