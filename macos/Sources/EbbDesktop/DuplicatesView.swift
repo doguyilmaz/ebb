@@ -80,6 +80,7 @@ struct DuplicatesView: View {
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.onChange(of: store.duplicates?.result) { _ in
             choices.kept.removeAll(); choices.compared.removeAll(); choices.comparisonScrollPositions.removeAll()
+            choices.previews.clear()
         }
     }
 }

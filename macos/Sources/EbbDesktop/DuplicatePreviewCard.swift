@@ -9,7 +9,12 @@ struct DuplicatePreviewCard: View {
     let kept: Bool
     let reveal: (String) -> Void
     var previewHeight: CGFloat = 100
-    @StateObject private var preview = DuplicatePreviewState()
+    @StateObject private var preview: DuplicatePreviewState
+    init(copy: DuplicateCopy, size: UInt64, resultTime: String, kept: Bool, reveal: @escaping (String) -> Void, previewHeight: CGFloat = 100, cache: DuplicatePreviewCache) {
+        self.copy = copy; self.size = size; self.resultTime = resultTime; self.kept = kept; self.reveal = reveal; self.previewHeight = previewHeight
+        let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: size, modified: copy.mtime, resultTime: resultTime, stamp: copy.stamp)
+        _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request))
+    }
     private var request: DuplicatePreviewRequest { .init(path: copy.path, logicalBytes: size, modified: copy.mtime, resultTime: resultTime, stamp: copy.stamp) }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {

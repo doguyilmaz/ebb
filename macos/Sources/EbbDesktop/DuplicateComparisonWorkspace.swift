@@ -28,13 +28,12 @@ struct DuplicateComparisonWorkspace: View {
                         Text("\(group.copies.count.formatted()) identical copies").font(.system(size: 17, weight: .semibold))
                         Spacer()
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                        Button { enlarged.toggle() } label: { Image(systemName: enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
-                            .buttonStyle(.borderless).accessibilityLabel(enlarged ? "Show all copies" : "Enlarge comparison").help(enlarged ? "Show all copies · Esc" : "Enlarge comparison")
+                        comparisonSizeButton
                     }
                     HStack(alignment: .top, spacing: 20) {
-                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight).id(result.time + keeper.path)
+                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).id(result.time + keeper.path)
                         Divider()
-                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight).id(result.time + other.path)
+                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).id(result.time + other.path)
                     }.frame(height: enlarged ? max(220, geometry.size.height - 79) : previewHeight + 120)
                     if !enlarged {
                     HStack {
@@ -51,5 +50,16 @@ struct DuplicateComparisonWorkspace: View {
             }
         }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
         }.onExitCommand { enlarged = false }
+    }
+
+    @ViewBuilder private var comparisonSizeButton: some View {
+        if enlarged { resizeButton.keyboardShortcut(.cancelAction) }
+        else { resizeButton }
+    }
+
+    private var resizeButton: some View {
+        Button { enlarged.toggle() } label: { Image(systemName: enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+            .buttonStyle(.borderless).accessibilityLabel(enlarged ? "Show all copies" : "Enlarge comparison")
+            .help(enlarged ? "Show all copies · Esc" : "Enlarge comparison")
     }
 }

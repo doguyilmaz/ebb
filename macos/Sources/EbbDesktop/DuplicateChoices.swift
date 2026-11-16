@@ -14,6 +14,7 @@ final class DuplicateChoices: ObservableObject {
     var collapsedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
+    let previews = DuplicatePreviewCache()
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
     func comparison(in group: DuplicateGroup) -> DuplicateCopy? {
