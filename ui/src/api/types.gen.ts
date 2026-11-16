@@ -482,6 +482,34 @@ export interface DuplicatesState {
   error?: string;
 }
 
+export interface FolderDuplicatesRequest {
+  id: string;
+  path: string;
+  minSize?: number;
+  referencePath?: string;
+}
+
+export interface FolderInventorySummary {
+  root: string;
+  files: number;
+  directories: number;
+  problems: number;
+  elapsed: number;
+}
+
+export interface FolderDuplicatesState {
+  id: string;
+  path: string;
+  state: string;
+  created: string;
+  expires: string;
+  discovery?: Progress | null;
+  content?: DupesProgress | null;
+  inventory?: FolderInventorySummary | null;
+  result?: Result | null;
+  error?: string;
+}
+
 export interface PresetView {
   id: string;
   title: string;

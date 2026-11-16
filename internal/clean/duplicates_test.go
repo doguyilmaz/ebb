@@ -174,6 +174,10 @@ func TestDuplicateSelectionRejectsAmbiguityLegacyResultsAndMixedRequests(t *test
 	if _, err := pl.Plan(duplicateRequest(pl, paths[1])); !errors.Is(err, ErrDuplicateResultChanged) {
 		t.Fatalf("legacy unverified result was accepted: %v", err)
 	}
+	pl.DuplicateResult.Verification = dupes.OwnedFolderVerification
+	if _, err := pl.Plan(duplicateRequest(pl, paths[1])); !errors.Is(err, ErrDuplicateResultChanged) {
+		t.Fatalf("private folder display report bypassed its live owner: %v", err)
+	}
 	if _, err := pl.Plan(Request{Paths: []string{paths[0]}, Source: "ui"}); err != nil {
 		t.Fatalf("explicit manual path selection regressed: %v", err)
 	}

@@ -317,7 +317,7 @@ const (
 // Types lists everything the UI receives or sends, for the TS generator.
 var Types = []any{
 	Status{}, ConnectionSnapshot{}, DuplicateActivity{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
-	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, AppCatalogueRequest{}, AppInspectionRequest{}, AppInspectionState{}, AppPresenceRequest{}, AppPresenceState{}, apps.Catalogue{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
+	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, AppCatalogueRequest{}, AppInspectionRequest{}, AppInspectionState{}, AppPresenceRequest{}, AppPresenceState{}, apps.Catalogue{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, FolderDuplicatesRequest{}, FolderDuplicatesState{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
 	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, ServiceReview{}, DirectoryResponse{},
 }
 

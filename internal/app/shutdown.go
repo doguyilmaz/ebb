@@ -34,6 +34,14 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 		a.retireAppPresenceLocked(entry)
 	}
 	a.cancelledAppPresence = nil
+	for _, entry := range a.folderSearches {
+		if entry.stop != nil {
+			entry.stop()
+		} else {
+			entry.retire("expired")
+		}
+	}
+	a.cancelledFolderSearches = nil
 	if entry := a.appInspections[a.activeAppInspection]; entry != nil && entry.stop != nil {
 		entry.stop()
 	}

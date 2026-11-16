@@ -26,10 +26,11 @@ type FolderInventory struct {
 }
 
 type FolderInventorySummary struct {
-	Root               string
-	Files, Directories uint64
-	Problems           int
-	Elapsed            time.Duration
+	Root        string        `json:"root"`
+	Files       uint64        `json:"files"`
+	Directories uint64        `json:"directories"`
+	Problems    int           `json:"problems"`
+	Elapsed     time.Duration `json:"elapsed"`
 }
 
 func (i *FolderInventory) Summary() FolderInventorySummary {

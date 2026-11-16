@@ -12,6 +12,7 @@ import (
 )
 
 func (s *Server) dupesRoutes() {
+	s.folderDuplicatesRoutes()
 	s.api("GET /api/v1/duplicates", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Duplicates(), nil })
 	s.api("GET /api/v1/duplicates/current", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.DuplicateActivity(), nil })
 	s.api("POST /api/v1/duplicates", func(_ http.ResponseWriter, r *http.Request) (any, error) {

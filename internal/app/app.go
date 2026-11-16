@@ -89,6 +89,9 @@ type App struct {
 	appInspections          map[string]*appInspectionEntry
 	activeAppInspection     string
 	cancelledAppInspections map[string]time.Time
+	folderSearches          map[string]*folderSearchEntry
+	activeFolderSearch      string
+	cancelledFolderSearches map[string]time.Time
 	appPresence             map[string]*appPresenceSession
 	cancelledAppPresence    map[string]time.Time
 	presenceReads           int

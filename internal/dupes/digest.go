@@ -62,7 +62,13 @@ func readDigest(ctx context.Context, path string, size uint64, sampled bool) (st
 	}
 	noCache(f)
 	h := sha256.New()
-	buf := make([]byte, 1<<20)
+	bufferSize := 1 << 20
+	if sampled {
+		// Both end samples reuse the same 64 KiB buffer. Allocating the full
+		// streaming buffer here spent 1 MiB even on rejected size peers.
+		bufferSize = sample
+	}
+	buf := make([]byte, bufferSize)
 	if !sampled {
 		n, err := io.CopyBuffer(h, io.LimitReader(ctxReader{ctx, f}, checked.Size), buf)
 		if err != nil {

@@ -102,6 +102,10 @@ func FindReference(ctx context.Context, t *tree.Tree, links volume.Firmlinks, ro
 }
 
 func find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, reference tree.ID, progress func(Progress)) (Result, error) {
+	return findWithReader(ctx, t, links, root, minSize, reference, progress, digestCandidate)
+}
+
+func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, reference tree.ID, progress func(Progress), read func(context.Context, *cand, bool) (string, error)) (Result, error) {
 	start := time.Now()
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -146,7 +150,7 @@ func find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 		if selected == nil {
 			return Result{}, ErrReferenceUnavailable
 		}
-		if _, err := digestCandidate(ctx, selected, true); err != nil {
+		if _, err := read(ctx, selected, true); err != nil {
 			if ctx.Err() != nil {
 				return Result{}, ctx.Err()
 			}
@@ -168,7 +172,7 @@ func find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 	res := Result{Root: links.Display(t.Path(root)), Time: start, MinSize: minSize}
 	var skipped atomic.Int64
 	check := func(c *cand, sampled bool) (string, error) {
-		hash, err := digestCandidate(ctx, c, sampled)
+		hash, err := read(ctx, c, sampled)
 		if err != nil {
 			skipped.Add(1)
 		}
