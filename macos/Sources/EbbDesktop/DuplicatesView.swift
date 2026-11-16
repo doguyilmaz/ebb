@@ -12,8 +12,10 @@ struct DuplicatesView: View {
     private var groups: [DuplicateGroup] { store.duplicates?.result?.groups ?? [] }
     private var visibleGroups: [DuplicateGroup] {
         guard let result = store.duplicates?.result else { projection.clear(); return [] }
+        if result.referencePath != nil { return result.groups }
         return projection.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
     }
+    private var resultFiltered: Bool { store.duplicates?.result?.referencePath == nil && choices.resultFilter.isActive }
     private func hasExtras(in groups: [DuplicateGroup]) -> Bool {
         groups.contains { group in
             let keeper = group.copyToKeep(preferred: choices.kept[group.id])?.path
@@ -75,8 +77,10 @@ struct DuplicatesView: View {
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
-                    DuplicateResultControls(choices: choices, horizontal: true).padding(18)
-                    Divider()
+                    if result?.referencePath == nil {
+                        DuplicateResultControls(choices: choices, horizontal: true).padding(18)
+                        Divider()
+                    }
                     if visible.isEmpty {
                         Text("No matches in this view. Try another type, name or location.")
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
@@ -91,18 +95,18 @@ struct DuplicatesView: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text((choices.resultFilter.isActive ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
+                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
                     Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
-                Button(choices.resultFilter.isActive ? "Review filtered matches" : "Review extra copies") {
+                Button(resultFiltered ? "Review filtered matches" : "Review extra copies") {
                     if let result {
                         let selection = result.removalSelection(keeping: choices.kept, including: Set(visible.map(\.id)))
                         Task { await store.plan(.init(source: "ui", duplicates: selection)) }
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
-                    .help(choices.resultFilter.isActive ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
+                    .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.onChange(of: store.duplicates?.result) { _ in

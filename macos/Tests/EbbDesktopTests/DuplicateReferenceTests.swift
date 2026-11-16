@@ -45,7 +45,7 @@ final class DuplicateReferenceTests: XCTestCase {
         XCTAssertEqual(DuplicateSearchOutcome(result: checked, running: false).title, "No identical copies found")
     }
 
-    func testReferenceControlsAndLongNamesFitWithoutMovingTheComparisonPanes() throws {
+    func testReferenceUsesTheFullComparisonWidthAndDoesNotMovePanesWhileWorking() throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for width: CGFloat in [1112, 1292] {
                 let store = try OverviewFixture.store(); store.section = .duplicates
@@ -53,22 +53,26 @@ final class DuplicateReferenceTests: XCTestCase {
                 let reference = "/SampleDisk/Creative projects/Travel photograph — İstanbul 東京 — final original.png"
                 let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: reference), .init(path: "/SampleDisk/Backups/Travel photograph.png")])
                 let result = DuplicateResult(root: "/SampleDisk", time: "2026-11-16T10:00:00Z", groups: [group], minSize: 10_000_000, verification: "stable-files-v1")
-                store.duplicates = DuplicatesState(result: result)
+                store.duplicateChoices.referenceRoot = "/SampleDisk"; store.duplicateChoices.referencePath = reference
+                // Previous broad-result filters must not hide the sole reference match.
+                store.duplicateChoices.category = .pdfs; store.duplicateChoices.filter = "does-not-match"
+                store.duplicates = DuplicatesState(result: .init(root: result.root, time: result.time, groups: [group], verification: "stable-files-v1", referencePath: reference, skipped: 2))
                 let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: .init(width: width, height: 704))
                 defer { window.contentView = nil }
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
                 let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
                 let frames = scrolls.map { $0.convert($0.bounds, to: host) }
-                store.duplicateChoices.referenceRoot = "/SampleDisk"; store.duplicateChoices.referencePath = reference
-                store.duplicates = DuplicatesState(result: .init(root: result.root, time: result.time, groups: [group], verification: "stable-files-v1", referencePath: reference, skipped: 2))
-                host.layoutSubtreeIfNeeded()
-                let labels = try RenderedViewText.frames(in: host, labels: ["Search in", "Find copies", "Matching files", "Kept copy", "Compare with", "All copies", "2 unchecked"])
-                for label in ["Search in", "Find copies", "Matching files", "Kept copy", "Compare with", "All copies", "2 unchecked"] { XCTAssertNotNil(labels[label], label) }
+                let labels = try RenderedViewText.frames(in: host, labels: ["Search in", "Find copies", "Kept copy", "Compare with", "All copies", "2 unchecked"])
+                for label in ["Search in", "Find copies", "Kept copy", "Compare with", "All copies", "2 unchecked"] { XCTAssertNotNil(labels[label], label) }
                 for (index, scroll) in scrolls.enumerated() {
                     XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
                     XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index])
                 }
+                let tables = AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
+                XCTAssertEqual(tables.count, 1, "One-file mode uses its width for comparison, without a redundant matches list")
+                XCTAssertEqual(tables.first?.numberOfRows, 2, "Broad-search filters must not hide the selected file's copies")
+                XCTAssertGreaterThan(try XCTUnwrap(labels["Compare with"]).minX - XCTUnwrap(labels["Kept copy"]).minX, width * 0.4)
                 let headings = try RenderedHeadingPixels.topEdges(in: host, headings: ["Kept copy", "Compare with"].map { try XCTUnwrap(labels[$0]) })
                 XCTAssertEqual(headings[0], headings[1], accuracy: 1)
                 if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
