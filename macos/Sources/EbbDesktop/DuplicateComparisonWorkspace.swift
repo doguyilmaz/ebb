@@ -15,7 +15,9 @@ struct DuplicateComparisonWorkspace: View {
         let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
         let contentWidth = max(0, detailWidth - 40)
         let previewWidth = max(0, (contentWidth - 41) / 2)
-        let previewHeight = enlarged ? max(100, geometry.size.height - 196) : min(220, max(100, geometry.size.height - 430))
+        // Both captions occupy the same two rows. Give their recovered space to
+        // the actual previews, while preserving the copies list's viewport.
+        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, max(144, geometry.size.height - 386))
         HStack(spacing: 0) {
             if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {
@@ -40,7 +42,7 @@ struct DuplicateComparisonWorkspace: View {
                         DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + keeper.path)
                         Divider()
                         DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + other.path)
-                    }.frame(width: contentWidth, height: enlarged ? max(220, geometry.size.height - 79) : previewHeight + 120)
+                    }.frame(width: contentWidth, height: previewHeight + 76)
                     if !enlarged {
                     HStack {
                         Text("All copies").font(.system(size: 14, weight: .semibold))

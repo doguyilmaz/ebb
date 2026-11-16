@@ -23,13 +23,12 @@ struct DuplicateSearchControls: View {
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
+            Divider().frame(height: 24)
             DuplicateSearchTarget(store: store, choices: choices, minimum: $minimum)
             HStack(spacing: 12) {
             if store.busyAction == "Starting duplicate search…" {
-                ProgressView().controlSize(.small)
-                Text("Starting search…").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                Button("Starting…") {}.disabled(true)
             } else if store.duplicateRunning {
-                DuplicateSearchProgress(state: store.liveOperations).frame(width: 170)
                 Button(store.busyAction == "Stopping duplicate search…" ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
                     .disabled(store.busyAction != nil)
             } else {
@@ -39,7 +38,7 @@ struct DuplicateSearchControls: View {
                     Task { await store.findDuplicates(minSize: bytes, path: requestedPath, referencePath: reference) }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || root == nil || choices.reference(for: root) != nil && !store.supportsReferenceDuplicates)
             }
-            }.frame(width: 290, height: 38, alignment: .trailing)
+            }.frame(width: 140, height: 38, alignment: .trailing)
         }.frame(height: 38).padding(.horizontal, 24).padding(.bottom, 12)
     }
 }

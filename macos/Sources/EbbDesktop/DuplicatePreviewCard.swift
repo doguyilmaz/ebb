@@ -48,14 +48,18 @@ struct DuplicatePreviewCard: View {
                 case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
                 }
             }.frame(height: previewHeight)
-            Text(URL(fileURLWithPath: copy.path).lastPathComponent).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle).help(copy.path)
-            Text(URL(fileURLWithPath: copy.path).deletingLastPathComponent().path).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                .lineLimit(2).truncationMode(.middle).frame(height: 32, alignment: .topLeading).help(copy.path)
-            HStack(spacing: 6) {
-                Text(DiskFormat.fileDate(copy.mtime))
-                Spacer(minLength: 0)
-                Text("\(DiskFormat.bytes(copy.bytes)) on disk").monospacedDigit()
-            }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(URL(fileURLWithPath: copy.path).lastPathComponent)
+                        .font(.system(size: 14, weight: .medium))
+                    Text(URL(fileURLWithPath: copy.path).deletingLastPathComponent().path)
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                }.lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(copy.path)
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text("\(DiskFormat.bytes(copy.bytes)) on disk").monospacedDigit()
+                    Text(DiskFormat.fileDate(copy.mtime))
+                }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize()
+            }.frame(height: 38, alignment: .top)
         }.frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
     }
 }

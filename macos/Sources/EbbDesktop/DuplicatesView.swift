@@ -50,7 +50,12 @@ struct DuplicatesView: View {
                     Text("Compare").tag(true)
                     Text("Groups").tag(false)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 176)
-                if let result {
+                if store.busyAction == "Starting duplicate search…" {
+                    ProgressView().controlSize(.small)
+                    Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                } else if store.duplicateRunning {
+                    DuplicateSearchProgress(state: store.liveOperations).frame(width: 240, alignment: .leading)
+                } else if let result {
                     let record = DuplicateSearchRecord(result)
                     Text(record.title)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
