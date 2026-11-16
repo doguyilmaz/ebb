@@ -3,7 +3,7 @@ import EbbCore
 struct DuplicateSearchOutcome {
     let title: String
     let message: String
-    init(result: DuplicateResult?, running: Bool, error: String? = nil, stopped: Bool = false) {
+    init(result: DuplicateResult?, running: Bool, error: String? = nil, stopped: Bool = false, discoveryProblems: Int = 0) {
         if running {
             title = "Searching for duplicates…"; message = "Comparing file content in the chosen location."
         } else if let error, !error.isEmpty {
@@ -12,7 +12,10 @@ struct DuplicateSearchOutcome {
         } else if stopped {
             title = "Search stopped"; message = "Start a new search when you’re ready."
         } else if let result {
-            if result.skipped > 0 {
+            if discoveryProblems > 0 {
+                title = "Some locations could not be checked"
+                message = "No matches were confirmed in the readable files. Check the folder’s access and search again."
+            } else if result.skipped > 0 {
                 title = "Some files could not be checked"
                 message = "No matches were confirmed. \(result.skipped.formatted()) \(result.skipped == 1 ? "file was" : "files were") unavailable; check the location and search again."
             } else {
@@ -21,7 +24,7 @@ struct DuplicateSearchOutcome {
             }
         } else {
             title = "Find identical files"
-            message = "Search the whole scan, a folder, or copies of one file. Images, PDFs and other files are matched by exact content."
+            message = "Choose a folder, or use your disk scan. Images, PDFs and other files are matched by exact content."
         }
     }
 }

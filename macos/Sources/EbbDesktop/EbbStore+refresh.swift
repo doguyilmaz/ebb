@@ -37,7 +37,7 @@ extension EbbStore {
                 let current: Status = try await client.get("/status")
                 guard ownsRefresh(client, request: request) else { return }
                 accept(current)
-                if duplicateRunning || request.includeDuplicates {
+                if duplicates?.running == true || request.includeDuplicates {
                     request.includeDuplicates = false
                     let state: DuplicatesState = try await client.get("/duplicates")
                     guard ownsRefresh(client, request: request) else { return }

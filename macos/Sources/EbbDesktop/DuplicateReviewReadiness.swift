@@ -1,14 +1,15 @@
 import EbbCore
 
 enum DuplicateReviewReadiness {
-    case notSearched, checking, engineUpgrade, olderResult, changed, ready
+    case notSearched, checking, engineUpgrade, olderResult, changed, expired, ready
 
-    init(checking: Bool, supported: Bool, result: DuplicateResult?, staleResultTime: String?) {
+    init(checking: Bool, supported: Bool, result: DuplicateResult?, staleResultTime: String?, independentOwnerAvailable: Bool? = nil) {
         guard let result else { self = .notSearched; return }
         if checking { self = .checking }
         else if !supported { self = .engineUpgrade }
+        else if independentOwnerAvailable == false { self = .expired }
         else if result.time == staleResultTime { self = .changed }
-        else if result.verification != "stable-files-v1" { self = .olderResult }
+        else if result.verification != (independentOwnerAvailable == nil ? "stable-files-v1" : "owned-folder-v1") { self = .olderResult }
         else { self = .ready }
     }
 
@@ -21,6 +22,7 @@ enum DuplicateReviewReadiness {
         case .engineUpgrade: "Update the running ebb to review duplicate removal."
         case .olderResult: "Search again before reviewing these older results."
         case .changed: "Files changed. Search again before reviewing removal."
+        case .expired: "Search this folder again before reviewing removal."
         case .ready: "Files are checked again before removal."
         }
     }

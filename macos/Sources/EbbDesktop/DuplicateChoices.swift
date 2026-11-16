@@ -12,6 +12,7 @@ final class DuplicateChoices: ObservableObject {
     @Published var order: DuplicateMatchOrder = .space
     @Published var scopePath: String?
     @Published var scopeRoot: String?
+    @Published var independentFolder: String?
     @Published var referencePath: String?
     @Published var referenceRoot: String?
     @Published var choosingFolder = false

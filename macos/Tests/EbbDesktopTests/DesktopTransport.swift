@@ -11,17 +11,20 @@ actor DesktopTransport {
     private var scanRequest: ScanRequest?
     private var planRequest: PlanRequest?
     private var duplicateRequest: DuplicatesRequest?
+    private var folderDuplicateRequest: FolderDuplicatesRequest?
     private var retainsOldScan = false
     private var duplicatesRunning = false
     private var capabilities: [String]?
     private var holdsStatus = false
     private var stalePlan = false
+    private var stalePlanCode = "duplicates-changed"
+    private var holdsPlan = false
     private var holdsPaletteSearch = false
     private var scanFailure: (status: Int, code: String)?
     private var heldDetailEndpoint: String?
     private var ageFailure = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
@@ -34,7 +37,9 @@ actor DesktopTransport {
     func lastScanRequest() -> ScanRequest? { scanRequest }
     func lastPlanRequest() -> PlanRequest? { planRequest }
     func lastDuplicateRequest() -> DuplicatesRequest? { duplicateRequest }
-    func rejectStalePlan() { stalePlan = true }
+    func lastFolderDuplicateRequest() -> FolderDuplicatesRequest? { folderDuplicateRequest }
+    func rejectStalePlan(code: String = "duplicates-changed") { stalePlan = true; stalePlanCode = code }
+    func holdPlan() { holdsPlan = true }
     func statusCode(for request: URLRequest) -> Int {
         if request.url?.lastPathComponent == "ages", ageFailure { return 503 }
         if request.httpMethod == "POST", request.url?.lastPathComponent == "scans", let scanFailure { return scanFailure.status }
@@ -54,10 +59,16 @@ actor DesktopTransport {
         let term = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value ?? ""
         counts[endpoint, default: 0] += 1
         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value ?? "/scan"
-        if ((["children", "files", "directory"].contains(endpoint) && path == "/scan/slow") || (endpoint == heldDetailEndpoint && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
+        if ((["children", "files", "directory"].contains(endpoint) && path == "/scan/slow") || (endpoint == heldDetailEndpoint && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "plans" && holdsPlan) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
+        }
+        if url.path.hasPrefix("/api/v1/duplicates/folders") {
+            if request.httpMethod == "POST" { folderDuplicateRequest = try JSONDecoder().decode(FolderDuplicatesRequest.self, from: body(of: request)) }
+            guard let folderDuplicateRequest else { throw URLError(.badServerResponse) }
+            let state = request.httpMethod == "DELETE" ? FolderDuplicatesState(id: endpoint, path: folderDuplicateRequest.path, state: "cancelled") : FolderDuplicateFixtureClient.ready(folderDuplicateRequest)
+            return try JSONEncoder().encode(state)
         }
         let object: [String: Any]
         switch endpoint {
@@ -90,10 +101,11 @@ actor DesktopTransport {
         case "plans":
             if request.httpMethod == "POST" {
                 planRequest = try JSONDecoder().decode(PlanRequest.self, from: body(of: request))
-                if stalePlan { return try JSONSerialization.data(withJSONObject: ["code": "duplicates-changed", "error": "The duplicate result is stale."]) }
+                if stalePlan { return try JSONSerialization.data(withJSONObject: ["code": stalePlanCode, "error": "The duplicate result is stale."]) }
                 return try JSONEncoder().encode(Plan(id: "review-plan", created: "2026-11-14T03:00:00Z", expires: "2026-11-14T03:10:00Z", source: "ui", needsApproval: true))
             }
             return try JSONEncoder().encode(PendingPlans())
+        case "discard": return Data("{}".utf8)
         case "apps": return try JSONEncoder().encode(AppsResponse())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
         case "findings": return try JSONEncoder().encode(FindingsResponse())

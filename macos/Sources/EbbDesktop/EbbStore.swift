@@ -8,7 +8,10 @@ import Foundation
 final class EbbStore: ObservableObject {
     weak var workspaceWindow: NSWindow?
     @Published var connection: EbbConnection = .opening {
-        didSet { capacityState.invalidate() }
+        didSet {
+            capacityState.invalidate()
+            if case .ready(let oldClient) = oldValue, oldClient !== client { folderDuplicateSearch.cancel(clear: true) }
+        }
     }
     @Published var section: SidebarSection = .overview {
         didSet {
@@ -88,6 +91,8 @@ final class EbbStore: ObservableObject {
     let sourceFlowState = SourceFlowState()
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
+    let folderDuplicateSearch = FolderDuplicateSearch()
+    private var folderDuplicateChanges: AnyCancellable?
     @Published var reviewPlan: Plan?
     @Published var reviewOnly = false
     @Published var cleaning = false
@@ -142,6 +147,7 @@ final class EbbStore: ObservableObject {
         brewChanges = self.brewState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         removedAppsChanges = self.removedApps.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        folderDuplicateChanges = folderDuplicateSearch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         bindApplicationObservation()
     }
 
@@ -151,7 +157,7 @@ final class EbbStore: ObservableObject {
     }
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
-    var duplicateRunning: Bool { duplicates?.running == true }
+    var duplicateRunning: Bool { duplicates?.running == true || folderDuplicateSearch.isBusy }
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
@@ -191,6 +197,7 @@ final class EbbStore: ObservableObject {
             invalidateResults()
             await removedApps.stop()
             await appInspection.stop()
+            await folderDuplicateSearch.stop()
             appsState.resetConnection()
             engineCapabilities = capabilities
             supportsAppRemovalSelection = false
@@ -249,6 +256,7 @@ final class EbbStore: ObservableObject {
         await brewState.stop()
         await backgroundItemsState.stop()
         await appInspection.stop()
+        await folderDuplicateSearch.stop()
         await launcher.stop()
         connection = .opening
     }
@@ -344,21 +352,38 @@ final class EbbStore: ObservableObject {
                     return
                 }
             }
-            if request.duplicates != nil {
+            if let duplicateSelection = request.duplicates {
                 let health: Health = try await client.get("/health")
                 guard self.client === client, !Task.isCancelled else { return }
                 supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
-                guard supportsVerifiedDuplicateRemoval else {
+                let supported: Bool
+                if let id = request.folderSearch {
+                    guard folderDuplicateSearch.owns(id: id, resultTime: duplicateSelection.resultTime) else { return }
+                    supported = health.capabilities?.contains("independent-folder-duplicate-removal-v1") == true
+                } else { supported = supportsVerifiedDuplicateRemoval }
+                guard supported else {
                     error = "Duplicate removal needs the updated ebb engine. Update the running ebb, then reconnect and search again."
                     return
                 }
             }
             reviewOnly = false
             let prepared: Plan = try await client.post("/plans", body: request)
-            guard self.client === client, !Task.isCancelled else { return }
+            let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
+            guard self.client === client, !Task.isCancelled, ownsFolder else {
+                if request.folderSearch != nil {
+                    // Retire a received private review even if its presenter or
+                    // connection was cancelled while the plan was being prepared.
+                    await Task {
+                        let _: EmptyResponse? = try? await client.post("/plans/\(prepared.id)/discard", timeout: 30)
+                    }.value
+                }
+                return
+            }
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
+        } catch EbbClientError.http(_, _, let code) where request.folderSearch != nil && ["folder-search-expired", "folder-duplicates-changed"].contains(code ?? "") {
+            if self.client === client, !Task.isCancelled { folderDuplicateSearch.invalidate(id: request.folderSearch); reviewPlan = nil }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "duplicates-changed" && request.duplicates != nil {
             if self.client === client, !Task.isCancelled {
                 staleDuplicateResultTime = request.duplicates?.resultTime
@@ -383,6 +408,7 @@ final class EbbStore: ObservableObject {
         }
         let outcome = try await client.executePlan(plan.id)
         guard self.client === client else { return outcome }
+        folderDuplicateSearch.invalidate()
         reviews.removeAll { $0.id == plan.id }
         let completedPaths = Set(outcome.result.ops.filter { $0.result == "done" }.map(\.path))
         if !completedPaths.isEmpty, appInspection.phase.displayed != nil { await appInspection.stop() }
@@ -401,6 +427,11 @@ final class EbbStore: ObservableObject {
 
     func findDuplicates(minSize: UInt64, path: String? = nil, referencePath: String? = nil) async {
         guard !Task.isCancelled, let client, !working else { return }
+        if let folder = duplicateChoices.independentFolder {
+            guard supportsFolderDuplicates else { error = "Reconnect to an updated ebb engine to search a folder directly."; return }
+            folderDuplicateSearch.search(.init(path: folder, minSize: referencePath == nil ? minSize : nil, referencePath: referencePath), client: client)
+            return
+        }
         if let referencePath {
             guard supportsReferenceDuplicates else { error = "Reconnect to an updated ebb engine to find copies of a selected file."; return }
             guard !referencePath.isEmpty else { error = "Choose a file before finding its copies."; return }
@@ -417,6 +448,7 @@ final class EbbStore: ObservableObject {
 
     func stopDuplicates() async {
         guard !Task.isCancelled, let client, busyAction == nil else { return }
+        if folderDuplicateSearch.isBusy { await folderDuplicateSearch.cancel().value; return }
         busyAction = "Stopping duplicate search…"
         defer { if self.client === client { busyAction = nil } }
         do {

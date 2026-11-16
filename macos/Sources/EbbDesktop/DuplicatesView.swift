@@ -9,13 +9,13 @@ struct DuplicatesView: View {
     @StateObject private var projection = DuplicateResultProjectionCache()
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
-    private var groups: [DuplicateGroup] { store.duplicates?.result?.groups ?? [] }
+    private var groups: [DuplicateGroup] { store.displayedDuplicates?.result?.groups ?? [] }
     private var visibleGroups: [DuplicateGroup] {
-        guard let result = store.duplicates?.result else { projection.clear(); return [] }
+        guard let result = store.displayedDuplicates?.result else { projection.clear(); return [] }
         if result.referencePath != nil { return result.groups }
         return projection.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
     }
-    private var resultFiltered: Bool { store.duplicates?.result?.referencePath == nil && choices.resultFilter.isActive }
+    private var resultFiltered: Bool { store.displayedDuplicates?.result?.referencePath == nil && choices.resultFilter.isActive }
     private func hasExtras(in groups: [DuplicateGroup]) -> Bool {
         groups.contains { group in
             let keeper = group.copyToKeep(preferred: choices.kept[group.id])?.path
@@ -23,20 +23,22 @@ struct DuplicatesView: View {
         }
     }
     private var optionsChanged: Bool {
-        guard let result = store.duplicates?.result else { return false }
+        guard let result = store.displayedDuplicates?.result else { return false }
         let size = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
-        let path = choices.scope(for: store.status?.last?.root) ?? store.status?.last?.root
-        let reference = choices.reference(for: store.status?.last?.root)
+        let path = store.duplicateSearchPath
+        let reference = choices.reference(for: store.duplicateContextRoot)
         return path != result.root || reference != result.referencePath || reference == nil && result.minSize != max(size, 1 << 20)
     }
 
     var body: some View {
-        let result = store.duplicates?.result
-        let outcome = DuplicateSearchOutcome(result: result, running: store.duplicateRunning, error: store.duplicates?.error, stopped: store.duplicates?.stopped ?? false)
+        let result = store.displayedDuplicates?.result
+        let discoveryProblems = choices.independentFolder == nil ? 0 : store.folderDuplicateSearch.phase.displayed?.inventory.problems ?? 0
+        let outcome = DuplicateSearchOutcome(result: result, running: store.displayedDuplicates?.running == true, error: store.displayedDuplicates?.error, stopped: store.displayedDuplicates?.stopped ?? false, discoveryProblems: discoveryProblems)
         let visible = visibleGroups
         let extraBytes = visible.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) }
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
-            supported: store.supportsVerifiedDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime)
+            supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
+            independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil)
         VStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text("Duplicates").font(.system(size: 24, weight: .semibold))
@@ -50,7 +52,9 @@ struct DuplicatesView: View {
                     Text("Compare").tag(true)
                     Text("Groups").tag(false)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 176)
-                if store.busyAction == "Starting duplicate search…" {
+                if store.folderDuplicateSearch.isBusy {
+                    FolderDuplicateProgressView(phase: store.folderDuplicateSearch.phase).frame(width: 300, alignment: .leading)
+                } else if store.busyAction == "Starting duplicate search…" {
                     ProgressView().controlSize(.small)
                     Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 } else if store.duplicateRunning {
@@ -64,11 +68,17 @@ struct DuplicatesView: View {
                         Text("\(result.skipped.formatted()) unchecked").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
                             .help("These files could not be read or changed during the search. Shown matches were still verified by content.")
                     }
+                    if discoveryProblems > 0 {
+                        Text("\(discoveryProblems.formatted()) read issues").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
+                            .help("Some locations could not be read while finding files. Results cover only files that were checked.")
+                    }
                     if optionsChanged { Text("New options apply on search").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize() }
+                } else if !store.supportsFolderDuplicates, store.status?.last == nil {
+                    Text("Scan a disk first, or reconnect to an updated ebb to choose a folder.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }.frame(height: 30).padding(.horizontal, 24).padding(.bottom, 12)
-            if let message = store.duplicates?.error, !message.isEmpty {
+            if let message = store.displayedDuplicates?.error, !message.isEmpty {
                 Text(message).font(.system(size: 13)).foregroundStyle(EbbTheme.orange).lineLimit(2).help(message).padding(.horizontal, 24).padding(.bottom, 10)
             }
             if groups.isEmpty {
@@ -76,8 +86,7 @@ struct DuplicatesView: View {
             } else if comparison, let result {
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !store.working && review.canReview) { group in
-                        let selection = result.removalSelection(keeping: choices.kept, including: [group.id])
-                        Task { await store.plan(.init(source: "ui", duplicates: selection)) }
+                        Task { await store.reviewDuplicateMatches(result, groups: [group.id]) }
                     }
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
@@ -107,8 +116,7 @@ struct DuplicatesView: View {
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
                 Button(resultFiltered ? "Review filtered matches" : "Review extra copies") {
                     if let result {
-                        let selection = result.removalSelection(keeping: choices.kept, including: Set(visible.map(\.id)))
-                        Task { await store.plan(.init(source: "ui", duplicates: selection)) }
+                        Task { await store.reviewDuplicateMatches(result, groups: Set(visible.map(\.id))) }
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
                     .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
@@ -117,7 +125,7 @@ struct DuplicatesView: View {
         // A completed search owns a fresh native layout tree. AppKit document
         // sizing from the previous result must not leak into a different search
         // mode. Search options and keep/preview ownership live in choices.
-        }.id(result?.time).onChange(of: store.duplicates?.result) { _ in
+        }.id(result?.time).onChange(of: store.displayedDuplicates?.result) { _ in
             choices.kept.removeAll(); choices.compared.removeAll(); choices.comparisonScrollPositions.removeAll()
             choices.previews.clear()
         }

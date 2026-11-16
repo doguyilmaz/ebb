@@ -7,21 +7,23 @@ public struct PlanRequest: Codable, Sendable, Equatable {
     public let app: String?
     public let appPaths: [String]?
     public let appInspection: String?
+    public let folderSearch: String?
     public let source: String?
     public let duplicates: DuplicateSelection?
 
-    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, appInspection: String? = nil, source: String? = nil, duplicates: DuplicateSelection? = nil) {
+    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, appInspection: String? = nil, folderSearch: String? = nil, source: String? = nil, duplicates: DuplicateSelection? = nil) {
         self.findingIds = findingIds
         self.paths = paths
         self.preset = preset
         self.app = app
         self.appPaths = appPaths
         self.appInspection = appInspection
+        self.folderSearch = folderSearch
         self.source = source
         self.duplicates = duplicates
     }
 
-    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, appPaths, appInspection, source, duplicates }
+    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, appPaths, appInspection, folderSearch, source, duplicates }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -31,6 +33,7 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         try c.encodeIfPresent(app, forKey: .app)
         try c.encodeIfPresent(appPaths, forKey: .appPaths)
         try c.encodeIfPresent(appInspection, forKey: .appInspection)
+        try c.encodeIfPresent(folderSearch, forKey: .folderSearch)
         try c.encodeIfPresent(source, forKey: .source)
         try c.encodeIfPresent(duplicates, forKey: .duplicates)
     }
@@ -43,6 +46,7 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         app = try c.decodeIfPresent(String.self, forKey: .app)
         appPaths = try c.decodeIfPresent([String].self, forKey: .appPaths)
         appInspection = try c.decodeIfPresent(String.self, forKey: .appInspection)
+        folderSearch = try c.decodeIfPresent(String.self, forKey: .folderSearch)
         source = try c.decodeIfPresent(String.self, forKey: .source)
         duplicates = try c.decodeIfPresent(DuplicateSelection.self, forKey: .duplicates)
     }

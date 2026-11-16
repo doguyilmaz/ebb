@@ -18,7 +18,7 @@ extension EbbStore {
         case "scan.progress": progress = try event.decode(EbbCore.Progress.self)
         case "duplicates.progress":
             liveOperations.duplicates = try event.decode(DuplicateProgress.self)
-            if !duplicateRunning { duplicates = DuplicatesState(running: true, result: duplicates?.result) }
+            if duplicates?.running != true { duplicates = DuplicatesState(running: true, result: duplicates?.result) }
         case "plan.progress":
             if cleaning { liveOperations.cleanup = try event.decode(PlanEvent.self) }
         case "duplicates.done":

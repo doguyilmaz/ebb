@@ -38,6 +38,9 @@ struct EbbWorkspaceView: View {
                 Button(work.title) { store.section = .homebrew }.font(.system(size: 12)).lineLimit(1).help("Show the active Homebrew operation")
             } else if let work = store.backgroundItemsState.work {
                 Button(work.title) { store.section = .background }.font(.system(size: 12)).lineLimit(1).help("Show the active helper request")
+            } else if store.folderDuplicateSearch.isBusy {
+                Button("Finding duplicates · " + (store.duplicateSearchPath.map(DiskFormat.locationName) ?? "Selected folder")) { store.section = .duplicates }
+                    .font(.system(size: 12)).lineLimit(1).help("Show the active folder search")
             } else {
                 Text(store.pendingFolderPath.map { "Opening " + DiskFormat.locationName($0) } ?? (store.section == .explore ? DiskFormat.locationName(store.path) : store.status?.last.map { DiskFormat.locationName($0.root) } ?? "Ready to scan"))
                     .font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(store.section == .explore ? store.path : store.status?.last?.root ?? "")

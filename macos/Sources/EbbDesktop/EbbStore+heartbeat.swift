@@ -12,7 +12,7 @@ extension EbbStore {
             guard self.client === client, !Task.isCancelled else { return }
             await refreshCapacity()
             guard self.client === client, !Task.isCancelled else { return }
-            if duplicateRunning {
+            if duplicates?.running == true {
                 let state: DuplicatesState = try await client.get("/duplicates")
                 guard self.client === client, !Task.isCancelled else { return }
                 duplicates = state
