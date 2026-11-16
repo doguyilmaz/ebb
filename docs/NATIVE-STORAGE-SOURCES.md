@@ -14,7 +14,7 @@ Apple documents [volumeIsLocalKey](https://developer.apple.com/documentation/fou
 
 ## Next implementation and verification
 
-The initial bounded catalog is now implemented and tested in source: [catalog evidence](qa/native-storage-catalog.md). It separates mount records, conventional path candidates and native metadata, with an authenticated machine-token-only endpoint. It does not yet supply the native chooser or custom-root/action lifecycle below.
+The initial bounded catalog is implemented and tested: [catalog evidence](qa/native-storage-catalog.md). It separates mount records, conventional path candidates and native metadata, with an authenticated machine-token-only endpoint. Prepared 341 adds the [native source chooser](qa/native-storage-picker.md), including the existing native custom-folder intake and stale-result checks. Live interaction, atomic action-time root binding and the complete custom-root/provider lifecycle below remain open.
 
 Build one optional source chooser that distinguishes mounted disks from explicitly selected/provider folders, with truthful path, availability, read-only/network/sync metadata and unknown states. Use bounded metadata-only discovery; never recursively inventory or download providers just to populate the chooser. Bind scope to filesystem identity and invalidate on disconnect/replacement. Display sync-deletion implications at the actual action boundary. Existing scan, inspection and removal rules remain authoritative until provider-specific handling has independent correctness evidence.
 

@@ -1,0 +1,23 @@
+{
+  "version": "0.8.95",
+  "build": 341,
+  "sourceCommit": "fe44686",
+  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.95-341/ebb Refined.app",
+  "signatureVerified": true,
+  "helperSignatureVerified": true,
+  "priorAppsPreserved": 67,
+  "priorFilesPreserved": 335,
+  "qaBuildUnchanged": "339",
+  "liveVerification": "pending: cgWindowNotFound",
+  "focusedDistinctTests": 31,
+  "wholeGoalComplete": false,
+  "cleanup": {
+    "removedOwnedBuild": "/private/tmp/ebb-storage-picker-build",
+    "allocatedBytes": 1182035968,
+    "files": 10872,
+    "buildAndTestSessionsTerminal": true,
+    "noOpenFiles": true,
+    "identityChecked": true,
+    "comparisonBundlesRetained": true
+  }
+}
