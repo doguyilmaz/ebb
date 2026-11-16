@@ -5,7 +5,7 @@ import EbbCore
 /// previewed. It informs the choice; it never determines which file is kept.
 final class DuplicateCopyMetadataCell: NSTableCellView {
     let size = NSTextField(labelWithString: "")
-    let modified = NSTextField(labelWithString: "")
+    let modified = DuplicateModifiedDateField(labelWithString: "")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -31,7 +31,7 @@ final class DuplicateCopyMetadataCell: NSTableCellView {
             : "Not recorded"
         size.setAccessibilityLabel("Recoverable space")
         modified.setAccessibilityLabel("Modified")
-        modified.setAccessibilityValue(timestamp)
+        modified.recordedTimestamp = timestamp
         toolTip = "\(size.stringValue)\nModified: \(timestamp)\n\(copy.path)"
         size.toolTip = size.stringValue + ". Estimated space freed if this copy is removed; shared blocks can reduce it."
         modified.toolTip = "Modified: " + timestamp

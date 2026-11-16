@@ -32,6 +32,9 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                     let metadata = try XCTUnwrap(table.view(atColumn: metadataColumn, row: row, makeIfNecessary: false) as? DuplicateCopyMetadataCell)
                     XCTAssertEqual(metadata.size.stringValue, DiskFormat.bytes(copies[row].bytes) + " recoverable")
                     XCTAssertEqual(metadata.modified.stringValue, DiskFormat.fileDate(copies[row].mtime))
+                    XCTAssertEqual(metadata.modified.accessibilityValue() as? String,
+                        Date(timeIntervalSince1970: Double(copies[row].mtime)).formatted(date: .abbreviated, time: .standard))
+                    XCTAssertEqual(metadata.size.accessibilityLabel(), "Recoverable space")
                     XCTAssertTrue(metadata.modified.toolTip?.contains(":") == true, "The tooltip includes the recorded time as well as the displayed day")
                     XCTAssertTrue(metadata.toolTip?.contains(copies[row].path) == true)
                     for field in [metadata.size, metadata.modified] {
@@ -59,6 +62,7 @@ final class DuplicateCopyMetadataTests: XCTestCase {
         XCTAssertEqual(cell.size.stringValue, "0 B recoverable")
         XCTAssertEqual(cell.modified.stringValue, "—")
         XCTAssertEqual(cell.modified.toolTip, "Modified: Not recorded")
+        XCTAssertEqual(cell.modified.accessibilityValue() as? String, "Not recorded")
         XCTAssertFalse(cell.toolTip?.contains("older.pdf") == true)
         XCTAssertTrue(cell.toolTip?.contains("sparse.pdf") == true)
     }
