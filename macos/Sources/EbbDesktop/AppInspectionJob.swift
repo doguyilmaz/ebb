@@ -24,7 +24,10 @@ final class AppInspectionJob {
         if let releaseTask { task = releaseTask }
         else {
             task = Task { [client, request] in
-                do { _ = try await client.cancelApplicationInspection(id: request.id); return true }
+                do {
+                    let state = try await client.cancelApplicationInspection(id: request.id)
+                    return state.id == request.id && ["cancelled", "expired"].contains(state.state)
+                }
                 catch EbbClientError.http(410, _, let code) where code == "app-inspection-expired" { return true }
                 catch { return false }
             }

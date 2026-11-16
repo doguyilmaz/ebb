@@ -14,9 +14,9 @@ final class AppInspectionState: ObservableObject {
     private var choices: [String: Set<String>] = [:]
     private var choiceOrder: [String] = []
     private var choiceKey: String?
+    private(set) var presenceSelection: ApplicationPresenceSelection?
 
     var isBusy: Bool { phase.isBusy }
-    var presenceSelection: ApplicationPresenceSelection? { job?.request.presence }
 
     func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, paths: [String]) {
         inspect(app, client: client, request: ApplicationInspectionRequest(path: app.path, paths: paths))
@@ -33,7 +33,10 @@ final class AppInspectionState: ObservableObject {
         previousWork?.cancel(); expiry?.cancel()
         let nextKey = request.presence.map { "observed:" + $0.session + ":" + $0.candidate } ?? "installed:" + app.path
         let request = AppInspectionJob(client: client, request: request)
-        let token = UUID(); revision = token; job = request
+        let token = UUID(); revision = token
+        // Presentation follows the latest selection immediately. The active
+        // server owner stays retained until its retirement has been confirmed.
+        presenceSelection = request.request.presence
         if let displayed = phase.displayed, displayed.report.application.path == app.path, choiceKey == nextKey { phase = .refreshing(displayed) }
         else { phase = .checking(app); selected = [] }
         choiceKey = nextKey
@@ -52,6 +55,7 @@ final class AppInspectionState: ObservableObject {
                 try await beforeStart?()
                 try Task.checkCancellation()
                 guard self?.revision == token else { return }
+                self?.job = request
                 request.started = true
                 let started = try await client.startApplicationInspection(request.request)
                 let result = started.isTerminal ? started : try await client.waitForApplicationInspection(id: request.request.id)
@@ -93,6 +97,7 @@ final class AppInspectionState: ObservableObject {
             guard self?.revision == token else { return }
             self?.pendingRetirement = released ? nil : request
             self?.job = nil
+            self?.presenceSelection = nil
             if !released, let app = self?.metadata {
                 self?.phase = .failed(app, "The check couldn’t be stopped. Reconnect to check its status.")
             } else { self?.phase = .idle }

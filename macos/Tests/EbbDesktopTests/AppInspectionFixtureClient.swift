@@ -8,6 +8,10 @@ actor AppInspectionFixtureClient: AppInspectionClient {
     private var startObservers: [(Int, CheckedContinuation<Void, Never>)] = []
     private var cancelObservers: [(Int, CheckedContinuation<Void, Never>)] = []
     private var heldStart: CheckedContinuation<Void, Never>?
+    private var heldCancellation: CheckedContinuation<Void, Never>?
+    private var holdsCancellation = false
+    private var refusesCancellation = false
+    private var cancellationReply: ApplicationInspection?
     private var heldWaits: [String: CheckedContinuation<ApplicationInspection, Never>] = [:]
     private var holdFirst: Bool
     private var holdWaits = false
@@ -26,6 +30,10 @@ actor AppInspectionFixtureClient: AppInspectionClient {
         await withCheckedContinuation { cancelObservers.append((count, $0)) }
     }
     func releaseStart() { heldStart?.resume(); heldStart = nil }
+    func holdCancellation(refusing: Bool) { holdsCancellation = true; refusesCancellation = refusing }
+    func releaseCancellation() { heldCancellation?.resume(); heldCancellation = nil }
+    func allowCancellation() { refusesCancellation = false }
+    func replyToCancellation(_ value: ApplicationInspection?) { cancellationReply = value }
     func holdNextWaits() { holdWaits = true }
     func releaseWaits() {
         holdWaits = false
@@ -50,7 +58,13 @@ actor AppInspectionFixtureClient: AppInspectionClient {
         heldWaits.removeValue(forKey: id)?.resume(returning: result(id: id, state: "cancelled"))
         let observers = cancelObservers.filter { cancelled.count >= $0.0 }
         cancelObservers.removeAll { cancelled.count >= $0.0 }; observers.forEach { $0.1.resume() }
+        if holdsCancellation {
+            holdsCancellation = false
+            await withCheckedContinuation { heldCancellation = $0 }
+        }
+        if refusesCancellation { throw URLError(.networkConnectionLost) }
         if cancelGone { throw EbbClientError.http(status: 410, message: "Observation owner retired", code: "app-inspection-expired") }
+        if let cancellationReply { return cancellationReply }
         return result(id: id, state: "cancelled")
     }
     private func result(id: String, state: String) -> ApplicationInspection {

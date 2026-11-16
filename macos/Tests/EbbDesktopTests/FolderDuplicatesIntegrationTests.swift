@@ -1,0 +1,128 @@
+import Combine
+import EbbCore
+import EbbRuntime
+import Foundation
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class FolderDuplicatesIntegrationTests: XCTestCase {
+    func testNativeFolderSearchPreviewsReviewedTrashAndUndoAgainstOwnedHelper() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["EBB_FOLDER_STORE_PROBE"] == "1" else {
+            throw XCTSkip("Run scripts/native-folder-store-smoke.py with an owned helper")
+        }
+        guard environment["EBB_SANDBOX"] == "1", let home = environment["EBB_HOME"],
+              let rawPort = environment["EBB_PORT"], let port = Int(rawPort), (1...65535).contains(port) else {
+            XCTFail("An owned sandbox home and port are required"); return
+        }
+        let root = URL(fileURLWithPath: home).resolvingSymlinksInPath()
+        let temporaryRoot = URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath()
+        let fixture = root.deletingLastPathComponent()
+        guard fixture.deletingLastPathComponent().path == temporaryRoot.path,
+              fixture.lastPathComponent.hasPrefix("ebb-native-folder-store-"), root.lastPathComponent == "home" else {
+            XCTFail("Refusing a non-temporary folder fixture: requested=\(home), resolved=\(root.path)"); return
+        }
+        let token = try String(contentsOf: root.appendingPathComponent(".local/state/ebb/ui-token"), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/api/v1")), token: token)
+        let status: Status = try await client.get("/status?connection=1")
+        guard status.sandboxed, URL(fileURLWithPath: status.defaultRoot).resolvingSymlinksInPath() == root,
+              status.last == nil, !status.scan.running else { XCTFail("Refusing a live or scanned helper"); return }
+        let health: Health = try await client.get("/health")
+        guard health.capabilities?.contains("independent-folder-duplicate-removal-v1") == true else {
+            XCTFail("Helper lacks private folder review"); return
+        }
+        let selected = root.appendingPathComponent("Documents/Selected"), outside = root.appendingPathComponent("Documents/Outside")
+        for directory in [selected, outside, root.appendingPathComponent(".Trash")] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        var expected: [String: Data] = [:], originals = Set<String>(), copies = Set<String>()
+        for (extensionName, data) in try FolderIntegrationMedia.files() {
+            XCTAssertGreaterThan(data.count, 1 << 20, "The real media must cross the private inventory threshold")
+            for name in ["Original", "Copy"] {
+                let file = selected.appendingPathComponent(name + "." + extensionName)
+                try data.write(to: file); expected[file.path] = data
+                if name == "Original" { originals.insert(file.path) } else { copies.insert(file.path) }
+            }
+            let other = outside.appendingPathComponent("Same content." + extensionName)
+            try data.write(to: other); expected[other.path] = data
+        }
+        let store = EbbStore()
+        store.connection = .ready(client); store.engineCapabilities = Set(health.capabilities ?? [])
+        store.status = status; store.section = .duplicates; store.duplicateChoices.independentFolder = selected.path
+        addTeardownBlock { await store.stop() }
+        let ready = try await search(store)
+        XCTAssertEqual(ready.result.groups.count, 2)
+        XCTAssertTrue(ready.result.groups.allSatisfy { $0.copies.count == 2 })
+        XCTAssertEqual(ready.inventory.problems, 0)
+        let loader = DuplicatePreviewLoader()
+        for group in ready.result.groups {
+            let keeper = try XCTUnwrap(group.copies.first { originals.contains($0.path) })
+            XCTAssertNotNil(keeper.stamp)
+            let previewRequest = DuplicatePreviewRequest(path: keeper.path, logicalBytes: group.size, modified: keeper.mtime,
+                resultTime: ready.result.time, stamp: keeper.stamp)
+            let first = try await loader.load(previewRequest)
+            XCTAssertFalse(first.png.isEmpty)
+            if keeper.path.hasSuffix(".pdf") {
+                XCTAssertEqual(first.pageCount, 2)
+                let second = try await loader.load(previewRequest.selectingPage(2))
+                XCTAssertNotEqual(first.png, second.png)
+            } else { XCTAssertEqual(first.detail, "768 × 768") }
+            store.duplicateChoices.kept[group.id] = keeper.path
+        }
+        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)))
+        XCTAssertNil(store.error)
+        let plan = try XCTUnwrap(store.reviewPlan)
+        XCTAssertTrue(plan.needsApproval)
+        XCTAssertEqual(Set(plan.items.map(\.path)), copies)
+        XCTAssertTrue(plan.items.allSatisfy { $0.blocked == nil || $0.blocked == "" })
+        do {
+            let _: PlanResult = try await client.post("/plans/\(plan.id)/execute")
+            XCTFail("An unapproved private review executed")
+        } catch EbbClientError.http(let code, _, let reason) {
+            XCTAssertEqual(code, 409); XCTAssertEqual(reason, "needs-approval")
+        }
+        let execution = try await store.execute(plan, approveOnly: false)
+        let outcome = try XCTUnwrap(execution)
+        XCTAssertEqual(outcome.result.done, 2, "\(outcome.result)")
+        guard outcome.result.done == 2 else { return }
+        XCTAssertFalse(outcome.requiresAttention)
+        XCTAssertNil(store.folderDuplicateSearch.phase.ready)
+        for path in copies { XCTAssertFalse(FileManager.default.fileExists(atPath: path)) }
+        for path in originals { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), expected[path]) }
+        for operation in outcome.result.ops { _ = try await client.restoreOperation(operation) }
+        for (path, data) in expected { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), data) }
+        store.reviewPlan = nil
+        let reference = selected.appendingPathComponent("Original.png").path
+        let referenceReady = try await search(store, reference: reference)
+        XCTAssertEqual(referenceReady.result.referencePath, reference)
+        XCTAssertEqual(referenceReady.result.groups.count, 1)
+        let final: Status = try await client.get("/status")
+        XCTAssertNil(final.last); XCTAssertFalse(final.scan.running)
+        await store.stop()
+        let retired = try await client.folderDuplicates(id: referenceReady.id)
+        XCTAssertEqual(retired.state, "cancelled")
+        XCTAssertNil(retired.result)
+        do {
+            let selection = referenceReady.result.removalSelection(keeping: store.duplicateChoices.kept,
+                including: Set(referenceReady.result.groups.map(\.id)))
+            let _: Plan = try await client.post("/plans", body: PlanRequest(folderSearch: referenceReady.id,
+                source: "ui", duplicates: selection))
+            XCTFail("Stopped private search authorized a new review")
+        } catch EbbClientError.http(let code, _, let reason) {
+            XCTAssertEqual(code, 410); XCTAssertEqual(reason, "folder-search-expired")
+        }
+        print("ok    native folder search, guarded PNG/PDF previews, exact-keeper review, Trash/Undo and no global scan")
+    }
+
+    private func search(_ store: EbbStore, reference: String? = nil) async throws -> FolderDuplicateReady {
+        let finished = expectation(description: "Real helper completes native folder search")
+        let observation = store.folderDuplicateSearch.$phase.sink { phase in
+            if case .ready = phase { finished.fulfill() }
+            else if case .failed = phase { finished.fulfill() }
+        }
+        await store.findDuplicates(minSize: 1 << 20, referencePath: reference)
+        await fulfillment(of: [finished], timeout: 30); observation.cancel()
+        return try XCTUnwrap(store.folderDuplicateSearch.phase.ready, "\(store.folderDuplicateSearch.phase)")
+    }
+}
