@@ -1,0 +1,34 @@
+{
+  "version": "0.8.101",
+  "build": 347,
+  "sourceCommit": "8dd5052",
+  "duplicateContinuityCommit": "811ed79",
+  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.101-347/ebb Refined.app",
+  "signatureVerified": true,
+  "helperSignatureVerified": true,
+  "releaseSwiftBuildSeconds": 56.9,
+  "priorAppsPreserved": 73,
+  "priorFilesPreserved": 365,
+  "qaBuild": "347",
+  "focusedAcceptedNativeTests": 34,
+  "storageRaceTestFunctions": 7,
+  "storageHTTPRaceTestFunctions": 3,
+  "packagedHelperFixturePassed": true,
+  "liveCatalogCorrectionVerified": true,
+  "duplicateFirstFrameAcceptance": "open; no accepted paint fix",
+  "rejectedExperimentalBuilds": [
+    344,
+    346
+  ],
+  "wholeGoalComplete": false,
+  "cleanup": {
+    "removedOwnedBuild": "/private/tmp/ebb-duplicate-paint-build",
+    "allocatedBytes": 1187500032,
+    "files": 10922,
+    "buildAndTestSessionsTerminal": true,
+    "noOpenFiles": true,
+    "identityChecked": true,
+    "comparisonBundlesRetained": true,
+    "ownedPreviewFilesUnchanged": 6
+  }
+}
