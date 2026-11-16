@@ -11,7 +11,15 @@ func (a *App) Sources() (sources.Flows, error) {
 	if err != nil {
 		return sources.Flows{}, err
 	}
-	return sources.Build(r.Tree, a.Links, a.Env.Home(), a.View(r).Findings), nil
+	env, validateHome := a.inspectionEnvironment(r.Tree)
+	if err := validateHome(); err != nil {
+		return sources.Flows{}, err
+	}
+	out := sources.Build(r.Tree, a.Links, env.Home(), a.View(r).Findings)
+	if err := validateHome(); err != nil {
+		return sources.Flows{}, err
+	}
+	return out, nil
 }
 
 // findPackages is sources.FindPackages; a variable so a test can hold an
@@ -25,19 +33,30 @@ func (a *App) Packages() (sources.Packages, error) {
 	if err != nil {
 		return sources.Packages{}, err
 	}
+	env, validateHome := a.inspectionEnvironment(r.Tree)
+	if err := validateHome(); err != nil {
+		return sources.Packages{}, err
+	}
+	home := env.Home()
 	a.mu.Lock()
-	if a.packages.scan == r.Meta.ID && a.packages.scan != "" {
+	if a.packages.scan == r.Meta.ID && a.packages.scan != "" && a.packages.home == home {
 		p := a.packages.result
 		a.mu.Unlock()
+		if err := validateHome(); err != nil {
+			return sources.Packages{}, err
+		}
 		return p, nil
 	}
 	dropped := a.packages.dropped
 	a.mu.Unlock()
-	p := findPackages(r.Tree, a.Links, a.Env.Home(), func(p string) ([]byte, error) { return sys.ReadSmall(p, 1<<20) }, 200)
+	p := findPackages(r.Tree, a.Links, home, func(p string) ([]byte, error) { return sys.ReadSmall(p, 1<<20) }, 200)
+	if err := validateHome(); err != nil {
+		return sources.Packages{}, err
+	}
 	a.mu.Lock()
 	// A cleanup that ended meanwhile kept the scan's ID, not these packages.
 	if a.packages.dropped == dropped {
-		a.packages.scan, a.packages.result = r.Meta.ID, p
+		a.packages.scan, a.packages.home, a.packages.result = r.Meta.ID, home, p
 	}
 	a.mu.Unlock()
 	return p, nil
@@ -46,5 +65,5 @@ func (a *App) Packages() (sources.Packages, error) {
 // dropPackages forgets the packages of a scan that changed but kept its ID.
 // The caller holds a.mu.
 func (a *App) dropPackages() {
-	a.packages.scan, a.packages.dropped = "", a.packages.dropped+1
+	a.packages.scan, a.packages.home, a.packages.dropped = "", "", a.packages.dropped+1
 }

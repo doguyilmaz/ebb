@@ -14,7 +14,14 @@ func (a *App) Apps(ctx context.Context) (api.AppsResponse, error) {
 	if err != nil {
 		return api.AppsResponse{}, err
 	}
-	list, _ := apps.Source{Env: a.Env, Tree: r.Tree, Links: a.Links}.Installed(ctx)
+	env, validateHome := a.inspectionEnvironment(r.Tree)
+	if err := validateHome(); err != nil {
+		return api.AppsResponse{}, err
+	}
+	list, _ := apps.Source{Env: env, Tree: r.Tree, Links: a.Links}.Installed(ctx)
+	if err := validateHome(); err != nil {
+		return api.AppsResponse{}, err
+	}
 	out := api.AppsResponse{Apps: list}
 	if list == nil {
 		out.Apps = []apps.App{}

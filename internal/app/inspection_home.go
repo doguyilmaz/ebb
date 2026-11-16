@@ -12,7 +12,7 @@ import (
 var errInspectionHomeChanged = errors.New("the home folder changed while its scan was being analyzed; scan again")
 
 // inspectionEnvironment reconciles the configured home's spelling with the
-// scanned tree. It changes only home-relative detection, not the application's
+// scanned tree. It changes only home-relative analysis/read projections, not the application's
 // environment, catalog observations, scan binding or removal protections.
 // Literal rule paths remain literal. No children are traversed or resolved here.
 func (a *App) inspectionEnvironment(t *tree.Tree) (sys.Env, func() error) {

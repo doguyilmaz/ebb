@@ -57,6 +57,7 @@ type App struct {
 	cleaning bool
 	packages struct {
 		scan   string
+		home   string // effective home spelling used by this scan projection
 		result sources.Packages
 		// dropped counts the times the cache was emptied.
 		dropped uint64
