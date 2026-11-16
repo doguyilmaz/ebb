@@ -1,0 +1,41 @@
+{
+  "source": "fad8900",
+  "version": "0.8.120",
+  "build": 366,
+  "package": {
+    "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.120-366/ebb Refined.app",
+    "sha256": {
+      "Contents/Info.plist": "11f5290bcbde7cf3ffce8ee75640cd022923f7c9981db1c6f7caf07a39a60a9f",
+      "Contents/_CodeSignature/CodeResources": "454fd51dad5fd3fe7bdc0ea3381153618a296bbbbe2ddbd78d498215c67cfddf",
+      "Contents/MacOS/EbbDesktop": "4d823007ec617c21cccda2ba7eb1a07be61d52cd59016d49e6773a39d091f000",
+      "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "Contents/Helpers/ebb": "90986e2daa1a08856a755cf73639dadce382b262563d0a3b9b0d62ee27072c39"
+    },
+    "strictDeepSignatureVerified": true
+  },
+  "tests": {
+    "xctestPassed": 11,
+    "swiftTestingPassed": 1,
+    "skipped": 0,
+    "failures": 0,
+    "log": "/tmp/ebb-size-format-366-final.log"
+  },
+  "preservedPreviousApps": 92,
+  "preservedPreviousAppFiles": 460,
+  "preservedPreviewFiles": 6,
+  "preservedAssociationFiles": 4,
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-size-format-366-build",
+      "allocatedBytes": 1209303040,
+      "files": 11037
+    },
+    {
+      "path": "/private/tmp/ebb-size-format-366-go-cache",
+      "allocatedBytes": 164790272,
+      "files": 1789
+    }
+  ],
+  "runningQAAppBuild": 361,
+  "allSevenParentWorkstreams": "open"
+}
