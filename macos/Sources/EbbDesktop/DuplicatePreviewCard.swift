@@ -8,9 +8,12 @@ struct DuplicatePreviewCard: View {
     let resultTime: String
     let kept: Bool
     let reveal: (String) -> Void
+    let root: String?
+    let keep: (() -> Void)?
     var previewHeight: CGFloat = 100
     @StateObject private var preview: DuplicatePreviewState
-    init(copy: DuplicateCopy, size: UInt64, resultTime: String, kept: Bool, reveal: @escaping (String) -> Void, previewHeight: CGFloat = 100, cache: DuplicatePreviewCache) {
+    init(copy: DuplicateCopy, size: UInt64, resultTime: String, kept: Bool, reveal: @escaping (String) -> Void, previewHeight: CGFloat = 100, cache: DuplicatePreviewCache, root: String? = nil, keep: (() -> Void)? = nil) {
+        self.root = root; self.keep = keep
         self.copy = copy; self.size = size; self.resultTime = resultTime; self.kept = kept; self.reveal = reveal; self.previewHeight = previewHeight
         let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: size, modified: copy.mtime, resultTime: resultTime, stamp: copy.stamp)
         _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request))
@@ -21,7 +24,13 @@ struct DuplicatePreviewCard: View {
             HStack {
                 Label(kept ? "Kept copy" : "Compare with", systemImage: kept ? "checkmark.circle.fill" : "doc.on.doc")
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
-                Spacer()
+                Spacer(minLength: 8)
+                if !kept, let keep {
+                    Button("Keep this", action: keep).buttonStyle(.borderless)
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.tide)
+                        .help("Keep this copy instead. Nothing is removed until you review and confirm.")
+                        .accessibilityLabel("Keep previewed copy: \(copy.path)")
+                }
                 Button { reveal(copy.path) } label: { Image(systemName: "arrow.up.forward.square") }
                     .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
             }.frame(height: 20)
@@ -48,18 +57,7 @@ struct DuplicatePreviewCard: View {
                 case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
                 }
             }.frame(height: previewHeight)
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(URL(fileURLWithPath: copy.path).lastPathComponent)
-                        .font(.system(size: 14, weight: .medium))
-                    Text(URL(fileURLWithPath: copy.path).deletingLastPathComponent().path)
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                }.lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).help(copy.path)
-                VStack(alignment: .trailing, spacing: 5) {
-                    Text("\(DiskFormat.bytes(copy.bytes)) on disk").monospacedDigit()
-                    Text(DiskFormat.fileDate(copy.mtime))
-                }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize()
-            }.frame(height: 38, alignment: .top)
+            DuplicatePreviewCaption(copy: copy, root: root).frame(height: 38)
         }.frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 
 struct DuplicateMatchList: NSViewRepresentable {
     let groups: [DuplicateGroup]
-    let choices: DuplicateChoices
+    @ObservedObject var choices: DuplicateChoices
 
     func makeCoordinator() -> DuplicateMatchListCoordinator { DuplicateMatchListCoordinator(choices: choices) }
     func makeNSView(context: Context) -> NSScrollView {

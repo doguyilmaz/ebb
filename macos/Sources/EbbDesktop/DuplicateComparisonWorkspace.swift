@@ -39,9 +39,9 @@ struct DuplicateComparisonWorkspace: View {
                         comparisonSizeButton
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 20) {
-                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + keeper.path)
+                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root).frame(width: previewWidth).id(result.time + keeper.path)
                         Divider()
-                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + other.path)
+                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root, keep: { choices.keep(other.path, in: group) }).frame(width: previewWidth).id(result.time + other.path)
                     }.frame(width: contentWidth, height: previewHeight + 76)
                     if !enlarged {
                     HStack {
