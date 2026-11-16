@@ -19,4 +19,21 @@ import XCTest
         }
         XCTAssertTrue(FolderBreadcrumb.trail(path: "/Scan/Work", root: "Scan").isEmpty)
     }
+
+    func testCanonicalServicePathsKeepTheirExactSpelling() throws {
+        let root = "/private/tmp/ebb-breadcrumb-" + UUID().uuidString
+        let paths = [root, root + "/Originals", root + "/Originals/東京 #1 %"]
+        try FileManager.default.createDirectory(atPath: paths.last!, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        XCTAssertEqual(FolderBreadcrumb.trail(path: paths.last!, root: root).map(\.path), paths)
+        XCTAssertEqual(FolderBreadcrumb.trail(path: root, root: root).map(\.path), [root])
+        XCTAssertTrue(FolderBreadcrumb.trail(path: root + "/Originals", root: String(root.dropFirst("/private".count))).isEmpty,
+            "The client must not invent filesystem alias equivalence for service navigation")
+    }
+
+    func testLexicalCleanupDoesNotResolveLocalFilesystemAliases() {
+        XCTAssertEqual(FolderBreadcrumb.trail(path: "/private/tmp/Scan//Work/./Draft/../Final/", root: "/private/tmp/Scan/").map(\.path),
+            ["/private/tmp/Scan", "/private/tmp/Scan/Work", "/private/tmp/Scan/Work/Final"])
+        XCTAssertTrue(FolderBreadcrumb.trail(path: "/Scan/../../Scan", root: "/Scan").isEmpty)
+    }
 }
