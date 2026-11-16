@@ -35,10 +35,30 @@ final class DuplicatePreviewTests: XCTestCase {
         let consumer = try XCTUnwrap(CGDataConsumer(data: data))
         var box = CGRect(x: 0, y: 0, width: 400, height: 600)
         let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &box, nil))
-        for _ in 0..<2 { context.beginPDFPage(nil); context.setFillColor(CGColor(gray: 0.4, alpha: 1)); context.fill(box.insetBy(dx: 20, dy: 20)); context.endPDFPage() }
+        for gray in [0.2, 0.8] { context.beginPDFPage(nil); context.setFillColor(CGColor(gray: gray, alpha: 1)); context.fill(box.insetBy(dx: 20, dy: 20)); context.endPDFPage() }
         context.closePDF(); try (data as Data).write(to: file)
         let preview = try await DuplicatePreviewLoader().load(request(file))
         XCTAssertEqual(preview.detail, "Page 1 of 2"); XCTAssertNotNil(NSBitmapImageRep(data: preview.png))
+        XCTAssertEqual(preview.pageCount, 2)
+        let next = try await DuplicatePreviewLoader().load(request(file).selectingPage(2))
+        XCTAssertEqual(next.detail, "Page 2 of 2"); XCTAssertEqual(next.pageCount, 2)
+        XCTAssertNotEqual(preview.png, next.png, "Different pages must render different page content")
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: next.png))
+        XCTAssertLessThanOrEqual(max(bitmap.pixelsWide, bitmap.pixelsHigh), 768)
+        for page in [0, -1, 3, Int.max] {
+            do { _ = try await DuplicatePreviewLoader().load(request(file).selectingPage(page)); XCTFail("Invalid page accepted") }
+            catch DuplicatePreviewError.invalidPage {} catch { XCTFail("Unexpected error: \(error)") }
+        }
+        XCTAssertEqual(try Data(contentsOf: file), data as Data)
+        let beforeReplacement = try request(file)
+        try Data([1, 2, 3]).write(to: file, options: .atomic)
+        do { _ = try await DuplicatePreviewLoader().load(beforeReplacement.selectingPage(2)); XCTFail("A later page must revalidate file identity") }
+        catch DuplicatePreviewError.changed {} catch { XCTFail("Unexpected error: \(error)") }
+    }
+    func testInvalidImagePageIsRejectedBeforeReading() async {
+        let loader = DuplicatePreviewLoader(read: { _ in XCTFail("Invalid image page should not open the file"); return Data() })
+        do { _ = try await loader.load(.init(path: "/fixture/image.png", logicalBytes: 1, modified: 1, resultTime: "fixture", page: 2)); XCTFail("Image page two accepted") }
+        catch DuplicatePreviewError.invalidPage {} catch { XCTFail("Unexpected error: \(error)") }
     }
     func testChangedSizeDateOversizedAndUnsupportedFilesAreRejectedBeforePreview() throws {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }

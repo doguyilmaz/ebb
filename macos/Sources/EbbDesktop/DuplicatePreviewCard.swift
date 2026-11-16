@@ -37,7 +37,14 @@ struct DuplicatePreviewCard: View {
                     }
                 case .loading: ProgressView("Reading preview…").font(.system(size: 12))
                 case let .ready(image, detail):
-                    VStack(spacing: 4) { Image(nsImage: image).resizable().scaledToFit(); Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary) }.padding(8)
+                    VStack(spacing: 4) {
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .overlay(alignment: .topTrailing) {
+                                if preview.isLoading { ProgressView().controlSize(.small).padding(5).background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5)).accessibilityLabel("Reading PDF page") }
+                            }
+                        if (preview.pageCount ?? 0) > 1 { DuplicatePreviewPageControls(preview: preview, request: request, role: kept ? "Kept copy" : "Comparison copy") }
+                        else { Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary).frame(height: 24) }
+                    }.padding(8)
                 case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
                 }
             }.frame(height: previewHeight)

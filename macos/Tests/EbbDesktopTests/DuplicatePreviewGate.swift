@@ -12,5 +12,5 @@ actor DuplicatePreviewGate {
         if pending != nil { return }
         await withCheckedContinuation { started = $0 }
     }
-    func release() { pending?.resume(returning: .init(png: .init(), detail: "unused")); pending = nil }
+    func release(_ preview: DuplicatePreview = .init(png: .init(), detail: "unused")) { pending?.resume(returning: preview); pending = nil }
 }

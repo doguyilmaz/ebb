@@ -4,9 +4,10 @@ import XCTest
 
 @MainActor
 enum RenderedViewText {
-    static func frames(in view: NSView, labels: [String]) throws -> [String: CGRect] {
-        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
+    static func frames(in view: NSView, labels: [String], region: CGRect? = nil) throws -> [String: CGRect] {
+        let bounds = region ?? view.bounds
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: bounds))
+        view.cacheDisplay(in: bounds, to: bitmap)
         let image = try XCTUnwrap(bitmap.cgImage)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -22,9 +23,9 @@ enum RenderedViewText {
                 guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]),
                       let rectangle = try text.boundingBox(for: range) else { continue }
                 let box = rectangle.boundingBox
-                frames[label] = CGRect(x: box.minX * view.bounds.width,
-                    y: (view.isFlipped ? 1 - box.maxY : box.minY) * view.bounds.height,
-                    width: box.width * view.bounds.width, height: box.height * view.bounds.height)
+                frames[label] = CGRect(x: bounds.minX + box.minX * bounds.width,
+                    y: bounds.minY + (view.isFlipped ? 1 - box.maxY : box.minY) * bounds.height,
+                    width: box.width * bounds.width, height: box.height * bounds.height)
             }
         }
         return frames

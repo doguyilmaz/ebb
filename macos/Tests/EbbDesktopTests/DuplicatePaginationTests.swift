@@ -1,0 +1,102 @@
+import AppKit
+import Combine
+import EbbCore
+import EbbRuntime
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class DuplicatePaginationTests: XCTestCase {
+    private func request(_ name: String = "document.pdf", result: String = "result", inode: UInt64 = 1) -> DuplicatePreviewRequest {
+        .init(path: "/fixture/" + name, logicalBytes: 32, modified: 1, resultTime: result,
+              stamp: .init(dev: 1, ino: inode, size: 32, modified: 1, changed: 1, mode: 420, links: 1))
+    }
+    private func image() throws -> NSImage {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 300, height: 440, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 300, height: 440))
+        context.setFillColor(CGColor(red: 0.2, green: 0.45, blue: 0.65, alpha: 1)); context.fill(CGRect(x: 30, y: 360, width: 150, height: 24))
+        context.setFillColor(CGColor(gray: 0.65, alpha: 1))
+        for row in 0..<10 { context.fill(CGRect(x: 30, y: 320 - row * 22, width: row % 3 == 0 ? 170 : 240, height: 5)) }
+        let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage()))
+        let image = NSImage(size: NSSize(width: 300, height: 440)); image.addRepresentation(bitmap); return image
+    }
+    private func png(_ image: NSImage) throws -> Data {
+        try XCTUnwrap((image.representations.first as? NSBitmapImageRep)?.representation(using: .png, properties: [:]))
+    }
+
+    func testPagesHaveSeparateCacheKeysAndRecreatedCardsRestoreTheirLastOpenedPage() throws {
+        let cache = DuplicatePreviewCache(capacity: 2), first = request(), second = request().selectingPage(2), image = try image()
+        cache.insert(image, detail: "Page 1 of 3", pageCount: 3, for: first)
+        cache.insert(image, detail: "Page 2 of 3", pageCount: 3, for: second)
+        XCTAssertNotEqual(first, second)
+        let state = DuplicatePreviewState(load: { _ in XCTFail("Warm page should not reread the file"); throw DuplicatePreviewError.unavailable }, cache: cache, request: first)
+        XCTAssertEqual(state.pageNumber, 2); XCTAssertEqual(state.pageCount, 3)
+        guard case let .ready(_, detail) = state.phase else { return XCTFail("Opened page was not restored") }
+        XCTAssertEqual(detail, "Page 2 of 3")
+        state.showPage(1, for: first); XCTAssertEqual(state.pageNumber, 1); XCTAssertFalse(state.isLoading)
+        cache.insert(image, detail: "Page 3 of 3", pageCount: 3, for: first.selectingPage(3))
+        XCTAssertNil(cache.preview(for: second), "Page images share the same bounded LRU capacity")
+        XCTAssertNil(cache.mostRecentPage(for: request(inode: 2)))
+        XCTAssertNil(cache.mostRecentPage(for: request(result: "new")))
+        XCTAssertNil(cache.preview(for: first))
+    }
+
+    func testPendingPageKeepsTheVisibleImageAndOnlyCommitsItsNumberOnSuccess() async throws {
+        let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), first = try image()
+        cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
+        let state = DuplicatePreviewState(load: { request in XCTAssertEqual(request.page, 2); return await gate.load() }, cache: cache, request: request)
+        state.showPage(2, for: request); await gate.waitUntilStarted()
+        XCTAssertTrue(state.isLoading); XCTAssertEqual(state.pageNumber, 1)
+        guard case let .ready(visible, _) = state.phase else { return XCTFail("Paging must not flash an empty well") }
+        XCTAssertTrue(visible === first)
+        let completed = expectation(description: "Second page committed")
+        let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
+        await gate.release(.init(png: try png(image()), detail: "Page 2 of 3", pageCount: 3))
+        await fulfillment(of: [completed], timeout: 3); subscription.cancel()
+        XCTAssertEqual(state.pageNumber, 2); XCTAssertEqual(state.pageCount, 3)
+        XCTAssertEqual(cache.preview(for: request.selectingPage(2))?.detail, "Page 2 of 3")
+        state.showPage(0, for: request); state.showPage(4, for: request)
+        XCTAssertFalse(state.isLoading); XCTAssertEqual(state.pageNumber, 2)
+    }
+
+    func testCancelledPageCannotReplaceARestoredPageOrEnterTheCache() async throws {
+        let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), image = try image()
+        cache.insert(image, detail: "Page 1 of 2", pageCount: 2, for: request)
+        let state = DuplicatePreviewState(load: { _ in await gate.load() }, cache: cache, request: request)
+        state.showPage(2, for: request); await gate.waitUntilStarted()
+        let retired = state.cancel(); state.start(request)
+        await gate.release(.init(png: try png(image), detail: "Page 2 of 2", pageCount: 2))
+        await retired?.value
+        // The gate resumes the retired task; state/cache authority was already revoked.
+        XCTAssertFalse(state.isLoading); XCTAssertEqual(state.pageNumber, 1)
+        guard case let .ready(_, detail) = state.phase else { return XCTFail("Restored page disappeared") }
+        XCTAssertEqual(detail, "Page 1 of 2")
+        XCTAssertNil(cache.preview(for: request.selectingPage(2)))
+    }
+
+    func testLoadedPageControlsFitBothPairedPreviewSizesAndAppearances() throws {
+        for dark in [false, true] {
+            for height in [100.0, 220.0, 480.0] {
+                let cache = DuplicatePreviewCache(), request = request()
+                cache.insert(try image(), detail: "Page 12 of 120", pageCount: 120, for: request.selectingPage(12))
+                let copy = DuplicateCopy(path: request.path, mtime: 1, bytes: 32, stamp: request.stamp)
+                let view = DuplicatePreviewCard(copy: copy, size: 32, resultTime: "result", kept: true, reveal: { _ in }, previewHeight: height, cache: cache)
+                let (host, window) = AppLibraryFixture.mount(view.font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: 320, height: height + 130))
+                defer { window.contentView = nil }; window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
+                if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("pdf-pages-\(Int(height))-\(dark ? "dark" : "light").png"))
+                }
+                // Inspect the actual controls/footer, not the document's own graphics,
+                // which can redirect Vision's whole-image text segmentation.
+                let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 120 : 0, width: host.bounds.width, height: 120)
+                let labels = try RenderedViewText.frames(in: host, labels: ["Page", "of 120", "document.pdf"], region: footer)
+                print("PDF_PAGE_LAYOUT height=\(height) dark=\(dark) labels=\(labels)")
+                for label in ["Page", "of 120", "document.pdf"] { XCTAssertNotNil(labels[label], label) }
+                let filename = try XCTUnwrap(labels["document.pdf"]), page = try XCTUnwrap(labels["Page"])
+                XCTAssertLessThan(page.maxY, filename.minY, "Pagination must stay inside the preview well")
+            }
+        }
+    }
+}
