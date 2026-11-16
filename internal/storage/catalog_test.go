@@ -123,3 +123,26 @@ func TestCatalogContainerFailureDoesNotBecomeEmptySuccess(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogDoesNotInventConventionalFoldersWhenObservationFails(t *testing.T) {
+	for _, failure := range []error{syscall.ELOOP, os.ErrPermission, errors.New("metadata read failed")} {
+		t.Run(reason(failure), func(t *testing.T) {
+			r := reader{now: time.Now, disks: func() []volume.Disk { return nil },
+				names: func(context.Context, string, int) ([]string, bool, error) { return nil, false, nil },
+				observe: func(_ context.Context, path string) (walk.StorageFolder, error) {
+					return walk.StorageFolder{}, &os.PathError{Op: "observe", Path: path, Err: failure}
+				}}
+			got, err := discover(context.Background(), "/home", r)
+			if err != nil || len(got.Folders) != 0 || len(got.Issues) != 7 {
+				t.Fatalf("guessed names became folders, or incomplete discovery was hidden: %+v %v", got, err)
+			}
+			seen := map[string]bool{}
+			for _, issue := range got.Issues {
+				if issue.Reason != reason(failure) || seen[issue.Path] || !filepath.IsAbs(issue.Path) {
+					t.Fatalf("lost per-location failure: %+v", got.Issues)
+				}
+				seen[issue.Path] = true
+			}
+		})
+	}
+}

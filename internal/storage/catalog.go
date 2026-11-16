@@ -86,6 +86,14 @@ func discover(ctx context.Context, home string, r reader) (Catalog, error) {
 		if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 			return nil
 		}
+		if err != nil && origin == "conventional-location" {
+			// This is only a guessed name. An ancestor error can occur before
+			// the candidate's existence is known; do not manufacture a folder.
+			// Enumerated provider entries have separate name evidence and may
+			// remain visible below as unverified, never selectable observations.
+			out.Issues = append(out.Issues, Issue{Path: path, Reason: reason(err)})
+			return nil
+		}
 		item := Folder{Name: name, Path: path, Origin: origin, State: "unverified"}
 		if err != nil {
 			item.Reason = reason(err)
