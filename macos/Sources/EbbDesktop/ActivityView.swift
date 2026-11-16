@@ -52,7 +52,9 @@ struct ActivityView: View {
     private func refresh() { guard let client = store.client else { return }; Task { await state.load(client: client, paged: store.engineCapabilities.contains("operation-pages-v1")) } }
     private func footer(shown: Int) -> some View {
         HStack(spacing: 12) {
-            if state.phase.loading { ProgressView().controlSize(.mini) }
+            ZStack {
+                if state.phase.loading { ProgressView().controlSize(.mini) }
+            }.frame(width: 12, height: 12)
             if case let .failed(error, needsRefresh) = state.phase {
                 Text(needsRefresh ? "History needs a refresh" : "Older history couldn’t be loaded").foregroundStyle(EbbTheme.orange).help(error)
                 Button(needsRefresh ? "Refresh" : "Try again") {

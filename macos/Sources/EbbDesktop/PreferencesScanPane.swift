@@ -9,7 +9,7 @@ struct PreferencesScanPane: View {
                 HStack(spacing: 12) {
                     TextField("This Mac", text: $state.root).textFieldStyle(.roundedBorder).accessibilityLabel("Default scan location")
                     Button("Choose folder…", action: chooseFolder)
-                    if !state.root.isEmpty { Button("Use this Mac") { state.root = "" }.buttonStyle(.borderless) }
+                    Button("Use this Mac") { state.root = "" }.buttonStyle(.borderless).disabled(state.root.isEmpty)
                 }
                 Text("Your default location for a scan. Leave empty to scan this Mac; you can choose another folder from the toolbar anytime.")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)

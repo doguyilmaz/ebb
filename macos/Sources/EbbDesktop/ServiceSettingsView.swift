@@ -27,105 +27,62 @@ struct ServiceSettingsView: View {
     private var serviceRunning: Bool { serviceChange?.isFinished == false || (action != nil && action != "web") }
     private var sampleWorkspace: Bool { store.status?.sandboxed == true || ProcessInfo.processInfo.environment["EBB_SANDBOX"] == "1" }
     private var details: String {
-        [serviceError, serviceChange?.error, daemon?.error].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        [daemon == nil ? error : nil, serviceError, serviceChange?.error, daemon?.error].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+    private var statusDescription: String {
+        guard let daemon else { return error == nil ? "Checking the background service…" : "The service status couldn’t be read." }
+        guard daemon.supported else { return "Background service management is unavailable on this Mac." }
+        return daemon.waiting ? "Installed. It takes over when the current connection closes." : daemon.running ? "Running since \(DiskFormat.date(daemon.started))." : daemon.installed ? "Installed, currently stopped." : "Off. ebb runs while the app is open."
     }
     private var summary: String {
         if let serviceError { return serviceError }
+        if daemon == nil { return error == nil ? "Reading the current setup. No service changes are being made." : "Try again, or open Details for the full error." }
         if let serviceChange, !serviceChange.isFinished { return serviceChange.summary }
         if !(daemon?.error ?? "").isEmpty { return "A background check needs attention." }
         return serviceChange?.summary ?? "Your saved results stay available during service changes."
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let daemon, daemon.supported {
-                EbbCard {
-                    Text("Background service").font(EbbTheme.strong(15))
-                    Text(daemon.waiting ? "Installed. It takes over when the current connection closes." : daemon.running ? "Running since \(DiskFormat.date(daemon.started))." : daemon.installed ? "Installed, currently stopped." : "Off. ebb runs while the app is open.")
-                        .foregroundStyle(EbbTheme.secondary).lineLimit(2).frame(minHeight: 36, alignment: .topLeading)
-                    Text("Keeps your scan fresh while the Mac is idle and on power. It never cleans by itself.")
-                        .foregroundStyle(EbbTheme.muted)
-                    HStack {
-                        Group {
-                            if daemon.installed {
-                                Button("Review update or restart…") { perform("restart") }
-                                Button("Turn off…") { perform("uninstall") }
-                            } else { Button("Run in the background…") { perform("install") } }
-                        }.disabled(action != nil || serviceRunning || serviceChange?.recovery == true || store.working || sampleWorkspace)
-                            .help(sampleWorkspace ? "Service changes are unavailable in the sample workspace." : "Review the service setup before confirming a change")
-                        if !daemon.log.isEmpty { Button("Show log") { store.reveal(daemon.log) } }
-                    }
-                    HStack(alignment: .top, spacing: 8) {
-                        ProgressView().controlSize(.small).opacity(serviceRunning ? 1 : 0).frame(width: 16, height: 16)
-                        Text(summary)
-                            .font(.system(size: 13)).foregroundStyle(serviceError != nil || !daemon.error.isEmpty || ["failed", "restored"].contains(serviceChange?.phase ?? "") ? EbbTheme.orange : EbbTheme.muted)
-                            .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    }.frame(height: 38, alignment: .top)
-                    HStack(spacing: 14) {
-                        let hasDetails = !details.isEmpty
-                        Button("Details") { showingServiceDetails = true }
-                            .opacity(hasDetails ? 1 : 0).disabled(!hasDetails).accessibilityHidden(!hasDetails)
-                            .popover(isPresented: $showingServiceDetails) {
-                                WorkspaceScrollView { Text(details).font(.system(size: 14)).textSelection(.enabled).padding(18) }.frame(width: 390, height: 240)
-                            }
-                        let hasLog = !(serviceChange?.log ?? "").isEmpty
-                        Button("Show change log") { if let log = serviceChange?.log { store.reveal(log) } }
-                            .opacity(hasLog ? 1 : 0).disabled(!hasLog).accessibilityHidden(!hasLog)
-                        let needsRecovery = serviceChange?.recovery == true
-                        Button("Restore previous setup…") { perform("recover") }
-                            .opacity(needsRecovery ? 1 : 0).accessibilityHidden(!needsRecovery)
-                            .disabled(!needsRecovery || serviceRunning || store.working || sampleWorkspace)
-                        Spacer(minLength: 0)
-                    }.font(.system(size: 13)).frame(height: 24)
-                }
-            }
-            if !serviceOnly, !ignored.isEmpty {
-                EbbCard {
-                    Text("Ignored findings").font(EbbTheme.strong(15))
-                    ForEach(ignored) { finding in
-                        HStack {
-                            Text(finding.title)
-                            Spacer()
-                            Button("Show again") {
-                                Task { await store.ignore(finding); await load() }
+        Group {
+            if serviceOnly { serviceCard }
+            else {
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        serviceCard
+                        if !ignored.isEmpty {
+                            EbbCard {
+                                Text("Ignored findings").font(EbbTheme.strong(15))
+                                WorkspaceScrollView {
+                                    VStack(spacing: 12) {
+                                        ForEach(ignored) { finding in
+                                            HStack {
+                                                Text(finding.title).lineLimit(2)
+                                                Spacer()
+                                                Button("Show again") { Task { await store.ignore(finding); await load() } }
+                                            }
+                                        }
+                                    }
+                                }.frame(height: min(144, CGFloat(ignored.count) * 42))
                             }
                         }
-                    }
-                }
-            }
-            if !serviceOnly, let web {
-                EbbCard {
-                    Text("Web access").font(EbbTheme.strong(15))
-                    Text("Pages allowed to connect to the engine on this Mac.").foregroundStyle(EbbTheme.muted)
-                    ForEach(web.allowed, id: \.self) { origin in
-                        HStack {
-                            Text(origin).font(EbbTheme.mono(13)).textSelection(.enabled)
-                            if web.paired.contains(origin) { EbbBadge(text: "Paired") }
-                            Spacer()
-                            Button("Remove") { Task { await deny(origin) } }.disabled(action != nil)
+                        if daemon != nil, let error {
+                            Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.orange).lineLimit(3).help(error)
+                            Button("Retry") { Task { await load() } }
                         }
-                    }
-                    if web.allowed.isEmpty { Text("No pages are allowed.").foregroundStyle(EbbTheme.muted) }
-                }
-            }
-            if !serviceOnly, !disks.isEmpty {
-                EbbCard {
-                    Text("Available disks").font(EbbTheme.strong(15))
-                    ForEach(disks) { disk in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(disk.name).font(EbbTheme.medium(14))
-                                Text("\(DiskFormat.bytes(disk.free)) free · \(disk.fs)\(disk.readOnly ? " · read only" : "")").foregroundStyle(EbbTheme.muted)
-                            }
-                            Spacer()
-                            Button("Scan") { Task { await store.scan(root: disk.path) } }.disabled(store.working)
+                    }.frame(maxWidth: .infinity, alignment: .topLeading)
+                    VStack(spacing: 18) {
+                        ConnectionAccessCard(access: web, connected: store.client != nil, failed: error != nil, busy: action != nil) { origin in
+                            Task { await deny(origin) }
                         }
-                    }
-                }
+                        ConnectionDisksCard(disks: disks, loaded: web != nil, connected: store.client != nil, failed: error != nil, busy: store.working) { disk in
+                            Task { await store.scan(root: disk.path) }
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .topLeading)
+                }.fixedSize(horizontal: false, vertical: true)
             }
-            if let error { Text(error).foregroundStyle(EbbTheme.orange); Button("Retry") { Task { await load() } } }
         }.font(EbbTheme.body(14)).task(id: store.client.map(ObjectIdentifier.init)) {
             reviewState.close()
+            web = nil; disks = []; ignored = []
             if action == "web" { webRequest = nil; action = nil }
             await load()
         }
@@ -140,6 +97,56 @@ struct ServiceSettingsView: View {
                 if let action, action != "web" { await runAction(action) }
                 else if let change = serviceChange, !change.isFinished { await trackChange(change, previousPID: try? await service.pid(), client: store.client) }
             }
+    }
+
+    private var serviceCard: some View {
+        EbbCard {
+            Text("Background service").font(EbbTheme.strong(15))
+            Text(statusDescription)
+                .foregroundStyle(EbbTheme.secondary).lineLimit(2).frame(minHeight: 36, alignment: .topLeading)
+            Text("Keeps your scan fresh while the Mac is idle and on power. It never cleans by itself.")
+                .foregroundStyle(EbbTheme.muted)
+            HStack {
+              if let daemon, daemon.supported {
+                Group {
+                    if daemon.installed {
+                        Button("Update or restart…") { perform("restart") }
+                        Button("Turn off…") { perform("uninstall") }
+                    } else { Button("Run in the background…") { perform("install") } }
+                }.disabled(action != nil || serviceRunning || serviceChange?.recovery == true || store.working || sampleWorkspace)
+                    .help(sampleWorkspace ? "Service changes are unavailable in the sample workspace." : "Review the service setup before confirming a change")
+              } else if daemon == nil, error != nil {
+                Button("Try again") { Task { await load() } }
+              }
+            }.frame(height: 28, alignment: .leading)
+            HStack(alignment: .top, spacing: 8) {
+                ZStack {
+                    if serviceRunning || (daemon == nil && error == nil) { ProgressView().controlSize(.small) }
+                }.frame(width: 16, height: 16)
+                Text(summary)
+                    .font(.system(size: 13)).foregroundStyle(serviceError != nil || (daemon == nil && error != nil) || !(daemon?.error ?? "").isEmpty || ["failed", "restored"].contains(serviceChange?.phase ?? "") ? EbbTheme.orange : EbbTheme.muted)
+                    .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: 38, alignment: .top)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    if let daemon, !daemon.log.isEmpty { Button("Service log") { store.reveal(daemon.log) } }
+                    let hasDetails = !details.isEmpty
+                    Button("Details") { showingServiceDetails = true }
+                        .opacity(hasDetails ? 1 : 0).disabled(!hasDetails).accessibilityHidden(!hasDetails)
+                        .popover(isPresented: $showingServiceDetails) {
+                            WorkspaceScrollView { Text(details).font(.system(size: 14)).textSelection(.enabled).padding(18) }.frame(width: 390, height: 240)
+                        }
+                    let hasLog = !(serviceChange?.log ?? "").isEmpty
+                    Button("Change log") { if let log = serviceChange?.log { store.reveal(log) } }
+                        .opacity(hasLog ? 1 : 0).disabled(!hasLog).accessibilityHidden(!hasLog)
+                }.frame(height: 24)
+                let needsRecovery = serviceChange?.recovery == true
+                Button("Restore previous setup…") { perform("recover") }
+                    .opacity(needsRecovery ? 1 : 0).accessibilityHidden(!needsRecovery)
+                    .disabled(!needsRecovery || serviceRunning || store.working || sampleWorkspace)
+                    .frame(height: 24)
+            }.font(.system(size: 13)).buttonStyle(.borderless).frame(height: 56, alignment: .topLeading)
+        }
     }
 
     private func load() async {
