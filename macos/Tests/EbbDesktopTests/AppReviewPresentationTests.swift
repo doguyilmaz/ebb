@@ -73,6 +73,12 @@ final class AppReviewPresentationTests: XCTestCase {
                 window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
                 defer { window.contentView = nil }
                 details.layoutSubtreeIfNeeded()
+                let scroll = try XCTUnwrap(AppLibraryFixture.views(details).compactMap { $0 as? NSScrollView }.first)
+                let document = try XCTUnwrap(scroll.documentView)
+                XCTAssertGreaterThan(document.bounds.height, scroll.contentView.bounds.height)
+                XCTAssertLessThanOrEqual(scroll.contentView.bounds.height, 270)
+                document.scroll(NSPoint(x: 0, y: document.bounds.height))
+                XCTAssertEqual(scroll.documentVisibleRect.maxY, document.bounds.maxY, accuracy: 1)
                 let bitmap = try XCTUnwrap(details.bitmapImageRepForCachingDisplay(in: details.bounds))
                 details.cacheDisplay(in: details.bounds, to: bitmap)
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
@@ -80,6 +86,37 @@ final class AppReviewPresentationTests: XCTestCase {
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-review-\(relation)-\(scheme == .dark ? "dark" : "light").png"))
                 }
             }
+        }
+    }
+
+    func testShortDetailsFitTheirContentWithoutAReservedScrollArea() throws {
+        let items = [
+            PlanItem(path: "/SampleDisk/short.txt", safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: container, safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor Studio", role: "data", relation: "container-metadata", identifier: "org.fixture.Harbor")),
+        ]
+        for scheme in [ColorScheme.light, .dark] {
+            var heights: [CGFloat] = []
+            for (index, item) in items.enumerated() {
+                let host = NSHostingView(rootView: PlanItemDetails(item: item).background(EbbTheme.paper).environment(\.colorScheme, scheme))
+                host.frame.size = host.fittingSize
+                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.contentView = host
+                window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                defer { window.contentView = nil }
+                host.layoutSubtreeIfNeeded()
+                let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+                let document = try XCTUnwrap(scroll.documentView)
+                XCTAssertEqual(document.bounds.height, scroll.contentView.bounds.height, accuracy: 1)
+                XCTAssertLessThan(scroll.contentView.bounds.height, index == 0 ? 60 : 210)
+                XCTAssertEqual(host.bounds.width, 420, accuracy: 1)
+                heights.append(host.bounds.height)
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-review-short-\(index)-\(scheme == .dark ? "dark" : "light").png"))
+                }
+            }
+            XCTAssertGreaterThan(heights[1], heights[0] + 60)
         }
     }
 
