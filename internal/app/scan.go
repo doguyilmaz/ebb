@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"time"
@@ -169,6 +170,9 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	}
 	var errText []string
 	for _, e := range errs {
+		if errors.Is(e, errInspectionHomeChanged) {
+			return nil, e
+		}
 		errText = append(errText, e.Error())
 	}
 	meta.Time, meta.Root, meta.Used, meta.Free, meta.Scanned = started, a.Links.Display(root), vol.Used, vol.Free, scanned

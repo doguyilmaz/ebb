@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -35,7 +36,12 @@ func (a *App) refreshRestoredPath(path string) error {
 	}
 	updated.Meta.Scanned, updated.Meta.Files = root.Alloc, uint64(root.Files)
 	updated.Meta.Dirs = updated.Tree.DirectoryCount()
-	findings, _ := a.inspectFindings(ctx, updated.Tree, updated.Volume, a.Env.Now())
+	findings, inspectionErrors := a.inspectFindings(ctx, updated.Tree, updated.Volume, a.Env.Now())
+	for _, err := range inspectionErrors {
+		if errors.Is(err, errInspectionHomeChanged) {
+			return fmt.Errorf("restored %s, but could not refresh its scan: %w", path, err)
+		}
+	}
 	updated.Findings = findings
 	saved, err := a.saveLast(&updated)
 	if err != nil {

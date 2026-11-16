@@ -14,7 +14,15 @@ func (a *App) inspectFindings(ctx context.Context, t *tree.Tree, vol volume.Brea
 	cfg := a.Config()
 	var large rules.Size
 	_ = large.UnmarshalText([]byte(cfg.Scan.LargeFile))
-	dc := &detect.Context{Tree: t, Volume: vol, Env: a.Env, Rules: a.Rules, History: a.History, Links: a.Links,
+	env, validateHome := a.inspectionEnvironment(t)
+	if err := validateHome(); err != nil {
+		return nil, []error{err}
+	}
+	dc := &detect.Context{Tree: t, Volume: vol, Env: env, Rules: a.Rules, History: a.History, Links: a.Links,
 		Now: now, StaleAfter: time.Duration(cfg.Scan.StaleDays) * 24 * time.Hour, LargeFile: uint64(large)}
-	return detect.Run(ctx, dc)
+	findings, errs := detect.Run(ctx, dc)
+	if err := validateHome(); err != nil {
+		return nil, append(errs, err)
+	}
+	return findings, errs
 }
