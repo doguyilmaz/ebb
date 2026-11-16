@@ -5,12 +5,14 @@ struct FindingDetailView: View {
     @ObservedObject var store: EbbStore
     let finding: FindingView
     let context: FindingDetailContext
+    let showLocations: (() -> Void)?
     @State private var ignoring = false
     @State private var ignored: Bool
     @State private var showsNote = false
 
-    init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline) {
+    init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; self.context = context
+        self.showLocations = showLocations
         _ignored = State(initialValue: finding.ignored)
     }
 
@@ -20,28 +22,13 @@ struct FindingDetailView: View {
                 Text("Why it’s here").font(.system(size: 15, weight: .semibold))
                 Text(finding.why).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text("After removal").font(.system(size: 15, weight: .semibold))
-                Text(finding.impact).foregroundStyle(EbbTheme.secondary).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }
-            if let action = finding.actions.first {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: action.kind == "trash" ? "trash" : action.kind == "manual" ? "info.circle" : "wrench.adjustable")
-                        .foregroundStyle(EbbTheme.muted).frame(width: 18).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(action.kind == "manual" ? "Handle in the owning app" : action.kind == "trash" ? "Move to Trash" : action.kind == "delete" || action.kind == "empty-trash" ? "Delete permanently" : "Use the app’s cleanup tool").font(.system(size: 14, weight: .medium))
-                        if let hint = action.hint, !hint.isEmpty {
-                            DisclosureGroup("Action details") {
-                                Text(hint).font(.system(size: 13, design: .monospaced)).textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
-                            }
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
+            FindingImpactSummary(finding: finding)
             if finding.alloc > finding.bytes {
                 Text("\(DiskFormat.bytes(finding.alloc - finding.bytes)) is shared with copies elsewhere and would stay.")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            if context == .inspector, !finding.targets.isEmpty, let showLocations {
+                FindingLocationsPreview(targets: finding.targets, reveal: store.reveal, showAll: showLocations)
             }
             if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {
                 DisclosureGroup("Evidence & context") {
@@ -54,7 +41,7 @@ struct FindingDetailView: View {
                 }
             }
             if context == .inline, !finding.targets.isEmpty {
-                DisclosureGroup("\(finding.targets.count.formatted()) recorded locations") {
+                DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
                     FindingLocationsView(targets: finding.targets, findingID: finding.id, reveal: store.reveal).frame(height: 280).padding(.top, 10)
                 }
             }

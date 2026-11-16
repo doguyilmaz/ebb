@@ -43,7 +43,8 @@ struct FindingInspectorView: View {
                 FindingLocationsView(targets: finding.targets, findingID: finding.id, state: locationsState, reveal: store.reveal)
             } else {
                 WorkspaceScrollView {
-                    FindingDetailView(store: store, finding: finding, context: .inspector).padding(24)
+                    FindingDetailView(store: store, finding: finding, context: .inspector,
+                        showLocations: { showsLocations = true }).padding(24)
                 }
             }
             Divider()

@@ -46,7 +46,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         if id.rawValue == "name" {
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? FindingLocationCell ?? FindingLocationCell()
             cell.identifier = id
-            cell.name.stringValue = displayName(target.path)
+            cell.name.stringValue = target.cleanupLocationName
             cell.name.textColor = .labelColor
             cell.location.stringValue = target.path
             cell.location.textColor = .secondaryLabelColor
@@ -59,7 +59,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             cell.path = target.path
             cell.button.target = self; cell.button.action = #selector(revealButton(_:))
             cell.button.isEnabled = interactive && (target.path as NSString).isAbsolutePath
-            cell.button.setAccessibilityLabel("Show \(displayName(target.path)) in Finder")
+            cell.button.setAccessibilityLabel("Show \(target.cleanupLocationName) in Finder")
             return cell
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
@@ -82,12 +82,6 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
     func copyCurrent() {
         guard !isDetached, interactive, let row = table?.selectedRow, targets.indices.contains(row) else { return }
         copy(targets[row].path)
-    }
-    private func displayName(_ path: String) -> String {
-        guard (path as NSString).isAbsolutePath else { return path }
-        let url = URL(fileURLWithPath: path)
-        let parent = url.deletingLastPathComponent().lastPathComponent
-        return parent.isEmpty || parent == "/" ? url.lastPathComponent : parent + " / " + url.lastPathComponent
     }
     private func copy(_ path: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(path, forType: .string) }
     @objc private func copyLocation(_ item: NSMenuItem) { if !isDetached, let path = item.representedObject as? String { copy(path) } }

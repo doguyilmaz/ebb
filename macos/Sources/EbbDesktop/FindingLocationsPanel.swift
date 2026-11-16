@@ -20,7 +20,9 @@ struct FindingLocationsPanel: View {
             HStack {
                 switch phase {
                 case .loading: Text("Preparing locations…")
-                case .ready(let rows): Text(query.isEmpty ? "\(total.formatted()) recorded locations" : "\(rows.count.formatted()) of \(total.formatted()) locations")
+                case .ready(let rows): Text(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "\(total.formatted()) recorded \(total == 1 ? "location" : "locations")"
+                    : "\(rows.count.formatted()) of \(total.formatted()) \(total == 1 ? "location" : "locations")")
                 case .failed(_, let message):
                     Text("Locations couldn’t be prepared").foregroundStyle(EbbTheme.orange).help(message)
                     Button("Retry", action: retry).buttonStyle(.borderless)
