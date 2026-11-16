@@ -6,12 +6,13 @@ struct PaletteSearchInput: NSViewRepresentable {
     let submit: () -> Void
     let move: (Int) -> Void
     let cancel: () -> Void
+    var placeholder = "Search tasks and files"
 
     func makeCoordinator() -> PaletteSearchInputCoordinator { PaletteSearchInputCoordinator(input: self) }
     func makeNSView(context: Context) -> PaletteSearchField {
         let field = PaletteSearchField()
         field.font = .systemFont(ofSize: 16)
-        field.placeholderString = "Search tasks and files"
+        field.placeholderString = placeholder
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -24,6 +25,7 @@ struct PaletteSearchInput: NSViewRepresentable {
     }
     func updateNSView(_ field: PaletteSearchField, context: Context) {
         context.coordinator.input = self
+        field.placeholderString = placeholder
         if field.stringValue != text { field.stringValue = text }
     }
 }

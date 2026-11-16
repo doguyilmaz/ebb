@@ -6,10 +6,16 @@ struct QuickActionsPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("What would you like to do?").font(.system(size: 21, weight: .semibold))
-                Text("Start with a task. Review the details before making changes.")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("What would you like to do?").font(.system(size: 21, weight: .semibold))
+                    Text("Review the details before making changes.")
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                }
+                Spacer(minLength: 0)
+                Button { choose(.search) } label: {
+                    Label("Search…", systemImage: "magnifyingglass")
+                }.buttonStyle(.bordered).help("Search all tasks, files and pages · ⌘K")
             }.padding(.horizontal, 12)
             HStack(alignment: .top, spacing: 12) {
                 ForEach(QuickActionGroup.allCases) { group in

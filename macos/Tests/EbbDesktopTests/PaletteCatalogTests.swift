@@ -3,6 +3,17 @@ import XCTest
 
 @MainActor
 final class PaletteCatalogTests: XCTestCase {
+    func testScopesPartitionTheCatalogWithoutDroppingAnyDestination() {
+        let entries = PaletteCatalog.commands(in: EbbStore(), disks: [], query: "")
+        let filtered = [PaletteScope.tasks, .files, .places].flatMap { scope in entries.filter { scope.includes($0.group) } }
+        XCTAssertEqual(Set(filtered.map(\.id)), Set(entries.map(\.id)))
+        XCTAssertEqual(filtered.count, entries.count)
+        XCTAssertTrue(PaletteGroup.allCases.allSatisfy { PaletteScope.all.includes($0) })
+        XCTAssertTrue(PaletteScope.files.includes(.files))
+        XCTAssertTrue(PaletteScope.places.includes(.disks))
+        XCTAssertFalse(PaletteScope.tasks.includes(.files))
+    }
+
     func testEveryExistingPageAndQuickTaskRemainsAvailable() {
         let entries = PaletteCatalog.commands(in: EbbStore(), disks: [], query: "")
         for page in SidebarSection.allCases { XCTAssertTrue(entries.contains { $0.id == "page:" + page.rawValue }) }

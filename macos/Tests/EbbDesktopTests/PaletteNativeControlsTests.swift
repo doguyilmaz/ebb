@@ -79,7 +79,7 @@ final class PaletteNativeControlsTests: XCTestCase {
     }
 
     func testSearchPanelStaysWithinTheScreenAndCentersOverTheWorkspace() {
-        let size = NSSize(width: 640, height: 514)
+        let size = CommandSearchPanel.contentSize
         let parent = NSRect(x: 0, y: 0, width: 1200, height: 800)
         let screen = NSRect(x: 0, y: 0, width: 1800, height: 1100)
         let origin = CommandSearchPanel.origin(size: size, parent: parent, screen: screen)

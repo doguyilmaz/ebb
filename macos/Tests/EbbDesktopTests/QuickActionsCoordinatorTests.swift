@@ -5,6 +5,25 @@ import XCTest
 
 @MainActor
 final class QuickActionsCoordinatorTests: XCTestCase {
+    func testSearchOpensOnlyAfterDismissalInTheOriginatingWindow() throws {
+        let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
+        let coordinator = QuickActionsCoordinator(store: store, popover: popover)
+        defer { coordinator.detach(); window.contentView = nil }
+        let button = NSButton(); window.contentView = button
+        coordinator.toggle(button)
+        let panel = try XCTUnwrap(popover.contentViewController as? NSHostingController<QuickActionsPanel>).rootView
+        panel.choose(.search)
+        XCTAssertFalse(store.showCommands)
+        XCTAssertNil(store.commandSearchOwner)
+        popover.finishClosing()
+        XCTAssertTrue(store.showCommands)
+        XCTAssertTrue(store.commandSearchOwner === window)
+        store.showCommands = false; store.commandSearchOwner = nil
+        coordinator.popoverDidClose(Notification(name: NSPopover.didCloseNotification, object: popover))
+        XCTAssertFalse(store.showCommands)
+        XCTAssertNil(store.commandSearchOwner)
+    }
+
     func testSelectionWaitsForDismissalAndRunsOnlyOnce() throws {
         let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
         let coordinator = QuickActionsCoordinator(store: store, popover: popover)

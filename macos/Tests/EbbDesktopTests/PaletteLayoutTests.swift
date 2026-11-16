@@ -32,7 +32,7 @@ final class PaletteLayoutTests: XCTestCase {
     }
 
     func testSearchContentAndListFitThePanel() throws {
-        let size = NSSize(width: 640, height: 514)
+        let size = CommandSearchPanel.contentSize
         let panel = CommandSearchPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         let host = NSHostingController(rootView: EbbCommandPalette(store: EbbStore()))
         panel.installContent(host, size: size)
@@ -56,5 +56,38 @@ final class PaletteLayoutTests: XCTestCase {
         if let scroll = view as? NSScrollView { return scroll }
         for child in view.subviews { if let scroll = findScroll(in: child) { return scroll } }
         return nil
+    }
+
+    func testScopesKeepTheSameFieldListAndPanelBoundsInBothAppearances() throws {
+        for dark in [false, true] {
+            let state = PaletteSearchState(), store = EbbStore()
+            let size = CommandSearchPanel.contentSize
+            let panel = CommandSearchPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+            let host = NSHostingController(rootView: EbbCommandPalette(store: store, state: state).environment(\.colorScheme, dark ? .dark : .light))
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            panel.installContent(host, size: size)
+            defer { panel.contentViewController = nil }
+            host.view.layoutSubtreeIfNeeded()
+            let field = try XCTUnwrap(SourcesFixture.views(host.view).compactMap { $0 as? PaletteSearchField }.first)
+            let scroll = try XCTUnwrap(findScroll(in: host.view))
+            let table = try XCTUnwrap(scroll.documentView as? PaletteTableView)
+            let frame = scroll.convert(scroll.bounds, to: host.view)
+            for scope in [PaletteScope.files, .tasks, .places, .all, .files] {
+                state.scope = scope
+                state.query = "cleanup"
+                host.view.layoutSubtreeIfNeeded()
+                XCTAssertEqual(panel.contentLayoutRect.size, size)
+                XCTAssertEqual(host.view.bounds.size, size)
+                XCTAssertTrue(findScroll(in: host.view) === scroll)
+                XCTAssertTrue(scroll.documentView === table)
+                XCTAssertTrue(SourcesFixture.views(host.view).contains { $0 === field })
+                XCTAssertEqual(field.stringValue, "cleanup")
+                XCTAssertEqual(field.placeholderString, scope.placeholder)
+                XCTAssertEqual(scroll.convert(scroll.bounds, to: host.view), frame)
+                XCTAssertTrue(host.view.bounds.contains(frame))
+                let commands = PaletteCatalog.commands(in: store, disks: [], query: state.query).filter { scope.includes($0.group) }
+                XCTAssertEqual(table.numberOfRows, PaletteResultRow.rows(commands).count)
+            }
+        }
     }
 }

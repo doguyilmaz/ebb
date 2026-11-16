@@ -35,7 +35,7 @@ final class CommandSearchCoordinator: NSObject, NSWindowDelegate {
                 store.showCommands = false
                 return
             }
-            let size = NSSize(width: 640, height: 514)
+            let size = CommandSearchPanel.contentSize
             let search = CommandSearchPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
             search.title = "Search ebb"
             search.isFloatingPanel = true

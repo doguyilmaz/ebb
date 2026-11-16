@@ -1,7 +1,7 @@
 import Foundation
 
 enum QuickActionDestination {
-    case task(WorkspaceQuickAction), changes, refresh, service, help
+    case task(WorkspaceQuickAction), changes, refresh, service, help, search
 
     @MainActor func perform(in store: EbbStore) {
         switch self {
@@ -12,6 +12,7 @@ enum QuickActionDestination {
         case .refresh: Task { await store.refresh() }
         case .service: if store.reviewPlan == nil { store.showServiceSettings = true }
         case .help: store.showHelp = true
+        case .search: store.showCommands = true
         }
     }
 }

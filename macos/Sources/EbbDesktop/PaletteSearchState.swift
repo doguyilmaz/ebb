@@ -6,11 +6,13 @@ final class PaletteSearchState: ObservableObject {
     @Published var query = "" {
         didSet {
             guard oldValue != query else { return }
-            request = UUID()
-            files = []
-            selectedID = nil
-            searching = query.trimmingCharacters(in: .whitespacesAndNewlines).count > 1
-            error = nil
+            invalidateSearch()
+        }
+    }
+    @Published var scope: PaletteScope = .all {
+        didSet {
+            guard oldValue != scope else { return }
+            invalidateSearch()
         }
     }
     @Published var selectedID: String?
@@ -19,6 +21,14 @@ final class PaletteSearchState: ObservableObject {
     @Published private(set) var searching = false
     @Published private(set) var error: String?
     private var request = UUID()
+
+    private func invalidateSearch() {
+        request = UUID()
+        files = []
+        selectedID = nil
+        searching = scope.searchesFiles && query.trimmingCharacters(in: .whitespacesAndNewlines).count > 1
+        error = nil
+    }
 
     func selection(in commands: [PaletteCommand]) -> String? {
         commands.first(where: { $0.id == selectedID })?.id ?? commands.first?.id
@@ -36,7 +46,12 @@ final class PaletteSearchState: ObservableObject {
         files = []
         error = nil
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard term.count > 1, hasScan, let client else { searching = false; return }
+        guard scope.searchesFiles, term.count > 1, hasScan else { searching = false; return }
+        guard let client else {
+            searching = false
+            error = "The background service is not connected."
+            return
+        }
         searching = true
         defer { if request == current { searching = false } }
         do {

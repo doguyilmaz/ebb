@@ -1,6 +1,7 @@
 import AppKit
 
 final class CommandSearchPanel: NSPanel {
+    static let contentSize = NSSize(width: 640, height: 556)
     override var canBecomeKey: Bool { true }
 
     func installContent(_ controller: NSViewController, size: NSSize) {

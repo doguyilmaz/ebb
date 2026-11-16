@@ -35,6 +35,7 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
         let destination = pending; pending = nil
         guard let store, let owner, owner.isVisible, owner.attachedSheet == nil else { return }
         // Native dismissal completion, not a timer, admits any following sheet.
+        if case .search = destination { store.commandSearchOwner = owner }
         destination?.perform(in: store)
     }
     func detach() {
