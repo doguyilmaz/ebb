@@ -48,7 +48,7 @@ final class DuplicateReferenceTests: XCTestCase {
     func testSwitchingBetweenBroadAndReferenceResultsKeepsRightHandActionsVisible() throws {
         let store = try OverviewFixture.store(); store.section = .duplicates
         store.engineCapabilities = ["duplicate-reference-search-v1", "verified-duplicate-removal-v1"]
-        let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: "/SampleDisk/original.png"), .init(path: "/SampleDisk/copy.png")])
+        let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: "/tmp/ebb-desktop-qa-fixture/SampleDisk/Duplicate preview QA — long workspace/Originals/original.png"), .init(path: "/tmp/ebb-desktop-qa-fixture/SampleDisk/Duplicate preview QA — long workspace/Copies/copy.png")])
         store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "initial", groups: [group], verification: "stable-files-v1"))
         let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
         defer { window.contentView = nil }
@@ -60,6 +60,7 @@ final class DuplicateReferenceTests: XCTestCase {
             XCTAssertEqual(outline.numberOfRows, 2)
             let frame = try XCTUnwrap(outline.enclosingScrollView).convert(outline.enclosingScrollView!.bounds, to: host)
             XCTAssertTrue(host.bounds.contains(frame))
+            XCTAssertLessThanOrEqual(outline.rect(ofColumn: 2).maxX, outline.visibleRect.maxX + 1, "Finder and keep columns must stay inside the native viewport")
             let words = try RenderedViewText.frames(in: host, labels: ["Review match", "Keep this"])
             for label in ["Review match", "Keep this"] {
                 let bounds = try XCTUnwrap(words[label], "Right-hand action must be painted after switching result mode")

@@ -12,6 +12,8 @@ struct DuplicateComparisonWorkspace: View {
     var body: some View {
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
         GeometryReader { geometry in
+        let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
+        let previewWidth = max(0, (detailWidth - 81) / 2)
         let previewHeight = enlarged ? max(100, geometry.size.height - 196) : min(220, max(100, geometry.size.height - 430))
         HStack(spacing: 0) {
             if result.referencePath == nil {
@@ -34,9 +36,9 @@ struct DuplicateComparisonWorkspace: View {
                         comparisonSizeButton
                     }.frame(height: 24)
                     HStack(alignment: .top, spacing: 20) {
-                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).id(result.time + keeper.path)
+                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + keeper.path)
                         Divider()
-                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).id(result.time + other.path)
+                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + other.path)
                     }.frame(height: enlarged ? max(220, geometry.size.height - 79) : previewHeight + 120)
                     if !enlarged {
                     HStack {
@@ -47,7 +49,7 @@ struct DuplicateComparisonWorkspace: View {
                     DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }.padding(20).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))
@@ -56,7 +58,8 @@ struct DuplicateComparisonWorkspace: View {
                     Button("Show all matches") { choices.filter = ""; choices.category = .all }
                 }.foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
+        }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
+            .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
         }.onExitCommand { enlarged = false }
     }
 

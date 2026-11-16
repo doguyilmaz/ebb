@@ -56,6 +56,6 @@ struct DuplicatePreviewCard: View {
                 Spacer(minLength: 0)
                 Text("\(DiskFormat.bytes(copy.bytes)) on disk").monospacedDigit()
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-        }.frame(maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
+        }.frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
     }
 }
