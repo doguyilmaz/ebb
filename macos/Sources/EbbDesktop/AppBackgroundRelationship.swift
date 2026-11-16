@@ -7,9 +7,6 @@ struct AppBackgroundRelationship: Identifiable {
     var id: String { item.id }
 
     static func matching(path: String, in snapshot: BackgroundInventorySnapshot?) -> [Self] {
-        (snapshot?.items ?? []).compactMap { item in
-            let references = item.applicationReferences.filter { $0.applicationPath == path }
-            return references.isEmpty ? nil : Self(item: item, references: references)
-        }
+        (snapshot?.references(to: path) ?? []).map { Self(item: $0.item, references: $0.references) }
     }
 }

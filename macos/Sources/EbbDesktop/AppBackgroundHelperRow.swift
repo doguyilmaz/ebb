@@ -14,7 +14,7 @@ struct AppBackgroundHelperRow: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(relationship.item.label).font(.system(size: 15, weight: .medium))
                         .lineLimit(1).truncationMode(.middle).help(relationship.item.label)
-                    Text(relationship.item.scope.title + " · " + relationship.item.status.title)
+                    Text(relationship.item.scope.title + " · " + programStatus)
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Button("View helper", action: open).controlSize(.regular)
@@ -31,5 +31,14 @@ struct AppBackgroundHelperRow: View {
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
             }.padding(.leading, 44)
         }.padding(.vertical, 18)
+    }
+
+    private var programStatus: String {
+        switch relationship.item.status {
+        case .targetFound: "Program found"
+        case .targetUnavailable: "Program unavailable"
+        case .unverified: "Program not verified"
+        case .unreadable: "Configuration unreadable"
+        }
     }
 }

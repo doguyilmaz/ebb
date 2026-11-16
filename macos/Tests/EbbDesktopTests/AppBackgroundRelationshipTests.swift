@@ -46,6 +46,24 @@ final class AppBackgroundRelationshipTests: XCTestCase {
         XCTAssertEqual(state.selected, related)
     }
 
+    func testBoundedInventoryJoinRetainsAllMatchesAndRecordsItsCost() {
+        // Inventory permits 2,000 entries in each of three roots; each configuration
+        // can retain a program plus 16 argument and 16 declared-identifier references.
+        let references = [BackgroundApplicationReference(applicationPath: app, source: .program)] + (0..<32).map {
+            BackgroundApplicationReference(applicationPath: "/Applications/Other\($0).app", source: .argument)
+        }
+        let snapshot = BackgroundInventorySnapshot(items: (0..<6_000).map { item($0, references: references) }, unreadableSources: [], limited: false, checkedAt: Date())
+        var durations: [Double] = []
+        for _ in 0..<7 {
+            let start = ProcessInfo.processInfo.systemUptime
+            let result = AppBackgroundRelationship.matching(path: app, in: snapshot)
+            durations.append((ProcessInfo.processInfo.systemUptime - start) * 1_000)
+            XCTAssertEqual(result.count, 6_000)
+            XCTAssertTrue(result.allSatisfy { $0.references.count == 1 })
+        }
+        print("APP_HELPER_JOIN_MS samples=\(durations) configurations=6000 referencesPerConfiguration=33")
+    }
+
     func testHelperSheetKeepsItsSizeAndReadableFooterAcrossEmptyPartialAndLongResults() async throws {
         for dark in [false, true] {
             for variant in ["empty", "partial", "normal", "long"] {

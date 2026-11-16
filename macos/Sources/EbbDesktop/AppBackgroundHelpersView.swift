@@ -9,15 +9,16 @@ struct AppBackgroundHelpersView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    private var relationships: [AppBackgroundRelationship] { AppBackgroundRelationship.matching(path: appPath, in: state.snapshot) }
-    private var visible: [AppBackgroundRelationship] {
+    private func visible(in relationships: [AppBackgroundRelationship]) -> [AppBackgroundRelationship] {
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return relationships.filter { words.isEmpty || $0.item.label.localizedCaseInsensitiveContains(words) || $0.item.path.localizedCaseInsensitiveContains(words) }
     }
     private var incomplete: Bool { state.snapshot.map { $0.limited || !$0.unreadableSources.isEmpty } ?? false }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let relationships = AppBackgroundRelationship.matching(path: appPath, in: state.snapshot)
+        let visible = visible(in: relationships)
+        return VStack(spacing: 0) {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: appPath, name: appName, size: 42)
                 VStack(alignment: .leading, spacing: 5) {
