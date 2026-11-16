@@ -141,7 +141,7 @@ final class AppInspectionState: ObservableObject {
 
     private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: String) {
         phase = .ready(ready)
-        let initial = ready.report.applicationMissing ? Set<String>() : ready.inventory.removablePaths
+        let initial = ready.inventory.initialSelection
         selected = (choices[choiceKey] ?? initial).intersection(ready.inventory.removablePaths)
         expiry = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(min(86_400, max(0, ready.expires.timeIntervalSinceNow)) * 1_000_000_000)) }

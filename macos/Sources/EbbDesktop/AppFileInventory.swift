@@ -4,6 +4,9 @@ import Foundation
 struct AppFileInventory {
     let roots: [AppFileNode]
     let removablePaths: Set<String>
+    /// Starting choices are narrower than review eligibility. A name-only or
+    /// unrecognized association remains available for deliberate selection.
+    let initialSelection: Set<String>
     let dataPaths: Set<String>
     let cachePaths: Set<String>
     let bytesByPath: [String: UInt64]
@@ -27,6 +30,8 @@ struct AppFileInventory {
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: files.reduce(0) { $0 + ($1.bytes ?? 0) }, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        // Saved size inventories carry no per-location discovery evidence.
+        initialSelection = removablePaths.intersection([app.path])
         dataPaths = removablePaths.subtracting([app.path])
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes
@@ -52,6 +57,10 @@ struct AppFileInventory {
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        initialSelection = report.applicationMissing ? [] : Set(report.locations.filter { location in
+            if location.role == "application" { return location.path == report.application.path }
+            return location.role == "data" && (location.relation == "identifier" || location.relation == "documented")
+        }.map(\.path)).intersection(removablePaths)
         dataPaths = removablePaths.subtracting([report.application.path])
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes

@@ -9,7 +9,7 @@ final class AppRemovalState: ObservableObject {
 
     init(app: InstalledApp, selection: Set<String>? = nil, selectionChanged: @escaping (Set<String>) -> Void = { _ in }) {
         inventory = AppFileInventory(app: app)
-        selected = selection?.intersection(inventory.removablePaths) ?? inventory.removablePaths
+        selected = selection?.intersection(inventory.removablePaths) ?? inventory.initialSelection
         self.selectionChanged = selectionChanged
     }
 

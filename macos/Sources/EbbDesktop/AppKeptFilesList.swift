@@ -9,6 +9,7 @@ struct AppKeptFilesList: NSViewRepresentable {
     func makeCoordinator() -> AppKeptFilesListCoordinator { .init() }
     func makeNSView(context: Context) -> NativeFileScrollView { Self.makeScroll(coordinator: context.coordinator) }
     func updateNSView(_ view: NativeFileScrollView, context: Context) {
+        guard !context.coordinator.isDetached else { return }
         context.coordinator.select = { selectedPath = $0 }
         context.coordinator.update(locations, selectedPath: selectedPath, enabled: context.environment.isEnabled)
     }

@@ -24,7 +24,7 @@ struct AppFileEvidence {
                 }
             case "name":
                 title = "App name match"
-                explanation = "Found using an app name. A name match alone does not establish exclusive ownership."
+                explanation = "Found using an app name, which does not establish exclusive ownership. Not selected by default; include it only if it belongs to this app."
             case "documented":
                 title = "Known app location"
                 explanation = "This app has a known location rule in ebb. Shared locations stay kept."
@@ -33,7 +33,7 @@ struct AppFileEvidence {
                 explanation = "The app’s signing metadata declares this group. Other apps and extensions may use it too."
             default:
                 title = "Reported association"
-                explanation = "The check did not provide a recognized discovery rule for this location."
+                explanation = "The check did not provide a recognized discovery rule. Not selected by default; review this location before including it."
             }
         }
     }
@@ -41,6 +41,6 @@ struct AppFileEvidence {
     init() {
         source = "Disk scan"
         title = "Found in the disk scan"
-        explanation = "This size inventory does not include a selected-app ownership explanation. Use the live library for a fresh app check."
+        explanation = "This size inventory has no selected-app ownership explanation. Related data isn’t selected by default. Use the live library for a fresh app check."
     }
 }
