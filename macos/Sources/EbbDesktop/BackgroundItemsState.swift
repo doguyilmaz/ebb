@@ -37,6 +37,10 @@ final class BackgroundItemsState: ObservableObject {
         readInventory = read; checkItem = check; prepareItem = prepare; performReview = perform
     }
     deinit { owned?.cancel() }
+    func show(_ item: BackgroundItem) {
+        guard snapshot?.items.contains(where: { $0.id == item.id }) == true else { return }
+        filter = .all; query = ""; selectedID = item.id
+    }
     func requestRefresh() { guard !isRunning, !loading else { return }; revision += 1 }
     func load() async {
         guard loadedRevision != revision else { return }

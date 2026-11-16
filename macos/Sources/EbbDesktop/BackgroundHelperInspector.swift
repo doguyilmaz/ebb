@@ -33,6 +33,11 @@ struct BackgroundHelperInspector: View {
                     }
                     Divider()
                     field("Installed for", item.scope.title)
+                    if !item.applicationReferences.isEmpty {
+                        DisclosureGroup("App references · ownership unverified") {
+                            BackgroundReferenceDetails(references: item.applicationReferences).padding(.top, 12)
+                        }.font(.system(size: 14))
+                    }
                     if let executable = item.executable { field("Target program · " + item.status.title, executable) }
                     else { field("Target program", "No program path could be checked") }
                     field("Configuration", item.path)

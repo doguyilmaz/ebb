@@ -58,6 +58,7 @@ struct LiveInstalledAppDetail: View {
                 AppUpdateLink(store: store, path: app.path)
                 Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
                     .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
+                AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
                 if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
                     Button("Reset app…") { inspection.selected = ready.inventory.dataPaths; review(ready) }
                         .disabled(running || store.working).help("Keep the app and review its data for removal")

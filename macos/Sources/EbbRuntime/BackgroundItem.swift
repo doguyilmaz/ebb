@@ -6,11 +6,15 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     public let executable: String?
     public let scope: BackgroundItemScope
     public let applicationPath: String?
+    public let applicationReferences: [BackgroundApplicationReference]
     public let status: BackgroundItemStatus
     public var id: String { path }
-    init(path: String, label: String, executable: String?, scope: BackgroundItemScope, status: BackgroundItemStatus, applicationPath: String? = nil) {
+    init(path: String, label: String, executable: String?, scope: BackgroundItemScope, status: BackgroundItemStatus, applicationPath: String? = nil, applicationReferences: [BackgroundApplicationReference]? = nil) {
         self.path = path; self.label = label; self.executable = executable; self.scope = scope; self.status = status
-        self.applicationPath = applicationPath ?? executable.flatMap { BackgroundApplicationResolver.applicationPath(in: $0) }
+        self.applicationReferences = applicationReferences ?? executable.flatMap { program in
+            BackgroundApplicationResolver.applicationPath(in: program).map { [BackgroundApplicationReference(applicationPath: $0, source: .program)] }
+        } ?? []
+        self.applicationPath = applicationPath ?? self.applicationReferences.first?.applicationPath
     }
     public var title: String {
         if let applicationPath { return URL(fileURLWithPath: applicationPath).deletingPathExtension().lastPathComponent }

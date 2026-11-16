@@ -39,6 +39,7 @@ struct InstalledAppDetail: View {
                 HStack(spacing: 14) {
                     Button("Show in Finder") { store.reveal(app.path) }
                     AppUpdateLink(store: store, app: app)
+                    AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name)
                     if !app.apple && !removal.inventory.dataPaths.isEmpty {
                         Button("Reset app…") {
                             removal.selected = removal.inventory.dataPaths
