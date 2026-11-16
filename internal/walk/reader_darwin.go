@@ -131,6 +131,9 @@ func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *ba
 		if n == 0 {
 			return nil
 		}
+		if err := b.budget.reserve(uint64(n), uint64(used)); err != nil {
+			return err
+		}
 		base := uint32(len(b.names))
 		b.names = append(b.names, sc.names[:used]...)
 		for i := range int(n) {

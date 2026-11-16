@@ -22,12 +22,14 @@ import (
 )
 
 type Options struct {
-	Root           string
-	Threads        int    // 0 → min(8, NumCPU)
-	Gentle         bool   // throttled I/O for background scans
-	SmallThreshold uint64 // 0 → 1 MiB
-	Reader         string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
-	maxOpen        int64  // directories kept open at once; 0 derives it from the process limit
+	Root             string
+	Threads          int    // 0 → min(8, NumCPU)
+	Gentle           bool   // throttled I/O for background scans
+	SmallThreshold   uint64 // 0 → 1 MiB
+	Reader           string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
+	maxOpen          int64  // directories kept open at once; 0 derives it from the process limit
+	inspectionPolicy *InspectionPolicy
+	inspectionBudget *inspectionBudget
 }
 
 type Progress struct {
@@ -78,6 +80,7 @@ type entry struct {
 }
 
 type batch struct {
+	budget  *inspectionBudget
 	dir     tree.ID
 	path    string
 	entries []entry
@@ -287,6 +290,7 @@ func (s *Session) work(r reader) {
 		}
 		b := s.pool.Get().(*batch)
 		b.dir, b.path, b.entries, b.names, b.err, b.fd = j.dir, j.path, b.entries[:0], b.names[:0], nil, nil
+		b.budget = s.opt.inspectionBudget
 		b.refresh, b.deep = j.refresh, j.deep
 		if err := s.ctx.Err(); err != nil {
 			b.err = err
@@ -450,6 +454,18 @@ func (s *Session) apply(b *batch) {
 				continue
 			}
 			if e.kind == tree.KindDir {
+				if s.opt.inspectionPolicy.excludes(string(name)) || s.opt.inspectionPolicy != nil && s.opt.inspectionPolicy.SkipSyncedDirectories && e.ext&efIsSyncRoot != 0 {
+					flags := tree.FlagPartial
+					if e.ext&efIsSyncRoot != 0 {
+						flags |= tree.FlagSyncRoot
+					}
+					if e.mount {
+						flags |= tree.FlagMount
+					}
+					w.AddDir(b.dir, name, e.mtime, flags)
+					w.SetFlags(b.dir, tree.FlagPartial)
+					continue
+				}
 				if n := string(name); strings.HasSuffix(n, ".xcodeproj") || strings.HasSuffix(n, ".xcworkspace") {
 					markers |= tree.MarkerXcode
 				}
