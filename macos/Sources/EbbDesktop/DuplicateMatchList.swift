@@ -9,7 +9,7 @@ struct DuplicateMatchList: NSViewRepresentable {
     func makeCoordinator() -> DuplicateMatchListCoordinator { DuplicateMatchListCoordinator(choices: choices) }
     func makeNSView(context: Context) -> NSScrollView {
         let table = NativeFileTableView()
-        table.headerView = nil; table.rowHeight = 72; table.intercellSpacing = .zero
+        table.headerView = nil; table.rowHeight = 84; table.intercellSpacing = .zero
         table.backgroundColor = .clear; table.allowsMultipleSelection = false
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: .init("match")); column.minWidth = 150; column.width = 300

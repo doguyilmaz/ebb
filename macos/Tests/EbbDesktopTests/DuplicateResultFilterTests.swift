@@ -52,15 +52,30 @@ import XCTest
         let native = try XCTUnwrap(table.delegate as? DuplicateMatchListCoordinator)
         table.selectRowIndexes([1], byExtendingSelection: false)
         XCTAssertEqual(choices.selectedGroupID, result.groups[1].id)
-        table.scroll(NSPoint(x: 0, y: 72))
+        table.scroll(NSPoint(x: 0, y: table.rowHeight))
         native.update([result.groups[2], result.groups[0], result.groups[1]])
         XCTAssertEqual(table.selectedRow, 2)
-        XCTAssertGreaterThan(table.visibleRect.minY, 72)
+        XCTAssertGreaterThan(table.visibleRect.minY, table.rowHeight)
         choices.kept[result.groups[1].id] = result.groups[1].copies[2].path
         native.update([result.groups[1]])
         XCTAssertEqual(table.selectedRow, 0)
         XCTAssertEqual(table.visibleRect.minY, 0)
         XCTAssertEqual(choices.kept[result.groups[1].id], result.groups[1].copies[2].path)
+    }
+    func testNativeMatchRowsShowFolderContextSeparatelyFromSpaceAndDoNotOverlap() throws {
+        let result = result(), choices = DuplicateChoices()
+        let (host, window) = AppLibraryFixture.mount(DuplicateMatchList(groups: result.groups, choices: choices), size: .init(width: 260, height: 300))
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? DuplicateMatchCell)
+        cell.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cell.name.stringValue, "Travel.JPG")
+        XCTAssertEqual(cell.folder.stringValue, "Photos")
+        XCTAssertEqual(cell.summary.stringValue, "2 copies · 10 MB extra")
+        XCTAssertLessThan(cell.summary.frame.maxY, cell.folder.frame.minY)
+        XCTAssertLessThan(cell.folder.frame.maxY, cell.name.frame.minY)
+        XCTAssertLessThanOrEqual(cell.name.frame.maxY, table.rowHeight)
+        XCTAssertLessThanOrEqual(cell.summary.frame.maxX, cell.bounds.width)
     }
     func testMountedFiltersKeepPairedPreviewsAndFooterInPlace() throws {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {

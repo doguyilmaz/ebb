@@ -31,15 +31,17 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard groups.indices.contains(row) else { return nil }
         let group = groups[row], id = NSUserInterfaceItemIdentifier("match")
-        let cell = tableView.makeView(withIdentifier: id, owner: self) as? DuplicateFileNameCell ?? DuplicateFileNameCell()
+        let cell = tableView.makeView(withIdentifier: id, owner: self) as? DuplicateMatchCell ?? DuplicateMatchCell()
         cell.identifier = id
         let name = URL(fileURLWithPath: group.copies.first?.path ?? "").lastPathComponent
         cell.name.stringValue = name.isEmpty ? "Matching files" : name
-        cell.location.stringValue = "\(group.copies.count.formatted()) copies · \(DiskFormat.bytes(group.extraBytes(keeping: keeps[group.id]))) extra"
+        let parent = URL(fileURLWithPath: group.copies.first?.path ?? "").deletingLastPathComponent()
+        cell.folder.stringValue = parent.lastPathComponent.isEmpty ? parent.path : parent.lastPathComponent
+        cell.summary.stringValue = "\(group.copies.count.formatted()) copies · \(DiskFormat.bytes(group.extraBytes(keeping: keeps[group.id]))) extra"
         let category = DuplicateFileCategory.category(path: group.copies.first?.path ?? "")
         cell.symbol.image = NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil)
         cell.symbol.contentTintColor = EbbTheme.nativePalette[category == .images ? 1 : category == .pdfs ? 4 : 0]
-        cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.location.stringValue + "\n" + (group.copies.first?.path ?? "")
+        cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.summary.stringValue + "\n" + (group.copies.first?.path ?? "")
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {
