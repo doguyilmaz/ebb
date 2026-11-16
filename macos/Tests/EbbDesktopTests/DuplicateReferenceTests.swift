@@ -45,6 +45,30 @@ final class DuplicateReferenceTests: XCTestCase {
         XCTAssertEqual(DuplicateSearchOutcome(result: checked, running: false).title, "No identical copies found")
     }
 
+    func testSwitchingBetweenBroadAndReferenceResultsKeepsRightHandActionsVisible() throws {
+        let store = try OverviewFixture.store(); store.section = .duplicates
+        store.engineCapabilities = ["duplicate-reference-search-v1", "verified-duplicate-removal-v1"]
+        let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: "/SampleDisk/original.png"), .init(path: "/SampleDisk/copy.png")])
+        store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "initial", groups: [group], verification: "stable-files-v1"))
+        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
+        defer { window.contentView = nil }
+        for index in 0..<4 {
+            let focused = index.isMultiple(of: 2)
+            store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "transition-\(index)", groups: [group], verification: "stable-files-v1", referencePath: focused ? group.copies[0].path : nil))
+            host.layoutSubtreeIfNeeded()
+            let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSOutlineView }.first)
+            XCTAssertEqual(outline.numberOfRows, 2)
+            let frame = try XCTUnwrap(outline.enclosingScrollView).convert(outline.enclosingScrollView!.bounds, to: host)
+            XCTAssertTrue(host.bounds.contains(frame))
+            let words = try RenderedViewText.frames(in: host, labels: ["Review match", "Keep this"])
+            for label in ["Review match", "Keep this"] {
+                let bounds = try XCTUnwrap(words[label], "Right-hand action must be painted after switching result mode")
+                XCTAssertGreaterThan(bounds.width, 20); XCTAssertLessThanOrEqual(bounds.maxX, host.bounds.width)
+            }
+            XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.count, focused ? 1 : 2)
+        }
+    }
+
     func testReferenceUsesTheFullComparisonWidthAndDoesNotMovePanesWhileWorking() throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for width: CGFloat in [1112, 1292] {
