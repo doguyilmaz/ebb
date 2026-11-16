@@ -1,0 +1,50 @@
+{
+  "removed": [
+    {
+      "path": "/private/tmp/ebb-capacity-330-verify-1f3g3haw",
+      "allocatedBytes": 864907264
+    },
+    {
+      "path": "/private/tmp/ebb-capacity-330-renders-ihn_4qwy",
+      "allocatedBytes": 15036416
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+      "allocatedBytes": 137678848
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/index.html",
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/apple-touch-icon.png",
+      "allocatedBytes": 32768
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/theme.js",
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/_headers",
+      "allocatedBytes": 4096
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/fonts",
+      "allocatedBytes": 106496
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/assets",
+      "allocatedBytes": 647168
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/internal/server/assets/dist/favicon.svg",
+      "allocatedBytes": 12288
+    }
+  ],
+  "allocatedBytesRemoved": 1018433536,
+  "sourceAndEvidenceFilesUnchanged": 2237,
+  "distributionFilesUnchanged": 344,
+  "sharedCachesDeleted": false,
+  "qaFixtureDeleted": false,
+  "worktreeCreated": false
+}

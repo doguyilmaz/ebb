@@ -1,0 +1,81 @@
+{
+  "version": "0.8.84",
+  "build": 330,
+  "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.84-330/ebb Refined.app",
+  "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+  "normalTargetVersion": "0.8.31",
+  "normalTargetUnchanged": true,
+  "normalBaselinePreviouslyObservedRunning": true,
+  "normalObservedRunningAfterQA": false,
+  "normalObservedPIDs": [],
+  "normalRestartedByAgent": false,
+  "normalInMemoryBuildVerified": false,
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "candidateHelperSHA256": "2e60161ef40b0cb0fcb5e05a828490dd9859d6b4699856813804ee42be0815a6",
+  "candidateDesktopSHA256": "8801dc2b92631e8bc49ad9ec27d2145dd6ab146a1f8707ee718bf2948b5fc6a6",
+  "isolatedQAHelperSHA256": "2e60161ef40b0cb0fcb5e05a828490dd9859d6b4699856813804ee42be0815a6",
+  "isolatedQADesktopSHA256": "81ee897bcafdafc9099838621f95d18ed15615e70652cbea56223792b4a9c881",
+  "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+  "candidateStrictDeepSignature": "passed",
+  "isolatedQAStrictDeepSignature": "passed",
+  "normalTargetStrictDeepSignature": "passed",
+  "isolatedQA": "Live Storage capacity refresh, separate scan coverage, expansion and Escape return passed; app and owned helper closed.",
+  "qaIdentityAndEnvironmentPreserved": true,
+  "candidateSourceBytesUnchanged": true,
+  "installedServiceChanged": false,
+  "packagedFrom": "6d83cbeac19083a4bf15802e5b5afc6984e38457",
+  "previousCandidateUnchanged": true,
+  "postPackagingFingerprint": {
+    "device": 16777234,
+    "inode": 438674836,
+    "files": {
+      "Info.plist": "9642f94e63511ed9c02e0526e0c95d0bb570798d846580c4dc3b5c0b3865c455",
+      "MacOS/EbbDesktop": "8801dc2b92631e8bc49ad9ec27d2145dd6ab146a1f8707ee718bf2948b5fc6a6",
+      "Helpers/ebb": "2e60161ef40b0cb0fcb5e05a828490dd9859d6b4699856813804ee42be0815a6",
+      "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+      "_CodeSignature/CodeResources": "351bd2168864d6cca8f399ba5f3a0e587d284cee88a9911c9b90d8e67ff32ab8"
+    }
+  },
+  "liveObservations": {
+    "initialFreeGB": 29.25,
+    "laterFreeGB": 29.18,
+    "scanTimeUnchanged": "2026-11-16 10:17:53 local",
+    "capacityChecked": "2026-11-16 11:50 local",
+    "scanFilesUnchanged": 356,
+    "scanBytesDisplayUnchanged": "163 MB",
+    "outerScrollObserved": false,
+    "fileRemovalExecuted": false,
+    "scanStarted": false,
+    "physicalFrameRateMeasured": false,
+    "shutdown": "Command-Q did not quit on first attempt; native Quit menu succeeded, CUA reported App quit and process inspection confirmed closure."
+  },
+  "preservedDistributionFilesVerified": 338,
+  "preparedBundleCount": 57,
+  "validation": {
+    "focusedNative": {
+      "tests": 34,
+      "failures": 0
+    },
+    "broadXCTest": {
+      "executed": 584,
+      "optionalSkips": 2,
+      "failingFunctions": 1,
+      "assertionFailures": 12,
+      "failure": "ExplorerPendingLayoutTests mounted inner chart without its parent-owned feedback"
+    },
+    "broadSwiftTesting": {
+      "passed": 235
+    },
+    "correctedExplorerFixture": {
+      "tests": 2,
+      "failures": 0,
+      "productionChangesAfterBroadRun": false
+    },
+    "goRace": "volume/server selected tests and separate full fsevents passed",
+    "benchmarkMeansNS": [
+      368101,
+      203505,
+      506556
+    ]
+  }
+}

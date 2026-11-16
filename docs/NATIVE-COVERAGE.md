@@ -1,5 +1,7 @@
 # Native product coverage and remaining work
 
+Current capacity checkpoint **0.8.84 /330**, source `6d83cbe`: [verified current capacity versus saved scan](qa/native-current-capacity.md). A lightweight descriptor/volume-identity check supplies current free/used capacity without rescanning or rewriting scan history. Native failures/reconnections explicitly fall back to scan-time values. Thirty-four focused tests passed; broad verification found an obsolete expanded-chart test fixture, corrected and rechecked with both affected layout tests passing. All other broad tests passed (two optional fixture skips). Candidate signatures, retained distribution bytes and isolated live capacity/coverage/return navigation were verified. The overall redesign, reference parity, cloud/external storage and physical performance goals remain open.
+
 Working branch: `feat/native-redesign`, based on preserved `feat/native-workspace` checkpoint `66644f7`. Work stays in this checkout; no worktrees. Primary app icon and existing comparison packages are preserved. Build intermediates and completed, owned QA artifacts are removed when no longer needed.
 
 ## Current checkpoint
