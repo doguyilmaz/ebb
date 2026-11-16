@@ -5,6 +5,22 @@ import XCTest
 
 @MainActor
 final class PaletteNativeControlsTests: XCTestCase {
+    func testToolbarSearchCarriesTheWorkspaceSchemeAcrossTheNativeBoundary() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 100, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
+            // Reproduce the split: native toolbar/window appearance differs
+            // from the explicit scheme inherited through SwiftUI.
+            window.appearance = NSAppearance(named: scheme == .light ? .darkAqua : .aqua)
+            let host = NSHostingView(rootView: NativeCommandSearch(store: EbbStore()).environment(\.colorScheme, scheme))
+            window.contentView = host
+            defer { window.contentView = nil }
+            host.layoutSubtreeIfNeeded()
+            let button = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? CommandSearchButton }.first)
+            let coordinator = try XCTUnwrap(button.target as? CommandSearchCoordinator)
+            XCTAssertEqual(coordinator.appearance?.bestMatch(from: [.aqua, .darkAqua]), scheme == .light ? .aqua : .darkAqua)
+        }
+    }
+
     func testSearchFieldHandlesNavigationAndCommitWithoutReplacingTextEditingKeys() {
         var events: [String] = []
         let input = PaletteSearchInput(text: .constant("thumbnail"), submit: { events.append("submit") },

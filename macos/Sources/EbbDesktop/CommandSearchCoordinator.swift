@@ -6,6 +6,7 @@ final class CommandSearchCoordinator: NSObject, NSWindowDelegate {
     weak var store: EbbStore?
     weak var button: CommandSearchButton?
     weak var workspaceWindow: NSWindow?
+    var appearance: NSAppearance?
     private var panel: CommandSearchPanel?
     init(store: EbbStore) { self.store = store }
 
@@ -22,6 +23,7 @@ final class CommandSearchCoordinator: NSObject, NSWindowDelegate {
     func updatePresentation() {
         guard let store else { return }
         if let window = button?.window { workspaceWindow = window }
+        if let appearance { panel?.appearance = appearance }
         if store.showCommands {
             guard panel == nil, let parent = button?.window, parent.isVisible else { return }
             if let owner = store.commandSearchOwner {
@@ -47,7 +49,7 @@ final class CommandSearchCoordinator: NSObject, NSWindowDelegate {
             search.isOpaque = false
             search.backgroundColor = .clear
             search.hasShadow = true
-            search.appearance = button?.effectiveAppearance
+            search.appearance = appearance ?? parent.effectiveAppearance
             search.delegate = self
             let host = NSHostingController(rootView: EbbCommandPalette(store: store))
             search.installContent(host, size: size)

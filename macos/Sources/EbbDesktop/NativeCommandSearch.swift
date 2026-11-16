@@ -20,6 +20,9 @@ struct NativeCommandSearch: NSViewRepresentable {
     }
     func updateNSView(_ button: CommandSearchButton, context: Context) {
         context.coordinator.store = store
+        // Toolbar views can inherit the system appearance even when the
+        // workspace has an explicit SwiftUI color scheme.
+        context.coordinator.appearance = NSAppearance(named: context.environment.colorScheme == .dark ? .darkAqua : .aqua)
         context.coordinator.updatePresentation()
     }
     static func dismantleNSView(_ button: CommandSearchButton, coordinator: CommandSearchCoordinator) {
