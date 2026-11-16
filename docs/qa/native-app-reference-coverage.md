@@ -25,6 +25,10 @@ References remain pinned to [Pearcleaner 7724df7](https://github.com/alienator88
 
 `app_inspection.go` excludes shared/uncertain/Apple-related data from eligible scopes, verifies physical/display identity, preserves mount/sync/offline boundaries and only admits exact measured selection members. `internal/app/app_inspection_plans.go` refreshes selected scopes before execution. These are source-traced controls; this review does not certify all concurrent filesystem behavior or all real-world ownership cases.
 
+Source `875a9c4` improves the native explanation of those retained files: searchable locations, a separate association/reason/path inspector, located notes and earlier-check labelling. [Focused UI evidence](native-kept-files-review.md). It does not add discovery matches or change backend eligibility; the gaps above remain open.
+
+Source `05f5605` separates initial selection from eligibility: live name-only/unrecognized relationships and saved-scan data require deliberate inclusion, while existing explicit selections and review validation remain. [Selection-policy evidence](native-app-initial-selection.md). This does not resolve the separate vendor-specific cache-policy or ownership-discovery gaps.
+
 ## Implementation order and required evidence
 
 1. ByHost discovery implemented in `0f94107` without parent-folder deletion grants. The most-specific-root correction, shared/uncertain retention and exact-file tests are recorded in the focused verification above. Native package/live verification status remains in that checkpoint document.

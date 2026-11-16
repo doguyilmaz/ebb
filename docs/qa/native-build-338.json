@@ -1,0 +1,52 @@
+{
+  "version": "0.8.92",
+  "build": 338,
+  "source": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.92-338/ebb Refined.app",
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "priorAppsPreserved": 64,
+  "qaEnvironmentPreserved": true,
+  "strictSignatureVerified": true,
+  "preservedFileCount": 320,
+  "preservedExactFileSets": true,
+  "sourceCommit": "05f5605",
+  "ownedHelperIntegration": {
+    "helperSHA256": "0eb0a20940ec78e2a6ffbe4f56da16fdbed082fe37613f2d9e4f5d91c4e850a6",
+    "liveGUIExercised": false,
+    "nativeStoreChecks": [
+      "ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop"
+    ],
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "liveQA": {
+    "build": 338,
+    "browse": [
+      "Columns rendered",
+      "Blocks folder selection",
+      "Command-Up parent navigation"
+    ],
+    "apps": [
+      "fresh selected-app check",
+      "shared ByHost location kept",
+      "read-only kept-files panel",
+      "bundle-only selection in shared-file fixture"
+    ],
+    "duplicates": [
+      "selected PDF match retained after refresh",
+      "expanded comparison within pane"
+    ],
+    "limitations": [
+      "No pointer-hover command exposed by native control tool",
+      "No physical frame-time claim",
+      "Reverse reference/general first-frame painting not closed"
+    ]
+  },
+  "cleanup": {
+    "path": "/private/tmp/ebb-browse-338-build",
+    "allocatedFileBytesRemoved": 904626176,
+    "buildAndTestOwnersExited": true,
+    "noOpenFiles": true,
+    "preparedAppsRetained": true
+  }
+}

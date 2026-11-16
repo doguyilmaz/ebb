@@ -2,12 +2,13 @@
 
 Authoritative remaining-work index, November 16, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-Latest delivered checkpoint: **0.8.91 /337**, source `57d15dd`, verified [Connections and secondary state geometry](qa/native-connections-layout.md), following [preference save-state geometry](qa/native-preferences-stability.md) and [stable workspace](qa/native-stable-workspace.md). No whole-product design/performance/security acceptance is claimed.
+Latest delivered checkpoint: **0.8.92 /338**, source `05f5605`, following map/refresh `1606129` and native kept-file review `875a9c4`. [Package, live QA and isolated removal/Undo evidence](qa/native-build-338.md). All 64 previous comparison bundles are unchanged. No whole-product design/performance/security acceptance is claimed.
 
 ## 1. UI and UX — open
 
 - [ ] Cohesive, distinctive ebb design across Storage, Browse, Cleanup, Apps, Duplicates, Settings and secondary tools. Readable native typography, consistent icons/control sizes, matched comparable containers and baselines; spacious without unused wrappers or compressed text.
 - [ ] Improve Blocks/Columns colors, hierarchy, side-list/chart relationships and pointer/trackpad response; preserve Rings, pane expansion and all features.
+- [x] Source `1606129`: fixed native name/location/size readout shared by all chart modes and linked contents rows; long-name bounds and unchanged chart geometry checked at two sizes and both appearances. [Evidence](qa/native-map-result-continuity.md). Broader chart design and live frame-time acceptance stay open.
 - [ ] Make quick actions and Spotlight/search understandable by intent; concise contextual hints, no forced tutorial. Preserve everyday, detailed and developer workflows.
 - [ ] Review Homebrew operation feedback across starting/running/stopping/success/failure and navigation. Existing implementation is not final UX acceptance.
 - [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
@@ -19,6 +20,7 @@ Latest delivered checkpoint: **0.8.91 /337**, source `57d15dd`, verified [Connec
 - [x] 337 source `57d15dd`: measured and corrected scan-location resizing, history refresh-label movement and empty-to-service-card insertion. Connections now has bounded two-column content; twenty focused functions passed. [Evidence](qa/native-connections-layout.md). Prepared package and live Connections, scan-path reset and history refresh verified.
 - [ ] Continue the first-open/loading/empty/error matrix in remaining secondary tools; Settings connection-list read failures and ignored-findings arrival still need transition-specific coverage.
 - [ ] Resolve remaining first-frame paint concern in duplicate result presentation; settled screenshots are insufficient.
+- [x] Source `1606129`: ordinary duplicate refresh preserves the native list and its scroll position instead of recreating the whole page. Broad/reference mode changes retain their separate sizing reset, and new results still clear keeper choices. [Before/after fixture evidence](qa/native-map-result-continuity.md). This does not close first-frame painting.
 - [x] 335: comparison enlargement retained through refresh/navigation, status-location loading shift removed, duplicate error feedback no longer inserts a row. 21 tests and live comparison verified.
 - [x] Default Storage no outer scroll at minimum supported content size; Browse pending layout checked across Rings/Blocks/Columns. Broader page matrix remains open.
 
@@ -30,8 +32,10 @@ Latest delivered checkpoint: **0.8.91 /337**, source `57d15dd`, verified [Connec
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Source `875a9c4`: searchable native kept-file inspector with separate relationship/reason/path, located review notes and earlier-check labelling. Native keyboard navigation, teardown and retained Files/Notes viewport verified. [Evidence](qa/native-kept-files-review.md). No new removal authority or parity claim.
 - [ ] Explicit source/feature comparison against Pearcleaner and open-source Mole; CleanMyMac as UI reference. Do not claim full parity from README inventories.
 - [ ] Broader app roots/vendor nesting, metadata/signature/nested-extension identities, related-file and orphan discovery. Explain association, freshness and reasons for retaining uncertain/shared/protected files.
+- [x] Source `05f5605`: initial selection now excludes name-only/unrecognized relationships; saved inventory starts with the eligible bundle only and absent-app inspection starts empty. Explicit selection/shortcuts and backend revalidation remain available. Initial/live/refresh/absent/legacy/native-lifetime checks passed. [Evidence](qa/native-app-initial-selection.md). This does not establish exclusive ownership or close broader discovery coverage.
 - [ ] Investigate leftover LaunchAgent/service plists with provenance. Existing Apps → Helpers journey is partial coverage, not ownership proof or removal authority.
 - [ ] PKG/plugin, language pruning, safe binary slimming with exact-original recovery, Steam-related coverage and broader developer/system maintenance.
 - [ ] Updater coverage beyond existing Homebrew flow, custom/dual prefixes; app-removal watch persistence, closed-app operation and notifications.
