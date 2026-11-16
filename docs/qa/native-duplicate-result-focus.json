@@ -1,0 +1,107 @@
+{
+  "source": "aff20a40c9c0c726116268ab83d63e08eaf9699a",
+  "mainSource": "269b6cb",
+  "version": "0.8.72",
+  "build": 318,
+  "app": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.72-318/ebb Refined.app",
+  "signature": "strict-deep-passed",
+  "hashes": {
+    "Contents/MacOS/EbbDesktop": "8e126f13011b1f93e8b38703cb9c7f29e6e01bb41d4dcbc882875bde673e7a82",
+    "Contents/Helpers/ebb": "825fa88be44983fda48e6dcb240be8747d17eea1bf0bf674bed0aebce3fee80d",
+    "Contents/Info.plist": "a6506776e3f984773308d78c9dce61f64741d8b4104e05eaa62c6af78aaa07fc"
+  },
+  "preserved": [
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+      "version": "0.8.31",
+      "build": "277",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.69-315/ebb Refined.app",
+      "version": "0.8.69",
+      "build": "315",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.70-316/ebb Refined.app",
+      "version": "0.8.70",
+      "build": "316",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    },
+    {
+      "path": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.71-317/ebb Refined.app",
+      "version": "0.8.71",
+      "build": "317",
+      "fingerprintsUnchanged": true,
+      "signature": "passed"
+    }
+  ],
+  "tests": {
+    "broadRelease": {
+      "xctestPassed": 560,
+      "swiftTestingPassed": 235,
+      "optionalSkipped": 2,
+      "failures": 0,
+      "beforeFinalCacheHeadingAndCellRefinements": true,
+      "log": "/tmp/ebb-duplicates-324-release-full.log"
+    },
+    "cacheAndHeadingRelease": {
+      "passed": 35,
+      "failures": 0,
+      "log": "/tmp/ebb-duplicates-324-release-final-geometry.log"
+    },
+    "finalCellFocused": {
+      "passed": 36,
+      "failures": 0,
+      "configuration": "debug",
+      "log": "/tmp/ebb-duplicates-324-final-cell.log"
+    },
+    "goCleanPackage": {
+      "passed": true,
+      "log": "/tmp/ebb-duplicates-324-clean-full.log"
+    }
+  },
+  "performance": {
+    "configuration": "release",
+    "groups": 2000,
+    "copiesPerGroup": 2,
+    "runsPerOrder": 15,
+    "medianMilliseconds": {
+      "space": 4.340052604675293,
+      "name": 12.006044387817383,
+      "copies": 4.2029619216918945
+    },
+    "cacheAccesses": 1000,
+    "cacheTotalMilliseconds": 0.5240440368652344,
+    "projectionBuilds": 1,
+    "physicalInputOrFPS": false
+  },
+  "liveQA": {
+    "status": "pending",
+    "error": "Computer Use server error -10005: cgWindowNotFound",
+    "surface": "Finder",
+    "qaAppLaunched": false
+  },
+  "scope": "Shared exact-result filters and scoped review through existing verified keep-path requests; no new removal authority or similarity matching",
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-redesign-313-build/arm64-apple-macosx/release",
+        "identityVerified": true,
+        "allocatedBytesRemoved": 228655104
+      },
+      {
+        "path": "/private/tmp/ebb-duplicates-324-zyfnrkes",
+        "identityVerified": true,
+        "allocatedBytesRemoved": 2592768
+      }
+    ],
+    "allocatedBytesRemoved": 231247872,
+    "reusableDebugAndSDKCacheRetained": true,
+    "comparisonAppsRetained": true
+  }
+}
