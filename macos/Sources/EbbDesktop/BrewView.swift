@@ -43,7 +43,8 @@ struct BrewView: View {
                     }
                 }
             }
-        }
+        }.onAppear { state.acknowledgeResult() }
+            .onChange(of: state.hasUnreadResult) { if $0 { state.acknowledgeResult() } }
     }
     private var emptyTitle: String { state.inventory == nil ? "Homebrew on this Mac" : state.filter == .updates && state.query.isEmpty ? "No updates reported in this catalog" : "No matching packages" }
     private var emptyMessage: String {

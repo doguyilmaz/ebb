@@ -1,4 +1,10 @@
 extension BrewWork {
+    var reportsResult: Bool {
+        switch self {
+        case .reading, .preparing, .stopping: false
+        default: true
+        }
+    }
     var detail: String {
         switch self {
         case .reading: "Checking installed versions and available package information."

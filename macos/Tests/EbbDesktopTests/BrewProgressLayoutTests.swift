@@ -1,0 +1,80 @@
+import AppKit
+import EbbRuntime
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+@testable import EbbRuntime
+
+@MainActor
+final class BrewProgressLayoutTests: XCTestCase {
+    func testSameWorkspaceKeepsItsListDuringRealPhaseChangesAndFollowUpFailure() async throws {
+        for width in [900.0, 1112.0] {
+            for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+                let inventory = try BrewFixture.inventory(count: 60)
+                let gates = (0..<3).map { _ in ReviewResponseGate(endpoint: "phase") }
+                let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, performWithProgress: { _, progress in
+                    for (index, phase) in [BrewExecutionPhase.validating, .applying, .checkingInventory].enumerated() {
+                        await progress(phase); await gates[index].pause("phase")
+                    }
+                    throw BrewError.followUpFailed("Owned inventory read failed.")
+                })
+                let store = BrewFixture.store(state); await state.read()
+                let (host, window) = AppLibraryFixture.mount(BrewView(store: store).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: width, height: 704))
+                window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+                let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
+                let table = try XCTUnwrap(scroll.documentView as? NSTableView)
+                let frame = host.convert(scroll.bounds, from: scroll)
+                try capture(host, name: "brew-progress-idle-\(name)-\(Int(width))")
+                await state.prepare(nil); let review = try XCTUnwrap(state.review)
+                let task = Task { await state.perform(review) }
+                do {
+                    for (index, label) in ["Checking the reviewed Homebrew change", "Refreshing Homebrew", "checking installed versions"].enumerated() {
+                        await gates[index].waitUntilHeld(); host.layoutSubtreeIfNeeded()
+                        XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
+                        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+                        XCTAssertEqual(table.numberOfRows, state.listing.count)
+                        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [label])[label], "Visible phase: \(label), \(name), \(width)")
+                        try capture(host, name: "brew-progress-\(index)-\(name)-\(Int(width))")
+                        await gates[index].release()
+                    }
+                    await task.value; host.layoutSubtreeIfNeeded()
+                    XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
+                    XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+                    let labels = ["Homebrew finished", "Read inventory again", "Details"]
+                    let visible = try RenderedViewText.frames(in: host, labels: labels)
+                    for label in labels { XCTAssertNotNil(visible[label], "Failure feedback: \(label)") }
+                    try capture(host, name: "brew-progress-follow-up-\(name)-\(Int(width))")
+                } catch {
+                    state.requestStop(); for gate in gates { await gate.release() }; await task.value
+                    window.contentView = nil; throw error
+                }
+                window.contentView = nil
+            }
+        }
+    }
+    func testResultRemainsVisibleAwayFromHomebrewAndReturningAcknowledgesIt() async throws {
+        let inventory = try BrewFixture.inventory()
+        let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in throw BrewError.followUpFailed("Owned read failure") })
+        let store = BrewFixture.store(state); store.section = .settings
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store), size: CGSize(width: 1280, height: 740))
+        defer { window.contentView = nil }
+        await state.read(); await state.prepare(nil); let review = try XCTUnwrap(state.review)
+        await state.perform(review); host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(state.hasUnreadResult)
+        let footer = CGRect(x: 0, y: host.isFlipped ? 704 : 0, width: 1280, height: 36)
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Homebrew finished"], region: footer)["Homebrew finished"])
+        try capture(host, name: "brew-progress-away-result")
+        store.section = .homebrew; host.layoutSubtreeIfNeeded()
+        _ = try RenderedViewText.frames(in: host, labels: ["Homebrew finished"])
+        XCTAssertFalse(state.hasUnreadResult)
+        store.section = .settings; host.layoutSubtreeIfNeeded()
+        XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["Homebrew finished"], region: footer)["Homebrew finished"])
+    }
+    private func capture(_ host: NSView, name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_BREW_QA_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+        let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try data.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+    }
+}

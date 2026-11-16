@@ -69,10 +69,11 @@ public actor BrewService {
         review = value
         return value
     }
-    public func perform(_ reviewed: BrewReview) async throws -> BrewInventory {
+    public func perform(_ reviewed: BrewReview, progress: @Sendable (BrewExecutionPhase) async -> Void = { _ in }) async throws -> BrewInventory {
         guard !running else { throw BrewError.busy }
         guard review == reviewed, reviewed.expiresAt > Date(), reviewed.action.canPerform else { throw BrewError.staleReview }
         review = nil; running = true; defer { running = false }
+        await progress(.validating)
         let executable = try setup()
         try revalidateInstallation(reviewed, executable: executable)
         if let package = reviewed.package, let operation = reviewed.action.operation {
@@ -98,18 +99,23 @@ public actor BrewService {
                 guard applications == reviewed.applications else { throw BrewError.staleReview }
                 let active = await runningApplications()
                 if let open = active.first(where: { app in applications.contains { $0.matches(app) } }) { throw BrewError.applicationRunning(open.name) }
+                await progress(.applying)
                 try revalidateInstallation(reviewed, executable: executable)
                 try checkConfiguration(executable, environment["HOME"]!)
                 let result = try await executeCask(executable, arguments, environment, 1800, applications)
                 try validate(result)
             } else {
+                await progress(.applying)
+                try revalidateInstallation(reviewed, executable: executable)
                 _ = try await command(executable, arguments: arguments, timeout: operation == .upgrade || operation == .remove ? 1800 : 120)
             }
         } else {
+            await progress(.applying)
             try revalidateInstallation(reviewed, executable: executable)
             _ = try await command(executable, arguments: ["update"], timeout: 300)
             refreshedAt = Date()
         }
+        await progress(.checkingInventory)
         let result: BrewInventory
         do { result = try await read(executable) }
         catch is CancellationError { throw CancellationError() }
