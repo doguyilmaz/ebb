@@ -1,0 +1,115 @@
+{
+  "source": "c3e17c5a5206127b0f352aa001594ae858243861",
+  "version": "0.8.112",
+  "build": 358,
+  "packageState": "prepared; exact packaged fixture passed; live GUI pending",
+  "sourceFiles": {
+    "internal/apps/app_inspection.go": "7c6fda904bc122c418fbbfe40e854a8f98111f4705351b2fef41fcdf9528b140",
+    "internal/apps/container_inspection_darwin_test.go": "f12ec711946f64aebe8954ac88d94c0c4bea49450ba20a4ac7f7a6da9ddfb80f",
+    "internal/apps/container_metadata.go": "4b660d5123570156a57c060df93447ae5b15d896b0955cab872b1dfedaba5554",
+    "internal/apps/container_metadata_test.go": "3cf563fc838b996b5f6da1d8a55aa2851afcec9def395225013f8b15a17f0de1",
+    "internal/apps/inspection_proof.go": "1ab1d8c72bce273ced56d4de4b5e4acc091271ecbd0447bc7afe74864f016ef8",
+    "internal/apps/native_host_read.go": "b791ce5200db3aa7cf7876dc2da6abfadbc0409f85785b47cba8970f4a529ba2",
+    "internal/apps/native_hosts.go": "1995bf8858722b25169b7ac8a2c3d87043568169bfba77b4189621549f06c2ac",
+    "internal/apps/related_candidates.go": "3a65c37c43f80b16f0be80ceb7730872264e6aec7a18cac173e594602e270761",
+    "internal/apps/related_metadata.go": "e997cbaca3868a745228ba5bc7e2a6f3e98bb4ac4a40bd103dc3b6e91988b84c",
+    "internal/apps/related_proof.go": "40b4ae460cc566f60f38b4b809ec20d6b228aae645ba42c343d251f2249effaf",
+    "macos/Sources/EbbCore/ApplicationContainerMetadata.swift": "35c8e4443d478e4911d110f410a417257896539d282f843942c492f92dce9260",
+    "macos/Sources/EbbCore/ApplicationInspectionLocation.swift": "d0ec4ff015b77f9f032f4bad7b556f9d3c5f9a30752af4a61c3cb98649340b9c",
+    "macos/Sources/EbbDesktop/AppFileEvidence.swift": "e2a7d1b8310fb482b104dadcd70fa959160c21d00d5abe1f1ae704f00c728c09",
+    "macos/Sources/EbbDesktop/AppFileEvidenceView.swift": "b25cf3c9ef6effce1f33677511458c65aafa1b65914449892b7b069ababe9c45",
+    "macos/Sources/EbbDesktop/AppFileInventory.swift": "9d9d541751ce3c0e191a020636e7e7e2183d7248cf3ba5286b5a184ce5c662fb",
+    "macos/Sources/EbbDesktop/AppKeptFilesPresentation.swift": "ca18f33d9404ec58a1f1775d576f7e222004cb859f98fee67ad63f2bc41736c2",
+    "macos/Tests/EbbDesktopTests/AppContainerMetadataTests.swift": "038adb3061a06d4f3f33de76ec2462940c3c400191c01704b5ad01c6c3960106",
+    "scripts/native-app-inspection-smoke.py": "442d7010433ef30f5943aefa225657de4aa1ed748a1401e194e2889c62b783ce",
+    "ui/src/api/types.gen.ts": "e27accaa818a3656045e68d40634a169f46c54d2463afb4c99dc5de7f8ed7b1c"
+  },
+  "renders": {
+    "native-container-metadata-light.png": "34c3c2c3e59a1246c0af139946d9e9235a8b078f65f332c92cf7469a77c86d6a",
+    "native-container-metadata-long-dark.png": "018bd7990e561a148b4d4355d29e6041edfd18852f355b5661180e52e530906b"
+  },
+  "verification": {
+    "goPackagesPassed": 30,
+    "racePackages": [
+      "internal/apps",
+      "internal/app",
+      "internal/clean",
+      "internal/server"
+    ],
+    "newGoTestFunctions": 9,
+    "nativeXCTestPassed": 20,
+    "containerRenderStates": 4,
+    "nativeSuites": [
+      "AppContainerMetadataTests",
+      "AppBrowserConnectionTests",
+      "AppFilesOutlineLifecycleTests",
+      "AppInitialSelectionTests",
+      "AppKeptFilesTests"
+    ],
+    "liveGUI": "pending; last QA acquisition in357 returned cgWindowNotFound, no new live358 acceptance",
+    "webTypecheck": "pending existing unavailable pinned dependencies; generated API contract passes"
+  },
+  "bounds": {
+    "registryEntries": 4096,
+    "metadataFileBytes": 65536,
+    "aggregateMetadataBytes": 4194304,
+    "privateProofBytes": 8388608,
+    "cooperativeDeadlineSeconds": 2,
+    "combinedRelatedLocations": 512,
+    "combinedRelatedTextBytes": 1048576
+  },
+  "discoveryScope": "Immediate UUID-named ~/Library/Containers with exact MCMMetadataIdentifier; group/embedded/other roots not added",
+  "selection": "New metadata matches start unselected; uncertain, shared and historical matches remain kept",
+  "comparisonBaselineApps": 84,
+  "comparisonBaselineFiles": 420,
+  "allSevenParentWorkstreamsOpen": true,
+  "package": "dist/native-refined/Prepared/0.8.112-358/ebb Refined.app",
+  "strictDeepSignature": "passed",
+  "packageFiles": {
+    "Contents/Info.plist": "7760b3af079d8df857801c0b120602c5f61d49ed0e84d250cb71a4535b37a315",
+    "Contents/MacOS/EbbDesktop": "9b102e951d1ab78b24b46e1f15d24e75864bca1774ca8235082ed50c901172bb",
+    "Contents/Helpers/ebb": "f0f8900faaa6f76e4b484d0a3d14149ed4ac39767d19fe33881674eb7c8250b8",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/_CodeSignature/CodeResources": "a6f7e85d5f2cc6704b87fec5f986b55eb8133fd84b673b34268f09eae219fec8"
+  },
+  "packagedHelperSmoke": {
+    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.112-358/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "f0f8900faaa6f76e4b484d0a3d14149ed4ac39767d19fe33881674eb7c8250b8",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo",
+      "native binary container identity, exact selection, stale rejection, container-only Trash and byte-for-byte Undo",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "inspectionMilliseconds": [
+      29.041,
+      22.161,
+      32.363,
+      24.111,
+      23.253,
+      21.582,
+      23.065,
+      22.946
+    ],
+    "version": "0.8.112",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "cleanup": {
+    "allocatedBytesRemoved": 1825603584,
+    "filesRemoved": 16200,
+    "ownedScratchDirectories": [
+      "/private/tmp/ebb-container-358-build",
+      "/private/tmp/ebb-container-358-go-cache",
+      "/private/tmp/ebb-container-358-renders"
+    ],
+    "openFilesBeforeRemoval": false,
+    "allSourcePackageRenderAndPriorAppHashesReverified": true
+  }
+}
