@@ -62,6 +62,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         for safety in ["user-data", "userdata"] {
             XCTAssertEqual(presentation("delete", safety: safety).title, "Move to Trash")
             XCTAssertFalse(presentation("delete", safety: safety).permanent)
+            XCTAssertEqual(presentation("manual", safety: safety).title, "Handle in the owning app")
         }
         XCTAssertEqual(presentation("delete", safety: "system").title, "Handle in the owning app")
         XCTAssertEqual(presentation("future-action").title, "Check the removal review")

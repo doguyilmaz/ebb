@@ -9,7 +9,7 @@ struct FindingRemovalPresentation {
 
     init(finding: FindingView) {
         let kind = finding.actions.first.map { action in
-            finding.safety == "system" ? "manual" :
+            action.kind == "manual" || finding.safety == "system" ? "manual" :
                 ["user-data", "userdata"].contains(finding.safety) ? "trash" : action.kind
         }
         switch kind {
