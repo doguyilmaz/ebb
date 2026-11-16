@@ -18,6 +18,13 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         context.coordinator.update(groups)
     }
 
+    @available(macOS 13.0, *)
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: DuplicateOutlineScrollView, context: Context) -> CGSize? {
+        // The document is virtual and scrollable. Its prior column/frame width
+        // must never become the next SwiftUI proposal's minimum size.
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
+
     static func makeScrollView(coordinator: DuplicateOutlineCoordinator) -> DuplicateOutlineScrollView {
         let table = DuplicateOutlineView()
         table.headerView = nil

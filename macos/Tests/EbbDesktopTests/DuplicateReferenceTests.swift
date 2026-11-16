@@ -45,16 +45,17 @@ final class DuplicateReferenceTests: XCTestCase {
         XCTAssertEqual(DuplicateSearchOutcome(result: checked, running: false).title, "No identical copies found")
     }
 
-    func testSwitchingBetweenBroadAndReferenceResultsKeepsRightHandActionsVisible() throws {
+    func testSwitchingBetweenBroadAndReferenceResultsKeepsRightHandActionsVisible() async throws {
         let store = try OverviewFixture.store(); store.section = .duplicates
         store.engineCapabilities = ["duplicate-reference-search-v1", "verified-duplicate-removal-v1"]
         let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: "/tmp/ebb-desktop-qa-fixture/SampleDisk/Duplicate preview QA — long workspace/Originals/original.png"), .init(path: "/tmp/ebb-desktop-qa-fixture/SampleDisk/Duplicate preview QA — long workspace/Copies/copy.png")])
         store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "initial", groups: [group], verification: "stable-files-v1"))
-        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store), size: .init(width: 1200, height: 740))
         defer { window.contentView = nil }
         for index in 0..<4 {
             let focused = index.isMultiple(of: 2)
             store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "transition-\(index)", groups: [group], verification: "stable-files-v1", referencePath: focused ? group.copies[0].path : nil))
+            await Task.yield()
             host.layoutSubtreeIfNeeded()
             let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSOutlineView }.first)
             XCTAssertEqual(outline.numberOfRows, 2)

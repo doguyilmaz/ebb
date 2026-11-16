@@ -13,7 +13,8 @@ struct DuplicateComparisonWorkspace: View {
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
         GeometryReader { geometry in
         let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
-        let previewWidth = max(0, (detailWidth - 81) / 2)
+        let contentWidth = max(0, detailWidth - 40)
+        let previewWidth = max(0, (contentWidth - 41) / 2)
         let previewHeight = enlarged ? max(100, geometry.size.height - 196) : min(220, max(100, geometry.size.height - 430))
         HStack(spacing: 0) {
             if result.referencePath == nil {
@@ -34,20 +35,20 @@ struct DuplicateComparisonWorkspace: View {
                             .disabled(!canReview).help("Review only the extra copies of this matching file")
                             .accessibilityLabel("Review this match")
                         comparisonSizeButton
-                    }.frame(height: 24)
+                    }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 20) {
                         DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + keeper.path)
                         Divider()
                         DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews).frame(width: previewWidth).id(result.time + other.path)
-                    }.frame(height: enlarged ? max(220, geometry.size.height - 79) : previewHeight + 120)
+                    }.frame(width: contentWidth, height: enlarged ? max(220, geometry.size.height - 79) : previewHeight + 120)
                     if !enlarged {
                     HStack {
                         Text("All copies").font(.system(size: 14, weight: .semibold))
                         Spacer()
                         Text("Select a row to compare. Choose which copy to keep.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                    }
+                    }.frame(width: contentWidth)
                     DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(width: contentWidth).frame(maxHeight: .infinity)
                     }
                 }.padding(20).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
