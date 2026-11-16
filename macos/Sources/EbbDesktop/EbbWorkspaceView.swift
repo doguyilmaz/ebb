@@ -66,7 +66,7 @@ struct EbbWorkspaceView: View {
             } else if let last = store.status?.last {
                 Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.body(12)).fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
-                Text("\(DiskFormat.bytes(last.free)) free").font(EbbTheme.body(12)).monospacedDigit()
+                StorageFreeSpaceLabel(state: store.capacityState, snapshot: last)
             }
             if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(12)).foregroundStyle(EbbTheme.tide) }
         }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36).background(EbbTheme.panel).buttonStyle(.borderless)

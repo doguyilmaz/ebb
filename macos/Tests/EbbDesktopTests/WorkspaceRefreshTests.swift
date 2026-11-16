@@ -216,4 +216,62 @@ final class WorkspaceRefreshTests: XCTestCase {
             XCTAssertEqual(store.reviewQueuePhase, .ready)
         }
     }
+    private func seedCapacity(_ store: EbbStore, free: UInt64 = 40) async throws {
+        let snapshot = try XCTUnwrap(store.status?.last)
+        await store.capacityState.refresh(snapshot: snapshot) {
+            VolumeCapacity(scanId: snapshot.id, root: snapshot.root, checkedAt: "2026-11-16T12:00:00Z", capacity: 100, used: 100-free, free: free)
+        }
+        XCTAssertEqual(store.capacityState.reading?.free, free)
+    }
+
+    func testHeartbeatAndExplicitRefreshFailureRetireCurrentCapacity() async throws {
+        try await fixture { store, old, _, token, _ in
+            try await fail(token, path: "/status", message: "Offline")
+            try await seedCapacity(store)
+            await store.pollConnection(old)
+            XCTAssertNil(store.capacityState.reading)
+            XCTAssertNotNil(store.eventWarning)
+            XCTAssertEqual(store.status?.last?.id, "shown")
+            try await seedCapacity(store)
+            await store.refresh()
+            XCTAssertNil(store.capacityState.reading)
+            XCTAssertEqual(store.error, "Offline")
+        }
+    }
+
+    func testConnectionReplacementImmediatelyRetiresCapacityAndRejectsLateHeartbeat() async throws {
+        for failOld in [false, true] {
+            try await fixture { store, old, newer, token, _ in
+                if failOld { try await fail(token, path: "/status", message: "Old connection offline") }
+                try await seedCapacity(store)
+                let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "status")
+                let retired = Task { await store.pollConnection(old) }
+                await gate.waitUntilHeld()
+                store.connection = .ready(newer)
+                XCTAssertNil(store.capacityState.reading)
+                try await seedCapacity(store, free: 55)
+                await gate.release(); await retired.value
+                XCTAssertEqual(store.capacityState.reading?.free, 55)
+                XCTAssertEqual(store.status?.last?.id, "shown")
+                XCTAssertNil(store.eventWarning)
+            }
+        }
+    }
+
+    func testHeartbeatRefreshesCapacityWithoutChangingTheScan() async throws {
+        try await fixture { store, old, _, token, _ in
+            let original = try XCTUnwrap(store.status)
+            let snapshot = try XCTUnwrap(original.last)
+            store.engineCapabilities.insert("current-volume-capacity-v1")
+            try await respond(token, path: "/status", value: original)
+            let current = VolumeCapacity(scanId: snapshot.id, root: snapshot.root, checkedAt: "2026-11-16T12:00:00.123456Z", capacity: 100, used: 45, free: 55)
+            try await respond(token, path: "/volume/current", value: current)
+            await store.pollConnection(old)
+            XCTAssertEqual(store.capacityState.reading, current)
+            XCTAssertEqual(store.status?.last, snapshot)
+            let reads = await ReviewFixtureTransport.shared.reads(token)
+            XCTAssertTrue(reads.contains("current"))
+        }
+    }
+
 }

@@ -40,6 +40,15 @@ func UUID(path string) string {
 	return C.GoString((*C.char)(unsafe.Pointer(&buf[0])))
 }
 
+// DeviceUUID identifies the history of an already-open directory's volume.
+func DeviceUUID(device int32) string {
+	buf := make([]byte, 64)
+	if C.ebb_fse_device_uuid(C.int32_t(device), (*C.char)(unsafe.Pointer(&buf[0])), C.int(len(buf))) != 0 {
+		return ""
+	}
+	return C.GoString((*C.char)(unsafe.Pointer(&buf[0])))
+}
+
 // Watch reports folders that change under root until ctx ends. With since set
 // it first replays history after that ID, then marks the end with a
 // HistoryDone event, then goes on live. fn runs on the stream's own thread,

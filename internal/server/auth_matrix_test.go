@@ -33,6 +33,7 @@ var protectedRoutes = []protectedRoute{
 	{"GET", "/api/v1/packages"},
 	{"GET", "/api/v1/apps"},
 	{"GET", "/api/v1/volume"},
+	{"GET", "/api/v1/volume/current"},
 	{"GET", "/api/v1/tree"},
 	{"GET", "/api/v1/ages"},
 	{"GET", "/api/v1/children"},

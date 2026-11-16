@@ -36,6 +36,10 @@ enum DiskFormat {
         return formatter
     }()
 
+    static func parsedDate(_ value: String) -> Date? {
+        fractional.date(from: value) ?? standard.date(from: value)
+    }
+
     static func timestamp(_ value: String?) -> Double {
         guard let value, let date = fractional.date(from: value) ?? standard.date(from: value) else { return Date().timeIntervalSince1970 }
         return date.timeIntervalSince1970

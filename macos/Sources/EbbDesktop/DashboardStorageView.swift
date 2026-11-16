@@ -6,6 +6,17 @@ struct DashboardStorageView: View {
     let disk: StorageBreakdown
     let snapshot: Meta
     var expanded = false
+    @ObservedObject private var capacityState: DiskCapacityState
+
+    init(store: EbbStore, disk: StorageBreakdown, snapshot: Meta, expanded: Bool = false) {
+        self.store = store; self.disk = disk; self.snapshot = snapshot; self.expanded = expanded
+        capacityState = store.capacityState
+    }
+
+    private var current: VolumeCapacity? { capacityState.current(for: snapshot) }
+    private var free: UInt64 { current?.free ?? disk.free }
+    private var used: UInt64 { current?.used ?? disk.used }
+    private var capacity: UInt64 { current?.capacity ?? disk.capacity }
 
     var body: some View {
         Group {
@@ -19,21 +30,24 @@ struct DashboardStorageView: View {
             HStack {
                 Text(expanded ? "Disk details" : "Your storage").font(.system(size: 16, weight: .semibold))
                 Spacer()
+                Text(current.map { "Capacity checked " + DiskFormat.date($0.checkedAt) } ?? "Capacity at last scan")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
             }
             if expanded { Spacer(minLength: 20) }
             HStack(spacing: expanded ? 50 : 36) {
                 if !expanded { Spacer(minLength: 0) }
-                CapacityRingView(used: disk.used, free: disk.free, capacity: disk.capacity, diameter: expanded ? 300 : 184)
+                CapacityRingView(used: used, free: free, capacity: capacity, diameter: expanded ? 300 : 184)
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 32) {
-                        fact("Used", value: DiskFormat.bytes(disk.used))
-                        fact("Disk size", value: DiskFormat.bytes(disk.capacity))
+                        fact("Used", value: DiskFormat.bytes(used))
+                        fact("Disk size", value: DiskFormat.bytes(capacity))
                     }
                     Text("\(snapshot.files.formatted()) files in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                    if Double(disk.free) / Double(max(1, disk.capacity)) < 0.1 {
-                        Label("Space is getting low", systemImage: "exclamationmark.circle").font(.system(size: 13)).foregroundStyle(EbbTheme.warning)
+                    if Double(free) / Double(max(1, capacity)) < 0.1 {
+                        Label(current == nil ? "Space was low at the last scan" : "Space is getting low", systemImage: "exclamationmark.circle").font(.system(size: 13)).foregroundStyle(EbbTheme.warning)
                     }
                     if expanded {
+                        Text("Scan coverage · " + DiskFormat.date(snapshot.time)).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                         fact("Included in the scan", value: DiskFormat.bytes(disk.scanned))
                         if disk.notVisible > 0 { fact("Outside the visible scan", value: DiskFormat.bytes(disk.notVisible)) }
                         Text("\(snapshot.dirs.formatted()) folders").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)

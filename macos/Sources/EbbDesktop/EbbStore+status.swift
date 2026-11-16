@@ -7,7 +7,7 @@ extension EbbStore {
         if newStatus.scan.running && !liveScan.stopRequested { liveScan.stopped = false }
         if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
         if newStatus.scan.error == "context canceled" { liveScan.stopped = true }
-        if status?.last != newStatus.last { invalidateResults() }
+        if status?.last != newStatus.last { invalidateResults(); capacityState.invalidate() }
         if status?.last?.id != newStatus.last?.id { latestDiff = nil }
         if !newStatus.scan.running { progress = nil }
         if let message = newStatus.scan.error, !message.isEmpty, message != "context canceled", message != status?.scan.error { error = message }

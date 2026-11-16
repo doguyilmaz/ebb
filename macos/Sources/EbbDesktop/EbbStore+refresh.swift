@@ -44,8 +44,12 @@ extension EbbStore {
                     duplicates = state
                 }
                 await load(force: true)
+                if ownsRefresh(client, request: request) { await refreshCapacity() }
             } catch {
-                if ownsRefresh(client, request: request) { self.error = error.localizedDescription }
+                if ownsRefresh(client, request: request) {
+                    capacityState.invalidate()
+                    self.error = error.localizedDescription
+                }
             }
         } while ownsRefresh(client, request: request) && request.repeatRequested
     }

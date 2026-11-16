@@ -16,7 +16,7 @@ final class ExplorerPendingLayoutTests: XCTestCase {
                 for width in [1112.0, 1292.0] {
                     let store = try OverviewFixture.store(); store.path = "/SampleDisk"; store.slice = store.overviewSlice
                     let content = Group {
-                        if expanded { ExpandedExplorerChart(store: store) }
+                        if expanded { ExpandedChartPane(store: store, chart: .explorer) }
                         else { ExploreView(store: store) }
                     }
                     let host = NSHostingView(rootView: content.frame(width: width, height: 704).defaultAppStorage(defaults).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
@@ -42,7 +42,7 @@ final class ExplorerPendingLayoutTests: XCTestCase {
                     XCTAssertEqual(map.convert(map.bounds, to: host), chartFrame); XCTAssertEqual(map.geometryBuilds, builds)
                     for (scroll, frame) in scrollFrames { XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame) }
                     let pending = try RenderedViewText.frames(in: host, labels: labels + ["Opening Archive Studio"])
-                    XCTAssertNotNil(pending["Opening Archive Studio"])
+                    XCTAssertNotNil(pending["Opening Archive Studio"], name)
                     let afterBitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: afterBitmap)
                     for label in labels {
                         let rectangle = try XCTUnwrap(original[label]).insetBy(dx: -4, dy: -4)

@@ -7,7 +7,9 @@ import Foundation
 @MainActor
 final class EbbStore: ObservableObject {
     weak var workspaceWindow: NSWindow?
-    @Published var connection: EbbConnection = .opening
+    @Published var connection: EbbConnection = .opening {
+        didSet { capacityState.invalidate() }
+    }
     @Published var section: SidebarSection = .overview {
         didSet {
             guard oldValue != section else { return }
@@ -23,6 +25,7 @@ final class EbbStore: ObservableObject {
     @Published var expandedChart: WorkspaceChart?
     @Published var status: Status?
     @Published var volume: StorageBreakdown?
+    let capacityState = DiskCapacityState()
     @Published var findings: [FindingView] = []
     @Published var reclaimable: UInt64 = 0
     @Published var children: [FileItem] = []
@@ -483,18 +486,9 @@ final class EbbStore: ObservableObject {
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(nanoseconds: 10_000_000_000)
-                    let current: Status = try await client.get("/status")
-                    try Task.checkCancellation()
                     guard self.client === client else { return }
-                    await reconcile(current)
-                    if duplicateRunning {
-                        let state: DuplicatesState = try await client.get("/duplicates")
-                        try Task.checkCancellation()
-                        guard self.client === client else { return }
-                        duplicates = state
-                    }
-                } catch is CancellationError { return }
-                catch { if self.client === client { eventWarning = "ebb is not answering. Reconnect to try again." } }
+                    await pollConnection(client)
+                } catch { return }
             }
         }
     }

@@ -35,7 +35,7 @@ struct OverviewView: View {
                         .lineLimit(1).truncationMode(.middle).help(snapshot.root)
                 }
                 Spacer(minLength: 16)
-                StorageCapacitySummary(disk: disk) { store.expandedChart = .capacity }.frame(width: 440)
+                StorageCapacitySummary(disk: disk, snapshot: snapshot, state: store.capacityState) { store.expandedChart = .capacity }.frame(width: 440)
             }.frame(height: 72)
             HStack(spacing: 0) {
                 DashboardMapView(store: store, snapshot: snapshot, overviewHeight: workspaceHeight)

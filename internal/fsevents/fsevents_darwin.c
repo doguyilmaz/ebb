@@ -18,7 +18,11 @@ uint64_t ebb_fse_current(void) { return FSEventsGetCurrentEventId(); }
 int ebb_fse_uuid(const char *path, char *out, int cap) {
 	struct stat st;
 	if (stat(path, &st) != 0) return -1;
-	CFUUIDRef uuid = FSEventsCopyUUIDForDevice(st.st_dev);
+	return ebb_fse_device_uuid(st.st_dev, out, cap);
+}
+
+int ebb_fse_device_uuid(int32_t device, char *out, int cap) {
+	CFUUIDRef uuid = FSEventsCopyUUIDForDevice(device);
 	if (!uuid) return -1;
 	CFStringRef s = CFUUIDCreateString(NULL, uuid);
 	Boolean ok = CFStringGetCString(s, out, cap, kCFStringEncodingUTF8);

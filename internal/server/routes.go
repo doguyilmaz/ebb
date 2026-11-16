@@ -34,6 +34,16 @@ func (s *Server) dataRoutes() {
 	s.api("GET /api/v1/packages", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Packages() })
 	s.api("GET /api/v1/apps", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.app.Apps(r.Context()) })
 	s.api("GET /api/v1/volume", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Volume() })
+	s.api("GET /api/v1/volume/current", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		value, err := s.app.CurrentCapacity(r.Context(), r.URL.Query().Get("scan"))
+		if errors.Is(err, app.ErrCapacityScanChanged) {
+			return nil, coded(http.StatusConflict, "scan-changed", err.Error())
+		}
+		if errors.Is(err, volume.ErrCurrentUnavailable) {
+			return nil, coded(http.StatusConflict, "volume-unavailable", err.Error())
+		}
+		return value, err
+	})
 	s.api("GET /api/v1/tree", s.tree)
 	s.api("GET /api/v1/ages", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		out, err := s.app.Ages(r.URL.Query().Get("path"))

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DesktopView: View {
     @ObservedObject var store: EbbStore
+    @State private var activation = 0
     var body: some View {
         Group {
             switch store.connection {
@@ -20,6 +21,11 @@ struct DesktopView: View {
                 }
             case .ready:
                 EbbWorkspaceView(store: store).task(id: store.section) { if store.section != .apps { await store.load() } }
+                    .task(id: "\(store.status?.last?.id ?? "")|\(activation)") { await store.refreshCapacity() }
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        store.capacityState.invalidate()
+                        activation += 1
+                    }
             }
         }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
