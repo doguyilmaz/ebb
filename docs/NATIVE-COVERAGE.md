@@ -38,6 +38,8 @@ Read-only reference review, pinned on 2026-11-14:
 
 This is a capability inventory and focused source review. It does not claim exhaustive review of every reference file or behavioral parity with those products.
 
+The [November 16 app-removal source comparison](qa/native-app-reference-coverage.md) identifies concrete gaps in ByHost preferences, app/service relationship handoff, shared/system helper handling, nested vendor data, receipt-derived sibling discovery, kept configuration references, Steam and plugins. It also traces why historical helpers stay kept. These are explicit pending capabilities; no reference parity or vulnerability is inferred from a feature list.
+
 | Capability | ebb status | Remaining work |
 | --- | --- | --- |
 | Disk map, drill-down, multiple chart forms, in-pane expansion | Implemented; stable palette slots, summary-to-List handoff and contrast fixes in build 264 | Component geometry, keyboard/Reduce Motion policy, retired action checks and ownership are verified in [map QA](qa/native-map-refinement.md). Live presentation-path hit-testing, menus and perceived motion remain pending |
