@@ -34,10 +34,14 @@ struct ExploreView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top) {
+                HStack(alignment: .center, spacing: 14) {
                     Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Image(systemName: "chevron.left") }
                         .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder")
-                    FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path, open: open)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(store.path.isEmpty ? "Browse" : DiskFormat.locationName(store.path))
+                            .font(.system(size: 23, weight: .semibold)).lineLimit(1).truncationMode(.middle).help(store.path)
+                        FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path, open: open)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 15)
                     if let root = store.slice?.root {
                         VStack(alignment: .trailing, spacing: 4) {
@@ -56,13 +60,16 @@ struct ExploreView: View {
                         EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
                     }
                 }
-            }.padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 16)
+            }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 16)
             if graphMode, let root = store.slice?.root {
-                HStack(alignment: .top, spacing: 14) {
+                HStack(alignment: .top, spacing: 0) {
                     ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
-                        .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
                     ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
-                }.padding(.horizontal, 22).padding(.bottom, 16)
+                }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 18))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(EbbTheme.line.opacity(0.7), lineWidth: 0.5))
+                    .padding(.horizontal, 24).padding(.bottom, 22)
             } else if !graphMode {
                 if mode == .files {
                     HStack {

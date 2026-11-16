@@ -6,12 +6,12 @@ struct DashboardCleanupView: View {
     private var groups: Int { store.findings.filter(\.canReview).count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Ready to review", systemImage: "sparkles").font(.system(size: 14, weight: .semibold)).foregroundStyle(EbbTheme.tide)
-            Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.number(36)).monospacedDigit()
-            Text(groups == 0 ? "No removable files were found in this scan." : "Choose what to remove. You will see the exact files and locations before anything changes.")
-                .font(.system(size: 14)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Ready to review").font(.system(size: 17, weight: .semibold)).foregroundStyle(EbbTheme.tide)
+            Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.number(32)).monospacedDigit()
+            Text(groups == 0 ? "No removable files were found in this scan." : "See the exact files before choosing what to remove.")
+                .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             Button {
                 store.findingsState.safety = "all"
                 store.findingsState.filter = ""
@@ -21,8 +21,6 @@ struct DashboardCleanupView: View {
                 HStack { Text("Review files"); Spacer(); Image(systemName: "arrow.right") }.font(.system(size: 14, weight: .semibold))
             }.buttonStyle(.borderedProminent).controlSize(.regular).tint(EbbTheme.tide).disabled(groups == 0 || store.working)
             Text("Nothing is removed without review.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-        }.padding(22).frame(width: 340, height: 260, alignment: .leading)
-            .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(EbbTheme.tide.opacity(0.23), lineWidth: 0.7))
+        }.frame(maxWidth: .infinity).frame(height: 184, alignment: .topLeading)
     }
 }

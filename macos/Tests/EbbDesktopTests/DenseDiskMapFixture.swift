@@ -4,6 +4,11 @@ import Foundation
 
 enum DenseDiskMapFixture {
     static func configuration(mode: ExplorerMode, reduceMotion: Bool = true) throws -> DiskMapConfiguration {
+        let slice = try slice()
+        guard let root = slice.root else { throw CocoaError(.coderReadCorrupt) }
+        return DiskMapConfiguration(root: root, base: slice.path, mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: reduceMotion)
+    }
+    static func slice() throws -> DiskSlice {
         var children: [[String: Any]] = [], total: UInt64 = 0
         for folder in 0..<12 {
             var files: [[String: Any]] = [], bytes: UInt64 = 0
@@ -16,7 +21,6 @@ enum DenseDiskMapFixture {
             children.append(["id": folder + 1, "name": "Workspace-\(folder)", "kind": 0, "alloc": bytes, "unique": bytes, "files": 19, "children": files])
         }
         let root: [String: Any] = ["id": 0, "name": "SampleDisk", "kind": 0, "alloc": total, "unique": total, "files": 228, "children": children]
-        let node = try JSONDecoder().decode(DiskNode.self, from: JSONSerialization.data(withJSONObject: root))
-        return DiskMapConfiguration(root: node, base: "/SampleDisk", mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: reduceMotion)
+        return try JSONDecoder().decode(DiskSlice.self, from: JSONSerialization.data(withJSONObject: ["path": "/SampleDisk", "root": root]))
     }
 }

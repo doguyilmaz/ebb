@@ -14,9 +14,9 @@ struct OverviewView: View {
             GeometryReader { geometry in
                 Group {
                     if showDetails {
-                        WorkspaceScrollView { dashboard(snapshot: snapshot, disk: disk, width: geometry.size.width, chartHeight: 368) }
+                        WorkspaceScrollView { dashboard(snapshot: snapshot, disk: disk, width: geometry.size.width, workspaceHeight: max(524, geometry.size.height - 180)) }
                     } else {
-                        dashboard(snapshot: snapshot, disk: disk, width: geometry.size.width, chartHeight: max(296, min(368, geometry.size.height - 408)))
+                        dashboard(snapshot: snapshot, disk: disk, width: geometry.size.width, workspaceHeight: max(524, geometry.size.height - 180))
                     }
                 }
             }
@@ -26,17 +26,30 @@ struct OverviewView: View {
             ScanWelcomeView(store: store)
         }
     }
-    private func dashboard(snapshot: Meta, disk: StorageBreakdown, width: CGFloat, chartHeight: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Storage").font(.system(size: 22, weight: .semibold)).frame(height: 26, alignment: .leading)
-            HStack(alignment: .center, spacing: 22) {
-                DashboardStorageView(store: store, disk: disk, snapshot: snapshot)
-                DashboardCleanupView(store: store)
-            }.frame(height: 264)
-            HStack(alignment: .top, spacing: 18) {
-                DashboardMapView(store: store, snapshot: snapshot, overviewHeight: chartHeight).frame(width: max(340, (width - 62) * 0.57))
-                AgeChartView(buckets: store.ages?.buckets ?? [], expand: { store.expandedChart = .ages }, overviewHeight: chartHeight)
-            }
+    private func dashboard(snapshot: Meta, disk: StorageBreakdown, width: CGFloat, workspaceHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Storage").font(.system(size: 24, weight: .semibold))
+                    Text(DiskFormat.locationName(snapshot.root)).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(snapshot.root)
+                }
+                Spacer(minLength: 16)
+                StorageCapacitySummary(disk: disk) { store.expandedChart = .capacity }.frame(width: 440)
+            }.frame(height: 72)
+            HStack(spacing: 0) {
+                DashboardMapView(store: store, snapshot: snapshot, overviewHeight: workspaceHeight)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 0) {
+                    DashboardCleanupView(store: store)
+                    Divider().frame(height: 40)
+                    AgeChartView(buckets: store.ages?.buckets ?? [], expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
+                }.padding(24).frame(width: min(420, max(360, width * 0.34)), height: workspaceHeight, alignment: .top)
+                    .background(EbbTheme.paper.opacity(0.5))
+                    .overlay(alignment: .leading) { Rectangle().fill(EbbTheme.line.opacity(0.7)).frame(width: 0.5) }
+            }.frame(height: workspaceHeight).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 18))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(EbbTheme.line.opacity(0.7), lineWidth: 0.5))
             DisclosureGroup(isExpanded: $showDetails) {
                 HStack(alignment: .top, spacing: 18) {
                     DashboardCategoriesView(store: store)
@@ -54,6 +67,6 @@ struct OverviewView: View {
             } label: {
                 Text("More about this scan").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted).frame(height: 20)
             }.tint(EbbTheme.tide)
-        }.padding(22)
+        }.padding(.horizontal, 24).padding(.vertical, 22)
     }
 }
