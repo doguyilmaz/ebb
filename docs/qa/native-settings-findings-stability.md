@@ -37,3 +37,11 @@ The next source revision sets the panel height once when Review opens: 152 point
 `/tmp/ebb-settings-340-verified.log`: four focused XCTest functions passed, covering summary states, long-list bounds, compact long-name/empty-result geometry in both appearances, and the held connection-failure path. The first compact test queried a detached old scroll object after replacing its host root; it now preserves the mounting frame and compares the current mounted viewport. No tolerance was loosened. The [compact light render](native-settings-review-compact.png) was visually inspected.
 
 This sizing refinement is source-tested but not yet packaged/live-verified. Latest comparison app remains 0.8.93 /339; `/private/tmp/ebb-settings-340-build` is retained for the immediate packaging step. No build/test process is still running. The broader design and all other remaining workstreams stay open.
+
+## Package 340
+
+Prepared **0.8.94 /340**, source `20f42a6`, passed release compilation and strict signature verification. All 66 prior comparison apps /330 files retain exact file sets and hashes. [Package/preservation/cleanup record](native-build-340.json).
+
+Live verification was attempted before and after compilation. Bundle-ID and full-path native selection returned `cgWindowNotFound`; the QA app remained listed as running. Its 339 bundle was not overwritten or terminated through an unrelated process mechanism. Therefore the compact panel is packaged and mounted-test verified, but its live placement remains unverified. The earlier 339 mouse and explicit Tab/Space flows remain valid evidence for that earlier package only.
+
+The finished owned 340 scratch was removed after compiler/test-owner and open-file checks. Prepared versions, renders and test logs are retained. Continue other independent work while native capture is unavailable; this is not a blocker for the entire goal.
