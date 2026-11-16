@@ -20,7 +20,7 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
                 let original = try captions(in: host)
-                let originalLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: original)
+                let originalRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: original)
                 let originalTop = try RenderedHeadingPixels.topEdges(in: host, headings: original)
                 for state in [DuplicatesState(running: true, result: result("before")),
                               DuplicatesState(result: result("after"))] {
@@ -29,10 +29,10 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
                     XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.isEmpty,
                                   "Refreshing must not collapse an enlarged comparison back to the copies table")
                     let current = try captions(in: host)
-                    let currentLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: current)
+                    let currentRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: current)
                     let currentTop = try RenderedHeadingPixels.topEdges(in: host, headings: current)
                     for (index, after) in current.enumerated() {
-                        XCTAssertEqual(currentLeft[index], originalLeft[index], accuracy: 1)
+                        XCTAssertEqual(currentRight[index], originalRight[index], accuracy: 1, "width=\(width) dark=\(dark) caption=\(index) OCR before=\(original[index]) after=\(after)")
                         XCTAssertEqual(currentTop[index], originalTop[index], accuracy: 1)
                         XCTAssertTrue(host.bounds.insetBy(dx: 20, dy: 20).contains(after))
                     }

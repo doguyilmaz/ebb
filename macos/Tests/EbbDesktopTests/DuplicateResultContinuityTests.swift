@@ -34,4 +34,29 @@ final class DuplicateResultContinuityTests: XCTestCase {
         XCTAssertTrue(store.duplicateChoices.kept.isEmpty, "Retained presentation does not carry removal choices into a new result")
         await store.stop()
     }
+    func testChangingSearchPresentationRetainsTheNativeCopiesViewport() async throws {
+        let store = try OverviewFixture.store(); store.section = .duplicates
+        let group = DuplicateGroup(size: 4_000_000, copies: [
+            .init(path: "/SampleDisk/Originals/Photo.png"),
+            .init(path: "/SampleDisk/Archive/Photo.png")])
+        store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "broad", groups: [group], verification: "stable-files-v1"))
+        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()))
+        defer { window.contentView = nil }
+        let original = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        let viewport = try XCTUnwrap(original.enclosingScrollView)
+        for (index, reference) in [true, false, true, false].enumerated() {
+            store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "mode-\(index)", groups: [group], verification: "stable-files-v1", referencePath: reference ? group.copies[0].path : nil))
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let current = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            XCTAssertTrue(current === original, "Changing search mode must resize the existing copies table, not create a new drawing tree")
+            XCTAssertTrue(current.enclosingScrollView === viewport)
+            XCTAssertEqual(current.numberOfRows, 2)
+            let frame = viewport.convert(viewport.bounds, to: host)
+            XCTAssertTrue(host.bounds.contains(frame))
+            XCTAssertLessThanOrEqual(current.rect(ofColumn: 2).maxX, current.visibleRect.maxX + 1)
+        }
+        await store.stop()
+    }
+
 }

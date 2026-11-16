@@ -96,10 +96,9 @@ struct DuplicatesView: View {
                     canReview: !store.working && review.canReview) { group in
                         Task { await store.reviewDuplicateMatches(result, groups: [group.id]) }
                     }
-                    // Only a change between broad and reference presentation
-                    // needs a new native sizing tree. A refreshed result keeps
-                    // the reader's existing tables and viewport.
-                    .id(result.referencePath != nil)
+                    // Keep the copies viewport alive when the matches sidebar
+                    // enters or leaves. Native sizing already fits its columns
+                    // to the available width; a new result does not need new views.
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
