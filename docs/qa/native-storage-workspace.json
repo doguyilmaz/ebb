@@ -1,0 +1,237 @@
+{
+  "candidate": {
+    "version": "0.8.59",
+    "build": 305,
+    "preparedCandidate": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.59-305/ebb Refined.app",
+    "normalTarget": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/ebb Refined.app",
+    "normalTargetVersion": "0.8.31",
+    "normalTargetUnchanged": true,
+    "normalBaselinePreviouslyObservedRunning": true,
+    "normalObservedRunningAfterQA": false,
+    "normalObservedPIDs": [],
+    "normalRestartedByAgent": false,
+    "normalInMemoryBuildVerified": false,
+    "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+    "candidateHelperSHA256": "0c509b5077e3d8877e1176417d3ff5a7e129c37f69c584c4c21a0b91f322862b",
+    "candidateDesktopSHA256": "451e722eced5ebac9e38e70a25cde1ed162500a1a7c9c83d7717ef5297397c00",
+    "isolatedQAHelperSHA256": "0c509b5077e3d8877e1176417d3ff5a7e129c37f69c584c4c21a0b91f322862b",
+    "isolatedQADesktopSHA256": "5411604d535f3bf4d51f5b7c7b28c514c5989e19e10a21fe27796f7e8e00b820",
+    "preservedInstallerSHA256": "e4e5749032a5163c45125eccf3e8598ba5ed840df442c97e1d5ad4ad84359605",
+    "candidateStrictDeepSignature": "passed",
+    "isolatedQAStrictDeepSignature": "passed",
+    "normalTargetStrictDeepSignature": "passed",
+    "isolatedQA": "live navigation and layout verified; closed afterward",
+    "qaIdentityAndEnvironmentPreserved": true,
+    "candidateSourceBytesUnchanged": true,
+    "installedServiceChanged": false,
+    "packagedFrom": "dc9c6b3, before verification evidence commit",
+    "previousCandidateUnchanged": true,
+    "postPackagingFingerprint": {
+      "device": 16777234,
+      "inode": 437502135,
+      "files": {
+        "Info.plist": "90d3eea81d77acd4e0ecca336c43a121587b870a1d6007ae87c7a0c07fca5446",
+        "MacOS/EbbDesktop": "451e722eced5ebac9e38e70a25cde1ed162500a1a7c9c83d7717ef5297397c00",
+        "Helpers/ebb": "0c509b5077e3d8877e1176417d3ff5a7e129c37f69c584c4c21a0b91f322862b",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "810f410bcc25d96233b815138234d5cc4ba241c88ce15dba2b5670a4673b90b7"
+      }
+    },
+    "preservedComparisons": [
+      "0.8.56 /302",
+      "0.8.57 /303",
+      "0.8.58 /304"
+    ],
+    "previewStillRunning": true,
+    "postLiveSignaturesAndFingerprints": "passed"
+  },
+  "tests": {
+    "source": "dc9c6b3",
+    "fullSuite": {
+      "xctestDiscovered": 505,
+      "xctestPassed": 503,
+      "optionalSkipped": 2,
+      "swiftTestingPassed": 234,
+      "totalPassed": 737,
+      "failures": 0,
+      "beforeFinalLowSpaceCaption": true
+    },
+    "finalCaptionChecks": {
+      "passed": 3,
+      "failures": 0,
+      "buildPlanRecreated": true
+    },
+    "refinedFocusedChecks": {
+      "passed": 8,
+      "failures": 0
+    },
+    "metrics": {
+      "DISK_MAP_HIT_MEASUREMENT": [
+        {
+          "checksum": 109156,
+          "geometryBuilds": 0,
+          "livePointerOrFrameBenchmark": false,
+          "maxMicroseconds": 515.875,
+          "medianMicroseconds": 68.083,
+          "mode": "Sunburst",
+          "p95Microseconds": 136.291,
+          "queries": 2000,
+          "regions": 240
+        },
+        {
+          "checksum": 213130,
+          "geometryBuilds": 0,
+          "livePointerOrFrameBenchmark": false,
+          "maxMicroseconds": 725.583,
+          "medianMicroseconds": 42.375,
+          "mode": "Treemap",
+          "p95Microseconds": 122.958,
+          "queries": 2000,
+          "regions": 220
+        },
+        {
+          "checksum": 33004,
+          "geometryBuilds": 0,
+          "livePointerOrFrameBenchmark": false,
+          "maxMicroseconds": 186.75,
+          "medianMicroseconds": 19.875,
+          "mode": "Icicle",
+          "p95Microseconds": 36.25,
+          "queries": 2000,
+          "regions": 68
+        }
+      ],
+      "NATIVE_LINKED_HOVER": [
+        {
+          "checksum": 111680,
+          "geometryBuilds": 0,
+          "liveInputOrFPS": false,
+          "medianMicroseconds": 561.25,
+          "mode": "Sunburst",
+          "p95Microseconds": 1227.083,
+          "reduceMotion": true,
+          "regions": 240,
+          "rows": 12,
+          "stationaryPublications": 0,
+          "transitions": 1000
+        },
+        {
+          "checksum": 93444,
+          "geometryBuilds": 0,
+          "liveInputOrFPS": false,
+          "medianMicroseconds": 364.333,
+          "mode": "Treemap",
+          "p95Microseconds": 548.292,
+          "reduceMotion": true,
+          "regions": 220,
+          "rows": 12,
+          "stationaryPublications": 0,
+          "transitions": 1000
+        },
+        {
+          "checksum": 18191,
+          "geometryBuilds": 0,
+          "liveInputOrFPS": false,
+          "medianMicroseconds": 149.542,
+          "mode": "Icicle",
+          "p95Microseconds": 233.958,
+          "reduceMotion": true,
+          "regions": 68,
+          "rows": 12,
+          "stationaryPublications": 0,
+          "transitions": 1000
+        }
+      ]
+    },
+    "limits": [
+      "Native fixture query/hover timings; no physical pointer or FPS measurement",
+      "No measured before/after speedup",
+      "Two optional integrations skipped",
+      "Live GUI uses isolated fixture runtime; not packaged-helper full integration"
+    ]
+  },
+  "liveQA": {
+    "fixtureRoot": "/tmp/ebb-desktop-qa-5lgsg0af/SampleDisk",
+    "defaultStorageNoOuterScroller": true,
+    "expandedCharts": [
+      "capacity",
+      "overview map",
+      "age distribution",
+      "Browse map"
+    ],
+    "escapeRestoresWorkspace": true,
+    "optionalDetailsShowCategoriesAndHistory": true,
+    "collapseRestoresNoOuterScroller": true,
+    "overviewMapFolderToBrowse": "Library",
+    "contentsRowNavigation": "Library/Caches",
+    "parentNavigationModes": [
+      "Blocks",
+      "Columns",
+      "Rings center"
+    ],
+    "directChartCoordinateClick": "Columns root Library segment opens Library",
+    "allVisitedFolderCheckboxesStayedUnselected": true,
+    "originalColumnsPreferenceRestored": true,
+    "returnedToStorage": true,
+    "qaClosed": true,
+    "userDataMutationPerformed": false,
+    "physicalHoverAndFPSTested": false
+  },
+  "buildRecovery": {
+    "incrementalLinkerFailure": "Generated plan omitted executable entry-point rename; replan restored it and final three tests passed",
+    "helperPackagingFailure": "dsymutil no space left; successful Swift executable retained by SHA256; completed objects and renders removed before packaging retry",
+    "releaseProductRecovery": {
+      "retainedDesktopSHA256": "9a2389c75dddc943722e28abe4a400d64d4e33a3847faad6bcfae0458c4bd445",
+      "items": [
+        {
+          "path": "/private/tmp/ebb-redesign-311-build/arm64-apple-macosx",
+          "allocatedBytesRemoved": 239501312
+        },
+        {
+          "path": "/private/tmp/ebb-redesign-311-renders",
+          "allocatedBytesRemoved": 52101120
+        }
+      ]
+    }
+  },
+  "cleanup": {
+    "debug": {
+      "path": "/private/tmp/ebb-redesign-311-build/arm64-apple-macosx/debug",
+      "allocatedBytesRemoved": 830742528,
+      "removed": true
+    },
+    "remaining": {
+      "items": [
+        {
+          "kind": "build",
+          "path": "/private/tmp/ebb-redesign-311-build",
+          "dev": 16777234,
+          "ino": 437457622,
+          "uid": 501,
+          "allocatedBytes": 24383488,
+          "regularFiles": 7,
+          "removed": true
+        },
+        {
+          "kind": "render",
+          "path": "/private/tmp/ebb-redesign-311-renders",
+          "dev": 16777234,
+          "ino": 437457623,
+          "uid": 501,
+          "allocatedBytes": 0,
+          "regularFiles": 0,
+          "removed": true
+        }
+      ],
+      "freeBefore": 727236608,
+      "foreignCompilerWorkingDirectoriesPreserved": [
+        "/Users/doguyilmaz",
+        "/Users/doguyilmaz/Developer/FORK/notesandtasks",
+        "/Users/doguyilmaz/Developer/FORK/notesandtasks/Packages/CreataskKit"
+      ],
+      "allocatedBytesRemoved": 24383488,
+      "freeAfter": 750735360
+    },
+    "totalAllocatedBytesRemoved": 1146728448
+  }
+}
