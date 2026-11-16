@@ -38,5 +38,13 @@
       "sha256": "69b1fdb17c9f010f63af2c3d5e3eb13c3aafefa81100cc2caf3caa1c8fd614e7",
       "bytes": 18033
     }
+  ],
+  "implementationUpdates": [
+    {
+      "area": "Host-specific preferences",
+      "source": "0f94107",
+      "evidence": "native-app-host-preferences.md",
+      "remainingReferenceParity": "incomplete"
+    }
   ]
 }
