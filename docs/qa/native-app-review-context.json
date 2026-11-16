@@ -1,0 +1,110 @@
+{
+  "date": "2026-11-17",
+  "sourceCommits": [
+    "9e47da9",
+    "98f7d27",
+    "b878804"
+  ],
+  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.123-369/ebb Refined.app",
+  "version": "0.8.123",
+  "build": 369,
+  "signature": "strict deep verification passed",
+  "files": {
+    "Contents/Info.plist": "e0daf5d649715826de7adb605364ed5d7e8ae39d318ec6cf6051255b7c643bf4",
+    "Contents/_CodeSignature/CodeResources": "e670c64d786bcf4ce62da4353d66e0a43bff9ab39afd258e4f2f3967e247af4a",
+    "Contents/MacOS/EbbDesktop": "b816fcfb91058bb00a8b3006babbcd1066241bc1895dc81cdc4f3e5cc5a3149d",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/Helpers/ebb": "4fb59288da5c5f57d86ff790afab0e45aa040609c5f30633264235d65667eadc"
+  },
+  "verification": {
+    "swiftFunctions": 35,
+    "swiftXCTest": 26,
+    "swiftTesting": 9,
+    "goPackages": 30,
+    "fullRaceSuites": [
+      "internal/app",
+      "internal/clean"
+    ],
+    "webTypecheck": "passed",
+    "webTests": 80,
+    "webManifestAndLockfileUnchanged": true
+  },
+  "helper": {
+    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.123-369/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "4fb59288da5c5f57d86ff790afab0e45aa040609c5f30633264235d65667eadc",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "prepared and saved reviews retain exact selected-app relationship context",
+      "exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo",
+      "native binary container identity, exact selection, stale rejection, container-only Trash and byte-for-byte Undo",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "inspectionMilliseconds": [
+      24.604,
+      21.694,
+      21.06,
+      22.354,
+      22.384,
+      21.119,
+      21.484,
+      21.016
+    ],
+    "version": "0.8.123",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "live": {
+    "fixtureFilesUnchanged": 10,
+    "completeCatalogueApps": 2,
+    "selectedTargets": 2,
+    "selectedBytes": 12288,
+    "checks": [
+      "new associations start deselected",
+      "exact container and browser registration selection",
+      "recheck retains choices, expanded groups and scroll position",
+      "changed container metadata removes invalid selection",
+      "natural expiry disables selection and review",
+      "review preserves recorded app and relationship context",
+      "saved review reopens with exact same context",
+      "discard preserves underlying choices",
+      "short details fit content and longer paths remain readable",
+      "accessibility context appears once",
+      "Escape closes details while retaining review"
+    ],
+    "liveTrashPerformed": false,
+    "builds": [
+      366,
+      368,
+      369
+    ]
+  },
+  "remaining": [
+    "real provider and external-drive acceptance",
+    "whole-app frame time and leak measurements",
+    "duplicate drawing lifecycle",
+    "reference feature parity",
+    "remaining full layout and host-level journeys",
+    "distribution audit"
+  ],
+  "cleanup": {
+    "allocatedBytesRemoved": 1901056000,
+    "filesRemoved": 28772,
+    "paths": [
+      "/private/tmp/ebb-app-review-367-build",
+      "/private/tmp/ebb-app-review-367-go-cache",
+      "/private/tmp/ebb-app-review-367-bun-cache",
+      "/private/tmp/ebb-app-review-367-renders",
+      "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules"
+    ],
+    "priorAppsUnchanged": 95,
+    "liveFixtureFilesUnchanged": 10,
+    "previousFixturesUnchanged": true,
+    "webManifestAndLockfileUnchanged": true
+  }
+}
