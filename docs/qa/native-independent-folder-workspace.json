@@ -1,0 +1,113 @@
+{
+  "source": "fb3755635fb08a3d5c4e9b6a7161c3c9c4dbebbb",
+  "created": "2026-11-16T11:23:06.046825+00:00",
+  "packaged": false,
+  "latestPreparedVersion": "0.8.86",
+  "latestPreparedBuild": 332,
+  "xctest": {
+    "passed": 604,
+    "skipped": 2,
+    "failed": 0
+  },
+  "swiftTesting": {
+    "passed": 235,
+    "suites": 60,
+    "failed": 0
+  },
+  "focused": {
+    "passed": 49,
+    "failed": 0
+  },
+  "layout": {
+    "passed": 2,
+    "failed": 0,
+    "widths": [
+      1112,
+      1292
+    ],
+    "height": 704,
+    "appearances": [
+      "light",
+      "dark"
+    ]
+  },
+  "reproducedBeforeFix": [
+    "testRepeatedReplacementCannotLoseAnUnacknowledgedCancellation",
+    "testRetiringOldReviewDoesNotReplaceNewSearchProgress"
+  ],
+  "preservedAppFiles": 295,
+  "logs": {
+    "reproduction": {
+      "path": "/tmp/ebb-folder-native-validation-repro.log",
+      "sha256": "58d7ffdb0d4b5042f6df266704ea61d71a0baedf08689f99460cf0a6adef831b"
+    },
+    "focused": {
+      "path": "/tmp/ebb-folder-native-validation-after.log",
+      "sha256": "f5e7a60fed7ab6528300b02795126144d3194f6c6f60892a720aa40c0f678a7b"
+    },
+    "layout": {
+      "path": "/tmp/ebb-folder-native-validation-layout.log",
+      "sha256": "74af4ef914cb2da097f0e085ba4c37440f76705ab97fe5be2fcbb92a0179350f"
+    },
+    "full": {
+      "path": "/tmp/ebb-folder-native-validation-full.log",
+      "sha256": "f9bb930163e49d0130d9ed0fa4b231be56de8b33c0102fa9ec37cf00574f845e"
+    }
+  },
+  "images": [
+    {
+      "file": "native-independent-folder-checking-light.png",
+      "sha256": "c4df5b17011e14c84af1a68c53b6742ee0eadf7261095ad9cbc191114e9d0724"
+    },
+    {
+      "file": "native-independent-folder-empty-dark.png",
+      "sha256": "1cdcc0b6c95841c431ccede88227d742d798bed7fe6e00c051c0695776a05ac8"
+    }
+  ],
+  "sourceFiles": {
+    "macos/Sources/EbbCore/EbbClient+folderDuplicates.swift": "ab7d96fc1191269eac8a9900f294cf8a596ce7f8ddfb848860c8fbb75f45d644",
+    "macos/Sources/EbbCore/FolderDuplicateInventory.swift": "36f79e2c57ea861b7accf6a5bc48b07efdc5ca57ac3aefede53959ba6e748d61",
+    "macos/Sources/EbbCore/FolderDuplicatesRequest.swift": "9828ec98ed1187d48360fab4451f3073f0af205a633572efceea674daa3ee2f0",
+    "macos/Sources/EbbCore/FolderDuplicatesState.swift": "25b44130d37b8c3888424f7dab36882d67663fc6428d54b8feedad9367d40127",
+    "macos/Sources/EbbCore/PlanRequest.swift": "f52028a4132a5db1098d44b60b9f7342966a43ee5a07bc8cc49097deffd42f70",
+    "macos/Sources/EbbDesktop/DuplicateChoices.swift": "479af955b73d947dc2f5637c5b26b99829058d0c88ca4c16cfea258afd534587",
+    "macos/Sources/EbbDesktop/DuplicateReviewReadiness.swift": "57e201a08eb61e8add5385de98082bce84dddde550e356baec4e6e428fe2d5ef",
+    "macos/Sources/EbbDesktop/DuplicateSearchControls.swift": "fa44e68522c5e9eb18d9de6d1e50cb1dfd9868d789aee64773f0496e66703f60",
+    "macos/Sources/EbbDesktop/DuplicateSearchOutcome.swift": "494afbfcf150625bb482e36c93f698e138ea017dfe25f309ff817cda6de3425f",
+    "macos/Sources/EbbDesktop/DuplicateSearchTarget.swift": "0f5e567903d655d4960cd8a74a720fc0537cbc80ef1b9190adade04c3595e9a5",
+    "macos/Sources/EbbDesktop/DuplicatesView.swift": "05bef748636f6ac3553c04d328db2d88b3086c121ca129509c65b3c27b922010",
+    "macos/Sources/EbbDesktop/EbbClient+FolderDuplicatesClient.swift": "309617a2a2afdea61d4d82ad281d33ed1b09179c290a29fb8cdc751f53cff241",
+    "macos/Sources/EbbDesktop/EbbStore+duplicateScope.swift": "dcb6001329c6318448d3246b62704d04e58a43a285dbb19f2800cc4c975a691c",
+    "macos/Sources/EbbDesktop/EbbStore+events.swift": "0906b34afc337cda5f9eea3d1a52a49cb0de6024df411806681d0ac8e1b2a7ac",
+    "macos/Sources/EbbDesktop/EbbStore+folderDuplicates.swift": "c3e37ef1543ae2442dbab3ef7dd7a620f114c99be53d91413f02263ab45339a6",
+    "macos/Sources/EbbDesktop/EbbStore+heartbeat.swift": "2427ffb60eca0e9e15246409edde66a1fc9cacd521071f30bac3a77a11ee646f",
+    "macos/Sources/EbbDesktop/EbbStore+refresh.swift": "19fedfc2bf3c7fa9bf52028c99fb218a85b45fd0202c2170e12ac6ae5235db6f",
+    "macos/Sources/EbbDesktop/EbbStore.swift": "1617deaf54b289ec1aced723aea200063aaf323484de0530616ab09f4d9a6440",
+    "macos/Sources/EbbDesktop/EbbWorkspaceView.swift": "5bf4079eb7860b52deb2ae967318a213592d964e64dfb899f1d9979480f825b6",
+    "macos/Sources/EbbDesktop/FolderDuplicateJob.swift": "087a4e27aac217c897dc3e1cb9d9605783f4c7f1b3008c26b28bc808798b36b6",
+    "macos/Sources/EbbDesktop/FolderDuplicatePhase.swift": "681366313e86ee7daf6aac2b1ea4eaa8ae2bab056a2d1b708b5b8edec5e15224",
+    "macos/Sources/EbbDesktop/FolderDuplicateProgressView.swift": "390bd77221141c77703356b705cefa70d87a4f0e9e29feb8a7908522eeda6134",
+    "macos/Sources/EbbDesktop/FolderDuplicateReady.swift": "1c4893a7e35af4b37f384692fe464636235de5421f3a1fd79f41f3155acf9159",
+    "macos/Sources/EbbDesktop/FolderDuplicateSearch.swift": "be9c2cdda41e55631a7976cfd727bf5018ea3c995a8f454f5c1ea8c9ebe4806c",
+    "macos/Sources/EbbDesktop/FolderDuplicatesClient.swift": "4fe266e0614419fb30f1468b6ebfc33a9161c93e3d9f58c1a3e9a5f2dce64e75",
+    "macos/Tests/EbbCoreTests/FolderDuplicatesClientTests.swift": "59f1263eeea5422d1bfd2c18fa66176a11f378afac3c3307f0ff4c5d0e633919",
+    "macos/Tests/EbbDesktopTests/DesktopTransport.swift": "54503436fc205b749321ee7605dade8aede4d7c335166ca629a3015a84323ad0",
+    "macos/Tests/EbbDesktopTests/FolderDuplicateFixtureClient.swift": "0a518638299483884a05623ab6b4b740e6ddc5f55f4872f26d31b4192e3ff6af",
+    "macos/Tests/EbbDesktopTests/FolderDuplicateLayoutTests.swift": "5d6b70233c14a9a35ae55e51705a457e0ee4bb06aed6102b6d6ebdf134e916e5",
+    "macos/Tests/EbbDesktopTests/FolderDuplicateSearchTests.swift": "fd917707e5b63c395d55a080103370a6cb3d9e4139502a0662b1df0e0f00d9cb",
+    "macos/Tests/EbbDesktopTests/FolderDuplicateStoreTests.swift": "5d340802f76ef8b02d2f5f282a67f76d961592a30465a399aa13e5a71c0c7a26"
+  },
+  "command": "DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer /usr/bin/xcrun swift test --package-path macos --scratch-path /private/tmp/ebb-folder-native-validation-build --jobs 1",
+  "limits": [
+    "No new signed or packaged app",
+    "No live GUI interaction in this checkpoint",
+    "No whole-app leak or physical frame-rate claim",
+    "Independent helper Trash/Undo native integration remains pending; prior engine tests are separate evidence"
+  ],
+  "cleanup": {
+    "scratchRemoved": "/private/tmp/ebb-folder-native-validation-build",
+    "scratchAllocatedBytes": 891723776,
+    "temporaryRendersRemovedAllocatedBytes": 2158592,
+    "representativeRendersRetained": 2
+  }
+}
