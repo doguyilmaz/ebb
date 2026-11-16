@@ -109,7 +109,10 @@ struct DuplicatesView: View {
                     .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
-        }.onChange(of: store.duplicates?.result) { _ in
+        // A completed search owns a fresh native layout tree. AppKit document
+        // sizing from the previous result must not leak into a different search
+        // mode. Search options and keep/preview ownership live in choices.
+        }.id(result?.time).onChange(of: store.duplicates?.result) { _ in
             choices.kept.removeAll(); choices.compared.removeAll(); choices.comparisonScrollPositions.removeAll()
             choices.previews.clear()
         }

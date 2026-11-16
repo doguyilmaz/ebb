@@ -67,7 +67,7 @@ final class DuplicateReferenceTests: XCTestCase {
                 let bounds = try XCTUnwrap(words[label], "Right-hand action must be painted after switching result mode")
                 XCTAssertGreaterThan(bounds.width, 20); XCTAssertLessThanOrEqual(bounds.maxX, host.bounds.width)
             }
-            XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.count, 2, "Native panes remain mounted across mode changes")
+            XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.count, focused ? 1 : 2)
         }
     }
 
@@ -96,8 +96,8 @@ final class DuplicateReferenceTests: XCTestCase {
                     XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index])
                 }
                 let tables = AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
-                XCTAssertEqual(tables.count, 2, "The hidden matching pane stays mounted without taking comparison width")
-                XCTAssertEqual(tables.compactMap { $0 as? NSOutlineView }.first?.numberOfRows, 2, "Broad-search filters must not hide the selected file's copies")
+                XCTAssertEqual(tables.count, 1, "One-file mode uses its width for comparison, without a redundant matches list")
+                XCTAssertEqual(tables.first?.numberOfRows, 2, "Broad-search filters must not hide the selected file's copies")
                 XCTAssertGreaterThan(try XCTUnwrap(labels["Compare with"]).minX - XCTUnwrap(labels["Kept copy"]).minX, width * 0.4)
                 let headings = try RenderedHeadingPixels.topEdges(in: host, headings: ["Kept copy", "Compare with"].map { try XCTUnwrap(labels[$0]) })
                 XCTAssertEqual(headings[0], headings[1], accuracy: 1)

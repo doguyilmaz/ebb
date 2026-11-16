@@ -17,20 +17,14 @@ struct DuplicateComparisonWorkspace: View {
         let previewWidth = max(0, (contentWidth - 41) / 2)
         let previewHeight = enlarged ? max(100, geometry.size.height - 196) : min(220, max(100, geometry.size.height - 430))
         HStack(spacing: 0) {
+            if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {
                 HStack { Text("Matching files").font(.system(size: 17, weight: .semibold)); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
                 DuplicateResultControls(choices: choices)
                 DuplicateMatchList(groups: matches, choices: choices)
             }.padding(20).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
-                // Keep the native pane mounted while the search changes mode.
-                // Removing a sibling here leaves the newly inserted comparison
-                // with stale drawing until another layout interaction on macOS.
-                .frame(width: result.referencePath == nil ? 300 : 0, alignment: .leading)
-                .clipped().opacity(result.referencePath == nil ? 1 : 0)
-                .allowsHitTesting(result.referencePath == nil)
-                .accessibilityHidden(result.referencePath != nil)
-            Divider().frame(width: result.referencePath == nil ? 1 : 0)
-                .opacity(result.referencePath == nil ? 1 : 0)
+            Divider()
+            }
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
