@@ -1,0 +1,24 @@
+{
+  "version": "0.8.93",
+  "build": 339,
+  "source": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.93-339/ebb Refined.app",
+  "qa": "/var/folders/9x/nnvjpq8d11ldfhyxk4jjx1_m0000gn/T/ebb-refined-qa-_ur6osa9/ebb Refined QA.app",
+  "priorAppsPreserved": 65,
+  "qaEnvironmentPreserved": true,
+  "strictSignatureVerified": true,
+  "sourceCommit": "e8307ac",
+  "preservedFileCount": 325,
+  "exactFileSetsPreserved": true,
+  "liveQA": {
+    "hideThenShowFixture": true,
+    "cleanupCountRestored": 11,
+    "escapeDismissed": true,
+    "keyboardActivationVerified": false,
+    "keyboardObservation": "Space dismissed the panel without restoring the finding; mouse activation then succeeded. Root cause remains open.",
+    "singleItemHeightRefinementPending": true
+  },
+  "cleanup": {
+    "allocatedFileBytesRemoved": 1168744448,
+    "ownersExitedAndNoOpenFiles": true
+  }
+}

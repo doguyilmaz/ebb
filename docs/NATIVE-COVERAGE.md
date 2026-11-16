@@ -1,6 +1,6 @@
 # Native product coverage and remaining work
 
-Current remaining-work index: [NATIVE-REMAINING.md](NATIVE-REMAINING.md). Latest delivered build is **0.8.92 /338** ([verification](qa/native-build-338.md)); older dated checkpoints below are historical evidence, not the current package status.
+Current remaining-work index: [NATIVE-REMAINING.md](NATIVE-REMAINING.md). Latest prepared build is **0.8.93 /339** ([verification and remaining interaction issues](qa/native-settings-findings-stability.md)); older dated checkpoints below are historical evidence, not the current package status.
 
 Prepared **0.8.88 /334**, presentation source `dabafee`, following safety `c15fe27` and integration `f478982`: [independent-folder native delivery](qa/native-folder-delivery.md). Real-helper and live 333 verified targeted folder discovery, PNG/multi-page PDF comparison, exact keeper review, Trash/Undo and unchanged saved scan; 334 fixes live-discovered PDF accessibility and shortens copy locations, both rechecked natively. Complete Go (29 packages), affected race suites, 842 broad native test passes and two real-helper integrations passed; 32 focused presentation checks passed. Previous 60 applications are preserved. This delivers the independent-folder native flow, not the full premium redesign, reference parity, cloud/external policy, similarity or measured whole-app performance/leak goal.
 
