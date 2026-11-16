@@ -17,6 +17,7 @@ struct FindingRemovalPresentation {
         case "delete", "empty-trash": (title, symbol, permanent) = ("Delete permanently", "trash.slash", true)
         case "command": (title, symbol, permanent) = ("Use the app’s cleanup tool", "wrench.adjustable", false)
         case "manual": (title, symbol, permanent) = ("Handle in the owning app", "info.circle", false)
+        case nil: (title, symbol, permanent) = ("After removal", "info.circle", false)
         default: (title, symbol, permanent) = ("Check the removal review", "doc.text.magnifyingglass", false)
         }
     }

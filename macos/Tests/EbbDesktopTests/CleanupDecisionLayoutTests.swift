@@ -65,6 +65,9 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         }
         XCTAssertEqual(presentation("delete", safety: "system").title, "Handle in the owning app")
         XCTAssertEqual(presentation("future-action").title, "Check the removal review")
+        let noAction = FindingView(id: "none", ruleId: "none", title: "Information", category: "cache", safety: "caution",
+            bytes: 0, alloc: 0, why: "Information only", impact: "Keep it")
+        XCTAssertEqual(FindingRemovalPresentation(finding: noAction).title, "After removal")
     }
 
     private func render(_ host: NSView, name: String) throws {
