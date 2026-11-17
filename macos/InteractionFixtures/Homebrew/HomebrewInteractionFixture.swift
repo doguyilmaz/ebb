@@ -69,7 +69,7 @@ final class HomebrewInteractionFixture: ObservableObject {
             "desc": "Owned package fixture for reviewing updates and visible operation feedback.",
             "installed": [["version": installedVersion]], "versions": ["stable": "2.0.0"],
             "revision": 0, "outdated": installedVersion != "2.0.0", "pinned": false,
-            "disabled": false, "dependencies": []
+            "disabled": false, "dependencies": (1...24).map { "owned-library-" + String($0) }
         ]
         return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [package], "casks": []]),
                                         executable: "/owned-fixture/brew", readAt: Date(), catalogRefreshedAt: catalogRefreshedAt)

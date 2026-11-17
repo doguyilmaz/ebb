@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import tempfile
 
@@ -10,7 +11,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--fixture", choices=["Homebrew", "Duplicates"], default="Homebrew")
 parser.add_argument("--scratch-path", required=True)
 parser.add_argument("--output", required=True)
+parser.add_argument("--version", default="0.8.139")
+parser.add_argument("--build", type=int, default=385)
 args = parser.parse_args()
+if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", args.version) or args.build < 0:
+    parser.error("Use MAJOR.MINOR.PATCH and a nonnegative integer build number")
 repo = Path(__file__).resolve().parents[2]
 scratch = Path(args.scratch_path).resolve(strict=True)
 debug = scratch / "arm64-apple-macosx/debug"
@@ -38,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix=".ebb-native-fixture-", dir=output.paren
         raise SystemExit(result.returncode)
     info = {"CFBundleExecutable": binary.name, "CFBundleIdentifier": "com.doguyilmaz.ebb." + ("brewinteraction" if args.fixture == "Homebrew" else "duplicateinteraction") + ".qa",
             "CFBundleName": "ebb " + args.fixture + " Interaction QA", "CFBundlePackageType": "APPL",
-            "CFBundleShortVersionString": "0.8.139", "CFBundleVersion": "385",
+            "CFBundleShortVersionString": args.version, "CFBundleVersion": str(args.build),
             "NSHighResolutionCapable": True, "LSEnvironment": {"EBB_SANDBOX": "1"}}
     (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     subprocess.run(["codesign", "--force", "--sign", "-", str(bundle)], check=True)
