@@ -1,0 +1,77 @@
+{
+  "purpose": "Duplicate layout transition diagnosis",
+  "transitionCompleted": false,
+  "durationSeconds": 70.610581,
+  "limitations": [
+    "Reference chooser did not present an observable panel; intended layout transition was not recorded.",
+    "Display-wide frame lifetimes do not measure ebb FPS."
+  ],
+  "tables": [
+    {
+      "schema": {
+        "hangs-threshold": "33",
+        "schema": "potential-hangs",
+        "target-pid": "SINGLE"
+      },
+      "rows": 0,
+      "maxDurationMs": null
+    },
+    {
+      "schema": {
+        "schema": "hitches-updates"
+      },
+      "rows": 69,
+      "maxDurationMs": 46.389541
+    },
+    {
+      "schema": {
+        "schema": "hitches"
+      },
+      "rows": 464,
+      "maxDurationMs": 74.999625
+    }
+  ],
+  "version": "0.8.129",
+  "build": 375,
+  "productionSource": "44f823a",
+  "status": "unresolved",
+  "liveBaseline": "Reference to broad search omitted trailing copy controls and preview metadata; accessibility retained values.",
+  "nativeDrawProbe": {
+    "reproduced": true,
+    "at": "2026-11-17T09:57:35+03:00",
+    "drawCallbacks": 14,
+    "drawBreakdown": {
+      "buttons": 4,
+      "rowSizeFields": 2,
+      "captionFields": 8
+    },
+    "boundsValid": true,
+    "controlsHidden": false,
+    "clipContainsControls": true,
+    "conclusion": "Missing draw callbacks, zero-sized controls and a clip excluding the controls do not explain this observation."
+  },
+  "boundedControlCandidate": {
+    "firstNarrowCapture": "complete",
+    "nextWideCapture": "incomplete",
+    "status": "rejected and reverted",
+    "productionChangesRetained": false
+  },
+  "nativePicker": "Two attempts produced no observable panel; system panel-service request was logged. Cause unresolved. API searches isolated result rendering, not chooser acceptance.",
+  "olderQABundleObserved": {
+    "version": "0.2.0",
+    "build": 189,
+    "note": "Differs from earlier restored-361 record; old bundle left unchanged."
+  },
+  "preservation": {
+    "duplicateFixtureHashes": 6,
+    "comparisonBundles": 101,
+    "comparisonHashes": 505
+  },
+  "cleanup": {
+    "removed": "/private/tmp/ebb-duplicate-paint-375-build",
+    "files": 1002,
+    "uniqueAllocatedBytes": 278425600,
+    "note": "Allocated file blocks, not a physical APFS free-space claim."
+  },
+  "diagnosticAppRemoved": true
+}

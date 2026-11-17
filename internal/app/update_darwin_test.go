@@ -9,11 +9,13 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/fsevents"
 	"github.com/doguyilmaz/ebb/internal/sys"
+	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
-func TestScanAgainListsOnlyWhatChanged(t *testing.T) {
+func TestNativeJournalUpdateMatchesFullScan(t *testing.T) {
 	a, root := testApp(t)
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	first, err := a.Scan(ctx, ScanOptions{Root: root}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -26,9 +28,13 @@ func TestScanAgainListsOnlyWhatChanged(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "docs", "a.txt")); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(1500 * time.Millisecond)
-
-	again, err := a.Scan(ctx, ScanOptions{Root: root}, nil)
+	// This checks real journal replay and incremental correctness, not the
+	// interactive latency policy. A sleep before Scan cannot acknowledge a
+	// watcher that Scan has not started yet. Use the background scan's delivery
+	// boundary, bounded by the test context; missing delivery still fails below.
+	// Immediate interactive scans and their safe full-scan fallback are covered
+	// separately in scan_freshness_darwin_test.go and changes_test.go.
+	again, err := a.Scan(ctx, ScanOptions{Root: root, Gentle: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +51,30 @@ func TestScanAgainListsOnlyWhatChanged(t *testing.T) {
 	got, want := again.Tree.Node(again.Tree.Root()), full.Tree.Node(full.Tree.Root())
 	if got.Alloc != want.Alloc || got.Unique != want.Unique || got.Files != want.Files {
 		t.Fatalf("updated %+v, full %+v", got, want)
+	}
+	// Aggregate totals alone could hide a missed path or compensating errors.
+	// Compare every reachable node by path, independent of allocation-order IDs.
+	nodes := func(tr *tree.Tree) map[string]tree.Node {
+		result := make(map[string]tree.Node)
+		pending := []tree.ID{tr.Root()}
+		for len(pending) > 0 {
+			id := pending[len(pending)-1]
+			pending = pending[:len(pending)-1]
+			node := tr.Node(id)
+			node.ID, node.Parent = 0, 0
+			result[tr.Path(id)] = node
+			pending = append(pending, tr.Children(id)...)
+		}
+		return result
+	}
+	updatedNodes, fullNodes := nodes(again.Tree), nodes(full.Tree)
+	if len(updatedNodes) != len(fullNodes) {
+		t.Fatalf("updated nodes %d, full nodes %d", len(updatedNodes), len(fullNodes))
+	}
+	for path, want := range fullNodes {
+		if got, exists := updatedNodes[path]; !exists || got != want {
+			t.Fatalf("node %s: updated %+v (exists %t), full %+v", path, got, exists, want)
+		}
 	}
 	if len(again.Findings) != len(full.Findings) {
 		t.Fatalf("findings after update %d, after full scan %d", len(again.Findings), len(full.Findings))
