@@ -104,7 +104,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 				issue(path, "This browser registration has an unsupported or ambiguous format and stays kept.")
 				continue
 			}
-			relative, ok := nativeHostRelativeProgram(out.bundle, program)
+			relative, ok := relatedProgramPath(out.bundle, program)
 			if !ok {
 				continue
 			}
@@ -167,7 +167,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 	return nil
 }
 
-func nativeHostRelativeProgram(bundle Bundle, program string) (string, bool) {
+func relatedProgramPath(bundle Bundle, program string) (string, bool) {
 	for _, root := range []string{bundle.Path, bundle.stamp.resolved} {
 		if relative, ok := strings.CutPrefix(program, root+string(filepath.Separator)); ok && filepath.IsLocal(relative) {
 			return relative, true

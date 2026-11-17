@@ -37,6 +37,7 @@ type RelatedCandidates struct {
 	absent             *AbsentApplication
 	nativeHosts        []nativeHostProof
 	containers         []containerMetadataProof
+	launchAgents       []launchAgentProof
 	fingerprint        [32]byte
 	valid              bool
 }
@@ -133,6 +134,8 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	names := relatedNames(bundle)
 	id := strings.ToLower(bundle.BundleID)
 	remaining, retained := 32768, 0
+	launchAgentReadBudget := int64(1 << 20)
+	var launchAgentProofBytes uint64
 	seen := map[string]bool{}
 	add := func(relative, relation string, shared bool) error {
 		if err := ctx.Err(); err != nil {
@@ -201,6 +204,24 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			location.KeptBecause = "The filename resembles host-specific preferences, but its host suffix is not recognized. This file stays kept."
 		case location.Uncertain:
 			location.KeptBecause = "The app catalogue is incomplete; another app may use this data."
+		}
+		if filepath.Dir(relative) == filepath.Join("Library", "LaunchAgents") && !location.Shared && !location.Uncertain {
+			proof, reason := checkLaunchAgent(ctx, bundle, filepath.Join(resolved, relative), &launchAgentReadBudget)
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if reason == "" {
+				charge := proof.configuration.RetainedBytes() + proof.program.RetainedBytes()
+				if launchAgentProofBytes+charge <= 4<<20 {
+					launchAgentProofBytes += charge
+					out.launchAgents = append(out.launchAgents, proof)
+				} else {
+					reason = "This LaunchAgent went beyond the available configuration evidence budget. It stays kept."
+				}
+			}
+			if reason != "" {
+				location.Uncertain, location.KeptBecause = true, reason
+			}
 		}
 		seen[path] = true
 		retained += len(path)
@@ -328,6 +349,9 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		return RelatedCandidates{}, err
 	}
 	slices.SortFunc(out.Locations, func(a, b RelatedLocation) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(out.launchAgents, func(a, b launchAgentProof) int {
+		return strings.Compare(a.configuration.ResolvedPath(), b.configuration.ResolvedPath())
+	})
 	out.fingerprint = relatedFingerprint(out)
 	return out, nil
 }

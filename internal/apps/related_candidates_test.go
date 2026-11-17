@@ -55,7 +55,8 @@ func TestRelatedDiscoveryUsesExactPlacesAndKeepsGroupData(t *testing.T) {
 		}
 		paths = append(paths, relative)
 		group := strings.Contains(relative, "Group Containers/")
-		if location.Shared != group || location.Uncertain {
+		uncheckedAgent := strings.HasPrefix(relative, "Library/LaunchAgents/")
+		if location.Shared != group || location.Uncertain != uncheckedAgent || (uncheckedAgent && location.KeptBecause == "") {
 			t.Fatalf("ownership classification: %+v", location)
 		}
 		if strings.Contains(relative, "Application Support/") && location.Relation != "name" {

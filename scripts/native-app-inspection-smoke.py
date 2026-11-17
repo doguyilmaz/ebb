@@ -126,8 +126,20 @@ def run_owned(engine, scratch, owner):
     unrelated_history.write_bytes(b"another component's history stays kept")
     global_history = history_root.parent / "com.apple.LSSharedFileList.RecentDocuments.sfl3"
     global_history.write_bytes(b"global recent document list stays kept")
+    other = home / "Applications/Other Fixture.app/Contents"
+    other_executable = other / "MacOS/Other"
+    other_executable.parent.mkdir(parents=True, mode=0o700)
+    (other / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "org.fixture.Other", "CFBundleName": "Other Fixture", "CFBundleExecutable": "Other"}))
+    shutil.copyfile("/usr/bin/true", other_executable)
+    other_executable.chmod(0o700)
+    agents = home / "Library/LaunchAgents"
+    agents.mkdir(parents=True, mode=0o700)
+    launch_agent = agents / "com.example.ebbInspectionFixture.helper.plist"
+    conflicting_agent = agents / "com.example.ebbInspectionFixture.other.plist"
+    launch_agent.write_bytes(plistlib.dumps({"Label": "com.example.ebbInspectionFixture.helper", "ProgramArguments": [str(executable)]}))
+    conflicting_agent.write_bytes(plistlib.dumps({"Label": "com.example.ebbInspectionFixture.other", "Program": str(other_executable)}))
     sign([declared_group])
-    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, personal_document, unrelated_history, global_history, *history_lists, *group_files]}
+    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, personal_document, unrelated_history, global_history, launch_agent, conflicting_agent, other_executable, *history_lists, *group_files]}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -181,6 +193,9 @@ def run_owned(engine, scratch, owner):
                     check(location is not None and location.get("relation") == "entitlement" and location.get("shared") is True and location.get("state") == "kept" and "bytes" not in location, "declared shared group did not stay kept and unmeasured")
                 measured = {item["path"] for item in locations if item["state"] == "measured" and "bytes" in item and "alloc" in item and not item.get("reason") and not item.get("shared") and not item.get("uncertain")}
                 check({str(app), str(preferences), str(cache)} <= measured, "fixture related locations were not eligible measurements")
+                kept_agent = next((item for item in locations if item["path"] == str(conflicting_agent)), None)
+                check(kept_agent is not None and kept_agent.get("state") == "kept" and kept_agent.get("uncertain") is True, "a filename match admitted a LaunchAgent for another app")
+                check(str(launch_agent) in measured, "a LaunchAgent with a verified app program became unavailable for review")
                 connection = next((item for item in locations if item["path"] == str(registration)), None)
                 check(connection is not None and connection.get("relation") == "native-host" and connection.get("nativeHost") == {"browser": "Google Chrome", "program": str(executable)}, "native browser reference missing")
                 check(str(registration) in measured and str(unrelated_registration) not in measured, "native registration selection was not exact")
@@ -228,6 +243,21 @@ def run_owned(engine, scratch, owner):
             code, refused_group = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(group_files[0].parent)], "source": "native-app-smoke"})
             check(code == 400 and "not measured as an eligible application item" in refused_group.get("error", ""), "shared group selection was not refused at the API boundary")
             result["checks"].append("native declared signature and kept group locations; group plan refused")
+            code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(conflicting_agent)], "source": "native-app-smoke"})
+            check(code == 400, "mismatched LaunchAgent could be selected through the review API")
+            agent_review = review(identifier, [launch_agent])
+            launch_agent.write_bytes(plistlib.dumps({"Label": "com.example.ebbInspectionFixture.helper", "Program": str(other_executable)}))
+            code, stale_agent = request(base, token, "POST", "/plans/" + agent_review["id"] + "/execute")
+            check(code == 409 and stale_agent.get("code") == "app-inspection-changed" and launch_agent.exists(), "changed LaunchAgent was removed")
+            code, _ = request(base, token, "POST", "/plans/" + agent_review["id"] + "/discard")
+            check(code == 204, "changed LaunchAgent review could not be discarded")
+            launch_agent.write_bytes(expected[launch_agent])
+            agent_receipt = execute(review(inspect(), [launch_agent]), 1)
+            check(not launch_agent.exists() and conflicting_agent.read_bytes() == expected[conflicting_agent] and other_executable.read_bytes() == expected[other_executable], "exact LaunchAgent review touched another target")
+            code, _ = request(base, token, "POST", "/ops/" + agent_receipt["ops"][0]["id"] + "/undo")
+            check(code == 204 and launch_agent.read_bytes() == expected[launch_agent], "LaunchAgent did not restore byte-for-byte")
+            result["checks"].append("mismatched LaunchAgent is kept and rejected; verified program supports exact Trash/Undo and changed-program refusal")
+            identifier = inspect()
             for unselected in [registration.parent, unrelated_registration, executable]:
                 code, refused = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(unselected)], "source": "native-app-smoke"})
                 check(code == 400, "browser reference broadened selection beyond the exact registration")
