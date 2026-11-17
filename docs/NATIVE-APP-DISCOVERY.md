@@ -34,7 +34,7 @@ Shared/system helper removal, vendor-specific nested data, multi-app review, wat
 
 There are distinct current paths, and the UI must keep them distinct:
 
-- **Installed app data:** filename-based Library/LaunchAgents discovery participates in the private inspection/removal protocol. Broader program references found by the native inventory are not automatically inserted into that selection.
+- **Installed app data:** Library/LaunchAgents filenames locate candidates. In 396, the private inspection checks the plist label and exact executable in the selected bundle before allowing review. Conflicts and unverified definitions remain visible as kept. Broader program references from the background inventory remain observations. [Verification](qa/native-kept-workspace.md).
 - **Background inventory:** `BackgroundApplicationResolver` records a configured program, an argument mentioning an app, or a declared bundle association resolved by Launch Services. These are hints with explicit source labels. No program is executed and arbitrary argument/environment content is not retained in the relationship result.
 - **Removed-app history:** `DiscoverAbsentRelated` marks historical LaunchAgent/Application Scripts relationships uncertain. `inspectRelatedApplication` keeps uncertain/shared/Apple-related data out of eligible measured scopes. Its retained reason is deliberate, not evidence that the original cleanup failed.
 - **Pause/resume:** `BackgroundDefinition` independently checks file/parent identity, invocation and permitted labels; system daemons are excluded. An Apps reference does not confer this authority, and pausing is not deleting the configuration.
