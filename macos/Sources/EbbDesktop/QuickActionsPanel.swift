@@ -18,9 +18,7 @@ struct QuickActionsPanel: View {
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer(minLength: 0)
-                Button { choose(.search) } label: {
-                    Label("Search…", systemImage: "magnifyingglass")
-                }.buttonStyle(.bordered).help("Search all tasks, files and pages · ⌘K")
+                QuickActionSearchButton { choose(.search) }
             }.padding(.horizontal, 12)
             HStack(spacing: 8) {
                 ForEach(QuickActionGroup.allCases) { group in
