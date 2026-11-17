@@ -51,6 +51,10 @@ func (i *FolderInventory) Revalidate(ctx context.Context) error {
 // current provenance policy admits local folders; cloud/mount admission needs
 // its separate explicit workflow and is not inferred from a path picker.
 func InspectFolder(ctx context.Context, path string, progress func(walk.Progress)) (*FolderInventory, error) {
+	return inspectFolder(ctx, path, false, progress)
+}
+
+func inspectFolder(ctx context.Context, path string, retainFiles bool, progress func(walk.Progress)) (*FolderInventory, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -76,7 +80,8 @@ func InspectFolder(ctx context.Context, path string, progress func(walk.Progress
 	}
 	result, err := walk.InspectWithPolicy(ctx, walk.Options{Root: path, Threads: 4}, []string{path}, walk.InspectionPolicy{
 		SkipNames: skipNames, SkipExtensions: bundleExts, SkipHiddenDirectories: true, SkipSyncedDirectories: true,
-		MaxEntries: folderInventoryEntries, MaxNameBytes: folderInventoryNameBytes,
+		RetainIndividualFiles: retainFiles,
+		MaxEntries:            folderInventoryEntries, MaxNameBytes: folderInventoryNameBytes,
 	}, 100*time.Millisecond, progress)
 	if err != nil {
 		return nil, err

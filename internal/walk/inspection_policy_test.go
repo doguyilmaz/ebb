@@ -160,3 +160,55 @@ func BenchmarkInspectionPolicy(b *testing.B) {
 		})
 	}
 }
+
+func TestInspectionIndividualFilesRetainsZeroAllocationWithoutChangingDefaultScans(t *testing.T) {
+	for _, reader := range []string{"", "generic"} {
+		t.Run("reader="+reader, func(t *testing.T) {
+			root := t.TempDir()
+			small := filepath.Join(root, "small.png")
+			if err := os.WriteFile(small, []byte{1}, 0600); err != nil {
+				t.Fatal(err)
+			}
+			empty := filepath.Join(root, "empty.png")
+			if err := os.WriteFile(empty, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			sparse := filepath.Join(root, "sparse.png")
+			file, err := os.Create(sparse)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = file.Truncate(1024)
+			closeErr := file.Close()
+			if err != nil || closeErr != nil {
+				t.Fatal(err, closeErr)
+			}
+			policy := InspectionPolicy{RetainIndividualFiles: true, MaxEntries: 10, MaxNameBytes: 4096}
+			result, err := InspectWithPolicy(context.Background(), Options{Root: root, Reader: reader}, []string{root}, policy, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range []string{small, empty, sparse} {
+				if id, found := result.Tree.Lookup(path); !found || result.Tree.Node(id).Kind != tree.KindFile {
+					t.Fatalf("individual file lost: %s", path)
+				}
+			}
+			if result.Tree.Node(result.Tree.Root()).SmallCount != 0 {
+				t.Fatal("individual files were also folded")
+			}
+			policy.MaxEntries = 2
+			if result, err := InspectWithPolicy(context.Background(), Options{Root: root, Reader: reader}, []string{root}, policy, 0, nil); result != nil || !errors.Is(err, ErrInspectionLimit) {
+				t.Fatalf("retention bypassed budget: %v", err)
+			}
+			normal, err := Scan(context.Background(), Options{Root: root, Reader: reader}, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, path := range []string{small, empty, sparse} {
+				if _, found := normal.Tree.Lookup(path); found {
+					t.Fatalf("default scan unexpectedly retained %s", path)
+				}
+			}
+		})
+	}
+}
