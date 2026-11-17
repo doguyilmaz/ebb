@@ -4,21 +4,9 @@ import Foundation
 struct PlanItemPresentation {
     let item: PlanItem
 
-    var title: String {
-        let name = URL(fileURLWithPath: item.path).lastPathComponent
-        guard item.appContext?.role == "data", item.appContext?.relation == "container-metadata" else { return name }
-        let identity = name.count > 13 ? String(name.prefix(8)) + "…" + name.suffix(4) : name
-        return "App container · " + identity
-    }
-
-    var relationship: String? {
-        guard let context = item.appContext, context.role == "data" else { return nil }
-        switch context.relation {
-        case "container-metadata": return "Documents and settings"
-        case "native-host": return context.browser.map { $0 + " connection" } ?? "Browser connection"
-        default: return nil
-        }
-    }
+    private var recorded: RecordedAppFilePresentation { .init(path: item.path, context: item.appContext) }
+    var title: String { recorded.title }
+    var relationship: String? { recorded.relationship }
 
     var detailFields: [(String, String)] {
         var fields: [(String, String)] = []

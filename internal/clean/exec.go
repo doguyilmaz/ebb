@@ -80,6 +80,10 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			return res, ctx.Err()
 		}
 		op := Op{ID: fmt.Sprintf("%s-%d", p.ID, i), PlanID: p.ID, Path: it.Path, Action: it.Action.Kind, Time: e.Env.Now(), Bytes: it.Bytes}
+		if it.AppContext != nil {
+			context := *it.AppContext
+			op.AppContext = &context
+		}
 		if it.Action.Kind == "manual" {
 			res.Manual++
 			res.Unprocessed--

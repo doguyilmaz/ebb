@@ -50,7 +50,7 @@ func Restore(env sys.Env, l *OpLog, opID string) (Op, error) {
 		if err := renameNoReplace(op.TrashURL, op.Path); err != nil {
 			return Op{}, err
 		}
-		restored := Op{ID: "undo-" + op.ID, PlanID: op.PlanID, Path: op.Path, Action: "undo", Time: env.Now(), Bytes: op.Bytes, Result: "done"}
+		restored := Op{ID: "undo-" + op.ID, PlanID: op.PlanID, Path: op.Path, Action: "undo", Time: env.Now(), Bytes: op.Bytes, Result: "done", AppContext: op.AppContext}
 		if err := l.Append(restored); err != nil {
 			restored.LogError = err.Error()
 			return restored, &RestoreReceiptError{Operation: restored, Cause: err}

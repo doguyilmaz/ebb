@@ -1,6 +1,6 @@
 package clean
 
-// AppReviewContext carries the selected-app observation into a saved review.
+// AppReviewContext carries the selected-app observation into saved reviews and receipts.
 // It is presentation metadata, never a source of removal scope or authority.
 type AppReviewContext struct {
 	Name       string `json:"name"`

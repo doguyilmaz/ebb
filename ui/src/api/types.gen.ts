@@ -692,6 +692,7 @@ export interface Op {
   trashUrl?: string;
   trashIdentity?: string;
   logError?: string;
+  appContext?: AppReviewContext | null;
 }
 
 export interface PlanResult {

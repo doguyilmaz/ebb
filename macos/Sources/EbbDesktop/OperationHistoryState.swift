@@ -23,7 +23,7 @@ final class OperationHistoryState: ObservableObject {
         let restored = Set(operations.filter { $0.action == "undo" && $0.result == "done" && $0.id.hasPrefix("undo-") }.map { String($0.id.dropFirst(5)) })
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return operations.map { OperationReceipt(operation: $0, restored: ($0.action == "undo" && $0.result == "done") || restored.contains($0.id)) }.filter {
-            filter.includes($0) && (query.isEmpty || $0.operation.path.localizedStandardContains(query) || $0.actionTitle.localizedStandardContains(query))
+            filter.includes($0) && (query.isEmpty || $0.operation.path.localizedStandardContains(query) || $0.name.localizedStandardContains(query) || $0.appSummary?.localizedStandardContains(query) == true || $0.actionTitle.localizedStandardContains(query))
         }
     }
     var selection: OperationReceipt? { listing.first { $0.id == selectedID } }

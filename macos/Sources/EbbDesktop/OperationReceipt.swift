@@ -7,8 +7,10 @@ struct OperationReceipt: Identifiable, Equatable {
     var id: String { operation.id }
     var name: String {
         if operation.path.isEmpty { return actionTitle }
-        return operation.path == "/" || operation.path == "/System/Volumes/Data" ? "This Mac" : URL(fileURLWithPath: operation.path).lastPathComponent
+        return operation.path == "/" || operation.path == "/System/Volumes/Data" ? "This Mac" : recorded.title
     }
+    private var recorded: RecordedAppFilePresentation { .init(path: operation.path, context: operation.appContext) }
+    var appSummary: String? { recorded.summary }
     var location: String { operation.path.isEmpty ? "" : (URL(fileURLWithPath: operation.path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
     var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
     var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }

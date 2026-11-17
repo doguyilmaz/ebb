@@ -28,6 +28,9 @@ type Op struct {
 	// LogError is returned with an in-memory receipt when Append failed. Such
 	// a receipt cannot promise an automatic restore through the saved history.
 	LogError string `json:"logError,omitempty"`
+	// Recorded presentation only. Execution and restore use filesystem proofs,
+	// never these app labels or relationships. Absent on older receipts.
+	AppContext *AppReviewContext `json:"appContext,omitempty"`
 }
 
 type OpLog struct {

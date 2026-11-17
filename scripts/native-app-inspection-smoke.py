@@ -199,6 +199,8 @@ def run_owned(engine, scratch, owner):
                 code, receipt = request(base, token, "POST", "/plans/" + plan["id"] + "/execute")
                 check(code == 200 and receipt["done"] == count and receipt["failed"] == 0 and receipt["refused"] == 0, "owned operation did not complete with exact receipts")
                 check(len(receipt["ops"]) == count and all(op.get("trashUrl") for op in receipt["ops"]), "owned operation has no restorable Trash receipts")
+                contexts = {item["path"]: item.get("appContext") for item in plan["items"]}
+                check(all(op.get("appContext") == contexts[op["path"]] for op in receipt["ops"]), "execution lost recorded app context")
                 return receipt
 
             identifier = inspect()
@@ -270,6 +272,13 @@ def run_owned(engine, scratch, owner):
                 check(code == 204, "owned app operation could not be restored")
             check(all(path.read_bytes() == data for path, data in expected.items()), "restored owned content differs")
             result["checks"].append("app and related files removed to owned Trash and restored")
+            code, history = request(base, token, "GET", "/ops/page?limit=100")
+            check(code == 200, "recorded history could not be read")
+            by_id = {op["id"]: op for op in history["ops"]}
+            for operation in removal["ops"]:
+                for receipt_id in [operation["id"], "undo-" + operation["id"]]:
+                    check(by_id.get(receipt_id, {}).get("appContext") == operation["appContext"], "saved cleanup or restore receipt lost app context")
+            result["checks"].append("execution, saved paged history and restore preserve exact recorded app relationships")
             code, status = request(base, token, "GET", "/status")
             check(code == 200 and status.get("last") is None and not status["scan"]["running"], "app operations created a global disk scan")
             result["checks"].append("global disk scan remains absent")

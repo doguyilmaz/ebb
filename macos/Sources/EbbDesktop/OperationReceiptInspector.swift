@@ -16,6 +16,9 @@ struct OperationReceiptInspector: View {
                             Label(receipt.statusTitle, systemImage: receipt.symbol).font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(receipt.needsAttention ? EbbTheme.orange : receipt.restored ? EbbTheme.tide : EbbTheme.muted)
                             Text(receipt.name).font(.system(size: 21, weight: .semibold)).lineLimit(3).truncationMode(.middle).textSelection(.enabled)
+                            if let summary = receipt.appSummary {
+                                Text(summary).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(2).help(summary)
+                            }
                             if !receipt.operation.path.isEmpty {
                                 Text(receipt.operation.path).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(4).truncationMode(.middle).textSelection(.enabled).help(receipt.operation.path)
                             }
@@ -45,6 +48,11 @@ struct OperationReceiptInspector: View {
                                 detail("Action", receipt.actionTitle)
                                 detail("Receipt", receipt.id)
                                 detail("Review", receipt.operation.planId)
+                                if let context = receipt.operation.appContext {
+                                    detail("Recorded application", context.name)
+                                    if let identifier = context.identifier, !identifier.isEmpty { detail("Recorded identifier", identifier) }
+                                    if let program = context.program, !program.isEmpty { detail("Recorded connection", program) }
+                                }
                                 if let path = receipt.operation.trashUrl, !path.isEmpty { detail("Recorded Trash location", path) }
                                 if let error = receipt.operation.error, !error.isEmpty { detail("Reported error", error) }
                                 if let error = receipt.operation.logError, !error.isEmpty { detail("History error", error) }
