@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 17, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-Latest prepared checkpoint: **0.8.140 /386**, source `7e742f1`: Homebrew details put installed/catalog versions in one aligned panel and dependencies in a counted adaptive grid with optional expansion. All 74 focused Homebrew functions pass; 12 new component render states cover widths, appearances and long content. Native release packaging/signatures pass. Live disclosure/review acceptance remains open because this CUA session did not reliably deliver actions. [Evidence and limits](qa/native-homebrew-inspector.md). All seven parent workstreams remain open.
+Latest prepared checkpoint: **0.8.141 /387**, source `fc392de`: reproduced and fixed invalid visible numeric Settings input being treated as an unchanged draft. Invalid text now persists, cannot produce a save request, and has stable inline/category guidance. 19 unique focused functions, exact POST-body verification, 32 same-host validation states and the existing page/feedback matrices pass. Release packaging/signatures pass. [Evidence and live limits](qa/native-settings-numeric-input.md). All seven parent workstreams remain open.
+
+Previous checkpoint: **0.8.140 /386**, source `7e742f1`: Homebrew details put installed/catalog versions in one aligned panel and dependencies in a counted adaptive grid with optional expansion. All 74 focused Homebrew functions pass; 12 new component render states cover widths, appearances and long content. Native release packaging/signatures pass. Live disclosure/review acceptance remains open because this CUA session did not reliably deliver actions. [Evidence and limits](qa/native-homebrew-inspector.md). All seven parent workstreams remain open.
 
 Previous checkpoint: **0.8.139 /385**, sources `2d84bdf` / `b61b40f`: Maintenance uses equal task areas with readable scopes/statuses and aligned review actions. 35 focused functions, 36 page states and a same-host running/stopping/stopped/completed geometry test pass. Live384 caught interleaved accessibility text;385 separates task groups and verifies review/Escape and Background items round trip. Native chooser cancellation passes in384. No system maintenance ran. [Evidence](qa/native-maintenance-tasks.md). Whole-app frame pacing, VoiceOver speech and broader product work remain open. All seven parent workstreams remain open.
 
@@ -56,6 +58,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
 
 ## 2. Stable layout and interaction — active
+
+- [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
 - [x] Source `26ddc93`, prepared373: grouped accessibility excludes the retained Library subtree on other Apps tabs while preserving the same native table/viewport. 21 tests and live tab traversal pass. [Evidence](qa/native-app-page-accessibility.md). Broader accessibility and frame-time acceptance remain open.
 
@@ -133,5 +137,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Later phase: native-service connection for the web UI, with API compatibility and measured current-versus-native benchmarks before adoption.
 
 ## Working rules
+
+Current reusable Swift scratch: `/private/tmp/ebb-preferences-387-build`. Reuse this one directory for the next active-goal native builds/tests; do not accumulate fresh scratch roots. Completed Go cache and intermediate renders were removed after387. Remove the scratch when no longer needed or disk pressure requires it.
 
 No worktrees; use the current redesign branch. Preserve earlier checkpoints and comparison .app bundles; do not reconstruct missing old packages unnecessarily. Remove only completed owned build/QA artifacts after checking they are unused. Existing source, user files and unrelated tools remain intact. Keep evidence linked per change; mark only verified scope complete. Disk/application/system maintenance is the reference scope; paid Mole fan/camera/microphone tools are excluded by the user's choice.
