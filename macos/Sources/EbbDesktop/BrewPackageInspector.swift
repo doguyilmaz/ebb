@@ -44,6 +44,9 @@ struct BrewPackageInspector: View {
                     }
                 }.padding(26).frame(maxWidth: .infinity, alignment: .leading)
             }
+            // A different package starts with its identity and versions visible.
+            // Keep this reading surface intact for refreshes of the same package.
+            .id(package.id)
             Divider()
             HStack {
                 Text("Changes are reviewed first")

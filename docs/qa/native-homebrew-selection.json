@@ -1,0 +1,27 @@
+{
+  "version": "0.8.146",
+  "build": 392,
+  "focusedXCTestFunctions": 49,
+  "focusedSwiftTestingFunctions": 26,
+  "regressionBefore": {
+    "newPackageScrollOffset": 306,
+    "expected": 0
+  },
+  "regressionAfter": "passed; same-package refresh preserves native scroll identity and position; selection preserves inspector frame",
+  "priorComparisonArtifactHashesUnchanged": 590,
+  "signature": "strict deep passed in packaging",
+  "packageSHA256": {
+    "Info.plist": "69d46418ff325d1abe29bc729d3f848fb34e6eb8905f4d8379809e6db179d09b",
+    "MacOS/EbbDesktop": "c63477233f53b8b3516c0a9fe7530c46286b90929f70ab4c70cda704cea32401",
+    "Helpers/ebb": "5c62c6cca5539e07aa38a1378badf497a654f4fb7245b3bb1809c020fd94c49f"
+  },
+  "liveAcceptance": "open: CUA procNotFound/timeout; captured initial state only",
+  "realHomebrewCommandsRun": false,
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-brew-selection-go-cache",
+      "files": 1789,
+      "allocatedBytes": 165453824
+    }
+  ]
+}
