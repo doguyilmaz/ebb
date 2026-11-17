@@ -24,7 +24,8 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                 // Disabled AppKit labels are intentionally lower contrast.
                 // OCR locates the words; painted pixels establish movement.
                 let left = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)
-                let top = boxes.map(\.minY)
+                let buttonTop = try RenderedHeadingPixels.topEdges(in: host, headings: [boxes[0]], minimumContrast: 0.08)[0]
+                let feedbackTop = boxes[1].minY
                 for phase in ["saving", "failed", "retry", "dirty"] {
                     state.saving = phase == "saving" || phase == "retry"
                     state.saveError = phase == "failed" ? "Could not save these preferences." : nil
@@ -32,10 +33,11 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                     let current = try RenderedViewText.frames(in: host, labels: labels, region: region)
                     let boxes = try labels.map { try XCTUnwrap(current[$0], "\(phase): \($0)") }
                     let currentLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)
-                    let currentTop = boxes.map(\.minY)
+                    let currentTop = try RenderedHeadingPixels.topEdges(in: host, headings: [boxes[0]], minimumContrast: 0.08)[0]
+                    XCTAssertEqual(currentTop, buttonTop, accuracy: 2, "\(phase) moves Discard changes vertically")
+                    XCTAssertEqual(boxes[1].minY, feedbackTop, accuracy: 2, "\(phase) moves footer feedback vertically")
                     for index in labels.indices {
                         XCTAssertEqual(currentLeft[index], left[index], accuracy: 1, "\(phase) moves \(labels[index]) horizontally")
-                        XCTAssertEqual(currentTop[index], top[index], accuracy: 2, "\(phase) moves \(labels[index]) vertically")
                         XCTAssertTrue(region.contains(boxes[index]), "Footer text must stay inside its pane")
                     }
                 }

@@ -57,7 +57,7 @@ enum RenderedHeadingPixels {
 
     /// OCR locates the text; actual contrasting pixels determine its top edge.
     /// Vision's line box can include several empty pixels above an ascender.
-    static func topEdges(in view: NSView, headings: [CGRect]) throws -> [CGFloat] {
+    static func topEdges(in view: NSView, headings: [CGRect], minimumContrast: CGFloat = 0.35) throws -> [CGFloat] {
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
         let scaleX = CGFloat(bitmap.pixelsWide) / view.bounds.width
@@ -72,7 +72,7 @@ enum RenderedHeadingPixels {
                 for x in x0..<x1 {
                     guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
                     let contrast = max(abs(color.redComponent - background.redComponent), abs(color.greenComponent - background.greenComponent), abs(color.blueComponent - background.blueComponent))
-                    if contrast > 0.35 { ink += 1 }
+                    if contrast > minimumContrast { ink += 1 }
                 }
                 if ink >= 6 { return CGFloat(y) / scaleY }
             }

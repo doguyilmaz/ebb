@@ -15,9 +15,9 @@ struct DuplicateComparisonWorkspace: View {
         let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
         let contentWidth = max(0, detailWidth - 40)
         let previewWidth = max(0, (contentWidth - 41) / 2)
-        // Reserve room for three native copy rows, including the table's edge
-        // insets. Smaller windows retain two rows and a usable preview.
-        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, max(144, geometry.size.height - 398))
+        // At the minimum window height the mode picker takes space from the
+        // comparison. Use a shorter preview there to show two complete rows.
+        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, max(116, geometry.size.height - 398))
         HStack(spacing: 0) {
             if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {

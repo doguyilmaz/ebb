@@ -19,7 +19,8 @@ final class BrewInspectorLayoutTests: XCTestCase {
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
                 let installed = try XCTUnwrap(frames["Installed through Homebrew"]), catalog = try XCTUnwrap(frames["Version in catalog"])
-                XCTAssertEqual(installed.midY, catalog.midY, accuracy: 1)
+                let edges = try RenderedHeadingPixels.topEdges(in: host, headings: [installed, catalog])
+                XCTAssertEqual(edges[0], edges[1], accuracy: 1)
                 XCTAssertLessThan(installed.maxX, catalog.minX)
                 var values: [CGRect] = []
                 for (title, value) in [("Installed through Homebrew", "1.0.0"), ("Version in catalog", "2.0.0")] {
