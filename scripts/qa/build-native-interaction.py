@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link the real debug UI with an injected Homebrew fixture; never edit production entry points."""
+"""Link the real debug UI with an isolated fixture; never edit production entry points."""
 import argparse
 from pathlib import Path
 import plistlib
@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 parser = argparse.ArgumentParser()
+parser.add_argument("--fixture", choices=["Homebrew", "Duplicates"], default="Homebrew")
 parser.add_argument("--scratch-path", required=True)
 parser.add_argument("--output", required=True)
 args = parser.parse_args()
@@ -21,21 +22,22 @@ for target in ["EbbDesktop", "EbbRuntime", "EbbCore", "CEbbProcess"]:
     values = sorted((debug / (target + ".build")).glob("*.o"))
     assert values, "Build EbbDesktop in debug before linking the fixture"
     objects.extend(p for p in values if p.name != "EbbDesktopApp.swift.o")
-sources = sorted((repo / "macos/InteractionFixtures/Homebrew").glob("*.swift"))
+sources = sorted((repo / "macos/InteractionFixtures" / args.fixture).glob("*.swift"))
+name = "HomebrewInteraction" if args.fixture == "Homebrew" else "DuplicateInteraction"
 output.parent.mkdir(parents=True, exist_ok=True)
-with tempfile.TemporaryDirectory(prefix=".ebb-brew-fixture-", dir=output.parent) as staging:
+with tempfile.TemporaryDirectory(prefix=".ebb-native-fixture-", dir=output.parent) as staging:
     bundle = Path(staging) / output.name
-    binary = bundle / "Contents/MacOS/HomebrewInteraction"
+    binary = bundle / "Contents/MacOS" / name
     binary.parent.mkdir(parents=True)
-    command = ["xcrun", "swiftc", "-parse-as-library", "-swift-version", "6", "-g", "-module-name", "HomebrewInteraction",
+    command = ["xcrun", "swiftc", "-parse-as-library", "-swift-version", "6", "-g", "-module-name", name,
                "-I", str(debug / "Modules"), "-I", str(debug / "CEbbProcess.build"),
                "-Xcc", "-I" + str(repo / "macos/Sources/CEbbProcess/include"),
                *map(str, sources), *map(str, objects), "-o", str(binary)]
     result = subprocess.run(command)
     if result.returncode:
         raise SystemExit(result.returncode)
-    info = {"CFBundleExecutable": binary.name, "CFBundleIdentifier": "com.doguyilmaz.ebb.brewinteraction.qa",
-            "CFBundleName": "ebb Homebrew Interaction QA", "CFBundlePackageType": "APPL",
+    info = {"CFBundleExecutable": binary.name, "CFBundleIdentifier": "com.doguyilmaz.ebb." + ("brewinteraction" if args.fixture == "Homebrew" else "duplicateinteraction") + ".qa",
+            "CFBundleName": "ebb " + args.fixture + " Interaction QA", "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "0.8.139", "CFBundleVersion": "385",
             "NSHighResolutionCapable": True, "LSEnvironment": {"EBB_SANDBOX": "1"}}
     (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps(info))

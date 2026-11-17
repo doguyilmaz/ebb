@@ -48,6 +48,9 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
 - [ ] November 17 opening feedback: larger, distinctive ebb loading animation using the liked logo/rings; no artificial launch delay or window/layout jump. Source `54a4771` /374 implements a fixed crescent and counter-rotating original bands; component/lifecycle and scoped live launch checks pass ([evidence](qa/native-opening-motion.md)). Actual system Reduce Motion toggle and instrumented frame pacing remain open; offer alternative directions if visual confidence is insufficient.
 
+- [x] November 17 rendering investigation: a minimal nonshipping production-component harness reproduces duplicate trailing-content omissions without the engine or file/preview I/O. Layer exports contain the missing content; all measured windows are inactive/non-key/occluded and fit the screen. Native380 reference chooser selection now passes on owned media. [New evidence](qa/native-duplicate-composition.md).
+- [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
+
 ## 2. Stable layout and interaction — active
 
 - [x] Source `26ddc93`, prepared373: grouped accessibility excludes the retained Library subtree on other Apps tabs while preserving the same native table/viewport. 21 tests and live tab traversal pass. [Evidence](qa/native-app-page-accessibility.md). Broader accessibility and frame-time acceptance remain open.

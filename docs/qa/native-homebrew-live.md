@@ -12,7 +12,7 @@ Build with an existing ARM64 debug scratch directory, then run the builder:
 
 ```sh
 rtk proxy env DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer /usr/bin/xcrun swift build --package-path macos --scratch-path /private/tmp/ebb-brew-live-build --jobs 1 --product EbbDesktop
-rtk proxy env DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer python3 scripts/qa/build-homebrew-interaction.py --scratch-path /private/tmp/ebb-brew-live-build --output '/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app'
+rtk proxy env DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer python3 scripts/qa/build-native-interaction.py --fixture Homebrew --scratch-path /private/tmp/ebb-brew-live-build --output '/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app'
 ```
 
 Choose a fresh output path on repeats. Compilation/signing happens in a temporary staging bundle; a failed compile does not publish a partial application. The script compiles the harness in Swift 6 mode and checks its ad-hoc signature. Launch the resulting application through native UI tooling. All interactions below were performed through CUA, using current accessibility state.
