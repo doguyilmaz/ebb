@@ -5,12 +5,15 @@ import SwiftUI
 struct AppInspectionKeptFiles: View {
     let report: ApplicationInspectionReport
     var isCurrent = true
+    let onClose: (() -> Void)?
     @State private var query = ""
     @State private var selectedPath: String?
     @State private var showsNotes = false
+    @FocusState private var backFocused: Bool
 
-    init(report: ApplicationInspectionReport, isCurrent: Bool = true) {
+    init(report: ApplicationInspectionReport, isCurrent: Bool = true, onClose: (() -> Void)? = nil) {
         self.report = report; self.isCurrent = isCurrent
+        self.onClose = onClose
         _showsNotes = State(initialValue: !report.issues.isEmpty && report.locations.allSatisfy(\.canSelectForRemoval))
     }
 
@@ -19,6 +22,14 @@ struct AppInspectionKeptFiles: View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 5) {
+                    if let onClose {
+                        Button(action: onClose) { Label("App files", systemImage: "chevron.left") }
+                            .buttonStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.tide)
+                            .focused($backFocused).modifier(QuietFocusStyle())
+                            .overlay { RoundedRectangle(cornerRadius: 4).stroke(EbbTheme.tide.opacity(backFocused ? 1 : 0), lineWidth: 1).padding(-4) }
+                            .keyboardShortcut(.cancelAction).accessibilityLabel("Back to app files")
+                            .padding(.bottom, 5)
+                    }
                     Text("Kept on your Mac").font(.system(size: 19, weight: .semibold))
                     Text(report.application.name).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
                 }
@@ -28,14 +39,14 @@ struct AppInspectionKeptFiles: View {
                     Text("Files · \(presentation.kept.count)").tag(false)
                     Text("Notes · \(report.issues.count)").tag(true)
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 210)
-            }.padding(20).frame(height: 86)
+            }.padding(20).frame(height: onClose == nil ? 86 : 112)
             Divider()
             ZStack {
                 HStack(spacing: 0) {
-                    locationList(presentation).frame(width: 270)
+                    locationList(presentation).frame(width: onClose == nil ? 270 : 244)
                     Divider()
                     if let location = presentation.selected(selectedPath) {
-                        AppFileEvidenceView(node: presentation.node(for: location), isCurrent: isCurrent)
+                        AppFileEvidenceView(node: presentation.node(for: location), isCurrent: isCurrent, embedded: true)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     } else {
                         VStack(spacing: 10) {
@@ -54,7 +65,11 @@ struct AppInspectionKeptFiles: View {
                 Text(isCurrent ? "These files are excluded from removal. Nothing changes here." : "Earlier results. Check the app again for current file details.")
                 Spacer(minLength: 0)
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 20).frame(height: 42)
-        }.frame(width: 704, height: 470).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+        }.frame(width: onClose == nil ? 704 : nil, height: onClose == nil ? 470 : nil)
+            .frame(maxWidth: onClose == nil ? nil : .infinity, maxHeight: onClose == nil ? nil : .infinity)
+            .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+            .accessibilityElement(children: .contain).accessibilityLabel("Kept app files")
+            .onAppear { backFocused = onClose != nil }
     }
 
     private func locationList(_ presentation: AppKeptFilesPresentation) -> some View {

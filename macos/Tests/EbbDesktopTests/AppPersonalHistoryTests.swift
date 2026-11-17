@@ -55,8 +55,8 @@ final class AppPersonalHistoryTests: XCTestCase {
         }
         let evidence = AppFileEvidence(location: location)
         XCTAssertEqual(evidence.title, "Recent document history")
-        XCTAssertTrue(evidence.explanation.contains("not the documents themselves"))
-        XCTAssertTrue(evidence.explanation.contains("not a rebuildable cache"))
+        XCTAssertTrue(evidence.effect?.contains("not the documents themselves") == true)
+        XCTAssertTrue(evidence.selectionNote?.contains("not a rebuildable cache") == true)
         let context = AppReviewContext(name: app.name, role: "data", relation: "recent-documents")
         let presentation = RecordedAppFilePresentation(path: history, context: context)
         XCTAssertEqual(presentation.title, "Recent documents · SFL3")

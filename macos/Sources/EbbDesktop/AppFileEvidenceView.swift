@@ -3,6 +3,7 @@ import SwiftUI
 struct AppFileEvidenceView: View {
     let node: AppFileNode
     var isCurrent = true
+    var embedded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -16,9 +17,19 @@ struct AppFileEvidenceView: View {
                 }
             }
             WorkspaceScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     if let reason = node.keptReason {
-                        Text(reason).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Why it stays").font(.system(size: 12, weight: .semibold)).foregroundStyle(EbbTheme.tide)
+                            Text(reason).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if let effect = node.evidence.effect {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("If removed").font(.system(size: 13, weight: .semibold))
+                            Text(effect).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(node.evidence.title).font(.system(size: 14, weight: .semibold))
@@ -48,13 +59,19 @@ struct AppFileEvidenceView: View {
                                 .fixedSize(horizontal: false, vertical: true).help(path)
                         }
                     }
+                    if node.keptReason == nil, let note = node.evidence.selectionNote {
+                        Text(note).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 12)
-            }.frame(maxHeight: 260)
+            }.id(node.path).frame(maxHeight: embedded ? .infinity : 260)
             HStack {
                 Text(node.evidence.source)
                 Spacer()
                 Text(node.bytes.map(DiskFormat.bytes) ?? "Size not measured").monospacedDigit()
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-        }.padding(20).frame(width: 400).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+        }.padding(20).frame(width: embedded ? nil : 400)
+            .frame(maxWidth: embedded ? .infinity : nil, maxHeight: embedded ? .infinity : nil, alignment: .topLeading)
+            .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
     }
 }

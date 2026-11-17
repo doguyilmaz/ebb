@@ -17,10 +17,11 @@ struct AppKeptFilesList: NSViewRepresentable {
 
     static func makeScroll(coordinator: AppKeptFilesListCoordinator) -> NativeFileScrollView {
         let table = NativeFileTableView(), scroll = NativeFileScrollView()
+        table.style = .fullWidth
         table.headerView = nil; table.rowHeight = 58; table.intercellSpacing = .zero
         table.focusRingType = .none; table.backgroundColor = .clear; table.allowsMultipleSelection = false
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        let column = NSTableColumn(identifier: .init("kept")); column.minWidth = 120; column.width = 270; column.resizingMask = .autoresizingMask
+        let column = NSTableColumn(identifier: .init("kept")); column.minWidth = 120; column.resizingMask = .autoresizingMask
         table.addTableColumn(column); table.delegate = coordinator; table.dataSource = coordinator
         table.setAccessibilityLabel("Kept app locations")
         table.setAccessibilityHelp("Choose a location to read why it is kept. No files are selected for removal here.")

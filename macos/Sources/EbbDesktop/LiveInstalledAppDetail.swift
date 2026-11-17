@@ -6,9 +6,11 @@ struct LiveInstalledAppDetail: View {
     @ObservedObject var activity: AppActivity
     @ObservedObject private var inspection: AppInspectionState
     let app: ApplicationMetadata
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsKept = false
     @State private var showsIdentity = false
     @State private var fileFilter = AppFileFilter()
+    @FocusState private var keptButtonFocused: Bool
 
     init(store: EbbStore, activity: AppActivity, app: ApplicationMetadata) {
         self.store = store; self.activity = activity; self.app = app; inspection = store.appInspection
@@ -21,6 +23,16 @@ struct LiveInstalledAppDetail: View {
     private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
 
     var body: some View {
+        AppInspectionDetailSurface(keptReport: showsKept ? phase.displayed?.report : nil, isCurrent: phase.ready != nil, onClose: {
+            setKeptVisible(false)
+            keptButtonFocused = true
+        }) {
+            fileWorkspace
+        }.onChange(of: app.path) { _ in showsIdentity = false; showsKept = false }
+            .onChange(of: phase.displayed == nil) { missing in if missing { showsKept = false } }
+    }
+
+    private var fileWorkspace: some View {
         VStack(spacing: 0) {
             header
             Divider()
@@ -35,7 +47,7 @@ struct LiveInstalledAppDetail: View {
             }
             Divider()
             footer
-        }.onChange(of: app.path) { _ in showsIdentity = false; showsKept = false }
+        }
     }
 
     private var header: some View {
@@ -93,14 +105,18 @@ struct LiveInstalledAppDetail: View {
             if let displayed = phase.displayed {
                 let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
                 if !kept.isEmpty || !displayed.report.issues.isEmpty {
-                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
-                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report, isCurrent: phase.ready != nil) }
+                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { setKeptVisible(true) }
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary).focused($keptButtonFocused)
                 }
             }
             Spacer(minLength: 8)
             if phase.isBusy { Button("Stop") { inspection.cancel() } }
             else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
         }.frame(height: 38)
+    }
+
+    private func setKeptVisible(_ visible: Bool) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { showsKept = visible }
     }
 
     private var footer: some View {

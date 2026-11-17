@@ -77,11 +77,13 @@ final class AppPersonalHistoryLayoutTests: XCTestCase {
             detailWindow.contentView = details; details.layoutSubtreeIfNeeded()
             XCTAssertEqual(details.bounds.width, 420, accuracy: 1)
             XCTAssertLessThanOrEqual(details.bounds.height, 420)
+            try capture(details, "history-review-\(name)")
             // Vision returns separate observations for the two wrapped lines.
             let effectLabels = ["Effect", "documents stay", "in place"]
-            let visible = try RenderedViewText.frames(in: details, labels: effectLabels)
+            let effectRegion = CGRect(x: 0, y: details.isFlipped ? 94 : details.bounds.height - 165, width: details.bounds.width, height: 71)
+            let visible = try RenderedViewText.frames(in: details, labels: effectLabels, region: effectRegion)
             for label in effectLabels { XCTAssertTrue(details.bounds.contains(try XCTUnwrap(visible[label], label))) }
-            try capture(details, "history-review-\(name)"); detailWindow.contentView = nil
+            detailWindow.contentView = nil
         }
     }
 
