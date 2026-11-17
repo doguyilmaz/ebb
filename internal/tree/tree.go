@@ -233,16 +233,28 @@ func (t *Tree) Finish() {
 
 // FinishDirs orders the children of dirs and of every folder above them,
 // whose order their new sizes may have changed; the rest stays as it was.
+// Recompute ages from children before parents so deleted/replaced newest files
+// cannot leave stale maximum timestamps in any ancestor.
 func (t *Tree) FinishDirs(dirs []ID) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	done := map[ID]bool{}
+	var affected []ID
 	var kids []ID
 	for _, d := range dirs {
 		for p := d; p != None && !done[p]; p = ID(t.parent[p]) {
 			done[p] = true
-			kids = t.sortChildren(p, kids)
+			affected = append(affected, p)
 		}
+	}
+	slices.SortFunc(affected, func(a, b ID) int { return cmp.Compare(t.depth[b], t.depth[a]) })
+	for _, p := range affected {
+		mtime := t.ownMtime[p]
+		for child := ID(t.first[p]); child != None; child = ID(t.next[child]) {
+			mtime = max(mtime, t.maxMtime[child])
+		}
+		t.maxMtime[p] = mtime
+		kids = t.sortChildren(p, kids)
 	}
 }
 

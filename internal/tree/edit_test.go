@@ -27,7 +27,7 @@ func editTree() (*Tree, ID, ID, ID) {
 
 func TestClearOwnKeepsSubfolders(t *testing.T) {
 	tr, d, s, _ := editTree()
-	tr.Write(func(w *Writer) { w.ClearOwn(d) })
+	tr.Write(func(w *Writer) { w.ClearOwn(d, 1) })
 	n := tr.Node(d)
 	if n.Alloc != 3<<20 || n.Files != 1 || n.SmallCount != 0 || n.Markers != 0 {
 		t.Fatalf("d after clear %+v", n)
@@ -112,7 +112,7 @@ func TestClearOwnManyFilesIsLinear(t *testing.T) {
 	})
 	start := time.Now()
 	tr.Write(func(w *Writer) {
-		if n := len(w.ClearOwn(d)); n != 20000 {
+		if n := len(w.ClearOwn(d, 1)); n != 20000 {
 			t.Fatalf("removed %d", n)
 		}
 	})

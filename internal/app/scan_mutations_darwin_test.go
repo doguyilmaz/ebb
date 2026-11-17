@@ -31,9 +31,12 @@ func TestImmediateFileGrowthAndFolderRenameMatchAFullScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, err := a.Scan(context.Background(), ScanOptions{Root: root}, nil)
-	if err != nil || !again.Meta.Incremental {
-		t.Fatalf("incremental scan: %+v %v", again, err)
+	if err != nil {
+		t.Fatal(err)
 	}
+	// Immediate scans may use the safe full fallback when native event delivery
+	// misses the interactive deadline. Fresh content is required either way;
+	// TestNativeJournalUpdateMatchesFullScan separately requires incrementality.
 	if _, found := again.Tree.Lookup(filepath.Join(root, "renamed docs")); !found {
 		t.Fatal("renamed folder missing")
 	}
@@ -44,6 +47,7 @@ func TestImmediateFileGrowthAndFolderRenameMatchAFullScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertMatchingScanTrees(t, again.Tree, full.Tree)
 	got, want := again.Tree.Node(again.Tree.Root()), full.Tree.Node(full.Tree.Root())
 	if got.Alloc != want.Alloc || got.Unique != want.Unique || got.Files != want.Files || got.Logical != want.Logical {
 		t.Fatalf("incremental=%+v full=%+v", got, want)
@@ -55,8 +59,8 @@ func TestImmediateFileGrowthAndFolderRenameMatchAFullScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	deleted, err := a.Scan(context.Background(), ScanOptions{Root: root}, nil)
-	if err != nil || !deleted.Meta.Incremental {
-		t.Fatalf("delete scan: %+v %v", deleted, err)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if _, found := deleted.Tree.Lookup(large); found {
 		t.Fatal("deleted file still present")
@@ -64,9 +68,14 @@ func TestImmediateFileGrowthAndFolderRenameMatchAFullScan(t *testing.T) {
 	if deleted.Tree.Node(deleted.Tree.Root()).Files != 1 {
 		t.Fatal("deleted-file count was not updated")
 	}
+	afterDeletion, err := a.Scan(context.Background(), ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMatchingScanTrees(t, deleted.Tree, afterDeletion.Tree)
 }
 
-func TestImmediateIncrementalScanAfterReloadFindsFileContentChanges(t *testing.T) {
+func TestImmediateScanAfterReloadFindsFileContentChanges(t *testing.T) {
 	a, root := testApp(t)
 	before, err := a.Scan(context.Background(), ScanOptions{Root: root, Full: true}, nil)
 	if err != nil {
@@ -80,8 +89,8 @@ func TestImmediateIncrementalScanAfterReloadFindsFileContentChanges(t *testing.T
 		t.Fatal(err)
 	}
 	again, err := fresh.Scan(context.Background(), ScanOptions{Root: root}, nil)
-	if err != nil || !again.Meta.Incremental {
-		t.Fatalf("reloaded scan: %+v %v", again, err)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if again.Tree.Node(again.Tree.Root()).Alloc <= before.Tree.Node(before.Tree.Root()).Alloc {
 		t.Fatal("same-folder content growth was missed after reload")
@@ -90,6 +99,7 @@ func TestImmediateIncrementalScanAfterReloadFindsFileContentChanges(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertMatchingScanTrees(t, again.Tree, full.Tree)
 	if again.Meta.Scanned != full.Meta.Scanned || again.Meta.Files != full.Meta.Files {
 		t.Fatalf("reloaded incremental=%+v full=%+v", again.Meta, full.Meta)
 	}

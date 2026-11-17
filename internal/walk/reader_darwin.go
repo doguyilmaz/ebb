@@ -110,6 +110,14 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 			return ErrScanRootChanged
 		}
 	}
+	if j.refresh && j.dir != s.t.Root() {
+		var st syscall.Stat_t
+		if err := syscall.Fstat(fd, &st); err != nil {
+			syscall.Close(fd)
+			return &os.PathError{Op: "fstat", Path: path, Err: err}
+		}
+		b.directoryMtime = statFields(&st).mtime
+	}
 	if err := r.readContext(s.ctx, fd, path, b); err != nil {
 		syscall.Close(fd)
 		return err

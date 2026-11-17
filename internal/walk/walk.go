@@ -81,12 +81,13 @@ type entry struct {
 }
 
 type batch struct {
-	budget  *inspectionBudget
-	dir     tree.ID
-	path    string
-	entries []entry
-	names   []byte
-	err     error
+	budget         *inspectionBudget
+	dir            tree.ID
+	path           string
+	entries        []entry
+	names          []byte
+	err            error
+	directoryMtime int64 // refreshed directory itself; synthetic root stays zero
 	// fd stays open after reading so subfolders open relative to it; the
 	// builder hands it to their jobs.
 	fd            *dirFD
@@ -322,6 +323,7 @@ func (s *Session) work(r reader) {
 		b := s.pool.Get().(*batch)
 		b.dir, b.path, b.entries, b.names, b.err, b.fd = j.dir, j.path, b.entries[:0], b.names[:0], nil, nil
 		b.budget = s.opt.inspectionBudget
+		b.directoryMtime = 0
 		b.refresh, b.deep = j.refresh, j.deep
 		if err := s.ctx.Err(); err != nil {
 			b.err = err
@@ -456,7 +458,7 @@ func (s *Session) apply(b *batch) {
 				}
 			}
 			mine := map[tree.ID]bool{b.dir: true}
-			for _, id := range w.ClearOwn(b.dir) {
+			for _, id := range w.ClearOwn(b.dir, b.directoryMtime) {
 				mine[id] = true
 			}
 			own = func(id tree.ID) bool { return mine[id] }

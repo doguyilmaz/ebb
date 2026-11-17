@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
@@ -118,5 +119,47 @@ func TestUpdateCountsEveryInitialFolderJob(t *testing.T) {
 	}
 	if res.Dirs != 2 {
 		t.Fatalf("two initial folder jobs should report two, got %d", res.Dirs)
+	}
+}
+
+func TestUpdateRecomputesDirectoryAgesAfterDeletingNewestFile(t *testing.T) {
+	for _, reader := range []string{"", "generic"} {
+		t.Run("reader="+reader, func(t *testing.T) {
+			root := t.TempDir()
+			parent := filepath.Join(root, "parent")
+			folder := filepath.Join(parent, "album")
+			file := filepath.Join(folder, "newest.png")
+			mkfile(t, file, 2<<20)
+			setTime := func(path string, seconds int64) {
+				stamp := time.Unix(seconds, 0)
+				if err := os.Chtimes(path, stamp, stamp); err != nil {
+					t.Fatal(err)
+				}
+			}
+			setTime(file, 1_900_000_000)
+			setTime(folder, 1_700_000_000)
+			setTime(parent, 1_700_000_000)
+			before := scan(t, root, Options{Reader: reader}).Tree
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			setTime(folder, 1_800_000_000)
+			if _, err := Update(context.Background(), before, []string{folder}, nil, Options{Reader: reader}); err != nil {
+				t.Fatal(err)
+			}
+			fresh := scan(t, root, Options{Reader: reader}).Tree
+			for _, path := range []string{root, parent, folder} {
+				oldID, ok := before.Lookup(path)
+				newID, found := fresh.Lookup(path)
+				if !ok || !found {
+					t.Fatal("missing directory", path)
+				}
+				got, want := before.Node(oldID), fresh.Node(newID)
+				got.ID, got.Parent, want.ID, want.Parent = 0, 0, 0, 0
+				if got != want {
+					t.Fatalf("directory age at %s: updated %+v, full %+v", path, got, want)
+				}
+			}
+		})
 	}
 }

@@ -6,8 +6,10 @@ package tree
 
 // ClearOwn takes a folder's own files out of the tree (stored files and the
 // small-file total) so a fresh listing can be added back; subfolders stay.
+// directoryMtime is the freshly observed directory timestamp (zero for the
+// synthetic scan root). FinishDirs recomputes subtree ages after the refill.
 // It returns the removed file nodes.
-func (w *Writer) ClearOwn(dir ID) []ID {
+func (w *Writer) ClearOwn(dir ID, directoryMtime int64) []ID {
 	t := w.t
 	// One pass: unlink every file child and keep the subfolders in order;
 	// removing files one by one would rescan the sibling list each time.
@@ -48,6 +50,7 @@ func (w *Writer) ClearOwn(dir ID) []ID {
 		t.files[p] -= min(files, t.files[p])
 	}
 	t.smallCount[dir], t.smallAlloc[dir], t.markers[dir] = 0, 0, 0
+	t.ownMtime[dir] = directoryMtime
 	t.flags[dir] &^= FlagProject
 	return removed
 }

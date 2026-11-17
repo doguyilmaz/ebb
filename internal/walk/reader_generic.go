@@ -23,6 +23,9 @@ func (genericReader) readDir(s *Session, j job, b *batch) error {
 	if err := syscall.Stat(path, &dirSt); err != nil {
 		return &os.PathError{Op: "stat", Path: path, Err: err}
 	}
+	if j.refresh && j.dir != s.t.Root() {
+		b.directoryMtime = statFields(&dirSt).mtime
+	}
 	des, err := os.ReadDir(path)
 	if err != nil && len(des) == 0 {
 		return err
@@ -73,6 +76,9 @@ func readBoundedGeneric(s *Session, j job, b *batch) error {
 		return err
 	}
 	dirDev := statFields(fi.Sys().(*syscall.Stat_t)).dev
+	if j.refresh && j.dir != s.t.Root() {
+		b.directoryMtime = statFields(fi.Sys().(*syscall.Stat_t)).mtime
+	}
 	for {
 		if err := s.ctx.Err(); err != nil {
 			return err
