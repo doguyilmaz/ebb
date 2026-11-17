@@ -1,5 +1,6 @@
 import EbbCore
 import Foundation
+import Darwin
 import XCTest
 @testable import EbbRuntime
 
@@ -22,21 +23,21 @@ final class ImageCatalogIntegrationTests: XCTestCase {
         let first = selected.appendingPathComponent("000.png")
         let bytes = try ImageSimilarityFixture.write(ImageSimilarityFixture.image(), to: first)
         XCTAssertLessThan(bytes.count, 1 << 20)
-        for index in 1..<300 { try bytes.write(to: selected.appendingPathComponent(String(format: "%03d.png", index))) }
+        for index in 1..<600 { try bytes.write(to: selected.appendingPathComponent(String(format: "%03d.png", index))) }
         try Data().write(to: selected.appendingPathComponent("empty.png"))
         let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         _ = try await client.startImageCatalog(.init(id: id, path: selected.path))
         let ready: ImageCatalogState = try await client.get("/duplicates/images/" + id + "?wait=1", timeout: 30)
         XCTAssertEqual(ready.state, "ready")
         let summary = try XCTUnwrap(ready.summary)
-        XCTAssertEqual(summary.candidates, 300); XCTAssertEqual(summary.skipped, 1)
+        XCTAssertEqual(summary.candidates, 600); XCTAssertEqual(summary.skipped, 1)
         var candidates: [ImageCandidate] = [], skipped: [ImageCandidateSkip] = []
-        for offset in stride(from: 0, to: 300, by: 128) {
+        for offset in stride(from: 0, to: 600, by: 128) {
             let page = try await client.imageCatalogPage(id: id, offset: offset, limit: 128)
             XCTAssertEqual(page.id, id); XCTAssertEqual(page.page.summary, summary)
             candidates += page.page.candidates; skipped += page.page.skipped
         }
-        XCTAssertEqual(Set(candidates.map(\.path)).count, 300)
+        XCTAssertEqual(Set(candidates.map(\.path)).count, 600)
         XCTAssertEqual(skipped.map(\.reason), ["empty"])
         let paths = Array(candidates.prefix(3).map(\.path))
         let before = try await client.checkImageCatalog(id: id, paths: paths)
@@ -47,7 +48,27 @@ final class ImageCatalogIntegrationTests: XCTestCase {
         XCTAssertTrue(report.ranked.allSatisfy { $0.distance < 0.0001 })
         let after = try await client.checkImageCatalog(id: id, paths: paths)
         XCTAssertEqual(after.candidates, before.candidates)
+        var pipeline: ImageCatalogComparison? = ImageCatalogComparison()
+        weak let releasedPipeline = pipeline
+        var beforeUsage = rusage(); XCTAssertEqual(getrusage(RUSAGE_SELF, &beforeUsage), 0)
+        let comparisonStart = DispatchTime.now().uptimeNanoseconds
+        let compared = try await XCTUnwrap(pipeline).compare(state: ready, request: .init(id: id, path: selected.path), referencePath: first.path, client: client)
+        let comparisonElapsed = DispatchTime.now().uptimeNanoseconds - comparisonStart
+        var afterUsage = rusage(); XCTAssertEqual(getrusage(RUSAGE_SELF, &afterUsage), 0)
+        pipeline = nil
+        XCTAssertNil(releasedPipeline, "Completed results must not retain the comparison owner")
+        let metrics: [String: Any] = ["catalogImages": 600, "comparisons": 599, "visionRevision": compared.comparison.visionRevision,
+            "encodedBytesPerImage": bytes.count, "elapsedNanoseconds": comparisonElapsed,
+            "processPeakResidentBefore": beforeUsage.ru_maxrss, "processPeakResidentAfter": afterUsage.ru_maxrss,
+            "warmVision": true, "ownerReleased": releasedPipeline == nil]
+        try JSONSerialization.data(withJSONObject: metrics, options: [.sortedKeys]).write(to: root.appendingPathComponent("catalog-metrics.json"))
+        XCTAssertEqual(compared.comparison.ranked.count, 599)
+        XCTAssertEqual(Set(compared.comparison.ranked.map { $0.candidate.path }).count, 599)
+        XCTAssertTrue(compared.comparison.skipped.isEmpty)
+        XCTAssertEqual(compared.catalogSkipped.map(\.reason), ["empty"])
+        XCTAssertTrue(compared.comparison.ranked.allSatisfy { $0.distance < 0.0001 })
         for candidate in candidates { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: candidate.path)), bytes) }
+        print("ok    native catalog comparison: 600 images, 599 ranked, multiple bounded Vision batches")
         try Data("owned changed image".utf8).write(to: first, options: .atomic)
         do { _ = try await client.checkImageCatalog(id: id, paths: [first.path]); XCTFail("Changed file passed") }
         catch EbbClientError.http(let status, _, let code) { XCTAssertEqual(status, 409); XCTAssertEqual(code, "image-catalog-changed") }

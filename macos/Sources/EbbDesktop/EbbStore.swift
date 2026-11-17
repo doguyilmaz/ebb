@@ -10,7 +10,10 @@ final class EbbStore: ObservableObject {
     @Published var connection: EbbConnection = .opening {
         didSet {
             capacityState.invalidate()
-            if case .ready(let oldClient) = oldValue, oldClient !== client { folderDuplicateSearch.cancel(clear: true) }
+            if case .ready(let oldClient) = oldValue, oldClient !== client {
+                folderDuplicateSearch.cancel(clear: true)
+                imageSearch.cancel(clear: true)
+            }
         }
     }
     @Published var section: SidebarSection = .overview {
@@ -92,6 +95,8 @@ final class EbbStore: ObservableObject {
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
     let folderDuplicateSearch = FolderDuplicateSearch()
+    let imageSearch: ImageSearch
+    private var imageSearchChanges: AnyCancellable?
     private var folderDuplicateChanges: AnyCancellable?
     @Published var reviewPlan: Plan?
     @Published var reviewOnly = false
@@ -136,7 +141,8 @@ final class EbbStore: ObservableObject {
     @Published var restoreNotice: RestoreNotice?
     @Published var showRestoreNotice = false
 
-    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, removedApps: RemovedAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil) {
+    init(appsState: InstalledAppsState? = nil, maintenanceState: MaintenanceState? = nil, brewState: BrewState? = nil, backgroundItemsState: BackgroundItemsState? = nil, removedApps: RemovedAppsState? = nil, connectionProvider: (() async throws -> EbbClient)? = nil, imageSearch: ImageSearch? = nil) {
+        self.imageSearch = imageSearch ?? ImageSearch()
         self.backgroundItemsState = backgroundItemsState ?? BackgroundItemsState()
         self.appsState = appsState ?? InstalledAppsState()
         self.removedApps = removedApps ?? RemovedAppsState()
@@ -150,6 +156,7 @@ final class EbbStore: ObservableObject {
         appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         removedAppsChanges = self.removedApps.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         folderDuplicateChanges = folderDuplicateSearch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        imageSearchChanges = self.imageSearch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         bindApplicationObservation()
     }
 
@@ -159,7 +166,7 @@ final class EbbStore: ObservableObject {
     }
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
-    var duplicateRunning: Bool { duplicates?.running == true || folderDuplicateSearch.isBusy }
+    var duplicateRunning: Bool { duplicates?.running == true || folderDuplicateSearch.isBusy || imageSearch.isBusy }
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
@@ -200,6 +207,7 @@ final class EbbStore: ObservableObject {
             await removedApps.stop()
             await appInspection.stop()
             await folderDuplicateSearch.stop()
+            await imageSearch.stop()
             appsState.resetConnection()
             engineCapabilities = capabilities
             supportsAppRemovalSelection = false
@@ -261,6 +269,7 @@ final class EbbStore: ObservableObject {
         await backgroundItemsState.stop()
         await appInspection.stop()
         await folderDuplicateSearch.stop()
+        await imageSearch.stop()
         await launcher.stop()
         connection = .opening
     }
@@ -469,6 +478,7 @@ final class EbbStore: ObservableObject {
 
     func stopDuplicates() async {
         guard !Task.isCancelled, let client, busyAction == nil else { return }
+        if imageSearch.isBusy { await imageSearch.cancel().value; return }
         if folderDuplicateSearch.isBusy { await folderDuplicateSearch.cancel().value; return }
         busyAction = "Stopping duplicate search…"
         defer { if self.client === client { busyAction = nil } }

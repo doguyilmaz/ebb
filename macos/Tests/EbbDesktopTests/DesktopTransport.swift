@@ -12,6 +12,7 @@ actor DesktopTransport {
     private var planRequest: PlanRequest?
     private var duplicateRequest: DuplicatesRequest?
     private var folderDuplicateRequest: FolderDuplicatesRequest?
+    private var imageCatalogRequest: ImageCatalogRequest?
     private var retainsOldScan = false
     private var duplicatesRunning = false
     private var capabilities: [String]?
@@ -24,7 +25,7 @@ actor DesktopTransport {
     private var heldDetailEndpoint: String?
     private var ageFailure = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
@@ -63,6 +64,13 @@ actor DesktopTransport {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
+        }
+        if url.path.hasPrefix("/api/v1/duplicates/images") {
+            if request.httpMethod == "POST" { imageCatalogRequest = try JSONDecoder().decode(ImageCatalogRequest.self, from: body(of: request)) }
+            guard let imageCatalogRequest else { throw URLError(.badServerResponse) }
+            if request.httpMethod == "DELETE" { counts["image-cancel", default: 0] += 1 }
+            let state = request.httpMethod == "DELETE" ? ImageCatalogState(id: endpoint, path: imageCatalogRequest.path, state: "cancelled", created: "", expires: "") : ImageSearchFixtureClient.ready(imageCatalogRequest)
+            return try JSONEncoder().encode(state)
         }
         if url.path.hasPrefix("/api/v1/duplicates/folders") {
             if request.httpMethod == "POST" { folderDuplicateRequest = try JSONDecoder().decode(FolderDuplicatesRequest.self, from: body(of: request)) }

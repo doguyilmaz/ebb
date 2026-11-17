@@ -59,7 +59,11 @@ def run(helper, test_bundle, developer):
             marker = "ok    native image catalog paging, guarded Vision, changed-file rejection and retirement"
             check(marker in output and "Executed 1 test" in output, "native image catalog completion evidence missing")
             check(not (state / "last.json").exists(), "native image catalog created a global scan")
-            evidence.update(nativeCatalogChecks=[marker], globalScanCreated=False, nativeAppLaunchedOrRegistered=False)
+            comparison_marker = "ok    native catalog comparison: 600 images, 599 ranked, multiple bounded Vision batches"
+            check(comparison_marker in output, "bounded native comparison evidence missing")
+            metrics = json.loads((home / "catalog-metrics.json").read_text())
+            check(metrics.get("catalogImages") == 600 and metrics.get("comparisons") == 599 and metrics.get("ownerReleased") is True, "native comparison metrics missing")
+            evidence.update(nativeCatalogChecks=[marker, comparison_marker], nativeComparisonMetrics=metrics, globalScanCreated=False, nativeAppLaunchedOrRegistered=False)
     finally:
         if process is not None:
             if process.poll() is None:
