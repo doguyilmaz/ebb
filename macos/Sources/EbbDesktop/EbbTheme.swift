@@ -20,6 +20,8 @@ enum EbbTheme {
     static let green = tide
     static let warning = color(0xa76813, 0xf0b86b)
     static let orange = Color(nsColor: nativeOrange)
+    static let danger = color(0xb42335, 0xd23b4c)
+    static let actionInk = color(0xffffff, 0x11212b)
     static let paleOrange = warning.opacity(0.1)
     static let blue = color(0x356acb, 0x76acff)
     static let violet = color(0x7260c1, 0xb1a0ff)
