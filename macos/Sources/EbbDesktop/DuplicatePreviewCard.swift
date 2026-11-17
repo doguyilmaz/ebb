@@ -47,7 +47,7 @@ struct DuplicatePreviewCard: View {
                 case .loading: ProgressView("Reading preview…").font(.system(size: 12))
                 case let .ready(image, detail):
                     VStack(spacing: 4) {
-                        Image(nsImage: image).resizable().scaledToFit()
+                        DuplicatePreviewCanvas(image: image, role: kept ? "Kept copy" : "Comparison copy")
                             .overlay(alignment: .topTrailing) {
                                 if preview.isLoading { ProgressView().controlSize(.small).padding(5).background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5)).accessibilityLabel("Reading PDF page") }
                             }
