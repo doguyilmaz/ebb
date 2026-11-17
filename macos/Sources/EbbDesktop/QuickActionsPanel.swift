@@ -3,6 +3,11 @@ import SwiftUI
 struct QuickActionsPanel: View {
     @ObservedObject var store: EbbStore
     let choose: (QuickActionDestination) -> Void
+    @State var selectedGroup: QuickActionGroup = .space
+
+    private var tint: Color {
+        selectedGroup == .space ? EbbTheme.blue : selectedGroup == .apps ? EbbTheme.violet : EbbTheme.tide
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -17,15 +22,19 @@ struct QuickActionsPanel: View {
                     Label("Search…", systemImage: "magnifyingglass")
                 }.buttonStyle(.bordered).help("Search all tasks, files and pages · ⌘K")
             }.padding(.horizontal, 12)
-            HStack(alignment: .top, spacing: 12) {
+            HStack(spacing: 8) {
                 ForEach(QuickActionGroup.allCases) { group in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(group.rawValue).font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.secondary)
-                            .padding(.horizontal, 12).padding(.bottom, 8)
-                        ForEach(group.actions) { action in QuickActionTile(action: action, tint: group == .space ? EbbTheme.blue : group == .apps ? EbbTheme.violet : EbbTheme.tide) { choose(.task(action)) } }
-                    }.frame(maxWidth: .infinity)
+                    QuickActionGroupButton(group: group, selected: selectedGroup == group) { selectedGroup = group }
                 }
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(selectedGroup.guidance).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .topLeading)
+                    .padding(.horizontal, 12)
+                ForEach(selectedGroup.actions) { action in
+                    QuickActionTile(action: action, tint: tint) { choose(.task(action)) }
+                }
+            }.frame(height: 272)
             Divider()
             HStack(spacing: 16) {
                 Button("Check for changes") { choose(.changes) }.disabled(store.working || store.status?.last == nil)
@@ -35,6 +44,6 @@ struct QuickActionsPanel: View {
                 Button("Service…") { choose(.service) }.disabled(store.reviewPlan != nil).help("Background service settings")
                 Button("Help") { choose(.help) }
             }.font(.system(size: 12)).buttonStyle(.borderless).padding(.horizontal, 12)
-        }.padding(18).frame(width: 660).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
+        }.padding(18).frame(width: 620).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
     }
 }
