@@ -113,8 +113,21 @@ def run_owned(engine, scratch, owner):
     container_document = container / "Data/Documents/owned.txt"
     container_document.parent.mkdir(parents=True, mode=0o700)
     container_document.write_bytes(b"owned personal container fixture")
+    personal_document = home / "Documents/owned-personal-document.txt"
+    personal_document.parent.mkdir(parents=True, mode=0o700)
+    personal_document.write_bytes(b"owned document: never selected or changed by a history review")
+    history_root = home / "Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments"
+    history_root.mkdir(parents=True, mode=0o700)
+    history_lists = [history_root / ("com.example.ebbInspectionFixture." + suffix) for suffix in ["sfl2", "sfl3", "sfl4"]]
+    for index, file in enumerate(history_lists):
+        # Discovery is deliberately metadata-only, not an archive/bookmark reader.
+        file.write_bytes(("owned history format " + str(index) + "\n" + str(personal_document)).encode())
+    unrelated_history = history_root / "com.example.ebbInspectionFixture.helper.sfl3"
+    unrelated_history.write_bytes(b"another component's history stays kept")
+    global_history = history_root.parent / "com.apple.LSSharedFileList.RecentDocuments.sfl3"
+    global_history.write_bytes(b"global recent document list stays kept")
     sign([declared_group])
-    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, *group_files]}
+    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, personal_document, unrelated_history, global_history, *history_lists, *group_files]}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -175,6 +188,11 @@ def run_owned(engine, scratch, owner):
                 container_reference = next((item for item in locations if item["path"] == str(container)), None)
                 check(container_reference is not None and container_reference.get("relation") == "container-metadata" and container_reference.get("containerMetadata") == {"identifier": "com.example.ebbInspectionFixture", "metadataPath": str(container_metadata)}, "container identity reference missing")
                 check(str(container) in measured and "owned-private-metadata" not in json.dumps(container_reference), "container metadata was ineligible or leaked unrelated fields")
+                for file in history_lists:
+                    history_location = next((item for item in locations if item["path"] == str(file)), None)
+                    check(history_location is not None and history_location.get("relation") == "recent-documents" and str(file) in measured, "exact recent-document history not measured with its own relationship")
+                    check(str(personal_document) not in json.dumps(history_location), "history content was exposed by metadata discovery")
+                check(not {str(unrelated_history), str(global_history), str(personal_document)} & measured, "history discovery broadened to documents or unrelated lists")
                 result["inspectionMilliseconds"].append(round((time.monotonic() - started) * 1000, 3))
                 return identifier
 
@@ -189,6 +207,8 @@ def run_owned(engine, scratch, owner):
                         check(context.get("relation") == "native-host" and context.get("browser") == "Google Chrome" and context.get("program") == str(executable), "review lost its exact browser connection")
                     if item["path"] == str(container):
                         check(context.get("relation") == "container-metadata" and context.get("identifier") == "com.example.ebbInspectionFixture", "review lost its recorded container identity")
+                    if item["path"] in {str(file) for file in history_lists}:
+                        check(context.get("relation") == "recent-documents", "review lost its personal-history relationship")
                 code, saved = request(base, token, "GET", "/plans/" + plan["id"])
                 check(code == 200 and saved["items"] == plan["items"], "saved review changed its recorded item context")
                 code, _ = request(base, token, "POST", "/plans/" + plan["id"] + "/approve")
@@ -241,6 +261,26 @@ def run_owned(engine, scratch, owner):
             check(code == 204 and container_metadata.read_bytes() == expected[container_metadata] and container_document.read_bytes() == expected[container_document], "container did not restore byte-for-byte")
             result["checks"].append("native binary container identity, exact selection, stale rejection, container-only Trash and byte-for-byte Undo")
             identifier = inspect()
+            for unselected in [history_root, history_root.parent, unrelated_history, global_history, personal_document]:
+                code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(unselected)], "source": "native-app-smoke"})
+                check(code == 400, "personal-history review admitted a document, parent or unrelated list")
+            history_review = review(identifier, [history_lists[1]])
+            history_lists[1].write_bytes(b"changed after history review")
+            code, changed_history = request(base, token, "POST", "/plans/" + history_review["id"] + "/execute")
+            check(code == 409 and changed_history.get("code") == "app-inspection-changed" and history_lists[1].exists(), "changed personal history retained removal authority")
+            code, _ = request(base, token, "POST", "/plans/" + history_review["id"] + "/discard")
+            check(code == 204, "stale history review could not be discarded")
+            history_lists[1].write_bytes(expected[history_lists[1]])
+            history_reset = execute(review(inspect(), history_lists), 3)
+            check(all(not file.exists() for file in history_lists) and app.exists(), "exact history-only removal did not preserve the application")
+            for file in [personal_document, unrelated_history, global_history]:
+                check(file.read_bytes() == expected[file], "history removal changed an unselected document or list")
+            for operation in reversed(history_reset["ops"]):
+                code, _ = request(base, token, "POST", "/ops/" + operation["id"] + "/undo")
+                check(code == 204, "history operation could not be restored")
+            check(all(file.read_bytes() == expected[file] for file in history_lists), "history list did not restore byte-for-byte")
+            result["checks"].append("exact sfl2/sfl3/sfl4 history, changed-list rejection, history-only Trash and byte-for-byte Undo; documents and other lists unchanged")
+            identifier = inspect()
             stale = review(identifier, [preferences])
             preferences.write_bytes(b"changed after the review")
             code, changed = request(base, token, "POST", "/plans/" + stale["id"] + "/execute")
@@ -275,7 +315,7 @@ def run_owned(engine, scratch, owner):
             code, history = request(base, token, "GET", "/ops/page?limit=100")
             check(code == 200, "recorded history could not be read")
             by_id = {op["id"]: op for op in history["ops"]}
-            for operation in removal["ops"]:
+            for operation in removal["ops"] + history_reset["ops"]:
                 for receipt_id in [operation["id"], "undo-" + operation["id"]]:
                     check(by_id.get(receipt_id, {}).get("appContext") == operation["appContext"], "saved cleanup or restore receipt lost app context")
             result["checks"].append("execution, saved paged history and restore preserve exact recorded app relationships")

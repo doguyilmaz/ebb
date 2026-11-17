@@ -1,6 +1,32 @@
-# Per-app recent-document history — source checkpoint
+# Per-app recent-document history — native acceptance
 
-November 17, 2026, based on `b7b1ebe`. This is **not a verified native release**. The latest prepared comparison stays **0.8.146 /392**. All seven parent workstreams remain open.
+November 17, 2026. Prepared **0.8.147 /393**, following source checkpoint `89b0b25`. Native compilation, Darwin regressions, owned-helper integration and scoped live GUI acceptance now pass. All seven parent workstreams remain open.
+
+## Native follow-up
+
+Forty-one focused native test functions pass. Eight mounted component states cover Files at 610/781 × 704 points, Kept at 704 × 470 and content-sized review details at 420 points, in both appearances. Selection retains the actual outline object and viewport frame; all three history rows fit the normal inspector, readable labels fit their native cells, and the footer updates without moving. Rendered-text checks verify the kept reason and review effect. Images are retained under `images/personal-history`.
+
+This caught a real presentation omission: Kept details used the friendly title but `AppKeptFileCell` still displayed the raw filename. A new regression failed before the fix and passes afterward, including cell reuse and the full accessibility path. The cell now uses the same `InspectedAppFilePresentation` as its detail. The first layout harness had inconsistent native/SwiftUI appearance and attempted to recognize a phrase across two OCR line observations; the fixture was corrected without changing production theme or relaxing geometry checks.
+
+All **30 Go packages** pass on macOS. The full affected `internal/apps`, `internal/clean`, `internal/app` and `internal/server` suites pass with race detection, including the Darwin measured-history proof test. The initial broad run exposed a test-fixture teardown race: `TestStopScanRoute` removed its temporary home while a cancelled scan could still publish. The shared server fixture now closes HTTP and awaits `App.BeginShutdown()` before temporary-home cleanup. The stop-route test passes **50 race-enabled repetitions**; production shutdown behavior is unchanged.
+
+The exact 393 helper passes `scripts/native-app-inspection-smoke.py`. It discovers all three exact list formats without a disk scan, rejects parent directories/documents/global and helper lists, rejects a changed list after review, moves only the selected three lists to owned Trash and restores their exact bytes. App bundle, document and unrelated-list bytes remain intact. Saved review, removal and undo receipts retain the personal-history relationship. Existing native-host/container/signature/shared-data/stale-proof checks also pass. Ten tiny-fixture inspections took 24.895–31.414ms; this is integration timing, not a large-library performance benchmark.
+
+## Live acceptance
+
+A separate393 bundle identity and `EBB_HOME` contained only generated fixtures. The shipping executable/helper were used; no user document or installed application was selected.
+
+- Apps opens with all three history records unchecked. The dedicated history shortcut selects those records and keeps the app; the ordinary app/data shortcut clears history selection.
+- Individual SFL3 selection creates a one-item review. Details visibly explains that documents stay in place; Escape returns to the same review. Review acknowledgement gates execution.
+- Live Move to Trash produces the readable Personal history result. Removed files retains that relationship; Put back reports Restored. All fixture bytes match their original SHA-256 values afterward.
+- Adding a second owned app with the same bundle ID causes catalogue refresh to keep all three histories. The Kept list and detail show the same readable labels and explain the shared ownership. Tab → Tab → Down changes the selected record and detail. AX clicks on the native row/cell did not change selection, so pointer acceptance is not inferred from keyboard success.
+- The isolated app was quit and its process exit checked before fixture cleanup.
+
+Package signatures pass. All **595 prior artifacts in 119 comparison apps** retain their hashes.393 is a new prepared bundle; the normal install target is unchanged. The completed Swift scratch, Go cache, duplicate render scratch and isolated GUI fixture were removed after validation (about 1.8 GiB allocated); comparison bundles and checked-in evidence remain. Full frame pacing, broader design/focus refinement, whole-app memory/leak behavior and complete Pearcleaner/Mole parity remain open.
+
+## Earlier source-only checkpoint (historical)
+
+The following Linux/source evidence preceded native validation. Its native memory-limit failure was a limitation of that audit harness, not a requirement to block ordinary owned-fixture product development. This follow-up does not claim those unsupported bounds were enforced or constitute a full security audit.
 
 ## Implemented in source
 
@@ -20,12 +46,6 @@ The complete `internal/apps` and `internal/clean` race run did **not** pass on L
 
 The local macOS isolation attempt stopped before target execution because setting its memory limit failed. Its unused 2 GiB sparse volume was detached and its 10,489,856 allocated bytes removed. Tests instead ran in the already-installed Linux/arm64 Go image with no network, read-only sources/modules/root filesystem, an empty environment, a non-root dummy user, dropped capabilities and bounded CPU/memory/process/file/disk/time. Scratch and baseline copies disappeared with each owned container. The initial container had a non-executable scratch mount; the next exposed the product's intentional root refusal. Those harness settings were corrected, without changing production behavior.
 
-## Required next gates
+## Remaining scope
 
-- Compile the native changes; run `AppPersonalHistoryTests`, existing app initial-selection/evidence/kept/review tests and affected layout/lifetime checks.
-- Run the new Darwin exact-file inspection/revalidation regression and existing affected native engine suites in a suitable controlled macOS environment.
-- Verify native Files/Kept grouping, selection shortcuts, effect disclosure, review, saved result and exact Trash/Undo on owned recent-history fixtures. Keep actual document bytes and unrelated lists unchanged.
-- Check readable rows, both appearances, narrow/wide bounds, expansion/filter/keyboard state and no page shift. No rendered or live native acceptance is claimed here.
-- Only then prepare a new comparison app; retain392 and earlier bundles.
-
-The security-audit guidance used for the source review requires enforced execution bounds; it does not turn these checks into a full security audit. Native execution remains unverified, not implicitly covered by the Linux fixtures.
+The scoped native history gates above are complete; this does not complete broader discovery or the parent UI/UX program. Embedded identities, plugin/managed-app policies, other reference gaps, broader pointer/accessibility acceptance and instrumented performance remain tracked in [the remaining-work index](../NATIVE-REMAINING.md). No absence of vulnerabilities or leaks is inferred from these checks.

@@ -17,8 +17,9 @@ final class AppKeptFileCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(_ location: ApplicationInspectionLocation) {
-        let group = AppFileGroup.containing(location.path)
-        name.stringValue = URL(fileURLWithPath: location.path).lastPathComponent
+        let presentation = InspectedAppFilePresentation(location: location)
+        let group = presentation.group
+        name.stringValue = presentation.title
         detail.stringValue = group.rawValue
         symbol.image = NSImage(systemSymbolName: group.symbol, accessibilityDescription: nil); symbol.contentTintColor = group.nativeColor
         toolTip = location.path; setAccessibilityLabel(name.stringValue + ", " + group.rawValue + ", kept. " + location.path)
