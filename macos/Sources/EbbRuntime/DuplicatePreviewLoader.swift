@@ -27,7 +27,7 @@ public actor DuplicatePreviewLoader {
                 kCGImageSourceThumbnailMaxPixelSize: request.resolution.maximumPixels,
                 kCGImageSourceShouldCacheImmediately: true
             ] as CFDictionary) else { throw DuplicatePreviewError.unsupported }
-            return DuplicatePreview(image: image, detail: "\(width.intValue) × \(height.intValue)")
+            return DuplicatePreview(image: image, detail: "\(width.intValue) × \(height.intValue)", imageCount: CGImageSourceGetCount(source))
         }
         try Task.checkCancellation()
         return preview
