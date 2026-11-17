@@ -1,6 +1,6 @@
 # Similar-image discovery delivery contract
 
-November 17, 2026. This extends Duplicates with visual comparison without changing exact-content matching or granting deletion authority. The runtime analysis foundation is implemented; candidate discovery, user-facing search and acceptance are still open. The seven-stream scope in `NATIVE-REMAINING.md` remains unchanged.
+November 17, 2026. This extends Duplicates with visual comparison without changing exact-content matching or granting deletion authority. The runtime analysis and engine-owned candidate inventory are implemented; source-bound service jobs, native search/comparison UI and end-to-end acceptance are still open. The seven-stream scope in `NATIVE-REMAINING.md` remains unchanged.
 
 ## Implemented boundary
 
@@ -14,12 +14,19 @@ Conflicting paths, malformed observations and batch limits fail before reads. A 
 
 The request's file stamp supports guarded reading; it does **not** establish that a path belongs to an admitted search location. Discovery provenance is a separate required integration boundary.
 
-## Next implementation: owned image inventory
+## Implemented metadata inventory
 
-- Add a separate private inventory for still-image candidates, including files below 1 MiB. The existing `InspectFolder`/`FolderInventory.Find` path aggregates smaller files and cannot truthfully claim to cover photographs merely by filtering existing duplicate results.
-- Reuse native `walk.InspectWithPolicy` with an explicit individual-file threshold and measured entry/name budgets. Preserve excluded app-owned/hidden/synced directories, incomplete boundaries and fail-without-partial-results behavior. Keep ordinary scan and exact-search defaults unchanged.
-- Bind the selected root and each candidate parent using engine-owned `InspectionLocation` evidence; retain fresh file stamps and revalidate ancestry. Caller JSON, filename matches and picker paths cannot manufacture ownership. The Swift preview reader remains a second file-content guard, not a replacement for this catalog contract.
-- Publish a bounded, cancellable search owner with source identity, inventory time, counts, skips/incomplete reasons and expiry. Reject excessive work with an actionable smaller-scope outcome; never silently take the first 512 files. Reuse the existing exclusive-work and source-connection lifecycle where appropriate.
+`dupes.InspectImageCandidates` uses the bounded native private walker and retains individual entries, including tiny, empty and zero-allocation files. The retention option belongs to `InspectionPolicy`; ordinary scans and exact-duplicate inventories keep their existing aggregation behavior. Discovery retains at most 500,000 entries /64 MiB of names, and the result charges at most 20,000 image paths including skips. Exceeding either limit fails instead of silently returning the first subset. Shared/hardlinked images remain visual candidates without any reclaimable-byte assertion.
+
+The catalog captures root/parent `InspectionLocation` provenance and fresh regular-file stamps, then revalidates before publication. It exposes copied display metadata and owner-only per-image revalidation; JSON cannot recreate the owner. App-owned, hidden and synced subtrees remain excluded. Empty, oversized, unavailable and changed observations have explicit skip reasons; non-image entry counts, incomplete directory counts and discovery problems remain visible in the report. A filename extension is only a candidate filter: actual format/frame validation happens in the native decoder, not during metadata enumeration.
+
+Metadata discovery is deliberately separate from content work: catalogs may exceed one 512-image /512-MiB analysis batch. No image bytes are read during discovery. The future search owner must partition candidates by both runtime limits, count the reference in each byte budget, retain cancellation/progress across batches and merge ordered results without implying complete work until every admitted batch settles. Files larger than the current 32-MiB decoder limit remain explicit skips. See the [inventory evidence and measurements](qa/native-image-candidates.md).
+
+## Next integration: source-bound search ownership
+
+- Expose a bounded, cancellable service job with explicit capability negotiation, originating connection, source identity, inventory time, counts, skips/incomplete reasons and expiry. Reuse the exclusive-work/lifetime rules without letting a visual catalog enter exact-copy removal review.
+- Keep root/parent provenance in the live engine owner. Revalidate the chosen reference and candidates around content work; caller JSON, names and picker paths cannot manufacture ownership. The Swift preview reader remains a second file-content guard, not a replacement for this catalog contract.
+- Partition large catalogs into bounded native analysis batches. Reject impossible single inputs explicitly, preserve the previous valid result on failure/cancellation, and report partial/skipped work honestly. Do not impose the analyzer's per-batch count as a whole-folder limit.
 - Keep placeholders, custom cloud locations, offline providers and external/mount admission under their explicit storage workflow. Do not relax existing location guards or download content merely to populate candidates.
 
 ## Native comparison experience
