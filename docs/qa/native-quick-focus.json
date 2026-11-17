@@ -1,0 +1,35 @@
+{
+  "source": "359c9ed",
+  "version": "0.8.137",
+  "build": 383,
+  "previousApps": 109,
+  "previousHashes": 545,
+  "fixtureHashes": 1,
+  "signature": "strict deep passed",
+  "removedFiles": 1795,
+  "removedAllocatedBytes": 165572608,
+  "removedRoots": [
+    {
+      "path": "/private/tmp/ebb-quick-focus-383-go-cache",
+      "device": 16777234,
+      "inode": 443933825
+    },
+    {
+      "path": "/private/tmp/ebb-quick-focus-383-renders",
+      "device": 16777234,
+      "inode": 443912549
+    }
+  ],
+  "retainedActiveBuild": "/private/tmp/ebb-quick-focus-383-build",
+  "retentionReason": "Reuse for the next Maintenance layout iteration; one active scratch avoids recompiling the entire native test package. Remove when this follow-up is finished.",
+  "live": {
+    "focusOutlineVisible": true,
+    "tabLeavesSearch": true,
+    "shiftTabReturnsToSearch": true,
+    "spaceOpensSearch": true,
+    "searchFieldReceivesFocus": true,
+    "escapeReturnsToWorkspace": true,
+    "qaClosed": true,
+    "userDataOperations": false
+  }
+}
