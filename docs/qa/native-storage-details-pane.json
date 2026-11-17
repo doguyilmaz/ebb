@@ -1,0 +1,97 @@
+{
+  "date": "2026-11-17",
+  "source": "c0d6f45",
+  "version": "0.8.135",
+  "build": 381,
+  "focusedFunctionsPassed": 24,
+  "skipped": 0,
+  "package": {
+    "destination": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.135-381/ebb Refined.app",
+    "previousBundleAt": null,
+    "atomicExchange": false,
+    "signature": "passed",
+    "fingerprint": {
+      "device": 16777234,
+      "inode": 443854078,
+      "files": {
+        "Info.plist": "80930e40a9556378ea33dca55c12ae3641ba4e611439511786dcf8e4e859ad5c",
+        "MacOS/EbbDesktop": "97610c8b8ff9bfc9bbcd4262ffe53d5e08e13d049d35c4f906d6d6bd7ad5859a",
+        "Helpers/ebb": "6a9d421e408c28779e314d5456534c55780e8f3ce1c72aa33887fdd34709c6e9",
+        "Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+        "_CodeSignature/CodeResources": "dbcfa7ceda4ff6e9dadb1090f0bd02a30d9cbf61e0c580cd4f57072ae4f962d3"
+      }
+    }
+  },
+  "catalog": {
+    "before": {
+      "issues": 7,
+      "folders": 64,
+      "truncated": true
+    },
+    "after": {
+      "issues": 0,
+      "folders": 64,
+      "truncated": false
+    },
+    "scanCreated": false,
+    "ownedTargetsUnchanged": true,
+    "removedExactOwnedSymlinks": 7,
+    "removedEmptyOwnedProviderDirectories": 6
+  },
+  "live": {
+    "detailsAndScrolledHeadingVisible": true,
+    "sheetSizePoints": [
+      740,
+      548
+    ],
+    "firstEscapeReturnsToLocations": true,
+    "secondEscapeDismissesChooser": true,
+    "locationScrollBeforeAfter": [
+      0.233523611831863,
+      0.233523611831863
+    ],
+    "selectedLocation": "Provider 18 (owned fixture)",
+    "selectedLocationScrollBeforeAfter": [
+      0.2753363634225655,
+      0.2753363634225655
+    ],
+    "hiddenLocationsAbsentFromAccessibility": true,
+    "scanDisabledInDetails": true,
+    "refreshWithoutIssuesReturnsToLocations": true,
+    "finalWorkspaceReadyToScan": true,
+    "qaAppClosed": true
+  },
+  "preservation": {
+    "previousAppsUnchanged": 107,
+    "previousHashesUnchanged": 535,
+    "ownedFixtureFilesUnchanged": 1
+  },
+  "cleanup": {
+    "removed": [
+      {
+        "path": "/private/tmp/ebb-storage-pane-381-build",
+        "device": 16777234,
+        "inode": 443820063,
+        "files": 11229,
+        "allocatedBytes": 1219813376
+      },
+      {
+        "path": "/private/tmp/ebb-storage-pane-381-go-cache",
+        "device": 16777234,
+        "inode": 443854085,
+        "files": 1789,
+        "allocatedBytes": 164798464
+      },
+      {
+        "path": "/private/tmp/ebb-storage-pane-381-renders",
+        "device": 16777234,
+        "inode": 443820029,
+        "files": 22,
+        "allocatedBytes": 3219456
+      }
+    ],
+    "files": 13040,
+    "allocatedBytes": 1387831296,
+    "allExactPathsAbsent": true
+  }
+}
