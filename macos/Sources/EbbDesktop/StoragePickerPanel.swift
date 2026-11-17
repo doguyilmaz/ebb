@@ -55,11 +55,10 @@ struct StoragePickerPanel: View {
                 Text(checking ? "Checking this location…" : refreshing ? "Refreshing locations…" : actionMessage ?? phase.status)
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let details = phase.details {
+                if phase.hasDetails {
                     Button("Details") { showingDetails.toggle() }
                         .popover(isPresented: $showingDetails) {
-                            ScrollView { Text(details).font(.system(size: 13)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16) }
-                                .frame(width: 380, height: 220)
+                            StorageDiscoveryDetails(phase: phase)
                         }
                 }
             }.frame(height: 34)

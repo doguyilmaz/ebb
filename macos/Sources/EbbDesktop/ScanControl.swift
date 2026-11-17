@@ -7,6 +7,7 @@ struct ScanControl: View {
     @State private var previousReceipt: String?
     @State private var awaitingReceipt = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.controlActiveState) private var controlActiveState
 
     init(store: EbbStore) { self.store = store; live = store.liveScan }
 
@@ -22,7 +23,8 @@ struct ScanControl: View {
                 else if acknowledgedReceipt != nil { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)) }
                 Text(live.command == .stopping ? "Stopping…" : store.scanRunning ? "Stop" : live.command.isPending ? "Starting…" : acknowledgedReceipt != nil ? "Scanned" : "Scan")
                     .font(.system(size: 13, weight: .semibold))
-            }.frame(width: 78, height: 20).foregroundStyle(EbbTheme.actionInk)
+            }.frame(width: 78, height: 20)
+                .foregroundStyle(controlActiveState == .key ? EbbTheme.actionInk : EbbTheme.ink)
         }.buttonStyle(.borderedProminent).controlSize(.regular).tint(store.scanRunning ? EbbTheme.orange : EbbTheme.tide)
             .disabled(live.command.isPending || (!store.scanRunning && store.working))
             .help(store.scanRunning ? "Stop this scan. Completed results stay available." : "Read every folder again · ⇧⌘R")

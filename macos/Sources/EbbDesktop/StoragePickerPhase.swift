@@ -19,14 +19,12 @@ enum StoragePickerPhase: Equatable {
             legacy ? "Update the background service to discover cloud folders." : catalog.truncated || !catalog.issues.isEmpty ? "Some locations couldn’t be listed. You can choose a folder." : "Locations loaded. Scanning never removes files."
         }
     }
-    var details: String? {
+    var hasDetails: Bool {
         switch self {
-        case .failed(let message): return message
+        case .failed: return true
         case .ready(let catalog, _):
-            let issues = catalog.issues.map { $0.path + " — " + ($0.reason == "permission-required" ? "Access needed" : "Metadata unavailable") }
-            let lines = issues + (catalog.truncated ? ["The location list reached its discovery limit. Choose a folder to use a location that is not shown."] : [])
-            return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
-        default: return nil
+            return !catalog.issues.isEmpty || catalog.truncated
+        default: return false
         }
     }
 }
