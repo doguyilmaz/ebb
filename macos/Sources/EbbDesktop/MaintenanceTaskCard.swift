@@ -39,5 +39,7 @@ struct MaintenanceTaskCard: View {
             Button(actionTitle, action: action).disabled(disabled)
                 .controlSize(.large).frame(height: 32)
         }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(isFinder ? "Finder previews" : "Spotlight search")
     }
 }
