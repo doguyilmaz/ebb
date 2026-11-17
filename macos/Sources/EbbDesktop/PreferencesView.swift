@@ -83,16 +83,20 @@ struct PreferencesView: View {
                 if state.saving { ProgressView().controlSize(.small) }
             }.frame(width: 20, height: 20).fixedSize()
             VStack(alignment: .leading, spacing: 4) {
-                Text(state.saving ? "Saving scan preferences…" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
+                Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(state.saveError != nil ? EbbTheme.orange : EbbTheme.ink)
-                Text(state.dirty ? "Changes across all categories are saved together." : "Appearance and menu bar choices apply immediately.")
+                    .foregroundStyle(state.saveError != nil || state.validationSummary != nil ? EbbTheme.orange : EbbTheme.ink)
+                Text(state.validationSummary ?? (state.dirty ? "Changes across all categories are saved together." : "Appearance and menu bar choices apply immediately."))
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 30, alignment: .topLeading)
             }.frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
-                if state.saveError != nil {
-                    Button("Details") { showingSaveError = true }.buttonStyle(.borderless)
+                if state.validationSummary != nil || state.saveError != nil {
+                    Button(state.validationSummary != nil ? "Show" : "Details") {
+                        if let invalidPage = state.firstInvalidPage { page = invalidPage }
+                        else { showingSaveError = true }
+                    }.buttonStyle(.borderless)
+                        .accessibilityLabel(state.validationSummary != nil ? "Show invalid preference" : "Save error details")
                         .popover(isPresented: $showingSaveError) {
                             WorkspaceScrollView { Text(state.saveError ?? "").font(.system(size: 14)).textSelection(.enabled).padding(18) }.frame(width: 390, height: 210)
                         }
@@ -100,7 +104,7 @@ struct PreferencesView: View {
             }.frame(width: 48, height: 28).fixedSize()
             Button("Discard changes") { state.discardChanges() }.fixedSize().disabled(!state.dirty || state.saving)
             Button("Save preferences") { Task { await state.save(using: store) } }
-                .buttonStyle(.borderedProminent).tint(EbbTheme.tide).fixedSize().disabled(!state.dirty || state.saving || store.client == nil)
+                .buttonStyle(.borderedProminent).tint(EbbTheme.tide).fixedSize().disabled(!state.dirty || state.draft == nil || state.saving || store.client == nil)
         }.padding(.horizontal, 24).frame(height: 76).background(EbbTheme.panel)
             .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
     }

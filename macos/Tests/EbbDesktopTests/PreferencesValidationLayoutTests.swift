@@ -1,0 +1,55 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class PreferencesValidationLayoutTests: XCTestCase {
+    func testInlineValidationPreservesFieldsAndFooterAtBothSizesAndAppearances() throws {
+        for width in [720.0, 1112.0] {
+            for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+                for page in [PreferencesPage.general, .scanning] {
+                    let store = EbbStore(), state = store.preferencesState
+                    let settings = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: [], backgroundScans: true, lowSpaceGb: 20)
+                    store.settings = settings; state.accept(settings)
+                    let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store, initialPage: page, service: ServiceReviewFixture.service("running"))
+                        .environment(\.colorScheme, scheme), size: CGSize(width: width, height: 740))
+                    defer { window.contentView = nil }
+                    window.appearance = NSAppearance(named: name == "light" ? .aqua : .darkAqua)
+                    let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == (page == .general ? "20" : "90") })
+                    let initial = field.convert(field.bounds, to: host)
+                    let footer = CGRect(x: 0, y: 664, width: width, height: 76)
+                    let labels = ["Discard changes", "Save preferences"]
+                    let initialActions = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+                    let beforeBoxes = try labels.map { try XCTUnwrap(initialActions[$0]) }
+                    let beforeInk = try RenderedHeadingPixels.leadingEdges(in: host, headings: beforeBoxes, minimumContrast: 0.08)
+                    for text in ["", "not a number", "100001", "35"] {
+                        if page == .general { state.lowSpace = text } else { state.staleDays = text }
+                        host.layoutSubtreeIfNeeded()
+                        XCTAssertEqual(field.convert(field.bounds, to: host), initial)
+                        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === field })
+                        let actions = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+                        let afterBoxes = try labels.map { try XCTUnwrap(actions[$0]) }
+                        let afterInk = try RenderedHeadingPixels.leadingEdges(in: host, headings: afterBoxes, minimumContrast: 0.08)
+                        for index in labels.indices {
+                            XCTAssertEqual(beforeInk[index], afterInk[index], accuracy: 1)
+                            XCTAssertEqual(beforeBoxes[index].minY, afterBoxes[index].minY, accuracy: 2)
+                        }
+                        let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+                        XCTAssertLessThanOrEqual(try XCTUnwrap(scroll.documentView).bounds.height, scroll.contentSize.height + 1)
+                        if text != "35" {
+                            let hint = page == .general ? "whole numbers" : "whole days"
+                            let textFrames = try RenderedViewText.frames(in: host, labels: [hint, "Check highlighted values"])
+                            for label in [hint, "Check highlighted values"] { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(textFrames[label], label))) }
+                        }
+                        if text == "not a number", let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+                            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("preferences-validation-\(page)-\(Int(width))-\(name).png"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

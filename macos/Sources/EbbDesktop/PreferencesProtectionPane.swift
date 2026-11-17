@@ -5,7 +5,7 @@ struct PreferencesProtectionPane: View {
     let chooseFolder: () -> Void
     @State private var editingPatterns = false
     var body: some View {
-        let patterns = state.draft.protect
+        let patterns = state.protectionPatterns
         return PreferenceSection(title: "Folders to keep", symbol: "lock.shield", tint: EbbTheme.blue) {
             Text(editingPatterns ? "One path or pattern per line. Matching files stay out of cleanup plans." : "These rules keep matching files out of cleanup plans. Changes apply after you save.")
                 .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)

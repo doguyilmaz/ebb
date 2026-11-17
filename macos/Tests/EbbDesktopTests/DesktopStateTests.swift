@@ -247,7 +247,7 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertNil(store.expandedChart)
     }
 
-    func testSettingsRefreshPreservesUnsavedDraft() {
+    func testSettingsRefreshPreservesUnsavedDraft() throws {
         let state = PreferencesState()
         let initial = EbbCore.Settings(root: "/first", threads: 0, staleDays: 90, largeFile: "1GB", backgroundScans: true, lowSpaceGb: 20)
         state.accept(initial)
@@ -255,7 +255,7 @@ final class DesktopStateTests: XCTestCase {
         state.accept(initial)
         XCTAssertEqual(state.root, "/my-draft")
         XCTAssertTrue(state.dirty)
-        state.accept(state.draft, force: true)
+        state.accept(try XCTUnwrap(state.draft), force: true)
         XCTAssertFalse(state.dirty)
     }
     func testSelectiveRemovalRefusesAnOlderSharedEngineBeforePostingAPlan() async throws {

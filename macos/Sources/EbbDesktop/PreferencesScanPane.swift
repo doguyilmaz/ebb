@@ -18,9 +18,9 @@ struct PreferencesScanPane: View {
                 PreferenceSection(title: "What stands out", symbol: "sparkle.magnifyingglass", tint: EbbTheme.violet, fillHeight: true) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("Old files").font(.system(size: 14, weight: .medium))
-                        HStack { TextField("90", value: $state.staleDays, format: .number).frame(width: 90, height: 28).accessibilityLabel("Old files after days"); Text("days without changes").foregroundStyle(EbbTheme.secondary) }
-                        Text("Highlight untouched files after this long.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                    }.frame(height: 88, alignment: .topLeading)
+                        HStack { TextField("90", text: $state.staleDays).frame(width: 90, height: 28).accessibilityLabel("Old files after days").accessibilityHint(state.staleDaysIssue ?? "Enter a whole number from 1 to 3650."); Text("days without changes").foregroundStyle(EbbTheme.secondary) }
+                        PreferenceFieldHint(hint: "Highlight untouched files after this long.", issue: state.staleDaysIssue)
+                    }.frame(height: 96, alignment: .topLeading)
                     Divider()
                     HStack {
                         VStack(alignment: .leading, spacing: 5) {
@@ -39,8 +39,8 @@ struct PreferencesScanPane: View {
                                 Text(state.threads == 0 ? "Automatic" : "\(state.threads) workers").monospacedDigit().foregroundStyle(EbbTheme.secondary)
                             }
                         }.accessibilityLabel("Parallel scan workers")
-                        Text("Automatic suits most disks. Up to 64 workers.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                    }.frame(height: 88, alignment: .topLeading)
+                        PreferenceFieldHint(hint: "Automatic suits most disks. Up to 64 workers.", issue: state.workersIssue)
+                    }.frame(height: 96, alignment: .topLeading)
                     Divider()
                     VStack(alignment: .leading, spacing: 10) {
                         Toggle("Keep scans fresh", isOn: $state.background).toggleStyle(.switch).tint(EbbTheme.tide)

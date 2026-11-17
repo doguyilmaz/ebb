@@ -8,8 +8,8 @@ final class PreferencesDraftTests: XCTestCase {
         let state = PreferencesState()
         let baseline = Settings(root: "/owned/Original", threads: 4, staleDays: 30, largeFile: "2GB", protect: ["~/Documents/**"], backgroundScans: false, lowSpaceGb: 10)
         state.accept(baseline)
-        state.root = "/owned/Draft"; state.threads = 12; state.staleDays = 180; state.largeFile = "4GB"
-        state.protect = ""; state.background = true; state.lowSpace = 40
+        state.root = "/owned/Draft"; state.threads = 12; state.staleDays = "180"; state.largeFile = "4GB"
+        state.protect = ""; state.background = true; state.lowSpace = "40"
         XCTAssertTrue(state.dirty)
         state.saveError = "Fixture error"; state.discardChanges()
         XCTAssertEqual(state.draft, baseline); XCTAssertFalse(state.dirty); XCTAssertNil(state.saveError)
@@ -20,9 +20,9 @@ final class PreferencesDraftTests: XCTestCase {
         state.accept(Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: ["~/Documents/**"], backgroundScans: true, lowSpaceGb: 20))
         state.protect += "\n~/Projects/**"
         state.addProtection("~/Documents/**"); state.addProtection("~/Pictures/**")
-        XCTAssertEqual(state.draft.protect, ["~/Documents/**", "~/Projects/**", "~/Pictures/**"])
+        XCTAssertEqual(state.protectionPatterns, ["~/Documents/**", "~/Projects/**", "~/Pictures/**"])
         state.saving = true; state.discardChanges()
-        XCTAssertEqual(state.draft.protect, ["~/Documents/**", "~/Projects/**", "~/Pictures/**"])
+        XCTAssertEqual(state.protectionPatterns, ["~/Documents/**", "~/Projects/**", "~/Pictures/**"])
     }
 
     func testRemovingOneVisibleRuleKeepsOtherRulesAndCustomPatterns() {
@@ -32,7 +32,7 @@ final class PreferencesDraftTests: XCTestCase {
         state.removeProtection("/no-longer-listed/**")
         XCTAssertEqual(state.draft, baseline)
         state.removeProtection("~/Documents/**")
-        XCTAssertEqual(state.draft.protect, ["**/client-*/**", "~/Pictures/**"])
+        XCTAssertEqual(state.protectionPatterns, ["**/client-*/**", "~/Pictures/**"])
         XCTAssertTrue(state.dirty)
         state.discardChanges(); XCTAssertEqual(state.draft, baseline)
         XCTAssertEqual(ProtectionRule(pattern: "~/Documents/**").title, "Documents")

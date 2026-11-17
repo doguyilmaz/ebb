@@ -2,7 +2,7 @@ import Foundation
 
 extension PreferencesState {
     func save(using store: EbbStore) async {
-        guard !saving, dirty, let client = store.client, !Task.isCancelled else { return }
+        guard !saving, dirty, let draft, let client = store.client, !Task.isCancelled else { return }
         saving = true; saved = false; saveError = nil
         defer { saving = false }
         if await store.saveSettings(draft), let settings = store.settings {
