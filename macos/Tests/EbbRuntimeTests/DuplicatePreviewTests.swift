@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import EbbCore
+import PDFKit
 import XCTest
 @testable import EbbRuntime
 
@@ -55,6 +56,16 @@ final class DuplicatePreviewTests: XCTestCase {
         XCTAssertGreaterThan(detailedBitmap.pixelsHigh, bitmap.pixelsHigh)
         XCTAssertLessThanOrEqual(max(detailedBitmap.pixelsWide, detailedBitmap.pixelsHigh), 2048)
         XCTAssertEqual(detailed.detail, "Page 2 of 2")
+        // Check actual page content, not only bitmap dimensions: the inset
+        // rectangle must occupy the same relative area at either resolution.
+        for rendered in [bitmap, detailedBitmap] {
+            let inside = try XCTUnwrap(rendered.colorAt(x: rendered.pixelsWide / 10, y: rendered.pixelsHigh / 10)?.usingColorSpace(.deviceRGB))
+            let center = try XCTUnwrap(rendered.colorAt(x: rendered.pixelsWide / 2, y: rendered.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+            let outside = try XCTUnwrap(rendered.colorAt(x: 1, y: 1)?.usingColorSpace(.deviceRGB))
+            XCTAssertLessThan(center.redComponent, 0.95)
+            XCTAssertEqual(inside.redComponent, center.redComponent, accuracy: 0.02)
+            XCTAssertEqual(outside.redComponent, 1, accuracy: 0.02)
+        }
         for page in [0, -1, 3, Int.max] {
             do { _ = try await DuplicatePreviewLoader().load(request(file).selectingPage(page)); XCTFail("Invalid page accepted") }
             catch DuplicatePreviewError.invalidPage {} catch { XCTFail("Unexpected error: \(error)") }
@@ -66,6 +77,41 @@ final class DuplicatePreviewTests: XCTestCase {
         catch DuplicatePreviewError.changed {} catch { XCTFail("Unexpected error: \(error)") }
         do { _ = try await DuplicatePreviewLoader().load(beforeReplacement.selectingResolution(.inspection)); XCTFail("Detail reads must revalidate the original file stamp") }
         catch DuplicatePreviewError.changed {} catch { XCTFail("Unexpected error: \(error)") }
+    }
+    @MainActor
+    func testPDFContentFillsRotatedOffsetPagesAtBothResolutions() async throws {
+        let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
+        for size in [CGSize(width: 400, height: 600), CGSize(width: 2400, height: 3600)] {
+            let data = NSMutableData()
+            var box = CGRect(origin: CGPoint(x: 40, y: 60), size: size)
+            let context = try XCTUnwrap(CGContext(consumer: XCTUnwrap(CGDataConsumer(data: data)), mediaBox: &box, nil))
+            context.beginPDFPage(nil)
+            context.setFillColor(CGColor(gray: 0.25, alpha: 1))
+            context.fill(box.insetBy(dx: size.width * 0.05, dy: size.height * 0.05))
+            context.endPDFPage(); context.closePDF()
+            let document = try XCTUnwrap(PDFDocument(data: data as Data))
+            let page = try XCTUnwrap(document.page(at: 0))
+            for rotation in [0, 90, 180, 270] {
+                page.rotation = rotation
+                let file = root.appendingPathComponent("page-\(Int(size.width))-\(rotation).pdf")
+                let bytes = try XCTUnwrap(document.dataRepresentation())
+                try bytes.write(to: file)
+                for resolution in [DuplicatePreviewResolution.thumbnail, .inspection] {
+                    let preview = try await DuplicatePreviewLoader().load(request(file).selectingResolution(resolution))
+                    let bitmap = NSBitmapImageRep(cgImage: preview.image)
+                    let expectedRatio = rotation % 180 == 0 ? size.width / size.height : size.height / size.width
+                    XCTAssertEqual(Double(bitmap.pixelsWide) / Double(bitmap.pixelsHigh), expectedRatio, accuracy: 0.002)
+                    XCTAssertEqual(max(bitmap.pixelsWide, bitmap.pixelsHigh), resolution.maximumPixels)
+                    let center = try XCTUnwrap(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+                    XCTAssertLessThan(center.redComponent, 0.6)
+                    for fraction in [0.1, 0.5, 0.9] {
+                        let color = try XCTUnwrap(bitmap.colorAt(x: Int(Double(bitmap.pixelsWide) * fraction), y: Int(Double(bitmap.pixelsHigh) * fraction))?.usingColorSpace(.deviceRGB))
+                        XCTAssertEqual(color.redComponent, center.redComponent, accuracy: 0.02, "Page content must retain its relative bounds, rotation \(rotation), resolution \(resolution)")
+                    }
+                }
+                XCTAssertEqual(try Data(contentsOf: file), bytes)
+            }
+        }
     }
     func testInvalidImagePageIsRejectedBeforeReading() async {
         let loader = DuplicatePreviewLoader(read: { _ in XCTFail("Invalid image page should not open the file"); return Data() })

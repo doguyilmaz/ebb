@@ -38,13 +38,21 @@ public actor DuplicatePreviewLoader {
         guard pageNumber <= document.numberOfPages, let page = document.page(at: pageNumber) else { throw DuplicatePreviewError.invalidPage }
         let box = page.getBoxRect(.mediaBox)
         guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else { throw DuplicatePreviewError.unsupported }
-        let factor = min(CGFloat(maximumPixels) / box.width, CGFloat(maximumPixels) / box.height)
-        let width = max(1, Int(box.width * factor)), height = max(1, Int(box.height * factor))
+        let rotation = ((page.rotationAngle % 360) + 360) % 360
+        let sideways = rotation == 90 || rotation == 270
+        let pageSize = CGSize(width: sideways ? box.height : box.width,
+                              height: sideways ? box.width : box.height)
+        let factor = CGFloat(maximumPixels) / max(pageSize.width, pageSize.height)
+        let width = max(1, Int(pageSize.width * factor)), height = max(1, Int(pageSize.height * factor))
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw DuplicatePreviewError.unavailable }
         let rect = CGRect(x: 0, y: 0, width: width, height: height)
         context.setFillColor(CGColor(gray: 1, alpha: 1)); context.fill(rect)
-        context.concatenate(page.getDrawingTransform(.mediaBox, rect: rect, rotate: 0, preserveAspectRatio: true))
+        // CGPDFPageGetDrawingTransform scales down only. Map the rotated
+        // page in point space, then explicitly scale points to bitmap pixels.
+        // Otherwise higher-resolution previews add margins and shrink content.
+        context.scaleBy(x: CGFloat(width) / pageSize.width, y: CGFloat(height) / pageSize.height)
+        context.concatenate(page.getDrawingTransform(.mediaBox, rect: CGRect(origin: .zero, size: pageSize), rotate: 0, preserveAspectRatio: true))
         context.drawPDFPage(page)
         guard let image = context.makeImage() else { throw DuplicatePreviewError.unavailable }
         return DuplicatePreview(image: image, detail: "Page \(pageNumber) of \(document.numberOfPages)", pageCount: document.numberOfPages)
