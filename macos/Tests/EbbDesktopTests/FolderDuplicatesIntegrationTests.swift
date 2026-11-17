@@ -62,11 +62,12 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
             let previewRequest = DuplicatePreviewRequest(path: keeper.path, logicalBytes: group.size, modified: keeper.mtime,
                 resultTime: ready.result.time, stamp: keeper.stamp)
             let first = try await loader.load(previewRequest)
-            XCTAssertFalse(first.png.isEmpty)
+            XCTAssertGreaterThan(first.image.width, 0)
+            XCTAssertGreaterThan(first.image.height, 0)
             if keeper.path.hasSuffix(".pdf") {
                 XCTAssertEqual(first.pageCount, 2)
                 let second = try await loader.load(previewRequest.selectingPage(2))
-                XCTAssertNotEqual(first.png, second.png)
+                XCTAssertNotEqual(first.image.dataProvider?.data as Data?, second.image.dataProvider?.data as Data?)
             } else { XCTAssertEqual(first.detail, "768 × 768") }
             store.duplicateChoices.kept[group.id] = keeper.path
         }

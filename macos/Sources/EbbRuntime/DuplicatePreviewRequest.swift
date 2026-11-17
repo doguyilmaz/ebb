@@ -8,13 +8,18 @@ public struct DuplicatePreviewRequest: Hashable, Sendable {
     public let resultTime: String
     public let stamp: DuplicateFileStamp?
     public let page: Int
-    public init(path: String, logicalBytes: UInt64, modified: Int64, resultTime: String, stamp: DuplicateFileStamp? = nil, page: Int = 1) {
+    public let resolution: DuplicatePreviewResolution
+    public init(path: String, logicalBytes: UInt64, modified: Int64, resultTime: String, stamp: DuplicateFileStamp? = nil, page: Int = 1, resolution: DuplicatePreviewResolution = .thumbnail) {
         self.path = path; self.logicalBytes = logicalBytes; self.modified = modified; self.resultTime = resultTime
         self.stamp = stamp
         self.page = page
+        self.resolution = resolution
     }
     public func selectingPage(_ page: Int) -> Self {
-        Self(path: path, logicalBytes: logicalBytes, modified: modified, resultTime: resultTime, stamp: stamp, page: page)
+        Self(path: path, logicalBytes: logicalBytes, modified: modified, resultTime: resultTime, stamp: stamp, page: page, resolution: resolution)
+    }
+    public func selectingResolution(_ resolution: DuplicatePreviewResolution) -> Self {
+        Self(path: path, logicalBytes: logicalBytes, modified: modified, resultTime: resultTime, stamp: stamp, page: page, resolution: resolution)
     }
     public var supported: Bool {
         ["pdf", "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "bmp", "webp", "avif"].contains(URL(fileURLWithPath: path).pathExtension.lowercased())

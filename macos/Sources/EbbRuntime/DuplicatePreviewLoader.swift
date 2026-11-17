@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import CoreGraphics
 import ImageIO
 
@@ -12,8 +12,9 @@ public actor DuplicatePreviewLoader {
         let isPDF = URL(fileURLWithPath: request.path).pathExtension.lowercased() == "pdf"
         guard request.page > 0, isPDF || request.page == 1 else { throw DuplicatePreviewError.invalidPage }
         let data = try read(request)
+        try Task.checkCancellation()
         let preview = try autoreleasepool {
-            if isPDF { return try pdf(data, pageNumber: request.page) }
+            if isPDF { return try pdf(data, pageNumber: request.page, maximumPixels: request.resolution.maximumPixels) }
             guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
                   let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                   let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
@@ -23,21 +24,21 @@ public actor DuplicatePreviewLoader {
             guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 768,
+                kCGImageSourceThumbnailMaxPixelSize: request.resolution.maximumPixels,
                 kCGImageSourceShouldCacheImmediately: true
             ] as CFDictionary) else { throw DuplicatePreviewError.unsupported }
-            return try encode(image, detail: "\(width.intValue) × \(height.intValue)")
+            return DuplicatePreview(image: image, detail: "\(width.intValue) × \(height.intValue)")
         }
         try Task.checkCancellation()
         return preview
     }
-    private func pdf(_ data: Data, pageNumber: Int) throws -> DuplicatePreview {
+    private func pdf(_ data: Data, pageNumber: Int, maximumPixels: Int) throws -> DuplicatePreview {
         guard let provider = CGDataProvider(data: data as CFData), let document = CGPDFDocument(provider),
               !document.isEncrypted else { throw DuplicatePreviewError.unsupported }
         guard pageNumber <= document.numberOfPages, let page = document.page(at: pageNumber) else { throw DuplicatePreviewError.invalidPage }
         let box = page.getBoxRect(.mediaBox)
         guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else { throw DuplicatePreviewError.unsupported }
-        let factor = min(768 / box.width, 768 / box.height)
+        let factor = min(CGFloat(maximumPixels) / box.width, CGFloat(maximumPixels) / box.height)
         let width = max(1, Int(box.width * factor)), height = max(1, Int(box.height * factor))
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw DuplicatePreviewError.unavailable }
@@ -46,10 +47,6 @@ public actor DuplicatePreviewLoader {
         context.concatenate(page.getDrawingTransform(.mediaBox, rect: rect, rotate: 0, preserveAspectRatio: true))
         context.drawPDFPage(page)
         guard let image = context.makeImage() else { throw DuplicatePreviewError.unavailable }
-        return try encode(image, detail: "Page \(pageNumber) of \(document.numberOfPages)", pageCount: document.numberOfPages)
-    }
-    private func encode(_ image: CGImage, detail: String, pageCount: Int? = nil) throws -> DuplicatePreview {
-        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw DuplicatePreviewError.unavailable }
-        return DuplicatePreview(png: png, detail: detail, pageCount: pageCount)
+        return DuplicatePreview(image: image, detail: "Page \(pageNumber) of \(document.numberOfPages)", pageCount: document.numberOfPages)
     }
 }

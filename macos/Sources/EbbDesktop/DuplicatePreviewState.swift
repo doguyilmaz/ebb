@@ -8,26 +8,51 @@ final class DuplicatePreviewState: ObservableObject {
     @Published private(set) var pageNumber = 1
     @Published private(set) var pageCount: Int?
     @Published private(set) var isLoading = false
+    @Published private(set) var contentID = UUID()
+    @Published private(set) var detailFailure: String?
     private var task: Task<Void, Never>?
     private var generation = UUID()
+    private var loadedRequest: DuplicatePreviewRequest?
+    private var pendingRequest: DuplicatePreviewRequest?
+    private var detailAttempted = false
     private let load: @Sendable (DuplicatePreviewRequest) async throws -> DuplicatePreview
     private let cache: DuplicatePreviewCache?
     init(load: @escaping @Sendable (DuplicatePreviewRequest) async throws -> DuplicatePreview = { try await DuplicatePreviewLoader.shared.load($0) }, cache: DuplicatePreviewCache? = nil, request: DuplicatePreviewRequest? = nil) {
         self.load = load; self.cache = cache
         if let request, let restored = cache?.mostRecentPage(for: request), let cached = cache?.preview(for: restored) {
             phase = .ready(cached.image, cached.detail); pageNumber = restored.page; pageCount = cached.pageCount
+            loadedRequest = restored
         }
     }
+    var isLoadingDetail: Bool {
+        isLoading && pendingRequest?.resolution == .inspection &&
+        pendingRequest?.selectingResolution(.thumbnail) == loadedRequest?.selectingResolution(.thumbnail)
+    }
+
+    func improveDetail() {
+        guard !isLoading, !detailAttempted, let request = loadedRequest, request.resolution == .thumbnail,
+              case .ready = phase else { return }
+        detailAttempted = true
+        start(request.selectingResolution(.inspection))
+    }
+
+    func retryDetail() { detailAttempted = false; improveDetail() }
+
     func showPage(_ number: Int, for request: DuplicatePreviewRequest) {
-        guard !isLoading, let pageCount, (1...pageCount).contains(number) else { return }
-        start(request.selectingPage(number))
+        guard !isLoading || isLoadingDetail, let pageCount, (1...pageCount).contains(number) else { return }
+        start(request.selectingPage(number).selectingResolution(.thumbnail))
     }
     func start(_ request: DuplicatePreviewRequest) {
         task?.cancel(); task = nil
         let generation = UUID(); self.generation = generation
-        if let cached = cache?.preview(for: request) {
-            phase = .ready(cached.image, cached.detail); pageNumber = request.page; pageCount = cached.pageCount; isLoading = false; return
+        let upgrading = request.resolution == .inspection &&
+            loadedRequest?.selectingResolution(.thumbnail) == request.selectingResolution(.thumbnail)
+        detailFailure = nil
+        if let restored = cache?.bestRequest(for: request), let cached = cache?.preview(for: restored) {
+            accept(cached.image, detail: cached.detail, pageCount: cached.pageCount, request: restored)
+            return
         }
+        pendingRequest = request
         isLoading = true
         if case .ready = phase {} else { phase = .loading }
         let load = load
@@ -35,19 +60,39 @@ final class DuplicatePreviewState: ObservableObject {
             do {
                 let preview = try await load(request)
                 guard !Task.isCancelled, let self, self.generation == generation else { return }
-                guard let image = NSImage(data: preview.png) else { throw DuplicatePreviewError.unavailable }
+                let bitmap = NSBitmapImageRep(cgImage: preview.image)
+                let image = NSImage(size: NSSize(width: preview.image.width, height: preview.image.height))
+                image.addRepresentation(bitmap)
                 cache?.insert(image, detail: preview.detail, pageCount: preview.pageCount, for: request)
-                phase = .ready(image, preview.detail); pageNumber = request.page; pageCount = preview.pageCount; isLoading = false; task = nil
+                accept(image, detail: preview.detail, pageCount: preview.pageCount, request: request)
             } catch {
                 guard !Task.isCancelled, let self, self.generation == generation else { return }
-                phase = .failed(error.localizedDescription); isLoading = false; task = nil
+                switch error {
+                case DuplicatePreviewError.changed, DuplicatePreviewError.unverified:
+                    cache?.discardFile(for: request)
+                    phase = .failed(error.localizedDescription); loadedRequest = nil
+                default:
+                    if upgrading { detailFailure = error.localizedDescription }
+                    else { phase = .failed(error.localizedDescription); loadedRequest = nil }
+                }
+                isLoading = false; pendingRequest = nil; task = nil
             }
         }
+    }
+
+    private func accept(_ image: NSImage, detail: String, pageCount: Int?, request: DuplicatePreviewRequest) {
+        if loadedRequest?.selectingResolution(.thumbnail) != request.selectingResolution(.thumbnail) {
+            contentID = UUID(); detailAttempted = false
+        }
+        loadedRequest = request; pendingRequest = nil
+        phase = .ready(image, detail); pageNumber = request.page; self.pageCount = pageCount
+        isLoading = false; task = nil
     }
     @discardableResult
     func cancel() -> Task<Void, Never>? {
         let retired = task; retired?.cancel(); task = nil; generation = UUID()
         phase = .idle; pageNumber = 1; pageCount = nil; isLoading = false
+        loadedRequest = nil; pendingRequest = nil; detailFailure = nil; detailAttempted = false; contentID = UUID()
         return retired
     }
     deinit { task?.cancel() }

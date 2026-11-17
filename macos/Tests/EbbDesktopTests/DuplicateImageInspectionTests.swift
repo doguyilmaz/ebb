@@ -163,4 +163,45 @@ final class DuplicateImageInspectionTests: XCTestCase {
         XCTAssertNil(retainedView)
         XCTAssertNil(retainedImage)
     }
+
+    func testDetailUpgradePreservesDocumentScalePositionAndControlsWithoutRequestingReadsDuringLayout() throws {
+        let initial = try image(), identity = UUID()
+        let (view, window) = mount(initial)
+        defer { window.contentView = nil }
+        var requests = 0
+        view.configure(image: initial, role: "Kept copy", contentID: identity, inspect: { requests += 1 })
+        view.layoutSubtreeIfNeeded(); view.scroll.fitPreview()
+        XCTAssertEqual(requests, 0, "Layout and Fit must not perform an implicit detail read")
+        view.scroll.zoom(by: 3); view.scroll.pan(by: NSSize(width: 70, height: 30))
+        XCTAssertEqual(requests, 1)
+        let frame = view.scroll.previewImage.frame, position = view.scroll.contentView.bounds
+        let scale = view.scroll.magnification, title = view.fit.title
+        let detail = try image(2048, 1365)
+        view.configure(image: detail, role: "Kept copy", contentID: identity, inspect: { requests += 1 })
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(view.scroll.previewImage.image === detail)
+        XCTAssertEqual(view.scroll.previewImage.frame, frame)
+        XCTAssertEqual(view.scroll.contentView.bounds, position)
+        XCTAssertEqual(view.scroll.magnification, scale)
+        XCTAssertEqual(view.fit.title, title); XCTAssertEqual(requests, 1)
+        view.configure(image: detail, role: "Kept copy", contentID: UUID())
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(view.scroll.isFitted, "Another page resets inspection even with a reused image object")
+        XCTAssertLessThanOrEqual(view.scroll.previewImage.frame.width, 768)
+    }
+
+    func testDismantleReleasesDetailedBitmapAndCallbackEvenIfTheNativeViewIsReused() throws {
+        let view = DuplicateImageInspectionView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
+        weak var retainedImage: NSImage?
+        weak var retainedOwner: NSObject?
+        try autoreleasepool {
+            let detailed = try image(2048, 1365), owner = NSObject()
+            retainedImage = detailed; retainedOwner = owner
+            view.configure(image: detailed, role: "Kept copy", contentID: UUID(), inspect: { _ = owner.description })
+        }
+        XCTAssertNotNil(retainedImage); XCTAssertNotNil(retainedOwner)
+        autoreleasepool { DuplicatePreviewCanvas.dismantleNSView(view, coordinator: ()) }
+        XCTAssertNil(retainedImage); XCTAssertNil(retainedOwner)
+        XCTAssertNil(view.scroll.previewImage.image)
+    }
 }

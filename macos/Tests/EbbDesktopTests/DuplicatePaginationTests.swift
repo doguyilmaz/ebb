@@ -21,8 +21,8 @@ final class DuplicatePaginationTests: XCTestCase {
         let bitmap = NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage()))
         let image = NSImage(size: NSSize(width: 300, height: 440)); image.addRepresentation(bitmap); return image
     }
-    private func png(_ image: NSImage) throws -> Data {
-        try XCTUnwrap((image.representations.first as? NSBitmapImageRep)?.representation(using: .png, properties: [:]))
+    private func pixels(_ image: NSImage) throws -> CGImage {
+        try XCTUnwrap((image.representations.first as? NSBitmapImageRep)?.cgImage)
     }
 
     func testPagesHaveSeparateCacheKeysAndRecreatedCardsRestoreTheirLastOpenedPage() throws {
@@ -45,14 +45,14 @@ final class DuplicatePaginationTests: XCTestCase {
     func testPendingPageKeepsTheVisibleImageAndOnlyCommitsItsNumberOnSuccess() async throws {
         let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), first = try image()
         cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
-        let state = DuplicatePreviewState(load: { request in XCTAssertEqual(request.page, 2); return await gate.load() }, cache: cache, request: request)
+        let state = DuplicatePreviewState(load: { request in XCTAssertEqual(request.page, 2); return try await gate.load() }, cache: cache, request: request)
         state.showPage(2, for: request); await gate.waitUntilStarted()
         XCTAssertTrue(state.isLoading); XCTAssertEqual(state.pageNumber, 1)
         guard case let .ready(visible, _) = state.phase else { return XCTFail("Paging must not flash an empty well") }
         XCTAssertTrue(visible === first)
         let completed = expectation(description: "Second page committed")
         let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
-        await gate.release(.init(png: try png(image()), detail: "Page 2 of 3", pageCount: 3))
+        await gate.release(.init(image: try pixels(image()), detail: "Page 2 of 3", pageCount: 3))
         await fulfillment(of: [completed], timeout: 3); subscription.cancel()
         XCTAssertEqual(state.pageNumber, 2); XCTAssertEqual(state.pageCount, 3)
         XCTAssertEqual(cache.preview(for: request.selectingPage(2))?.detail, "Page 2 of 3")
@@ -63,10 +63,10 @@ final class DuplicatePaginationTests: XCTestCase {
     func testCancelledPageCannotReplaceARestoredPageOrEnterTheCache() async throws {
         let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), image = try image()
         cache.insert(image, detail: "Page 1 of 2", pageCount: 2, for: request)
-        let state = DuplicatePreviewState(load: { _ in await gate.load() }, cache: cache, request: request)
+        let state = DuplicatePreviewState(load: { _ in try await gate.load() }, cache: cache, request: request)
         state.showPage(2, for: request); await gate.waitUntilStarted()
         let retired = state.cancel(); state.start(request)
-        await gate.release(.init(png: try png(image), detail: "Page 2 of 2", pageCount: 2))
+        await gate.release(.init(image: try pixels(image), detail: "Page 2 of 2", pageCount: 2))
         await retired?.value
         // The gate resumes the retired task; state/cache authority was already revoked.
         XCTAssertFalse(state.isLoading); XCTAssertEqual(state.pageNumber, 1)

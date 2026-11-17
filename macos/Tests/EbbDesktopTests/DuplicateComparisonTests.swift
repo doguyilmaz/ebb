@@ -78,7 +78,7 @@ final class DuplicateComparisonTests: XCTestCase {
     }
     func testLeavingAComparisonReleasesItsOwnerWhilePreviewWorkIsPending() async {
         let gate = DuplicatePreviewGate()
-        var state: DuplicatePreviewState? = DuplicatePreviewState(load: { _ in await gate.load() })
+        var state: DuplicatePreviewState? = DuplicatePreviewState(load: { _ in try await gate.load() })
         weak let released = state
         state?.start(.init(path: "/fixture.png", logicalBytes: 1, modified: 1, resultTime: "fixture"))
         await gate.waitUntilStarted()

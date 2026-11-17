@@ -7,14 +7,15 @@ struct DuplicatePreviewPageControls: View {
     let role: String
     @State private var input = "1"
     @State private var invalid = false
+    private var changingPage: Bool { preview.isLoading && !preview.isLoadingDetail }
 
     var body: some View {
         HStack(spacing: 8) {
             Button { preview.showPage(preview.pageNumber - 1, for: request) } label: { Image(systemName: "chevron.left") }
-                .disabled(preview.isLoading || preview.pageNumber <= 1).accessibilityLabel("Previous PDF page · \(role)")
+                .disabled(changingPage || preview.pageNumber <= 1).accessibilityLabel("Previous PDF page · \(role)")
             Text("Page").foregroundStyle(EbbTheme.secondary)
             TextField("Page", text: $input).textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
-                .frame(width: 44).disabled(preview.isLoading)
+                .frame(width: 44).disabled(changingPage)
                 .accessibilityLabel("PDF page number · \(role) · 1 to \(preview.pageCount ?? 1)")
                 .onSubmit {
                     guard let number = Int(input.trimmingCharacters(in: .whitespacesAndNewlines)), let count = preview.pageCount,
@@ -26,7 +27,7 @@ struct DuplicatePreviewPageControls: View {
                 .help(invalid ? "Enter a page from 1 to \(preview.pageCount ?? 1)" : "Enter a page number and press Return")
             Text("of \(preview.pageCount ?? 1)").foregroundStyle(EbbTheme.secondary).monospacedDigit()
             Button { preview.showPage(preview.pageNumber + 1, for: request) } label: { Image(systemName: "chevron.right") }
-                .disabled(preview.isLoading || preview.pageNumber >= (preview.pageCount ?? 1)).accessibilityLabel("Next PDF page · \(role)")
+                .disabled(changingPage || preview.pageNumber >= (preview.pageCount ?? 1)).accessibilityLabel("Next PDF page · \(role)")
             Group {
                 if invalid {
                     Image(systemName: "exclamationmark.circle").foregroundStyle(EbbTheme.orange)

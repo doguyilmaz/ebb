@@ -29,11 +29,11 @@ final class DuplicateImageInspectionView: NSView {
         zoomIn.action = #selector(larger)
         fit.action = #selector(fitImage)
         scroll.changed = { [weak self] in self?.refreshControls() }
-        scroll.toolTip = "Pinch or use + / − to zoom. Drag to pan; press 0 to fit. Zooms the loaded preview; use Show in Finder for the original."
+        scroll.toolTip = "Pinch or use + / − to zoom. Drag to pan; press 0 to fit. More detail loads on zoom, up to 2048 pixels. Use Show in Finder for the original."
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(image: NSImage, role: String) {
+    func configure(image: NSImage, role: String, contentID: UUID? = nil, inspect: (() -> Void)? = nil) {
         scroll.setAccessibilityLabel("Image preview · " + role)
         scroll.setAccessibilityHelp(scroll.toolTip)
         scroll.previewImage.setAccessibilityLabel("Loaded preview · " + role)
@@ -43,7 +43,8 @@ final class DuplicateImageInspectionView: NSView {
         zoomOut.toolTip = "Zoom out · −"
         zoomIn.toolTip = "Zoom in · +"
         fit.toolTip = "Fit preview · 0"
-        scroll.configure(image: image)
+        scroll.inspect = inspect
+        scroll.configure(image: image, contentID: contentID)
         refreshControls()
     }
 

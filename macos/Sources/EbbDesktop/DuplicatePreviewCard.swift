@@ -47,9 +47,20 @@ struct DuplicatePreviewCard: View {
                 case .loading: ProgressView("Reading preview…").font(.system(size: 12))
                 case let .ready(image, detail):
                     VStack(spacing: 4) {
-                        DuplicatePreviewCanvas(image: image, role: kept ? "Kept copy" : "Comparison copy")
+                        DuplicatePreviewCanvas(image: image, role: kept ? "Kept copy" : "Comparison copy",
+                                               contentID: preview.contentID, inspect: { preview.improveDetail() })
                             .overlay(alignment: .topTrailing) {
-                                if preview.isLoading { ProgressView().controlSize(.small).padding(5).background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5)).accessibilityLabel("Reading PDF page") }
+                                if preview.isLoading {
+                                    ProgressView().controlSize(.small).padding(5)
+                                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
+                                        .accessibilityLabel(preview.isLoadingDetail ? "Reading more detail" : "Reading PDF page")
+                                } else if let failure = preview.detailFailure {
+                                    Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }
+                                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.warning).padding(5)
+                                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
+                                        .help(failure + " Click to retry more detail.")
+                                        .accessibilityLabel("Retry detailed preview · " + (kept ? "Kept copy" : "Comparison copy"))
+                                }
                             }
                         if (preview.pageCount ?? 0) > 1 { DuplicatePreviewPageControls(preview: preview, request: request, role: kept ? "Kept copy" : "Comparison copy") }
                         else { Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary).frame(height: 24) }

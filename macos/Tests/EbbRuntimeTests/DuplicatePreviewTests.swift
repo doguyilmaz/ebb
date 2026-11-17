@@ -24,9 +24,14 @@ final class DuplicatePreviewTests: XCTestCase {
         let data = try XCTUnwrap(NSBitmapImageRep(cgImage: XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:]))
         try data.write(to: file)
         let preview = try await DuplicatePreviewLoader().load(request(file))
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: preview.png))
+        let bitmap = NSBitmapImageRep(cgImage: preview.image)
         XCTAssertLessThanOrEqual(max(bitmap.pixelsWide, bitmap.pixelsHigh), 768)
         XCTAssertEqual(preview.detail, "1600 × 800")
+        let detailed = try await DuplicatePreviewLoader().load(request(file).selectingResolution(.inspection))
+        let detailedBitmap = NSBitmapImageRep(cgImage: detailed.image)
+        XCTAssertGreaterThan(detailedBitmap.pixelsWide, bitmap.pixelsWide, "Inspection must decode actual additional pixels, not rescale the thumbnail")
+        XCTAssertLessThanOrEqual(max(detailedBitmap.pixelsWide, detailedBitmap.pixelsHigh), 2048)
+        XCTAssertEqual(detailed.detail, preview.detail)
         XCTAssertEqual(try Data(contentsOf: file), data)
     }
     func testPDFFirstPageUsesNativeRendererAndRecordsPageCount() async throws {
@@ -38,13 +43,18 @@ final class DuplicatePreviewTests: XCTestCase {
         for gray in [0.2, 0.8] { context.beginPDFPage(nil); context.setFillColor(CGColor(gray: gray, alpha: 1)); context.fill(box.insetBy(dx: 20, dy: 20)); context.endPDFPage() }
         context.closePDF(); try (data as Data).write(to: file)
         let preview = try await DuplicatePreviewLoader().load(request(file))
-        XCTAssertEqual(preview.detail, "Page 1 of 2"); XCTAssertNotNil(NSBitmapImageRep(data: preview.png))
+        XCTAssertEqual(preview.detail, "Page 1 of 2"); XCTAssertGreaterThan(preview.image.width, 0)
         XCTAssertEqual(preview.pageCount, 2)
         let next = try await DuplicatePreviewLoader().load(request(file).selectingPage(2))
         XCTAssertEqual(next.detail, "Page 2 of 2"); XCTAssertEqual(next.pageCount, 2)
-        XCTAssertNotEqual(preview.png, next.png, "Different pages must render different page content")
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: next.png))
+        XCTAssertNotEqual(preview.image.dataProvider?.data as Data?, next.image.dataProvider?.data as Data?, "Different pages must render different page content")
+        let bitmap = NSBitmapImageRep(cgImage: next.image)
         XCTAssertLessThanOrEqual(max(bitmap.pixelsWide, bitmap.pixelsHigh), 768)
+        let detailed = try await DuplicatePreviewLoader().load(request(file).selectingPage(2).selectingResolution(.inspection))
+        let detailedBitmap = NSBitmapImageRep(cgImage: detailed.image)
+        XCTAssertGreaterThan(detailedBitmap.pixelsHigh, bitmap.pixelsHigh)
+        XCTAssertLessThanOrEqual(max(detailedBitmap.pixelsWide, detailedBitmap.pixelsHigh), 2048)
+        XCTAssertEqual(detailed.detail, "Page 2 of 2")
         for page in [0, -1, 3, Int.max] {
             do { _ = try await DuplicatePreviewLoader().load(request(file).selectingPage(page)); XCTFail("Invalid page accepted") }
             catch DuplicatePreviewError.invalidPage {} catch { XCTFail("Unexpected error: \(error)") }
@@ -53,6 +63,8 @@ final class DuplicatePreviewTests: XCTestCase {
         let beforeReplacement = try request(file)
         try Data([1, 2, 3]).write(to: file, options: .atomic)
         do { _ = try await DuplicatePreviewLoader().load(beforeReplacement.selectingPage(2)); XCTFail("A later page must revalidate file identity") }
+        catch DuplicatePreviewError.changed {} catch { XCTFail("Unexpected error: \(error)") }
+        do { _ = try await DuplicatePreviewLoader().load(beforeReplacement.selectingResolution(.inspection)); XCTFail("Detail reads must revalidate the original file stamp") }
         catch DuplicatePreviewError.changed {} catch { XCTFail("Unexpected error: \(error)") }
     }
     func testInvalidImagePageIsRejectedBeforeReading() async {

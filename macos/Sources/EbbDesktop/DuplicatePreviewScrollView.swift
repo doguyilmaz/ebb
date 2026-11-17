@@ -4,6 +4,8 @@ final class DuplicatePreviewScrollView: NSScrollView {
     let previewImage = DuplicatePreviewImageView()
     private(set) var isFitted = true
     var changed: (() -> Void)?
+    var inspect: (() -> Void)?
+    private var contentID: UUID?
     private var lastViewportSize = NSSize.zero
     private var centerBeforeResize: NSPoint?
 
@@ -19,7 +21,7 @@ final class DuplicatePreviewScrollView: NSScrollView {
         verticalScroller?.controlSize = .small; horizontalScroller?.controlSize = .small
         verticalScrollElasticity = .none; horizontalScrollElasticity = .none
         allowsMagnification = true; minMagnification = 0.01; maxMagnification = 4
-        previewImage.imageScaling = .scaleNone
+        previewImage.imageScaling = .scaleAxesIndependently
         previewImage.imageAlignment = .alignCenter
         documentView = previewImage
     }
@@ -31,13 +33,19 @@ final class DuplicatePreviewScrollView: NSScrollView {
         return max(minMagnification, min(1, contentSize.width / size.width, contentSize.height / size.height))
     }
 
-    func configure(image: NSImage) {
-        guard previewImage.image !== image else { return }
+    func configure(image: NSImage, contentID: UUID? = nil) {
+        guard previewImage.image !== image || self.contentID != contentID else { return }
+        let upgrading = contentID != nil && self.contentID == contentID && previewImage.image != nil
+        self.contentID = contentID
         previewImage.image = image
+        // A higher-resolution bitmap paints into the same logical document.
+        // Neither the zoom nor the inspected point moves as detail arrives.
+        if upgrading { previewImage.needsDisplay = true; return }
         let size = image.size
+        let factor = min(1, 768 / max(1, size.width, size.height))
         previewImage.frame = NSRect(origin: .zero, size: NSSize(
-            width: size.width.isFinite ? max(1, size.width) : 1,
-            height: size.height.isFinite ? max(1, size.height) : 1))
+            width: size.width.isFinite ? max(1, size.width * factor) : 1,
+            height: size.height.isFinite ? max(1, size.height * factor) : 1))
         isFitted = true
         needsLayout = true
     }
@@ -86,6 +94,7 @@ final class DuplicatePreviewScrollView: NSScrollView {
         setMagnification(value, centeredAt: center)
         reflectScrolledClipView(contentView)
         window?.invalidateCursorRects(for: previewImage)
+        inspect?()
     }
 
     func toggleInspection(at point: NSPoint) {

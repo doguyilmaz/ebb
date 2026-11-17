@@ -10,9 +10,9 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         .init(path: "/fixture/" + name, logicalBytes: 32, modified: 1, resultTime: result,
               stamp: .init(dev: 1, ino: inode, size: 32, modified: 1, changed: 1, mode: 420, links: 1))
     }
-    private func image(width: Int = 32) throws -> NSImage {
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        let image = NSImage(size: NSSize(width: width, height: 32)); image.addRepresentation(bitmap)
+    private func image(width: Int = 32, height: Int = 32) throws -> NSImage {
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        let image = NSImage(size: NSSize(width: width, height: height)); image.addRepresentation(bitmap)
         return image
     }
     func testRecreatedPreviewIsReadySynchronouslyWithoutReadingAgain() throws {
@@ -53,5 +53,48 @@ final class DuplicatePreviewCacheTests: XCTestCase {
         for index in 0..<9 { cache.insert(try image(), detail: "bounded", for: request("\(index).png")) }
         XCTAssertNil(cache.preview(for: request("0.png")))
         for index in 1..<9 { XCTAssertNotNil(cache.preview(for: request("\(index).png"))) }
+    }
+
+    func testDetailedBitmapsRespectTheByteBudgetBeforeTheEntryLimit() throws {
+        let cache = DuplicatePreviewCache()
+        let requests = (0..<3).map { request("\($0).png").selectingResolution(.inspection) }
+        for request in requests {
+            cache.insert(try image(width: 2048, height: 2048), detail: "detail", for: request)
+            XCTAssertLessThanOrEqual(cache.decodedBytes, 32 * 1_048_576)
+        }
+        XCTAssertNil(cache.preview(for: requests[0]))
+        XCTAssertNotNil(cache.preview(for: requests[1])); XCTAssertNotNil(cache.preview(for: requests[2]))
+        XCTAssertEqual(cache.decodedBytes, 32 * 1_048_576)
+        cache.clear(); XCTAssertEqual(cache.decodedBytes, 0)
+    }
+
+    func testUpgradeReplacesAndReleasesThumbnailAndLateThumbnailCannotDowngradeIt() throws {
+        let cache = DuplicatePreviewCache(), base = request("photo.png"), detail = base.selectingResolution(.inspection)
+        weak var old: NSImage?
+        try autoreleasepool {
+            let thumbnail = try image(); old = thumbnail
+            cache.insert(thumbnail, detail: "thumbnail", for: base)
+        }
+        let detailed = try image(width: 2048, height: 1024)
+        cache.insert(detailed, detail: "detail", for: detail)
+        XCTAssertNil(old); XCTAssertNil(cache.preview(for: base))
+        XCTAssertEqual(cache.bestRequest(for: base), detail)
+        cache.insert(try image(), detail: "late thumbnail", for: base)
+        XCTAssertTrue(cache.preview(for: detail)?.image === detailed)
+        XCTAssertEqual(cache.decodedBytes, 2048 * 1024 * 4)
+        let state = DuplicatePreviewState(load: { _ in XCTFail("Detailed cache should be restored"); throw DuplicatePreviewError.unavailable }, cache: cache, request: base)
+        guard case .ready(let restored, _) = state.phase else { return XCTFail("No restored detail") }
+        XCTAssertTrue(restored === detailed)
+        state.improveDetail(); XCTAssertFalse(state.isLoading)
+    }
+
+    func testChangedFileEvictionDropsItsPagesAndPreservesOtherIdentities() throws {
+        let cache = DuplicatePreviewCache(), first = request("report.pdf"), other = request("other.pdf", inode: 2)
+        cache.insert(try image(), detail: "first", pageCount: 2, for: first)
+        cache.insert(try image(), detail: "second", pageCount: 2, for: first.selectingPage(2).selectingResolution(.inspection))
+        cache.insert(try image(), detail: "other", for: other)
+        cache.discardFile(for: first)
+        XCTAssertNil(cache.mostRecentPage(for: first)); XCTAssertNotNil(cache.preview(for: other))
+        XCTAssertEqual(cache.decodedBytes, 32 * 32 * 4)
     }
 }

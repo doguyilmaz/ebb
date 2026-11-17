@@ -5,10 +5,18 @@ import SwiftUI
 struct DuplicatePreviewCanvas: NSViewRepresentable {
     let image: NSImage
     let role: String
+    var contentID: UUID? = nil
+    var inspect: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> DuplicateImageInspectionView { DuplicateImageInspectionView() }
     func updateNSView(_ view: DuplicateImageInspectionView, context: Context) {
-        view.configure(image: image, role: role)
+        view.configure(image: image, role: role, contentID: contentID, inspect: inspect)
+    }
+    static func dismantleNSView(_ view: DuplicateImageInspectionView, coordinator: ()) {
+        // SwiftUI may retain a native view for reuse after its card disappears.
+        // Release the detailed bitmap and model callback at this boundary.
+        view.scroll.inspect = nil
+        view.scroll.previewImage.image = nil
     }
     @available(macOS 13.0, *)
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: DuplicateImageInspectionView, context: Context) -> CGSize? {
