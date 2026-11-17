@@ -3,6 +3,11 @@ import AppKit
 enum EbbBrandMark {
     /// The original icon's crescent/wave, drawn as vectors without its backplate.
     static func image(size: CGFloat, bands: Bool = false, monochrome: Bool = true) -> NSImage {
+        artwork(size: size, part: bands ? .complete : .crescent, monochrome: monochrome)
+    }
+
+    static func artwork(size: CGFloat, part: EbbBrandPart, monochrome: Bool = false) -> NSImage {
+        let bands = part != .crescent
         let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.saveGState()
@@ -12,8 +17,8 @@ enum EbbBrandMark {
             context.translateBy(x: rect.minX, y: rect.maxY)
             context.scaleBy(x: rect.width / source, y: -rect.height / source)
             context.translateBy(x: -origin, y: -origin)
-            if bands { drawBands(context, monochrome: monochrome) }
-            drawCrescent(context, color: monochrome ? .black : NSColor(calibratedRed: 0.15, green: 0.71, blue: 0.69, alpha: 1))
+            if bands { drawBands(context, monochrome: monochrome, part: part) }
+            if part == .complete || part == .crescent { drawCrescent(context, color: monochrome ? .black : NSColor(calibratedRed: 0.15, green: 0.71, blue: 0.69, alpha: 1)) }
             return true
         }
         image.isTemplate = monochrome
@@ -51,7 +56,7 @@ enum EbbBrandMark {
         context.strokePath()
     }
 
-    private static func drawBands(_ context: CGContext, monochrome: Bool) {
+    private static func drawBands(_ context: CGContext, monochrome: Bool, part: EbbBrandPart) {
         let colors: [NSColor] = [
             NSColor(calibratedRed: 0.22, green: 0.85, blue: 0.78, alpha: 1),
             NSColor(calibratedRed: 0.20, green: 0.75, blue: 0.91, alpha: 1),
@@ -62,6 +67,7 @@ enum EbbBrandMark {
         let inner: [(Double, Double, Int)] = [(-87.9, -6.1, 0), (-1.9, 67.9, 1), (72.1, 137.9, 2), (142.1, 197.9, 3), (202.1, 233.9, 4)]
         let outer: [(Double, Double, Int)] = [(-87.9, -48.1, 0), (-43.9, -6.1, 0), (-1.9, 33.9, 1), (38.1, 67.9, 1), (72.1, 105.9, 2), (110.1, 137.9, 2), (142.1, 169.9, 3), (174.1, 197.9, 3), (202.1, 217.9, 4), (222.1, 227.9, 4)]
         for (segments, low, high) in [(inner, CGFloat(164), CGFloat(230)), (outer, CGFloat(249), CGFloat(296))] {
+            if part == .innerBand && low != 164 || part == .outerBand && low != 249 { continue }
             for (start, end, color) in segments {
                 let a = CGFloat(start * .pi / 180), b = CGFloat(end * .pi / 180)
                 let path = CGMutablePath()

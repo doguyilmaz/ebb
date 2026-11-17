@@ -1,0 +1,9 @@
+# Branded native opening motion — in progress
+
+November 17, 2026. Owner asks for a larger, distinctive opening experience based on ebb's liked logo, with animated rings if appropriate. This supplements the seven open workstreams.
+
+The first implemented direction uses the original vector artwork at 192 points, instead of the previous 40-point app icon and generic spinner. The crescent stays stationary; the inner/outer segmented bands rotate in opposite directions over 16/24 seconds. A rounded ebb wordmark and short workspace-opening status share a centered composition. There is no artificial launch delay, fabricated percentage, window resize, sliding entrance or bounce.
+
+The native implementation retains three CALayers and animates only band rotation through Core Animation. SwiftUI does not perform frame-by-frame updates. Reduce Motion and inactive scene state suppress rotation. Removal from a window, hiding and representable teardown remove animations. Original complete/menu artwork still uses the same vector geometry and palette.
+
+Compilation and two focused native tests pass. Both light/dark 1200×740 renders have been visually inspected: the 192-point mark and readable centered text fit without scrolling. Layer tests verify two rotating bands, a stationary center, no duplicate animations on updates, disabled motion and cleanup on window detachment. The first text assertion missed a visible status in whole-window OCR; restricting recognition to the composition region resolves that diagnostic issue. The system Reduce Motion environment is read-only; inactive-scene rendering and direct motion-disable tests are verified, while actual system-toggle acceptance remains pending. Packaged live startup, motion feel and main-workspace handoff are still pending. Do not mark visual/motion acceptance complete before inspecting it. Other opening directions remain available if this approach does not meet the visual bar.

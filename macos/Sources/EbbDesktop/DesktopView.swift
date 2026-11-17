@@ -8,12 +8,7 @@ struct DesktopView: View {
         Group {
             switch store.connection {
             case .opening:
-                VStack(spacing: 12) {
-                    Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 40, height: 40)
-                    Text("Opening ebb").font(EbbTheme.strong(18))
-                    ProgressView().controlSize(.small)
-                    Text("Connecting to the engine on this Mac").foregroundStyle(EbbTheme.muted)
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                EbbOpeningView()
             case .failed(let message):
                 EmptyState(title: "ebb could not open", message: message, symbol: "exclamationmark.triangle") {
                     Button("Try again") { Task { await store.connect() } }.buttonStyle(EbbButtonStyle(tone: .primary))

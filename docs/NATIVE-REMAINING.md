@@ -21,6 +21,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Source `1f99e55`, prepared357: Homebrew runtime now reports preflight, command and final inventory-check boundaries. Follow-up failures state that the command finished, with read-again guidance; unread results remain in the existing footer away from Homebrew and are acknowledged on return. Same native table/frame across 20 state renders and actual footer navigation verified; 85 focused functions pass. [Evidence](qa/native-homebrew-progress.md).
 - [ ] Finish live Homebrew operation feedback and broader screen-design acceptance across starting/running/stopping/success/failure and navigation. Prepared357 component/runtime checks do not close this gate; actual Homebrew integration and custom/dual-prefix support remain open.
 - [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
+- [ ] November 17 opening feedback: larger, distinctive ebb loading animation using the liked logo/rings; no artificial launch delay or window/layout jump. A native Core Animation prototype with a fixed crescent and counter-rotating original bands is in progress. Verify appearances, Reduce Motion, lifecycle, actual launch and transition before acceptance; offer alternative directions if visual confidence is insufficient.
 
 ## 2. Stable layout and interaction — active
 
