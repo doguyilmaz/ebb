@@ -1,0 +1,77 @@
+import Combine
+import EbbCore
+import Foundation
+@testable import EbbDesktop
+@testable import EbbRuntime
+
+@MainActor
+final class HomebrewInteractionFixture: ObservableObject {
+    @Published var outcome = "success"
+    @Published private(set) var phaseLabel = "Read inventory to begin"
+    @Published private(set) var waiting = false
+    private var installedVersion = "1.0.0"
+    private var catalogRefreshedAt: Date?
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    lazy var state = BrewState(
+        read: { [weak self] in guard let self else { throw CancellationError() }; return try self.inventory() },
+        prepare: { package in BrewReview(executable: "/owned-fixture/brew", package: package) },
+        performWithProgress: { [weak self] review, progress in
+            guard let self else { throw CancellationError() }
+            return try await self.perform(review, progress: progress)
+        })
+
+    private func perform(_ review: BrewReview, progress: @escaping @Sendable (BrewExecutionPhase) async -> Void) async throws -> BrewInventory {
+        let result = self.outcome
+        for phase in [BrewExecutionPhase.validating, .applying, .checkingInventory] {
+            await progress(phase)
+            self.phaseLabel = String(describing: phase)
+            self.waiting = true
+            await withCheckedContinuation { self.continuation = $0 }
+            try Task.checkCancellation()
+            if phase == .applying {
+                if result == "command-failure" {
+                    self.phaseLabel = "Owned command failure"
+                    throw NSError(domain: "ebb-owned-interaction", code: 1,
+                                  userInfo: [NSLocalizedDescriptionKey: "Owned command fixture failed. No actual package was changed."])
+                }
+                if review.package != nil { self.installedVersion = "2.0.0" }
+                else { self.catalogRefreshedAt = Date() }
+            }
+        }
+        if result == "follow-up-failure" {
+            self.phaseLabel = "Owned inventory failure"
+            throw BrewError.followUpFailed("Owned fixture could not read inventory after the simulated command.")
+        }
+        self.phaseLabel = "Owned operation complete"
+        return try self.inventory()
+    }
+
+    lazy var store: EbbStore = {
+        let value = EbbStore(brewState: state)
+        value.section = .homebrew
+        // Only the injected BrewState is enabled. The app's environment keeps
+        // default native services in Demo; no engine connection is opened.
+        value.status = Status(version: "0.8.139", scan: ScanState(running: false), defaultRoot: "/OwnedFixture",
+                              fullDiskAccess: false, access: Access(kind: "app"), askAvailable: false, sandboxed: false)
+        return value
+    }()
+
+    func advance() {
+        waiting = false
+        let pending = continuation; continuation = nil
+        pending?.resume()
+    }
+
+    private func inventory() throws -> BrewInventory {
+        let package: [String: Any] = [
+            "name": "aurora-tools", "full_name": "studio/tools/aurora-tools",
+            "desc": "Owned package fixture for reviewing updates and visible operation feedback.",
+            "installed": [["version": installedVersion]], "versions": ["stable": "2.0.0"],
+            "revision": 0, "outdated": installedVersion != "2.0.0", "pinned": false,
+            "disabled": false, "dependencies": []
+        ]
+        return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [package], "casks": []]),
+                                        executable: "/owned-fixture/brew", readAt: Date(), catalogRefreshedAt: catalogRefreshedAt)
+    }
+}

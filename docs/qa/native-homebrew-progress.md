@@ -25,7 +25,7 @@ The operation retains the existing single-owner service guard. Progress delivery
 - Native state tests retain work across navigation, reject late progress during stopping, preserve earlier inventory on follow-up failure and retain/acknowledge unread results.
 - **20 same-host render states** cover idle → validating → applying → checking → follow-up failure at 900×704 and 1112×704, light and dark. The exact native table object and viewport frame remain unchanged. Painted phase/error/action text is checked using Vision OCR. A separate 1280×740 workspace test observes the result link on Settings, visits Homebrew and confirms that the footer link is acknowledged on return.
 - **3 XCTest +10 Swift Testing functions pass** in the affected shared-shell/navigation and Apps → Updates suites. Total focused verification: **85 functions**. The Homebrew render run produced 65 component images; three representative images are retained here.
-- Live UI remains pending: acquiring the existing owned QA354 app returned `cgWindowNotFound`. That app and the normal target were not replaced. This does not prove live interaction timing, physical frame rates or whole-app memory behavior.
+- At the original 357 checkpoint, live UI remained pending: acquiring the existing owned QA354 app returned `cgWindowNotFound`. That app and the normal target were not replaced. This does not prove live interaction timing, physical frame rates or whole-app memory behavior.
 - No real host Homebrew command, package update/removal, application quit or installed service mutation ran. Runtime commands were injected; the executable-replacement check used a newly owned temporary fixture. No Go/web source changed, so their unrelated broad suites were not repeated.
 
 The broader Homebrew screen design, custom/dual prefixes, real-package integration and reference-feature coverage remain open. Earlier live355 browser-registration and live356 detail-sheet gates are also still open.
@@ -33,3 +33,5 @@ The broader Homebrew screen design, custom/dual prefixes, real-package integrati
 The prepared package passes strict deep signature verification and reports version0.8.111, build357. All **83 prior comparison bundles /415 tracked files** retain their exact hashes. The normal target and running QA354 were not replaced.
 
 Unused owned build, Go-cache and temporary render directories were removed after checking for open files: **1,375,670,272 allocated bytes /12,853 files**. Source, prepared-package, retained-render and all prior-comparison hashes were reverified after cleanup.
+
+November 17 follow-up: [scoped live fixture acceptance](native-homebrew-live.md) now covers actual UI phases, stop, errors, recovery and navigation using injected operations. Real Homebrew integration remains open.

@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-17",
+  "productionSource": "b2dfd58",
+  "preparedVersion": "0.8.139",
+  "preparedBuild": 385,
+  "preservedComparisonApps": 112,
+  "preservedComparisonFiles": 560,
+  "removedAfterUse": [
+    {
+      "path": "/private/tmp/ebb-brew-live-build",
+      "allocatedBytes": 403218432,
+      "files": 7357
+    },
+    {
+      "path": "/private/tmp/ebb-brew-live-385/ebb Homebrew Interaction QA.app",
+      "allocatedBytes": 88875008,
+      "files": 6
+    }
+  ],
+  "earlierRedundantQACleanup": [
+    {
+      "path": "/private/tmp/ebb-quick-actions-382-jm3y3te5/ebb Quick Actions QA.app",
+      "comparison": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.136-382/ebb Refined.app",
+      "bytes": 42987520,
+      "device": 16777234,
+      "inode": 443909343
+    },
+    {
+      "path": "/private/tmp/ebb-quick-focus-383-f0azu4yh/ebb Quick Focus QA.app",
+      "comparison": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.137-383/ebb Refined.app",
+      "bytes": 43016192,
+      "device": 16777234,
+      "inode": 443937312
+    },
+    {
+      "path": "/private/tmp/ebb-maintenance-384-6ejzq9m4/ebb Maintenance QA.app",
+      "comparison": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.138-384/ebb Refined.app",
+      "bytes": 43036672,
+      "device": 16777234,
+      "inode": 443950169
+    }
+  ],
+  "finalFixture": {
+    "/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app/Contents/Info.plist": "c50347b7aae7c82f933c01143ab06f0b4debfefbbf8a4314af84b120dd785f33",
+    "/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app/Contents/_CodeSignature/CodeResources": "47c0743c99a009615e0bd44758410da5722a720e200e8ceeab5b8d3dc30e7350",
+    "/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app/Contents/MacOS/HomebrewInteraction": "afed2d8818178719edf7f511155e7a7d1817fa2abb21982c4c113da61a5ab0e5",
+    "/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app/Contents/MacOS/HomebrewInteraction.dSYM/Contents/Info.plist": "a3bde1aa6fb93ad7ff8293326b42393d9d850f839b4c3fa9415dcdbe46b07ed7",
+    "/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app/Contents/MacOS/HomebrewInteraction.dSYM/Contents/Resources/DWARF/HomebrewInteraction": "204592de29d00ff865a3f6d7061a26cf551a16c69b45c7c2a22d6d5b7cc0123d",
+    "/private/tmp/ebb-brew-live-385/ebb Homebrew Final Interaction QA.app/Contents/MacOS/HomebrewInteraction.dSYM/Contents/Resources/Relocations/aarch64/HomebrewInteraction.yml": "aaeaa531263be61484947570fadeba13cdecd01472964b5742a9c1ed4804a496"
+  },
+  "scope": "Injected live UI acceptance; no real Homebrew command; production tests not rerun"
+}
