@@ -90,6 +90,9 @@ type App struct {
 	appInspections          map[string]*appInspectionEntry
 	activeAppInspection     string
 	cancelledAppInspections map[string]time.Time
+	imageCatalogs           map[string]*imageCatalogEntry
+	activeImageCatalog      string
+	cancelledImageCatalogs  map[string]time.Time
 	folderSearches          map[string]*folderSearchEntry
 	activeFolderSearch      string
 	cancelledFolderSearches map[string]time.Time

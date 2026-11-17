@@ -13,7 +13,7 @@ func engineCapabilities() []string {
 	if runtime.GOOS == "darwin" {
 		capabilities = append(capabilities, "storage-location-catalog-v1")
 		capabilities = append(capabilities, "bound-scan-root-v1")
-		capabilities = append(capabilities, "independent-folder-duplicates-v1", "independent-folder-duplicate-removal-v1")
+		capabilities = append(capabilities, "independent-folder-duplicates-v1", "independent-folder-duplicate-removal-v1", "image-candidate-catalog-v1")
 	}
 	if apps.DirectInspectionSupported {
 		capabilities = append(capabilities, "direct-app-inspection-v1", "app-observation-review-v1")

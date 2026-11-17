@@ -534,6 +534,73 @@ export interface FolderDuplicatesState {
   error?: string;
 }
 
+export interface ImageCatalogRequest {
+  id: string;
+  path: string;
+}
+
+export interface ImageCandidateSummary {
+  root: string;
+  time: string;
+  candidates: number;
+  skipped: number;
+  encodedBytes: number;
+  observedFiles: number;
+  nonImageFiles: number;
+  incompleteDirectories: number;
+  problems: number;
+  elapsed: number;
+}
+
+export interface ImageCatalogState {
+  id: string;
+  path: string;
+  state: string;
+  created: string;
+  expires: string;
+  discovery?: Progress | null;
+  summary?: ImageCandidateSummary | null;
+  error?: string;
+}
+
+export interface ImageCandidate {
+  path: string;
+  logicalBytes: number;
+  modified: number;
+  stamp: FileStamp;
+}
+
+export interface ImageCandidateSkip {
+  path: string;
+  reason: string;
+}
+
+export interface ImageCandidatePage {
+  offset: number;
+  limit: number;
+  summary: ImageCandidateSummary;
+  candidates: ImageCandidate[] | null;
+  skipped: ImageCandidateSkip[] | null;
+}
+
+export interface ImageCatalogPage {
+  id: string;
+  expires: string;
+  page: ImageCandidatePage;
+}
+
+export interface ImageCatalogCheckRequest {
+  paths: string[] | null;
+}
+
+export interface ImageCatalogCheck {
+  id: string;
+  root: string;
+  time: string;
+  expires: string;
+  candidates: ImageCandidate[] | null;
+}
+
 export interface PresetView {
   id: string;
   title: string;

@@ -42,6 +42,14 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 		}
 	}
 	a.cancelledFolderSearches = nil
+	for _, entry := range a.imageCatalogs {
+		if entry.stop != nil {
+			entry.stop()
+		} else {
+			entry.retire("expired")
+		}
+	}
+	a.cancelledImageCatalogs = nil
 	if entry := a.appInspections[a.activeAppInspection]; entry != nil && entry.stop != nil {
 		entry.stop()
 	}

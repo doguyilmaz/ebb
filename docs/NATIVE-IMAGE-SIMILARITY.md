@@ -1,6 +1,6 @@
 # Similar-image discovery delivery contract
 
-November 17, 2026. This extends Duplicates with visual comparison without changing exact-content matching or granting deletion authority. The runtime analysis and engine-owned candidate inventory are implemented; source-bound service jobs, native search/comparison UI and end-to-end acceptance are still open. The seven-stream scope in `NATIVE-REMAINING.md` remains unchanged.
+November 17, 2026. This extends Duplicates with visual comparison without changing exact-content matching or granting deletion authority. The runtime analysis, engine-owned candidate inventory, private service jobs and Swift client are implemented. Native search ownership/batching, search/comparison UI and end-to-end UI acceptance are still open. The seven-stream scope in `NATIVE-REMAINING.md` remains unchanged.
 
 ## Implemented boundary
 
@@ -22,10 +22,16 @@ The catalog captures root/parent `InspectionLocation` provenance and fresh regul
 
 Metadata discovery is deliberately separate from content work: catalogs may exceed one 512-image /512-MiB analysis batch. No image bytes are read during discovery. The future search owner must partition candidates by both runtime limits, count the reference in each byte budget, retain cancellation/progress across batches and merge ordered results without implying complete work until every admitted batch settles. Files larger than the current 32-MiB decoder limit remain explicit skips. See the [inventory evidence and measurements](qa/native-image-candidates.md).
 
-## Next integration: source-bound search ownership
+## Implemented private service and Swift client
 
-- Expose a bounded, cancellable service job with explicit capability negotiation, originating connection, source identity, inventory time, counts, skips/incomplete reasons and expiry. Reuse the exclusive-work/lifetime rules without letting a visual catalog enter exact-copy removal review.
-- Keep root/parent provenance in the live engine owner. Revalidate the chosen reference and candidates around content work; caller JSON, names and picker paths cannot manufacture ownership. The Swift preview reader remains a second file-content guard, not a replacement for this catalog contract.
+`image-candidate-catalog-v1` advertises the separate local-bearer-only `/duplicates/images` job. Discovery owns the global work lease, cancellation-before-start tombstones, shutdown draining and a fresh 15-minute result lifetime. Retention is bounded to three ready catalogs /128 MiB combined, with a 64-MiB per-catalog ceiling; expiry/cancellation/shutdown release the live inventory. Private progress never enters shared SSE. Status polling returns counts, not the entire inventory.
+
+`/entries` copies at most 256 items from each independently sorted candidate/skip list. Totals and offsets are explicit. `/check` accepts up to 513 unique admitted paths and 512 MiB, revalidates root/parent/file provenance, and rejects retired owners or changed files before publishing. This is point-in-time metadata evidence, not permission to remove files. Exact-copy review cannot use this job ID. The typed Swift client keeps paths in POST bodies and preserves 409/410 errors. An owned-helper test retrieves 300 real small PNGs over three pages, checks three admitted files before/after native Vision, rejects a changed file and retires the catalog. [Evidence and limits](qa/native-image-catalog-service.md).
+
+## Next integration: source-bound native search ownership
+
+- Capture the originating client and explicit capability before admission. Cancel/drain on connection or source changes, validate response IDs/root/time/pages and prevent late publication into another source. The service retains source provenance, but the native controller is still required.
+- Use the live owner's checks around every content batch; caller JSON, names and picker paths cannot manufacture ownership. The Swift preview reader remains a second file-content guard, not a replacement for this catalog contract.
 - Partition large catalogs into bounded native analysis batches. Reject impossible single inputs explicitly, preserve the previous valid result on failure/cancellation, and report partial/skipped work honestly. Do not impose the analyzer's per-batch count as a whole-folder limit.
 - Keep placeholders, custom cloud locations, offline providers and external/mount admission under their explicit storage workflow. Do not relax existing location guards or download content merely to populate candidates.
 
