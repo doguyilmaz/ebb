@@ -12,7 +12,7 @@ import (
 )
 
 func TestAppContextSurvivesExecutionHistoryAndExactRestore(t *testing.T) {
-	for _, relation := range []string{"container-metadata", "native-host"} {
+	for _, relation := range []string{"container-metadata", "native-host", "recent-documents"} {
 		t.Run(relation, func(t *testing.T) {
 			env, home := sandboxEnv(t)
 			path := filepath.Join(home, "w", "owned-data")
@@ -28,7 +28,7 @@ func TestAppContextSurvivesExecutionHistoryAndExactRestore(t *testing.T) {
 			context := AppReviewContext{Name: "Harbor", Role: "data", Relation: relation}
 			if relation == "container-metadata" {
 				context.Identifier = "org.fixture.Harbor"
-			} else {
+			} else if relation == "native-host" {
 				context.Browser = "Google Chrome"
 				context.Program = "/Applications/Harbor.app/Contents/MacOS/Host"
 			}

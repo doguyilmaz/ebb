@@ -15,9 +15,12 @@ struct AppFileFilterBar: View {
             }.labelsHidden().pickerStyle(.segmented).frame(width: 208)
             Menu("Select…") {
                 if let inventory {
-                    Button("App and related files") { selection = inventory.removablePaths }
-                    Button("App data only — keep the app") { selection = inventory.dataPaths }
+                    Button(inventory.personalHistoryPaths.isEmpty ? "App and related files" : "App and related files — keep history") { selection = inventory.ordinarySelection }
+                    Button(inventory.personalHistoryPaths.isEmpty ? "App data only — keep the app" : "App data — keep app and history") { selection = inventory.dataPaths }
                     Button("Caches only") { selection = inventory.cachePaths }
+                    if !inventory.personalHistoryPaths.isEmpty {
+                        Button("Recent document history only") { selection = inventory.personalHistoryPaths }
+                    }
                     Divider()
                     Button("Deselect all") { selection = [] }
                 }

@@ -16,7 +16,7 @@ import (
 // exclusive ownership claim. Shared/uncertain data stays out of automatic removal.
 type RelatedLocation struct {
 	Path              string                      `json:"path"`
-	Relation          string                      `json:"relation"` // identifier | name | documented | entitlement | native-host | container-metadata
+	Relation          string                      `json:"relation"` // identifier | name | documented | entitlement | native-host | container-metadata | recent-documents
 	Shared            bool                        `json:"shared"`
 	Uncertain         bool                        `json:"uncertain"`
 	KeptBecause       string                      `json:"keptBecause,omitempty"`
@@ -158,6 +158,13 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			return nil
 		}
 		unrecognizedHost := false
+		if relation == "recent-documents" {
+			stamp, stampErr := identity(info)
+			if !info.Mode().IsRegular() || stampErr != nil || stamp.links != 1 {
+				issue(path, "Recent-document history must be a single-link regular file; this location stays kept.")
+				return nil
+			}
+		}
 		if filepath.Dir(relative) == filepath.Join("Library", byHostPreferences) {
 			if !info.Mode().IsRegular() {
 				issue(path, "A host-specific preference must be a regular file; this location is kept.")
@@ -185,7 +192,11 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		case location.Shared:
 			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
 		case historicalUncertain:
-			location.KeptBecause = "A historical name or helper relationship does not establish current ownership. Review this location separately."
+			if relation == "recent-documents" {
+				location.KeptBecause = "A historical app identity does not establish current ownership of this recent-document history. It stays kept."
+			} else {
+				location.KeptBecause = "A historical name or helper relationship does not establish current ownership. Review this location separately."
+			}
 		case unrecognizedHost:
 			location.KeptBecause = "The filename resembles host-specific preferences, but its host suffix is not recognized. This file stays kept."
 		case location.Uncertain:
@@ -284,6 +295,16 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			if err != nil {
 				return RelatedCandidates{}, err
 			}
+		}
+	}
+	if !limited {
+		err := list(filepath.Join("Library", recentDocumentsDirectory), func(name string) (string, bool) {
+			return "recent-documents", matchesRecentDocuments(name, bundle.BundleID)
+		}, false)
+		if errors.Is(err, errRelatedBudget) {
+			limited = true
+		} else if err != nil {
+			return RelatedCandidates{}, err
 		}
 	}
 	if !limited {

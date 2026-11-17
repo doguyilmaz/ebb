@@ -44,6 +44,9 @@ struct AppFileEvidence {
                 title = "Browser connection"
                 let browser = location.nativeHost?.browser ?? "The browser"
                 explanation = "\(browser) connection to this app. Removing this registration can disable the connection. Not selected by default."
+            case "recent-documents":
+                title = "Recent document history"
+                explanation = "This per-app list matches the exact bundle identifier. Removes saved recent-document shortcuts, not the documents themselves. macOS or the app may recreate the list. Personal history, not a rebuildable cache; not selected by default."
             default:
                 title = "Reported association"
                 explanation = "The check did not provide a recognized discovery rule. Not selected by default; review this location before including it."

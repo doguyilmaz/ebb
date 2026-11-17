@@ -6,6 +6,8 @@ Implementation follow-up: source `e6a9b39`, prepared **0.8.109 /355**, delivers 
 
 Container follow-up: source `c3e17c5`, prepared **0.8.112 /358**, adds bounded UUID-container metadata discovery, exact explicit review and packaged-fixture Trash/Undo. [Evidence and remaining live/format/coverage limits](qa/native-container-metadata.md). The native list explains the recorded identifier and source, with no default selection; historical/shared/uncertain associations stay kept. This does not close embedded identities or full reference parity.
 
+Personal-history follow-up: exact per-app recent-document list discovery and deselected native presentation are now implemented in source. Five bounded Linux functions pass normally and with race detection. **Native compilation, measured Darwin inspection and integrated review/Trash/Undo are pending; no new app is packaged for this checkpoint.** [Evidence and limitations](qa/native-personal-history.md). This does not close the reference-parity or other discovery gates.
+
 ## Reference revisions and review boundary
 
 GitHub's `main` commit and complete tree responses were read directly. Pearcleaner is still `7724df7111bff82ae243301cf701992ef05ecf19`; Mole is now `ee7be609c70a568d7bc386b1442963f47c6a33ed`, 24 commits after the earlier `4abf105` review. In the compared uninstall/protection/receipt paths, only `lib/core/app_protection.sh` changed. Its added rule protects Claude conversation/file-history data; it is not a newly added uninstall discovery mechanism. The gaps below were present at the reference revision even when the earlier ebb matrix did not itemize them.

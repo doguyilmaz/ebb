@@ -9,7 +9,9 @@ struct AppKeptFilesPresentation {
         kept = report.locations.filter { !$0.canSelectForRemoval }
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         visible = term.isEmpty ? kept : kept.filter { location in
-            [location.path, location.reason ?? "", location.keptBecause ?? "", AppFileEvidence(location: location).title,
+            let presentation = InspectedAppFilePresentation(location: location)
+            return [location.path, presentation.title, presentation.detail, presentation.group.rawValue,
+             location.reason ?? "", location.keptBecause ?? "", AppFileEvidence(location: location).title,
              location.nativeHost?.browser ?? "", location.nativeHost?.program ?? "", location.containerMetadata?.identifier ?? "", location.containerMetadata?.metadataPath ?? ""]
                 .contains { $0.localizedStandardContains(term) }
         }
@@ -20,8 +22,9 @@ struct AppKeptFilesPresentation {
     }
 
     func node(for location: ApplicationInspectionLocation) -> AppFileNode {
-        AppFileNode(key: location.path, title: URL(fileURLWithPath: location.path).lastPathComponent, detail: "",
-                    symbol: location.relation == "native-host" ? "link" : AppFileGroup.containing(location.path).symbol, bytes: location.bytes, path: location.path,
+        let presentation = InspectedAppFilePresentation(location: location)
+        return AppFileNode(key: location.path, title: presentation.title, detail: "",
+                    symbol: presentation.group.symbol, bytes: location.bytes, path: location.path,
                     keptReason: location.reason ?? location.keptBecause ?? "This location wasn’t fully checked.", evidence: AppFileEvidence(location: location))
     }
 }

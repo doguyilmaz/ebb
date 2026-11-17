@@ -1,0 +1,79 @@
+{
+  "sourceBase": "b7b1ebe",
+  "shippingComparisonUnchanged": "0.8.146 /392",
+  "nativeBuildPerformed": false,
+  "focusedLinuxFunctions": 5,
+  "focusedLinuxRacePassed": true,
+  "fullLinuxRacePassed": false,
+  "baselineComparison": {
+    "commit": "b7b1ebe",
+    "sameTopLevelFailures": true,
+    "failureNames": [
+      "TestAppOnlyScanDoesNotOfferUnscannedLibraryFiles",
+      "TestContainerMetadataFindsOnlyExactIdentifierAndKeepsMetadataPrivate",
+      "TestContainerMetadataKeepsSharedAndIncompleteCatalogues",
+      "TestContainerMetadataProofRejectsChangedContentPublicReferenceAndReplacements",
+      "TestGuardProtectListIgnoresUnicodeNormalization",
+      "TestInstalledAppsAndTheirLeftovers",
+      "TestInstalledAppsMarkAmbiguousAndGroupDataAsShared",
+      "TestKnownEditorDataPlansExactTrashAndKeepsSharedData",
+      "TestSandboxAcceptsAnAliasOfItsHome",
+      "TestSandboxAcceptsResolvedPathWhenHomeIsAnAlias",
+      "TestSandboxRejectsAParentLinkOutsideItsHome",
+      "TestSandboxRejectsHomePrefixSibling",
+      "TestSandboxRemovesLeafLinkWithoutFollowingIt"
+    ],
+    "appsSuiteStoppedAtExistingContainerMetadataPanic": true
+  },
+  "isolation": {
+    "image": "sha256:dc40a13b61304647ed7e5d581d246b86413dfc29d63c6d018310feb93cd98fc0",
+    "platform": "linux/arm64",
+    "network": "none",
+    "user": "1000:1000",
+    "readOnlySourceAndModules": true,
+    "rootFilesystem": "read-only",
+    "capabilities": "all dropped",
+    "noNewPrivileges": true,
+    "cpuLimit": 2,
+    "memoryAndSwapBytes": 1073741824,
+    "scratchTmpfsBytes": 1073741824,
+    "pidsLimit": 64,
+    "openFiles": 256,
+    "perFileBytes": 268435456,
+    "cpuSeconds": 180,
+    "wallSeconds": 240,
+    "emptyEnvironment": true,
+    "fixtureHome": "/scratch/home",
+    "environment": {
+      "PATH": "/usr/local/go/bin:/usr/bin:/bin",
+      "HOME": "/scratch/home",
+      "TMPDIR": "/scratch/tmp",
+      "GOCACHE": "/scratch/cache",
+      "GOPATH": "/scratch/go",
+      "GOMODCACHE": "/modules",
+      "GOPROXY": "off",
+      "GOSUMDB": "off",
+      "GOTOOLCHAIN": "local",
+      "GOMAXPROCS": "2",
+      "GOMEMLIMIT": "512MiB"
+    }
+  },
+  "nativeIsolationAttempt": {
+    "executedTargetCode": false,
+    "blockedBy": "macOS RLIMIT_AS/RLIMIT_RSS setrlimit rejected; no enforced memory bound",
+    "unusedImageAllocatedBytesRemoved": 10489856
+  },
+  "limits": [
+    "Native Swift compilation and UI/layout/live acceptance pending",
+    "Darwin measured inspection/revalidation test pending",
+    "No packaged native helper intake or exact recent-history Trash/Undo integration yet",
+    "No full reference parity or whole-app security claim"
+  ],
+  "commands": {
+    "focused": "go test ./internal/apps ./internal/clean -run TestRecentDocuments|TestAppContext -count=1 -parallel=1 -timeout=120s",
+    "focusedRace": "go test -race ./internal/apps ./internal/clean -run TestRecentDocuments|TestAppContext -count=1 -parallel=1 -timeout=120s",
+    "fullRace": "go test -race ./internal/apps ./internal/clean -count=1 -parallel=1 -timeout=120s",
+    "baseline": "git -c safe.directory=/repo archive b7b1ebe; same fullRace command in disposable extracted snapshot"
+  },
+  "ownedContainersRemaining": 0
+}

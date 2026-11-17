@@ -1,0 +1,37 @@
+import EbbCore
+import Foundation
+
+struct InspectedAppFilePresentation {
+    let location: ApplicationInspectionLocation
+
+    var group: AppFileGroup {
+        switch location.relation {
+        case "native-host": .connections
+        case "recent-documents": .personalHistory
+        default: .containing(location.path)
+        }
+    }
+
+    var title: String {
+        let url = URL(fileURLWithPath: location.path)
+        switch location.relation {
+        case "recent-documents": return "Recent documents · " + url.pathExtension.uppercased()
+        case "container-metadata":
+            let name = url.lastPathComponent
+            return "App container · " + (name.count > 13 ? String(name.prefix(8)) + "…" + name.suffix(4) : name)
+        default: return url.lastPathComponent
+        }
+    }
+
+    var detail: String {
+        switch location.relation {
+        case "native-host": return location.nativeHost?.browser ?? "Browser registration"
+        case "container-metadata": return location.containerMetadata?.identifier ?? "Container metadata"
+        case "recent-documents": return "Recently opened document shortcuts"
+        default:
+            let parent = URL(fileURLWithPath: location.path).deletingLastPathComponent().path
+            guard let library = parent.range(of: "/Library", options: .backwards) else { return parent }
+            return String(parent[parent.index(after: library.lowerBound)...])
+        }
+    }
+}

@@ -10,6 +10,7 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
     case logs = "Logs and saved state"
     case helpers = "Background helpers"
     case connections = "Browser connections"
+    case personalHistory = "Personal history"
     case other = "Other related files"
 
     var id: String { rawValue }
@@ -23,6 +24,7 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
         case .logs: EbbTheme.nativePalette[6]
         case .helpers: EbbTheme.nativePalette[4]
         case .connections: EbbTheme.nativePalette[5]
+        case .personalHistory: EbbTheme.nativePalette[2]
         case .other: EbbTheme.nativePalette[7]
         }
     }
@@ -36,12 +38,14 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
         case .logs: "clock"
         case .helpers: "gearshape.2"
         case .connections: "link"
+        case .personalHistory: "clock.arrow.circlepath"
         case .other: "doc"
         }
     }
 
     static func containing(_ path: String) -> Self {
         let parts = URL(fileURLWithPath: path).pathComponents
+        if URL(fileURLWithPath: path).deletingLastPathComponent().path.hasSuffix("/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments") { return .personalHistory }
         if parts.contains("Application Support") { return .support }
         if parts.contains("Containers") || parts.contains("Group Containers") || parts.contains("Application Scripts") { return .containers }
         if parts.contains("Preferences") { return .preferences }

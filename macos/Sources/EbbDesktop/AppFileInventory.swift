@@ -9,6 +9,8 @@ struct AppFileInventory {
     let initialSelection: Set<String>
     let dataPaths: Set<String>
     let cachePaths: Set<String>
+    let personalHistoryPaths: Set<String>
+    var ordinarySelection: Set<String> { removablePaths.subtracting(personalHistoryPaths) }
     let bytesByPath: [String: UInt64]
 
     init(app: InstalledApp) {
@@ -32,7 +34,8 @@ struct AppFileInventory {
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
         // Saved size inventories carry no per-location discovery evidence.
         initialSelection = removablePaths.intersection([app.path])
-        dataPaths = removablePaths.subtracting([app.path])
+        personalHistoryPaths = Set((groups[.personalHistory] ?? []).flatMap(\.removablePaths))
+        dataPaths = removablePaths.subtracting([app.path]).subtracting(personalHistoryPaths)
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes
     }
@@ -42,11 +45,10 @@ struct AppFileInventory {
         var applications: [AppFileNode] = []
         var sizes: [String: UInt64] = [:]
         for location in report.locations {
-            let group: AppFileGroup = location.relation == "native-host" ? .connections : .containing(location.path)
+            let presentation = InspectedAppFilePresentation(location: location)
+            let group = presentation.group
             let reason = location.canSelectForRemoval ? nil : location.reason ?? location.keptBecause ?? "Not fully checked · kept"
-            let detail = location.relation == "native-host" ? location.nativeHost?.browser ?? "Browser registration" : location.relation == "container-metadata" ? location.containerMetadata?.identifier ?? "Container metadata" : Self.location(of: location.path)
-            let title = location.relation == "container-metadata" ? "App container · " + URL(fileURLWithPath: location.path).lastPathComponent.prefix(8) + "…" + URL(fileURLWithPath: location.path).lastPathComponent.suffix(4) : URL(fileURLWithPath: location.path).lastPathComponent
-            let node = AppFileNode(key: location.path, title: title, detail: detail, symbol: location.role == "application" ? "app.fill" : group.symbol, bytes: location.bytes, path: location.path, keptReason: reason, evidence: AppFileEvidence(location: location))
+            let node = AppFileNode(key: location.path, title: presentation.title, detail: presentation.detail, symbol: location.role == "application" ? "app.fill" : group.symbol, bytes: location.bytes, path: location.path, keptReason: reason, evidence: AppFileEvidence(location: location))
             if location.role == "application" { applications.append(node) }
             else { groups[group, default: []].append(node) }
             if location.canSelectForRemoval, let bytes = location.bytes { sizes[location.path] = bytes }
@@ -59,11 +61,12 @@ struct AppFileInventory {
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        personalHistoryPaths = Set((groups[.personalHistory] ?? []).flatMap(\.removablePaths))
         initialSelection = report.applicationMissing ? [] : Set(report.locations.filter { location in
             if location.role == "application" { return location.path == report.application.path }
             return location.role == "data" && (location.relation == "identifier" || location.relation == "documented")
-        }.map(\.path)).intersection(removablePaths)
-        dataPaths = removablePaths.subtracting([report.application.path])
+        }.map(\.path)).intersection(removablePaths).subtracting(personalHistoryPaths)
+        dataPaths = removablePaths.subtracting([report.application.path]).subtracting(personalHistoryPaths)
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes
     }

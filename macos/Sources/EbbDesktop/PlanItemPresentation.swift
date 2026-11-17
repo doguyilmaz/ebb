@@ -12,6 +12,9 @@ struct PlanItemPresentation {
         var fields: [(String, String)] = []
         if let context = item.appContext {
             fields.append(("Application", context.name))
+            if context.role == "data", context.relation == "recent-documents" {
+                fields.append(("Effect", "Removes this saved recent-document list; documents stay in place. The list may be recreated."))
+            }
             if context.relation == "container-metadata", let identifier = context.identifier {
                 fields.append(("Recorded identifier", identifier))
             }
