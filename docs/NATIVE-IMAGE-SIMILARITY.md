@@ -1,6 +1,6 @@
 # Similar-image discovery delivery contract
 
-November 17, 2026. This extends Duplicates with visual comparison without changing exact-content matching or granting deletion authority. The runtime analysis, engine-owned candidate inventory, private service jobs and Swift client are implemented. Native source ownership and bounded batching are now wired into the application store. User-facing search/comparison UI and end-to-end UI acceptance remain open. The seven-stream scope in `NATIVE-REMAINING.md` remains unchanged.
+November 17, 2026. This extends Duplicates with visual comparison without changing exact-content matching or granting deletion authority. The runtime analysis, engine-owned candidate inventory, private service jobs and Swift client are implemented. Native source ownership and bounded batching are now wired into the application store. The user-facing Similar images workspace is implemented; its scoped verification is recorded in [workspace evidence](qa/native-image-ui.md). Broader end-to-end UI and accuracy acceptance remain open. The seven-stream scope in `NATIVE-REMAINING.md` remains unchanged.
 
 ## Implemented boundary
 
@@ -36,14 +36,14 @@ Metadata discovery is deliberately separate from content work: catalogs may exce
 
 Native presentation updates are limited to ten per second within a phase; phase changes and completion are immediate. This uses monotonic timestamp checks without delayed tasks, so no queued progress can outlive a cancelled source. The controller/result types grant no exact-copy removal authority. [Verification, regression and measurements](qa/native-image-search-owner.md).
 
-This is a working store/runtime integration, not yet a user-accessible visual-search screen. The current reference must be one of the admitted images inside the chosen folder. An external reference requires a separate owned source; do not bypass provenance with a picker path. Placeholder/provider/mount admission remains under the existing storage guards and still needs real-provider acceptance.
+The Duplicates screen exposes this integration through its Similar images mode. The current reference must be one of the admitted images inside the chosen folder. An external reference requires a separate owned source; do not bypass provenance with a picker path. Placeholder/provider/mount admission remains under the existing storage guards and still needs real-provider acceptance.
 
 ## Native comparison experience
 
-- Add an explicit visual-search choice alongside exact copies. Choose a reference and a location; show the selected scope and current work in a stable reserved area. Preserve the previous result until replacement succeeds and cancel work on owner/source changes.
-- Present ranked visual candidates with side-by-side image inspection and useful size/date/path differences. A short explanation distinguishes visually close images from exact copies. Use an explicit empty/error/partial outcome and accessible progress, not a fabricated similarity percentage.
-- Keep exact groups/keepers and their existing reviewed Trash/Undo workflow intact. Visual resemblance alone must not enable automatic cleanup or inherit exact-copy keeper controls.
-- Preserve paired preview geometry across loading, skips, selection, expansion and refresh; verify first-paint behavior in a foreground window, keyboard/pointer handling, overflow, small/large widths, both appearances and physical frame pacing.
+- Implemented: explicit Similar images choice alongside Exact copies, with native folder/reference selection and current work in a stable reserved area. Preserve the previous result until replacement succeeds and cancel work on owner/source changes.
+- Implemented: a virtualized ranked native list with side-by-side image inspection and size/date/path details. A short explanation distinguishes visually close images from exact copies. Use an explicit empty/error/partial outcome and accessible progress, not a fabricated similarity percentage.
+- Preserved: exact groups/keepers and their existing reviewed Trash/Undo workflow. Visual resemblance alone must not enable automatic cleanup or inherit exact-copy keeper controls.
+- Paired geometry, same-context recheck, expansion/restoration, both appearances and900–1292-point widths pass component checks. Foreground behavior and physical frame pacing require the separately recorded acceptance gates; component checks alone do not close them.
 
 ## Remaining evidence gates
 

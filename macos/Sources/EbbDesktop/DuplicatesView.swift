@@ -1,141 +1,23 @@
-import EbbCore
 import SwiftUI
 
 struct DuplicatesView: View {
     @ObservedObject var store: EbbStore
-    @AppStorage("duplicates.minimum") private var minimum = 10
-    @AppStorage("duplicates.comparison") private var comparison = true
-    @ObservedObject private var choices: DuplicateChoices
-    @StateObject private var projection = DuplicateResultProjectionCache()
-    @State private var showingSearchError = false
-
-    init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
-    private var groups: [DuplicateGroup] { store.displayedDuplicates?.result?.groups ?? [] }
-    private var visibleGroups: [DuplicateGroup] {
-        guard let result = store.displayedDuplicates?.result else { projection.clear(); return [] }
-        if result.referencePath != nil { return result.groups }
-        return projection.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
-    }
-    private var resultFiltered: Bool { store.displayedDuplicates?.result?.referencePath == nil && choices.resultFilter.isActive }
-    private func hasExtras(in groups: [DuplicateGroup]) -> Bool {
-        groups.contains { group in
-            let keeper = group.copyToKeep(preferred: choices.kept[group.id])?.path
-            return group.copies.contains { $0.path != keeper }
-        }
-    }
-    private var optionsChanged: Bool {
-        guard let result = store.displayedDuplicates?.result else { return false }
-        let size = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
-        let path = store.duplicateSearchPath
-        let reference = choices.reference(for: store.duplicateContextRoot)
-        return path != result.root || reference != result.referencePath || reference == nil && result.minSize != max(size, 1 << 20)
-    }
-
     var body: some View {
-        let result = store.displayedDuplicates?.result
-        let discoveryProblems = choices.independentFolder == nil ? 0 : store.folderDuplicateSearch.phase.displayed?.inventory.problems ?? 0
-        let outcome = DuplicateSearchOutcome(result: result, running: store.displayedDuplicates?.running == true, error: store.displayedDuplicates?.error, stopped: store.displayedDuplicates?.stopped ?? false, discoveryProblems: discoveryProblems)
-        let visible = visibleGroups
-        let extraBytes = visible.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) }
-        let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
-            supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
-            independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil)
         VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                Text("Duplicates").font(.system(size: 24, weight: .semibold))
-                Text("Identical content. Compare the copies, then choose what stays.")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                Spacer(minLength: 0)
-            }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 16)
-            DuplicateSearchControls(store: store, choices: choices, minimum: $minimum)
-            HStack(spacing: 14) {
-                Picker("Results view", selection: $comparison) {
-                    Text("Compare").tag(true)
-                    Text("Groups").tag(false)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 176)
-                if store.folderDuplicateSearch.isBusy {
-                    FolderDuplicateProgressView(phase: store.folderDuplicateSearch.phase).frame(width: 300, alignment: .leading)
-                } else if store.busyAction == "Starting duplicate search…" {
-                    ProgressView().controlSize(.small)
-                    Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                } else if store.duplicateRunning {
-                    DuplicateSearchProgress(state: store.liveOperations).frame(width: 240, alignment: .leading)
-                } else if let message = store.displayedDuplicates?.error, !message.isEmpty {
-                    Label("Search needs attention", systemImage: "exclamationmark.circle")
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.orange).lineLimit(1)
-                    Button("Details") { showingSearchError = true }.buttonStyle(.borderless)
-                        .help(message)
-                        .popover(isPresented: $showingSearchError) {
-                            WorkspaceScrollView {
-                                Text(message).font(.system(size: 14)).textSelection(.enabled).padding(18)
-                            }.frame(width: 390, height: 210)
-                        }
-                } else if let result {
-                    let record = DuplicateSearchRecord(result)
-                    Text(record.title)
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
-                        .help(record.detail)
-                    if result.skipped > 0 {
-                        Text("\(result.skipped.formatted()) unchecked").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
-                            .help("These files could not be read or changed during the search. Shown matches were still verified by content.")
-                    }
-                    if discoveryProblems > 0 {
-                        Text("\(discoveryProblems.formatted()) read issues").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
-                            .help("Some locations could not be read while finding files. Results cover only files that were checked.")
-                    }
-                    if optionsChanged { Text("New options apply on search").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize() }
-                } else if !store.supportsFolderDuplicates, store.status?.last == nil {
-                    Text("Scan a disk first, or reconnect to an updated ebb to choose a folder.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }.frame(height: 30).padding(.horizontal, 24).padding(.bottom, 12)
-            if groups.isEmpty {
-                EmptyState(title: outcome.title, message: outcome.message, symbol: "doc.on.doc") { EmptyView() }
-            } else if comparison, let result {
-                DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
-                    canReview: !store.working && review.canReview) { group in
-                        Task { await store.reviewDuplicateMatches(result, groups: [group.id]) }
-                    }
-                    // Keep the copies viewport alive when the matches sidebar
-                    // enters or leaves. Native sizing already fits its columns
-                    // to the available width; a new result does not need new views.
-                    .padding(.horizontal, 24).padding(.bottom, 14)
-            } else {
-                VStack(spacing: 0) {
-                    if result?.referencePath == nil {
-                        DuplicateResultControls(choices: choices, horizontal: true).padding(18)
-                        Divider()
-                    }
-                    if visible.isEmpty {
-                        Text("No matches in this view. Try another type, name or location.")
-                            .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else {
-                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal, root: result?.root)
-                    }
-                }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16))
-                    .padding(.horizontal, 24).padding(.bottom, 14)
-            }
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
-                    Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
-                Button(resultFiltered ? "Review filtered matches" : "Review extra copies") {
-                    if let result {
-                        Task { await store.reviewDuplicateMatches(result, groups: Set(visible.map(\.id))) }
-                    }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
-                    .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
-            }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
-                .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
-        }.onChange(of: store.displayedDuplicates?.result) { _ in
-            choices.kept.removeAll(); choices.compared.removeAll(); choices.comparisonScrollPositions.removeAll()
-            choices.previews.clear()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Duplicates").font(.system(size: 24, weight: .semibold))
+                    Spacer(minLength: 16)
+                    Picker("Comparison kind", selection: $store.duplicateMode) {
+                        Text("Exact copies").tag(DuplicateMode.exact)
+                        Text("Similar images").tag(DuplicateMode.images)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 260)
+                }.frame(height: 32)
+                Text(store.duplicateMode == .exact ? "Identical content. Compare the copies, then choose what stays." : "Start with a photo. Explore the images that look closest to it.")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+            }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
+            if store.duplicateMode == .exact { ExactDuplicatesView(store: store) }
+            else { SimilarImagesView(store: store, choices: store.imageChoices) }
         }
     }
 }

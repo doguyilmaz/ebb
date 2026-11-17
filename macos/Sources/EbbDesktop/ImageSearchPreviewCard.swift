@@ -1,0 +1,58 @@
+import EbbRuntime
+import SwiftUI
+
+struct ImageSearchPreviewCard: View {
+    let request: DuplicatePreviewRequest
+    let role: String
+    let root: String
+    let reveal: (String) -> Void
+    @StateObject private var preview: DuplicatePreviewState
+    init(request: DuplicatePreviewRequest, role: String, root: String, cache: DuplicatePreviewCache, owner: ImageSearch, resultID: String, reveal: @escaping (String) -> Void) {
+        self.request = request; self.role = role; self.root = root; self.reveal = reveal
+        _preview = StateObject(wrappedValue: DuplicatePreviewState(load: { [weak owner] request in
+            guard let owner else { throw CancellationError() }
+            return try await owner.loadPreview(request, resultID: resultID)
+        }, cache: cache, request: request))
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(role).font(.system(size: 14, weight: .semibold)).foregroundStyle(role == "Reference" ? EbbTheme.tide : EbbTheme.ink)
+                Spacer(minLength: 4)
+                Button { reveal(request.path) } label: { Image(systemName: "arrow.up.forward.square") }
+                    .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(role.lowercased()) image in Finder")
+            }.frame(height: 24)
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(EbbTheme.paper)
+                switch preview.phase {
+                case .idle, .loading: ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) preview")
+                case .ready(let image, _):
+                    DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: { preview.improveDetail() }).padding(8)
+                case .failed(let message):
+                    VStack(spacing: 10) {
+                        Image(systemName: "photo.badge.exclamationmark").font(.system(size: 26))
+                        Text(message).font(.system(size: 13)).multilineTextAlignment(.center)
+                        Button("Try preview again") { preview.start(request) }.buttonStyle(.borderless)
+                    }.foregroundStyle(EbbTheme.secondary).padding(18)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    if preview.isLoadingDetail { ProgressView().controlSize(.small).padding(10) }
+                    else if let failure = preview.detailFailure {
+                        Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }.buttonStyle(.borderless).padding(10).help(failure)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(URL(fileURLWithPath: request.path).lastPathComponent).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Text(DuplicateCaptionView.location(request.path, relativeTo: root)).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                HStack {
+                    Text(DiskFormat.bytes(request.logicalBytes)).monospacedDigit()
+                    Spacer(minLength: 8)
+                    Text(DiskFormat.fileDate(request.modified)).lineLimit(1)
+                }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+            }.frame(height: 64, alignment: .topLeading).help(request.path)
+                .accessibilityElement(children: .contain).accessibilityLabel(role + " image details")
+        }.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+            .onAppear { preview.start(request) }.onDisappear { preview.cancel() }
+    }
+}

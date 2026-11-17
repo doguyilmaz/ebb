@@ -1,0 +1,75 @@
+import EbbRuntime
+import SwiftUI
+
+struct SimilarImagesView: View {
+    @ObservedObject var store: EbbStore
+    @ObservedObject var choices: ImageSearchChoices
+    @State private var details = false
+    @State private var coverage = false
+    private var result: ImageCatalogComparisonResult? { store.imageSearch.phase.displayed }
+    private var unavailable: Int { (result?.catalogSkipped.count ?? 0) + (result?.comparison.skipped.count ?? 0) }
+    var body: some View {
+        let status = ImageSearchStatus(store.imageSearch.phase)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                selection(title: "Folder", value: choices.folder.map(DiskFormat.locationName) ?? "Choose a folder", symbol: "folder", disabled: store.client == nil || store.working || choices.choosing || !store.supportsImageSearch) { Task { await store.chooseImageFolder() } }
+                selection(title: "Reference image", value: choices.reference.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Choose an image", symbol: "photo", disabled: store.client == nil || store.working || choices.choosing || choices.folder == nil || !store.supportsImageSearch) { Task { await store.chooseImageReference() } }
+                if store.imageSearch.isBusy {
+                    Button("Stop search") { Task { await store.stopDuplicates() } }.buttonStyle(EbbButtonStyle()).frame(width: 140)
+                } else {
+                    Button(result == nil ? "Compare images" : "Compare again") {
+                        if let folder = choices.folder, let reference = choices.reference { store.findSimilarImages(in: folder, referencePath: reference) }
+                    }.buttonStyle(EbbButtonStyle(tone: .primary)).frame(width: 140)
+                        .disabled(store.client == nil || store.working || choices.choosing || choices.folder == nil || choices.reference == nil || !store.supportsImageSearch)
+                }
+            }.frame(height: 68).padding(.horizontal, 24)
+            HStack(spacing: 10) {
+                if store.imageSearch.isBusy { ProgressView().controlSize(.small).frame(width: 16) }
+                Text(store.supportsImageSearch && store.client != nil ? status.title : "Reconnect to an updated ebb engine to compare images.")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                Spacer(minLength: 8)
+                if !store.supportsImageSearch || store.client == nil { Button("Reconnect") { Task { await store.reconnect() } }.buttonStyle(.borderless).disabled(store.working) }
+                Button { details = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).accessibilityLabel("Image search details")
+                    .popover(isPresented: $details) {
+                        WorkspaceScrollView { Text(status.detail).font(.system(size: 14)).textSelection(.enabled).padding(18).frame(maxWidth: .infinity, alignment: .leading) }.frame(width: 380, height: 180)
+                    }
+            }.frame(height: 40).padding(.horizontal, 24)
+            if let result {
+                ImageComparisonWorkspace(result: result, rows: choices.rows(result), choices: choices, owner: store.imageSearch, reveal: store.reveal)
+                    .padding(.horizontal, 24).padding(.bottom, 14)
+            } else {
+                VStack(spacing: 14) {
+                    Image(systemName: "photo.stack").font(.system(size: 44, weight: .light)).foregroundStyle(EbbTheme.tide)
+                    Text(choices.reference == nil ? "Find another perspective" : "Ready to compare").font(.system(size: 22, weight: .semibold))
+                    Text("Explore edits, exports and different versions of an image.\nChoose a reference inside your folder to get started.")
+                        .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal, 24).padding(.bottom, 14)
+            }
+            HStack(spacing: 12) {
+                Label("Visual resemblance · no files selected for removal", systemImage: "eye").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                Spacer(minLength: 6)
+                if let result, unavailable > 0 || result.summary.incompleteDirectories > 0 || result.summary.problems > 0 {
+                    Button("Coverage details") { coverage = true }.buttonStyle(.borderless)
+                        .popover(isPresented: $coverage) { ImageSearchCoverageView(result: result) }
+                }
+            }.frame(height: 36).padding(.horizontal, 24).background(EbbTheme.panel)
+        }
+    }
+    private func selection(title: String, value: String, symbol: String, disabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 22, weight: .regular)).foregroundStyle(EbbTheme.tide).frame(width: 28)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                    Text(value).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 66)
+                .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).stroke(EbbTheme.line, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 11))
+        }.buttonStyle(.plain).disabled(disabled).accessibilityLabel(title + ": " + value)
+    }
+}

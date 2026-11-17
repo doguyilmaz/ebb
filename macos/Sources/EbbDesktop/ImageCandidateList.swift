@@ -1,0 +1,26 @@
+import AppKit
+import EbbRuntime
+import SwiftUI
+
+struct ImageCandidateList: NSViewRepresentable {
+    let rows: [ImageSimilarityComparison]
+    let resultID: String
+    @ObservedObject var choices: ImageSearchChoices
+    func makeCoordinator() -> ImageCandidateListCoordinator { .init(choices: choices) }
+    func makeNSView(context: Context) -> NSScrollView {
+        let table = NativeFileTableView()
+        table.headerView = nil; table.rowHeight = 72; table.intercellSpacing = .zero
+        table.backgroundColor = .clear; table.allowsMultipleSelection = false; table.focusRingType = .none
+        table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
+        let column = NSTableColumn(identifier: .init("image")); column.minWidth = 120; column.width = 280; column.maxWidth = 3000; column.resizingMask = [.autoresizingMask]
+        table.addTableColumn(column); table.delegate = context.coordinator; table.dataSource = context.coordinator
+        table.setAccessibilityLabel("Images ordered by resemblance")
+        table.setAccessibilityHelp("Use the arrow keys to choose an image for comparison. This order does not mean identical content.")
+        let scroll = DuplicateMatchScrollView(); scroll.documentView = table; scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
+        scroll.verticalScroller?.controlSize = .small; scroll.horizontalScrollElasticity = .none
+        context.coordinator.table = table
+        return scroll
+    }
+    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(rows, resultID: resultID) }
+}

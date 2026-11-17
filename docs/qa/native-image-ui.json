@@ -1,0 +1,60 @@
+{
+  "version": "0.8.145",
+  "build": 391,
+  "focusedNativeFunctions": 28,
+  "realHelperIntegrationFunctions": 1,
+  "previousArtifactHashesUnchanged": 575,
+  "fixtureHashesUnchanged": 604,
+  "helperIntegration": {
+    "helperSHA256": "26017ac9549ed22d5cd899487c1cc4541c0ced5513260f9900133268babd3c0b",
+    "liveGUIExercised": false,
+    "nativeWorkspaceChecks": [
+      "ok    native visual workspace, paired guarded previews, changed/unowned/retired rejection"
+    ],
+    "nativeWorkspaceMounted": true,
+    "globalScanCreated": false,
+    "nativeAppLaunchedOrRegistered": false,
+    "fixtureRemovedAfterOwnersExit": true
+  },
+  "signature": "strict deep passed",
+  "packageSHA256": {
+    "Info.plist": "c9c2521f0ae51a1ebee2008c6f20d96e9fc0497c6737540bfd5d98647fd3e319",
+    "MacOS/EbbDesktop": "59d3098e72b637bf7793a03cca4cb788e1c71dde6a80f6933e160aa14ac2e7a6",
+    "Helpers/ebb": "26017ac9549ed22d5cd899487c1cc4541c0ced5513260f9900133268babd3c0b"
+  },
+  "live": {
+    "initialChooserAttempt": "not visible; fresh sequential journey passed without production workaround",
+    "folderReferenceSelection": true,
+    "completedImages": 604,
+    "rankedResults": 603,
+    "pointerAndArrowSelection": true,
+    "filterClearRetainsSelection": true,
+    "nativeZoom": true,
+    "inPaneExpansionEscape": true,
+    "separateMetadataAccessibilityGroups": true,
+    "rank599Through603VisiblyUntruncated": true,
+    "stoppedSearchRetainsEarlierResult": true,
+    "qaClosed": true,
+    "globalScanCreated": false,
+    "userFileMutation": false
+  },
+  "cleanup": [
+    {
+      "path": "/private/tmp/ebb-image-ui-go-cache",
+      "files": 1799,
+      "allocatedBytes": 165609472
+    },
+    {
+      "path": "/private/tmp/ebb-image-ui-renders",
+      "files": 21,
+      "allocatedBytes": 4673536
+    }
+  ],
+  "preservedQA": "/private/tmp/ebb-image-ui-qa-_8bps9ef/ebb Image QA.app",
+  "limits": [
+    "Varied real-library ranking accuracy and PDF similarity remain open",
+    "Physical frame pacing, real providers and whole-app memory lifetime remain open",
+    "Existing exact-mode first-paint investigation remains open",
+    "Live rank acceptance covers603; native text-size regression covers20,000"
+  ]
+}

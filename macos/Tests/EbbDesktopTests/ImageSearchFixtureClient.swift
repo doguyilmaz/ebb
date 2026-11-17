@@ -4,6 +4,10 @@ import EbbRuntime
 @testable import EbbDesktop
 
 actor ImageSearchFixtureClient: ImageCatalogClient {
+    private var heldCheck: CheckedContinuation<Void, Never>?
+    private var checkObserver: CheckedContinuation<Void, Never>?
+    private var holdsNextCheck = false
+    private var checks = 0
     private var requests: [ImageCatalogRequest] = []
     private var cancellations: [String] = []
     private var startObservers: [(Int, CheckedContinuation<Void, Never>)] = []
@@ -14,6 +18,13 @@ actor ImageSearchFixtureClient: ImageCatalogClient {
     private var holdsNextCancellation = false
     private var refusesCancellation = false
 
+    func holdCheck() { holdsNextCheck = true }
+    func releaseCheck() { heldCheck?.resume(); heldCheck = nil }
+    func checkCount() -> Int { checks }
+    func waitForCheck() async {
+        if checks > 0 { return }
+        await withCheckedContinuation { checkObserver = $0 }
+    }
     func holdStart() { holdsNextStart = true }
     func holdCancellation(refusing: Bool = false) { holdsNextCancellation = true; refusesCancellation = refusing }
     func allowCancellation() { refusesCancellation = false }
@@ -57,7 +68,15 @@ actor ImageSearchFixtureClient: ImageCatalogClient {
         return .init(id: id, path: requests.first { $0.id == id }?.path ?? "", state: "cancelled", created: "", expires: "")
     }
     func imageCatalogPage(id: String, offset: Int, limit: Int) async throws -> ImageCatalogPage { throw EbbClientError.invalidResponse }
-    func checkImageCatalog(id: String, paths: [String]) async throws -> ImageCatalogCheck { throw EbbClientError.invalidResponse }
+    func checkImageCatalog(id: String, paths: [String]) async throws -> ImageCatalogCheck {
+        checks += 1
+        checkObserver?.resume(); checkObserver = nil
+        if holdsNextCheck {
+            holdsNextCheck = false
+            await withCheckedContinuation { heldCheck = $0 }
+        }
+        throw EbbClientError.invalidResponse
+    }
     nonisolated static func ready(_ request: ImageCatalogRequest) -> ImageCatalogState {
         let time = Date().ISO8601Format()
         return .init(id: request.id, path: request.path, state: "ready", created: time, expires: Date().addingTimeInterval(300).ISO8601Format(),

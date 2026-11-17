@@ -1,0 +1,102 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class ImageSearchLayoutTests: XCTestCase {
+    func testReusedRankLabelsFitThroughTheCatalogLimit() throws {
+        let request = ImageCatalogRequest(id: String(repeating: "a", count: 32), path: ImageSearchLayoutFixture.folder)
+        let item = try XCTUnwrap(ImageSearchLayoutFixture.result(request).comparison.ranked.first)
+        let cell = ImageCandidateCell(frame: CGRect(x: 0, y: 0, width: 240, height: 72))
+        for position in [1, 99, 603, 20000, 2] {
+            cell.configure(item, position: position); cell.layoutSubtreeIfNeeded()
+            let label = try XCTUnwrap(AppLibraryFixture.views(cell).compactMap { $0 as? NSTextField }.first { $0.stringValue == String(position) })
+            let naturalSize = try XCTUnwrap(label.cell).cellSize(forBounds: CGRect(x: 0, y: 0, width: 1000, height: 100))
+            XCTAssertGreaterThanOrEqual(label.bounds.width, naturalSize.width)
+            XCTAssertTrue(cell.bounds.contains(label.frame))
+        }
+    }
+    func testEmptyVisualModeFitsWithoutAnOuterScrollAtSupportedWidths() async throws {
+        for width in [900.0, 1112.0, 1292.0] {
+            for dark in [false, true] {
+                let store = EbbStore(); store.duplicateMode = .images; store.section = .duplicates
+                store.engineCapabilities = ["image-candidate-catalog-v1"]
+                let (host, window) = mount(store, width: width, dark: dark)
+                defer { window.contentView = nil }
+                let labels = try RenderedViewText.frames(in: host, labels: ["Find another perspective", "Choose a folder", "Choose an image", "Similar images"])
+                for label in ["Find another perspective", "Choose a folder", "Choose an image"] { XCTAssertNotNil(labels[label], label) }
+                XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.isEmpty)
+                try render(host, "images-empty-\(Int(width))-\(dark)")
+                await store.stop()
+            }
+        }
+    }
+    func testPairedPreviewsStayEqualAndStableAcrossRecheckAndExpansion() async throws {
+        for width in [900.0, 1112.0, 1292.0] {
+            for dark in [false, true] {
+                let (store, client) = try await ImageSearchLayoutFixture.store()
+                let (host, window) = mount(store, width: width, dark: dark)
+                defer { window.contentView = nil }
+                let initial = try previews(host)
+                XCTAssertEqual(initial[0].size.width, initial[1].size.width, accuracy: 0.01)
+                XCTAssertEqual(initial[0].size.height, initial[1].size.height, accuracy: 0.01)
+                XCTAssertGreaterThan(initial[0].height, 180)
+                for frame in initial { XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(frame)) }
+                try render(host, "images-ready-\(Int(width))-\(dark)")
+                await client.holdStart()
+                let request = ImageCatalogRequest(id: String(repeating: "f", count: 32), path: ImageSearchLayoutFixture.folder)
+                let recheck = store.imageSearch.search(request, referencePath: store.imageChoices.reference!, client: client)
+                await client.waitForStarts(2)
+                host.layoutSubtreeIfNeeded()
+                let checking = try previews(host)
+                for index in initial.indices { XCTAssertEqual(checking[index].minY, initial[index].minY, accuracy: 0.01); XCTAssertEqual(checking[index].height, initial[index].height, accuracy: 0.01) }
+                await client.releaseStart(); await recheck.value
+                store.imageChoices.expanded = true; host.layoutSubtreeIfNeeded()
+                let enlarged = try previews(host)
+                XCTAssertGreaterThan(enlarged[0].width, initial[0].width + 100)
+                XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.isEmpty)
+                try render(host, "images-expanded-\(Int(width))-\(dark)")
+                store.imageChoices.expanded = false; host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(try previews(host)[0].width, initial[0].width, accuracy: 0.01)
+                await store.stop()
+            }
+        }
+    }
+    func testLargeRankedListVirtualizesAndSelectionPreservesViewport() async throws {
+        let (store, _) = try await ImageSearchLayoutFixture.store(count: 2000)
+        let (host, window) = mount(store, width: 1112, dark: false)
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        XCTAssertEqual(table.numberOfRows, 2000)
+        XCTAssertLessThan(AppLibraryFixture.views(table).compactMap { $0 as? ImageCandidateCell }.count, 30)
+        let original = table.enclosingScrollView!.convert(table.enclosingScrollView!.bounds, to: host)
+        table.selectRowIndexes(IndexSet(integer: 2), byExtendingSelection: false)
+        XCTAssertEqual(store.imageChoices.selectedPath, store.imageSearch.phase.displayed?.comparison.ranked[2].candidate.path)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.enclosingScrollView!.convert(table.enclosingScrollView!.bounds, to: host), original)
+        store.imageChoices.filter = "0100"
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertLessThanOrEqual(store.imageChoices.previews.decodedBytes, 32 * 1_048_576)
+        await store.stop()
+    }
+    private func previews(_ host: NSView) throws -> [CGRect] {
+        let views = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+        XCTAssertEqual(views.count, 2)
+        guard views.count == 2 else { throw NSError(domain: "Missing paired previews", code: 1) }
+        return views.map { $0.convert($0.bounds, to: host) }.sorted { $0.minX < $1.minX }
+    }
+    private func mount(_ store: EbbStore, width: Double, dark: Bool) -> (NSHostingView<AnyView>, NSWindow) {
+        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: width, height: 704))
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        host.layoutSubtreeIfNeeded(); return (host, window)
+    }
+    private func render(_ host: NSView, _ name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_IMAGE_UI_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+    }
+}

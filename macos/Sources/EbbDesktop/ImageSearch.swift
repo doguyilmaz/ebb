@@ -16,6 +16,8 @@ final class ImageSearch: ObservableObject {
     private var expiry: Task<Void, Never>?
     private var revision = UUID()
     private var progressGate = ImageSearchProgressGate()
+    private var previewTasks: [UUID: Task<DuplicatePreview, Error>] = [:]
+    private var previewTail: Task<Void, Never>?
 
     init() {
         let comparison = ImageCatalogComparison()
@@ -31,10 +33,12 @@ final class ImageSearch: ObservableObject {
             previous?.client === client && $0.summary.root == request.path && $0.comparison.reference.path == referencePath ? $0 : nil
         }
         previousWork?.cancel(); expiry?.cancel()
+        let previews = retirePreviews()
         let token = UUID(), next = ImageSearchJob(client: client, request: request), compare = compare
         progressGate = ImageSearchProgressGate()
         revision = token; phase = .discovering(request, snapshot: nil, previous: display)
         let task = Task { [weak self] in
+            for preview in previews { _ = await preview.result }
             let released = await previous?.release() ?? true
             await previousWork?.value
             guard self?.revision == token, !Task.isCancelled else { return }
@@ -87,9 +91,11 @@ final class ImageSearch: ObservableObject {
         let request = pendingRetirement ?? job, previousWork = worker
         let display = clear ? nil : phase.displayed
         previousWork?.cancel(); expiry?.cancel()
+        let previews = retirePreviews()
         let token = UUID(); revision = token
         phase = request == nil ? .idle : .cancelling(display)
         let task = Task { [weak self] in
+            for preview in previews { _ = await preview.result }
             let released = await request?.release() ?? true
             await previousWork?.value
             guard self?.revision == token else { return }
@@ -101,6 +107,57 @@ final class ImageSearch: ObservableObject {
         return task
     }
     func stop() async { await cancel(clear: true).value }
+
+    func loadPreview(_ request: DuplicatePreviewRequest, resultID: String) async throws -> DuplicatePreview {
+        let (owner, result) = try previewOwner(request, id: resultID)
+        let previous = previewTail, token = UUID()
+        let task = Task { [weak self] () throws -> DuplicatePreview in
+            await previous?.value
+            try Task.checkCancellation()
+            guard let _ = try self?.previewOwner(request, id: resultID) else { throw CancellationError() }
+            try await Self.checkPreview(request, owner: owner, result: result)
+            let preview = try await DuplicatePreviewLoader.shared.load(request)
+            try await Self.checkPreview(request, owner: owner, result: result)
+            try Task.checkCancellation()
+            guard let _ = try self?.previewOwner(request, id: resultID) else { throw CancellationError() }
+            return preview
+        }
+        previewTasks[token] = task
+        previewTail = Task { _ = await task.result }
+        defer { previewTasks[token] = nil; if previewTasks.isEmpty { previewTail = nil } }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+    }
+
+    private func previewOwner(_ request: DuplicatePreviewRequest, id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
+        guard case .ready(let result) = phase, result.id == id, result.expires > Date(),
+              let job, job.request.id == id, request.page == 1 else { throw DuplicatePreviewError.unverified }
+        let base = request.selectingResolution(.thumbnail)
+        guard base == result.comparison.reference || result.comparison.ranked.contains(where: { $0.candidate == base }) else { throw DuplicatePreviewError.unverified }
+        return (job, result)
+    }
+    private static func checkPreview(_ request: DuplicatePreviewRequest, owner: ImageSearchJob, result: ImageCatalogComparisonResult) async throws {
+        try Task.checkCancellation()
+        let check: ImageCatalogCheck
+        do { check = try await owner.client.checkImageCatalog(id: result.id, paths: [request.path]) }
+        catch {
+            try Task.checkCancellation()
+            if case EbbClientError.http(_, _, let code) = error {
+                if code == "image-catalog-changed" { throw DuplicatePreviewError.changed }
+                if code == "image-catalog-expired" { throw DuplicatePreviewError.unverified }
+            }
+            throw error
+        }
+        try Task.checkCancellation()
+        guard check.id == result.id, check.root == result.summary.root, check.candidates.count == 1,
+              let file = check.candidates.first, file.path == request.path, file.logicalBytes == request.logicalBytes,
+              file.modified == request.modified, file.stamp == request.stamp else { throw DuplicatePreviewError.changed }
+        guard result.expires > Date() else { throw DuplicatePreviewError.unverified }
+    }
+    private func retirePreviews() -> [Task<DuplicatePreview, Error>] {
+        let tasks = Array(previewTasks.values)
+        tasks.forEach { $0.cancel() }
+        return tasks
+    }
 
     private func update(_ progress: ImageCatalogComparisonProgress, previous: ImageCatalogComparisonResult?, token: UUID) {
         guard revision == token, !Task.isCancelled, progressGate.accepts(progress) else { return }
@@ -115,5 +172,5 @@ final class ImageSearch: ObservableObject {
             self?.phase = .expired(result)
         }
     }
-    deinit { worker?.cancel(); expiry?.cancel() }
+    deinit { worker?.cancel(); expiry?.cancel(); previewTasks.values.forEach { $0.cancel() } }
 }

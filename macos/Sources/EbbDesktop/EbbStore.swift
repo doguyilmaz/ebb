@@ -13,6 +13,7 @@ final class EbbStore: ObservableObject {
             if case .ready(let oldClient) = oldValue, oldClient !== client {
                 folderDuplicateSearch.cancel(clear: true)
                 imageSearch.cancel(clear: true)
+                imageChoices.reset()
             }
         }
     }
@@ -95,6 +96,8 @@ final class EbbStore: ObservableObject {
     let preferencesState = PreferencesState()
     let duplicateChoices = DuplicateChoices()
     let folderDuplicateSearch = FolderDuplicateSearch()
+    @Published var duplicateMode: DuplicateMode = .exact
+    let imageChoices = ImageSearchChoices()
     let imageSearch: ImageSearch
     private var imageSearchChanges: AnyCancellable?
     private var folderDuplicateChanges: AnyCancellable?
