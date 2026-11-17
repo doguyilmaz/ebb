@@ -32,7 +32,7 @@ struct StorageDiscoveryDetails: View {
                             }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 76)
                         }
                     }.padding(.trailing, 6)
-                }.frame(height: min(308, CGFloat(catalog.issues.count + (catalog.truncated ? 1 : 0)) * 77))
+                }.frame(maxHeight: min(308, CGFloat(catalog.issues.count + (catalog.truncated ? 1 : 0)) * 77))
                 if !catalog.issues.isEmpty {
                     Text(recoveryHint(for: catalog.issues.map(\.reason)))
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
@@ -42,9 +42,9 @@ struct StorageDiscoveryDetails: View {
                 WorkspaceScrollView {
                     Text(message).font(.system(size: 13)).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 6)
-                }.frame(height: 180)
+                }.frame(maxHeight: .infinity)
             }
-        }.padding(16).frame(width: 420, alignment: .leading)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
     }
 

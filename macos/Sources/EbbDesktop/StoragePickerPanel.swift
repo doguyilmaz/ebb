@@ -12,7 +12,7 @@ struct StoragePickerPanel: View {
     let cancel: () -> Void
     let chooseFolder: () -> Void
     let scan: () -> Void
-    @State private var showingDetails = false
+    @State var showingDetails = false
 
     private var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } }
 
@@ -27,51 +27,64 @@ struct StoragePickerPanel: View {
                 Button(action: refresh) { Image(systemName: "arrow.clockwise").frame(width: 20, height: 20) }
                     .help("Refresh locations").accessibilityLabel("Refresh locations").disabled(checking || refreshing)
             }.frame(height: 52, alignment: .top)
-            HStack(alignment: .top, spacing: 24) {
-                WorkspaceScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        if case .ready(let catalog, _) = phase {
-                            if !catalog.disks.isEmpty {
-                                groupTitle("Disks")
-                                ForEach(catalog.disks) { disk in row(.disk(disk)) }
-                            }
-                            if !catalog.folders.isEmpty {
-                                groupTitle("Cloud folder locations").padding(.top, catalog.disks.isEmpty ? 0 : 14)
-                                ForEach(catalog.folders, id: \.path) { folder in row(.folder(folder)) }
-                            }
-                            if catalog.disks.isEmpty && catalog.folders.isEmpty { placeholder("No locations reported", symbol: "folder") }
-                        } else if case .loading = phase {
-                            placeholder("Reading locations…", symbol: "externaldrive")
-                        } else {
-                            placeholder("Locations unavailable", symbol: "externaldrive.badge.exclamationmark")
-                        }
-                    }.padding(.trailing, 6).frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(width: 308)
-                Rectangle().fill(EbbTheme.line).frame(width: 1)
-                StoragePickerDetail(source: selected)
+            ZStack(alignment: .topLeading) {
+                locations
+                    .opacity(showingDetails ? 0 : 1)
+                    .disabled(showingDetails)
+                    .allowsHitTesting(!showingDetails)
+                    .accessibilityHidden(showingDetails)
+                if showingDetails { StorageDiscoveryDetails(phase: phase) }
             }.frame(height: 300)
             Divider()
             HStack(alignment: .center, spacing: 8) {
                 Text(checking ? "Checking this location…" : refreshing ? "Refreshing locations…" : actionMessage ?? phase.status)
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if phase.hasDetails {
-                    Button("Details") { showingDetails.toggle() }
-                        .popover(isPresented: $showingDetails) {
-                            StorageDiscoveryDetails(phase: phase)
-                        }
+                if phase.hasDetails && !showingDetails {
+                    Button("Details") { showingDetails = true }
                 }
             }.frame(height: 34)
             HStack(spacing: 10) {
                 Button("Choose folder…", action: chooseFolder).disabled(busy)
                 Spacer()
-                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button(showingDetails ? "Back to locations" : "Cancel") {
+                    if showingDetails { showingDetails = false } else { cancel() }
+                }.keyboardShortcut(.cancelAction)
                 Button(checking ? "Checking…" : "Scan location", action: scan)
                     .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                    .disabled(checking || refreshing || busy || !selectionReady || selected?.canScan != true).frame(width: 126)
+                    .disabled(showingDetails || checking || refreshing || busy || !selectionReady || selected?.canScan != true).frame(width: 126)
             }.frame(height: 32)
         }.padding(24).frame(width: 740, height: 548)
             .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+            .onChange(of: phase.hasDetails) { available in
+                if !available { showingDetails = false }
+            }
+    }
+
+    private var locations: some View {
+        HStack(alignment: .top, spacing: 24) {
+            WorkspaceScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if case .ready(let catalog, _) = phase {
+                        if !catalog.disks.isEmpty {
+                            groupTitle("Disks")
+                            ForEach(catalog.disks) { disk in row(.disk(disk)) }
+                        }
+                        if !catalog.folders.isEmpty {
+                            groupTitle("Cloud folder locations").padding(.top, catalog.disks.isEmpty ? 0 : 14)
+                            ForEach(catalog.folders, id: \.path) { folder in row(.folder(folder)) }
+                        }
+                        if catalog.disks.isEmpty && catalog.folders.isEmpty { placeholder("No locations reported", symbol: "folder") }
+                    } else if case .loading = phase {
+                        placeholder("Reading locations…", symbol: "externaldrive")
+                    } else {
+                        placeholder("Locations unavailable", symbol: "externaldrive.badge.exclamationmark")
+                    }
+                }.padding(.trailing, 6).frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(width: 308)
+            Rectangle().fill(EbbTheme.line).frame(width: 1)
+            StoragePickerDetail(source: selected)
+        }
     }
 
     private func groupTitle(_ title: String) -> some View {
