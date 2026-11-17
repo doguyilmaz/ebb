@@ -1,0 +1,152 @@
+{
+  "date": "2026-11-17",
+  "source": "44f823a",
+  "version": "0.8.129",
+  "build": 375,
+  "preparedApp": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.129-375/ebb Refined.app",
+  "signature": "strict deep verification passed",
+  "files": {
+    "Contents/Info.plist": "9360fce8736dbe54c62e824d45235e259676030c3976dabf8113f5cfc809e74a",
+    "Contents/_CodeSignature/CodeResources": "23999a9ea4bb742a2c2e616bcf6d6bac3c1dc077eb1524fa92d4bbe9e1409169",
+    "Contents/MacOS/EbbDesktop": "c82e7ae920078289b2c12707efe87bbfadd25cdb5f4ffa3d16ca92f21ec42b33",
+    "Contents/Resources/AppIcon.icns": "c366bed06cee90550bdecdaf62615436d5c74a4756ddf7a72ee1e94ce01ae323",
+    "Contents/Helpers/ebb": "da2cb200e1e5d7c96d19c8016c8fb9faa7b69c001f48a4f879594e4de1b839ea"
+  },
+  "verification": {
+    "nativeUniqueTestFunctions": 43,
+    "nativeXCTest": 17,
+    "nativeSwiftTesting": 26,
+    "goPackages": 30,
+    "fullRaceSuites": [
+      "internal/clean",
+      "internal/app",
+      "internal/server"
+    ],
+    "webTypecheck": "passed",
+    "webTests": 80,
+    "webManifestAndLockfileUnchanged": true,
+    "nativeContextLayouts": 4,
+    "nativeHistoryStates": 34
+  },
+  "helper": {
+    "helper": "/Users/doguyilmaz/Developer/FORK/discain/dist/native-refined/Prepared/0.8.129-375/ebb Refined.app/Contents/Helpers/ebb",
+    "helperSHA256": "da2cb200e1e5d7c96d19c8016c8fb9faa7b69c001f48a4f879594e4de1b839ea",
+    "checks": [
+      "live catalogue without a disk scan",
+      "catalogue and bundle observation tags match the owned inspection",
+      "native declared signature and kept group locations; group plan refused",
+      "prepared and saved reviews retain exact selected-app relationship context",
+      "exact native-host reference, stale rejection, connection-only Trash and byte-for-byte Undo",
+      "native binary container identity, exact selection, stale rejection, container-only Trash and byte-for-byte Undo",
+      "changed reviewed data refused without removal",
+      "changed signing metadata refused and missing containers not created",
+      "data-only reset and exact undo",
+      "app and related files removed to owned Trash and restored",
+      "execution, saved paged history and restore preserve exact recorded app relationships",
+      "global disk scan remains absent"
+    ],
+    "globalScanCreated": false,
+    "inspectionMilliseconds": [
+      23.245,
+      24.474,
+      23.657,
+      24.437,
+      32.87,
+      24.252,
+      22.945,
+      37.813
+    ],
+    "version": "0.8.129",
+    "fixtureRemovedAfterOwnerExit": true
+  },
+  "live374": {
+    "targetsAbsent": [
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Application Support/Google/Chrome/NativeMessagingHosts/studio-connection.json"
+    ],
+    "removedFixtureFiles": [
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF/.com.apple.containermanagerd.metadata.plist",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Containers/01234567-89AB-CDEF-0123-456789ABCDEF/Data/Documents/Owned Document.txt",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Application Support/Google/Chrome/NativeMessagingHosts/studio-connection.json"
+    ],
+    "unchangedFixtureFiles": [
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Applications/Harbor Studio QA.app/Contents/Info.plist",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Applications/Harbor Studio QA.app/Contents/MacOS/Fixture",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Applications/Harbor Companion QA.app/Contents/Info.plist",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Applications/Harbor Companion QA.app/Contents/MacOS/Fixture",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Preferences/org.ebb.fixture.harbor.plist",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Caches/org.ebb.fixture.harbor/cache.bin",
+      "/private/tmp/ebb-apps-complete-qa-iv4qluhs/SampleDisk/Library/Application Support/Google/Chrome/NativeMessagingHosts/companion-connection.json"
+    ],
+    "restoredOriginalHashes": 10,
+    "unchangedHelperHashes": 3,
+    "restored": true
+  },
+  "live375": {
+    "build": 375,
+    "source": "44f823a",
+    "exactTargets": 2,
+    "originalFixtureHashesRestored": 10,
+    "helperFixtureHashesUnchanged": 3,
+    "persistedContextReceipts": 4,
+    "legacyReceiptsWithoutInventedContext": 4,
+    "appNameSearchMatchedNewReceipts": true,
+    "reviewResultCount": {
+      "done": 2,
+      "kept": 0,
+      "failed": 0
+    },
+    "nativeRecovery": true
+  },
+  "preservation": {
+    "priorApps": 101,
+    "priorAppFiles": 505,
+    "originalFixtureFiles": 23,
+    "allHashesMatch": true
+  },
+  "remaining": [
+    "all seven parent workstreams remain open",
+    "broader browser/provider/UUID discovery and reference parity",
+    "historical helper ownership and removal",
+    "whole-app frame timing, leak and large-library performance measurements",
+    "duplicate drawing lifecycle"
+  ],
+  "cleanup": {
+    "directories": [
+      {
+        "path": "/private/tmp/ebb-app-receipts-375-build",
+        "device": 16777234,
+        "inode": 443313252,
+        "files": 11121
+      },
+      {
+        "path": "/private/tmp/ebb-app-receipts-375-go-cache",
+        "device": 16777234,
+        "inode": 443310805,
+        "files": 4917
+      },
+      {
+        "path": "/private/tmp/ebb-app-receipts-375-renders",
+        "device": 16777234,
+        "inode": 443446526,
+        "files": 48
+      },
+      {
+        "path": "/private/tmp/ebb-app-receipts-375-bun-cache",
+        "device": 16777234,
+        "inode": 443338454,
+        "files": 6613
+      },
+      {
+        "path": "/Users/doguyilmaz/Developer/FORK/discain/ui/node_modules",
+        "device": 16777234,
+        "inode": 443338452,
+        "files": 6619
+      }
+    ],
+    "filesRemoved": 29318,
+    "uniqueAllocatedBytesRemoved": 1998905344,
+    "openFileChecks": "none open before removal",
+    "physicalAPFSFreedBytesMeasured": false
+  }
+}
