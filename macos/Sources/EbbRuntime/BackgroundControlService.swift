@@ -8,6 +8,7 @@ public actor BackgroundControlService {
     private let home: URL
     private let uid: UInt32
     private let executable: String
+    private let agentDirectories: [URL]
     private let execute: Executor
     private let configurationCheck: @Sendable () throws -> Void
     private let environment: [String: String]
@@ -16,32 +17,34 @@ public actor BackgroundControlService {
 
     public init(environment source: [String: String] = ProcessInfo.processInfo.environment) {
         home = FileManager.default.homeDirectoryForCurrentUser; uid = getuid(); executable = "/bin/launchctl"
+        agentDirectories = [BackgroundItemScope.userAgents.directory(home: home), BackgroundItemScope.sharedAgents.directory(home: home)]
         let demo = source["EBB_SANDBOX"] == "1"
         configurationCheck = { if demo { throw BackgroundControlError.demo }; if getuid() == 0 || geteuid() != getuid() { throw BackgroundControlError.unavailable } }
         execute = { try await OwnedProcessRunner.run(executable: $0, arguments: $1, environment: $2, timeout: $3) }
         environment = Self.environment(home: home)
     }
-    init(home: URL, uid: UInt32, executable: String = "/owned/launchctl", execute: @escaping Executor) {
+    init(home: URL, uid: UInt32, executable: String = "/owned/launchctl", sharedAgents: URL? = nil, execute: @escaping Executor) {
         self.home = home; self.uid = uid; self.executable = executable; self.execute = execute
+        agentDirectories = [BackgroundItemScope.userAgents.directory(home: home)] + (sharedAgents.map { [$0] } ?? [])
         configurationCheck = {}; environment = Self.environment(home: home)
     }
     public func check(_ item: BackgroundItem) async throws -> BackgroundLaunchState {
         guard !running else { throw BackgroundControlError.busy }; running = true; defer { running = false }
         try configurationCheck()
-        let definition = try BackgroundDefinition.read(item, home: home, uid: uid)
+        let definition = try checkedDefinition(item)
         let state = try await read(definition)
-        guard try BackgroundDefinition.read(item, home: home, uid: uid) == definition else { throw BackgroundControlError.staleReview }
+        _ = try checkedDefinition(item, matching: definition)
         return state
     }
     public func prepare(_ action: BackgroundControlAction, for item: BackgroundItem) async throws -> BackgroundControlReview {
         guard !running else { throw BackgroundControlError.busy }; running = true; defer { running = false }
         pending = nil; try configurationCheck()
-        let definition = try BackgroundDefinition.read(item, home: home, uid: uid)
+        let definition = try checkedDefinition(item)
         let before = try await read(definition)
         guard action == .pause ? before.loaded || before.startupAllowed : !before.loaded || !before.startupAllowed else { throw BackgroundControlError.unsupported }
         let proof: BackgroundControlProof = action == .pause ? .pause(definition) : .resume(definition, try BackgroundProgramIdentity.read(definition.program, uid: uid))
         try Task.checkCancellation()
-        guard try BackgroundDefinition.read(item, home: home, uid: uid) == definition else { throw BackgroundControlError.staleReview }
+        _ = try checkedDefinition(item, matching: definition)
         let value = BackgroundControlReview(item: item, proof: proof, before: before)
         pending = value; return value
     }
@@ -85,9 +88,17 @@ public actor BackgroundControlService {
         catch { if changed { throw BackgroundControlError.partialChange(error.localizedDescription) }; throw error }
     }
     private var domain: String { "gui/" + String(uid) }
+    private func checkedDefinition(_ item: BackgroundItem, matching previous: BackgroundDefinition? = nil) throws -> BackgroundDefinition {
+        let definition = try BackgroundDefinition.read(item, home: home, uid: uid)
+        if let previous, definition != previous { throw BackgroundControlError.staleReview }
+        try BackgroundAgentLabelCheck.verify(definition, directories: agentDirectories)
+        guard try BackgroundDefinition.read(item, home: home, uid: uid) == definition else { throw BackgroundControlError.staleReview }
+        return definition
+    }
     private func revalidate(_ review: BackgroundControlReview) throws {
         try Task.checkCancellation(); try configurationCheck()
-        guard review.expiresAt > Date(), try BackgroundDefinition.read(review.item, home: home, uid: uid) == review.definition else { throw BackgroundControlError.staleReview }
+        guard review.expiresAt > Date() else { throw BackgroundControlError.staleReview }
+        _ = try checkedDefinition(review.item, matching: review.definition)
         if case .resume(_, let target) = review.proof {
             guard try BackgroundProgramIdentity.read(review.definition.program, uid: uid) == target else { throw BackgroundControlError.staleReview }
         }

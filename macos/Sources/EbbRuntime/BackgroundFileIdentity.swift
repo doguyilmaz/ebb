@@ -11,8 +11,15 @@ struct BackgroundFileIdentity: Equatable, Sendable {
     let owner: UInt32
     let flags: UInt32
     static func read(_ path: String) throws -> BackgroundFileIdentity {
+        guard let value = try readIfPresent(path) else { throw BackgroundControlError.unsupported }
+        return value
+    }
+    static func readIfPresent(_ path: String) throws -> BackgroundFileIdentity? {
         var value = stat()
-        guard lstat(path, &value) == 0 else { throw BackgroundControlError.unsupported }
+        guard lstat(path, &value) == 0 else {
+            if errno == ENOENT { return nil }
+            throw BackgroundControlError.unsupported
+        }
         return BackgroundFileIdentity(value)
     }
     init(_ value: stat) {

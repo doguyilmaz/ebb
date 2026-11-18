@@ -42,7 +42,9 @@ struct BackgroundItemsView: View {
                 }.frame(width: 345)
                 Divider()
                 if let item = state.selected {
-                    BackgroundHelperInspector(item: item, checked: state.checked, enabled: allowed, reveal: store.reveal, check: { Task { if allowed { await state.check(item) } } }, prepare: { action in Task { if allowed { await state.prepare(action, for: item) } } })
+                    BackgroundHelperInspector(item: item, checked: state.checked, conflictingConfiguration: state.conflictingConfiguration,
+                                              enabled: allowed, reveal: store.reveal, check: { Task { if allowed { await state.check(item) } } },
+                                              prepare: { action in Task { if allowed { await state.prepare(action, for: item) } } })
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.connected.to.app.below.fill") { EmptyView() }
                 }

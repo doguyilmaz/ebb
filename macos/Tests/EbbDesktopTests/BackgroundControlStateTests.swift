@@ -6,6 +6,25 @@ import Testing
 
 @MainActor
 struct BackgroundControlStateTests {
+    @Test func aConflictingConfigurationStaysWithItsSelectedHelper() async throws {
+        let inventory = BackgroundWorkspaceFixture.inventory()
+        let path = "/Library/LaunchAgents/other-config.plist"
+        let state = BackgroundItemsState(read: { inventory }, check: { item in
+            if item.id == inventory.items.first?.id { throw BackgroundControlError.duplicateLabel(path) }
+            return BackgroundWorkspaceFixture.launch()
+        }, prepare: { BackgroundWorkspaceFixture.review($0, $1) }, perform: { _ in BackgroundWorkspaceFixture.launch() })
+        await state.load()
+        let item = try #require(state.selected)
+        await state.check(item)
+        #expect(state.conflictingConfiguration == path && state.checked == nil)
+        await state.prepare(.pause, for: item)
+        #expect(state.review == nil)
+        state.selectedID = inventory.items[1].id
+        #expect(state.conflictingConfiguration == nil)
+        await state.check(inventory.items[1])
+        #expect(state.conflictingConfiguration == nil && state.checked != nil)
+    }
+
     @Test func changingSelectionCancelsAndDrainsAStatusReadBeforeAnotherRequest() async throws {
         let inventory = BackgroundWorkspaceFixture.inventory(), gate = ReviewResponseGate(endpoint: "check")
         let state = BackgroundItemsState(read: { inventory }, check: { _ in await gate.pause("check"); return BackgroundWorkspaceFixture.launch() }, prepare: { BackgroundWorkspaceFixture.review($0, $1) }, perform: { _ in BackgroundWorkspaceFixture.launch() })

@@ -11,11 +11,12 @@ struct BackgroundControlLayoutTests {
         for width in [900.0, 1112.0] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 var frame: CGRect?
-                for variant in ["loaded", "paused", "long", "failed", "initial", "empty", "partial"] {
+                for variant in ["loaded", "paused", "long", "failed", "conflict", "initial", "empty", "partial"] {
                     let base = BackgroundWorkspaceFixture.inventory(count: ["empty", "partial"].contains(variant) ? 0 : 120, long: variant == "long")
                     let inventory = variant == "partial" ? BackgroundInventorySnapshot(items: [], unreadableSources: [.sharedAgents], limited: true, checkedAt: base.checkedAt) : base
                     let state = BackgroundItemsState(read: { inventory }, check: { _ in
                         if variant == "failed" { throw BackgroundControlError.unknownState }
+                        if variant == "conflict" { throw BackgroundControlError.duplicateLabel("/Library/LaunchAgents/other-config.plist") }
                         return BackgroundWorkspaceFixture.launch(loaded: variant != "paused", allowed: variant != "paused")
                     }, prepare: { BackgroundWorkspaceFixture.review($0, $1) }, perform: { _ in BackgroundWorkspaceFixture.launch() })
                     if variant != "initial" { await state.load() }
@@ -30,6 +31,13 @@ struct BackgroundControlLayoutTests {
                     if let frame { #expect(actual == frame) } else { frame = actual }
                     #expect(actual.width == 345 && actual.height > 350)
                     #expect(SourcesFixture.views(scroll).compactMap { $0 as? BackgroundItemCell }.count < 15)
+                    if variant == "conflict" {
+                        let location = try RenderedViewText.frames(in: host, labels: ["Other plist with this label", "other-config.plist"])
+                        #expect(location["Other plist with this label"] != nil && location["other-config.plist"] != nil)
+                        let region = CGRect(x: 346, y: 628, width: width - 346, height: 76)
+                        let footer = try RenderedViewText.frames(in: host, labels: ["Check again", "Pause", "Resume"], region: region)
+                        #expect(footer["Check again"] != nil && footer["Pause"] == nil && footer["Resume"] == nil)
+                    }
                     try render(host, name: "helpers-\(variant)-\(name)-\(Int(width))")
                 }
             }

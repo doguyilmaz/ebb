@@ -4,6 +4,74 @@ import XCTest
 @testable import EbbRuntime
 
 final class BackgroundControlServiceTests: XCTestCase {
+    func testAnUnloadedLabelWithTwoConfigurationsCannotBeCheckedOrPrepared() async throws {
+        for action in [BackgroundControlAction.pause, .resume] {
+            let root = try BackgroundControlFixture.root(); defer { try? FileManager.default.removeItem(at: root) }
+            let selected = try BackgroundControlFixture.write(root)
+            let other = try BackgroundControlFixture.write(root, name: "unrelated-name", program: "/owned/another-helper")
+            let fixture = BackgroundLaunchFixture(item: selected, disabled: action == .resume, loaded: false)
+            let service = BackgroundControlService(home: root, uid: getuid(), execute: fixture.run)
+            do { _ = try await service.check(selected); XCTFail("The status belonged to an ambiguous label") }
+            catch BackgroundControlError.duplicateLabel(let path) { XCTAssertEqual(path, other.path) }
+            do { _ = try await service.prepare(action, for: selected); XCTFail("A same-label definition was prepared") }
+            catch BackgroundControlError.duplicateLabel(let path) { XCTAssertEqual(path, other.path) }
+            let calls = await fixture.calls
+            XCTAssertTrue(calls.isEmpty, "Configuration conflicts must be reported before consulting the session")
+        }
+    }
+
+    func testACompetingLabelAfterReviewCannotReachAnyMutation() async throws {
+        let root = try BackgroundControlFixture.root(); defer { try? FileManager.default.removeItem(at: root) }
+        let item = try BackgroundControlFixture.write(root)
+        let fixture = BackgroundLaunchFixture(item: item, disabled: true, loaded: false)
+        let service = BackgroundControlService(home: root, uid: getuid(), execute: fixture.run)
+        let review = try await service.prepare(.resume, for: item)
+        let other = try BackgroundControlFixture.write(root, name: "new-definition", program: "/owned/different-helper")
+        do { _ = try await service.perform(review); XCTFail("A different definition appeared after approval") }
+        catch BackgroundControlError.duplicateLabel(let path) { XCTAssertEqual(path, other.path) }
+        let calls = await fixture.calls
+        XCTAssertFalse(calls.contains { ["enable", "bootstrap"].contains($0.arguments[0]) })
+    }
+
+    func testASharedLabelAppearingDuringResumeStopsBeforeBootstrap() async throws {
+        let root = try BackgroundControlFixture.root(), shared = try BackgroundControlFixture.root()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: shared) }
+        let item = try BackgroundControlFixture.write(root)
+        let fixture = BackgroundLaunchFixture(item: item, disabled: true, loaded: false)
+        let directory = shared.appendingPathComponent("Library/LaunchAgents")
+        let service = BackgroundControlService(home: root, uid: getuid(), sharedAgents: directory) { executable, arguments, environment, timeout in
+            let result = try await fixture.run(executable, arguments, environment, timeout)
+            if arguments.first == "enable" {
+                _ = try BackgroundControlFixture.write(shared, name: "other-shared-config", program: "/owned/different-helper")
+            }
+            return result
+        }
+        let review = try await service.prepare(.resume, for: item)
+        do { _ = try await service.perform(review); XCTFail("A second definition appeared before bootstrap") }
+        catch BackgroundControlError.partialChange(let reason) { XCTAssertTrue(reason.contains("other-shared-config.plist")) }
+        let calls = await fixture.calls
+        XCTAssertEqual(calls.filter { ["enable", "bootstrap"].contains($0.arguments[0]) }.map { $0.arguments[0] }, ["enable"])
+        do { _ = try await service.check(item); XCTFail("The shared label must stay ambiguous") }
+        catch BackgroundControlError.duplicateLabel(let path) { XCTAssertEqual(path, directory.appendingPathComponent("other-shared-config.plist").path) }
+    }
+
+    func testARegularDistinctLabelIsUsableAndUnverifiedLinksKeepControlsUnavailable() async throws {
+        let root = try BackgroundControlFixture.root(); defer { try? FileManager.default.removeItem(at: root) }
+        let item = try BackgroundControlFixture.write(root)
+        let other = try BackgroundControlFixture.write(root, label: item.label + ".other", name: "different-service", program: item.executable)
+        let fixture = BackgroundLaunchFixture(item: item, loaded: false)
+        let service = BackgroundControlService(home: root, uid: getuid(), execute: fixture.run)
+        let checked = try await service.check(item)
+        XCTAssertTrue(checked.startupAllowed)
+        let before = await fixture.calls.count
+        let alias = URL(fileURLWithPath: other.path).deletingLastPathComponent().appendingPathComponent("unreadable-alias.plist")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: URL(fileURLWithPath: other.path))
+        do { _ = try await service.check(item); XCTFail("Incomplete label inventory must remain guarded") }
+        catch BackgroundControlError.labelCheckIncomplete {}
+        let after = await fixture.calls.count
+        XCTAssertEqual(after, before)
+    }
+
     func testPauseAndResumeUseOnlyNamedAccountCommandsAndLeaveFilesUnchanged() async throws {
         let root = try BackgroundControlFixture.root(); defer { try? FileManager.default.removeItem(at: root) }
         let item = try BackgroundControlFixture.write(root), original = try Data(contentsOf: URL(fileURLWithPath: item.path))

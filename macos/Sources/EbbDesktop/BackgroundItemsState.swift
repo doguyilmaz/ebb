@@ -8,11 +8,12 @@ final class BackgroundItemsState: ObservableObject {
     @Published var filter: BackgroundItemFilter = .all { didSet { if filter != oldValue { rebuild(resetPosition: true) } } }
     @Published private(set) var snapshot: BackgroundInventorySnapshot?
     @Published private(set) var listing: [BackgroundItem] = []
-    @Published var selectedID: String? { didSet { if selectedID != oldValue { checked = nil; cancelReview() } } }
+    @Published var selectedID: String? { didSet { if selectedID != oldValue { checked = nil; conflictingConfiguration = nil; cancelReview() } } }
     @Published private(set) var loading = false
     @Published private(set) var error: String?
     @Published private(set) var revision = 0
     @Published private(set) var checked: BackgroundLaunchState?
+    @Published private(set) var conflictingConfiguration: String?
     @Published private(set) var work: BackgroundWork?
     @Published private(set) var notice = "Configurations are separate from macOS’s loaded helpers."
     @Published var review: BackgroundControlReview?
@@ -50,27 +51,27 @@ final class BackgroundItemsState: ObservableObject {
         do {
             let value = try await readInventory(); try Task.checkCancellation()
             guard request == current else { return }
-            cancelReview(); snapshot = value; checked = nil; rebuild(resetPosition: false); loadedRevision = requestedRevision
+            cancelReview(); snapshot = value; checked = nil; conflictingConfiguration = nil; rebuild(resetPosition: false); loadedRevision = requestedRevision
         } catch is CancellationError {} catch { if request == current { self.error = error.localizedDescription } }
     }
     func check(_ item: BackgroundItem) async {
         guard selectedID == item.id else { return }; let read = checkItem
-        await run(.checking) { .checked(item.id, try await read(item)) }
+        await run(.checking, itemID: item.id) { .checked(item.id, try await read(item)) }
     }
     func prepare(_ action: BackgroundControlAction, for item: BackgroundItem) async {
         guard selectedID == item.id, checked != nil else { return }; let prepare = prepareItem
-        await run(.preparing) { .review(try await prepare(action, item)) }
+        await run(.preparing, itemID: item.id) { .review(try await prepare(action, item)) }
     }
     func perform(_ value: BackgroundControlReview) async {
         guard review == value else { return }; review = nil; let perform = performReview
-        await run(value.action == .pause ? .pausing(value.item.title) : .resuming(value.item.title)) { .completed(value.item.id, value.item.title, value.action, try await perform(value)) }
+        await run(value.action == .pause ? .pausing(value.item.title) : .resuming(value.item.title), itemID: value.item.id) { .completed(value.item.id, value.item.title, value.action, try await perform(value)) }
     }
     func requestStop() { guard owned != nil else { return }; work = .stopping; owned?.cancel() }
     func cancelReview() { if work?.isReadOnly == true { requestStop() }; review = nil }
     func stop() async { request = nil; loading = false; cancelReview(); requestStop(); await owned?.value }
-    private func run(_ work: BackgroundWork, operation: @escaping () async throws -> BackgroundResponse) async {
+    private func run(_ work: BackgroundWork, itemID: String, operation: @escaping () async throws -> BackgroundResponse) async {
         guard !isRunning, !Task.isCancelled else { return }
-        let token = UUID(); owner = token; self.work = work; error = nil; review = nil
+        let token = UUID(); owner = token; self.work = work; error = nil; review = nil; conflictingConfiguration = nil
         let task = Task { [weak self] in
             do {
                 let response = try await operation(); try Task.checkCancellation()
@@ -88,7 +89,15 @@ final class BackgroundItemsState: ObservableObject {
                 guard let self, owner == token else { return }
                 checked = nil
                 if error is CancellationError { notice = work.isReadOnly ? "Check cancelled" : "Request stopped · startup settings may have changed. Check again." }
-                else { self.error = error.localizedDescription; notice = work.isReadOnly ? "This helper needs another check" : "The request needs attention · check the current status" }
+                else {
+                    self.error = error.localizedDescription
+                    if let controlError = error as? BackgroundControlError, case .duplicateLabel(let path) = controlError, selectedID == itemID {
+                        conflictingConfiguration = path
+                        notice = "More than one configuration uses this service label"
+                    } else {
+                        notice = work.isReadOnly ? "This helper needs another check" : "The request needs attention · check the current status"
+                    }
+                }
             }
             guard let self, owner == token else { return }; self.work = nil; owner = nil; owned = nil
         }

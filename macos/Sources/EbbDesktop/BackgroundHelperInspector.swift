@@ -4,6 +4,7 @@ import SwiftUI
 struct BackgroundHelperInspector: View {
     let item: BackgroundItem
     let checked: BackgroundLaunchState?
+    var conflictingConfiguration: String? = nil
     let enabled: Bool
     let reveal: (String) -> Void
     let check: () -> Void
@@ -30,7 +31,11 @@ struct BackgroundHelperInspector: View {
                             field("Installed for", item.scope.title)
                             field("Program", programStatus)
                         }
-                        if let checked {
+                        if let conflictingConfiguration {
+                            Text("Another plist declares this service label. Pause and Resume are unavailable.")
+                                .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            BackgroundHelperLocation(title: "Other plist with this label", path: conflictingConfiguration, symbol: "doc.on.doc", reveal: reveal)
+                        } else if let checked {
                             HStack(alignment: .top, spacing: 20) {
                                 field("This session", checked.loaded ? "Loaded by macOS" : "Not loaded")
                                 field("At startup", checked.startupAllowed ? "Allowed" : "Paused")
@@ -61,12 +66,17 @@ struct BackgroundHelperInspector: View {
             Divider()
             HStack(spacing: 12) {
                 if supported {
-                    if let checked {
+                    if let checked, conflictingConfiguration == nil {
                         Button("Check again", action: check).disabled(!enabled)
                         Spacer(minLength: 8)
                         if checked.loaded || checked.startupAllowed { Button("Pause…") { prepare(.pause) }.disabled(!enabled) }
                         if !checked.loaded || !checked.startupAllowed { Button("Resume…") { prepare(.resume) }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!enabled) }
-                    } else { Text("Your account · reviewed changes").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary); Spacer(minLength: 8); Button("Check current status", action: check).disabled(!enabled) }
+                    } else {
+                        Text(conflictingConfiguration == nil ? "Your account · reviewed changes" : "Conflicting service label")
+                            .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                        Spacer(minLength: 8)
+                        Button(conflictingConfiguration == nil ? "Check current status" : "Check again", action: check).disabled(!enabled)
+                    }
                 } else { Text("Configuration kept · manage outside this screen").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary); Spacer() }
             }.padding(.horizontal, 22).frame(height: 76)
         }
