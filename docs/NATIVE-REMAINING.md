@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.164 /410**, source `e0d5358`. Installed-app review keeps a selected LaunchAgent configuration and the rest of the app review when a requested stop cannot be verified. A confirmed inactive service or a verified stop supports exact Trash and Undo. All seven parent workstreams remain open. [Evidence and limits](qa/native-installed-agent-stop.md).
+The latest prepared checkpoint is **0.8.166 /412**, sources `f2e527e` and `d570f5c`. Rings, Blocks, Columns, List and Large files share panel edges. The first List is usable when its own read completes, even during a delayed chart read. File sizes retain their percentage shares in aligned text. Build 411 preserves the intermediate layout for comparison. All seven parent workstreams remain open. [Evidence and limits](qa/native-browse-file-modes.md).
+
+Checkpoint **0.8.164 /410** kept a selected LaunchAgent configuration and the rest of the app review when a requested stop could not be verified. A confirmed inactive service or a verified stop supports exact Trash and Undo. [Evidence and limits](qa/native-installed-agent-stop.md).
 
 Checkpoint **0.8.163 /409** includes sources `beda6f8` and `b854abf`. Scanning’s two compact editors keep fixed AppKit frames and the default page fits the measured viewport. The package includes the guarded historical LaunchAgent review from 406. Builds 407 and 408 retain the intermediate layout changes for comparison. [Settings verification](qa/native-scanning-field-geometry.md).
 
@@ -99,6 +101,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 2. Stable layout and interaction — active
 
 - [x] First Storage → Browse entry in 397. The no-scan flash and control jump reproduce before the fix. The same-window delayed-read test verifies the fixed header, bottom rule and Contents scroller. A failed first read preserves the location and is retryable. [Evidence](qa/native-browse-first-entry.md).
+
+- [x] Builds 411–412 extend first entry to List. The independently loaded rows accept keyboard input before the chart is ready, while the old rows stay disabled during another folder’s load. All five Browse modes retain the outer panel and footer bounds. Native file rows keep their size and relative share with the same structural divider color. [Evidence and limits](qa/native-browse-file-modes.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
