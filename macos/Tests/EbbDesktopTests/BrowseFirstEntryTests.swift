@@ -521,6 +521,71 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testFailedDestinationNamesTheFolderAndOffersAReturnToTheVerifiedRows() async throws {
+        for (mode, live, filename) in [(ExplorerMode.list, true, "small"), (.list, false, "item"), (.files, true, "item")] {
+            await DesktopTransport.shared.reset()
+            let root = "/scan"
+            let destination = root + "/Archive"
+            let store = try fixture(path: root)
+            if !live { store.engineCapabilities = [] }
+            store.section = .explore
+            await store.load()
+            let suite = "ebb.browse-failed-destination." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1200, height: 740), appearance: NSAppearance(named: .aqua))
+            defer { window.contentView = nil }
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            let table = try XCTUnwrap(table(in: host))
+            XCTAssertEqual(table.numberOfRows, 1)
+            let edges = try panelEdges(in: host)
+            await DesktopTransport.shared.failTree(true)
+            await DesktopTransport.shared.failListing(at: destination)
+            await DesktopTransport.shared.failFiles(at: destination)
+            await store.openFolder(destination)
+            let client = try XCTUnwrap(store.client)
+            let scan = try XCTUnwrap(store.status?.last)
+            let query = DirectoryQuery(path: destination, scanID: scan.id, revision: store.exploreState.directoryRevision,
+                client: ObjectIdentifier(client), source: live ? .live(filter: "", limit: 2000) : .scanned)
+            await waitForLayout(in: host) {
+                if mode == .files {
+                    if case .failed(let query, _) = store.exploreState.largeFiles { return query.path == destination }
+                    return false
+                }
+                return store.exploreState.directory.error(for: query) != nil
+            }
+            XCTAssertEqual(store.browsePath, root)
+            XCTAssertEqual(store.browseTargetPath, destination)
+            XCTAssertFalse(table.isEnabled)
+            XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
+            let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                isARepeat: false, keyCode: 49)
+            XCTAssertEqual(space.flatMap { table.keyHandler?($0) }, false)
+            XCTAssertTrue(store.selectedPaths.isEmpty)
+            XCTAssertEqual(try panelEdges(in: host), edges)
+            let labels = ["open Archive", "Stay here", "Retry"]
+            let region = CGRect(x: 112, y: 190, width: 1064, height: 410)
+            let failed = try RenderedViewText.frames(in: host, labels: labels, region: region)
+            for label in labels { XCTAssertNotNil(failed[label], "\(mode.rawValue) must display \(label)") }
+
+            await store.openFolder(root)
+            await waitForLayout(in: host) { table.isEnabled }
+            XCTAssertEqual(store.browseTargetPath, root)
+            XCTAssertNil(store.exploreState.folderFailure)
+            XCTAssertNil(store.error)
+            XCTAssertTrue(table.isEnabled)
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertEqual(try panelEdges(in: host), edges)
+            if table.numberOfRows == 1 { table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
+            XCTAssertEqual(space.flatMap { table.keyHandler?($0) }, true)
+            XCTAssertEqual(store.selectedPaths, [root + "/" + filename])
+            await store.stop()
+        }
+    }
+
     private func table(in host: NSView) -> NativeFileTableView? {
         AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first
     }

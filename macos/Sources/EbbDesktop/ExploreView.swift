@@ -198,20 +198,14 @@ struct ExploreView: View {
             folderPlaceholder
         } else if mode == .files {
             if let error = state.largeFiles.failure(for: largeFilesQuery) {
-                VStack(spacing: 10) {
-                    Text("Couldn’t read large files").font(EbbTheme.strong(16))
-                    Button("Retry") { largeFilesRetry &+= 1 }.help(error)
-                }
+                fileReadFailure(title: "Couldn’t read large files", message: error) { largeFilesRetry &+= 1 }
             } else if !fileResultsReady {
                 if !fileReadPendingForAnotherFolder { ProgressView("Reading large files…") }
             } else if visible.isEmpty {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
         } else if let error = directoryError {
-            VStack(spacing: 10) {
-                Text("Couldn’t read this folder").font(EbbTheme.strong(16))
-                Button("Retry") { directoryRetry &+= 1 }.help(error)
-            }
+            fileReadFailure(title: "Couldn’t read this folder", message: error) { directoryRetry &+= 1 }
         } else if !fileResultsReady {
             if !fileReadPendingForAnotherFolder && !state.directory.hasRetainedRows(for: directoryQuery) {
                 ProgressView("Reading folder…")
@@ -220,6 +214,24 @@ struct ExploreView: View {
             Text(state.filter.isEmpty ? "No files or folders to show." : "No matching files in this folder.")
                 .foregroundStyle(EbbTheme.secondary)
         }
+    }
+
+    private func fileReadFailure(title: String, message: String, retry: @escaping () -> Void) -> some View {
+        let current = path
+        let destination = targetPath
+        let canStay = !current.isEmpty && current != destination
+        return VStack(spacing: 12) {
+            Text(canStay ? "Couldn’t open " + DiskFormat.locationName(destination) : title)
+                .font(EbbTheme.strong(16)).lineLimit(1).truncationMode(.middle).help(destination)
+            HStack(spacing: 12) {
+                if canStay {
+                    Button("Stay here") { open(current) }
+                        .buttonStyle(.borderless)
+                        .accessibilityHint("Return to " + DiskFormat.locationName(current))
+                }
+                Button("Retry", action: retry).help(message)
+            }
+        }.padding(.horizontal, 20)
     }
 
     private var largeFileFilters: some View {
