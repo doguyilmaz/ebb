@@ -37,6 +37,8 @@ type App struct {
 	SharedPaths            []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
 	liveRemovalAllowed     bool
 	absence                *AbsentApplication
+	installedLaunchAgents  map[string]launchAgentProof
+	inspectedBundle        Bundle
 	historicalLaunchAgents map[string]historicalLaunchAgent
 }
 
@@ -55,6 +57,19 @@ func (a App) HistoricalLaunchAgentCheck(path string) func(context.Context) error
 		return proof.checkBeforeTrash
 	}
 	return nil
+}
+
+// InstalledLaunchAgentCheck grants service control only for an exact file
+// selected from a private installed-app inspection.
+func (a App) InstalledLaunchAgentCheck(path string, env sys.Env) func(context.Context) (bool, error) {
+	proof, ok := a.installedLaunchAgents[path]
+	if !ok {
+		return nil
+	}
+	bundle, shared := a.inspectedBundle, env.SharedLaunchAgentDirectory()
+	return func(ctx context.Context) (bool, error) {
+		return proof.prepareTrash(ctx, env, bundle, shared)
+	}
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }

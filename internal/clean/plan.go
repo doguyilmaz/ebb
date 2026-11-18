@@ -43,6 +43,7 @@ type Item struct {
 	folderDuplicate            *dupes.FolderSelection
 	fileVersion                *dupes.FileStamp
 	application                *appProcessProof
+	installedLaunchAgentCheck  func(context.Context) (bool, error)
 	historicalLaunchAgentCheck func(context.Context) error
 }
 
@@ -63,6 +64,7 @@ func (p *Plan) ReleaseAppInspectionProofs() {
 	p.Items = slices.Clone(p.Items)
 	for i := range p.Items {
 		p.Items[i].application = nil
+		p.Items[i].installedLaunchAgentCheck = nil
 		p.Items[i].historicalLaunchAgentCheck = nil
 	}
 }
@@ -167,10 +169,13 @@ func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*
 	items = outermost(items)
 	// Emptying a Trash goes first, so what this plan moves to the Trash stays
 	// there and can still be put back.
-	var first, rest, bundles []Item
+	var first, services, rest, bundles []Item
 	for _, it := range items {
 		if it.Action.Kind == "empty-trash" {
 			first = append(first, it)
+		} else if it.installedLaunchAgentCheck != nil {
+			// Resolve the requested helper stops before moving app data.
+			services = append(services, it)
 		} else if it.application != nil && it.Path == it.application.path {
 			// Keep the bundle available for identity/running checks while its
 			// selected data is processed. The bundle itself goes last.
@@ -179,7 +184,8 @@ func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*
 			rest = append(rest, it)
 		}
 	}
-	items = append(first, rest...)
+	items = append(first, services...)
+	items = append(items, rest...)
 	items = append(items, bundles...)
 	if len(items) == 0 {
 		return nil, ErrEmptyPlan
@@ -275,8 +281,7 @@ func (p *Planner) pathItem(path string) Item {
 	return it
 }
 
-// appItems uninstalls an app: the bundle and everything it keeps in the
-// Library go to the Trash, its launch agents stopped first.
+// appItems prepares reviewed Trash for the bundle and its private data.
 func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 	matches := func(a apps.App) bool {
 		return a.Path == name || strings.EqualFold(a.BundleID, name) || strings.EqualFold(a.Name, name)
@@ -324,7 +329,7 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 		if slices.Contains(a.SharedPaths, t.Path) {
 			it.Action = finding.Action{Kind: "manual", Hint: "This data may be shared with another app or extension. It is kept when uninstalling this app."}
 		}
-		if filepath.Base(filepath.Dir(t.Path)) == "LaunchAgents" {
+		if it.Action.Kind != "manual" && filepath.Base(filepath.Dir(t.Path)) == "LaunchAgents" {
 			if absence != nil {
 				it.historicalLaunchAgentCheck = a.HistoricalLaunchAgentCheck(t.Path)
 				if it.historicalLaunchAgentCheck == nil {
@@ -333,8 +338,14 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 				it.Title = a.Name + " background helper"
 				it.Warnings = append(it.Warnings, "The service registration is checked again before moving this configuration to Trash.")
 			} else {
-				it.Action.Unload = true
-				it.Warnings = append(it.Warnings, "A background helper: it is stopped first, so it does not start again.")
+				it.Title = a.Name + " background helper"
+				it.installedLaunchAgentCheck = a.InstalledLaunchAgentCheck(t.Path, p.Env)
+				if it.installedLaunchAgentCheck == nil {
+					it.Action = finding.Action{Kind: "manual", Hint: "Inspect this app in Apps to review its background helper before moving the configuration to Trash."}
+				} else {
+					it.Action.Unload = true
+					it.Warnings = append(it.Warnings, "ebb checks the service registration before moving this configuration to Trash. Undo restores the file.")
+				}
 			}
 		}
 		items = append(items, it)
@@ -447,6 +458,10 @@ func comparePaths(a, b string) int {
 // check fills Dev/Ino and Blocked from the disk, the guard and running apps.
 func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnapshot) {
 	if it.Action.Kind == "manual" {
+		return
+	}
+	if it.Action.Unload && it.installedLaunchAgentCheck == nil {
+		it.Blocked = "this service needs a verified application inspection"
 		return
 	}
 	if it.Action.Kind == "command" {

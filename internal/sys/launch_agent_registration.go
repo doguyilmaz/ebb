@@ -21,10 +21,7 @@ const (
 )
 
 func LaunchAgentRegistration(ctx context.Context, env Env, label string) LaunchAgentState {
-	if env.OS() != "darwin" || ctx.Err() != nil || len(label) == 0 || len(label) > 255 ||
-		!launchAgentAlphaNumeric(rune(label[0])) || strings.ContainsFunc(label, func(r rune) bool {
-		return !launchAgentAlphaNumeric(r) && !strings.ContainsRune(".-_", r)
-	}) {
+	if env.OS() != "darwin" || ctx.Err() != nil || !validLaunchAgentLabel(label) {
 		return LaunchAgentUnknown
 	}
 	reader, ok := env.(interface {
@@ -38,6 +35,13 @@ func LaunchAgentRegistration(ctx context.Context, env Env, label string) LaunchA
 		return LaunchAgentUnknown
 	}
 	return state
+}
+
+func validLaunchAgentLabel(label string) bool {
+	return len(label) > 0 && len(label) <= 255 && launchAgentAlphaNumeric(rune(label[0])) &&
+		!strings.ContainsFunc(label, func(r rune) bool {
+			return !launchAgentAlphaNumeric(r) && !strings.ContainsRune(".-_", r)
+		})
 }
 
 func launchAgentAlphaNumeric(r rune) bool {
@@ -70,29 +74,17 @@ type launchctlResult struct {
 	status         int
 }
 
+type launchctlRunner func(context.Context, ...string) (launchctlResult, error)
+
 func readLaunchAgentRegistration(ctx context.Context, uid int, label string,
-	run func(context.Context, ...string) (launchctlResult, error)) LaunchAgentState {
+	run launchctlRunner) LaunchAgentState {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	account := strconv.Itoa(uid)
-	sessionMatches := func(command, expected string) bool {
-		result, err := run(ctx, command)
-		return err == nil && result.status == 0 && result.stderr == "" && result.stdout == expected+"\n"
-	}
-	if !sessionMatches("manageruid", account) || !sessionMatches("managername", "Aqua") {
+	if !launchctlSessionMatches(ctx, run, "manageruid", account) || !launchctlSessionMatches(ctx, run, "managername", "Aqua") {
 		return LaunchAgentUnknown
 	}
-	prefix := "Could not find service " + strconv.Quote(label) + " in domain for "
-	requests := []struct {
-		args    []string
-		missing string
-	}{
-		{[]string{"list", label}, prefix + "port\n"},
-		{[]string{"print", "gui/" + account + "/" + label}, "Bad request.\n" + prefix + "user gui: " + account + "\n"},
-		{[]string{"print", "user/" + account + "/" + label}, "Bad request.\n" + prefix + "uid: " + account + "\n"},
-		{[]string{"print", "system/" + label}, "Bad request.\n" + prefix + "system\n"},
-	}
-	for _, request := range requests {
+	for _, request := range launchAgentLookups(account, label) {
 		result, err := run(ctx, request.args...)
 		if err != nil || ctx.Err() != nil {
 			return LaunchAgentUnknown
@@ -102,14 +94,38 @@ func readLaunchAgentRegistration(ctx context.Context, uid int, label string,
 		}
 		// Diagnostic formats differ across macOS versions. Only the complete
 		// response for this exact domain and label can establish absence.
-		if result.status != 113 || result.stdout != "" || result.stderr != request.missing {
+		if !request.isAbsent(result) {
 			return LaunchAgentUnknown
 		}
 	}
-	if !sessionMatches("managername", "Aqua") || !sessionMatches("manageruid", account) || ctx.Err() != nil {
+	if !launchctlSessionMatches(ctx, run, "managername", "Aqua") || !launchctlSessionMatches(ctx, run, "manageruid", account) || ctx.Err() != nil {
 		return LaunchAgentUnknown
 	}
 	return LaunchAgentNotRegistered
+}
+
+func launchctlSessionMatches(ctx context.Context, run launchctlRunner, command, expected string) bool {
+	result, err := run(ctx, command)
+	return err == nil && ctx.Err() == nil && result.status == 0 && result.stderr == "" && result.stdout == expected+"\n"
+}
+
+type launchAgentLookup struct {
+	args    []string
+	missing string
+}
+
+func (request launchAgentLookup) isAbsent(result launchctlResult) bool {
+	return result.status == 113 && result.stdout == "" && result.stderr == request.missing
+}
+
+func launchAgentLookups(account, label string) [4]launchAgentLookup {
+	prefix := "Could not find service " + strconv.Quote(label) + " in domain for "
+	return [4]launchAgentLookup{
+		{[]string{"list", label}, prefix + "port\n"},
+		{[]string{"print", "gui/" + account + "/" + label}, "Bad request.\n" + prefix + "user gui: " + account + "\n"},
+		{[]string{"print", "user/" + account + "/" + label}, "Bad request.\n" + prefix + "uid: " + account + "\n"},
+		{[]string{"print", "system/" + label}, "Bad request.\n" + prefix + "system\n"},
+	}
 }
 
 type launchctlOutput struct {
@@ -144,5 +160,5 @@ func readLaunchctl(ctx context.Context, args ...string) (launchctlResult, error)
 		result.status = exit.ExitCode()
 		return result, nil
 	}
-	return launchctlResult{}, fmt.Errorf("registration read unavailable: %w", err)
+	return launchctlResult{}, fmt.Errorf("launchctl unavailable: %w", err)
 }

@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/plist"
+	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
@@ -33,7 +34,7 @@ var errInvalidLaunchAgent = errors.New("invalid LaunchAgent property list")
 
 type launchAgentDefinition struct {
 	reference     *LaunchAgentReference
-	strictProgram string
+	invocation    sys.LaunchAgentInvocation
 	simpleSession bool
 	configuration walk.InspectionLocation
 	digest        [32]byte
@@ -43,6 +44,13 @@ type launchAgentProof struct {
 	configuration, program walk.InspectionLocation
 	digest                 [32]byte
 	displayPath            string
+	label                  string
+	invocation             sys.LaunchAgentInvocation
+	simpleSession          bool
+}
+
+func (p launchAgentProof) retainedBytes() uint64 {
+	return p.configuration.RetainedBytes() + p.program.RetainedBytes() + uint64(192+len(p.displayPath)+len(p.label)+len(p.invocation.Program))
 }
 
 // Keep the two lowest distinct paths so the result is deterministic even when
@@ -110,19 +118,19 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	if len(label) > 255 || !utf8.ValidString(label) || strings.ContainsFunc(label, unicode.IsControl) {
 		label = ""
 	}
-	strictProgram, simpleSession := launchAgentProgram(data, label)
-	if !relatedPlainPath(strictProgram) {
-		strictProgram = ""
+	invocation, simpleSession := launchAgentProgram(data, label)
+	if !relatedPlainPath(invocation.Program) {
+		invocation.Program = ""
 	}
 	reference := LaunchAgentReference{Label: label, Match: "recorded"}
 	if relative := fields["BundleProgram"]; filepath.IsLocal(relative) && filepath.Clean(relative) == relative && relative != "." && len(relative) <= 4096 && utf8.ValidString(relative) && !strings.ContainsFunc(relative, unicode.IsControl) {
 		reference.Target, reference.TargetKind = relative, "bundle-relative"
-	} else if strictProgram != "" {
-		reference.Target, reference.TargetKind = strictProgram, "program"
+	} else if invocation.Program != "" {
+		reference.Target, reference.TargetKind = invocation.Program, "program"
 	} else if program := fields["Program"]; relatedPlainPath(program) {
 		reference.Target, reference.TargetKind = program, "program"
 	}
-	definition := launchAgentDefinition{strictProgram: strictProgram, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
+	definition := launchAgentDefinition{invocation: invocation, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
 	if reference.Target != "" || reference.Label != "" {
 		definition.reference = &reference
 	}
@@ -132,10 +140,10 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 // Filename matches and declarations are discovery hints. Authority still
 // requires the strict definition and its executable in the selected bundle.
 func (d launchAgentDefinition) verify(ctx context.Context, bundle Bundle) (launchAgentProof, string) {
-	if d.strictProgram == "" || d.reference == nil || !launchAgentLabelMatches(d.reference.Label, bundle.BundleID) {
+	if d.invocation.Program == "" || d.reference == nil || !launchAgentLabelMatches(d.reference.Label, bundle.BundleID) {
 		return launchAgentProof{}, "The filename matches, but the LaunchAgent’s label or program could not be verified. It stays kept."
 	}
-	relative, ok := relatedProgramPath(bundle, d.strictProgram)
+	relative, ok := relatedProgramPath(bundle, d.invocation.Program)
 	if !ok {
 		return launchAgentProof{}, "This LaunchAgent points outside the selected app. A matching filename does not establish ownership."
 	}
@@ -152,16 +160,17 @@ func (d launchAgentDefinition) verify(ctx context.Context, bundle Bundle) (launc
 	if err != nil || stamp.device != bundle.stamp.directory.device || stamp.links != 1 {
 		return launchAgentProof{}, "This LaunchAgent’s program may be shared or on another volume. It stays kept."
 	}
-	proof := launchAgentProof{configuration: d.configuration, program: target, digest: d.digest}
+	proof := launchAgentProof{configuration: d.configuration, program: target, digest: d.digest, label: d.reference.Label, invocation: d.invocation, simpleSession: d.simpleSession}
 	if err := proof.revalidate(ctx); err != nil {
 		return launchAgentProof{}, "This LaunchAgent changed during the check. It stays kept."
 	}
 	return proof, ""
 }
 
-func launchAgentProgram(data []byte, bundleID string) (string, bool) {
+func launchAgentProgram(data []byte, labelExpected string) (sys.LaunchAgentInvocation, bool) {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	var label, program, arg0, key string
+	var arguments [sha256.Size]byte
 	depth := 0
 	root, dictionary := false, false
 	simpleSession := true
@@ -172,41 +181,41 @@ func launchAgentProgram(data []byte, bundleID string) (string, bool) {
 			break
 		}
 		if err != nil {
-			return "", false
+			return sys.LaunchAgentInvocation{}, false
 		}
 		switch element := token.(type) {
 		case xml.StartElement:
 			depth++
 			if element.Name.Space != "" {
-				return "", false
+				return sys.LaunchAgentInvocation{}, false
 			}
 			switch depth {
 			case 1:
 				if root || element.Name.Local != "plist" {
-					return "", false
+					return sys.LaunchAgentInvocation{}, false
 				}
 				root = true
 			case 2:
 				if dictionary || element.Name.Local != "dict" {
-					return "", false
+					return sys.LaunchAgentInvocation{}, false
 				}
 				dictionary = true
 			case 3:
 				if key == "" {
 					if element.Name.Local != "key" {
-						return "", false
+						return sys.LaunchAgentInvocation{}, false
 					}
 					key = launchAgentXMLString(d, element)
 					folded := strings.ToLower(key)
 					if key == "" || seen[folded] || folded == "bundleprogram" || folded == "rootdirectory" {
-						return "", false
+						return sys.LaunchAgentInvocation{}, false
 					}
 					seen[folded] = true
 				} else {
 					switch strings.ToLower(key) {
 					case "label", "program":
 						if (key != "Label" && key != "Program") || element.Name.Local != "string" {
-							return "", false
+							return sys.LaunchAgentInvocation{}, false
 						}
 						value := &label
 						if key == "Program" {
@@ -214,24 +223,28 @@ func launchAgentProgram(data []byte, bundleID string) (string, bool) {
 						}
 						*value = launchAgentXMLString(d, element)
 						if *value == "" {
-							return "", false
+							return sys.LaunchAgentInvocation{}, false
 						}
 					case "programarguments":
 						var array struct {
 							Values []launchAgentXMLValue `xml:",any"`
 						}
 						if key != "ProgramArguments" || element.Name.Local != "array" || d.DecodeElement(&array, &element) != nil || len(array.Values) == 0 {
-							return "", false
+							return sys.LaunchAgentInvocation{}, false
 						}
+						args := make([]string, 0, len(array.Values))
 						for _, argument := range array.Values {
 							if argument.XMLName != (xml.Name{Local: "string"}) || len(argument.Children) != 0 {
-								return "", false
+								return sys.LaunchAgentInvocation{}, false
 							}
+							simpleSession = simpleSession && !strings.ContainsFunc(argument.Text, unicode.IsControl)
+							args = append(args, argument.Text)
 						}
-						arg0 = array.Values[0].Text
+						arg0 = args[0]
 						if arg0 == "" {
-							return "", false
+							return sys.LaunchAgentInvocation{}, false
 						}
+						arguments = sha256.Sum256([]byte(strings.Join(args, "\x00")))
 					case "limitloadtosessiontype":
 						if key == "LimitLoadToSessionType" && element.Name.Local == "string" {
 							session := launchAgentXMLString(d, element)
@@ -239,7 +252,7 @@ func launchAgentProgram(data []byte, bundleID string) (string, bool) {
 						} else {
 							simpleSession = false
 							if d.Skip() != nil {
-								return "", false
+								return sys.LaunchAgentInvocation{}, false
 							}
 						}
 					default:
@@ -249,7 +262,7 @@ func launchAgentProgram(data []byte, bundleID string) (string, bool) {
 							simpleSession = false
 						}
 						if element.Name.Local == "key" || d.Skip() != nil {
-							return "", false
+							return sys.LaunchAgentInvocation{}, false
 						}
 					}
 					key = ""
@@ -260,20 +273,20 @@ func launchAgentProgram(data []byte, bundleID string) (string, bool) {
 			depth--
 		case xml.CharData:
 			if strings.TrimSpace(string(element)) != "" {
-				return "", false
+				return sys.LaunchAgentInvocation{}, false
 			}
 		}
 	}
-	if !dictionary || depth != 0 || key != "" || !launchAgentLabelMatches(label, bundleID) {
-		return "", false
+	if !dictionary || depth != 0 || key != "" || label == "" || label != labelExpected {
+		return sys.LaunchAgentInvocation{}, false
 	}
 	if program != "" && arg0 != "" && program != arg0 {
-		return "", false
+		return sys.LaunchAgentInvocation{}, false
 	}
 	if program == "" {
-		return arg0, simpleSession
+		program = arg0
 	}
-	return program, simpleSession
+	return sys.LaunchAgentInvocation{Program: program, Arguments: arguments}, simpleSession
 }
 
 func launchAgentLabelMatches(label, bundleID string) bool {

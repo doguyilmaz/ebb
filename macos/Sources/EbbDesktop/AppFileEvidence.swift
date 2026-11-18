@@ -35,7 +35,9 @@ struct AppFileEvidence {
                 source = date.map { "App watch · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "App watch"
                 return
             }
-            effect = location.canSelectForRemoval ? "Removing the configuration can prevent the helper from starting in the future." : nil
+            effect = location.canSelectForRemoval
+                ? "ebb checks the registration and stops a registered helper only if it matches this file. Undo restores the file."
+                : nil
             selectionNote = "Not selected by default. Review this configuration before including it."
             source = "Selected-app check"
             title = agent.scope == "shared" ? "LaunchAgent for all users" : "LaunchAgent configuration"

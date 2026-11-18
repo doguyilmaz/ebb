@@ -106,6 +106,9 @@ func (p *InspectionProof) RetainedBytes() uint64 {
 	for _, proof := range p.related.containers {
 		bytes += proof.container.RetainedBytes() + proof.metadata.RetainedBytes() + 128
 	}
+	for _, proof := range p.related.launchAgents {
+		bytes += proof.retainedBytes()
+	}
 	for _, proof := range p.related.historicalLaunchAgents {
 		bytes += proof.configuration.RetainedBytes() + 128
 	}

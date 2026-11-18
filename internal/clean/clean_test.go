@@ -713,22 +713,39 @@ func TestUninstallPlan(t *testing.T) {
 		t.Fatalf("an uninstall always waits for the person: %+v %v", p, err)
 	}
 	for _, it := range p.Items {
+		if it.Path == agent {
+			if it.Action.Kind != "manual" || it.Action.Unload || it.Action.Hint == "" {
+				t.Fatalf("an unverified configuration must stay for a separate app review: %+v", it)
+			}
+			continue
+		}
 		if it.Blocked != "" || it.Action.Kind != "trash" {
 			t.Fatalf("%+v", it)
-		}
-		if it.Path == agent && !it.Action.Unload {
-			t.Fatal("the launch agent is stopped before it goes")
 		}
 	}
 	p.Approved = true
 	res, err := executor(env).Execute(context.Background(), p, nil)
-	if err != nil || res.Done != 3 || exists(bundle) || exists(agent) || exists(support) {
+	if err != nil || res.Done != 2 || res.Manual != 1 || exists(bundle) || !exists(agent) || exists(support) {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if !slices.ContainsFunc(ran, func(c string) bool {
-		return strings.HasPrefix(c, "launchctl bootout gui/") && strings.HasSuffix(c, "com.example.Notely.helper.plist")
+	if slices.ContainsFunc(ran, func(c string) bool {
+		return strings.HasPrefix(c, "launchctl ")
 	}) {
 		t.Fatalf("ran %q", ran)
+	}
+}
+
+func TestExecutorRefusesServiceControlWithoutAnInspection(t *testing.T) {
+	env, home := sandboxEnv(t)
+	file := filepath.Join(home, "Library", "LaunchAgents", "fixture.plist")
+	mkfile(t, file, 32)
+	env.RunFn = func(string, string, ...string) ([]byte, error) {
+		t.Fatal("an unverified action ran an external command")
+		return nil, nil
+	}
+	it := Item{Path: file, Action: finding.Action{Kind: "trash", Unload: true}}
+	if _, err := executor(env).run(context.Background(), it); err == nil || !exists(file) {
+		t.Fatalf("unverified service action did not keep its file: %v", err)
 	}
 }
 

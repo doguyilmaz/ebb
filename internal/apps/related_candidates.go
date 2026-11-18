@@ -200,7 +200,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			if agentErr != nil && !errors.Is(agentErr, errInvalidLaunchAgent) && !(additionalAgent && errors.Is(agentErr, errRelatedBudget)) {
 				issue(path, "This LaunchAgent’s label could not be checked safely.")
 			}
-			_, inside := relatedProgramPath(bundle, agent.strictProgram)
+			_, inside := relatedProgramPath(bundle, agent.invocation.Program)
 			if additionalAgent && (absent == nil || agentErr != nil || !inside) {
 				if errors.Is(agentErr, errRelatedBudget) {
 					return errRelatedBudget
@@ -288,11 +288,17 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+			if reason == "" && !proof.simpleSession {
+				reason = "This configuration uses a session or launch option that needs separate verification."
+			}
+			if reason == "" && canCheckLaunchAgentACL && checkLaunchAgentFile(ctx, proof.configuration) != nil {
+				reason = "The service configuration or its folder could not be verified as private to this account."
+			}
 			if reason == "" {
-				charge := proof.configuration.RetainedBytes() + proof.program.RetainedBytes()
+				proof.displayPath = path
+				charge := proof.retainedBytes()
 				if launchAgentProofBytes+charge <= 4<<20 {
 					launchAgentProofBytes += charge
-					proof.displayPath = path
 					out.launchAgents = append(out.launchAgents, proof)
 					location.LaunchAgent.Match = "verified"
 				} else {

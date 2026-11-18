@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/sys"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 type historicalLaunchAgent struct {
@@ -16,8 +17,8 @@ type historicalLaunchAgent struct {
 	absence       *AbsentApplication
 }
 
-func (p historicalLaunchAgent) checkFile(ctx context.Context) error {
-	path := p.configuration.ResolvedPath()
+func checkLaunchAgentFile(ctx context.Context, configuration walk.InspectionLocation) error {
+	path := configuration.ResolvedPath()
 	for _, name := range []string{filepath.Dir(path), path} {
 		file, _, err := openRelatedObject(ctx, name, name != path)
 		if err != nil {
@@ -31,12 +32,38 @@ func (p historicalLaunchAgent) checkFile(ctx context.Context) error {
 		}
 		id, err := identity(info)
 		if err != nil || !noACL || id.owner != uint32(os.Getuid()) || info.Mode().Perm()&0022 != 0 ||
-			(name == path && (!info.Mode().IsRegular() || id.links != 1 || !p.configuration.MatchesObject(id.device, id.inode))) ||
+			(name == path && (!info.Mode().IsRegular() || id.links != 1 || !configuration.MatchesObject(id.device, id.inode))) ||
 			(name != path && !info.IsDir()) {
 			return errors.New("the configuration or its folder is not private to this account")
 		}
 	}
-	return p.configuration.Revalidate(ctx)
+	return configuration.Revalidate(ctx)
+}
+
+func checkLaunchAgentDefinition(ctx context.Context, configuration walk.InspectionLocation, digest [32]byte, label, shared string) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	path := configuration.ResolvedPath()
+	found := false
+	visit := func(other string, definition launchAgentDefinition) error {
+		if definition.reference.Label == label {
+			if other != path {
+				return errors.New("another configuration now uses this service label")
+			}
+			found = definition.digest == digest && definition.configuration.SameObject(configuration)
+		}
+		return nil
+	}
+	if err := visitLaunchAgentDefinitions(ctx, filepath.Dir(path), visit); err != nil {
+		return err
+	}
+	if !found {
+		return errors.New("the reviewed service configuration changed")
+	}
+	if shared != "" {
+		return visitLaunchAgentDefinitions(ctx, shared, visit)
+	}
+	return nil
 }
 
 // checkBeforeTrash is retained by one selected item. It rechecks the app
@@ -45,37 +72,16 @@ func (p historicalLaunchAgent) checkBeforeTrash(ctx context.Context) error {
 	if err := p.absence.Revalidate(ctx); err != nil {
 		return err
 	}
-	if err := p.checkFile(ctx); err != nil {
+	if err := checkLaunchAgentFile(ctx, p.configuration); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	path := p.configuration.ResolvedPath()
-	found := false
-	visit := func(other string, definition launchAgentDefinition) error {
-		if definition.reference.Label == p.label {
-			if other != path {
-				return errors.New("another configuration now uses this service label")
-			}
-			found = definition.digest == p.digest && definition.configuration.SameObject(p.configuration)
-		}
-		return nil
-	}
-	if err := visitLaunchAgentDefinitions(ctx, filepath.Dir(path), visit); err != nil {
+	if err := checkLaunchAgentDefinition(ctx, p.configuration, p.digest, p.label, p.shared); err != nil {
 		return err
-	}
-	if !found {
-		return errors.New("the earlier service configuration changed")
-	}
-	if p.shared != "" {
-		if err := visitLaunchAgentDefinitions(ctx, p.shared, visit); err != nil {
-			return err
-		}
 	}
 	if sys.LaunchAgentRegistration(ctx, p.absence.env, p.label) != sys.LaunchAgentNotRegistered {
 		return errors.New("the service is registered or its current registration could not be verified")
 	}
-	if err := p.checkFile(ctx); err != nil {
+	if err := checkLaunchAgentFile(ctx, p.configuration); err != nil {
 		return err
 	}
 	return p.absence.CheckLocation(ctx)
@@ -94,7 +100,7 @@ func (c *RelatedCandidates) checkHistoricalLaunchAgents(ctx context.Context, pen
 		if !exists || location.Shared || location.LaunchAgent.ConflictPath != "" {
 			continue
 		}
-		if err := proof.checkFile(ctx); err != nil {
+		if err := checkLaunchAgentFile(ctx, proof.configuration); err != nil {
 			location.KeptBecause = "The service configuration or its folder could not be verified as private to this account."
 			continue
 		}
@@ -108,7 +114,7 @@ func (c *RelatedCandidates) checkHistoricalLaunchAgents(ctx context.Context, pen
 		case sys.LaunchAgentRegistered:
 			location.KeptBecause = "A service with this label is still registered. This configuration stays kept."
 		case sys.LaunchAgentNotRegistered:
-			if proof.checkFile(ctx) == nil && c.absent.CheckLocation(ctx) == nil {
+			if checkLaunchAgentFile(ctx, proof.configuration) == nil && c.absent.CheckLocation(ctx) == nil {
 				if c.historicalLaunchAgents == nil {
 					c.historicalLaunchAgents = make(map[string]historicalLaunchAgent)
 				}

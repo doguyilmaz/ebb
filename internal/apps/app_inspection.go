@@ -291,12 +291,17 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 	}
 	a.liveRemovalAllowed = true
 	a.absence = i.related.absent
+	a.inspectedBundle = i.related.bundle
 	if len(paths) == 0 || len(paths) > 513 {
 		return App{}, nil, errors.New("choose measured application items to remove")
 	}
 	allowed := map[string]InspectedLocation{}
 	for _, location := range i.report.Locations {
 		allowed[location.Path] = location
+	}
+	installedAgents := make(map[string]launchAgentProof, len(i.related.launchAgents))
+	for _, proof := range i.related.launchAgents {
+		installedAgents[proof.displayPath] = proof
 	}
 	scopes := map[string]*tree.Tree{}
 	for _, path := range paths {
@@ -318,6 +323,12 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 		} else {
 			a.Leftovers = append(a.Leftovers, finding.Target{Path: path, Bytes: *location.Bytes, Alloc: *location.Alloc})
 			a.LeftoverBytes += *location.Bytes
+			if proof, ok := installedAgents[path]; ok {
+				if a.installedLaunchAgents == nil {
+					a.installedLaunchAgents = make(map[string]launchAgentProof)
+				}
+				a.installedLaunchAgents[path] = proof
+			}
 			if proof, ok := i.related.historicalLaunchAgents[path]; ok {
 				if a.historicalLaunchAgents == nil {
 					a.historicalLaunchAgents = make(map[string]historicalLaunchAgent)
@@ -346,7 +357,7 @@ func (i *Inspection) RetainedBytes() uint64 {
 		bytes += proof.container.RetainedBytes() + proof.metadata.RetainedBytes() + 128
 	}
 	for _, proof := range i.related.launchAgents {
-		bytes += proof.configuration.RetainedBytes() + proof.program.RetainedBytes() + 128
+		bytes += proof.retainedBytes()
 	}
 	for _, proof := range i.related.historicalLaunchAgents {
 		bytes += proof.configuration.RetainedBytes() + 128

@@ -18,6 +18,10 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
         let item = location(agent, kept: false)
         XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionLocation.self, from: JSONEncoder().encode(item)), item)
+        let evidence = AppFileEvidence(location: item)
+        XCTAssertTrue(evidence.effect?.contains("checks the registration") == true)
+        XCTAssertTrue(evidence.effect?.contains("Undo restores the file") == true)
+        XCTAssertNil(AppFileEvidence(location: location(agent, kept: true)).effect)
     }
 
     func testHistoricalTargetsAreSearchableAndVisibleInKeptDetails() throws {

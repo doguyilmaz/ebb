@@ -75,6 +75,7 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 		fn = func(Event) {}
 	}
 	appSnapshot := &appProcessSnapshot{execution: true}
+	var keptForService map[*appProcessProof]bool
 	for i, it := range p.Items {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
@@ -91,7 +92,16 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			continue
 		}
 		fn(Event{Item: i, Path: it.Path, State: "running"})
+		if keptForService[it.application] && it.installedLaunchAgentCheck == nil {
+			it.Blocked = "The selected background helper was kept. Review it again before removing the app or its data."
+		}
 		trashURL, err := e.runWithApplications(ctx, it, appSnapshot)
+		if it.installedLaunchAgentCheck != nil && it.application != nil && err != nil {
+			if keptForService == nil {
+				keptForService = make(map[*appProcessProof]bool)
+			}
+			keptForService[it.application] = true
+		}
 		var refused *refusal
 		switch {
 		case errors.As(err, &refused):
@@ -136,6 +146,9 @@ func (e *Executor) run(ctx context.Context, it Item) (string, error) {
 func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot *appProcessSnapshot) (string, error) {
 	if it.Blocked != "" {
 		return "", refuse("%s", it.Blocked)
+	}
+	if it.Action.Unload && (it.Action.Kind != "trash" || it.installedLaunchAgentCheck == nil) {
+		return "", refuse("this service needs a verified application inspection and a Trash action")
 	}
 	real := e.Links.Real(it.Path)
 	if it.Action.Kind != "empty-trash" {
@@ -211,6 +224,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 			return "", refuse("folder duplicate changed or expired: %v", err)
 		}
 	}
+	serviceMayHaveStopped := false
 	if it.historicalLaunchAgentCheck != nil {
 		if it.Action.Kind != "trash" || it.Action.Unload {
 			return "", refuse("a leftover LaunchAgent configuration must use Trash without service changes")
@@ -218,14 +232,27 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		if err := it.historicalLaunchAgentCheck(ctx); err != nil {
 			return "", refuse("the background helper configuration was kept: %v", err)
 		}
+	} else if it.installedLaunchAgentCheck != nil {
+		if it.Action.Kind != "trash" || !it.Action.Unload || it.application == nil {
+			return "", refuse("this background helper needs an application and a reviewed Trash action")
+		}
+		serviceMayHaveStopped, err = it.installedLaunchAgentCheck(ctx)
+		if err == nil {
+			err = it.application.check(ctx, e.Env, nil)
+		}
+		if err != nil {
+			return "", launchAgentTrashRefusal(serviceMayHaveStopped, err)
+		}
+	}
+	if it.historicalLaunchAgentCheck != nil || it.installedLaunchAgentCheck != nil {
 		// A registration read can take time. Recheck the opened parent
 		// and exact file version before forwarding the URL to native Trash.
 		currentParent, parentErr := os.Stat(dir)
 		originalParent, rootErr := parent.Stat(".")
 		current, fileErr := parent.Lstat(name)
-		if parentErr != nil || rootErr != nil || !os.SameFile(currentParent, originalParent) ||
+		if ctx.Err() != nil || parentErr != nil || rootErr != nil || !os.SameFile(currentParent, originalParent) ||
 			fileErr != nil || !same(current, it) || it.fileVersion == nil || !it.fileVersion.Matches(current) {
-			return "", refuse("the background helper configuration changed during registration verification")
+			return "", launchAgentTrashRefusal(serviceMayHaveStopped, errors.New("the file could not be verified again after the registration check"))
 		}
 	}
 	switch it.Action.Kind {
@@ -256,11 +283,11 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		}
 		return "", nil
 	case "trash":
-		if it.Action.Unload {
-			// A loaded launch agent keeps running, and starting, after its file is gone.
-			_, _ = e.Env.Run(ctx, "", "launchctl", "bootout", fmt.Sprintf("gui/%d", os.Getuid()), filepath.Join(dir, name))
+		url, err := e.Trash.Trash(filepath.Join(dir, name))
+		if err != nil && serviceMayHaveStopped {
+			return "", fmt.Errorf("the service may have stopped, but moving its configuration to Trash failed: %w", err)
 		}
-		return e.Trash.Trash(filepath.Join(dir, name))
+		return url, err
 	case "empty-trash":
 		return "", e.emptyTrash(real)
 	case "command":
@@ -290,6 +317,13 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		return "", err
 	}
 	return "", fmt.Errorf("unknown action %q", it.Action.Kind)
+}
+
+func launchAgentTrashRefusal(serviceMayHaveStopped bool, err error) error {
+	if serviceMayHaveStopped {
+		return refuse("the background helper configuration was kept and the service may have stopped: %v", err)
+	}
+	return refuse("the background helper configuration was kept: %v", err)
 }
 
 // emptyTrash removes the Trash's contents, each entry checked by the guard.

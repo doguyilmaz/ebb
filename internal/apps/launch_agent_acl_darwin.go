@@ -18,6 +18,8 @@ static int ebb_no_extended_acl(int fd) {
 */
 import "C"
 
+const canCheckLaunchAgentACL = true
+
 func noLaunchAgentACL(fd uintptr) bool {
 	return C.ebb_no_extended_acl(C.int(fd)) != 0
 }

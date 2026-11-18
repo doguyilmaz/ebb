@@ -51,10 +51,10 @@ func (history PresenceHistory) CaptureLaunchAgents(ctx context.Context, home, sh
 	userAgents := filepath.Join(resolved, "Library", "LaunchAgents")
 	err = visitLaunchAgentDefinitions(ctx, userAgents, func(path string, definition launchAgentDefinition) error {
 		labels.record(definition.reference.Label, path)
-		if definition.strictProgram == "" {
+		if definition.invocation.Program == "" {
 			return nil
 		}
-		for ancestor := filepath.Dir(definition.strictProgram); ancestor != "/"; ancestor = filepath.Dir(ancestor) {
+		for ancestor := filepath.Dir(definition.invocation.Program); ancestor != "/"; ancestor = filepath.Dir(ancestor) {
 			bundle, found := bundles[ancestor]
 			if !found {
 				continue
