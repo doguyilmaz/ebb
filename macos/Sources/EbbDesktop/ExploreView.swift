@@ -108,8 +108,7 @@ struct ExploreView: View {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
                 } else {
-                    EbbSearchField(prompt: "Filter this folder", text: $state.filter, appearance: .browse)
-                        .frame(width: 200, height: BrowseSearchControl.height)
+                    EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
                 }
             }.frame(height: 36)
         }.padding(.bottom, 6).frame(height: StorageWorkspaceLayout.headerHeight)

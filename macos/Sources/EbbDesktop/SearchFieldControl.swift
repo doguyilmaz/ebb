@@ -1,6 +1,6 @@
 import AppKit
 
-final class BrowseSearchControl: NSView {
+final class SearchFieldControl: NSView {
     static let height: CGFloat = 24
     private let field: NSSearchField
 

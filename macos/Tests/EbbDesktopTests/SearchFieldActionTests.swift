@@ -8,7 +8,7 @@ final class SearchFieldActionTests: XCTestCase {
     func testNativeCancelWithoutAFieldEditorPublishesTheClearedFilter() throws {
         var filter = "Studio", updates = 0
         let coordinator = SearchFieldCoordinator(text: Binding(get: { filter }, set: { filter = $0; updates += 1 }))
-        let field = EbbSearchField.makeField(coordinator: coordinator)
+        let field = NativeSearchField.makeField(coordinator: coordinator)
         field.frame = CGRect(x: 0, y: 0, width: 300, height: 24); field.stringValue = filter
         let window = NSWindow(contentRect: field.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = field
@@ -26,7 +26,7 @@ final class SearchFieldActionTests: XCTestCase {
     func testDisabledForeignAndRetiredSearchActionsCannotPublish() {
         var filter = "Studio"
         let coordinator = SearchFieldCoordinator(text: Binding(get: { filter }, set: { filter = $0 }))
-        let field = EbbSearchField.makeField(coordinator: coordinator)
+        let field = NativeSearchField.makeField(coordinator: coordinator)
         field.isEnabled = false; field.stringValue = "Disabled"
         coordinator.searchChanged(field); XCTAssertEqual(filter, "Studio")
         field.isEnabled = true
@@ -41,9 +41,9 @@ final class SearchFieldActionTests: XCTestCase {
         var owner: PreferencesState? = PreferencesState()
         weak var released = owner
         let coordinator = SearchFieldCoordinator(text: Binding(get: { [state = owner!] in state.root }, set: { [state = owner!] in state.root = $0 }))
-        let field = EbbSearchField.makeField(coordinator: coordinator)
+        let field = NativeSearchField.makeField(coordinator: coordinator)
         owner = nil; XCTAssertNotNil(released)
-        EbbSearchField.dismantleNSView(field, coordinator: coordinator)
+        NativeSearchField.dismantleNSView(SearchFieldControl(field: field), coordinator: coordinator)
         XCTAssertNil(released)
     }
 }

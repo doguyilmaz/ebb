@@ -1,6 +1,6 @@
 import AppKit
 
-final class BrowseSearchEditor: NSSearchField {
+final class SearchFieldEditor: NSSearchField {
     override func becomeFirstResponder() -> Bool {
         let accepted = super.becomeFirstResponder()
         if accepted { superview?.needsDisplay = true }

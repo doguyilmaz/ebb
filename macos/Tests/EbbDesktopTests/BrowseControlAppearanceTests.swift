@@ -6,6 +6,45 @@ import XCTest
 
 @MainActor
 final class BrowseControlAppearanceTests: XCTestCase {
+    func testWorkspaceSearchFieldsUseTintedSurfacesAcrossAppearances() throws {
+        let store = try OverviewFixture.store()
+        let workspaces: [(String, String, AnyView)] = [
+            ("apps", "Find an app", AnyView(InstalledAppsLibraryPane(store: store, state: store.appsState,
+                activity: AppActivity(runningPaths: []), freshness: AppLibraryFreshnessState(), exporting: false,
+                export: { _, _, _ in }))),
+            ("homebrew", "Find a Homebrew package", AnyView(BrewView(store: store))),
+            ("cleanup", "Find cleanup items", AnyView(FindingsView(store: store)))
+        ]
+        for (name, prompt, workspace) in workspaces {
+            for (theme, scheme, appearanceName) in [("light", ColorScheme.light, NSAppearance.Name.aqua),
+                                                     ("dark", ColorScheme.dark, NSAppearance.Name.darkAqua)] {
+                let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
+                let (host, window) = AppLibraryFixture.mount(workspace.font(EbbTheme.body())
+                    .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                    size: CGSize(width: 1112, height: 704), appearance: appearance)
+                defer { window.contentView = nil }
+                let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }
+                    .first { $0.accessibilityLabel() == prompt })
+                XCTAssertNil(field.currentEditor())
+                let control = try XCTUnwrap(field.superview as? SearchFieldControl)
+                let frame = control.convert(control.bounds, to: host)
+                XCTAssertEqual(frame.height, 24, accuracy: 0.5)
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let point = CGPoint(x: frame.maxX - 30, y: host.isFlipped ? frame.midY : host.bounds.maxY - frame.midY)
+                let surface = try color(in: bitmap, point: point, size: host.bounds.size)
+                XCTAssertLessThan(surface.redComponent, scheme == .dark ? 0.40 : 0.97, "\(name) \(theme) search well")
+                XCTAssertGreaterThan(surface.blueComponent - surface.redComponent, scheme == .dark ? 0.075 : 0.02,
+                                     "\(name) \(theme) search well should use the workspace tint")
+                print("SEARCH_LAYOUT \(name) \(theme) field=\(frame) surface=\(surface)")
+                if let directory = ProcessInfo.processInfo.environment["EBB_SEARCH_RENDER_DIR"] {
+                    let file = URL(fileURLWithPath: directory).appendingPathComponent("\(name)-\(theme).png")
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
+                }
+            }
+        }
+    }
+
     func testBrowseControlsUseQuietSurfacesAcrossAppearances() throws {
         let suite = "ebb.browse-controls." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -40,7 +79,7 @@ final class BrowseControlAppearanceTests: XCTestCase {
             defer { window.contentView = nil }
 
             let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
-            let shell = try XCTUnwrap(field.superview as? BrowseSearchControl)
+            let shell = try XCTUnwrap(field.superview as? SearchFieldControl)
             let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: bitmap)
             let frame = shell.convert(shell.bounds, to: host)
@@ -65,8 +104,8 @@ final class BrowseControlAppearanceTests: XCTestCase {
     func testBrowseSearchRetainsNativeEditingAndDrawsFocusInPlace() throws {
         var query = ""
         let coordinator = SearchFieldCoordinator(text: Binding(get: { query }, set: { query = $0 }))
-        let field = EbbSearchField.makeField(coordinator: coordinator, appearance: .browse)
-        let shell = BrowseSearchControl(field: field)
+        let field = NativeSearchField.makeField(coordinator: coordinator)
+        let shell = SearchFieldControl(field: field)
         let frame = CGRect(x: 0, y: 0, width: 200, height: 24)
         let window = FocusWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .aqua)

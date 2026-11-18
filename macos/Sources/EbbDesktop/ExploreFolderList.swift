@@ -27,8 +27,7 @@ struct ExploreFolderList: View {
                     .accessibilityLabel("Sort contents · " + state.folderOrder.title)
                     .help(state.folderOrder.title).disabled(root == nil)
             }.frame(height: 24)
-            EbbSearchField(prompt: "Find a folder or file", text: $state.filter, appearance: .browse)
-                .frame(height: BrowseSearchControl.height).disabled(root == nil)
+            EbbSearchField(prompt: "Find a folder or file", text: $state.filter).disabled(root == nil)
             WorkspaceScrollView {
                 LazyVStack(spacing: 4) {
                     ForEach(rows) { entry in
