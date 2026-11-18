@@ -6,6 +6,7 @@ struct ImageCandidateList: NSViewRepresentable {
     let rows: [ImageSimilarityComparison]
     let resultID: String
     @ObservedObject var choices: ImageSearchChoices
+    var isPDF = false
     func makeCoordinator() -> ImageCandidateListCoordinator { .init(choices: choices) }
     func makeNSView(context: Context) -> NSScrollView {
         let table = NativeFileTableView()
@@ -14,8 +15,8 @@ struct ImageCandidateList: NSViewRepresentable {
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         let column = NSTableColumn(identifier: .init("image")); column.minWidth = 120; column.width = 280; column.maxWidth = 3000; column.resizingMask = [.autoresizingMask]
         table.addTableColumn(column); table.delegate = context.coordinator; table.dataSource = context.coordinator
-        table.setAccessibilityLabel("Images ordered by resemblance")
-        table.setAccessibilityHelp("Use the arrow keys to choose an image for comparison. This order does not mean identical content.")
+        table.setAccessibilityLabel(isPDF ? "PDFs ordered by resemblance" : "Images ordered by resemblance")
+        table.setAccessibilityHelp("Use the arrow keys to choose a file for visual comparison.")
         let scroll = DuplicateMatchScrollView(); scroll.documentView = table; scroll.drawsBackground = false
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
         scroll.verticalScroller?.controlSize = .small; scroll.horizontalScrollElasticity = .none

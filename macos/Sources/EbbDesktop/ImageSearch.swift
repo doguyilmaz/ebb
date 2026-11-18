@@ -55,11 +55,11 @@ final class ImageSearch: ObservableObject {
                 while true {
                     try Task.checkCancellation()
                     guard self?.revision == token else { _ = await next.release(); return }
-                    guard state.id == request.id, state.path == request.path else { throw EbbClientError.invalidResponse }
+                    guard state.id == request.id, state.path == request.path, state.kind == request.kind else { throw EbbClientError.invalidResponse }
                     if state.state == "ready" { break }
                     if state.state == "cancelled" { self?.phase = .stopped(display); return }
                     guard state.state == "running" || state.state == "cancelling" else {
-                        throw EbbClientError.http(status: 409, message: state.error ?? "This image inventory is no longer available. Search again.", code: "image-catalog-unavailable")
+                        throw EbbClientError.http(status: 409, message: state.error ?? "This inventory is no longer available. Search again.", code: "image-catalog-unavailable")
                     }
                     self?.phase = .discovering(request, snapshot: state, previous: display)
                     // Bounded polling belongs only to this active private job.
@@ -72,6 +72,7 @@ final class ImageSearch: ObservableObject {
                 try Task.checkCancellation()
                 guard self?.revision == token else { _ = await next.release(); return }
                 guard result.id == request.id, result.summary.root == request.path,
+                      (result.comparison.pdfPageCount != nil) == (request.kind == .pdf),
                       result.comparison.reference.path == referencePath, result.expires > Date() else { throw EbbClientError.invalidResponse }
                 self?.accept(result, token: token)
             } catch {
@@ -130,8 +131,9 @@ final class ImageSearch: ObservableObject {
 
     private func previewOwner(_ request: DuplicatePreviewRequest, id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
         guard case .ready(let result) = phase, result.id == id, result.expires > Date(),
-              let job, job.request.id == id, request.page == 1 else { throw DuplicatePreviewError.unverified }
-        let base = request.selectingResolution(.thumbnail)
+              let job, job.request.id == id, request.page > 0,
+              request.page <= (result.comparison.pdfPageCount ?? 1) else { throw DuplicatePreviewError.unverified }
+        let base = request.selectingPage(1).selectingResolution(.thumbnail)
         guard base == result.comparison.reference || result.comparison.ranked.contains(where: { $0.candidate == base }) else { throw DuplicatePreviewError.unverified }
         return (job, result)
     }

@@ -120,6 +120,43 @@ func TestImageCatalogPagesChecksAndImmutableDisplayKeepDiskStateSeparate(t *test
 	}
 }
 
+func TestPDFCatalogAdmitsOnlyPDFsAndKeepsExactResultsSeparate(t *testing.T) {
+	a, root := imageCatalogFixture(t)
+	ctx := context.Background()
+	pdf := filepath.Join(root, "A/reference.PDF")
+	write(t, pdf, 1234)
+	id := strings.Repeat("9", 32)
+	if _, err := a.StartImageCatalogContext(ctx, api.ImageCatalogRequest{ID: id, Path: root, Kind: "video"}, nil, nil); !errors.Is(err, ErrImageCatalogRequest) {
+		t.Fatalf("unknown visual kind admitted: %v", err)
+	}
+	if _, err := a.StartImageCatalogContext(ctx, api.ImageCatalogRequest{ID: id, Path: root, Kind: "pdf"}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	ready, err := a.ImageCatalog(ctx, id, true)
+	if err != nil || ready.State != "ready" || ready.Kind != "pdf" || ready.Summary == nil || ready.Summary.Candidates != 1 {
+		t.Fatalf("PDF inventory: %+v %v", ready, err)
+	}
+	page, err := a.ImageCatalogPage(ctx, id, 0, 256)
+	if err != nil || len(page.Page.Candidates) != 1 || page.Page.Candidates[0].Path != pdf || page.Page.Candidates[0].LogicalBytes != 1234 {
+		t.Fatalf("PDF candidate: %+v %v", page, err)
+	}
+	if _, err := a.CheckImageCatalog(ctx, id, []string{filepath.Join(root, "A/copy.png")}); !errors.Is(err, ErrImageCatalogChanged) {
+		t.Fatalf("photo admitted to PDF file check: %v", err)
+	}
+	if checked, err := a.CheckImageCatalog(ctx, id, []string{pdf}); err != nil || len(checked.Candidates) != 1 || checked.Candidates[0].Stamp.Ino == 0 {
+		t.Fatalf("PDF lost its private file proof: %+v %v", checked, err)
+	}
+	if _, err := a.FolderDuplicates(ctx, id, false); !errors.Is(err, ErrNoFolderSearch) {
+		t.Fatalf("PDF comparison became an exact-copy owner: %v", err)
+	}
+	if err := os.WriteFile(pdf, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.CheckImageCatalog(ctx, id, []string{pdf}); !errors.Is(err, ErrImageCatalogChanged) {
+		t.Fatalf("changed PDF kept its proof: %v", err)
+	}
+}
+
 func TestImageCatalogCancelBeforeStartCannotLeaveALateWorker(t *testing.T) {
 	a, root := imageCatalogFixture(t)
 	for i := range 70 {

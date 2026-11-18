@@ -9,11 +9,13 @@ import (
 type ImageCatalogRequest struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`
+	Kind string `json:"kind,omitempty"` // empty for images, pdf for PDF documents
 }
 
 type ImageCatalogState struct {
 	ID        string                       `json:"id"`
 	Path      string                       `json:"path"`
+	Kind      string                       `json:"kind,omitempty"`
 	State     string                       `json:"state"`
 	Created   time.Time                    `json:"created"`
 	Expires   time.Time                    `json:"expires"`

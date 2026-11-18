@@ -18,7 +18,7 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
-def run(helper, test_bundle, developer, render=None):
+def run(helper, test_bundle, developer, render=None, pdf=False):
     helper, test_bundle, developer = (path.resolve(strict=True) for path in (helper, test_bundle, developer))
     runner = developer / "usr/bin/xctest"
     check(helper.is_file() and os.access(helper, os.X_OK), "helper must be executable")
@@ -51,14 +51,18 @@ def run(helper, test_bundle, developer, render=None):
                     pass
                 time.sleep(0.05)
             check(discovered, "owned helper did not publish its discovery record")
-            test_environment = dict(environment, DEVELOPER_DIR=str(developer), EBB_IMAGE_UI_PROBE="1")
-            completed = subprocess.run([str(runner), "-XCTest", "EbbDesktopTests.ImageSearchIntegrationTests/testNativeImageWorkspaceAndGuardedPreviewsAgainstOwnedHelper", str(test_bundle)],
+            test_environment = dict(environment, DEVELOPER_DIR=str(developer), EBB_IMAGE_UI_PROBE="pdf" if pdf else "1")
+            test = "testNativePDFWorkspaceAndOrderedPageComparisonAgainstOwnedHelper" if pdf else "testNativeImageWorkspaceAndGuardedPreviewsAgainstOwnedHelper"
+            completed = subprocess.run([str(runner), "-XCTest", "EbbDesktopTests.ImageSearchIntegrationTests/" + test, str(test_bundle)],
                                        env=test_environment, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=150)
             output = completed.stdout + completed.stderr
-            check(completed.returncode == 0, "native image workspace probe failed: " + output[-10000:])
-            marker = "ok    native visual workspace, paired guarded previews, changed/unowned/retired rejection"
-            check(marker in output and "Executed 1 test" in output, "native image catalog completion evidence missing")
-            check(not (state / "last.json").exists(), "native image catalog created a global scan")
+            check(completed.returncode == 0, "native comparison probe failed: " + output[-10000:])
+            marker = ("ok    native PDF workspace, ordered pages, skipped files and guarded previews" if pdf else
+                      "ok    native visual workspace, paired guarded previews, changed/unowned/retired rejection")
+            check(marker in output and "Executed 1 test" in output, "native comparison completion evidence missing")
+            check(not (state / "last.json").exists(), "native comparison created a global scan")
+            if pdf:
+                evidence["measurement"] = next(line for line in output.splitlines() if line.startswith("PDF fixture:"))
             if render:
                 shutil.copyfile(home / "comparison.png", render)
             evidence.update(nativeWorkspaceChecks=[marker], nativeWorkspaceMounted=True, globalScanCreated=False, nativeAppLaunchedOrRegistered=False)
@@ -87,8 +91,9 @@ if __name__ == "__main__":
     parser.add_argument("--developer", type=Path, default=Path("/Applications/Xcode-26.6.0.app/Contents/Developer"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--render", type=Path)
+    parser.add_argument("--pdf", action="store_true", help="Exercise the Similar PDFs workspace")
     args = parser.parse_args()
-    evidence = run(args.helper, args.test_bundle, args.developer, args.render)
+    evidence = run(args.helper, args.test_bundle, args.developer, args.render, pdf=args.pdf)
     if args.output:
         args.output.write_text(json.dumps(evidence, indent=2) + "\n")
     print(json.dumps(evidence, indent=2))

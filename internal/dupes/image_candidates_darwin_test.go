@@ -257,7 +257,7 @@ func TestImageCandidatesRecaptureFreshMetadataAndRejectChangedParents(t *testing
 		t.Fatal(err)
 	}
 	replaceInnerWithAlias(t, []string{path})
-	owner, err := imageCandidates(context.Background(), inventory, time.Now(), nil)
+	owner, err := visualCandidates(context.Background(), inventory, false, time.Now(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

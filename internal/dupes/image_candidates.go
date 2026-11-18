@@ -14,14 +14,14 @@ import (
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
-// Metadata discovery is separate from the native analyzer's 512-candidate /
-// 512-MiB work batches. A search owner must partition content work explicitly.
-// Limits include skipped image paths; no first-N subset is returned on failure.
+// Metadata discovery is separate from the native analyzers' work batches.
+// Limits count skipped paths as well, and overflow fails the entire catalog.
 const MaxImageCandidates = 20_000
+const MaxPDFCandidates = 512
 const MaxImageFileBytes uint64 = 32 << 20
 
 var ErrImageCandidateLimit = errors.New("this folder exceeds the visual comparison limit; choose a smaller folder")
-var ErrImageCandidateUnavailable = errors.New("image inventory changed or is unavailable; search the folder again")
+var ErrImageCandidateUnavailable = errors.New("visual inventory changed or is unavailable; search the folder again")
 
 // ImageCandidate is display/read metadata, never content equality or removal
 // authority. It includes shared files because visual comparison is not reclaiming.
@@ -60,15 +60,23 @@ type ImageCandidates struct {
 }
 
 func InspectImageCandidates(ctx context.Context, path string, progress func(walk.Progress)) (*ImageCandidates, error) {
+	return inspectVisualCandidates(ctx, path, false, progress)
+}
+
+func InspectPDFCandidates(ctx context.Context, path string, progress func(walk.Progress)) (*ImageCandidates, error) {
+	return inspectVisualCandidates(ctx, path, true, progress)
+}
+
+func inspectVisualCandidates(ctx context.Context, path string, pdf bool, progress func(walk.Progress)) (*ImageCandidates, error) {
 	start := time.Now()
 	inventory, err := inspectFolder(ctx, path, true, progress)
 	if err != nil {
 		return nil, err
 	}
-	return imageCandidates(ctx, inventory, start, progress)
+	return visualCandidates(ctx, inventory, pdf, start, progress)
 }
 
-func imageCandidates(ctx context.Context, inventory *FolderInventory, start time.Time, progress func(walk.Progress)) (*ImageCandidates, error) {
+func visualCandidates(ctx context.Context, inventory *FolderInventory, pdf bool, start time.Time, progress func(walk.Progress)) (*ImageCandidates, error) {
 	if err := inventory.Revalidate(ctx); err != nil {
 		return nil, err
 	}
@@ -78,10 +86,14 @@ func imageCandidates(ctx context.Context, inventory *FolderInventory, start time
 	owner := &ImageCandidates{location: inventory.location, parents: map[string]walk.InspectionLocation{}, byPath: map[string]ImageCandidate{}}
 	owner.report = ImageCandidateReport{Root: inventory.location.Path(), Time: start, ObservedFiles: inventory.files, Problems: inventory.problems,
 		Candidates: []ImageCandidate{}, Skipped: []ImageCandidateSkip{}}
+	limit, phase := MaxImageCandidates, "checking-images"
+	if pdf {
+		limit, phase = MaxPDFCandidates, "checking-pdfs"
+	}
 	publish := func(force bool) {
 		count := len(owner.report.Candidates) + len(owner.report.Skipped)
 		if progress != nil && (force || count == 1 || count%16 == 0) {
-			progress(walk.Progress{Phase: "checking-images", Files: uint64(count), Bytes: owner.report.EncodedBytes,
+			progress(walk.Progress{Phase: phase, Files: uint64(count), Bytes: owner.report.EncodedBytes,
 				Path: owner.report.Root, Elapsed: time.Since(start)})
 		}
 	}
@@ -97,11 +109,11 @@ func imageCandidates(ctx context.Context, inventory *FolderInventory, start time
 			}
 			continue
 		}
-		if !imageCandidateExtension(node.Name) {
+		if (pdf && !strings.EqualFold(filepath.Ext(node.Name), ".pdf")) || (!pdf && !imageCandidateExtension(node.Name)) {
 			owner.report.NonImageFiles++
 			continue
 		}
-		if len(owner.report.Candidates)+len(owner.report.Skipped) >= MaxImageCandidates {
+		if len(owner.report.Candidates)+len(owner.report.Skipped) >= limit {
 			return nil, ErrImageCandidateLimit
 		}
 		path := inventory.tree.Path(node.ID)

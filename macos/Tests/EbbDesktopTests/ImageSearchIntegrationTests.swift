@@ -8,16 +8,27 @@ import XCTest
 
 @MainActor
 final class ImageSearchIntegrationTests: XCTestCase {
-    func testNativeImageWorkspaceAndGuardedPreviewsAgainstOwnedHelper() async throws {
+    private func ownedHelper(probe: String) async throws -> (EbbClient, Status, Health, URL) {
         let env = ProcessInfo.processInfo.environment
-        guard env["EBB_IMAGE_UI_PROBE"] == "1" else { throw XCTSkip("Run scripts/native-image-ui-smoke.py") }
-        guard env["EBB_SANDBOX"] == "1", let home = env["EBB_HOME"], let rawPort = env["EBB_PORT"], let port = Int(rawPort), (1...65535).contains(port) else { XCTFail("Owned sandbox required"); return }
+        guard env["EBB_IMAGE_UI_PROBE"] == probe else { throw XCTSkip("Run scripts/native-image-ui-smoke.py") }
+        guard env["EBB_SANDBOX"] == "1", let home = env["EBB_HOME"], let rawPort = env["EBB_PORT"], let port = Int(rawPort), (1...65535).contains(port) else {
+            throw NSError(domain: "Owned sandbox required", code: 1)
+        }
         let root = URL(fileURLWithPath: home).resolvingSymlinksInPath(), fixture = URL(fileURLWithPath: home).resolvingSymlinksInPath().deletingLastPathComponent()
-        guard fixture.deletingLastPathComponent().path == URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path, fixture.lastPathComponent.hasPrefix("ebb-native-image-ui-"), root.lastPathComponent == "home" else { XCTFail("Refusing non-owned fixture"); return }
+        guard fixture.deletingLastPathComponent().path == URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path, fixture.lastPathComponent.hasPrefix("ebb-native-image-ui-"), root.lastPathComponent == "home" else {
+            throw NSError(domain: "Refusing non-owned fixture", code: 1)
+        }
         let token = try String(contentsOf: root.appendingPathComponent(".local/state/ebb/ui-token"), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
         let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/api/v1")), token: token)
         let status: Status = try await client.get("/status"), health: Health = try await client.get("/health")
-        guard status.sandboxed, URL(fileURLWithPath: status.defaultRoot).resolvingSymlinksInPath() == root, status.last == nil, !status.scan.running else { XCTFail("Refusing live/scanned helper"); return }
+        guard status.sandboxed, URL(fileURLWithPath: status.defaultRoot).resolvingSymlinksInPath() == root, status.last == nil, !status.scan.running else {
+            throw NSError(domain: "Refusing live/scanned helper", code: 1)
+        }
+        return (client, status, health, root)
+    }
+
+    func testNativeImageWorkspaceAndGuardedPreviewsAgainstOwnedHelper() async throws {
+        let (client, status, health, root) = try await ownedHelper(probe: "1")
         let folder = root.appendingPathComponent("Pictures/Coastal journey")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var originals: [String: Data] = [:]
@@ -69,5 +80,127 @@ final class ImageSearchIntegrationTests: XCTestCase {
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         XCTAssertNil(store.reviewPlan); XCTAssertNil(store.status?.last)
         print("ok    native visual workspace, paired guarded previews, changed/unowned/retired rejection")
+    }
+
+    func testNativePDFWorkspaceAndOrderedPageComparisonAgainstOwnedHelper() async throws {
+        let (client, status, health, root) = try await ownedHelper(probe: "pdf")
+        let folder = root.appendingPathComponent("Documents/Coastal Field Reports")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var originals: [URL: Data] = [:]
+        func write(_ name: String, pages: [Int], password: String? = nil) throws -> URL {
+            let file = folder.appendingPathComponent(name)
+            let bytes = try pdf(pages: pages, title: name, password: password)
+            try bytes.write(to: file)
+            originals[file] = bytes
+            return file
+        }
+        let reference = try write("Reference.pdf", pages: [0, 1])
+        let samePages = try write("Archive Edition.PDF", pages: [0, 1])
+        let newBackPage = try write("Revised Field Report.pdf", pages: [0, 2])
+        let reversed = try write("Reordered Pages.pdf", pages: [1, 0])
+        let onePage = try write("Cover Only.pdf", pages: [0])
+        let longer = try write("Full Field Journal.pdf", pages: Array(repeating: 1, count: 13))
+        let encrypted = try write("Locked Report.pdf", pages: [0, 1], password: "fixture")
+        for index in 0..<32 { _ = try write("Field Report \(index.formatted(.number.precision(.integerLength(2)))).pdf", pages: [0, index % 2 == 0 ? 2 : 1]) }
+        let alias = folder.appendingPathComponent("Link.pdf")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: reference)
+        let broken = folder.appendingPathComponent("Broken Report.pdf")
+        try Data("Not a PDF".utf8).write(to: broken)
+        let ignored = folder.appendingPathComponent("field-notes.txt")
+        try Data("Notes".utf8).write(to: ignored)
+        XCTAssertNotEqual(originals[reference], originals[samePages], "Different PDF bytes must compare as visual copies only")
+
+        let store = EbbStore()
+        store.connection = .ready(client); store.status = status; store.engineCapabilities = Set(health.capabilities ?? [])
+        store.section = .duplicates; store.duplicateMode = .pdfs
+        XCTAssertTrue(store.supportsVisualSearch(.pdf))
+        store.pdfChoices.folder = folder.path; store.pdfChoices.reference = reference.path
+        addTeardownBlock { await store.stop() }
+        let finished = expectation(description: "PDF search settled")
+        let observer = store.pdfSearch.$phase.sink {
+            switch $0 { case .ready: finished.fulfill(); case .failed(_, let message): XCTFail(message); finished.fulfill(); default: break }
+        }
+        let start = DispatchTime.now()
+        store.findSimilarVisuals(in: folder.path, referencePath: reference.path, kind: .pdf)
+        await fulfillment(of: [finished], timeout: 30); observer.cancel()
+        let milliseconds = (DispatchTime.now().uptimeNanoseconds - start.uptimeNanoseconds) / 1_000_000
+        let result = try XCTUnwrap(store.pdfSearch.phase.displayed)
+        XCTAssertNil(store.imageSearch.phase.displayed)
+        XCTAssertEqual(result.comparison.pdfPageCount, 2)
+        XCTAssertEqual(result.comparison.ranked.count, 35)
+        let byPath = Dictionary(uniqueKeysWithValues: result.comparison.ranked.map { ($0.candidate.path, $0) })
+        let unchanged = try XCTUnwrap(byPath[samePages.path])
+        let changed = try XCTUnwrap(byPath[newBackPage.path])
+        XCTAssertEqual(unchanged.distance, 0)
+        XCTAssertNil(unchanged.largestDifferencePage)
+        XCTAssertGreaterThan(changed.distance, 0)
+        XCTAssertEqual(changed.largestDifferencePage, 2)
+        XCTAssertGreaterThan(try XCTUnwrap(byPath[reversed.path]).distance, 0)
+        let skips = Dictionary(uniqueKeysWithValues: result.comparison.skipped.map { ($0.candidate.path, $0.reason) })
+        guard case .differentPDFPageCount? = skips[onePage.path], case .tooManyPDFPages? = skips[longer.path],
+              case .unsupportedPDF? = skips[encrypted.path], case .unsupportedPDF? = skips[broken.path] else {
+            XCTFail("Expected explicit PDF skip reasons, got \(skips)"); return
+        }
+        XCTAssertNil(byPath[alias.path]); XCTAssertNil(byPath[ignored.path])
+        let workspace = DuplicatesView(store: store).buttonStyle(EbbButtonStyle())
+            .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, .light)
+        let (host, window) = AppLibraryFixture.mount(workspace, size: CGSize(width: 900, height: 704), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        store.pdfChoices.selectedPath = changed.candidate.path
+        let deadline = Date().addingTimeInterval(5)
+        while AppLibraryFixture.views(host).compactMap({ $0 as? DuplicateImageInspectionView }).count != 2, Date() < deadline {
+            try await Task.sleep(nanoseconds: 10_000_000); host.layoutSubtreeIfNeeded()
+        }
+        let frames = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }.map { $0.convert($0.bounds, to: host) }
+        XCTAssertEqual(frames.count, 2)
+        XCTAssertTrue(frames.allSatisfy { $0.height > 180 && host.bounds.insetBy(dx: -1, dy: -1).contains($0) })
+        let pageLabels = try RenderedViewText.frames(in: host, labels: ["Page 1 of 2"])
+        XCTAssertNotNil(pageLabels["Page 1 of 2"])
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent("comparison.png"))
+
+        let selectedPage = changed.candidate.selectingPage(2)
+        let preview = try await store.pdfSearch.loadPreview(selectedPage, resultID: result.id)
+        XCTAssertEqual(preview.detail, "Page 2 of 2")
+        for candidate in [selectedPage.selectingPage(3), changed.candidate.selectingPage(0)] {
+            do { _ = try await store.pdfSearch.loadPreview(candidate, resultID: result.id); XCTFail("Out-of-range page admitted") }
+            catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
+        }
+        for (url, bytes) in originals { XCTAssertEqual(try Data(contentsOf: url), bytes) }
+        try Data("owned changed file".utf8).write(to: newBackPage, options: .atomic)
+        do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: result.id); XCTFail("Changed PDF admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
+        await store.pdfSearch.cancel().value
+        do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: result.id); XCTFail("Retired PDF admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
+        XCTAssertNil(store.reviewPlan); XCTAssertNil(store.status?.last)
+        print("ok    native PDF workspace, ordered pages, skipped files and guarded previews")
+        print("PDF fixture: \(result.comparison.ranked.count) ranked · \(result.comparison.skipped.count) skipped · \(milliseconds) ms")
+    }
+
+    private func pdf(pages: [Int], title: String, password: String?) throws -> Data {
+        let data = NSMutableData()
+        let consumer = try XCTUnwrap(CGDataConsumer(data: data as CFMutableData))
+        var box = CGRect(x: 0, y: 0, width: 420, height: 560)
+        var options = [kCGPDFContextTitle as String: title]
+        if let password {
+            options[kCGPDFContextOwnerPassword as String] = "owned-fixture"
+            options[kCGPDFContextUserPassword as String] = password
+        }
+        let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &box, options as CFDictionary))
+        for variant in pages {
+            context.beginPDFPage(nil)
+            context.setFillColor(CGColor(red: 0.11, green: 0.3, blue: 0.39, alpha: 1))
+            context.fill(CGRect(x: 42, y: 438, width: 336, height: 73))
+            let blocks = variant == 0 ? [CGRect(x: 42, y: 96, width: 336, height: 308)] :
+                variant == 1 ? [CGRect(x: 42, y: 130, width: 336, height: 166), CGRect(x: 42, y: 312, width: 336, height: 52)] :
+                [CGRect(x: 42, y: 96, width: 112, height: 308), CGRect(x: 180, y: 208, width: 198, height: 196)]
+            context.setFillColor(CGColor(red: 0.25, green: 0.63, blue: 0.63, alpha: 1))
+            context.fill(blocks)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
     }
 }

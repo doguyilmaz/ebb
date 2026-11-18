@@ -12,7 +12,7 @@ struct ImageSearchPreviewCard: View {
         _preview = StateObject(wrappedValue: DuplicatePreviewState(load: { [weak owner] request in
             guard let owner else { throw CancellationError() }
             return try await owner.loadPreview(request, resultID: resultID)
-        }, cache: cache, request: request))
+        }, cache: request.isPDF ? nil : cache, request: request))
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -20,14 +20,16 @@ struct ImageSearchPreviewCard: View {
                 Text(role).font(.system(size: 14, weight: .semibold)).foregroundStyle(role == "Reference" ? EbbTheme.tide : EbbTheme.ink)
                 Spacer(minLength: 4)
                 Button { reveal(request.path) } label: { Image(systemName: "arrow.up.forward.square") }
-                    .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(role.lowercased()) image in Finder")
+                    .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(role.lowercased()) file in Finder")
             }.frame(height: 24)
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(EbbTheme.paper)
                 switch preview.phase {
                 case .idle, .loading: ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) preview")
-                case .ready(let image, _):
+                case .ready(let image, _) where preview.pageNumber == request.page:
                     DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: { preview.improveDetail() }).padding(8)
+                case .ready:
+                    ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) page \(request.page)")
                 case .failed(let message):
                     VStack(spacing: 10) {
                         Image(systemName: "photo.badge.exclamationmark").font(.system(size: 26))
@@ -51,8 +53,10 @@ struct ImageSearchPreviewCard: View {
                     Text(DiskFormat.fileDate(request.modified)).lineLimit(1)
                 }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
             }.frame(height: 64, alignment: .topLeading).help(request.path)
-                .accessibilityElement(children: .contain).accessibilityLabel(role + " image details")
+                .accessibilityElement(children: .contain).accessibilityLabel(role + " file details")
         }.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            .onAppear { preview.start(request) }.onDisappear { preview.cancel() }
+            .onAppear { preview.start(request) }
+            .onChange(of: request) { preview.start($0) }
+            .onDisappear { preview.cancel() }
     }
 }

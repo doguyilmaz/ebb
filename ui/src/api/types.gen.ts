@@ -547,6 +547,7 @@ export interface FolderDuplicatesState {
 export interface ImageCatalogRequest {
   id: string;
   path: string;
+  kind?: string;
 }
 
 export interface ImageCandidateSummary {
@@ -565,6 +566,7 @@ export interface ImageCandidateSummary {
 export interface ImageCatalogState {
   id: string;
   path: string;
+  kind?: string;
   state: string;
   created: string;
   expires: string;

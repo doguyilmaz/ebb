@@ -9,12 +9,14 @@ public actor DuplicatePreviewLoader {
     init(read: @escaping @Sendable (DuplicatePreviewRequest) throws -> Data) { self.read = read }
     public func load(_ request: DuplicatePreviewRequest) async throws -> DuplicatePreview {
         try Task.checkCancellation()
-        let isPDF = URL(fileURLWithPath: request.path).pathExtension.lowercased() == "pdf"
+        let isPDF = request.isPDF
         guard request.page > 0, isPDF || request.page == 1 else { throw DuplicatePreviewError.invalidPage }
         let data = try read(request)
         try Task.checkCancellation()
         let preview = try autoreleasepool {
-            if isPDF { return try pdf(data, pageNumber: request.page, maximumPixels: request.resolution.maximumPixels) }
+            if isPDF {
+                return try DuplicatePDFDocument(data: data).preview(pageNumber: request.page, maximumPixels: request.resolution.maximumPixels)
+            }
             guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
                   let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
                   let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
@@ -32,18 +34,33 @@ public actor DuplicatePreviewLoader {
         try Task.checkCancellation()
         return preview
     }
-    private func pdf(_ data: Data, pageNumber: Int, maximumPixels: Int) throws -> DuplicatePreview {
+}
+
+struct DuplicatePDFDocument {
+    private let document: CGPDFDocument
+    var pageCount: Int { document.numberOfPages }
+
+    init(data: Data) throws {
         guard let provider = CGDataProvider(data: data as CFData), let document = CGPDFDocument(provider),
               !document.isEncrypted else { throw DuplicatePreviewError.unsupported }
-        guard pageNumber <= document.numberOfPages, let page = document.page(at: pageNumber) else { throw DuplicatePreviewError.invalidPage }
+        self.document = document
+    }
+
+    func preview(pageNumber: Int, maximumPixels: Int) throws -> DuplicatePreview {
+        guard pageNumber > 0, pageNumber <= pageCount, let page = document.page(at: pageNumber) else { throw DuplicatePreviewError.invalidPage }
         let box = page.getBoxRect(.mediaBox)
-        guard box.width.isFinite, box.height.isFinite, box.width > 0, box.height > 0 else { throw DuplicatePreviewError.unsupported }
+        guard box.minX.isFinite, box.minY.isFinite, box.width.isFinite, box.height.isFinite,
+              box.width > 0, box.height > 0 else { throw DuplicatePreviewError.unsupported }
         let rotation = ((page.rotationAngle % 360) + 360) % 360
         let sideways = rotation == 90 || rotation == 270
         let pageSize = CGSize(width: sideways ? box.height : box.width,
                               height: sideways ? box.width : box.height)
-        let factor = CGFloat(maximumPixels) / max(pageSize.width, pageSize.height)
-        let width = max(1, Int(pageSize.width * factor)), height = max(1, Int(pageSize.height * factor))
+        let longestSide = max(pageSize.width, pageSize.height)
+        let width = max(1, Int((pageSize.width / longestSide) * CGFloat(maximumPixels)))
+        let height = max(1, Int((pageSize.height / longestSide) * CGFloat(maximumPixels)))
+        guard (CGFloat(width) / pageSize.width).isFinite, (CGFloat(height) / pageSize.height).isFinite else {
+            throw DuplicatePreviewError.unsupported
+        }
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw DuplicatePreviewError.unavailable }
         let rect = CGRect(x: 0, y: 0, width: width, height: height)
@@ -55,6 +72,6 @@ public actor DuplicatePreviewLoader {
         context.concatenate(page.getDrawingTransform(.mediaBox, rect: CGRect(origin: .zero, size: pageSize), rotate: 0, preserveAspectRatio: true))
         context.drawPDFPage(page)
         guard let image = context.makeImage() else { throw DuplicatePreviewError.unavailable }
-        return DuplicatePreview(image: image, detail: "Page \(pageNumber) of \(document.numberOfPages)", pageCount: document.numberOfPages)
+        return DuplicatePreview(image: image, detail: "Page \(pageNumber) of \(pageCount)", pageCount: pageCount)
     }
 }

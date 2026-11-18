@@ -14,6 +14,8 @@ final class EbbStore: ObservableObject {
                 folderDuplicateSearch.cancel(clear: true)
                 imageSearch.cancel(clear: true)
                 imageChoices.reset()
+                pdfSearch.cancel(clear: true)
+                pdfChoices.reset()
             }
         }
     }
@@ -100,6 +102,8 @@ final class EbbStore: ObservableObject {
     @Published var duplicateMode: DuplicateMode = .exact
     let imageChoices = ImageSearchChoices()
     let imageSearch: ImageSearch
+    let pdfChoices = ImageSearchChoices()
+    let pdfSearch = ImageSearch()
     private var imageSearchChanges: AnyCancellable?
     private var folderDuplicateChanges: AnyCancellable?
     @Published var reviewPlan: Plan?
@@ -160,7 +164,8 @@ final class EbbStore: ObservableObject {
         appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         removedAppsChanges = self.removedApps.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         folderDuplicateChanges = folderDuplicateSearch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        imageSearchChanges = self.imageSearch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        imageSearchChanges = self.imageSearch.objectWillChange.merge(with: pdfSearch.objectWillChange)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
         bindApplicationObservation()
     }
 
@@ -170,7 +175,7 @@ final class EbbStore: ObservableObject {
     }
 
     var scanRunning: Bool { status?.scan.running == true || progress != nil }
-    var duplicateRunning: Bool { duplicates?.running == true || folderDuplicateSearch.isBusy || imageSearch.isBusy }
+    var duplicateRunning: Bool { duplicates?.running == true || folderDuplicateSearch.isBusy || imageSearch.isBusy || pdfSearch.isBusy }
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
@@ -212,6 +217,7 @@ final class EbbStore: ObservableObject {
             await appInspection.stop()
             await folderDuplicateSearch.stop()
             await imageSearch.stop()
+            await pdfSearch.stop()
             appsState.resetConnection()
             engineCapabilities = capabilities
             supportsAppRemovalSelection = false
@@ -274,6 +280,7 @@ final class EbbStore: ObservableObject {
         await appInspection.stop()
         await folderDuplicateSearch.stop()
         await imageSearch.stop()
+        await pdfSearch.stop()
         await launcher.stop()
         connection = .opening
     }
@@ -483,6 +490,7 @@ final class EbbStore: ObservableObject {
     func stopDuplicates() async {
         guard !Task.isCancelled, let client, busyAction == nil else { return }
         if imageSearch.isBusy { await imageSearch.cancel().value; return }
+        if pdfSearch.isBusy { await pdfSearch.cancel().value; return }
         if folderDuplicateSearch.isBusy { await folderDuplicateSearch.cancel().value; return }
         busyAction = "Stopping duplicate search…"
         defer { if self.client === client { busyAction = nil } }

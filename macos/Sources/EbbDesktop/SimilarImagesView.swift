@@ -1,47 +1,58 @@
+import EbbCore
 import EbbRuntime
 import SwiftUI
 
 struct SimilarImagesView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var choices: ImageSearchChoices
+    let owner: ImageSearch
+    var kind: ImageCatalogRequest.Kind? = nil
     @State private var details = false
     @State private var coverage = false
-    private var result: ImageCatalogComparisonResult? { store.imageSearch.phase.displayed }
+    private var result: ImageCatalogComparisonResult? { owner.phase.displayed }
+    private var isPDF: Bool { kind == .pdf }
     private var unavailable: Int { (result?.catalogSkipped.count ?? 0) + (result?.comparison.skipped.count ?? 0) }
     var body: some View {
-        let status = ImageSearchStatus(store.imageSearch.phase)
+        let status = ImageSearchStatus(owner.phase, isPDF: isPDF)
+        let supported = store.supportsVisualSearch(kind) && store.client != nil
+        let canChoose = supported && !store.working && !choices.choosing
+        let type = isPDF ? "PDF" : "image"
+        let plural = isPDF ? "PDFs" : "images"
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                selection(title: "Folder", value: choices.folder.map(DiskFormat.locationName) ?? "Choose a folder", symbol: "folder", disabled: store.client == nil || store.working || choices.choosing || !store.supportsImageSearch) { Task { await store.chooseImageFolder() } }
-                selection(title: "Reference image", value: choices.reference.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Choose an image", symbol: "photo", disabled: store.client == nil || store.working || choices.choosing || choices.folder == nil || !store.supportsImageSearch) { Task { await store.chooseImageReference() } }
-                if store.imageSearch.isBusy {
+                selection(title: "Folder", value: choices.folder.map(DiskFormat.locationName) ?? "Choose a folder", symbol: "folder", disabled: !canChoose) { Task { await store.chooseImageFolder(kind: kind) } }
+                selection(title: "Reference " + type, value: choices.reference.map { URL(fileURLWithPath: $0).lastPathComponent } ?? (isPDF ? "Choose a PDF" : "Choose an image"),
+                          symbol: isPDF ? "doc.richtext" : "photo", disabled: !canChoose || choices.folder == nil) { Task { await store.chooseImageReference(kind: kind) } }
+                if owner.isBusy {
                     Button("Stop search") { Task { await store.stopDuplicates() } }.buttonStyle(EbbButtonStyle()).frame(width: 140)
                 } else {
-                    Button(result == nil ? "Compare images" : "Compare again") {
-                        if let folder = choices.folder, let reference = choices.reference { store.findSimilarImages(in: folder, referencePath: reference) }
+                    Button(result == nil ? "Compare " + plural : "Compare again") {
+                        if let folder = choices.folder, let reference = choices.reference { store.findSimilarVisuals(in: folder, referencePath: reference, kind: kind) }
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).frame(width: 140)
-                        .disabled(store.client == nil || store.working || choices.choosing || choices.folder == nil || choices.reference == nil || !store.supportsImageSearch)
+                        .disabled(!canChoose || choices.folder == nil || choices.reference == nil)
                 }
             }.frame(height: 68).padding(.horizontal, 24)
             HStack(spacing: 10) {
-                if store.imageSearch.isBusy { ProgressView().controlSize(.small).frame(width: 16) }
-                Text(store.supportsImageSearch && store.client != nil ? status.title : "Reconnect to an updated ebb engine to compare images.")
+                if owner.isBusy { ProgressView().controlSize(.small).frame(width: 16) }
+                Text(supported ? status.title : "Reconnect to an updated ebb engine to compare \(plural).")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 Spacer(minLength: 8)
-                if !store.supportsImageSearch || store.client == nil { Button("Reconnect") { Task { await store.reconnect() } }.buttonStyle(.borderless).disabled(store.working) }
-                Button { details = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).accessibilityLabel("Image search details")
+                if !supported { Button("Reconnect") { Task { await store.reconnect() } }.buttonStyle(.borderless).disabled(store.working) }
+                Button { details = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).accessibilityLabel("Comparison details")
                     .popover(isPresented: $details) {
                         WorkspaceScrollView { Text(status.detail).font(.system(size: 14)).textSelection(.enabled).padding(18).frame(maxWidth: .infinity, alignment: .leading) }.frame(width: 380, height: 180)
                     }
             }.frame(height: 40).padding(.horizontal, 24)
             if let result {
-                ImageComparisonWorkspace(result: result, rows: choices.rows(result), choices: choices, owner: store.imageSearch, reveal: store.reveal)
+                ImageComparisonWorkspace(result: result, rows: choices.rows(result), choices: choices, owner: owner, reveal: store.reveal)
+                    .id(isPDF ? result.id : "")
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
                 VStack(spacing: 14) {
-                    Image(systemName: "photo.stack").font(.system(size: 44, weight: .light)).foregroundStyle(EbbTheme.tide)
-                    Text(choices.reference == nil ? "Find another perspective" : "Ready to compare").font(.system(size: 22, weight: .semibold))
-                    Text("Explore edits, exports and different versions of an image.\nChoose a reference inside your folder to get started.")
+                    Image(systemName: isPDF ? "doc.on.doc" : "photo.stack").font(.system(size: 44, weight: .light)).foregroundStyle(EbbTheme.tide)
+                    Text(choices.reference == nil ? (isPDF ? "Find versions of a PDF" : "Find another perspective") : "Ready to compare").font(.system(size: 22, weight: .semibold))
+                    Text(isPDF ? "Choose a reference PDF of up to 12 pages.\nCompare it with PDFs that have the same number of pages." :
+                                 "Explore edits, exports and different versions of an image.\nChoose a reference inside your folder to get started.")
                         .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16))

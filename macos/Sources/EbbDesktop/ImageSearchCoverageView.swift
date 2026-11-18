@@ -6,7 +6,8 @@ struct ImageSearchCoverageView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Comparison coverage").font(.system(size: 17, weight: .semibold))
-            Text("\(result.comparison.ranked.count.formatted()) images compared. \((result.catalogSkipped.count + result.comparison.skipped.count).formatted()) skipped.").font(.system(size: 13))
+            let items = result.comparison.pdfPageCount == nil ? "images" : "PDFs"
+            Text("\(result.comparison.ranked.count.formatted()) \(items) compared. \((result.catalogSkipped.count + result.comparison.skipped.count).formatted()) skipped.").font(.system(size: 13))
             if result.summary.incompleteDirectories > 0 || result.summary.problems > 0 {
                 Text("\(result.summary.incompleteDirectories.formatted()) incomplete folders · \(result.summary.problems.formatted()) read issues").font(.system(size: 13)).foregroundStyle(EbbTheme.warning)
             }

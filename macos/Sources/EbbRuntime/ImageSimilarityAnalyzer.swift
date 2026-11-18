@@ -98,11 +98,11 @@ public actor ImageSimilarityAnalyzer {
               request.resultTime.utf8.count <= 256 else { throw ImageSimilarityError.invalidObservation }
     }
     private static func admit(_ request: DuplicatePreviewRequest) throws {
-        guard request.supported, request.page == 1, URL(fileURLWithPath: request.path).pathExtension.lowercased() != "pdf" else { throw ImageSimilarityError.unsupported }
+        guard request.supported, request.page == 1, !request.isPDF else { throw ImageSimilarityError.unsupported }
         guard request.logicalBytes > 0, request.logicalBytes <= DuplicatePreviewReader.maximumBytes else { throw ImageSimilarityError.tooLarge }
         guard request.stamp != nil else { throw ImageSimilarityError.unverified }
     }
-    private static func failure(_ error: Error) -> ImageSimilarityError {
+    static func failure(_ error: Error) -> ImageSimilarityError {
         if let error = error as? ImageSimilarityError { return error }
         guard let error = error as? DuplicatePreviewError else { return .analysisFailed }
         switch error {

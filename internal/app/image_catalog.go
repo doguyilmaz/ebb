@@ -32,7 +32,7 @@ func (a *App) StartImageCatalogContext(requestCtx context.Context, req api.Image
 	if err := requestCtx.Err(); err != nil {
 		return api.ImageCatalogState{}, err
 	}
-	if !validAppInspectionID(req.ID) || !folderSearchPath(req.Path) {
+	if !validAppInspectionID(req.ID) || !folderSearchPath(req.Path) || (req.Kind != "" && req.Kind != "pdf") {
 		return api.ImageCatalogState{}, ErrImageCatalogRequest
 	}
 	if err := dupes.CheckSearchFolder(req.Path); err != nil {
@@ -59,7 +59,7 @@ func (a *App) StartImageCatalogContext(requestCtx context.Context, req api.Image
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	now := a.Env.Now()
-	entry := &imageCatalogEntry{state: api.ImageCatalogState{ID: req.ID, Path: req.Path, State: "running", Created: now}, stop: cancel, done: make(chan struct{})}
+	entry := &imageCatalogEntry{state: api.ImageCatalogState{ID: req.ID, Path: req.Path, Kind: req.Kind, State: "running", Created: now}, stop: cancel, done: make(chan struct{})}
 	if a.imageCatalogs == nil {
 		a.imageCatalogs = map[string]*imageCatalogEntry{}
 	}
@@ -78,7 +78,7 @@ func (a *App) StartImageCatalogContext(requestCtx context.Context, req api.Image
 				return
 			}
 			phase := p.Phase
-			if phase != "checking-images" {
+			if phase != "checking-images" && phase != "checking-pdfs" {
 				phase = "discovering"
 			}
 			entry.state.Discovery = &api.Progress{Phase: phase, Path: p.Path, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, ElapsedMs: p.Elapsed.Milliseconds()}
@@ -89,7 +89,11 @@ func (a *App) StartImageCatalogContext(requestCtx context.Context, req api.Image
 			}
 		}
 		publish(walk.Progress{Path: req.Path, Phase: "discovering"})
-		result, workErr := dupes.InspectImageCandidates(ctx, req.Path, publish)
+		inspect := dupes.InspectImageCandidates
+		if req.Kind == "pdf" {
+			inspect = dupes.InspectPDFCandidates
+		}
+		result, workErr := inspect(ctx, req.Path, publish)
 		finish()
 		a.mu.Lock()
 		// Cancellation may win after the last metadata observation or while finish

@@ -11,13 +11,17 @@ struct DuplicatesView: View {
                     Picker("Comparison kind", selection: $store.duplicateMode) {
                         Text("Exact copies").tag(DuplicateMode.exact)
                         Text("Similar images").tag(DuplicateMode.images)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 260)
+                        Text("Similar PDFs").tag(DuplicateMode.pdfs)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 366)
                 }.frame(height: 32)
-                Text(store.duplicateMode == .exact ? "Identical content. Compare the copies, then choose what stays." : "Start with a photo. Explore the images that look closest to it.")
+                Text(store.duplicateMode.detail)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
             }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
-            if store.duplicateMode == .exact { ExactDuplicatesView(store: store) }
-            else { SimilarImagesView(store: store, choices: store.imageChoices) }
+            switch store.duplicateMode {
+            case .exact: ExactDuplicatesView(store: store)
+            case .images: SimilarImagesView(store: store, choices: store.imageChoices, owner: store.imageSearch)
+            case .pdfs: SimilarImagesView(store: store, choices: store.pdfChoices, owner: store.pdfSearch, kind: .pdf)
+            }
         }
     }
 }

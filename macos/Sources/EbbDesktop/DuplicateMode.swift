@@ -1,1 +1,11 @@
-enum DuplicateMode { case exact, images }
+enum DuplicateMode {
+    case exact, images, pdfs
+
+    var detail: String {
+        switch self {
+        case .exact: "Identical content. Compare the copies, then choose what stays."
+        case .images: "Start with a photo. Explore the images that look closest to it."
+        case .pdfs: "Compare the pages of local PDFs side by side."
+        }
+    }
+}

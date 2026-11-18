@@ -21,6 +21,7 @@ public struct DuplicatePreviewRequest: Hashable, Sendable {
     public func selectingResolution(_ resolution: DuplicatePreviewResolution) -> Self {
         Self(path: path, logicalBytes: logicalBytes, modified: modified, resultTime: resultTime, stamp: stamp, page: page, resolution: resolution)
     }
+    public var isPDF: Bool { URL(fileURLWithPath: path).pathExtension.lowercased() == "pdf" }
     public var supported: Bool {
         ["pdf", "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "bmp", "webp", "avif"].contains(URL(fileURLWithPath: path).pathExtension.lowercased())
     }
