@@ -59,4 +59,22 @@ final class PreferencesValidationLayoutTests: XCTestCase {
             }
         }
     }
+
+    func testCompactFieldEditsTheDraftAndReflectsExternalValues() throws {
+        let state = PreferencesState()
+        state.staleDays = "90"
+        let (host, window) = AppLibraryFixture.mount(PreferencesScanPane(state: state, chooseFolder: {}))
+        defer { window.contentView = nil }
+        let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == "90" })
+        XCTAssertEqual(field.stringValue, "90")
+        field.stringValue = "abc"
+        let delegate = try XCTUnwrap(field.delegate)
+        delegate.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
+        XCTAssertEqual(state.staleDays, "abc")
+        state.staleDays = "35"
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(field.stringValue, "35")
+        XCTAssertEqual(field.accessibilityLabel(), "Old files after days")
+        XCTAssertEqual(field.bounds.height, 25)
+    }
 }

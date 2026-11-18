@@ -19,9 +19,9 @@ struct PreferencesScanPane: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("Old files").font(.system(size: 14, weight: .medium))
                         HStack {
-                            TextField("90", text: $state.staleDays).controlSize(.regular).frame(width: 90, height: 28)
-                                .accessibilityLabel("Old files after days")
-                                .accessibilityHint(state.staleDaysIssue ?? "Enter a whole number from 1 to 3650.")
+                            PreferenceCompactTextField("90", text: $state.staleDays, label: "Old files after days",
+                                                       hint: state.staleDaysIssue ?? "Enter a whole number from 1 to 3650.")
+                                .frame(width: 90, height: 28)
                             Text("days without changes").foregroundStyle(EbbTheme.secondary)
                         }
                         PreferenceFieldHint(hint: "Highlight untouched files after this long.", issue: state.staleDaysIssue)
@@ -33,8 +33,8 @@ struct PreferencesScanPane: View {
                             Text("Highlight files above this size.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         }
                         Spacer(minLength: 8)
-                        TextField("1GB", text: $state.largeFile).controlSize(.regular).frame(width: 90, height: 28)
-                            .accessibilityLabel("Large file threshold")
+                        PreferenceCompactTextField("1GB", text: $state.largeFile, label: "Large file threshold")
+                            .frame(width: 90, height: 28)
                     }.frame(minHeight: 74, alignment: .topLeading)
                 }
                 PreferenceSection(title: "Scan behavior", symbol: "speedometer", tint: EbbTheme.blue, fillHeight: true) {
