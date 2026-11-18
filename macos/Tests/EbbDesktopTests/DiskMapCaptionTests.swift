@@ -60,7 +60,9 @@ final class DiskMapCaptionTests: XCTestCase {
             let caption = DiskMapCaptionView(frame: CGRect(x: 0, y: 0, width: 400, height: 36))
             caption.configure(config, state: state, enabled: true)
             let originalFrame = caption.frame, builds = map.geometryBuilds
-            var actions = 0; map.open = { _ in actions += 1 }; map.inspect = { _ in actions += 1 }; map.select = { _ in actions += 1 }
+            var actions = 0
+            map.open = { _ in actions += 1 }; map.inspect = { _ in actions += 1 }
+            map.cleanupSelection = Binding(get: { [] }, set: { _ in actions += 1 })
             let child = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Work/report.bin" })
             map.highlight(child, animated: false, controlsCursor: false)
             XCTAssertEqual(caption.title.stringValue, "report.bin")

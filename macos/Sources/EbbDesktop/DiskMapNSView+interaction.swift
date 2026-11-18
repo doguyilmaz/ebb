@@ -1,7 +1,13 @@
 import AppKit
 import QuartzCore
+import SwiftUI
 
 extension DiskMapNSView {
+    private struct CleanupCommand {
+        let target: DiskMapAction
+        let include: Bool
+    }
+
     func highlight(_ index: Int?, animated: Bool = true, broadcast: Bool = true, controlsCursor: Bool = true) {
         guard readyForInteraction else { return }
         let index = index.flatMap { regions.indices.contains($0) ? $0 : nil }
@@ -80,15 +86,22 @@ extension DiskMapNSView {
         guard let index = region(at: convert(event.locationInWindow, from: nil)) else { return nil }
         let part = regions[index].part
         let menu = NSMenu()
+        let target = DiskMapAction(generation: generation, key: part.layerKey)
+        func addItem(_ title: String, action: Selector, command: Any) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = command
+            menu.addItem(item)
+        }
         if part.node.isMapSummary {
             guard showContents != nil else { return nil }
-            let item = NSMenuItem(title: "Browse folder contents", action: #selector(showSummary(_:)), keyEquivalent: "")
-            item.target = self; item.representedObject = DiskMapAction(generation: generation, key: part.layerKey); menu.addItem(item)
+            addItem("Browse folder contents", action: #selector(showSummary(_:)), command: target)
         } else if part.node.kind < 3 {
-            for (title, action) in [("Details", #selector(showDetails(_:))), ("Add to cleanup", #selector(selectItem(_:))), ("Show in Finder", #selector(revealItem(_:)))] {
-                let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-                item.target = self; item.representedObject = DiskMapAction(generation: generation, key: part.layerKey); menu.addItem(item)
-            }
+            let include = !cleanupSelection.wrappedValue.contains(part.path)
+            addItem("Details", action: #selector(showDetails(_:)), command: target)
+            addItem(include ? "Add to cleanup" : "Remove from cleanup", action: #selector(changeCleanup(_:)),
+                    command: CleanupCommand(target: target, include: include))
+            addItem("Show in Finder", action: #selector(revealItem(_:)), command: target)
         }
         return menu.items.isEmpty ? nil : menu
     }
@@ -98,8 +111,16 @@ extension DiskMapNSView {
     @objc private func showDetails(_ item: NSMenuItem) {
         if let action = item.representedObject as? DiskMapAction, let part = currentPart(action), part.node.kind < 3 { inspect(part.path) }
     }
-    @objc private func selectItem(_ item: NSMenuItem) {
-        if let action = item.representedObject as? DiskMapAction, let part = currentPart(action), part.node.kind < 3 { select(part.path) }
+    @objc private func changeCleanup(_ item: NSMenuItem) {
+        guard let command = item.representedObject as? CleanupCommand, let part = currentPart(command.target),
+              part.node.kind < 3 else { return }
+        setCleanupIncluded(command.include, path: part.path)
+    }
+    private func setCleanupIncluded(_ include: Bool, path: String) {
+        var selection = cleanupSelection.wrappedValue
+        guard include != selection.contains(path) else { return }
+        if include { selection.insert(path) } else { selection.remove(path) }
+        cleanupSelection.wrappedValue = selection
     }
     @objc private func revealItem(_ item: NSMenuItem) {
         if let action = item.representedObject as? DiskMapAction, let part = currentPart(action), part.node.kind < 3 { reveal(part.path) }
@@ -113,6 +134,13 @@ extension DiskMapNSView {
         case 123, 126: highlight(max(0, (hovered ?? 1) - 1), animated: false, controlsCursor: false)
         case 124, 125: if !regions.isEmpty { highlight(min(regions.count - 1, (hovered ?? -1) + 1), animated: false, controlsCursor: false) }
         case 36: if let hovered { perform(DiskMapAction(generation: generation, key: regions[hovered].part.layerKey), keyboard: true) }
+        case 49:
+            guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                  let hovered, regions.indices.contains(hovered), regions[hovered].part.node.kind < 3 else { return false }
+            if !event.isARepeat {
+                let path = regions[hovered].part.path
+                setCleanupIncluded(!cleanupSelection.wrappedValue.contains(path), path: path)
+            }
         case 53: if let escape { escape() } else { highlight(nil, animated: false) }
         default: return false
         }

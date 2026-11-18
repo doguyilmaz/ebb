@@ -3,7 +3,7 @@ import SwiftUI
 struct NativeDiskMap: NSViewRepresentable {
     let configuration: DiskMapConfiguration
     let open: (String) -> Void
-    let select: (String) -> Void
+    @Binding var cleanupSelection: Set<String>
     let inspect: (String) -> Void
     var hover: (DiskChartPart?) -> Void = { _ in }
 
@@ -15,7 +15,7 @@ struct NativeDiskMap: NSViewRepresentable {
     func updateNSView(_ view: DiskMapNSView, context: Context) {
         guard !view.isDetached else { return }
         view.open = open
-        view.select = select
+        view.cleanupSelection = $cleanupSelection
         view.inspect = inspect
         view.hover = hover
         view.escape = escape

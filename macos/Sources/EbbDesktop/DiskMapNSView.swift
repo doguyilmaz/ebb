@@ -1,10 +1,11 @@
 import AppKit
 import QuartzCore
+import SwiftUI
 
 @MainActor
 final class DiskMapNSView: NSView {
     var open: (String) -> Void = { _ in }
-    var select: (String) -> Void = { _ in }
+    var cleanupSelection: Binding<Set<String>> = .constant([])
     var inspect: (String) -> Void = { _ in }
     var hover: (DiskChartPart?) -> Void = { _ in }
     var reveal: (String) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }
@@ -49,6 +50,7 @@ final class DiskMapNSView: NSView {
         centerReadout.isHidden = true; addSubview(centerReadout)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Interactive disk map")
+        setAccessibilityHelp("With keyboard focus on the map, use the arrow keys to highlight an item. Press Space to change its cleanup selection.")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
@@ -296,6 +298,7 @@ final class DiskMapNSView: NSView {
         hovered = nil; toolTip = nil; keyboardDestination = nil
         hoverIndices.removeAll()
         pathMorph = nil
-        open = { _ in }; select = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
+        cleanupSelection = .constant([])
+        open = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
     }
 }

@@ -4,14 +4,16 @@ import SwiftUI
 struct OverviewMapSurface: NSViewRepresentable {
     let configuration: DiskMapConfiguration
     let open: (String) -> Void
-    let select: (String) -> Void
+    @Binding var cleanupSelection: Set<String>
     let inspect: (String) -> Void
     let showContents: (String) -> Void
 
     func makeNSView(context: Context) -> OverviewMapNSView { OverviewMapNSView() }
     func updateNSView(_ view: OverviewMapNSView, context: Context) {
         guard !view.isDetached else { return }
-        view.map.open = open; view.map.select = select; view.map.inspect = inspect
+        view.map.open = open
+        view.map.cleanupSelection = $cleanupSelection
+        view.map.inspect = inspect
         view.map.showContents = showContents
         view.configure(configuration, enabled: context.environment.isEnabled)
     }

@@ -8,7 +8,7 @@ struct IcicleChart: View {
     let age: Bool
     let now: Double
     let open: (String) -> Void
-    let select: (String) -> Void
+    @Binding var cleanupSelection: Set<String>
     let inspect: (String) -> Void
     var escape: (() -> Void)? = nil
     var showContents: ((String) -> Void)? = nil
@@ -17,6 +17,6 @@ struct IcicleChart: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .icicle, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, select: select, inspect: inspect, escape: escape, showContents: showContents, hoverLink: hoverLink)
+        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .icicle, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, cleanupSelection: $cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, hoverLink: hoverLink)
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import EbbCore
+import SwiftUI
 import Testing
 @testable import EbbDesktop
 
@@ -10,8 +11,10 @@ struct DiskMapInteractionTests {
             let view = try makeView(mode: mode)
             var browsed: [String] = []
             var realActions: [String] = []
+            var selected: Set<String> = []
             view.showContents = { browsed.append($0) }
-            view.open = { realActions.append($0) }; view.select = view.open; view.inspect = view.open
+            view.open = { realActions.append($0) }; view.inspect = view.open
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
             view.layoutSubtreeIfNeeded()
             let summaries = view.regions.filter { $0.part.node.isMapSummary }
             #expect(summaries.count == 2)
@@ -23,6 +26,7 @@ struct DiskMapInteractionTests {
             await drainAccessibility()
             #expect(browsed == Array(repeating: "/SampleDisk", count: 4))
             #expect(realActions.isEmpty)
+            #expect(selected.isEmpty)
         }
     }
 
@@ -55,7 +59,9 @@ struct DiskMapInteractionTests {
         for transition in ["navigate", "disable", "detach"] {
             let view = try makeView(mode: .treemap)
             var actions: [String] = []
-            view.open = { actions.append($0) }; view.select = view.open; view.inspect = view.open; view.reveal = view.open
+            var selected: Set<String> = []
+            view.open = { actions.append($0) }; view.inspect = view.open; view.reveal = view.open
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
             let work = try #require(view.regions.first { $0.part.path == "/SampleDisk/Work" })
             let rect = work.shape.boundingBoxOfPath
             let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: CGPoint(x: rect.midX, y: rect.minY + 5), modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
@@ -66,7 +72,101 @@ struct DiskMapInteractionTests {
             else { view.detach() }
             for item in menu.items { if let selector = item.action { _ = NSApp.sendAction(selector, to: item.target, from: item) } }
             #expect(actions.isEmpty, "A retained menu must not act after \(transition)")
+            #expect(selected.isEmpty)
         }
+    }
+
+    @Test func mapMenuKeepsTheDisplayedOperationWhenSelectionChanges() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = try makeView(mode: mode)
+            let path = "/SampleDisk/Shared.dat"
+            let unrelated = "/Another folder/keep"
+            var selection: Set<String> = [unrelated]
+            view.cleanupSelection = Binding(get: { selection }, set: { selection = $0 })
+            let add = try menu(for: path, in: view)
+            #expect(add.items[1].title == "Add to cleanup")
+            selection.insert(path)
+            add.performActionForItem(at: 1)
+            #expect(selection == [path, unrelated])
+
+            selection.insert(path)
+            let remove = try menu(for: path, in: view)
+            #expect(remove.items[1].title == "Remove from cleanup")
+            selection.remove(path)
+            remove.performActionForItem(at: 1)
+            #expect(selection == [unrelated])
+        }
+    }
+
+    @Test func spaceTogglesOnlyTheHighlightedFileAndIgnoresKeyRepeatAndSummaries() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = try makeView(mode: mode)
+            var selected: Set<String> = ["/Another folder/keep"]
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
+            let path = "/SampleDisk/Shared.dat"
+            view.highlight(try #require(view.regions.firstIndex { $0.part.path == path }))
+            #expect(view.handleKey(try key(49)))
+            #expect(selected == [path, "/Another folder/keep"])
+            #expect(view.handleKey(try key(49, repeating: true)))
+            #expect(!view.handleKey(try key(49, modifiers: .command)))
+            #expect(selected == [path, "/Another folder/keep"])
+            #expect(view.handleKey(try key(49)))
+            #expect(selected == ["/Another folder/keep"])
+
+            view.highlight(try #require(view.regions.firstIndex { $0.part.node.isMapSummary }))
+            #expect(!view.handleKey(try key(49)))
+            #expect(selected == ["/Another folder/keep"])
+        }
+    }
+
+    @Test func storageAndBrowseMapsChangeWorkspaceSelectionWithoutRebuildingGeometry() throws {
+        let store = try OverviewFixture.store()
+        let snapshot = try #require(store.status?.last)
+        let root = try #require(store.overviewSlice?.root)
+        store.path = snapshot.root
+        let browse = [ExplorerMode.sunburst, .treemap, .icicle].map { mode in
+            AnyView(ExplorerChartSurface(store: store, root: root, mode: mode, unique: false, age: false))
+        }
+        let workspaceMaps = [
+            AnyView(DashboardMapView(store: store, snapshot: snapshot)),
+            AnyView(DashboardMapView(store: store, snapshot: snapshot, expanded: true))
+        ] + browse
+        for workspaceMap in workspaceMaps {
+            let (host, window) = AppLibraryFixture.mount(workspaceMap)
+            defer { window.contentView = nil }
+            let map = try #require(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+            let location = "/SampleDisk/Projects"
+            let before = map.geometryBuilds
+            let menu = try menu(for: location, in: map)
+            menu.performActionForItem(at: 1)
+            #expect(store.selectedPaths == [location])
+            host.layoutSubtreeIfNeeded()
+            #expect(map.geometryBuilds == before)
+            let index = try #require(map.regions.firstIndex { $0.part.path == location })
+            map.highlight(index, animated: false)
+            #expect(map.handleKey(try key(49)))
+            #expect(store.selectedPaths.isEmpty)
+            host.layoutSubtreeIfNeeded()
+            #expect(map.geometryBuilds == before)
+        }
+    }
+
+    private func menu(for path: String, in view: DiskMapNSView) throws -> NSMenu {
+        let index = try #require(view.regions.firstIndex { $0.part.path == path })
+        let bounds = view.regions[index].shape.boundingBoxOfPath
+        var grid: [CGPoint] = []
+        for column in 1..<10 {
+            let x = bounds.minX + bounds.width * CGFloat(column) / 10
+            for row in 1..<10 {
+                let y = bounds.minY + bounds.height * CGFloat(row) / 10
+                grid.append(CGPoint(x: x, y: y))
+            }
+        }
+        let point = try #require(grid.first { view.region(at: $0) == index })
+        let windowPoint = view.convert(point, to: nil)
+        let event = try #require(NSEvent.mouseEvent(with: .rightMouseDown, location: windowPoint, modifierFlags: [],
+            timestamp: 0, windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        return try #require(view.contextMenu(event))
     }
 
     @Test func disabledMapsRetireOldActionsAndReenableWithFreshAccessibility() async throws {
@@ -154,8 +254,8 @@ struct DiskMapInteractionTests {
         return .init(root: work, base: "/SampleDisk/Work", mode: mode, unique: false, age: false, now: initial.now, canGoUp: true, reduceMotion: reduceMotion)
     }
     private func elements(_ view: DiskMapNSView) -> [DiskMapAccessibilityElement] { (view.accessibilityChildren() ?? []).compactMap { $0 as? DiskMapAccessibilityElement } }
-    private func key(_ code: UInt16, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
-        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+    private func key(_ code: UInt16, modifiers: NSEvent.ModifierFlags = [], repeating: Bool = false) throws -> NSEvent {
+        try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: repeating, keyCode: code))
     }
     private func drainAccessibility() async { await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } } }
 }

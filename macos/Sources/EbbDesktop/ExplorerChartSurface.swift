@@ -18,11 +18,11 @@ struct ExplorerChartSurface: View {
             } else {
                 switch mode {
                 case .sunburst:
-                    SunburstChart(root: root, base: store.path, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, select: store.togglePath, inspect: inspect, escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
+                    SunburstChart(root: root, base: store.path, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
                 case .treemap:
-                    DiskTreemapView(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
+                    DiskTreemapView(root: root, base: store.path, unique: unique, age: age, now: now, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
                 case .icicle:
-                    IcicleChart(root: root, base: store.path, unique: unique, age: age, now: now, open: open, select: store.togglePath, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
+                    IcicleChart(root: root, base: store.path, unique: unique, age: age, now: now, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
                 default: EmptyView()
                 }
             }

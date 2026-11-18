@@ -1,5 +1,6 @@
 import AppKit
 import QuartzCore
+import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
@@ -42,7 +43,9 @@ final class NativeMapHoverTests: XCTestCase {
             row.configure(item: .init(node: work, path: "/SampleDisk/Work"), state: state, context: context, selected: false, color: .systemBlue, enabled: true)
             let index = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Work" })
             let child = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Work/report.bin" })
-            var actions: [String] = []; map.open = { actions.append($0) }; map.select = { actions.append($0) }
+            var actions: [String] = []
+            map.open = { actions.append($0) }
+            map.cleanupSelection = Binding(get: { [] }, set: { actions.append(contentsOf: $0) })
             let builds = map.geometryBuilds, originalLayer = map.regionLayers[index]
             row.beginHover(); XCTAssertEqual(map.hovered, index); XCTAssertTrue(row.linkedHighlight)
             if mode == .sunburst { XCTAssertEqual(map.centerReadout.title.stringValue, "Work"); XCTAssertEqual(map.centerReadout.value.stringValue, DiskFormat.byteNumber(500)) }
@@ -82,7 +85,9 @@ final class NativeMapHoverTests: XCTestCase {
         row.configure(item: .init(node: shared, path: "/SampleDisk/Shared.dat"), state: state, context: context, selected: false, color: .systemTeal, enabled: true)
         row.beginHover(); XCTAssertTrue(row.linkedHighlight); XCTAssertNil(map.hovered)
         XCTAssertTrue(map.regionLayers.allSatisfy { $0.opacity == 1 })
-        var actions = 0; map.open = { _ in actions += 1 }; map.select = { _ in actions += 1 }
+        var actions = 0
+        map.open = { _ in actions += 1 }
+        map.cleanupSelection = Binding(get: { [] }, set: { _ in actions += 1 })
         let summary = try XCTUnwrap(root.children?.first { $0.kind == 4 })
         row.configure(item: .init(node: summary, path: "/SampleDisk/2 small files"), state: state, context: context, selected: false, color: .secondaryLabelColor, enabled: true)
         row.beginHover(); XCTAssertEqual(map.hovered.flatMap { map.regions[$0].part.node.kind }, 4)
