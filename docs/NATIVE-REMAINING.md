@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.169 /415**, sources `6732435` and `60966a2`. Apps, Homebrew and Clean up search fields adopt the tinted Browse control in both appearances. Older engines now load Browse charts and scanned rows independently. List keeps the same native table and panel through filter refresh, failure and recovery. All seven parent workstreams remain open. [Evidence and renders](qa/native-workspace-search-and-browse.md).
+The latest prepared checkpoint is **0.8.170 /416**, source `4348389`. List and Large files can open a verified child folder while its map is pending. The previous map stays visible in chart mode during a failed navigation and the toolbar offers a local retry for the named destination. All seven parent workstreams remain open. [Evidence and limits](qa/native-browse-next-folder.md).
+
+Checkpoint **0.8.169 /415** uses sources `6732435` and `60966a2`. Apps, Homebrew and Clean up search fields adopt the tinted Browse control in both appearances. Older engines now load Browse charts and scanned rows independently. List keeps the same native table and panel through filter refresh, failure and recovery. [Evidence and renders](qa/native-workspace-search-and-browse.md).
 
 Checkpoint **0.8.168 /414** uses sources `515c6d6` and `86338b4`. Large Files now takes input as soon as its own current-scope result is ready, even during the initial chart read. A failed folder read keeps earlier rows out of cleanup selection and offers a retry in the same pane. [Evidence and limits](qa/native-large-files-scope.md).
 
@@ -114,6 +116,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 414 extends independent first-entry input to Large Files and fixes a reproduced cleanup-selection error after a failed folder read. Retry stays inside the panel, and its recovery keeps the same native table and panel edges. [Evidence and limits](qa/native-large-files-scope.md).
 
 - [x] Build 415 extends independent chart and List loading to engines without the live directory capability. The mounted first List takes input while the chart is held. Live filtering retains disabled rows within the same folder and hides them after a read failure. [Evidence and limits](qa/native-workspace-search-and-browse.md).
+
+- [x] Build 416 extends independent file results to subsequent folder changes. The held-map and 503 cases keep the exact new file selection, table and panel edges. Chart mode retains the previous map with a retry for the named destination. [Evidence and limits](qa/native-browse-next-folder.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
