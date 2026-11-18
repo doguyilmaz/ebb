@@ -82,12 +82,20 @@ def run(engine):
         binary_agent = agents / (bundle_id + ".binary.plist")
         managed_agent = agents / (bundle_id + ".managed.plist")
         unrelated_agent = agents / "other-service.plist"
-        target = str(app / "Contents" / "MacOS" / "Worker")
+        verified_agent = agents / "verified-before-removal.plist"
+        replaced_agent = agents / "replacement.plist"
+        worker = app / "Contents" / "MacOS" / "Worker"
+        worker.parent.mkdir(mode=0o700)
+        worker.write_bytes(b"owned fixture executable metadata")
+        worker.chmod(0o700)
+        target = str(worker)
         agent_fixtures = {
             historical_agent: plistlib.dumps({"Label": "org.example.fixture.worker", "ProgramArguments": [target, "--fixture-only"]}),
             binary_agent: plistlib.dumps({"Label": bundle_id + ".binary", "Program": target}, fmt=plistlib.FMT_BINARY),
             managed_agent: plistlib.dumps({"Label": bundle_id + ".managed", "BundleProgram": "Contents/MacOS/Managed"}),
             unrelated_agent: plistlib.dumps({"Label": "org.example.fixture.other", "Program": target.replace("Fixture.app", "Fixture Pro.app")}),
+            verified_agent: plistlib.dumps({"Label": bundle_id + ".verified", "Program": target}),
+            replaced_agent: plistlib.dumps({"Label": bundle_id + ".replacement", "Program": target}),
         }
         for path, definition in agent_fixtures.items():
             path.write_bytes(definition)
@@ -132,6 +140,9 @@ def run(engine):
             route = "/apps/presence/" + session
             original = trash / "original.app"
             app.rename(original)
+            replacement = agents / (".replacement-" + uuid.uuid4().hex)
+            replacement.write_bytes(agent_fixtures[replaced_agent])
+            replacement.replace(replaced_agent)
 
             def candidate():
                 code, state = call("POST", route + "/refresh")
@@ -139,7 +150,7 @@ def run(engine):
                       "owned disappearance did not settle")
                 return state["candidates"][0]["id"]
 
-            def inspect(candidate_id):
+            def inspect(candidate_id, verified=True):
                 identifier = uuid.uuid4().hex
                 started = time.monotonic()
                 code, state = call("POST", "/apps/inspections", {"id": identifier,
@@ -161,10 +172,15 @@ def run(engine):
                     (historical_agent, "org.example.fixture.worker", target, "program", "earlier-path"),
                     (binary_agent, bundle_id + ".binary", target, "program", "recorded"),
                     (managed_agent, bundle_id + ".managed", "Contents/MacOS/Managed", "bundle-relative", "recorded"),
+                    (verified_agent, bundle_id + ".verified", target, "program", "verified-earlier" if verified else "earlier-path"),
+                    (replaced_agent, bundle_id + ".replacement", target, "program", "earlier-path"),
                 ]:
                     item = locations.get(str(path), {})
+                    reference = dict(item.get("launchAgent", {}))
+                    checked_at = reference.pop("observedAt", "")
+                    check(bool(checked_at) == (match == "verified-earlier"), "incorrect app-watch verification time")
                     check(item.get("state") == "kept" and item.get("uncertain") is True and "bytes" not in item
-                          and item.get("launchAgent") == {"label": label, "target": program, "targetKind": kind, "match": match},
+                          and reference == {"label": label, "target": program, "targetKind": kind, "match": match},
                           "historical configuration lacked evidence or became eligible")
                 check(str(unrelated_agent) not in locations, "a similarly named app path became related")
                 check("--fixture-only" not in json.dumps(report), "the report included a private program argument")
@@ -181,7 +197,7 @@ def run(engine):
 
             first_candidate = candidate()
             identifier = inspect(first_candidate)
-            for path in (historical_agent, binary_agent, managed_agent):
+            for path in (historical_agent, binary_agent, managed_agent, verified_agent, replaced_agent):
                 code, _ = call("POST", "/plans", {"app": str(app), "appInspection": identifier,
                                "appPaths": [str(path)], "source": "native-absent-smoke"})
                 check(code == 400, "historical LaunchAgent entered the cleanup review")
@@ -203,7 +219,7 @@ def run(engine):
             check(data.read_bytes() == expected and cached_file.read_bytes() == cached_bytes, "Undo changed owned bytes")
             result["checks"].append("real native absence lookup, fresh exact data review, approval, two-item Trash and byte-exact Undo")
             result["checks"].append("missing bundle excluded; historical name location kept and unmeasured")
-            result["checks"].append("earlier exact program, binary and managed plist evidence is kept; all three rejected at review")
+            result["checks"].append("unchanged app-watch evidence survives removal, same-byte replacement has only declared-path evidence, and all historical plists stay kept")
 
             identifier = inspect(first_candidate)
             plan = review(identifier)
@@ -218,7 +234,7 @@ def run(engine):
             app.rename(trash / "reinstalled.app")
             second_candidate = candidate()
             check(second_candidate != first_candidate, "new disappearance reused a retired handle")
-            identifier = inspect(second_candidate)
+            identifier = inspect(second_candidate, verified=False)
             plan = review(identifier)
             code, _ = call("DELETE", route + "/candidates/" + second_candidate)
             check(code == 200, "candidate dismissal failed")

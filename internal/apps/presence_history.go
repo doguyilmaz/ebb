@@ -34,14 +34,15 @@ type presenceCandidateEntry struct {
 	observation PresenceObservation
 }
 
-// PresenceHistory is immutable-by-update and has no I/O, timers or goroutines.
-// Its helper owner serializes publication and releases it on session expiry.
-// Failed/partial/cancelled reads never advance the baseline or discard records.
+// PresenceHistory is immutable-by-update. Its helper owner serializes
+// publication and releases it on session expiry. Catalogue comparison and
+// retention perform no I/O. A failed catalogue read preserves the baseline.
 type PresenceHistory struct {
-	baseline PresenceObservation
-	pending  []presenceCandidateEntry
-	checked  time.Time
-	valid    bool
+	baseline     PresenceObservation
+	launchAgents map[string][]observedLaunchAgent
+	pending      []presenceCandidateEntry
+	checked      time.Time
+	valid        bool
 }
 
 func NewPresenceHistory(c Catalogue, now time.Time) (PresenceHistory, error) {
@@ -104,7 +105,8 @@ func (history PresenceHistory) Updated(ctx context.Context, current Catalogue, n
 		if err != nil {
 			return PresenceHistory{}, err
 		}
-		anchor := PresenceObservation{bundles: []Bundle{app}, source: history.baseline.source, valid: true}
+		anchor := PresenceObservation{bundles: []Bundle{app}, source: history.baseline.source,
+			launchAgents: history.launchAgents[app.Path], launchAgentsChecked: history.checked, valid: true}
 		for _, parent := range history.baseline.directories {
 			if parent.path == filepath.Dir(app.Path) {
 				anchor.directories = []catalogueDirectory{parent}
@@ -116,7 +118,12 @@ func (history PresenceHistory) Updated(ctx context.Context, current Catalogue, n
 		seen[app.Path] = true
 	}
 	if next.RetainedBytes() > maxPresenceHistoryBytes {
-		return PresenceHistory{}, ErrPresenceHistoryFull
+		for index := range next.pending {
+			next.pending[index].observation.launchAgents = nil
+		}
+		if next.RetainedBytes() > maxPresenceHistoryBytes {
+			return PresenceHistory{}, ErrPresenceHistoryFull
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return PresenceHistory{}, err
@@ -185,6 +192,9 @@ func (history PresenceHistory) Dismiss(id string, now time.Time) (PresenceHistor
 // deliberately counts shared strings/recipes again to keep ownership bounded.
 func (history PresenceHistory) RetainedBytes() uint64 {
 	bytes := uint64(4096) + presenceObservationBytes(history.baseline) + uint64(cap(history.pending)-len(history.pending))*1024
+	for path, agents := range history.launchAgents {
+		bytes += uint64(len(path)+128) + observedLaunchAgentBytes(agents)
+	}
 	for _, pending := range history.pending {
 		bytes += 1024 + uint64(len(pending.view.ID)+len(pending.view.Reason)) + presenceObservationBytes(pending.observation)
 	}
@@ -192,7 +202,7 @@ func (history PresenceHistory) RetainedBytes() uint64 {
 }
 
 func presenceObservationBytes(observation PresenceObservation) uint64 {
-	bytes := uint64(256)
+	bytes := uint64(256) + observedLaunchAgentBytes(observation.launchAgents)
 	for _, app := range observation.bundles {
 		bytes += 512 + uint64(len(app.Name)+len(app.BundleID)+len(app.Version)+len(app.Path)+len(app.Executable)+len(app.MetadataRevision)+len(app.stamp.resolved)+len(app.stamp.infoPath))
 	}

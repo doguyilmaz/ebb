@@ -18,13 +18,22 @@ struct AppFileEvidence {
         let relation = location.role == "application" ? nil : location.relation
         serviceLabel = location.launchAgent?.label
         conflictingConfiguration = location.launchAgent?.conflictPath
-        source = "Selected-app check"
         if let agent = location.launchAgent {
             identifier = nil
             target = agent.target
             targetTitle = agent.targetKind == "bundle-relative" ? "App-relative program" : "Configured program"
             effect = location.canSelectForRemoval ? "Removing the configuration can prevent the helper from starting in the future." : nil
             selectionNote = "Not selected by default. Review this configuration before including it."
+            if agent.match == "verified-earlier" {
+                title = "Verified before removal"
+                explanation = "This same plist pointed to a verified executable while the app was installed."
+                let date = agent.observedAt.flatMap {
+                    (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0)) ?? (try? Date.ISO8601FormatStyle().parse($0))
+                }
+                source = date.map { "App watch · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "App watch"
+                return
+            }
+            source = "Selected-app check"
             title = agent.scope == "shared" ? "LaunchAgent for all users" : "LaunchAgent configuration"
             switch agent.match {
             case "verified": explanation = "The service label matches, and the executable was verified inside the selected app."
@@ -33,6 +42,7 @@ struct AppFileEvidence {
             }
             return
         }
+        source = "Selected-app check"
         switch relation {
         case "recent-documents":
             effect = "Removes saved shortcuts, not the documents themselves. The app or macOS may recreate this list."

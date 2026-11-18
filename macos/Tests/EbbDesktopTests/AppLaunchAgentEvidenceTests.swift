@@ -50,6 +50,38 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
     }
 
+    func testEarlierVerificationReadsInTheKeptWorkspaceWithoutAddingRemovalAuthority() throws {
+        let agent = ApplicationLaunchAgentReference(label: "org.example.Studio.worker",
+            target: "/Applications/Studio.app/Contents/MacOS/Worker", targetKind: "program",
+            match: "verified-earlier", observedAt: "2026-11-18T09:42:20.874425Z")
+        let measured = location(agent, kept: false)
+        XCTAssertFalse(measured.canSelectForRemoval)
+        let kept = location(agent, kept: true)
+        XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionLocation.self, from: JSONEncoder().encode(kept)), kept)
+        let report = ApplicationInspectionReport(application: app, locations: [kept], complete: true, applicationMissing: true)
+        XCTAssertTrue(AppFileInventory(report: report).removablePaths.isEmpty)
+        XCTAssertTrue(AppFileEvidence(location: kept).source.hasPrefix("App watch · "))
+
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let workspace = AppInspectionDetailSurface(keptReport: report, isCurrent: true, onClose: {}) {
+                Text("Review selected files").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(workspace, size: CGSize(width: 569, height: 540),
+                                                         appearance: NSAppearance(named: name == "light" ? .aqua : .darkAqua))
+            defer { window.contentView = nil }
+            let labels = ["App files", "Kept on your Mac", "Verified before removal", "App watch", "Review selected files"]
+            let visible = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels.dropLast() { XCTAssertNotNil(visible[label], label) }
+            XCTAssertNil(visible["Review selected files"])
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: directory).appendingPathComponent("historical-launch-agent-\(name).png"))
+            }
+        }
+    }
+
     func testSameLabelConflictStaysKeptAndShowsTheOtherConfiguration() throws {
         let conflict = "/Users/sample/Library/LaunchAgents/different-name.plist"
         let agent = ApplicationLaunchAgentReference(label: "org.example.Studio.agent", target: "/Applications/Studio.app/Contents/MacOS/Agent",

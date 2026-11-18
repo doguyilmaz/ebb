@@ -5,8 +5,10 @@ struct RemovedAppDetail: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var inspection: AppInspectionState
     let entry: RemovedAppEntry
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsIdentity = false
     @State private var showsKept = false
+    @FocusState private var keptButtonFocused: Bool
 
     init(store: EbbStore, entry: RemovedAppEntry) {
         self.store = store; self.entry = entry; inspection = store.appInspection
@@ -18,6 +20,17 @@ struct RemovedAppDetail: View {
     private var current: Bool { store.removedApps.phase == .watching && entry.canCheck }
 
     var body: some View {
+        AppInspectionDetailSurface(keptReport: showsKept ? phase.displayed?.report : nil,
+                                   isCurrent: current && phase.ready != nil, onClose: {
+            setKeptVisible(false)
+            keptButtonFocused = true
+        }) {
+            fileWorkspace
+        }.onChange(of: entry.id) { _ in showsIdentity = false; showsKept = false }
+            .onChange(of: phase.displayed == nil) { missing in if missing { showsKept = false } }
+    }
+
+    private var fileWorkspace: some View {
         VStack(spacing: 0) {
             header
             Divider()
@@ -74,8 +87,8 @@ struct RemovedAppDetail: View {
             if let displayed = phase.displayed {
                 let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
                 if !kept.isEmpty || !displayed.report.issues.isEmpty {
-                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { showsKept = true }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
-                        .popover(isPresented: $showsKept) { AppInspectionKeptFiles(report: displayed.report, isCurrent: current && phase.ready != nil) }
+                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { setKeptVisible(true) }
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary).focused($keptButtonFocused)
                 }
             }
             Spacer(minLength: 8)
@@ -92,6 +105,9 @@ struct RemovedAppDetail: View {
                 }.fixedSize().disabled(!current || phase.ready == nil || store.working)
             }
         }.padding(.horizontal, 22).frame(height: 54)
+    }
+    private func setKeptVisible(_ visible: Bool) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { showsKept = visible }
     }
 
     private var footer: some View {

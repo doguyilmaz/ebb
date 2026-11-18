@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,6 +61,89 @@ func readyAbsentInspection(t *testing.T, a *App, selection api.AppPresenceSelect
 		}
 	}
 	return state
+}
+
+func TestAbsentInspectionDistinguishesPreviouslyVerifiedLaunchAgentFromPathHints(t *testing.T) {
+	a, path, _ := inspectionApp(t)
+	env := a.Env.(*sys.Fake)
+	env.ApplicationLocationsFn = func(context.Context, string) ([]string, error) { return nil, nil }
+	local := filepath.Join(env.Home(), "Library", "LaunchAgents")
+	shared := filepath.Join(env.Home(), "SharedLaunchAgents")
+	for _, dir := range []string{local, shared} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var err error
+	env.SharedLaunchAgentsDir, err = filepath.EvalSymlinks(shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(path, "Contents", "MacOS", "Observer")
+	if err := os.MkdirAll(filepath.Dir(program), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(program, []byte("owned executable fixture"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	writeAgent := func(dir, name, label string) string {
+		t.Helper()
+		file := filepath.Join(dir, name+".plist")
+		data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>%s</string><key>Program</key><string>%s</string></dict></plist>`, label, program)
+		if err := os.WriteFile(file, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	const namespace = "com.example.Notely"
+	same := writeAgent(local, "worker", namespace+".worker")
+	replaced := writeAgent(local, "replacement", namespace+".replacement")
+	conflicted := writeAgent(local, "duplicate", namespace+".duplicate")
+	writeAgent(shared, "competing", namespace+".duplicate")
+	session := strings.Repeat("5", 32)
+	startPresence(t, a, session)
+	trash := filepath.Join(env.Home(), ".Trash")
+	if err := os.MkdirAll(trash, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, filepath.Join(trash, filepath.Base(path))); err != nil {
+		t.Fatal(err)
+	}
+	writeAgent(local, ".replacement-new", namespace+".replacement")
+	if err := os.Rename(filepath.Join(local, ".replacement-new.plist"), replaced); err != nil {
+		t.Fatal(err)
+	}
+	late := writeAgent(local, "late", namespace+".late")
+	state, err := a.RefreshAppPresence(context.Background(), session)
+	if err != nil || len(state.Candidates) != 1 {
+		t.Fatalf("missing observation: %+v %v", state, err)
+	}
+	// A quiet refresh after removal still has to retain the earlier observation.
+	state, err = a.RefreshAppPresence(context.Background(), session)
+	if err != nil || len(state.Candidates) != 1 {
+		t.Fatalf("missing observation after refresh: %+v %v", state, err)
+	}
+	id := strings.Repeat("d", 32)
+	inspection := readyAbsentInspection(t, a, api.AppPresenceSelection{Session: session, Candidate: state.Candidates[0].ID}, id)
+	for file, match := range map[string]string{same: "verified-earlier", replaced: "earlier-path", conflicted: "earlier-path", late: "earlier-path"} {
+		found := false
+		for _, item := range inspection.Report.Locations {
+			if item.Path != file {
+				continue
+			}
+			found = true
+			if item.State != "kept" || item.LaunchAgent == nil || item.LaunchAgent.Match != match {
+				t.Errorf("%s: state %q, evidence %+v, expected %s", filepath.Base(file), item.State, item.LaunchAgent, match)
+			}
+		}
+		if !found {
+			t.Errorf("missing %s", filepath.Base(file))
+		}
+	}
+	selection := []string{same}
+	if plan, err := a.Plan(clean.Request{App: path, AppInspection: id, AppPaths: &selection}); err == nil {
+		t.Fatalf("historical file was admitted before a current registration check: %+v", plan)
+	}
 }
 
 func TestAbsentAppInspectionFacadeRequiresFreshReviewApprovalAndExactUndo(t *testing.T) {

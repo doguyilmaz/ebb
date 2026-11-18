@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/walk"
@@ -206,6 +207,10 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			}
 			if absent != nil && inside {
 				agent.reference.Match = "earlier-path"
+				if absent.observedLaunchAgent(ctx, agent) {
+					agent.reference.Match = "verified-earlier"
+					agent.reference.ObservedAt = absent.observation.launchAgentsChecked.Format(time.RFC3339Nano)
+				}
 			}
 		}
 		unrecognizedHost := false
@@ -246,6 +251,8 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			location.KeptBecause = "Group or documented shared data may be used by other apps and extensions."
 		case location.Shared:
 			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
+		case historicalUncertain && agent.reference != nil && agent.reference.Match == "verified-earlier":
+			location.KeptBecause = "The configuration is unchanged since its program was verified in the installed app. Current service registration still needs a check."
 		case historicalUncertain && agent.reference != nil && agent.reference.Match == "earlier-path":
 			location.KeptBecause = "The program points to the app’s earlier location. Current ownership and service registration are unverified, so this file stays kept."
 		case historicalUncertain && agent.reference != nil && agent.reference.TargetKind == "bundle-relative":

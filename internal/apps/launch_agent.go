@@ -22,7 +22,8 @@ type LaunchAgentReference struct {
 	Label        string `json:"label,omitempty"`
 	Target       string `json:"target,omitempty"`
 	TargetKind   string `json:"targetKind,omitempty"` // program | bundle-relative
-	Match        string `json:"match"`                // recorded | earlier-path | verified
+	Match        string `json:"match"`                // recorded | earlier-path | verified | verified-earlier
+	ObservedAt   string `json:"observedAt,omitempty"` // earlier verified configuration
 	ConflictPath string `json:"conflictPath,omitempty"`
 	Scope        string `json:"scope,omitempty"` // shared when discovered in the all-users directory
 }

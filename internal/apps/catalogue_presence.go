@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 // catalogueDirectory records an enumerated parent. Its timestamps naturally
@@ -20,10 +21,12 @@ type catalogueDirectory struct {
 // reconstructed from JSON and grants no inspection, ownership or removal proof.
 // The caller owns its lifetime; persistence/background observation are separate.
 type PresenceObservation struct {
-	bundles     []Bundle
-	directories []catalogueDirectory
-	source      CatalogueSource
-	valid       bool
+	bundles             []Bundle
+	directories         []catalogueDirectory
+	source              CatalogueSource
+	launchAgents        []observedLaunchAgent
+	launchAgentsChecked time.Time
+	valid               bool
 }
 
 type PresenceChange struct {

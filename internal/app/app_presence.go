@@ -151,6 +151,9 @@ func (a *App) readAppPresence(requestCtx context.Context, entry *appPresenceSess
 		} else {
 			history, historyErr = previous.Updated(ctx, catalogue, a.Env.Now())
 		}
+		if historyErr == nil && a.Env.OS() == "darwin" {
+			history = history.CaptureLaunchAgents(ctx, a.Env.Home(), a.Env.SharedLaunchAgentDirectory())
+		}
 	}
 	config := a.appInspectionConfigStamp(a.reloadConfig())
 	a.mu.Lock()

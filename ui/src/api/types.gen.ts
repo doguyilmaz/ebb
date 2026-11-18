@@ -347,6 +347,7 @@ export interface LaunchAgentReference {
   target?: string;
   targetKind?: string;
   match: string;
+  observedAt?: string;
   conflictPath?: string;
   scope?: string;
 }
