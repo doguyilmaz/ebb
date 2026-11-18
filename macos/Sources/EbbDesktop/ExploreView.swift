@@ -20,14 +20,25 @@ struct ExploreView: View {
     private var root: DiskNode? { store.slice?.root }
     private var path: String { store.browsePath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
+    private var usesDirectoryList: Bool { mode == .list && supportsDirectory }
     private var directoryResponse: DirectoryResponse? { state.directory.response.flatMap { $0.path == path ? $0 : nil } }
     private var directoryKey: String { "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(state.filter)|\(state.directoryLimit)" }
     private var directoryReady: Bool {
         if case .loaded(let key, _) = state.directory { return key == directoryKey && directoryResponse != nil }
         return false
     }
+    private var directoryError: String? {
+        if case .failed(let key, let message) = state.directory, key == directoryKey { return message }
+        return nil
+    }
+    private var fileTableEnabled: Bool {
+        if usesDirectoryList {
+            return directoryReady && (store.pendingFolderPath == nil || store.pendingFolderPath == path)
+        }
+        return !store.loading && (mode != .files || !state.filesLoading)
+    }
     private var visible: [FileItem] {
-        if mode == .list && supportsDirectory { return directoryResponse?.items ?? [] }
+        if usesDirectoryList { return directoryResponse?.items ?? [] }
         return (mode == .files ? state.files : store.children).filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
@@ -45,25 +56,10 @@ struct ExploreView: View {
                     }
                 }
             } else {
-                if mode == .files {
-                    HStack {
-                        Picker("Minimum size", selection: $fileMinimum) {
-                            Text("1 MB+").tag(1)
-                            Text("100 MB+").tag(100)
-                            Text("1 GB+").tag(1000)
-                        }.pickerStyle(.segmented).labelsHidden().frame(width: 230)
-                        Picker("Age", selection: $fileAge) {
-                            Text("Any age").tag(0)
-                            Text("6 months+").tag(182)
-                            Text("1 year+").tag(365)
-                            Text("2 years+").tag(730)
-                        }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
-                        Spacer()
-                        Text(state.filesLoading ? "Updating…" : "\(state.files.count) \(state.files.count == 1 ? "file" : "files")").font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
-                    }.padding(.bottom, 12)
-                        .task(id: "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(fileMinimum)|\(fileAge)") { await loadFiles() }
-                }
-                fileList.padding(.top, 5).frame(maxHeight: .infinity).modifier(StorageWorkspacePanel())
+                VStack(spacing: 0) {
+                    if mode == .files { largeFileFilters }
+                    fileList.frame(maxHeight: .infinity)
+                }.padding(.top, 5).modifier(StorageWorkspacePanel())
                 fileFooter
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
@@ -76,7 +72,8 @@ struct ExploreView: View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
                 Button { open(URL(fileURLWithPath: path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
-                    .disabled(atRoot || root == nil).accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
+                    .disabled(atRoot || (usesDirectoryList ? !fileTableEnabled : root == nil))
+                    .accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
                     .keyboardShortcut(.upArrow, modifiers: .command)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(path.isEmpty ? "Browse" : DiskFormat.locationName(path))
@@ -158,22 +155,57 @@ struct ExploreView: View {
     private var fileList: some View {
         NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
             state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
-        }, reveal: store.reveal, isUpdating: mode == .list && supportsDirectory && !directoryReady)
-            .disabled(store.loading || (mode == .files ? state.filesLoading : supportsDirectory && !directoryReady))
-            .opacity(mode == .list && supportsDirectory && directoryResponse == nil ? 0 : 1)
-            .overlay {
-                if store.status?.last == nil || (state.folderFailure != nil && visible.isEmpty && directoryResponse == nil) {
-                    folderPlaceholder
-                } else if visible.isEmpty && (store.loading || state.filesLoading || state.directory.isLoading || root == nil && state.directory.error == nil) {
+        }, reveal: store.reveal, isUpdating: usesDirectoryList && !directoryReady, showsRows: !usesDirectoryList || directoryResponse != nil)
+            .disabled(!fileTableEnabled)
+            .overlay { fileListFeedback }
+            .task(id: usesDirectoryList ? directoryKey : nil) {
+                if usesDirectoryList { await loadDirectory() }
+            }
+    }
+
+    @ViewBuilder private var fileListFeedback: some View {
+        if store.status?.last == nil {
+            folderPlaceholder
+        } else if usesDirectoryList {
+            if directoryError != nil {
+                Text("This folder could not be read.").foregroundStyle(EbbTheme.secondary)
+            } else if visible.isEmpty {
+                if directoryReady {
+                    Text(state.filter.isEmpty ? "No files or folders to show." : "No matching files in this folder.")
+                        .foregroundStyle(EbbTheme.secondary)
+                } else {
                     ProgressView("Reading folder…")
-                } else if visible.isEmpty {
-                    Text(state.directory.error != nil && mode == .list ? "This folder could not be read." : state.filter.isEmpty && mode == .list && supportsDirectory ? "No files or folders to show." : "No matching files in this folder.")
-                        .foregroundStyle(.secondary)
                 }
             }
-            .task(id: mode == .list ? directoryKey : "inactive") {
-                if mode == .list && supportsDirectory { await loadDirectory() }
+        } else if visible.isEmpty {
+            if state.folderFailure != nil {
+                folderPlaceholder
+            } else if store.loading || (mode == .files && state.filesLoading) || root == nil {
+                ProgressView("Reading folder…")
+            } else {
+                Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
+        }
+    }
+
+    private var largeFileFilters: some View {
+        HStack(spacing: 12) {
+            Picker("Minimum size", selection: $fileMinimum) {
+                Text("1 MB+").tag(1)
+                Text("100 MB+").tag(100)
+                Text("1 GB+").tag(1000)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 230)
+            Picker("Age", selection: $fileAge) {
+                Text("Any age").tag(0)
+                Text("6 months+").tag(182)
+                Text("1 year+").tag(365)
+                Text("2 years+").tag(730)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
+            Spacer()
+            Text(state.filesLoading ? "Updating…" : "\(state.files.count) \(state.files.count == 1 ? "file" : "files")")
+                .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
+        }.padding(.horizontal, 20).frame(height: 48)
+            .task(id: "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(fileMinimum)|\(fileAge)") { await loadFiles() }
     }
 
     private var fileFooter: some View {
@@ -190,7 +222,7 @@ struct ExploreView: View {
             Text("Small files require an updated engine.")
         } else if state.directory.isLoading {
             Text("Reading folder…")
-        } else if let error = state.directory.error {
+        } else if let error = directoryError {
             Text(error).help(error)
             Button("Retry") { Task { await loadDirectory(force: true) } }.buttonStyle(.plain).foregroundStyle(EbbTheme.tide)
         } else if let response = directoryResponse {

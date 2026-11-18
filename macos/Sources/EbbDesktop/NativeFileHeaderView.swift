@@ -21,12 +21,14 @@ final class NativeFileHeaderView: NSView {
                     .draw(in: CGRect(x: x + title.size().width + 6, y: 13, width: 8, height: 8))
             }
         }
-        NSColor.separatorColor.withAlphaComponent(0.25).setFill()
-        CGRect(x: 20, y: bounds.height - 0.5, width: max(0, bounds.width - 40), height: 0.5).fill()
+        let pixel = 1 / (window?.backingScaleFactor ?? 1)
+        let rule = CGRect(x: 20, y: bounds.maxY - pixel, width: max(0, bounds.width - 40), height: pixel)
+        EbbTheme.nativeLine.setFill()
+        backingAlignedRect(rule, options: .alignAllEdgesNearest).fill()
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard let table else { return }
+        guard let table, table.isEnabled else { return }
         let x = table.convert(event.locationInWindow, from: nil).x
         let index = table.column(at: NSPoint(x: x, y: 0))
         guard table.tableColumns.indices.contains(index), table.tableColumns[index].identifier.rawValue != "finder" else { return }
@@ -45,7 +47,7 @@ final class NativeFileHeaderView: NSView {
             element.setAccessibilityRole(.button)
             element.setAccessibilityLabel("Sort by " + column.title)
             element.setAccessibilityValue(column.identifier.rawValue == sortColumn ? (ascending ? "Ascending" : "Descending") : "Not sorted")
-            element.setAccessibilityEnabled(true)
+            element.setAccessibilityEnabled(table.isEnabled)
             element.setAccessibilityParent(self)
             let rect = convert(table.rect(ofColumn: index), from: table)
             element.setAccessibilityFrameInParentSpace(CGRect(x: rect.minX, y: 0, width: rect.width, height: 38))

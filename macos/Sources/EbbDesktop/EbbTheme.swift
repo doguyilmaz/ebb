@@ -6,6 +6,7 @@ enum EbbTheme {
     static let nativePanel = native(0xffffff, 0x1b2533)
     static let nativeTide = native(0x078276, 0x49d4b2)
     static let nativeOrange = native(0xac5928, 0xf0a074)
+    static let nativeLine = native(0xdce4ef, 0x2c394a)
     static let paper = Color(nsColor: nativePaper)
     static let panel = Color(nsColor: nativePanel)
     static let raised = color(0xeaf0f7, 0x243245)
@@ -13,7 +14,7 @@ enum EbbTheme {
     static let ink = Color.primary
     static let secondary = Color.secondary
     static let muted = color(0x64748b, 0x9baabd)
-    static let line = color(0xdce4ef, 0x2c394a)
+    static let line = Color(nsColor: nativeLine)
     static let strongLine = color(0xc3cede, 0x40516a)
     static let control = color(0x97a6ba, 0x65768e)
     static let tide = Color(nsColor: nativeTide)

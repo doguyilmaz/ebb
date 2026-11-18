@@ -26,12 +26,14 @@ actor DesktopTransport {
     private var heldOverviewEndpoint: String?
     private var ageFailure = false
     private var treeFailure = false
+    private var emptyDirectoryPath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; emptyDirectoryPath = nil }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
     func failTree(_ value: Bool) { treeFailure = value }
+    func emptyDirectory(at path: String?) { emptyDirectoryPath = path }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
     func allowScan() { scanFailure = nil }
     func holdPaletteSearch() { holdsPaletteSearch = true }
@@ -133,7 +135,10 @@ actor DesktopTransport {
             if let capabilities { health["capabilities"] = capabilities }
             object = health
         case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
-        case "directory": object = ["path": path, "items": [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]], "total": 1, "matched": 1, "truncated": false, "unreadable": 0, "changed": 0]
+        case "directory":
+            let items: [[String: Any]] = path == emptyDirectoryPath ? [] :
+                [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]]
+            object = ["path": path, "items": items, "total": items.count, "matched": items.count, "truncated": false, "unreadable": 0, "changed": 0]
         case "search": object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "tree": object = treeFailure ? ["code": "fixture-tree-failure", "error": "Fixture folder read failed"] : ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]

@@ -8,7 +8,8 @@ import XCTest
 final class BrowseFirstEntryTests: XCTestCase {
     private let root = "/scan/slow"
 
-    private func fixture() throws -> EbbStore {
+    private func fixture(path: String? = nil) throws -> EbbStore {
+        let root = path ?? self.root
         let store = try OverviewFixture.store()
         store.status = Status(version: "1.0.0", scan: .init(running: false),
                               last: Meta(id: "owned", time: "2026-11-15T12:00:00Z", root: root, scanned: 100, files: 1),
@@ -93,6 +94,175 @@ final class BrowseFirstEntryTests: XCTestCase {
         XCTAssertEqual(store.slice?.path, requested)
         XCTAssertEqual(store.browsePath, requested)
         await store.stop()
+    }
+
+    func testEveryModeKeepsThePanelAndOuterFooterOnTheSameEdges() async throws {
+        await DesktopTransport.shared.reset()
+        for (size, scheme) in [(CGSize(width: 1200, height: 740), ColorScheme.light),
+                               (CGSize(width: 1380, height: 900), ColorScheme.dark)] {
+            let suite = "ebb.browse-file-modes." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+            let store = try fixture(path: "/scan")
+            store.section = .explore
+            await store.load()
+            let view = EbbWorkspaceView(store: store).defaultAppStorage(defaults).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let savedEdges = try panelEdges(in: host)
+            for mode in [ExplorerMode.treemap, .icicle] {
+                defaults.set(mode.rawValue, forKey: "explore.mode")
+                await waitForLayout(in: host) {
+                    AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first?.configuration?.mode == mode
+                }
+                XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first?.configuration?.mode, mode)
+                XCTAssertEqual(try panelEdges(in: host), savedEdges)
+            }
+            defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            let list = try XCTUnwrap(table(in: host))
+            XCTAssertEqual(list.numberOfRows, 1)
+            XCTAssertEqual(try panelEdges(in: host), savedEdges)
+            try render(host, stage: "list-\(Int(size.width))")
+            defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+            await waitForLayout(in: host) {
+                self.table(in: host)?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden == true && !store.exploreState.filesKey.isEmpty
+            }
+            let table = try XCTUnwrap(table(in: host))
+            XCTAssertTrue(table === list, "Changing file modes preserves the native table.")
+            XCTAssertEqual(table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden, true, "The file mode must be displayed before measuring.")
+            try render(host, stage: "large-files-\(Int(size.width))")
+            XCTAssertEqual(try panelEdges(in: host), savedEdges, "Map and file modes share the exterior panel and lower rule.")
+            await DesktopTransport.shared.release()
+            await store.stop()
+        }
+    }
+
+    func testTheFirstListIsUsableWhileTheChartReadIsHeld() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdOverviewRead("tree")
+        let root = "/scan/fast"
+        let store = try fixture(path: root)
+        let suite = "ebb.browse-first-list." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        store.section = .explore
+        let read = Task { await store.load() }
+        await DesktopTransport.shared.waitUntilHeld()
+        await waitForLayout(in: host) {
+            store.exploreState.directory.response?.path == root && self.table(in: host)?.numberOfRows == 1
+        }
+        XCTAssertTrue(store.loading)
+        XCTAssertEqual(store.exploreState.directory.response?.items.first?.path, root + "/small")
+        let table = table(in: host)
+        XCTAssertEqual(table?.numberOfRows, 1)
+        XCTAssertEqual(table?.isEnabled, true, "The independently read List should accept input during the chart read.")
+        XCTAssertNil(store.slice)
+        table?.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                     windowNumber: window.windowNumber, context: nil, characters: " ",
+                                     charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)
+        XCTAssertEqual(space.flatMap { table?.keyHandler?($0) }, true)
+        XCTAssertEqual(store.selectedPaths, [root + "/small"])
+        let saveResult = Result { try render(host, stage: "first-list-chart-still-pending") }
+        await DesktopTransport.shared.release()
+        await read.value
+        try saveResult.get()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+        XCTAssertEqual(store.slice?.path, root)
+        await store.stop()
+    }
+
+    func testAnEmptyListStaysEmptyWhenTheChartFails() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdOverviewRead("tree")
+        await DesktopTransport.shared.failTree(true)
+        let root = "/scan/empty"
+        await DesktopTransport.shared.emptyDirectory(at: root)
+        let store = try fixture(path: root)
+        let suite = "ebb.browse-empty-list." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        store.section = .explore
+        let read = Task { await store.load() }
+        await DesktopTransport.shared.waitUntilHeld()
+        await waitForLayout(in: host) { store.exploreState.directory.response?.path == root }
+        let region = CGRect(x: 112, y: 162, width: 1064, height: 440)
+        let labels = ["No files or folders to show", "Reading folder", "Couldn’t read this folder", "No scan yet"]
+        let before = Result { try RenderedViewText.frames(in: host, labels: labels, region: region) }
+        await DesktopTransport.shared.release()
+        await read.value
+        host.layoutSubtreeIfNeeded()
+        let after = try RenderedViewText.frames(in: host, labels: labels, region: region)
+        XCTAssertEqual(store.exploreState.folderFailure?.path, root)
+        XCTAssertTrue(store.exploreState.directory.response?.items.isEmpty == true)
+        for frame in [try before.get(), after] {
+            XCTAssertNotNil(frame[labels[0]])
+            for label in labels.dropFirst() { XCTAssertNil(frame[label]) }
+        }
+        await store.stop()
+    }
+
+    func testListDisablesThePreviousFolderDuringNavigation() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture(path: "/scan")
+        store.section = .explore
+        await store.load()
+        let suite = "ebb.browse-stale-list." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        let previous = try XCTUnwrap(table(in: host))
+        XCTAssertTrue(previous.isEnabled)
+        await DesktopTransport.shared.holdDetail("tree")
+        let read = Task { await store.openFolder(self.root) }
+        await DesktopTransport.shared.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(store.browsePath, "/scan")
+        XCTAssertEqual(previous.numberOfRows, 1)
+        XCTAssertFalse(previous.isEnabled)
+        await DesktopTransport.shared.release()
+        await read.value
+        await waitForLayout(in: host) {
+            store.exploreState.directory.response?.path == self.root && previous.isEnabled
+        }
+        XCTAssertEqual(store.browsePath, root)
+        XCTAssertTrue(previous === table(in: host))
+        XCTAssertTrue(previous.isEnabled)
+        XCTAssertEqual(store.exploreState.directory.response?.items.first?.path, root + "/small")
+        await store.stop()
+    }
+
+    private func table(in host: NSView) -> NativeFileTableView? {
+        AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first
+    }
+
+    private func waitForLayout(in host: NSView, until ready: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(3)
+        repeat {
+            host.layoutSubtreeIfNeeded()
+            if ready() { return }
+            try? await Task.sleep(for: .milliseconds(10))
+        } while ContinuousClock.now < deadline
+    }
+
+    private func panelEdges(in host: NSView) throws -> [CGFloat] {
+        let footer = host.bounds.height - 36
+        return try [(112.0, 90.0), (footer - 76.0, 16.0), (footer - 1.0, 3.0)]
+            .map { y, height in
+                try RenderedViewPixels.firstInkRow(in: host, topRect: CGRect(x: host.bounds.midX + 120, y: y, width: 10, height: height), contrast: 0.03)
+            }
     }
 
     private func workspaceEdges(in host: NSView) throws -> [CGFloat] {

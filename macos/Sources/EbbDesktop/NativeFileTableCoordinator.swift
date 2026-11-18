@@ -261,6 +261,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         guard isInteractive != enabled else { return }
         isInteractive = enabled
         table?.isEnabled = enabled
+        header?.needsLayout = true
         refreshChecks()
     }
     private func fileSymbol(_ name: String) -> String {
