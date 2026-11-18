@@ -48,8 +48,7 @@ struct EbbWorkspaceView: View {
                     .font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
                     .help("Show the Homebrew result: " + store.brewState.noticeDetail)
             } else {
-                Text(store.pendingFolderPath.map { "Opening " + DiskFormat.locationName($0) } ?? (store.section == .explore ? DiskFormat.locationName(store.path) : store.status?.last.map { DiskFormat.locationName($0.root) } ?? "Ready to scan"))
-                    .font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(store.section == .explore ? store.path : store.status?.last?.root ?? "")
+                Text(statusLocation).font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(statusPath ?? "")
             }
             Spacer()
             if let notice = store.currentRestoreNotice {
@@ -78,8 +77,18 @@ struct EbbWorkspaceView: View {
                 StorageFreeSpaceLabel(state: store.capacityState, snapshot: last)
             }
             if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(12)).foregroundStyle(EbbTheme.tide) }
-        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36).background(EbbTheme.panel).buttonStyle(.borderless)
-            .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 1) }
+        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36).buttonStyle(.borderless)
+            .overlay(alignment: .top) { WorkspaceDivider() }
+    }
+
+    private var statusPath: String? {
+        if store.section == .explore, !store.browsePath.isEmpty { return store.browsePath }
+        return store.status?.last?.root
+    }
+
+    private var statusLocation: String {
+        if let pending = store.pendingFolderPath { return "Opening " + DiskFormat.locationName(pending) }
+        return statusPath.map(DiskFormat.locationName) ?? "Ready to scan"
     }
 
     @ViewBuilder private var content: some View {

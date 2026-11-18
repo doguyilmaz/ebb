@@ -35,18 +35,13 @@ struct ExploreFolderListRow: View {
                             Spacer(minLength: 0)
                             Text(DiskFormat.bytes(value)).font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.ink).monospacedDigit().fixedSize()
                         }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                        GeometryReader { geometry in
-                            Capsule().fill(EbbTheme.line.opacity(0.4))
-                            Capsule().fill(color.opacity(0.75)).frame(width: geometry.size.width * min(1, max(0, fraction)))
-                        }.frame(height: 2).accessibilityHidden(true)
                     }
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
             }.buttonStyle(.plain).help(node.isMapSummary ? "Chart summary · browse the real folder contents" : path)
             if !node.isMapSummary { EbbCheckBox(title: "Select " + node.name, isOn: $selected).frame(width: 18) }
             else { Color.clear.frame(width: 18, height: 18).accessibilityHidden(true) }
-        }.padding(.horizontal, 8).padding(.vertical, 10)
+        }.padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 64)
             .background { DiskMapRowHighlight(item: DiskMapHoverItem(node: node, path: path), state: hoverState, context: hoverContext, selected: selected && !node.isMapSummary, color: color) }
             .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line.opacity(0.5)).frame(height: 0.5).padding(.leading, 44).padding(.trailing, 8) }
     }
 }

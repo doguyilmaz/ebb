@@ -18,7 +18,7 @@ final class ExploreFolderListLayoutTests: XCTestCase {
             defer { window.contentView = nil }; host.layoutSubtreeIfNeeded()
             let scroll = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? NSScrollView }.first)
             XCTAssertEqual(scroll.verticalScroller?.controlSize, .small); XCTAssertEqual(scroll.scrollerStyle, .overlay)
-            let labels = ["Contents", "Shared.dat", "Work", "2 small files", "Browse contents", "Folder details"]
+            let labels = ["Contents", "Shared.dat", "Work", "2 small files", "Browse contents"]
             let words = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(words[label], label) }
             XCTAssertEqual(store.selectedPaths, ["/SampleDisk/Work"])

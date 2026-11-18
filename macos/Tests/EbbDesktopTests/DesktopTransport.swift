@@ -24,10 +24,12 @@ actor DesktopTransport {
     private var scanFailure: (status: Int, code: String)?
     private var heldDetailEndpoint: String?
     private var ageFailure = false
+    private var treeFailure = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false; treeFailure = false }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
+    func failTree(_ value: Bool) { treeFailure = value }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
     func allowScan() { scanFailure = nil }
     func holdPaletteSearch() { holdsPaletteSearch = true }
@@ -43,6 +45,7 @@ actor DesktopTransport {
     func holdPlan() { holdsPlan = true }
     func statusCode(for request: URLRequest) -> Int {
         if request.url?.lastPathComponent == "ages", ageFailure { return 503 }
+        if request.url?.lastPathComponent == "tree", treeFailure { return 503 }
         if request.httpMethod == "POST", request.url?.lastPathComponent == "scans", let scanFailure { return scanFailure.status }
         return request.httpMethod == "POST" && request.url?.lastPathComponent == "plans" && stalePlan ? 409 : 200
     }
@@ -128,7 +131,7 @@ actor DesktopTransport {
         case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "directory": object = ["path": path, "items": [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]], "total": 1, "matched": 1, "truncated": false, "unreadable": 0, "changed": 0]
         case "search": object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
-        case "tree": object = ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
+        case "tree": object = treeFailure ? ["code": "fixture-tree-failure", "error": "Fixture folder read failed"] : ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]
         case "ops": object = ["ops": []]
         default: throw URLError(.badURL)

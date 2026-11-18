@@ -42,7 +42,7 @@ struct WorkspaceNavigation: View {
             }
             item(.settings).padding(.bottom, 14)
         }.frame(width: 88).background(EbbTheme.panel.opacity(0.5))
-            .overlay(alignment: .trailing) { Rectangle().fill(EbbTheme.line.opacity(0.55)).frame(width: 0.5) }
+            .overlay(alignment: .trailing) { WorkspaceDivider(axis: .vertical) }
             .onAppear { state.selectionChanged(selection) }
             .onChange(of: selection) { value in state.selectionChanged(value); focused = value }
     }

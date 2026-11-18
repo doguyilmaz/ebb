@@ -26,7 +26,9 @@ final class BrowseHierarchyLayoutTests: XCTestCase {
                     defer { window.contentView = nil }
                     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
                     let labels = ["Up", "SampleDisk", "2026", "Print", "Final", "Contents", "Largest first", "Folder details", "5 GB", "2 GB", "1 GB"]
-                    let words = try RenderedViewText.frames(in: host, labels: labels)
+                    var words = try RenderedViewText.frames(in: host, labels: labels)
+                    let navigation = CGRect(x: 0, y: 0, width: width, height: 114)
+                    words.merge(try RenderedViewText.frames(in: host, labels: ["SampleDisk"], region: navigation)) { first, _ in first }
                     for label in labels { XCTAssertNotNil(words[label], "\(mode) \(width) dark=\(dark): \(label)") }
                     let rows = SourcesFixture.views(host).compactMap { $0 as? DiskMapRowHighlightView }
                     XCTAssertEqual(rows.count, 3)
@@ -41,7 +43,8 @@ final class BrowseHierarchyLayoutTests: XCTestCase {
                     // OCR is limited to the list for values that also occur in chart labels.
                     let listRegion = CGRect(x: width - 24 - 370, y: 130, width: 370, height: 520)
                     let values = try RenderedViewText.frames(in: host, labels: ["5 GB", "2 GB", "1 GB"], region: listRegion)
-                    let edges = try ["5 GB", "2 GB", "1 GB"].map { try XCTUnwrap(values[$0]).maxX }
+                    let boxes = try ["5 GB", "2 GB", "1 GB"].map { try XCTUnwrap(values[$0]) }
+                    let edges = try RenderedHeadingPixels.trailingEdges(in: host, headings: boxes)
                     XCTAssertEqual(edges[0], edges[1], accuracy: 2); XCTAssertEqual(edges[1], edges[2], accuracy: 2)
                     if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
                         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)

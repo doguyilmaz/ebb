@@ -52,7 +52,9 @@ final class ExpandedBreadcrumbLayoutTests: XCTestCase {
                             try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to:
                                 URL(fileURLWithPath: directory).appendingPathComponent("expanded-path-\(index)-\(Int(width))-\(dark ? "dark" : "light")-\(pending ? "opening" : "idle").png"))
                         }
-                        let words = try RenderedViewText.frames(in: host, labels: labels)
+                        var words = try RenderedViewText.frames(in: host, labels: labels)
+                        let trail = CGRect(x: 0, y: 50, width: width, height: 50)
+                        words.merge(try RenderedViewText.frames(in: host, labels: ["SampleDisk"], region: trail)) { first, _ in first }
                         for label in labels {
                             XCTAssertNotNil(words[label], "path=\(index), width=\(width), dark=\(dark), pending=\(pending): \(label)")
                         }

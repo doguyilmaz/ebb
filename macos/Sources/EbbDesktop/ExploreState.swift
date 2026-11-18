@@ -18,6 +18,7 @@ final class ExploreState: ObservableObject {
     @Published var directoryLimit = 2000
     var directoryRequest = UUID()
     @Published var detailTarget: PathDetailTarget?
+    @Published var folderFailure: ExplorerFolderFailure?
 
     func reset() {
         mapHover.configure(nil)
@@ -31,5 +32,6 @@ final class ExploreState: ObservableObject {
         files = []
         filesKey = ""
         detailTarget = nil
+        folderFailure = nil
     }
 }

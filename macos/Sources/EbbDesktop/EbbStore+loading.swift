@@ -2,13 +2,24 @@ import EbbCore
 import Foundation
 
 extension EbbStore {
+    var browsePath: String {
+        if let slice, slice.root != nil { return slice.path }
+        return pendingFolderPath ?? exploreState.folderFailure?.path ?? (path.isEmpty ? status?.last?.root ?? "" : path)
+    }
+
     func load(force: Bool = false) async {
         guard !Task.isCancelled else { return }
         if section == .apps && appsState.page != .library { cancelPageLoad(); return }
         cancelPageLoad()
         let request = pages.request
         let requested = section
-        let folder = pendingFolderPath ?? (path.isEmpty ? (status?.last?.root ?? "") : path)
+        let fallbackFolder = path.isEmpty ? status?.last?.root ?? "" : path
+        let failedFolder = requested == .explore ? exploreState.folderFailure?.path : nil
+        let folder = pendingFolderPath ?? failedFolder ?? fallbackFolder
+        if failedFolder != nil {
+            pendingFolderPath = folder
+            exploreState.folderFailure = nil
+        }
         if requested == .explore, !force, let cached = pages.folders[folder],
            engineCapabilities.contains("directory-list-v1") || cached.hasLegacyChildren {
             children = cached.children
@@ -78,6 +89,7 @@ extension EbbStore {
                     snapshot = FolderSnapshot(children: response.items, slice: tree)
                 }
                 try Task.checkCancellation()
+                guard snapshot.slice.root != nil else { throw EbbClientError.invalidResponse }
                 if pages.request == request && section == requested && self.client === client {
                     cacheFolder(snapshot)
                     path = snapshot.slice.path
@@ -137,8 +149,13 @@ extension EbbStore {
             if pages.request == request { pages.loadedSections.insert(requested) }
         } catch is CancellationError {
         } catch {
-            if !Task.isCancelled, pages.request == request, section == requested,
-               requested != .settings || settingsReadRequest == request { self.error = error.localizedDescription }
+            guard !Task.isCancelled, pages.request == request, section == requested,
+                  requested != .settings || settingsReadRequest == request else { return }
+            if requested == .explore, slice?.root == nil {
+                exploreState.folderFailure = ExplorerFolderFailure(path: requestedPath, message: error.localizedDescription)
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 

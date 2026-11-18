@@ -17,9 +17,11 @@ struct ExploreView: View {
     }
 
     private var graphMode: Bool { mode != .list && mode != .files }
+    private var root: DiskNode? { store.slice?.root }
+    private var path: String { store.browsePath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
-    private var directoryResponse: DirectoryResponse? { state.directory.response.flatMap { $0.path == store.path ? $0 : nil } }
-    private var directoryKey: String { "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(store.path)|\(state.filter)|\(state.directoryLimit)" }
+    private var directoryResponse: DirectoryResponse? { state.directory.response.flatMap { $0.path == path ? $0 : nil } }
+    private var directoryKey: String { "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(state.filter)|\(state.directoryLimit)" }
     private var directoryReady: Bool {
         if case .loaded(let key, _) = state.directory { return key == directoryKey && directoryResponse != nil }
         return false
@@ -28,50 +30,21 @@ struct ExploreView: View {
         if mode == .list && supportsDirectory { return directoryResponse?.items ?? [] }
         return (mode == .files ? state.files : store.children).filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
-    private var atRoot: Bool { store.path.isEmpty || store.path == store.status?.last?.root }
+    private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .center, spacing: 14) {
-                    Button { open(URL(fileURLWithPath: store.path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
-                        .disabled(atRoot).accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
-                        .keyboardShortcut(.upArrow, modifiers: .command)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(store.path.isEmpty ? "Browse" : DiskFormat.locationName(store.path))
-                            .font(.system(size: 23, weight: .semibold)).lineLimit(1).truncationMode(.middle).help(store.path)
-                        FolderBreadcrumbs(path: store.path, root: store.status?.last?.root ?? store.path, open: open)
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                    Spacer(minLength: 15)
-                    if let root = store.slice?.root {
-                        VStack(alignment: .trailing, spacing: 4) {
-                            Text(DiskFormat.bytes(unique && graphMode ? root.unique : root.alloc)).font(EbbTheme.number(22)).monospacedDigit()
-                            Text("\(root.files.formatted()) \(root.files == 1 ? "file" : "files")").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                        }
+            header
+            if graphMode {
+                GeometryReader { geometry in
+                    let inspectorWidth = StorageWorkspaceLayout.inspectorWidth(in: geometry.size.width)
+                    VStack(spacing: 0) {
+                        chartWorkspace(inspectorWidth: inspectorWidth)
+                        chartFooter(inspectorWidth: inspectorWidth)
                     }
                 }
-                HStack(spacing: 10) {
-                    ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
-                    ExplorerNavigationFeedback(path: store.pendingFolderPath)
-                    if graphMode {
-                        ExplorerDisplayMenu(unique: $unique, age: $age)
-                        ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(store.slice == nil)
-                    } else {
-                        EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
-                    }
-                }
-            }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 16)
-            if graphMode, let root = store.slice?.root {
-                HStack(alignment: .top, spacing: 0) {
-                    ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
-                        .padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
-                }.background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 18))
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(EbbTheme.line.opacity(0.7), lineWidth: 0.5))
-                    .padding(.horizontal, 24).padding(.bottom, 22)
-            } else if !graphMode {
+            } else {
                 if mode == .files {
                     HStack {
                         Picker("Minimum size", selection: $fileMinimum) {
@@ -87,45 +60,129 @@ struct ExploreView: View {
                         }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
                         Spacer()
                         Text(state.filesLoading ? "Updating…" : "\(state.files.count) \(state.files.count == 1 ? "file" : "files")").font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
-                    }.padding(.horizontal, 22).padding(.bottom, 12)
-                        .task(id: "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(store.path)|\(fileMinimum)|\(fileAge)") { await loadFiles() }
+                    }.padding(.bottom, 12)
+                        .task(id: "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(fileMinimum)|\(fileAge)") { await loadFiles() }
                 }
-                fileList.padding(.top, 5).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 13)).padding(.horizontal, 22).padding(.bottom, 16)
-            } else if store.loading {
-                ProgressView("Reading the scan…").frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                EmptyState(title: "No scan yet", message: "Scan this Mac or choose a folder to explore its space.", symbol: "internaldrive") { EmptyView() }
+                fileList.padding(.top, 5).frame(maxHeight: .infinity).modifier(StorageWorkspacePanel())
+                fileFooter
             }
-        }
+        }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
         .sheet(item: $state.detailTarget) { target in
             PathDetailView(store: store, target: target).id(target.id)
         }
     }
 
-    private var fileList: some View {
-        VStack(spacing: 0) {
-            NativeFileTable(items: visible, state: state, contextKey: store.path + "|" + mode.rawValue, basePath: store.path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
-                state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
-            }, reveal: store.reveal, isUpdating: mode == .list && supportsDirectory && !directoryReady)
-                .disabled(store.loading || (mode == .files ? state.filesLoading : supportsDirectory && !directoryReady))
-                .opacity(mode == .list && supportsDirectory && directoryResponse == nil ? 0 : 1)
-                .overlay {
-                    if visible.isEmpty && !store.loading && !state.filesLoading && !state.directory.isLoading {
-                        Text(state.directory.error != nil && mode == .list ? "This folder could not be read." : state.filter.isEmpty && mode == .list && supportsDirectory ? "No files or folders to show." : "No matching files in this folder.")
-                            .foregroundStyle(.secondary)
-                    }
+    private var header: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 14) {
+                Button { open(URL(fileURLWithPath: path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
+                    .disabled(atRoot || root == nil).accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
+                    .keyboardShortcut(.upArrow, modifiers: .command)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(path.isEmpty ? "Browse" : DiskFormat.locationName(path))
+                        .font(.system(size: 23, weight: .semibold)).lineLimit(1).truncationMode(.middle).help(path)
+                    if !atRoot { FolderBreadcrumbs(path: path, root: store.status?.last?.root ?? path, open: open) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                folderTotals
+            }.frame(height: 52)
+            HStack(spacing: 10) {
+                ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
+                ExplorerNavigationFeedback(path: root == nil ? nil : store.pendingFolderPath)
+                if graphMode {
+                    ExplorerDisplayMenu(unique: $unique, age: $age)
+                    ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
+                } else {
+                    EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
                 }
-            Divider().opacity(0.35)
-            HStack(spacing: 12) {
-                if mode == .list { directoryStatus }
-                Spacer(minLength: 8)
-                Text("Space to include in cleanup").help("Click or use arrow keys to highlight. Space adds or removes highlighted items from cleanup. Return opens a folder or file details.")
-            }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
-                .padding(.horizontal, 16).frame(height: 34)
-                .task(id: mode == .list ? directoryKey : "inactive") {
-                    if mode == .list && supportsDirectory { await loadDirectory() }
+            }.frame(height: 36)
+        }.padding(.bottom, 6).frame(height: StorageWorkspaceLayout.headerHeight)
+    }
+
+    private var folderTotals: some View {
+        let snapshot = atRoot ? store.status?.last : nil
+        let bytes = unique && graphMode ? root?.unique : root?.alloc ?? snapshot?.scanned
+        let count = root?.files ?? snapshot?.files
+        return VStack(alignment: .trailing, spacing: 4) {
+            Text(bytes.map(DiskFormat.bytes) ?? "—").font(EbbTheme.number(22)).monospacedDigit()
+                .accessibilityLabel(bytes.map(DiskFormat.bytes) ?? "Space unknown")
+            Text(count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" } ?? "—")
+                .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                .accessibilityLabel(count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" } ?? "File count unknown")
+        }.lineLimit(1).opacity(store.status?.last == nil ? 0 : 1).accessibilityHidden(store.status?.last == nil)
+    }
+
+    private func chartWorkspace(inspectorWidth: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            Group {
+                if let root {
+                    ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
+                } else {
+                    folderPlaceholder
                 }
+            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
+            WorkspaceDivider(axis: .vertical)
+            ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
+                .frame(width: inspectorWidth)
+        }.frame(maxHeight: .infinity).modifier(StorageWorkspacePanel())
+    }
+
+    private func chartFooter(inspectorWidth: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime, canGoUp: !atRoot, hover: state.mapHover)
+                .padding(.horizontal, 8)
+            Button { state.detailTarget = PathDetailTarget(path: path) } label: {
+                Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
+            }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.blue)
+                .disabled(root == nil).padding(.horizontal, 8).frame(width: inspectorWidth, alignment: .trailing)
+        }.frame(height: StorageWorkspaceLayout.footerHeight)
+    }
+
+    @ViewBuilder private var folderPlaceholder: some View {
+        if let failure = state.folderFailure {
+            VStack(spacing: 10) {
+                Image(systemName: "folder.badge.questionmark").font(.system(size: 23)).foregroundStyle(EbbTheme.muted)
+                Text("Couldn’t read this folder").font(EbbTheme.strong(16))
+                Button("Retry") { open(failure.path) }.help(failure.message)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if store.status?.last != nil {
+            ProgressView("Reading folder…").frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(spacing: 10) {
+                Image(systemName: "internaldrive").font(.system(size: 23)).foregroundStyle(EbbTheme.muted)
+                Text("No scan yet").font(EbbTheme.strong(16))
+                Text("Choose a location in Storage to see what takes up space.").foregroundStyle(EbbTheme.secondary)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private var fileList: some View {
+        NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
+            state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
+        }, reveal: store.reveal, isUpdating: mode == .list && supportsDirectory && !directoryReady)
+            .disabled(store.loading || (mode == .files ? state.filesLoading : supportsDirectory && !directoryReady))
+            .opacity(mode == .list && supportsDirectory && directoryResponse == nil ? 0 : 1)
+            .overlay {
+                if store.status?.last == nil || (state.folderFailure != nil && visible.isEmpty && directoryResponse == nil) {
+                    folderPlaceholder
+                } else if visible.isEmpty && (store.loading || state.filesLoading || state.directory.isLoading || root == nil && state.directory.error == nil) {
+                    ProgressView("Reading folder…")
+                } else if visible.isEmpty {
+                    Text(state.directory.error != nil && mode == .list ? "This folder could not be read." : state.filter.isEmpty && mode == .list && supportsDirectory ? "No files or folders to show." : "No matching files in this folder.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .task(id: mode == .list ? directoryKey : "inactive") {
+                if mode == .list && supportsDirectory { await loadDirectory() }
+            }
+    }
+
+    private var fileFooter: some View {
+        HStack(spacing: 12) {
+            if mode == .list { directoryStatus }
+            Spacer(minLength: 8)
+            Text("Space to include in cleanup").help("Click or use arrow keys to highlight. Space adds or removes highlighted items from cleanup. Return opens a folder or file details.")
+        }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+            .padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }
 
     @ViewBuilder private var directoryStatus: some View {
@@ -154,15 +211,15 @@ struct ExploreView: View {
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }
     private func loadDirectory(force: Bool = false) async {
-        guard let client = store.client, !store.path.isEmpty else { return }
-        await state.loadDirectory(client: client, key: directoryKey, query: DiskFormat.query("/directory", ["path": store.path, "q": state.filter, "limit": String(state.directoryLimit)]), debounce: !state.filter.isEmpty, force: force)
+        guard let client = store.client, store.status?.last != nil, !path.isEmpty else { return }
+        await state.loadDirectory(client: client, key: directoryKey, query: DiskFormat.query("/directory", ["path": path, "q": state.filter, "limit": String(state.directoryLimit)]), debounce: !state.filter.isEmpty, force: force)
     }
 
     private func loadFiles() async {
-        guard let client = store.client else { return }
-        let key = "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(store.path)|\(fileMinimum)|\(fileAge)"
+        guard let client = store.client, store.status?.last != nil, !path.isEmpty else { return }
+        let key = "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(fileMinimum)|\(fileAge)"
         do {
-            try await state.loadFiles(client: client, key: key, query: DiskFormat.query("/files", ["path": store.path, "minSize": String(fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20), "olderThanDays": String(fileAge), "limit": "2000"]))
+            try await state.loadFiles(client: client, key: key, query: DiskFormat.query("/files", ["path": path, "minSize": String(fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20), "olderThanDays": String(fileAge), "limit": "2000"]))
         } catch { if !Task.isCancelled { store.error = error.localizedDescription } }
     }
 }
