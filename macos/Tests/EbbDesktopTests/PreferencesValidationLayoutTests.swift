@@ -14,20 +14,20 @@ final class PreferencesValidationLayoutTests: XCTestCase {
                     let settings = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: [], backgroundScans: true, lowSpaceGb: 20)
                     store.settings = settings; state.accept(settings)
                     let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store, initialPage: page, service: ServiceReviewFixture.service("running"))
-                        .environment(\.colorScheme, scheme), size: CGSize(width: width, height: 740))
+                        .environment(\.colorScheme, scheme), size: CGSize(width: width, height: 740), appearance: NSAppearance(named: name == "light" ? .aqua : .darkAqua))
                     defer { window.contentView = nil }
-                    window.appearance = NSAppearance(named: name == "light" ? .aqua : .darkAqua)
                     let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == (page == .general ? "20" : "90") })
-                    let initial = field.convert(field.bounds, to: host)
                     let footer = CGRect(x: 0, y: 664, width: width, height: 76)
                     let labels = ["Discard changes", "Save preferences"]
                     let initialActions = try RenderedViewText.frames(in: host, labels: labels, region: footer)
                     let beforeBoxes = try labels.map { try XCTUnwrap(initialActions[$0]) }
                     let beforeInk = try RenderedHeadingPixels.leadingEdges(in: host, headings: beforeBoxes, minimumContrast: 0.08)
+                    // Capture the displayed geometry after the window applies its appearance.
+                    let initial = field.convert(field.bounds, to: host)
                     for text in ["", "not a number", "100001", "35"] {
                         if page == .general { state.lowSpace = text } else { state.staleDays = text }
                         host.layoutSubtreeIfNeeded()
-                        XCTAssertEqual(field.convert(field.bounds, to: host), initial)
+                        XCTAssertEqual(field.convert(field.bounds, to: host), initial, "\(page), \(name), width \(width), value '\(text)'")
                         XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === field })
                         let actions = try RenderedViewText.frames(in: host, labels: labels, region: footer)
                         let afterBoxes = try labels.map { try XCTUnwrap(actions[$0]) }

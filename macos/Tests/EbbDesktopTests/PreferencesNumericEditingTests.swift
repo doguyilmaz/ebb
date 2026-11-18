@@ -60,6 +60,8 @@ final class PreferencesNumericEditingTests: XCTestCase {
         let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 720, height: 560))
         defer { window.contentView = nil }
         let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == "20" })
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
         let initial = field.convert(field.bounds, to: host)
         for text in ["", "not a number", "100001", "35"] {
             field.stringValue = text

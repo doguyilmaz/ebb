@@ -27,9 +27,12 @@ struct PreferencesGeneralPane: View {
             PreferenceSection(title: "Space reminders", symbol: "externaldrive.badge.exclamationmark", tint: EbbTheme.orange, fillHeight: true) {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Get a low-space reminder before your disk fills up.").foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        TextField("20", text: $state.lowSpace).textFieldStyle(.roundedBorder).frame(width: 92)
-                            .font(.system(size: 22, weight: .medium)).accessibilityLabel("Low-space reminder in GB").accessibilityHint(state.lowSpaceIssue ?? "Enter a whole number from 0 to 100000. Zero turns reminders off.")
+                    HStack(spacing: 10) {
+                        TextField("20", text: $state.lowSpace)
+                            .textFieldStyle(.roundedBorder).controlSize(.large)
+                            .font(.system(size: 22, weight: .medium)).frame(width: 92, height: 34)
+                            .accessibilityLabel("Low-space reminder in GB")
+                            .accessibilityHint(state.lowSpaceIssue ?? "Enter a whole number from 0 to 100000. Zero turns reminders off.")
                         Text("GB available").foregroundStyle(EbbTheme.secondary)
                     }.disabled(!engineEditable)
                     PreferenceFieldHint(hint: "Use 0 to turn reminders off.", issue: state.lowSpaceIssue)
