@@ -20,7 +20,8 @@ final class ConnectionFindingsLayoutTests: XCTestCase {
                 window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
                 defer { window.contentView = nil }
                 let before = host.fittingSize
-                let reference = try RenderedViewText.frames(in: host, labels: ["Following content"])
+                let followingRow = CGRect(x: 0, y: 110, width: width, height: 32)
+                let reference = try XCTUnwrap(RenderedViewText.frames(in: host, labels: ["Following content"], region: followingRow)["Following content"])
                 for (entries, loaded, failed, connected) in [(findings, true, false, true), ([], true, false, true), (findings, true, true, true), ([], false, false, false)] {
                     host.rootView = AnyView(panel(entries, loaded: loaded, failed: failed, connected: connected))
                     host.layoutSubtreeIfNeeded()
@@ -29,10 +30,11 @@ final class ConnectionFindingsLayoutTests: XCTestCase {
                         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
                         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("findings-\(Int(width))-\(scheme)-\(entries.count)-\(failed)-\(connected).png"))
                     }
-                    let frames = try RenderedViewText.frames(in: host, labels: ["Ignored findings", "Following content"])
+                    let frames = try RenderedViewText.frames(in: host, labels: ["Ignored findings"])
                     XCTAssertNotNil(frames["Ignored findings"])
-                    let footer = try XCTUnwrap(frames["Following content"])
-                    XCTAssertEqual(footer.minY, try XCTUnwrap(reference["Following content"]).minY, accuracy: 2)
+                    // Vision sometimes drops the visible lower line when the entire card is included.
+                    let footer = try XCTUnwrap(RenderedViewText.frames(in: host, labels: ["Following content"], region: followingRow)["Following content"])
+                    XCTAssertEqual(footer.minY, reference.minY, accuracy: 2)
                     XCTAssertTrue(host.bounds.contains(footer))
                 }
             }
