@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.172 /418**, source `aaebde6`. Browse file menus retire when the result changes or the table suspends input. Add and Remove keep the displayed operation through selection changes. All seven parent workstreams remain open. [Evidence](qa/native-browse-menu-scope.md).
+The latest prepared checkpoint is **0.8.173 /419**, source `c11ca5f`. Storage and Browse maps show the applicable Add or Remove command and keep its intent if selection changes. Space toggles the highlighted file or folder. Mounted tests verify the shared selection across five map entry points without new geometry builds. All seven parent workstreams remain open. [Evidence and limits](qa/native-map-cleanup-selection.md).
+
+Checkpoint **0.8.172 /418** uses source `aaebde6`. Browse file menus retire when the result changes or the table suspends input. Add and Remove keep the displayed operation through selection changes. [Evidence](qa/native-browse-menu-scope.md).
 
 Checkpoint **0.8.171 /417** uses source `20ff652`. List and Large files name the failed destination and offer Stay here to return to the verified folder. Mounted tests check the same table and panel edges, reject selection during the failure, and verify the exact selected file after recovery. [Evidence](qa/native-browse-failed-destination.md).
 
@@ -126,6 +128,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 417 identifies a failed destination in both file views and offers a local return to the verified folder. The dual-failure regression retains panel bounds and restores only current-folder selection in live List, scanned List and Large files. [Evidence](qa/native-browse-failed-destination.md).
 
 - [x] Build 418 ties Browse file menu commands to the displayed result. Native tests reproduce and verify action retirement across overlapping results and input suspension. Add and Remove preserve the displayed intent when selection changes. [Evidence](qa/native-browse-menu-scope.md).
+
+- [x] Build 419 aligns map cleanup menus and adds keyboard selection. The native views preserve exact paths, retired actions and existing geometry across both Storage presentations and all three Browse chart modes. [Evidence and limits](qa/native-map-cleanup-selection.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
