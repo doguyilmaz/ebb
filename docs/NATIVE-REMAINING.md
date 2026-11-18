@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-Latest prepared checkpoint: **0.8.152 /398**, source `f1394ae`. Reproduced the welcome flash and the all-or-nothing Storage load with a held response and with a 503. The saved dashboard mounts at once, its reads publish independently, and Retry skips ready sections. The mounted chart, viewport and headings stay fixed. Exact packaged app/helper startup preserves the scan and authored fixture bytes. [Evidence and live limits](qa/native-storage-first-frame.md). All seven parent workstreams remain open.
+Latest prepared checkpoint: **0.8.153 /399**, sources `d5e9778` and `6ceaaba`. First scan shows progress and offers Stop in the welcome screen. The heading, action position and bottom rule are stable in the mounted checks. The Settings reminder field reserves its height during editing. The packaged helper confirms first start, cancellation with no saved result, and a full retry preserving 12,288 fixture files. [Evidence and live limits](qa/native-first-scan-feedback.md). All seven parent workstreams remain open.
+
+Previous prepared checkpoint: **0.8.152 /398**, source `f1394ae`. Reproduced the welcome flash and the all-or-nothing Storage load with a held response and with a 503. The saved dashboard mounts at once, its reads publish independently, and Retry skips ready sections. The mounted chart, viewport and headings stay fixed. Exact packaged app/helper startup preserves the scan and authored fixture bytes. [Evidence and live limits](qa/native-storage-first-frame.md).
 
 Previous prepared checkpoint: **0.8.151 /397**, source `43b14b7`. Reproduced a 16-point first Browse mode-picker shift and the incorrect “No scan yet” flash. The saved-root entry keeps the header, Contents viewport, status location and panel edges stable through the read. Storage and Browse panel dimensions and lower controls share the same geometry. Structural rules are consistent and repeated row stripes are removed. [Evidence and live limits](qa/native-browse-first-entry.md).
 
@@ -101,7 +103,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 3. Measured performance and resources — open
 
 - [x] Storage saved-scan first frame and independent reads in 398. The held and 503 age responses no longer block healthy sections. The chart is usable while ages are pending. Retry and same-root scan replacement have dedicated regression coverage. [Measured ordering, package evidence and limits](qa/native-storage-first-frame.md).
-- [ ] Verify first-scan feedback with no saved result. The workspace footer falls back to “Ready to scan” when it has no saved location, even though scan progress is tracked separately. Exercise scan start, progress, Stop and the first saved result in one mounted window before changing the footer or welcome layout.
+- [x] First-scan feedback in 399. Reproduced the idle footer and disabled Start while work was active. The mounted window now shows starting, walking, analyzing, stopping and stopped states in place, then opens the first saved dashboard. Isolated package verifies cancellation and retry. [Evidence and live limits](qa/native-first-scan-feedback.md).
 
 - [ ] Cold launch/scan, large inventories, fast page changes, chart interaction and search latency: reproducible measurements and budgets. Builds359–360 add dense-map synchronous hover/label/navigation measurements; no speedup or live FPS claim. An unhelpful conditional-opacity experiment was reverted. [Scope and raw results](qa/native-chart-hover-handoff.md).
 - [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
@@ -171,6 +173,6 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## Working rules
 
-The completed 397 Swift build scratch, isolated launch copy and intermediate renders were removed. Preserve the prepared comparison apps and reuse owned build scratch during each active verification pass.
+The completed 398–399 Swift build scratch, isolated launch copies and intermediate renders were removed after their last verification. Preserve the prepared comparison apps and reuse owned build scratch during each active verification pass.
 
 No worktrees; use the current redesign branch. Preserve earlier checkpoints and comparison .app bundles; do not reconstruct missing old packages unnecessarily. Remove only completed owned build/QA artifacts after checking they are unused. Existing source, user files and unrelated tools remain intact. Keep evidence linked per change; mark only verified scope complete. Disk/application/system maintenance is the reference scope; paid Mole fan/camera/microphone tools are excluded by the user's choice.
