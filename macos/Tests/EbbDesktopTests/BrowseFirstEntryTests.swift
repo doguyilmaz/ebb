@@ -350,22 +350,24 @@ final class BrowseFirstEntryTests: XCTestCase {
         await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
         let previous = try XCTUnwrap(table(in: host))
         XCTAssertTrue(previous.isEnabled)
-        await DesktopTransport.shared.holdDetail("tree")
-        let read = Task { await store.openFolder(self.root) }
+        await DesktopTransport.shared.holdOverviewRead("directory")
+        let next = "/scan/Archive"
+        let read = Task { await store.openFolder(next) }
         await DesktopTransport.shared.waitUntilHeld()
+        await read.value
         host.layoutSubtreeIfNeeded()
-        XCTAssertEqual(store.browsePath, "/scan")
+        XCTAssertEqual(store.browsePath, next)
         XCTAssertEqual(previous.numberOfRows, 1)
+        XCTAssertTrue(previous.isHiddenOrHasHiddenAncestor)
         XCTAssertFalse(previous.isEnabled)
         await DesktopTransport.shared.release()
-        await read.value
         await waitForLayout(in: host) {
-            store.exploreState.directory.response?.path == self.root && previous.isEnabled
+            store.exploreState.directory.response?.path == next && previous.isEnabled
         }
-        XCTAssertEqual(store.browsePath, root)
+        XCTAssertEqual(store.browsePath, next)
         XCTAssertTrue(previous === table(in: host))
         XCTAssertTrue(previous.isEnabled)
-        XCTAssertEqual(store.exploreState.directory.response?.items.first?.path, root + "/small")
+        XCTAssertEqual(store.exploreState.directory.response?.items.first?.path, next + "/small")
         await store.stop()
     }
 
@@ -414,6 +416,108 @@ final class BrowseFirstEntryTests: XCTestCase {
         XCTAssertTrue(table === self.table(in: host))
         XCTAssertTrue(table.isEnabled)
         XCTAssertEqual(try panelEdges(in: host), initialBounds)
+        await store.stop()
+    }
+
+    func testFileModesOpenTheNextFolderBeforeItsMapAndSurviveAMapFailure() async throws {
+        for (mode, live, filename) in [(ExplorerMode.list, true, "small"), (.list, false, "item"), (.files, true, "item")] {
+            await DesktopTransport.shared.reset()
+            let store = try fixture(path: "/scan")
+            if !live { store.engineCapabilities = [] }
+            store.section = .explore
+            await store.load()
+            let suite = "ebb.browse-next-folder." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1200, height: 740))
+            defer { window.contentView = nil }
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            let table = try XCTUnwrap(table(in: host))
+            XCTAssertEqual(table.numberOfRows, 1)
+            let initial = try panelEdges(in: host)
+            await DesktopTransport.shared.holdOverviewRead("tree")
+            let next = "/scan/Archive + notes"
+            let navigation = Task { await store.openFolder(next) }
+            await DesktopTransport.shared.waitUntilHeld()
+            await waitForLayout(in: host) { store.browsePath == next && table.isEnabled }
+            XCTAssertTrue(store.loading)
+            XCTAssertEqual(store.browsePath, next, mode.rawValue)
+            XCTAssertTrue(table.isEnabled)
+            let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                isARepeat: false, keyCode: 49)
+            table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            XCTAssertEqual(space.flatMap { table.keyHandler?($0) }, true)
+            XCTAssertEqual(store.selectedPaths, [next + "/" + filename])
+            let whileWaiting = Result { try panelEdges(in: host) }
+
+            await DesktopTransport.shared.failTree(true)
+            await DesktopTransport.shared.release()
+            await navigation.value
+            await waitForLayout(in: host) { !store.loading }
+            XCTAssertEqual(store.exploreState.folderFailure?.path, next)
+            XCTAssertEqual(store.browsePath, next)
+            XCTAssertTrue(table.isEnabled)
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertNil(store.error)
+            XCTAssertEqual(try whileWaiting.get(), initial)
+            XCTAssertEqual(try panelEdges(in: host), initial)
+            let endpoint = mode == .files ? "files" : live ? "directory" : "children"
+            let beforeRetry = await DesktopTransport.shared.count(endpoint)
+            XCTAssertEqual(beforeRetry, 2)
+
+            await DesktopTransport.shared.failTree(false)
+            await store.openFolder(next)
+            XCTAssertEqual(store.slice?.path, next)
+            XCTAssertNil(store.exploreState.folderFailure)
+            XCTAssertEqual(store.selectedPaths, [next + "/" + filename])
+            let afterRetry = await DesktopTransport.shared.count(endpoint)
+            XCTAssertEqual(afterRetry, beforeRetry, "Retrying the map must reuse the current file result.")
+            await store.stop()
+        }
+    }
+
+    func testNavigatingToAnUnreadableMapKeepsThePreviousMapAndShowsInlineRetry() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture(path: "/scan")
+        store.section = .explore
+        await store.load()
+        let suite = "ebb.browse-map-retry." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        let initial = try panelEdges(in: host)
+        let map = store.slice
+        let next = "/scan/Archive"
+
+        await DesktopTransport.shared.failTree(true)
+        await store.openFolder(next)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(store.slice, map)
+        XCTAssertEqual(store.browsePath, "/scan")
+        XCTAssertEqual(store.exploreState.folderFailure?.path, next)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(try panelEdges(in: host), initial)
+        try render(host, stage: "map-failure")
+        let region = CGRect(x: 100, y: 58, width: 1080, height: 44)
+        let labels = ["Map unavailable for Archive", "Retry"]
+        let failed = try RenderedViewText.frames(in: host, labels: labels, region: region)
+        XCTAssertNotNil(failed["Map unavailable for Archive"])
+        XCTAssertNotNil(failed["Retry"])
+
+        await DesktopTransport.shared.failTree(false)
+        await store.openFolder(next)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNil(store.exploreState.folderFailure)
+        XCTAssertEqual(store.slice?.path, next)
+        XCTAssertEqual(try panelEdges(in: host), initial)
+        let recovered = try RenderedViewText.frames(in: host, labels: labels, region: region)
+        XCTAssertTrue(recovered.isEmpty)
         await store.stop()
     }
 

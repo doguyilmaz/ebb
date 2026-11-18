@@ -4,7 +4,20 @@ import Foundation
 extension EbbStore {
     var browsePath: String {
         if let slice, slice.root != nil { return slice.path }
-        return pendingFolderPath ?? exploreState.folderFailure?.path ?? (path.isEmpty ? status?.last?.root ?? "" : path)
+        if !path.isEmpty { return path }
+        return pendingFolderPath ?? exploreState.folderFailure?.path ?? status?.last?.root ?? ""
+    }
+
+    var browseTargetPath: String {
+        pendingFolderPath ?? exploreState.folderFailure?.path ?? browsePath
+    }
+
+    func presentBrowseFolder(_ folder: String, from client: EbbClient, scanID: String) {
+        guard !Task.isCancelled, section == .explore, expandedChart == nil, self.client === client,
+              status?.last?.id == scanID, browseTargetPath == folder, folder != path else { return }
+        // The verified file result can define the folder before its map is ready.
+        if slice?.path != folder { slice = nil }
+        path = folder
     }
 
     func load(force: Bool = false) async {
@@ -21,7 +34,7 @@ extension EbbStore {
             pendingFolderPath = folder
             exploreState.folderFailure = nil
         }
-        if requested == .explore, !force, let cached = pages.folders[folder] {
+        if requested == .explore, !force, folder != failedFolder, let cached = pages.folders[folder] {
             slice = cached
             path = cached.path
             pendingFolderPath = nil
@@ -116,9 +129,9 @@ extension EbbStore {
             if pages.request == request { pages.loadedSections.insert(requested) }
         } catch is CancellationError {
         } catch {
-            guard !Task.isCancelled, pages.request == request, section == requested,
+            guard !Task.isCancelled, pages.request == request, section == requested, self.client === client,
                   requested != .settings || settingsReadRequest == request else { return }
-            if requested == .explore, slice?.root == nil {
+            if requested == .explore {
                 exploreState.folderFailure = ExplorerFolderFailure(path: requestedPath, message: error.localizedDescription)
             } else {
                 self.error = error.localizedDescription
@@ -140,6 +153,7 @@ extension EbbStore {
         cancelPageLoad()
         exploreState.invalidateLargeFiles()
         exploreState.invalidateDirectory()
+        exploreState.folderFailure = nil
         resultsRevision += 1
         pages.loadedSections.removeAll()
         overviewReads.removeAll()

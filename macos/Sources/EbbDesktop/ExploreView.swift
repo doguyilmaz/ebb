@@ -31,32 +31,39 @@ struct ExploreView: View {
     private var graphMode: Bool { mode != .list && mode != .files }
     private var root: DiskNode? { store.slice?.root }
     private var path: String { store.browsePath }
+    private var targetPath: String { store.browseTargetPath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
     private var directoryQuery: DirectoryQuery? {
-        guard mode == .list, !path.isEmpty, let last = store.status?.last, let client = store.client else { return nil }
-        return DirectoryQuery(path: path, scanID: last.id, revision: state.directoryRevision, client: ObjectIdentifier(client),
+        guard mode == .list, store.expandedChart == nil, !targetPath.isEmpty,
+              let last = store.status?.last, let client = store.client else { return nil }
+        return DirectoryQuery(path: targetPath, scanID: last.id, revision: state.directoryRevision, client: ObjectIdentifier(client),
                               source: supportsDirectory ? .live(filter: state.filter, limit: state.directoryLimit) : .scanned)
     }
     private var directoryResponse: DirectoryListing? { state.directory.response(for: directoryQuery) }
     private var directoryError: String? { state.directory.error(for: directoryQuery) }
     private var largeFilesQuery: LargeFilesQuery? {
-        guard !path.isEmpty, let last = store.status?.last, let client = store.client else { return nil }
-        return LargeFilesQuery(path: path, scanID: last.id, revision: store.resultsRevision, client: ObjectIdentifier(client),
+        guard mode == .files, store.expandedChart == nil, !targetPath.isEmpty,
+              let last = store.status?.last, let client = store.client else { return nil }
+        return LargeFilesQuery(path: targetPath, scanID: last.id, revision: store.resultsRevision, client: ObjectIdentifier(client),
                                minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge)
     }
     private var largeFiles: [FileItem]? { state.largeFiles.items(for: largeFilesQuery) }
-    private var fileResultsReady: Bool { mode == .files ? largeFiles != nil : directoryResponse != nil }
-    private var fileTableEnabled: Bool {
-        fileResultsReady && (store.pendingFolderPath == nil || store.pendingFolderPath == path)
+    private var fileResultsReady: Bool {
+        path == targetPath && (mode == .files ? largeFiles != nil : directoryResponse != nil)
+    }
+    private var fileReadPendingForAnotherFolder: Bool {
+        guard store.pendingFolderPath != nil, path != targetPath else { return false }
+        return mode == .files ? state.largeFiles.failure(for: largeFilesQuery) == nil : directoryError == nil
     }
     private var visible: [FileItem] {
+        guard fileResultsReady else { return [] }
         let items = (mode == .files ? largeFiles : directoryResponse?.items) ?? []
         if state.filter.isEmpty || (mode == .list && supportsDirectory) { return items }
         return items.filter { $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
     private var canGoUp: Bool {
-        !atRoot && (root != nil || (!graphMode && fileTableEnabled))
+        !atRoot && (!store.path.isEmpty || root != nil)
     }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
 
@@ -100,7 +107,9 @@ struct ExploreView: View {
             }.frame(height: 52)
             HStack(spacing: 10) {
                 ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
-                ExplorerNavigationFeedback(path: root == nil ? nil : store.pendingFolderPath)
+                let showsOpeningFeedback = root != nil || (!graphMode && path != targetPath)
+                ExplorerNavigationFeedback(path: showsOpeningFeedback ? store.pendingFolderPath : nil,
+                    failure: graphMode && root != nil ? state.folderFailure : nil, retry: open)
                 if graphMode {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
@@ -173,12 +182,14 @@ struct ExploreView: View {
         return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
             state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
         }, reveal: store.reveal, isUpdating: !fileResultsReady,
-            showsRows: fileResultsReady || state.directory.hasRetainedRows(for: query))
-            .disabled(!fileTableEnabled)
+            showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query))
+            .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {
                 guard let query, let client = store.client else { return }
                 await state.loadDirectory(client: client, query: query)
+                guard state.directory.response(for: query) != nil else { return }
+                store.presentBrowseFolder(query.path, from: client, scanID: query.scanID)
             }
     }
 
@@ -191,8 +202,8 @@ struct ExploreView: View {
                     Text("Couldn’t read large files").font(EbbTheme.strong(16))
                     Button("Retry") { largeFilesRetry &+= 1 }.help(error)
                 }
-            } else if largeFiles == nil {
-                ProgressView("Reading large files…")
+            } else if !fileResultsReady {
+                if !fileReadPendingForAnotherFolder { ProgressView("Reading large files…") }
             } else if visible.isEmpty {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
@@ -201,8 +212,10 @@ struct ExploreView: View {
                 Text("Couldn’t read this folder").font(EbbTheme.strong(16))
                 Button("Retry") { directoryRetry &+= 1 }.help(error)
             }
-        } else if directoryResponse == nil {
-            if !state.directory.hasRetainedRows(for: directoryQuery) { ProgressView("Reading folder…") }
+        } else if !fileResultsReady {
+            if !fileReadPendingForAnotherFolder && !state.directory.hasRetainedRows(for: directoryQuery) {
+                ProgressView("Reading folder…")
+            }
         } else if visible.isEmpty {
             Text(state.filter.isEmpty ? "No files or folders to show." : "No matching files in this folder.")
                 .foregroundStyle(EbbTheme.secondary)
@@ -210,7 +223,8 @@ struct ExploreView: View {
     }
 
     private var largeFileFilters: some View {
-        HStack(spacing: 12) {
+        let query = largeFilesQuery
+        return HStack(spacing: 12) {
             Picker("Minimum size", selection: $fileMinimum) {
                 Text("1 MB+").tag(1)
                 Text("100 MB+").tag(100)
@@ -223,19 +237,21 @@ struct ExploreView: View {
                 Text("2 years+").tag(730)
             }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
             Spacer()
-            if let largeFiles {
+            if fileResultsReady, let largeFiles {
                 Text("\(largeFiles.count) \(largeFiles.count == 1 ? "file" : "files")")
                     .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
             }
         }.padding(.horizontal, 20).frame(height: 48)
-            .task(id: LargeFilesTaskID(query: largeFilesQuery, retry: largeFilesRetry)) {
-                guard let query = largeFilesQuery, let client = store.client else { return }
+            .task(id: LargeFilesTaskID(query: query, retry: largeFilesRetry)) {
+                guard let query, let client = store.client else { return }
                 await state.loadLargeFiles(client: client, query: query)
+                guard query.revision == store.resultsRevision, state.largeFiles.items(for: query) != nil else { return }
+                store.presentBrowseFolder(query.path, from: client, scanID: query.scanID)
             }
     }
 
     private var fileFooter: some View {
-        let showSelectionHint = fileTableEnabled && !visible.isEmpty
+        let showSelectionHint = fileResultsReady && !visible.isEmpty
         return HStack(spacing: 12) {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
@@ -248,7 +264,7 @@ struct ExploreView: View {
     @ViewBuilder private var directoryStatus: some View {
         if !supportsDirectory {
             Text("Small files require an updated engine.")
-        } else if case .live(let response) = directoryResponse {
+        } else if fileResultsReady, case .live(let response) = directoryResponse {
             if response.truncated {
                 Text("\(response.items.count.formatted()) of \(response.matched.formatted()) matches · Search to narrow")
                 if state.directoryLimit < 5000 {

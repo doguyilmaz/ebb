@@ -77,6 +77,29 @@ final class ExplorerNavigationTests: XCTestCase {
         let trees = await DesktopTransport.shared.count("tree")
         XCTAssertEqual(trees, 1); XCTAssertEqual(store.path, "/scan/slow"); XCTAssertFalse(store.loading)
     }
+
+    func testRetryAfterAFailedMapRefreshRequestsTheMapAgain() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        let folder = "/scan/first"
+        await store.openFolder(folder)
+        await DesktopTransport.shared.failTree(true)
+        await store.load(force: true)
+        XCTAssertEqual(store.exploreState.folderFailure?.path, folder)
+        XCTAssertEqual(store.slice?.path, folder)
+
+        await store.openFolder(folder)
+        let failedRequests = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(failedRequests, 3, "Retry cannot satisfy a failed refresh with its old cache entry.")
+        XCTAssertEqual(store.exploreState.folderFailure?.path, folder)
+        XCTAssertNil(store.error)
+
+        await DesktopTransport.shared.failTree(false)
+        await store.openFolder(folder)
+        XCTAssertNil(store.exploreState.folderFailure)
+        let recoveredRequests = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(recoveredRequests, 4)
+    }
     func testFullDirectoryBrowsingStillReadsSmallFilesIndependentlyOfTheGraph() async throws {
         await DesktopTransport.shared.reset()
         let store = try store(); await store.openFolder("/scan/first")
