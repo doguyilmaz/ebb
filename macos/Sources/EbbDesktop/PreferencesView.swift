@@ -66,7 +66,7 @@ struct PreferencesView: View {
                                 PreferencesProtectionPane(state: state) { Task { if let path = await chooseFolder() { state.addProtection(path + "/**") } } }.disabled(!engineEditable)
                             case .connections: EmptyView()
                             }
-                        }.padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 24)
+                        }.padding(.horizontal, 24).padding(.top, 6).padding(.bottom, page == .scanning ? 20 : 24)
                             .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                     }.id(page)
                 }
