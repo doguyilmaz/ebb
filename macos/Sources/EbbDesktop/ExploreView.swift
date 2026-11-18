@@ -56,6 +56,11 @@ struct ExploreView: View {
         return (mode == .files ? largeFiles ?? [] : store.children).filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
+    private var canGoUp: Bool {
+        guard !atRoot else { return false }
+        if usesDirectoryList { return fileTableEnabled }
+        return root != nil || (mode == .files && largeFiles != nil)
+    }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
 
     var body: some View {
@@ -86,7 +91,7 @@ struct ExploreView: View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
                 Button { open(URL(fileURLWithPath: path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
-                    .disabled(atRoot || (usesDirectoryList || mode == .files ? !fileTableEnabled : root == nil))
+                    .disabled(!canGoUp)
                     .accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
                     .keyboardShortcut(.upArrow, modifiers: .command)
                 VStack(alignment: .leading, spacing: 5) {
@@ -242,10 +247,12 @@ struct ExploreView: View {
     }
 
     private var fileFooter: some View {
-        HStack(spacing: 12) {
+        let showSelectionHint = mode != .files || (fileTableEnabled && !visible.isEmpty)
+        return HStack(spacing: 12) {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
             Text("Space to include in cleanup").help("Click or use arrow keys to highlight. Space adds or removes highlighted items from cleanup. Return opens a folder or file details.")
+                .opacity(showSelectionHint ? 1 : 0).accessibilityHidden(!showSelectionHint)
         }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
             .padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }
