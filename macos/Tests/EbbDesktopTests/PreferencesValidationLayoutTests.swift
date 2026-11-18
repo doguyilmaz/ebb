@@ -24,6 +24,13 @@ final class PreferencesValidationLayoutTests: XCTestCase {
                     let beforeInk = try RenderedHeadingPixels.leadingEdges(in: host, headings: beforeBoxes, minimumContrast: 0.08)
                     // Capture the displayed geometry after the window applies its appearance.
                     let initial = field.convert(field.bounds, to: host)
+                    if page == .scanning {
+                        XCTAssertEqual(field.controlSize, .regular, "The Scanning field has a 28-point slot")
+                        XCTAssertLessThanOrEqual(initial.height, 28)
+                        let largeFile = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == "1GB" })
+                        XCTAssertEqual(largeFile.controlSize, .regular)
+                        XCTAssertLessThanOrEqual(largeFile.convert(largeFile.bounds, to: host).height, 28)
+                    }
                     for text in ["", "not a number", "100001", "35"] {
                         if page == .general { state.lowSpace = text } else { state.staleDays = text }
                         host.layoutSubtreeIfNeeded()
