@@ -65,6 +65,7 @@ struct AppFileInventory {
         initialSelection = report.applicationMissing ? [] : Set(report.locations.filter { location in
             if location.role == "application" { return location.path == report.application.path }
             return location.role == "data" && (location.relation == "identifier" || location.relation == "documented")
+                && location.launchAgent == nil && AppFileGroup.containing(location.path) != .helpers
         }.map(\.path)).intersection(removablePaths).subtracting(personalHistoryPaths)
         dataPaths = removablePaths.subtracting([report.application.path]).subtracting(personalHistoryPaths)
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))

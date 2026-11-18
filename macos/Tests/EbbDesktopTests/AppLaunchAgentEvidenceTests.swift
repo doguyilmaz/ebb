@@ -1,0 +1,57 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class AppLaunchAgentEvidenceTests: XCTestCase {
+    private let app = ApplicationMetadata(name: "Studio", bundleId: "org.example.Studio", path: "/Applications/Studio.app")
+    private let path = "/Users/sample/Library/LaunchAgents/old-service.plist"
+
+    func testVerifiedConfigurationsRemainAvailableForExplicitSelection() throws {
+        let agent = ApplicationLaunchAgentReference(label: "org.example.Studio.worker", target: "/Applications/Studio.app/Contents/MacOS/Agent", targetKind: "program", match: "verified")
+        for item in [location(agent, kept: false), location(nil, kept: false)] {
+            let inventory = AppFileInventory(report: .init(application: app, locations: [item], complete: true))
+            XCTAssertEqual(inventory.removablePaths, [path])
+            XCTAssertTrue(inventory.initialSelection.isEmpty)
+        }
+        let item = location(agent, kept: false)
+        XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionLocation.self, from: JSONEncoder().encode(item)), item)
+    }
+
+    func testHistoricalTargetsAreSearchableAndVisibleInKeptDetails() throws {
+        let agent = ApplicationLaunchAgentReference(label: "org.example.old.worker", target: "/Applications/Studio.app/Contents/MacOS/RecordedWorker", targetKind: "program", match: "earlier-path")
+        let item = location(agent, kept: true)
+        let report = ApplicationInspectionReport(application: app, locations: [item], complete: true, applicationMissing: true)
+        let presentation = AppKeptFilesPresentation(report: report, query: "RecordedWorker")
+        XCTAssertEqual(presentation.visible, [item])
+        XCTAssertEqual(AppKeptFilesPresentation(report: report, query: "org.example.old").visible, [item])
+        let inventory = AppFileInventory(report: report)
+        XCTAssertTrue(inventory.removablePaths.isEmpty)
+        XCTAssertEqual(AppFileFilter(query: "RecordedWorker").visiblePaths(in: inventory, selection: []), [path])
+        let node = presentation.node(for: item)
+        XCTAssertEqual(node.evidence.target, agent.target)
+        XCTAssertEqual(node.evidence.serviceLabel, agent.label)
+        XCTAssertEqual(node.evidence.targetTitle, "Configured program")
+
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true).environment(\.colorScheme, scheme),
+                                                         size: CGSize(width: 394, height: 432), appearance: NSAppearance(named: name == "light" ? .aqua : .darkAqua))
+            defer { window.contentView = nil }
+            let labels = ["Why it stays", "Service label", "Configured program", "RecordedWorker", "Location"]
+            let visible = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(visible[label], label) }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("launch-agent-\(name).png"))
+            }
+        }
+    }
+
+    private func location(_ agent: ApplicationLaunchAgentReference?, kept: Bool) -> ApplicationInspectionLocation {
+        .init(path: path, relation: "identifier", uncertain: kept, keptBecause: kept ? "The current owner and service registration are unverified." : nil,
+              role: "data", state: kept ? "kept" : "measured", bytes: kept ? nil : 50, alloc: kept ? nil : 4096, launchAgent: agent)
+    }
+}

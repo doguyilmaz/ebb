@@ -342,6 +342,13 @@ export interface ContainerMetadataReference {
   metadataPath: string;
 }
 
+export interface LaunchAgentReference {
+  label?: string;
+  target?: string;
+  targetKind?: string;
+  match: string;
+}
+
 export interface InspectedLocation {
   path: string;
   relation: string;
@@ -350,6 +357,7 @@ export interface InspectedLocation {
   keptBecause?: string;
   nativeHost?: NativeHostReference | null;
   containerMetadata?: ContainerMetadataReference | null;
+  launchAgent?: LaunchAgentReference | null;
   role: string;
   state: string;
   bytes?: number | null;

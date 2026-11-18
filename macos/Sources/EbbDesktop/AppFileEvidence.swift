@@ -9,11 +9,28 @@ struct AppFileEvidence {
     let target: String?
     let targetTitle: String
     let identifier: String?
+    let serviceLabel: String?
     let effect: String?
     let selectionNote: String?
 
     init(location: ApplicationInspectionLocation) {
         let relation = location.role == "application" ? nil : location.relation
+        serviceLabel = location.launchAgent?.label
+        source = "Selected-app check"
+        if let agent = location.launchAgent {
+            identifier = nil
+            target = agent.target
+            targetTitle = agent.targetKind == "bundle-relative" ? "App-relative program" : "Configured program"
+            effect = location.canSelectForRemoval ? "Removing the configuration can prevent the helper from starting in the future." : nil
+            selectionNote = "Not selected by default. Review this configuration before including it."
+            title = "LaunchAgent configuration"
+            switch agent.match {
+            case "verified": explanation = "The service label matches, and the executable was verified inside the selected app."
+            case "earlier-path": explanation = "The configured program refers to this app’s earlier location."
+            default: explanation = "These values come from the configuration file."
+            }
+            return
+        }
         switch relation {
         case "recent-documents":
             effect = "Removes saved shortcuts, not the documents themselves. The app or macOS may recreate this list."
@@ -29,7 +46,6 @@ struct AppFileEvidence {
             selectionNote = "Not selected by default. Include it only if it belongs to this app."
         default: effect = nil; selectionNote = nil
         }
-        source = "Selected-app check"
         identifier = location.relation == "container-metadata" ? location.containerMetadata?.identifier : nil
         target = location.relation == "native-host" ? location.nativeHost?.program : location.relation == "container-metadata" ? location.containerMetadata?.metadataPath : nil
         targetTitle = location.relation == "container-metadata" ? "Identity metadata" : "Connects to"
@@ -76,6 +92,7 @@ struct AppFileEvidence {
         effect = nil; selectionNote = nil
         target = nil
         identifier = nil
+        serviceLabel = nil
         targetTitle = "Connects to"
         source = "Disk scan"
         title = "Found in the disk scan"

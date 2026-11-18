@@ -6,9 +6,123 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+func TestAbsentInspectionShowsConfiguredLaunchAgentTargetsWithoutSelectingThem(t *testing.T) {
+	env, observation, app, _ := absentFixture(t)
+	root := filepath.Join(env.Home(), "Library", "LaunchAgents")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(app, "Contents", "MacOS", "Helper")
+	fixtures := []struct{ file, label, key, program, kind, match string }{
+		{"org.example.Studio.plist", "org.example.Studio.old", "Program", target, "program", "earlier-path"},
+		{"old-service.plist", "org.example.old", "ProgramArguments", target, "program", "earlier-path"},
+		{"org.example.Studio.managed.plist", "org.example.Studio.managed", "BundleProgram", "Contents/MacOS/Managed", "bundle-relative", "recorded"},
+		{"org.example.Studio.binary.plist", "org.example.Studio.binary", "Program", target, "program", "recorded"},
+		{"other.plist", "org.example.other", "Program", strings.Replace(target, "Studio.app", "StudioPro.app", 1), "", ""},
+		{"rooted.plist", "org.example.rooted", "Program", target, "", ""},
+	}
+	for _, sample := range fixtures {
+		fields := fmt.Sprintf("<key>%s</key><string>%s</string>", sample.key, sample.program)
+		if sample.key == "ProgramArguments" {
+			fields = fmt.Sprintf("<key>%s</key><array><string>%s</string><string>--fixture-argument-not-reported</string></array>", sample.key, sample.program)
+		}
+		if sample.file == "rooted.plist" {
+			fields += "<key>RootDirectory</key><string>/another-root</string>"
+		}
+		data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>%s</string>%s</dict></plist>`, sample.label, fields)
+		path := filepath.Join(root, sample.file)
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasSuffix(sample.file, ".binary.plist") {
+			if output, err := exec.Command("/usr/bin/plutil", "-convert", "binary1", path).CombinedOutput(); err != nil {
+				t.Fatalf("write binary fixture: %s (%v)", output, err)
+			}
+		}
+	}
+	ctx := context.Background()
+	absent, catalogue, err := observation.VerifyAbsent(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspection, err := InspectAbsentApplication(ctx, InspectionOptions{Home: env.Home(), Threads: 2}, absent, catalogue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := make(map[string]InspectedLocation)
+	for _, location := range inspection.Summary().Locations {
+		results[filepath.Base(location.Path)] = location
+	}
+	for _, sample := range fixtures[:4] {
+		location, ok := results[sample.file]
+		if !ok || location.State != "kept" || !location.Uncertain || location.Bytes != nil {
+			t.Errorf("%s must be listed and kept without size: %+v", sample.file, location)
+			continue
+		}
+		if _, _, err := inspection.Selection([]string{location.Path}); err == nil {
+			t.Errorf("historical configuration became selectable: %s", location.Path)
+		}
+		if want := (LaunchAgentReference{Label: sample.label, Target: sample.program, TargetKind: sample.kind, Match: sample.match}); location.LaunchAgent == nil || *location.LaunchAgent != want {
+			t.Errorf("configured target evidence in %s: got %+v, want %+v", sample.file, location.LaunchAgent, want)
+		}
+	}
+	for _, sample := range fixtures[4:] {
+		if _, ok := results[sample.file]; ok {
+			t.Errorf("unrelated configuration listed: %s", sample.file)
+		}
+	}
+	exported := results["old-service.plist"].LaunchAgent
+	if exported == nil {
+		t.Fatal("missing earlier-path evidence")
+	}
+	exported.Target = "/changed-copy"
+	for _, location := range inspection.Summary().Locations {
+		if filepath.Base(location.Path) == "old-service.plist" && (location.LaunchAgent == nil || location.LaunchAgent.Target != target) {
+			t.Fatal("mutating the exported reference changed inspection evidence")
+		}
+	}
+}
+
+func TestAbsentLaunchAgentReferenceBudgetKeepsExistingNamedEvidence(t *testing.T) {
+	env, observation, app, _ := absentFixture(t)
+	root := filepath.Join(env.Home(), "Library", "LaunchAgents")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for index := range 257 {
+		data := []byte(`<plist version="1.0"><dict><key>Label</key><string>org.example.unrelated</string><key>Program</key><string>/usr/bin/true</string></dict></plist>`)
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("other-%03d.plist", index)), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	named := filepath.Join(root, "org.example.Studio.plist")
+	target := filepath.Join(app, "Contents", "MacOS", "Helper")
+	data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>org.example.Studio.worker</string><key>Program</key><string>%s</string></dict></plist>`, target)
+	if err := os.WriteFile(named, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	absent, catalogue, err := observation.VerifyAbsent(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := DiscoverAbsentRelated(ctx, env.Home(), absent, catalogue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Complete || len(result.Issues) != 1 || !strings.Contains(result.Issues[0].Message, "LaunchAgent program references") {
+		t.Fatalf("bounded coverage was not reported: complete=%v issues=%+v", result.Complete, result.Issues)
+	}
+	if len(result.Locations) != 1 || result.Locations[0].Path != named || result.Locations[0].LaunchAgent == nil || result.Locations[0].LaunchAgent.Target != target {
+		t.Fatalf("unrelated definitions hid or displaced exact named evidence: %+v", result.Locations)
+	}
+}
 
 func TestAbsentInspectionMeasuresFreshExactDataAndKeepsHistoricalAndSharedMatches(t *testing.T) {
 	env, observation, app, _ := absentFixture(t)

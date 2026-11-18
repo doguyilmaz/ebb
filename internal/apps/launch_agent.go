@@ -8,9 +8,28 @@ import (
 	"io"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
+	"github.com/doguyilmaz/ebb/internal/plist"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
+
+// LaunchAgentReference describes a bounded plist read. Only a separate private
+// proof can make an installed app's configuration eligible for review.
+type LaunchAgentReference struct {
+	Label      string `json:"label,omitempty"`
+	Target     string `json:"target,omitempty"`
+	TargetKind string `json:"targetKind,omitempty"` // program | bundle-relative
+	Match      string `json:"match"`                // recorded | earlier-path | verified
+}
+
+type launchAgentDefinition struct {
+	reference     *LaunchAgentReference
+	strictProgram string
+	configuration walk.InspectionLocation
+	digest        [32]byte
+}
 
 type launchAgentProof struct {
 	configuration, program walk.InspectionLocation
@@ -38,20 +57,45 @@ func (p launchAgentProof) revalidate(ctx context.Context) error {
 	return p.program.Revalidate(ctx)
 }
 
-// A LaunchAgent filename is a discovery hint. Only a readable, unambiguous
-// definition with a matching label and a verified program inside the selected
-// bundle can establish a stronger association. Apple-managed relative programs
-// and unsupported plist formats remain visible as kept candidates.
-func checkLaunchAgent(ctx context.Context, bundle Bundle, path string, readBudget *int64) (launchAgentProof, string) {
+func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launchAgentDefinition, error) {
 	data, configuration, err := readRelatedMetadata(ctx, path, readBudget)
 	if err != nil {
-		return launchAgentProof{}, "This LaunchAgent’s configuration could not be checked safely. It stays kept."
+		return launchAgentDefinition{}, err
 	}
-	program := launchAgentProgram(data, bundle.BundleID)
-	if !relatedPlainPath(program) {
+	fields, err := plist.StringsData(ctx, data, "Label", "Program", "BundleProgram")
+	if err != nil {
+		return launchAgentDefinition{}, err
+	}
+	label := fields["Label"]
+	if len(label) > 255 || !utf8.ValidString(label) || strings.ContainsFunc(label, unicode.IsControl) {
+		label = ""
+	}
+	strictProgram := launchAgentProgram(data, label)
+	if !relatedPlainPath(strictProgram) {
+		strictProgram = ""
+	}
+	reference := LaunchAgentReference{Label: label, Match: "recorded"}
+	if relative := fields["BundleProgram"]; filepath.IsLocal(relative) && filepath.Clean(relative) == relative && relative != "." && len(relative) <= 4096 && utf8.ValidString(relative) && !strings.ContainsFunc(relative, unicode.IsControl) {
+		reference.Target, reference.TargetKind = relative, "bundle-relative"
+	} else if strictProgram != "" {
+		reference.Target, reference.TargetKind = strictProgram, "program"
+	} else if program := fields["Program"]; relatedPlainPath(program) {
+		reference.Target, reference.TargetKind = program, "program"
+	}
+	definition := launchAgentDefinition{strictProgram: strictProgram, configuration: configuration, digest: sha256.Sum256(data)}
+	if reference.Target != "" || reference.Label != "" {
+		definition.reference = &reference
+	}
+	return definition, nil
+}
+
+// Filename matches and declarations are discovery hints. Authority still
+// requires the strict definition and its executable in the selected bundle.
+func (d launchAgentDefinition) verify(ctx context.Context, bundle Bundle) (launchAgentProof, string) {
+	if d.strictProgram == "" || d.reference == nil || !launchAgentLabelMatches(d.reference.Label, bundle.BundleID) {
 		return launchAgentProof{}, "The filename matches, but the LaunchAgent’s label or program could not be verified. It stays kept."
 	}
-	relative, ok := relatedProgramPath(bundle, program)
+	relative, ok := relatedProgramPath(bundle, d.strictProgram)
 	if !ok {
 		return launchAgentProof{}, "This LaunchAgent points outside the selected app. A matching filename does not establish ownership."
 	}
@@ -68,7 +112,7 @@ func checkLaunchAgent(ctx context.Context, bundle Bundle, path string, readBudge
 	if err != nil || stamp.device != bundle.stamp.directory.device || stamp.links != 1 {
 		return launchAgentProof{}, "This LaunchAgent’s program may be shared or on another volume. It stays kept."
 	}
-	proof := launchAgentProof{configuration: configuration, program: target, digest: sha256.Sum256(data)}
+	proof := launchAgentProof{configuration: d.configuration, program: target, digest: d.digest}
 	if err := proof.revalidate(ctx); err != nil {
 		return launchAgentProof{}, "This LaunchAgent changed during the check. It stays kept."
 	}
@@ -164,11 +208,7 @@ func launchAgentProgram(data []byte, bundleID string) string {
 			}
 		}
 	}
-	if !dictionary || depth != 0 || key != "" || bundleID == "" {
-		return ""
-	}
-	label, bundleID = strings.ToLower(label), strings.ToLower(bundleID)
-	if label != bundleID && !strings.HasPrefix(label, bundleID+".") {
+	if !dictionary || depth != 0 || key != "" || !launchAgentLabelMatches(label, bundleID) {
 		return ""
 	}
 	if program != "" && arg0 != "" && program != arg0 {
@@ -178,4 +218,9 @@ func launchAgentProgram(data []byte, bundleID string) string {
 		return arg0
 	}
 	return program
+}
+
+func launchAgentLabelMatches(label, bundleID string) bool {
+	label, bundleID = strings.ToLower(label), strings.ToLower(bundleID)
+	return bundleID != "" && (label == bundleID || strings.HasPrefix(label, bundleID+"."))
 }

@@ -22,6 +22,7 @@ type RelatedLocation struct {
 	KeptBecause       string                      `json:"keptBecause,omitempty"`
 	NativeHost        *NativeHostReference        `json:"nativeHost,omitempty"`
 	ContainerMetadata *ContainerMetadataReference `json:"containerMetadata,omitempty"`
+	LaunchAgent       *LaunchAgentReference       `json:"launchAgent,omitempty"`
 }
 
 type RelatedCandidates struct {
@@ -135,6 +136,8 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	id := strings.ToLower(bundle.BundleID)
 	remaining, retained := 32768, 0
 	launchAgentReadBudget := int64(1 << 20)
+	additionalAgents, additionalAgentReadBudget := 256, int64(1<<20)
+	launchAgentDirectory := filepath.Join("Library", "LaunchAgents")
 	var launchAgentProofBytes uint64
 	seen := map[string]bool{}
 	add := func(relative, relation string, shared bool) error {
@@ -152,13 +155,46 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		if seen[path] {
 			return nil
 		}
+		byProgram := relation == "launch-agent-reference"
 		info, err := root.Lstat(relative)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) || bundleDataless(info) {
-			issue(path, "This matching location is unavailable, a link/special file or not downloaded; it is kept.")
+			if !byProgram {
+				issue(path, "This matching location is unavailable, a link/special file or not downloaded; it is kept.")
+			}
 			return nil
+		}
+		isLaunchAgent := filepath.Dir(relative) == launchAgentDirectory
+		var agent launchAgentDefinition
+		var agentErr error
+		if isLaunchAgent {
+			budget := &launchAgentReadBudget
+			if byProgram {
+				if !info.Mode().IsRegular() {
+					return nil
+				}
+				if additionalAgents == 0 {
+					return errRelatedBudget
+				}
+				additionalAgents--
+				budget = &additionalAgentReadBudget
+			}
+			agent, agentErr = readLaunchAgent(ctx, filepath.Join(resolved, relative), budget)
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			_, inside := relatedProgramPath(bundle, agent.strictProgram)
+			if byProgram && (agentErr != nil || !inside) {
+				if errors.Is(agentErr, errRelatedBudget) {
+					return errRelatedBudget
+				}
+				return nil
+			}
+			if absent != nil && inside {
+				agent.reference.Match = "earlier-path"
+			}
 		}
 		unrecognizedHost := false
 		if relation == "recent-documents" {
@@ -176,12 +212,16 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			_, standard, _ := byHostDomain(strings.ToLower(filepath.Base(relative)))
 			unrecognizedHost = !standard
 		}
-		if len(out.Locations) == 512 || retained+len(path) > 1<<20 {
+		cost := len(path)
+		if agent.reference != nil {
+			cost += len(agent.reference.Target) + len(agent.reference.Label)
+		}
+		if len(out.Locations) == 512 || retained+cost > 1<<20 {
 			issue(home, "The app reached its related-location budget; review additional files separately.")
 			return errRelatedBudget
 		}
 		historicalUncertain := absent != nil && (relation != "identifier" || relatedWithin(path, filepath.Join(home, "Library", "Application Scripts")) || relatedWithin(path, filepath.Join(home, "Library", "LaunchAgents")))
-		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete || historicalUncertain || unrecognizedHost}
+		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete || historicalUncertain || unrecognizedHost, LaunchAgent: agent.reference}
 		if !location.Shared {
 			var err error
 			location.Shared, err = claimedByAnother(ctx, home, path, claims)
@@ -194,6 +234,10 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			location.KeptBecause = "Group or documented shared data may be used by other apps and extensions."
 		case location.Shared:
 			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
+		case historicalUncertain && agent.reference != nil && agent.reference.Match == "earlier-path":
+			location.KeptBecause = "The program points to the app’s earlier location. Current ownership and service registration are unverified, so this file stays kept."
+		case historicalUncertain && agent.reference != nil && agent.reference.TargetKind == "bundle-relative":
+			location.KeptBecause = "This target is relative to the service’s registered app. Its current registration is unverified, so this file stays kept."
 		case historicalUncertain:
 			if relation == "recent-documents" {
 				location.KeptBecause = "A historical app identity does not establish current ownership of this recent-document history. It stays kept."
@@ -205,8 +249,12 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		case location.Uncertain:
 			location.KeptBecause = "The app catalogue is incomplete; another app may use this data."
 		}
-		if filepath.Dir(relative) == filepath.Join("Library", "LaunchAgents") && !location.Shared && !location.Uncertain {
-			proof, reason := checkLaunchAgent(ctx, bundle, filepath.Join(resolved, relative), &launchAgentReadBudget)
+		if isLaunchAgent && !location.Shared && !location.Uncertain {
+			var proof launchAgentProof
+			reason := "This LaunchAgent’s configuration could not be checked safely. It stays kept."
+			if agentErr == nil {
+				proof, reason = agent.verify(ctx, bundle)
+			}
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -215,6 +263,7 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 				if launchAgentProofBytes+charge <= 4<<20 {
 					launchAgentProofBytes += charge
 					out.launchAgents = append(out.launchAgents, proof)
+					location.LaunchAgent.Match = "verified"
 				} else {
 					reason = "This LaunchAgent went beyond the available configuration evidence budget. It stays kept."
 				}
@@ -224,7 +273,7 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			}
 		}
 		seen[path] = true
-		retained += len(path)
+		retained += cost
 		out.Locations = append(out.Locations, location)
 		return nil
 	}
@@ -335,6 +384,16 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	}
 	if !limited && absent == nil {
 		if err := discoverNativeHosts(ctx, &out, catalogue, seen, &retained, issue); err != nil {
+			return RelatedCandidates{}, err
+		}
+	}
+	if !limited && absent != nil {
+		err := list(launchAgentDirectory, func(name string) (string, bool) {
+			return "launch-agent-reference", strings.EqualFold(filepath.Ext(name), ".plist")
+		}, false)
+		if errors.Is(err, errRelatedBudget) {
+			issue(filepath.Join(home, launchAgentDirectory), "The file check only covered some LaunchAgent program references.")
+		} else if err != nil {
 			return RelatedCandidates{}, err
 		}
 	}

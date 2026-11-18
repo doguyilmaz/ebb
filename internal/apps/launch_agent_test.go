@@ -70,6 +70,9 @@ func TestRelatedLaunchAgentRequiresTheSelectedAppsProgram(t *testing.T) {
 			if loc.Uncertain != fixture.kept || (loc.KeptBecause != "") != fixture.kept {
 				t.Errorf("%s: %+v", fixture.name, loc)
 			}
+			if loc.LaunchAgent == nil || loc.LaunchAgent.Label != fixture.label || (loc.LaunchAgent.Match == "verified") == fixture.kept {
+				t.Errorf("%s: inaccurate configuration evidence: %+v", fixture.name, loc.LaunchAgent)
+			}
 		}
 		if !found {
 			t.Errorf("%s: matching configuration should remain visible", fixture.name)

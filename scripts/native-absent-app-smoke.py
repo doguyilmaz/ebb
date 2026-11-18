@@ -76,6 +76,21 @@ def run(engine):
         kept = home / "Library" / "Application Support" / "Ebb Absent Fixture" / "keep.bin"
         kept.parent.mkdir(parents=True, mode=0o700)
         kept.write_bytes(b"historical names are kept")
+        agents = home / "Library" / "LaunchAgents"
+        agents.mkdir(mode=0o700)
+        historical_agent = agents / "earlier-service.plist"
+        binary_agent = agents / (bundle_id + ".binary.plist")
+        managed_agent = agents / (bundle_id + ".managed.plist")
+        unrelated_agent = agents / "other-service.plist"
+        target = str(app / "Contents" / "MacOS" / "Worker")
+        agent_fixtures = {
+            historical_agent: plistlib.dumps({"Label": "org.example.fixture.worker", "ProgramArguments": [target, "--fixture-only"]}),
+            binary_agent: plistlib.dumps({"Label": bundle_id + ".binary", "Program": target}, fmt=plistlib.FMT_BINARY),
+            managed_agent: plistlib.dumps({"Label": bundle_id + ".managed", "BundleProgram": "Contents/MacOS/Managed"}),
+            unrelated_agent: plistlib.dumps({"Label": "org.example.fixture.other", "Program": target.replace("Fixture.app", "Fixture Pro.app")}),
+        }
+        for path, definition in agent_fixtures.items():
+            path.write_bytes(definition)
         trash = home / ".Trash"
         trash.mkdir(mode=0o700)
         with socket.socket() as listener:
@@ -141,6 +156,18 @@ def run(engine):
                 historical = next((item for item in report["locations"] if item["path"] == str(kept.parent)), {})
                 check(historical.get("state") == "kept" and historical.get("uncertain") is True and "bytes" not in historical,
                       "historical name match became an eligible measurement")
+                locations = {item["path"]: item for item in report["locations"]}
+                for path, label, program, kind, match in [
+                    (historical_agent, "org.example.fixture.worker", target, "program", "earlier-path"),
+                    (binary_agent, bundle_id + ".binary", target, "program", "recorded"),
+                    (managed_agent, bundle_id + ".managed", "Contents/MacOS/Managed", "bundle-relative", "recorded"),
+                ]:
+                    item = locations.get(str(path), {})
+                    check(item.get("state") == "kept" and item.get("uncertain") is True and "bytes" not in item
+                          and item.get("launchAgent") == {"label": label, "target": program, "targetKind": kind, "match": match},
+                          "historical configuration lacked evidence or became eligible")
+                check(str(unrelated_agent) not in locations, "a similarly named app path became related")
+                check("--fixture-only" not in json.dumps(report), "the report included a private program argument")
                 return identifier
 
             def review(identifier):
@@ -154,6 +181,10 @@ def run(engine):
 
             first_candidate = candidate()
             identifier = inspect(first_candidate)
+            for path in (historical_agent, binary_agent, managed_agent):
+                code, _ = call("POST", "/plans", {"app": str(app), "appInspection": identifier,
+                               "appPaths": [str(path)], "source": "native-absent-smoke"})
+                check(code == 400, "historical LaunchAgent entered the cleanup review")
             plan = review(identifier)
             code, _ = call("POST", "/plans/" + plan["id"] + "/execute")
             check(code == 409 and data.read_bytes() == expected and cached_file.read_bytes() == cached_bytes,
@@ -172,6 +203,7 @@ def run(engine):
             check(data.read_bytes() == expected and cached_file.read_bytes() == cached_bytes, "Undo changed owned bytes")
             result["checks"].append("real native absence lookup, fresh exact data review, approval, two-item Trash and byte-exact Undo")
             result["checks"].append("missing bundle excluded; historical name location kept and unmeasured")
+            result["checks"].append("earlier exact program, binary and managed plist evidence is kept; all three rejected at review")
 
             identifier = inspect(first_candidate)
             plan = review(identifier)
@@ -203,6 +235,8 @@ def run(engine):
             check(code == 200 and status.get("last") is None and data.read_bytes() == expected
                   and cached_file.read_bytes() == cached_bytes and kept.read_bytes() == b"historical names are kept",
                   "private review changed unrelated data or created a global scan")
+            check(all(path.read_bytes() == definition for path, definition in agent_fixtures.items()),
+                  "application review changed a kept helper configuration")
             result["globalScanCreated"] = False
             result["nativeAppLaunchedOrRegistered"] = False
     finally:

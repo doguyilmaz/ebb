@@ -24,6 +24,7 @@ struct InspectedAppFilePresentation {
     }
 
     var detail: String {
+        if let label = location.launchAgent?.label { return label }
         switch location.relation {
         case "native-host": return location.nativeHost?.browser ?? "Browser registration"
         case "container-metadata": return location.containerMetadata?.identifier ?? "Container metadata"

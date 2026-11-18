@@ -1,0 +1,13 @@
+public struct ApplicationLaunchAgentReference: Codable, Sendable, Equatable {
+    public let label: String?
+    public let target: String?
+    public let targetKind: String?
+    public let match: String
+
+    public init(label: String? = nil, target: String? = nil, targetKind: String? = nil, match: String) {
+        self.label = label
+        self.target = target
+        self.targetKind = targetKind
+        self.match = match
+    }
+}

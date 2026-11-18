@@ -36,6 +36,12 @@ struct AppFileEvidenceView: View {
                         Text(node.evidence.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let label = node.evidence.serviceLabel {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Service label").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                            Text(label).font(.system(size: 13)).textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(label)
+                        }
+                    }
                     if let identifier = node.evidence.identifier {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Recorded identifier").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)

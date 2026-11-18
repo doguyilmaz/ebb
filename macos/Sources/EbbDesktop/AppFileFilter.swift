@@ -45,6 +45,7 @@ struct AppFileFilter: Equatable {
         case .selected: guard let path = node.path, node.removablePaths.contains(path), selection.contains(path) else { return false }
         case .kept: guard node.removablePaths.isEmpty else { return false }
         }
-        return term.isEmpty || [node.title, node.detail, node.path ?? "", category].contains { $0.localizedCaseInsensitiveContains(term) }
+        return term.isEmpty || [node.title, node.detail, node.path ?? "", category, node.evidence.serviceLabel ?? "", node.evidence.target ?? ""]
+            .contains { $0.localizedCaseInsensitiveContains(term) }
     }
 }

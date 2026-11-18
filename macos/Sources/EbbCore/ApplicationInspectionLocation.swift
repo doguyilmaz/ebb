@@ -13,12 +13,13 @@ public struct ApplicationInspectionLocation: Codable, Sendable, Equatable, Ident
     public let reason: String?
     public let nativeHost: ApplicationNativeHostReference?
     public let containerMetadata: ApplicationContainerMetadata?
+    public let launchAgent: ApplicationLaunchAgentReference?
     public var id: String { path }
     public var canSelectForRemoval: Bool { state == "measured" && bytes != nil && alloc != nil && !shared && !uncertain && (reason?.isEmpty ?? true) }
 
-    public init(path: String, relation: String = "", shared: Bool = false, uncertain: Bool = false, keptBecause: String? = nil, role: String, state: String, bytes: UInt64? = nil, alloc: UInt64? = nil, reason: String? = nil, nativeHost: ApplicationNativeHostReference? = nil, containerMetadata: ApplicationContainerMetadata? = nil) {
+    public init(path: String, relation: String = "", shared: Bool = false, uncertain: Bool = false, keptBecause: String? = nil, role: String, state: String, bytes: UInt64? = nil, alloc: UInt64? = nil, reason: String? = nil, nativeHost: ApplicationNativeHostReference? = nil, containerMetadata: ApplicationContainerMetadata? = nil, launchAgent: ApplicationLaunchAgentReference? = nil) {
         self.path = path; self.relation = relation; self.shared = shared; self.uncertain = uncertain; self.keptBecause = keptBecause
         self.role = role; self.state = state; self.bytes = bytes; self.alloc = alloc; self.reason = reason
-        self.nativeHost = nativeHost; self.containerMetadata = containerMetadata
+        self.nativeHost = nativeHost; self.containerMetadata = containerMetadata; self.launchAgent = launchAgent
     }
 }

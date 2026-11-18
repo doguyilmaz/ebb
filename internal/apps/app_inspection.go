@@ -246,6 +246,10 @@ func (i *Inspection) Summary() InspectionSummary {
 			reference := *location.ContainerMetadata
 			location.ContainerMetadata = &reference
 		}
+		if location.LaunchAgent != nil {
+			reference := *location.LaunchAgent
+			location.LaunchAgent = &reference
+		}
 		if location.Bytes != nil {
 			value := *location.Bytes
 			location.Bytes = &value
@@ -333,6 +337,9 @@ func (i *Inspection) RetainedBytes() uint64 {
 	}
 	for _, proof := range i.related.containers {
 		bytes += proof.container.RetainedBytes() + proof.metadata.RetainedBytes() + 128
+	}
+	for _, proof := range i.related.launchAgents {
+		bytes += proof.configuration.RetainedBytes() + proof.program.RetainedBytes() + 128
 	}
 	seen := map[*tree.Tree]bool{}
 	for _, scope := range i.scopes {
