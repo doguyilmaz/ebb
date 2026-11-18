@@ -160,6 +160,25 @@ func TestImageCandidateLimitNeverReturnsTruncatedSuccess(t *testing.T) {
 	}
 }
 
+func TestPDFCandidateLimitCountsSkippedDocuments(t *testing.T) {
+	root := t.TempDir()
+	for n := range MaxPDFCandidates {
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("%05d.pdf", n)), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	owner, err := InspectPDFCandidates(context.Background(), root, nil)
+	if err != nil || owner == nil || len(owner.report.Skipped) != MaxPDFCandidates {
+		t.Fatalf("PDF limit boundary: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "overflow.PDF"), []byte("pdf fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if owner, err := InspectPDFCandidates(context.Background(), root, nil); owner != nil || !errors.Is(err, ErrImageCandidateLimit) {
+		t.Fatalf("partial PDF result: %v, %v", owner, err)
+	}
+}
+
 func TestImageCandidateCatalogDoesNotConfuseMetadataWithContentWorkBudgets(t *testing.T) {
 	root := t.TempDir()
 	// Sparse fixtures exceed a 512-MiB analyzer batch without allocating or
