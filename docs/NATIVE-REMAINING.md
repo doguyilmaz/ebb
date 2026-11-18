@@ -1,8 +1,10 @@
 # Native delivery backlog
 
-Authoritative remaining-work index, November 17, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
+Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-Latest prepared checkpoint: **0.8.150 /396**, sources `193d3ad`, `1760e5e` and `5af69e7`. Kept opens inside the installed-app inspector and preserves the ordinary file list’s selection and scroll. Compact Exact copies now shows two complete rows. An installed-app LaunchAgent must point to a verified program in its selected bundle before review. The latest runs passed 1,014 Swift tests with six optional skips, 30 Go packages on a serial rerun, four race suites and isolated package integration. Prior comparison bundles are preserved. [Evidence and limits](qa/native-kept-workspace.md). All seven parent workstreams remain open.
+Latest prepared checkpoint: **0.8.151 /397**, source `43b14b7`. Reproduced a 16-point first Browse mode-picker shift and the incorrect “No scan yet” flash. The saved-root entry keeps the header, Contents viewport, status location and panel edges stable through the read. Storage and Browse panel dimensions and lower controls share the same geometry. Structural rules are consistent and repeated row stripes are removed. [Evidence and live limits](qa/native-browse-first-entry.md). All seven parent workstreams remain open.
+
+Previous prepared checkpoint: **0.8.150 /396**, sources `193d3ad`, `1760e5e` and `5af69e7`. Kept opens inside the installed-app inspector and preserves the ordinary file list’s selection and scroll. Compact Exact copies now shows two complete rows. An installed-app LaunchAgent must point to a verified program in its selected bundle before review. The latest runs passed 1,014 Swift tests with six optional skips, 30 Go packages on a serial rerun, four race suites and isolated package integration. Prior comparison bundles are preserved. [Evidence and limits](qa/native-kept-workspace.md). All seven parent workstreams remain open.
 
 Previous prepared checkpoint: **0.8.147 /393**, following source `89b0b25`: exact per-app recent-document lists now have a verified native Personal history flow. Corrected Kept rows displaying raw filenames; 41 native functions, eight component states, all 30 Go packages, four full race suites and 50 stop-route repetitions pass. Exact packaged-helper and live single-history Trash/Undo preserve fixture bytes; duplicate app identities keep all three lists. All 595 prior artifacts in 119 comparison apps are unchanged. [Evidence and limits](qa/native-personal-history.md).
 
@@ -73,6 +75,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
 
 ## 2. Stable layout and interaction — active
+
+- [x] First Storage → Browse entry in 397. The no-scan flash and control jump reproduce before the fix. The same-window delayed-read test verifies the fixed header, bottom rule and Contents scroller. A failed first read preserves the location and is retryable. [Evidence](qa/native-browse-first-entry.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
@@ -162,6 +166,6 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## Working rules
 
-The completed 396 Swift scratch, baseline archive, isolated launch copies and intermediate renders were removed. Preserve the prepared comparison apps and reuse one owned Swift scratch during each active verification pass.
+The completed 397 Swift build scratch, isolated launch copy and intermediate renders were removed. Preserve the prepared comparison apps and reuse owned build scratch during each active verification pass.
 
 No worktrees; use the current redesign branch. Preserve earlier checkpoints and comparison .app bundles; do not reconstruct missing old packages unnecessarily. Remove only completed owned build/QA artifacts after checking they are unused. Existing source, user files and unrelated tools remain intact. Keep evidence linked per change; mark only verified scope complete. Disk/application/system maintenance is the reference scope; paid Mole fan/camera/microphone tools are excluded by the user's choice.
