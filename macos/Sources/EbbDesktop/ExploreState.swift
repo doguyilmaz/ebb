@@ -15,15 +15,16 @@ final class ExploreState: ObservableObject {
     var filesRequest = UUID()
     @Published var directory: DirectoryListingPhase = .idle
     @Published var directoryLimit = 2000
+    @Published var directoryRevision = 0
     var directoryRequest = UUID()
+    var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []
     @Published var detailTarget: PathDetailTarget?
     @Published var folderFailure: ExplorerFolderFailure?
 
     func reset() {
         mapHover.configure(nil)
         invalidateLargeFiles()
-        directoryRequest = UUID()
-        directory = .idle
+        invalidateDirectory()
         directoryLimit = 2000
         tablePositions.removeAll()
         filter = ""

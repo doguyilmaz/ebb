@@ -1,19 +1,36 @@
-import EbbCore
-
 enum DirectoryListingPhase {
     case idle
-    case loading(key: String, previous: DirectoryResponse?)
-    case loaded(key: String, response: DirectoryResponse)
-    case failed(key: String, message: String)
+    case loading(previous: (query: DirectoryQuery, listing: DirectoryListing)?)
+    case loaded(DirectoryQuery, DirectoryListing)
+    case failed(DirectoryQuery, String)
 
-    var response: DirectoryResponse? {
+    var response: DirectoryListing? {
+        if case .loaded(_, let response) = self { return response }
+        return nil
+    }
+
+    func response(for query: DirectoryQuery?) -> DirectoryListing? {
+        if case .loaded(let current, let response) = self, current == query { return response }
+        return nil
+    }
+
+    var latest: (query: DirectoryQuery, listing: DirectoryListing)? {
         switch self {
-        case .loaded(_, let response): response
-        case .loading(_, let previous): previous
+        case .loaded(let query, let listing): (query, listing)
+        case .loading(let previous): previous
         default: nil
         }
     }
 
+    func hasRetainedRows(for query: DirectoryQuery?) -> Bool {
+        guard let query, let latest, !latest.listing.items.isEmpty else { return false }
+        return query.canRetainRows(from: latest.query)
+    }
+
     var isLoading: Bool { if case .loading = self { true } else { false } }
-    var error: String? { if case .failed(_, let message) = self { message } else { nil } }
+
+    func error(for query: DirectoryQuery?) -> String? {
+        if case .failed(let current, let message) = self, current == query { return message }
+        return nil
+    }
 }

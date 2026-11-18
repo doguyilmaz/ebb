@@ -15,7 +15,6 @@ extension EbbStore {
             expandedChart = nil
             path = ""
             pendingFolderPath = nil
-            children = []
             slice = nil
             volume = nil
             sources = nil

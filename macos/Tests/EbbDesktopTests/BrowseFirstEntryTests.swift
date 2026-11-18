@@ -179,6 +179,50 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testOlderEngineListPublishesBeforeItsFirstChart() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdOverviewRead("tree")
+        let root = "/scan"
+        let store = try fixture(path: root)
+        store.engineCapabilities = []
+        let suite = "ebb.browse-older-list." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        store.section = .explore
+        let read = Task { await store.load() }
+        await DesktopTransport.shared.waitUntilHeld()
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        let table = table(in: host)
+        XCTAssertTrue(store.loading)
+        XCTAssertNil(store.slice)
+        XCTAssertEqual(table?.numberOfRows, 1)
+        XCTAssertEqual(table?.isEnabled, true)
+        let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                    windowNumber: window.windowNumber, context: nil, characters: " ",
+                                    charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)
+        if let table, table.numberOfRows == 1, let space {
+            table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            _ = table.keyHandler?(space)
+        }
+        XCTAssertEqual(store.selectedPaths, [root + "/item"])
+        store.exploreState.filter = "unmatched"
+        await waitForLayout(in: host) { table?.numberOfRows == 0 }
+        XCTAssertEqual(table?.numberOfRows, 0)
+        store.exploreState.filter = ""
+        await waitForLayout(in: host) { table?.numberOfRows == 1 }
+        XCTAssertEqual(table?.numberOfRows, 1)
+        let reads = await DesktopTransport.shared.count("children")
+        XCTAssertEqual(reads, 1, "Filtering scanned rows stays local.")
+        await DesktopTransport.shared.release()
+        await read.value
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+        await store.stop()
+    }
+
     func testLargeFilesIsUsableWhileTheFirstChartReadIsHeld() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.holdOverviewRead("tree")
@@ -322,6 +366,54 @@ final class BrowseFirstEntryTests: XCTestCase {
         XCTAssertTrue(previous === table(in: host))
         XCTAssertTrue(previous.isEnabled)
         XCTAssertEqual(store.exploreState.directory.response?.items.first?.path, root + "/small")
+        await store.stop()
+    }
+
+    func testListKeepsItsRowsWhileFilteringAndHidesThemAfterAnError() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/scan"
+        let store = try fixture(path: root)
+        store.section = .explore
+        await store.load()
+        let suite = "ebb.browse-list-filter." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        let table = try XCTUnwrap(table(in: host))
+        XCTAssertEqual(table.numberOfRows, 1, "Expected the initial listing before holding the filter read.")
+        let client = try XCTUnwrap(store.client)
+        let scan = try XCTUnwrap(store.status?.last)
+        let initialBounds = try panelEdges(in: host)
+
+        await DesktopTransport.shared.holdOverviewRead("directory")
+        await DesktopTransport.shared.failListing(at: root)
+        store.exploreState.filter = "small"
+        await DesktopTransport.shared.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(table.isEnabled)
+        await DesktopTransport.shared.release()
+
+        let query = DirectoryQuery(path: root, scanID: scan.id, revision: store.exploreState.directoryRevision,
+                                   client: ObjectIdentifier(client), source: .live(filter: "small", limit: 2000))
+        await waitForLayout(in: host) { table.isHiddenOrHasHiddenAncestor }
+        XCTAssertNotNil(store.exploreState.directory.error(for: query))
+        XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(table.isEnabled)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(try panelEdges(in: host), initialBounds)
+
+        await DesktopTransport.shared.failListing(at: nil)
+        await store.exploreState.loadDirectory(client: client, query: query)
+        await waitForLayout(in: host) { table.isEnabled }
+        XCTAssertTrue(table === self.table(in: host))
+        XCTAssertTrue(table.isEnabled)
+        XCTAssertEqual(try panelEdges(in: host), initialBounds)
         await store.stop()
     }
 

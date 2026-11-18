@@ -28,6 +28,21 @@ final class ExplorerNavigationTests: XCTestCase {
         XCTAssertFalse(store.loading); XCTAssertNil(store.error)
         withExtendedLifetime(subscription) {}
     }
+    func testOlderEngineChartDoesNotRequestTheList() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdOverviewRead("children")
+        let store = try store()
+        store.engineCapabilities = []
+        let loaded = expectation(description: "Chart is ready without any legacy List request")
+        let subscription = store.$slice.compactMap { $0 }.first { $0.path == "/scan/first" }.sink { _ in loaded.fulfill() }
+        let navigation = Task { await store.openFolder("/scan/first") }
+        await fulfillment(of: [loaded], timeout: 1)
+        let children = await DesktopTransport.shared.count("children")
+        XCTAssertEqual(children, 0)
+        await DesktopTransport.shared.release()
+        await navigation.value
+        withExtendedLifetime(subscription) {}
+    }
     func testDirectoryCapableCacheKeepsSelectionAndLoadsLegacyRowsAfterACapabilityChange() async throws {
         await DesktopTransport.shared.reset()
         let store = try store()
@@ -40,8 +55,12 @@ final class ExplorerNavigationTests: XCTestCase {
         store.engineCapabilities = []
         await store.load()
         trees = await DesktopTransport.shared.count("tree"); legacy = await DesktopTransport.shared.count("children")
-        XCTAssertEqual(trees, 3); XCTAssertEqual(legacy, 1)
-        XCTAssertEqual(store.children.first?.path, "/scan/first/item")
+        XCTAssertEqual(trees, 2); XCTAssertEqual(legacy, 0)
+        let client = try XCTUnwrap(store.client)
+        let query = DirectoryQuery(path: store.path, scanID: "owned", revision: store.exploreState.directoryRevision,
+                                   client: ObjectIdentifier(client), source: .scanned)
+        await store.exploreState.loadDirectory(client: client, query: query)
+        XCTAssertEqual(store.exploreState.directory.response(for: query)?.items.first?.path, "/scan/first/item")
         XCTAssertEqual(store.slice?.path, store.path)
     }
     func testRepeatedActivationSharesThePendingFolderRead() async throws {
@@ -62,7 +81,9 @@ final class ExplorerNavigationTests: XCTestCase {
         await DesktopTransport.shared.reset()
         let store = try store(); await store.openFolder("/scan/first")
         let client = try XCTUnwrap(store.client)
-        await store.exploreState.loadDirectory(client: client, key: "owned", query: "/directory?path=/scan/first", debounce: false)
+        let query = DirectoryQuery(path: store.path, scanID: "owned", revision: store.exploreState.directoryRevision,
+                                   client: ObjectIdentifier(client), source: .live(filter: "", limit: 2000))
+        await store.exploreState.loadDirectory(client: client, query: query)
         XCTAssertEqual(store.exploreState.directory.response?.items.first?.path, "/scan/first/small")
         let directories = await DesktopTransport.shared.count("directory"), legacy = await DesktopTransport.shared.count("children")
         XCTAssertEqual(directories, 1); XCTAssertEqual(legacy, 0)

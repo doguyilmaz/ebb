@@ -12,6 +12,7 @@ final class EbbStore: ObservableObject {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
                 exploreState.invalidateLargeFiles()
+                exploreState.invalidateDirectory()
                 folderDuplicateSearch.cancel(clear: true)
                 imageSearch.cancel(clear: true)
                 imageChoices.reset()
@@ -38,7 +39,6 @@ final class EbbStore: ObservableObject {
     let capacityState = DiskCapacityState()
     @Published var findings: [FindingView] = []
     @Published var reclaimable: UInt64 = 0
-    @Published var children: [FileItem] = []
     @Published var overviewSlice: DiskSlice?
     @Published var overviewReads: [OverviewReadPart: OverviewReadPhase] = [:]
     @Published var path = ""

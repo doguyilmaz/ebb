@@ -2,22 +2,54 @@ import EbbCore
 import Foundation
 
 extension ExploreState {
-    func loadDirectory(client: EbbClient, key: String, query: String, debounce: Bool = false, force: Bool = false) async {
-        if !force, case .loaded(let loadedKey, _) = directory, loadedKey == key { return }
+    func loadDirectory(client: EbbClient, query: DirectoryQuery) async {
+        guard !Task.isCancelled, query.client == ObjectIdentifier(client), query.revision == directoryRevision else { return }
         let request = UUID()
         directoryRequest = request
-        directory = .loading(key: key, previous: directory.response)
+        if directory.response(for: query) != nil { return }
+        if let index = scannedDirectories.firstIndex(where: { $0.query == query }) {
+            let cached = scannedDirectories.remove(at: index)
+            scannedDirectories.append(cached)
+            directory = .loaded(query, .scanned(cached.response))
+            return
+        }
+        let previous = directory.latest.flatMap { query.canRetainRows(from: $0.query) ? $0 : nil }
+        directory = .loading(previous: previous)
         do {
-            // Coalesce typing, rather than enumerating a folder per keystroke.
-            if debounce { try await Task.sleep(nanoseconds: 150_000_000) }
-            let response: DirectoryResponse = try await client.get(query)
+            let listing: DirectoryListing
+            switch query.source {
+            case .live(let filter, let limit):
+                // Coalesce typing before enumerating a live directory.
+                if !filter.isEmpty { try await Task.sleep(nanoseconds: 150_000_000) }
+                let response: DirectoryResponse = try await client.get(DiskFormat.query("/directory",
+                    ["path": query.path, "q": filter, "limit": String(limit)]))
+                listing = .live(response)
+            case .scanned:
+                let response: ChildrenResponse = try await client.get(DiskFormat.query("/children",
+                    ["path": query.path, "limit": "2000"]))
+                listing = .scanned(response)
+            }
             try Task.checkCancellation()
             guard directoryRequest == request else { return }
-            directory = .loaded(key: key, response: response)
+            guard listing.path == query.path else {
+                directory = .failed(query, "The engine returned a different folder.")
+                return
+            }
+            if case .scanned(let response) = listing {
+                scannedDirectories.append((query, response))
+                if scannedDirectories.count > 12 { scannedDirectories.removeFirst() }
+            }
+            directory = .loaded(query, listing)
         } catch {
             guard directoryRequest == request else { return }
-            if Task.isCancelled { directory = .idle }
-            else { directory = .failed(key: key, message: error.localizedDescription) }
+            directory = Task.isCancelled ? .idle : .failed(query, error.localizedDescription)
         }
+    }
+
+    func invalidateDirectory() {
+        directoryRequest = UUID()
+        directoryRevision &+= 1
+        scannedDirectories.removeAll()
+        directory = .idle
     }
 }

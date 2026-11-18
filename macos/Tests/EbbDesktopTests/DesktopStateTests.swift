@@ -19,6 +19,7 @@ final class DesktopStateTests: XCTestCase {
 
     func testLateFolderResponseCannotReplaceNewerNavigation() async throws {
         await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdDetail("tree")
         let store = try store()
         let slow = Task { await store.openFolder("/scan/slow") }
         await DesktopTransport.shared.waitUntilHeld()
@@ -27,7 +28,6 @@ final class DesktopStateTests: XCTestCase {
         await slow.value
         XCTAssertEqual(store.path, "/scan/fast")
         XCTAssertEqual(store.slice?.path, "/scan/fast")
-        XCTAssertEqual(store.children.first?.path, "/scan/fast/item")
         XCTAssertFalse(store.loading)
         XCTAssertNil(store.error)
     }
@@ -39,28 +39,27 @@ final class DesktopStateTests: XCTestCase {
         store.togglePath("/scan/first/item")
         await store.openFolder("/scan/second")
         await store.openFolder("/scan/first")
-        let requests = await DesktopTransport.shared.count("children")
+        let requests = await DesktopTransport.shared.count("tree")
         XCTAssertEqual(requests, 2)
-        XCTAssertEqual(store.children.first?.path, "/scan/first/item")
+        XCTAssertEqual(store.slice?.path, "/scan/first")
         XCTAssertTrue(store.selectedPaths.contains("/scan/first/item"))
         XCTAssertFalse(store.loading)
         store.invalidateResults()
         await store.load()
-        let refreshed = await DesktopTransport.shared.count("children")
+        let refreshed = await DesktopTransport.shared.count("tree")
         XCTAssertEqual(refreshed, 3)
     }
 
     func testUncachedNavigationKeepsThePresentedFolderUntilTheResponseIsReady() async throws {
         await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdDetail("tree")
         let store = try store()
         await store.openFolder("/scan/first")
         let previous = store.slice
-        let children = store.children
         let pending = Task { await store.openFolder("/scan/slow") }
         await DesktopTransport.shared.waitUntilHeld()
         XCTAssertEqual(store.path, "/scan/first")
         XCTAssertEqual(store.slice, previous)
-        XCTAssertEqual(store.children, children)
         XCTAssertEqual(store.pendingFolderPath, "/scan/slow")
         await DesktopTransport.shared.release()
         await pending.value
@@ -71,6 +70,7 @@ final class DesktopStateTests: XCTestCase {
 
     func testLeavingPendingFolderForCachedPageClearsTheOpeningState() async throws {
         await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdDetail("tree")
         let store = try store()
         store.section = .history
         await store.load()

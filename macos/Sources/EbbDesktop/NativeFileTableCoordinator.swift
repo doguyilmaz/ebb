@@ -21,6 +21,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var updating = false
     private var highlightedPaths: Set<String> = []
     private var isInteractive = true
+    var displayedContext: String { key }
 
     init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
 

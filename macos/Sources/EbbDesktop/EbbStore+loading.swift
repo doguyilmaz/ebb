@@ -21,11 +21,9 @@ extension EbbStore {
             pendingFolderPath = folder
             exploreState.folderFailure = nil
         }
-        if requested == .explore, !force, let cached = pages.folders[folder],
-           engineCapabilities.contains("directory-list-v1") || cached.hasLegacyChildren {
-            children = cached.children
-            slice = cached.slice
-            path = folder
+        if requested == .explore, !force, let cached = pages.folders[folder] {
+            slice = cached
+            path = cached.path
             pendingFolderPath = nil
             loading = false
             return
@@ -34,6 +32,7 @@ extension EbbStore {
             loading = false
             return
         }
+        if requested == .explore && force { exploreState.invalidateDirectory() }
         loading = true
         let task = Task { await fetchPage(requested, path: folder, request: request, force: force) }
         pages.task = task
@@ -56,27 +55,13 @@ extension EbbStore {
             case .explore:
                 guard status?.last != nil else { return }
                 let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0"])
-                let snapshot: FolderSnapshot
-                if engineCapabilities.contains("directory-list-v1") {
-                    // File browsing owns its separate /directory request. The
-                    // chart and its side list both use this bounded tree.
-                    let tree: DiskSlice = try await client.get(chartQuery)
-                    snapshot = FolderSnapshot(children: [], slice: tree, hasLegacyChildren: false)
-                } else {
-                    let query = DiskFormat.query("/children", ["path": requestedPath, "limit": "2000"])
-                    async let items: ChildrenResponse = client.get(query)
-                    async let chart: DiskSlice = client.get(chartQuery)
-                    let (response, tree) = try await (items, chart)
-                    guard response.path == tree.path else { throw EbbClientError.invalidResponse }
-                    snapshot = FolderSnapshot(children: response.items, slice: tree)
-                }
+                let tree: DiskSlice = try await client.get(chartQuery)
                 try Task.checkCancellation()
-                guard snapshot.slice.root != nil else { throw EbbClientError.invalidResponse }
+                guard tree.root != nil else { throw EbbClientError.invalidResponse }
                 if pages.request == request && section == requested && self.client === client {
-                    cacheFolder(snapshot)
-                    path = snapshot.slice.path
-                    children = snapshot.children
-                    slice = snapshot.slice
+                    cacheFolder(tree)
+                    path = tree.path
+                    slice = tree
                 }
             case .findings:
                 guard status?.last != nil else { return }
@@ -154,6 +139,7 @@ extension EbbStore {
     func invalidateResults() {
         cancelPageLoad()
         exploreState.invalidateLargeFiles()
+        exploreState.invalidateDirectory()
         resultsRevision += 1
         pages.loadedSections.removeAll()
         overviewReads.removeAll()
@@ -161,9 +147,9 @@ extension EbbStore {
         pages.folderOrder.removeAll()
     }
 
-    private func cacheFolder(_ snapshot: FolderSnapshot) {
-        let path = snapshot.slice.path
-        pages.folders[path] = snapshot
+    private func cacheFolder(_ tree: DiskSlice) {
+        let path = tree.path
+        pages.folders[path] = tree
         pages.folderOrder.removeAll { $0 == path }
         pages.folderOrder.append(path)
         if pages.folderOrder.count > 12 { pages.folders.removeValue(forKey: pages.folderOrder.removeFirst()) }
