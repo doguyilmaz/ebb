@@ -31,18 +31,19 @@ type RelatedCandidates struct {
 	Complete  bool              `json:"complete"` // requested matching places only, not all possible app data
 	Issues    []CatalogueIssue  `json:"issues,omitempty"`
 
-	home, resolvedHome string
-	sharedLaunchAgents string
-	homeStamp          fileIdentity
-	bundle             Bundle
-	catalogue          CatalogueProof
-	signature          AppSignature
-	absent             *AbsentApplication
-	nativeHosts        []nativeHostProof
-	containers         []containerMetadataProof
-	launchAgents       []launchAgentProof
-	fingerprint        [32]byte
-	valid              bool
+	home, resolvedHome     string
+	sharedLaunchAgents     string
+	homeStamp              fileIdentity
+	bundle                 Bundle
+	catalogue              CatalogueProof
+	signature              AppSignature
+	absent                 *AbsentApplication
+	nativeHosts            []nativeHostProof
+	containers             []containerMetadataProof
+	launchAgents           []launchAgentProof
+	historicalLaunchAgents map[string]historicalLaunchAgent
+	fingerprint            [32]byte
+	valid                  bool
 }
 
 var errRelatedBudget = errors.New("related-file discovery reached its bounds")
@@ -147,6 +148,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 	launchAgentReadBudget := int64(1 << 20)
 	additionalAgents, additionalAgentReadBudget := 256, int64(1<<20)
 	agentLabels := make(launchAgentLabels)
+	pendingHistorical := make(map[string]historicalLaunchAgent)
 	var launchAgentProofBytes uint64
 	seen := map[string]bool{}
 	add := func(relative, relation string, shared bool) error {
@@ -210,6 +212,12 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 				if absent.observedLaunchAgent(ctx, agent) {
 					agent.reference.Match = "verified-earlier"
 					agent.reference.ObservedAt = absent.observation.launchAgentsChecked.Format(time.RFC3339Nano)
+					if agent.simpleSession {
+						pendingHistorical[path] = historicalLaunchAgent{
+							observedLaunchAgent: observedLaunchAgent{configuration: agent.configuration, digest: agent.digest},
+							label:               agent.reference.Label, shared: sharedLaunchAgents, absence: absent,
+						}
+					}
 				}
 			}
 		}
@@ -253,6 +261,9 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			location.KeptBecause = "Another installed app also matches this location or an overlapping folder."
 		case historicalUncertain && agent.reference != nil && agent.reference.Match == "verified-earlier":
 			location.KeptBecause = "The configuration is unchanged since its program was verified in the installed app. Current service registration still needs a check."
+			if !agent.simpleSession {
+				location.KeptBecause = "This configuration uses a session or launch option that needs separate verification."
+			}
 		case historicalUncertain && agent.reference != nil && agent.reference.Match == "earlier-path":
 			location.KeptBecause = "The program points to the app’s earlier location. Current ownership and service registration are unverified, so this file stays kept."
 		case historicalUncertain && agent.reference != nil && agent.reference.TargetKind == "bundle-relative":
@@ -437,7 +448,15 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 		return RelatedCandidates{}, err
 	}
 	slices.SortFunc(out.Locations, func(a, b RelatedLocation) int { return strings.Compare(a.Path, b.Path) })
-	keptAgents := out.keepAmbiguousLaunchAgents(agentLabels, !limited && launchAgentCoverageComplete, &retained)
+	completeAgentCoverage := !limited && launchAgentCoverageComplete
+	keptAgents := out.keepAmbiguousLaunchAgents(agentLabels, completeAgentCoverage, &retained)
+	for path := range keptAgents {
+		delete(pendingHistorical, path)
+	}
+	out.checkHistoricalLaunchAgents(ctx, pendingHistorical, completeAgentCoverage)
+	if err := ctx.Err(); err != nil {
+		return RelatedCandidates{}, err
+	}
 	out.launchAgents = slices.DeleteFunc(out.launchAgents, func(proof launchAgentProof) bool { return keptAgents[proof.displayPath] })
 	slices.SortFunc(out.launchAgents, func(a, b launchAgentProof) int {
 		return strings.Compare(a.configuration.ResolvedPath(), b.configuration.ResolvedPath())
@@ -460,7 +479,7 @@ func (c *RelatedCandidates) keepAmbiguousLaunchAgents(labels launchAgentLabels, 
 				agent.ConflictPath = other
 				*retained += len(other)
 			}
-		} else if agent.Match == "verified" && !complete {
+		} else if (agent.Match == "verified" || agent.Match == "verified-earlier") && !complete {
 			location.KeptBecause = "Some LaunchAgent files could not be checked for the same service label. This configuration stays kept."
 		} else {
 			continue

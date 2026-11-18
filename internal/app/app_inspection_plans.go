@@ -156,7 +156,8 @@ func (a *App) executeAppInspection(ctx context.Context, entry *planEntry, plan *
 			}
 			return clean.Result{}, fmt.Errorf("%w: %s: %s", ErrAppInspectionChanged, item.Path, reason)
 		}
-		if item.Path != old.Path || item.Dev != old.Dev || item.Ino != old.Ino || item.Bytes != old.Bytes || item.Action.Kind != old.Action.Kind {
+		if item.Path != old.Path || item.Dev != old.Dev || item.Ino != old.Ino || item.Bytes != old.Bytes ||
+			item.Action.Kind != old.Action.Kind || item.Action.Unload != old.Action.Unload {
 			return clean.Result{}, fmt.Errorf("%w: selected file identity, size or action changed", ErrAppInspectionChanged)
 		}
 	}
@@ -205,6 +206,9 @@ func (entry *planEntry) retirePrivateProofs() {
 		entry.folderDuplicates = nil
 	}
 	entry.folderOwner = nil
+	if entry.appInspection != nil {
+		entry.plan.ReleaseAppInspectionProofs()
+	}
 	entry.appInspection = nil
 	entry.appPresence = nil
 	entry.appCandidate = ""

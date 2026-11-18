@@ -21,6 +21,7 @@ type Fake struct {
 	ProcessesFn                    func(context.Context) ([]ProcessIdentity, error)
 	ApplicationLocationsFn         func(context.Context, string) ([]string, error)
 	ProcessApplicationIdentifierFn func(context.Context, ProcessIdentity) (string, error)
+	LaunchAgentRegistrationFn      func(context.Context, string) LaunchAgentState
 }
 
 func (f *Fake) Home() string { return f.HomeDir }

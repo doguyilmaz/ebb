@@ -22,17 +22,21 @@ struct AppFileEvidence {
             identifier = nil
             target = agent.target
             targetTitle = agent.targetKind == "bundle-relative" ? "App-relative program" : "Configured program"
-            effect = location.canSelectForRemoval ? "Removing the configuration can prevent the helper from starting in the future." : nil
-            selectionNote = "Not selected by default. Review this configuration before including it."
             if agent.match == "verified-earlier" {
                 title = "Verified before removal"
-                explanation = "This same plist pointed to a verified executable while the app was installed."
+                explanation = agent.registration == "not-registered" && location.canSelectForRemoval
+                    ? "The configuration is unchanged and no service with this label was found in the checked domains."
+                    : "This same plist pointed to a verified executable while the app was installed."
+                effect = location.canSelectForRemoval ? "Moves this configuration to Trash. Undo restores the file. The service registration is checked again before the move." : nil
+                selectionNote = "Select the file individually to include it in your review."
                 let date = agent.observedAt.flatMap {
                     (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse($0)) ?? (try? Date.ISO8601FormatStyle().parse($0))
                 }
                 source = date.map { "App watch · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "App watch"
                 return
             }
+            effect = location.canSelectForRemoval ? "Removing the configuration can prevent the helper from starting in the future." : nil
+            selectionNote = "Not selected by default. Review this configuration before including it."
             source = "Selected-app check"
             title = agent.scope == "shared" ? "LaunchAgent for all users" : "LaunchAgent configuration"
             switch agent.match {

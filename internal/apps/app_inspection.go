@@ -318,6 +318,12 @@ func (i *Inspection) Selection(paths []string) (App, map[string]*tree.Tree, erro
 		} else {
 			a.Leftovers = append(a.Leftovers, finding.Target{Path: path, Bytes: *location.Bytes, Alloc: *location.Alloc})
 			a.LeftoverBytes += *location.Bytes
+			if proof, ok := i.related.historicalLaunchAgents[path]; ok {
+				if a.historicalLaunchAgents == nil {
+					a.historicalLaunchAgents = make(map[string]historicalLaunchAgent)
+				}
+				a.historicalLaunchAgents[path] = proof
+			}
 		}
 	}
 	return a, scopes, nil
@@ -341,6 +347,9 @@ func (i *Inspection) RetainedBytes() uint64 {
 	}
 	for _, proof := range i.related.launchAgents {
 		bytes += proof.configuration.RetainedBytes() + proof.program.RetainedBytes() + 128
+	}
+	for _, proof := range i.related.historicalLaunchAgents {
+		bytes += proof.configuration.RetainedBytes() + 128
 	}
 	seen := map[*tree.Tree]bool{}
 	for _, scope := range i.scopes {

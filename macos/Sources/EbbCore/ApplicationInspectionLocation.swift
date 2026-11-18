@@ -17,7 +17,8 @@ public struct ApplicationInspectionLocation: Codable, Sendable, Equatable, Ident
     public var id: String { path }
     public var canSelectForRemoval: Bool {
         state == "measured" && bytes != nil && alloc != nil && !shared && !uncertain && (reason?.isEmpty ?? true)
-            && launchAgent?.match != "earlier-path" && launchAgent?.match != "verified-earlier"
+            && launchAgent?.match != "earlier-path"
+            && (launchAgent?.match != "verified-earlier" || launchAgent?.registration == "not-registered")
     }
 
     public init(path: String, relation: String = "", shared: Bool = false, uncertain: Bool = false, keptBecause: String? = nil, role: String, state: String, bytes: UInt64? = nil, alloc: UInt64? = nil, reason: String? = nil, nativeHost: ApplicationNativeHostReference? = nil, containerMetadata: ApplicationContainerMetadata? = nil, launchAgent: ApplicationLaunchAgentReference? = nil) {

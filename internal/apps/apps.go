@@ -22,21 +22,22 @@ import (
 )
 
 type App struct {
-	Name                  string           `json:"name"`
-	BundleID              string           `json:"bundleId"`
-	Version               string           `json:"version,omitempty"`
-	Path                  string           `json:"path"`
-	Bytes                 uint64           `json:"bytes"`
-	Alloc                 uint64           `json:"alloc"`
-	Apple                 bool             `json:"apple"`     // publisher identifier; old saved records retain conservative removal policy
-	RootOwned             bool             `json:"rootOwned"` // installed by root; deletion depends on parent permissions, ACLs and flags
-	RequiresAuthorization bool             `json:"requiresAuthorization"`
-	Executable            string           `json:"executable"`
-	Leftovers             []finding.Target `json:"leftovers"`
-	LeftoverBytes         uint64           `json:"leftoverBytes"`
-	SharedPaths           []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
-	liveRemovalAllowed    bool
-	absence               *AbsentApplication
+	Name                   string           `json:"name"`
+	BundleID               string           `json:"bundleId"`
+	Version                string           `json:"version,omitempty"`
+	Path                   string           `json:"path"`
+	Bytes                  uint64           `json:"bytes"`
+	Alloc                  uint64           `json:"alloc"`
+	Apple                  bool             `json:"apple"`     // publisher identifier; old saved records retain conservative removal policy
+	RootOwned              bool             `json:"rootOwned"` // installed by root; deletion depends on parent permissions, ACLs and flags
+	RequiresAuthorization  bool             `json:"requiresAuthorization"`
+	Executable             string           `json:"executable"`
+	Leftovers              []finding.Target `json:"leftovers"`
+	LeftoverBytes          uint64           `json:"leftoverBytes"`
+	SharedPaths            []string         `json:"sharedPaths,omitempty"` // shared or group-container data; never removed automatically
+	liveRemovalAllowed     bool
+	absence                *AbsentApplication
+	historicalLaunchAgents map[string]historicalLaunchAgent
 }
 
 func (a App) AbsentApplication() *AbsentApplication {
@@ -45,6 +46,15 @@ func (a App) AbsentApplication() *AbsentApplication {
 	}
 	copy := *a.absence
 	return &copy
+}
+
+// HistoricalLaunchAgentCheck is available only for an exact file selected
+// from a private inspection. JSON cannot supply a check.
+func (a App) HistoricalLaunchAgentCheck(path string) func(context.Context) error {
+	if proof, ok := a.historicalLaunchAgents[path]; ok {
+		return proof.checkBeforeTrash
+	}
+	return nil
 }
 
 func (a App) Total() uint64 { return a.Bytes + a.LeftoverBytes }

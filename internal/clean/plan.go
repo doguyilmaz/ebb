@@ -27,22 +27,23 @@ import (
 const planLifetime = 10 * time.Minute
 
 type Item struct {
-	Path            string            `json:"path"`
-	Title           string            `json:"title,omitempty"`
-	Dev             int64             `json:"-"`
-	Ino             uint64            `json:"-"`
-	Bytes           uint64            `json:"bytes"`
-	Safety          finding.Safety    `json:"safety"`
-	Action          finding.Action    `json:"action"`
-	Command         []string          `json:"command,omitempty"`
-	FindingID       string            `json:"findingId,omitempty"`
-	Warnings        []string          `json:"warnings,omitempty"`
-	Blocked         string            `json:"blocked,omitempty"`
-	AppContext      *AppReviewContext `json:"appContext,omitempty"`
-	duplicate       *duplicateProof
-	folderDuplicate *dupes.FolderSelection
-	fileVersion     *dupes.FileStamp
-	application     *appProcessProof
+	Path                       string            `json:"path"`
+	Title                      string            `json:"title,omitempty"`
+	Dev                        int64             `json:"-"`
+	Ino                        uint64            `json:"-"`
+	Bytes                      uint64            `json:"bytes"`
+	Safety                     finding.Safety    `json:"safety"`
+	Action                     finding.Action    `json:"action"`
+	Command                    []string          `json:"command,omitempty"`
+	FindingID                  string            `json:"findingId,omitempty"`
+	Warnings                   []string          `json:"warnings,omitempty"`
+	Blocked                    string            `json:"blocked,omitempty"`
+	AppContext                 *AppReviewContext `json:"appContext,omitempty"`
+	duplicate                  *duplicateProof
+	folderDuplicate            *dupes.FolderSelection
+	fileVersion                *dupes.FileStamp
+	application                *appProcessProof
+	historicalLaunchAgentCheck func(context.Context) error
 }
 
 type Plan struct {
@@ -54,6 +55,16 @@ type Plan struct {
 	Bytes         uint64    `json:"bytes"`
 	NeedsApproval bool      `json:"needsApproval"`
 	Approved      bool      `json:"approved"`
+}
+
+// ReleaseAppInspectionProofs releases the private app and service checks
+// without changing an item slice already handed to a reader.
+func (p *Plan) ReleaseAppInspectionProofs() {
+	p.Items = slices.Clone(p.Items)
+	for i := range p.Items {
+		p.Items[i].application = nil
+		p.Items[i].historicalLaunchAgentCheck = nil
+	}
 }
 
 type Request struct {
@@ -314,8 +325,17 @@ func (p *Planner) appItems(name string, selected *[]string) ([]Item, error) {
 			it.Action = finding.Action{Kind: "manual", Hint: "This data may be shared with another app or extension. It is kept when uninstalling this app."}
 		}
 		if filepath.Base(filepath.Dir(t.Path)) == "LaunchAgents" {
-			it.Action.Unload = true
-			it.Warnings = append(it.Warnings, "A background helper: it is stopped first, so it does not start again.")
+			if absence != nil {
+				it.historicalLaunchAgentCheck = a.HistoricalLaunchAgentCheck(t.Path)
+				if it.historicalLaunchAgentCheck == nil {
+					return nil, errors.New("a leftover LaunchAgent needs an exact registration check")
+				}
+				it.Title = a.Name + " background helper"
+				it.Warnings = append(it.Warnings, "The service registration is checked again before moving this configuration to Trash.")
+			} else {
+				it.Action.Unload = true
+				it.Warnings = append(it.Warnings, "A background helper: it is stopped first, so it does not start again.")
+			}
 		}
 		items = append(items, it)
 	}

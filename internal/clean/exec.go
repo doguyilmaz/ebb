@@ -148,7 +148,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 			return "", refuse("Quit %s first", name)
 		}
 	}
-	if it.application != nil {
+	if it.application != nil && it.historicalLaunchAgentCheck == nil {
 		// Live apps retain a fresh per-item process read. Missing-app data
 		// shares only its expensive catalogue/index check across this batch;
 		// namespace and running-app identities remain fresh for every item.
@@ -209,6 +209,23 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		}
 		if err := it.folderDuplicate.CheckTarget(ctx, it.Path); err != nil {
 			return "", refuse("folder duplicate changed or expired: %v", err)
+		}
+	}
+	if it.historicalLaunchAgentCheck != nil {
+		if it.Action.Kind != "trash" || it.Action.Unload {
+			return "", refuse("a leftover LaunchAgent configuration must use Trash without service changes")
+		}
+		if err := it.historicalLaunchAgentCheck(ctx); err != nil {
+			return "", refuse("the background helper configuration was kept: %v", err)
+		}
+		// A registration read can take time. Recheck the opened parent
+		// and exact file version before forwarding the URL to native Trash.
+		currentParent, parentErr := os.Stat(dir)
+		originalParent, rootErr := parent.Stat(".")
+		current, fileErr := parent.Lstat(name)
+		if parentErr != nil || rootErr != nil || !os.SameFile(currentParent, originalParent) ||
+			fileErr != nil || !same(current, it) || it.fileVersion == nil || !it.fileVersion.Matches(current) {
+			return "", refuse("the background helper configuration changed during registration verification")
 		}
 	}
 	switch it.Action.Kind {

@@ -178,7 +178,9 @@ def run(engine):
                     item = locations.get(str(path), {})
                     reference = dict(item.get("launchAgent", {}))
                     checked_at = reference.pop("observedAt", "")
+                    registration = reference.pop("registration", "")
                     check(bool(checked_at) == (match == "verified-earlier"), "incorrect app-watch verification time")
+                    check(registration in ("", "unverified"), "an owned sandbox must not consult host launchd")
                     check(item.get("state") == "kept" and item.get("uncertain") is True and "bytes" not in item
                           and reference == {"label": label, "target": program, "targetKind": kind, "match": match},
                           "historical configuration lacked evidence or became eligible")

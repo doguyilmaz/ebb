@@ -82,6 +82,33 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
     }
 
+    func testHistoricalHelperRequiresRegistrationEvidenceAndStartsUnchecked() throws {
+        let bytes = Data(#"{"path":"/Users/sample/Library/LaunchAgents/worker.plist","relation":"launch-agent-reference","shared":false,"uncertain":false,"role":"data","state":"measured","bytes":4096,"alloc":4096,"launchAgent":{"label":"org.example.Studio.worker","target":"/Applications/Studio.app/Contents/MacOS/Worker","targetKind":"program","match":"verified-earlier","registration":"not-registered"}}"#.utf8)
+        let item = try JSONDecoder().decode(ApplicationInspectionLocation.self, from: bytes)
+        let report = ApplicationInspectionReport(application: app, locations: [item], complete: true, applicationMissing: true)
+        let inventory = AppFileInventory(report: report)
+        XCTAssertEqual(inventory.removablePaths, [item.path])
+        XCTAssertTrue(inventory.initialSelection.isEmpty)
+        XCTAssertTrue(inventory.cachePaths.isEmpty)
+        let group = try XCTUnwrap(inventory.roots.first)
+        XCTAssertEqual(group.title, "Background helpers")
+        let node = try XCTUnwrap(group.children.first)
+        XCTAssertTrue(node.evidence.effect?.contains("registration is checked again") == true)
+        XCTAssertTrue(node.evidence.selectionNote?.contains("individually") == true)
+        let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true), size: CGSize(width: 410, height: 535),
+                                                     appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let labels = ["Listed for review", "Undo restores the file", "Verified before removal", "Service label"]
+        let visible = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(visible[label], label) }
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                .write(to: URL(fileURLWithPath: directory).appendingPathComponent("historical-launch-agent-review.png"))
+        }
+    }
+
     func testSameLabelConflictStaysKeptAndShowsTheOtherConfiguration() throws {
         let conflict = "/Users/sample/Library/LaunchAgents/different-name.plist"
         let agent = ApplicationLaunchAgentReference(label: "org.example.Studio.agent", target: "/Applications/Studio.app/Contents/MacOS/Agent",

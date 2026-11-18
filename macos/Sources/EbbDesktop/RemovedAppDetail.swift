@@ -97,9 +97,12 @@ struct RemovedAppDetail: View {
                 else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!current || store.working || store.client == nil) }
             }.frame(width: 98, alignment: .trailing)
             if let ready = phase.displayed, !ready.inventory.removablePaths.isEmpty {
+                let serviceFiles = ready.report.locations.filter { $0.launchAgent?.match == "verified-earlier" }.map(\.path)
+                let regularData = ready.inventory.removablePaths.subtracting(serviceFiles)
                 Menu("Select…") {
                     Button("Caches only") { inspection.selected = ready.inventory.cachePaths }
-                    Button("All reviewable files") { inspection.selected = ready.inventory.removablePaths }
+                    Button(serviceFiles.isEmpty ? "All reviewable files" : "All regular app data") { inspection.selected = regularData }
+                        .disabled(regularData.isEmpty)
                     Divider()
                     Button("Deselect all") { inspection.selected = [] }
                 }.fixedSize().disabled(!current || phase.ready == nil || store.working)
