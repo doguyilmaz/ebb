@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-Latest prepared checkpoint: **0.8.156 /402**, source `d746ffa`. A shared LaunchAgent with the same label now invalidates an approved per-user review, and Kept shows exact app-related all-users configurations. Partial coverage protects per-user files. The installed- and removed-app tests use owned equivalents of `/Library/LaunchAgents`. [Evidence and live limits](qa/native-shared-launch-agents.md). All seven parent workstreams remain open.
+Latest prepared checkpoint: **0.8.157 /403**, source `bb3be8d`. Background Helpers blocks status and Pause/Resume reviews for competing LaunchAgent definitions. Approval is checked again before writes. A shared conflict arriving after the first Resume step stops bootstrap and reports the partial change. Native details show the other plist and keep the list frame fixed. [Evidence and live limits](qa/native-background-label-controls.md). All seven parent workstreams remain open.
+
+Previous prepared checkpoint: **0.8.156 /402**, source `d746ffa`. A shared LaunchAgent with the same label now invalidates an approved per-user review, and Kept shows exact app-related all-users configurations. Partial coverage protects per-user files. The installed- and removed-app tests use owned equivalents of `/Library/LaunchAgents`. [Evidence and live limits](qa/native-shared-launch-agents.md).
 
 Previous prepared checkpoint: **0.8.155 /401**, source `2b94162`. Reproduced a per-user LaunchAgent staying eligible when a second plist declared its service label. Now Kept names the other configuration, incomplete label checks retain the candidate, and the exact helper refuses a previously approved review when a conflicting plist appears. Verified single-file Trash/Undo still passes. [Evidence and live limits](qa/native-launch-agent-label-conflicts.md).
 
@@ -136,7 +138,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Prepared400 exposes bounded historical XML program matches even when the plist filename differs, and displays named binary or app-relative declarations with evidence in Kept. Installed verified configurations begin unchecked. Exact helper refusal/Trash/Undo and native detail checks pass. [Evidence and limits](qa/native-launch-agent-evidence.md).
 - [x] Prepared401 includes exact same-label checks in the bounded per-user configuration inventory. Kept shows the other plist, incomplete checks keep the candidate, and an approved plan loses authority when a conflicting plist appears. [Evidence and limits](qa/native-launch-agent-label-conflicts.md).
 - [x] Prepared402 includes `/Library/LaunchAgents` in normal macOS inspection and revalidation. Shared definitions are read-only evidence and exact label conflicts block stale per-user approval. Owned installed/absent cases prove retained bytes and eligibility boundaries. [Evidence and limits](qa/native-shared-launch-agents.md).
-- [ ] Verify the same-label boundary in native Background Helpers controls. The current control path binds a selected definition and checks a loaded job’s invocation. An unloaded label with multiple definitions needs an owned control-path test.
+- [x] Prepared403 verifies exact same-label protection in native Background Helpers status and controls. Two owned unloaded cases reproduced the omission. Conflicts before approval, after approval and between Resume steps now stop the affected request, and native detail shows the competing path. [Evidence and live limits](qa/native-background-label-controls.md).
 - [ ] Historical LaunchAgent and service plist cleanup with current ownership and registration proof. Broader binary/managed discovery, system-daemon scopes and managed sources remain open. Apps → Helpers separately shows background references.
 - [ ] PKG/plugin, language pruning, safe binary slimming with exact-original recovery, Steam-related coverage and broader developer/system maintenance.
 - [ ] Updater coverage beyond existing Homebrew flow, custom/dual prefixes; app-removal watch persistence, closed-app operation and notifications.
@@ -183,6 +185,6 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## Working rules
 
-The completed 402 Swift build scratch, web test dependencies and intermediate renders were removed after their last verification. Preserve the prepared comparison apps and reuse owned build scratch during each active verification pass.
+The completed 403 Swift build scratch, isolated launch copy and intermediate renders were removed after their last verification. Preserve the prepared comparison apps and reuse owned build scratch during each active verification pass.
 
 No worktrees; use the current redesign branch. Preserve earlier checkpoints and comparison .app bundles; do not reconstruct missing old packages unnecessarily. Remove only completed owned build/QA artifacts after checking they are unused. Existing source, user files and unrelated tools remain intact. Keep evidence linked per change; mark only verified scope complete. Disk/application/system maintenance is the reference scope; paid Mole fan/camera/microphone tools are excluded by the user's choice.
