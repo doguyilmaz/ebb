@@ -8,4 +8,22 @@ final class LiveScanState: ObservableObject {
     @Published var notice: ScanNotice?
     @Published var stopped = false
     var stopRequested = false
+
+    func activityTitle(isRunning: Bool) -> String? {
+        if command == .stopping { return "Stopping scan…" }
+        switch progress?.phase {
+        case "checking-changes": return "Checking for changes…"
+        case "analyzing": return "Preparing your results…"
+        default:
+            if let progress {
+                let unit = progress.files == 1 ? "file" : "files"
+                return "Scanning · \(progress.files.formatted()) \(unit)"
+            }
+        }
+        if isRunning { return "Scanning…" }
+        if case .starting(let mode, _) = command {
+            return mode == .changes ? "Checking for changes…" : "Starting full scan…"
+        }
+        return nil
+    }
 }

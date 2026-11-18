@@ -13,17 +13,7 @@ struct WorkspaceContextBar: View {
         return (store.status?.scan.running == true ? store.status?.scan.root : nil) ?? store.status?.last?.root ?? store.status?.defaultRoot ?? ""
     }
     private var subtitle: String {
-        if live.command == .stopping { return "Stopping scan…" }
-        if active {
-            switch live.progress?.phase {
-            case "checking-changes": return "Checking for changes…"
-            case "analyzing": return "Preparing your results…"
-            default:
-                if let progress = live.progress { return "Scanning · \(progress.files.formatted()) files" }
-                if case .starting(.changes, _) = live.command { return "Checking for changes…" }
-                return "Starting full scan…"
-            }
-        }
+        if let activity = live.activityTitle(isRunning: store.scanRunning) { return activity }
         if let notice = live.notice { return notice.summary }
         if live.stopped { return store.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
         if let last = store.status?.last { return ScanSummary(last).title + " · " + DiskFormat.scanTime(last.time) }

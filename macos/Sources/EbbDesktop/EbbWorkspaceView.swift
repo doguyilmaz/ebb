@@ -33,23 +33,7 @@ struct EbbWorkspaceView: View {
 
     private var statusBar: some View {
         HStack(spacing: 8) {
-            ZStack {
-                if store.loading { ProgressView().controlSize(.mini) }
-            }.frame(width: 12, height: 12)
-            if store.brewState.work != nil {
-                Button(store.brewState.statusTitle) { store.section = .homebrew }.font(.system(size: 12)).lineLimit(1).help("Show the active Homebrew operation")
-            } else if let work = store.backgroundItemsState.work {
-                Button(work.title) { store.section = .background }.font(.system(size: 12)).lineLimit(1).help("Show the active helper request")
-            } else if store.folderDuplicateSearch.isBusy {
-                Button("Finding duplicates · " + (store.duplicateSearchPath.map(DiskFormat.locationName) ?? "Selected folder")) { store.section = .duplicates }
-                    .font(.system(size: 12)).lineLimit(1).help("Show the active folder search")
-            } else if store.brewState.hasUnreadResult && store.section != .homebrew && !store.working {
-                Button(store.brewState.notice) { store.section = .homebrew }
-                    .font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                    .help("Show the Homebrew result: " + store.brewState.noticeDetail)
-            } else {
-                Text(statusLocation).font(.system(size: 12)).lineLimit(1).truncationMode(.middle).help(statusPath ?? "")
-            }
+            WorkspaceStatusLocation(store: store)
             Spacer()
             if let notice = store.currentRestoreNotice {
                 Button("File restored · Review") { store.showRestoreNotice = true }
@@ -81,16 +65,6 @@ struct EbbWorkspaceView: View {
             .overlay(alignment: .top) { WorkspaceDivider() }
     }
 
-    private var statusPath: String? {
-        if store.section == .explore, !store.browsePath.isEmpty { return store.browsePath }
-        return store.status?.last?.root
-    }
-
-    private var statusLocation: String {
-        if let pending = store.pendingFolderPath { return "Opening " + DiskFormat.locationName(pending) }
-        return statusPath.map(DiskFormat.locationName) ?? "Ready to scan"
-    }
-
     @ViewBuilder private var content: some View {
         switch store.section {
         case .overview: OverviewView(store: store)
@@ -107,5 +81,53 @@ struct EbbWorkspaceView: View {
         case .systemActivity: SystemActivityView()
         case .homebrew: BrewView(store: store)
         }
+    }
+}
+
+private struct WorkspaceStatusLocation: View {
+    @ObservedObject var store: EbbStore
+    @ObservedObject private var live: LiveScanState
+
+    init(store: EbbStore) { self.store = store; live = store.liveScan }
+
+    var body: some View {
+        let activity = live.activityTitle(isRunning: store.scanRunning)
+        HStack(spacing: 8) {
+            ZStack {
+                if store.loading || activity != nil { ProgressView().controlSize(.mini).accessibilityHidden(true) }
+            }.frame(width: 12, height: 12)
+            if let activity {
+                Text(activity).monospacedDigit().help(activePath ?? "")
+            } else if store.brewState.work != nil {
+                Button(store.brewState.statusTitle) { store.section = .homebrew }.help("Show the active Homebrew operation")
+            } else if let work = store.backgroundItemsState.work {
+                Button(work.title) { store.section = .background }.help("Show the active helper request")
+            } else if store.folderDuplicateSearch.isBusy {
+                Button("Finding duplicates · " + (store.duplicateSearchPath.map(DiskFormat.locationName) ?? "Selected folder")) { store.section = .duplicates }
+                    .help("Show the active folder search")
+            } else if store.brewState.hasUnreadResult && store.section != .homebrew && !store.working {
+                Button(store.brewState.notice) { store.section = .homebrew }
+                    .help("Show the Homebrew result: " + store.brewState.noticeDetail)
+            } else {
+                Text(statusLocation).help(statusPath ?? "")
+            }
+        }.font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+    }
+
+    private var activePath: String? {
+        if case .starting(_, let root) = live.command { return root }
+        return store.status?.scan.root ?? store.status?.defaultRoot
+    }
+
+    private var statusPath: String? {
+        if store.section == .explore, !store.browsePath.isEmpty { return store.browsePath }
+        return store.status?.last?.root
+    }
+
+    private var statusLocation: String {
+        if let pending = store.pendingFolderPath { return "Opening " + DiskFormat.locationName(pending) }
+        if let statusPath { return DiskFormat.locationName(statusPath) }
+        if let notice = live.notice { return notice.summary }
+        return live.stopped ? "Scan stopped" : "Ready to scan"
     }
 }
