@@ -37,6 +37,7 @@ final class EbbStore: ObservableObject {
     @Published var reclaimable: UInt64 = 0
     @Published var children: [FileItem] = []
     @Published var overviewSlice: DiskSlice?
+    @Published var overviewReads: [OverviewReadPart: OverviewReadPhase] = [:]
     @Published var path = ""
     @Published var pendingFolderPath: String?
     @Published var apps: [InstalledApp] = [] {

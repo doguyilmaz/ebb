@@ -36,8 +36,13 @@ struct ExpandedChartPane: View {
         case .overviewMap:
             if let snapshot = store.status?.last { DashboardMapView(store: store, snapshot: snapshot, expanded: true) }
         case .capacity:
-            if let disk = store.volume, let snapshot = store.status?.last { DashboardStorageView(store: store, disk: disk, snapshot: snapshot, expanded: true) }
-        case .ages: AgeChartView(buckets: store.ages?.buckets ?? [], expanded: true)
+            if store.overviewPhase(.capacity) == .ready, let disk = store.volume, let snapshot = store.status?.last {
+                DashboardStorageView(store: store, disk: disk, snapshot: snapshot, expanded: true)
+            } else {
+                Text(store.overviewPhase(.capacity) == .pending ? "Reading disk details…" : "Disk details couldn’t be read.")
+                    .foregroundStyle(EbbTheme.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        case .ages: AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expanded: true)
         case .categories:
             WorkspaceScrollView { DashboardCategoriesView(store: store, expanded: true) }
         case .history: ExpandedHistoryChart(store: store)

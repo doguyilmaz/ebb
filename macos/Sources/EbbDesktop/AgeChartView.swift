@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AgeChartView: View {
     let buckets: [AgeBucket]
+    var readPhase: OverviewReadPhase = .ready
     var expanded = false
     var expand: (() -> Void)? = nil
     var overviewHeight: CGFloat = 368
@@ -22,9 +23,13 @@ struct AgeChartView: View {
             HStack {
                 Text("How old the data is").font(EbbTheme.strong(embedded ? 17 : 15))
                 Spacer()
-                if let expand { ChartExpandButton(chart: .ages, expand: expand) }
+                if let expand { ChartExpandButton(chart: .ages, expand: expand).disabled(readPhase != .ready) }
             }
-            if total > 0 {
+            if readPhase == .pending {
+                Text("Reading file ages…").foregroundStyle(EbbTheme.muted)
+            } else if readPhase != .ready {
+                Text("File ages unavailable.").foregroundStyle(EbbTheme.muted)
+            } else if total > 0 {
                 Text("\(Int(Double(old) / Double(total) * 100))% has not changed in over a year")
                     .font(EbbTheme.body(12)).foregroundStyle(EbbTheme.secondary)
                 AgeChartPlot(buckets: buckets, expanded: expanded, overviewHeight: overviewHeight - (embedded ? 58 : 104))

@@ -23,11 +23,13 @@ actor DesktopTransport {
     private var holdsPaletteSearch = false
     private var scanFailure: (status: Int, code: String)?
     private var heldDetailEndpoint: String?
+    private var heldOverviewEndpoint: String?
     private var ageFailure = false
     private var treeFailure = false
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; ageFailure = false; treeFailure = false }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
+    func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
     func failTree(_ value: Bool) { treeFailure = value }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
@@ -63,7 +65,7 @@ actor DesktopTransport {
         let term = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value ?? ""
         counts[endpoint, default: 0] += 1
         let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "path" }?.value ?? "/scan"
-        if ((["children", "files", "directory"].contains(endpoint) && path == "/scan/slow") || (endpoint == heldDetailEndpoint && path == "/scan/slow") || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "plans" && holdsPlan) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
+        if ((["children", "files", "directory"].contains(endpoint) && path == "/scan/slow") || (endpoint == heldDetailEndpoint && path == "/scan/slow") || endpoint == heldOverviewEndpoint || (endpoint == "diff" && holdsComparison) || (endpoint == "status" && holdsStatus) || (endpoint == "plans" && holdsPlan) || (endpoint == "search" && term == "slow" && holdsPaletteSearch)) && !isHeld {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
@@ -123,7 +125,9 @@ actor DesktopTransport {
         case "presets": return Data("[]".utf8)
         case "explain": object = ["item": ["path": path, "name": URL(fileURLWithPath: path).lastPathComponent, "kind": path.hasSuffix(".bin") ? "file" : "dir", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1], "findings": [], "biggest": []]
         case "ages": object = ageFailure ? ["code": "age-fixture-failure", "error": "Fixture age read failed"] : ["path": path, "buckets": []]
-        case "diff": return try JSONEncoder().encode(DiffResponse(to: Meta(id: "scan-1", time: "2026-11-12T10:00:00Z", root: "/scan")))
+        case "diff":
+            let target = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "to" }?.value ?? "scan-1"
+            return try JSONEncoder().encode(DiffResponse(to: Meta(id: target, time: "2026-11-12T10:00:00Z", root: "/scan")))
         case "health":
             var health: [String: Any] = ["ok": true, "version": "0.2.0", "allowed": true]
             if let capabilities { health["capabilities"] = capabilities }

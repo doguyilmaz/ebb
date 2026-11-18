@@ -4,8 +4,10 @@ import SwiftUI
 struct DashboardCategoriesView: View {
     @ObservedObject var store: EbbStore
     var expanded = false
+    private var phase: OverviewReadPhase { store.overviewPhase(.findings) }
     private var categories: [(name: String, bytes: UInt64)] {
-        Dictionary(grouping: store.findings.filter(\.canReview), by: \.category)
+        guard phase == .ready else { return [] }
+        return Dictionary(grouping: store.findings.filter(\.canReview), by: \.category)
             .map { (name: $0.key, bytes: $0.value.reduce(0) { $0 + $1.bytes }) }.sorted { $0.bytes > $1.bytes }
     }
 
@@ -14,8 +16,8 @@ struct DashboardCategoriesView: View {
             HStack {
                 Text(expanded ? "Reviewable findings by category" : "Cleanup by kind").font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Text("\(store.findings.filter(\.canReview).count) findings").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                if !expanded { ChartExpandButton(chart: .categories) { store.expandedChart = .categories } }
+                if phase == .ready { Text("\(store.findings.filter(\.canReview).count) findings").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
+                if !expanded { ChartExpandButton(chart: .categories) { store.expandedChart = .categories }.disabled(phase != .ready) }
             }
             ForEach(Array(categories.prefix(expanded ? categories.count : 6).enumerated()), id: \.element.name) { index, category in
                 Button { store.findingsState.safety = "all"; store.findingsState.filter = ""; store.findingCategory = category.name; store.section = .findings } label: {
@@ -32,7 +34,10 @@ struct DashboardCategoriesView: View {
                     }.padding(.vertical, 3).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-            if categories.isEmpty { Text("No cleanup findings in this scan.").font(.callout).foregroundStyle(EbbTheme.muted) }
+            if categories.isEmpty {
+                let message = phase == .pending ? "Checking cleanup findings…" : phase == .ready ? "No cleanup findings in this scan." : "Cleanup findings couldn’t be read."
+                Text(message).font(.callout).foregroundStyle(EbbTheme.muted)
+            }
         }
     }
 }

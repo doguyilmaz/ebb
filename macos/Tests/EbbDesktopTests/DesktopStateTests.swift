@@ -97,7 +97,8 @@ final class DesktopStateTests: XCTestCase {
         let store = try store()
         store.section = .overview
         let ready = expectation(description: "Overview storage is published")
-        let subscription = store.$volume.compactMap { $0 }.first().sink { _ in ready.fulfill() }
+        let subscription = Publishers.CombineLatest3(store.$volume, store.$overviewSlice, store.$ages)
+            .first { $0.0 != nil && $0.1 != nil && $0.2 != nil }.sink { _ in ready.fulfill() }
         let page = Task { await store.load() }
         await DesktopTransport.shared.waitUntilHeld()
         await fulfillment(of: [ready], timeout: 1)

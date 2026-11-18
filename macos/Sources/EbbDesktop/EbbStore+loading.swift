@@ -13,6 +13,7 @@ extension EbbStore {
         cancelPageLoad()
         let request = pages.request
         let requested = section
+        if requested == .overview, status?.last == nil { return }
         let fallbackFolder = path.isEmpty ? status?.last?.root ?? "" : path
         let failedFolder = requested == .explore ? exploreState.folderFailure?.path : nil
         let folder = pendingFolderPath ?? failedFolder ?? fallbackFolder
@@ -34,7 +35,7 @@ extension EbbStore {
             return
         }
         loading = true
-        let task = Task { await fetchPage(requested, path: folder, request: request) }
+        let task = Task { await fetchPage(requested, path: folder, request: request, force: force) }
         pages.task = task
         await withTaskCancellationHandler {
             await task.value
@@ -44,33 +45,14 @@ extension EbbStore {
         if pages.request == request { loading = false; pages.task = nil; pendingFolderPath = nil }
     }
 
-    private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID) async {
+    private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID, force: Bool) async {
         guard let client else { return }
         do {
             switch requested {
             case .overview:
-                guard status?.last != nil else { return }
-                async let disk: StorageBreakdown = client.get("/volume")
-                async let found: FindingsResponse = client.get("/findings")
-                async let age: AgeDistribution = client.get("/ages")
-                async let quick: [CleanupPreset] = client.get("/presets")
-                async let changes: DiffResponse? = try? client.get("/history/diff")
-                async let map: DiskSlice = client.get("/tree?depth=3&maxNodes=100&minShare=0")
-                let values = try await (disk, found, age, quick, map)
-                try Task.checkCancellation()
-                guard pages.request == request else { return }
-                volume = values.0
-                findings = values.1.findings
-                reclaimable = values.1.reclaimable
-                ages = values.2
-                presets = values.3
-                overviewSlice = values.4
-                // History is optional and can read older snapshots from disk.
-                // Publish the usable dashboard before waiting for that work.
-                let comparison = await changes
-                try Task.checkCancellation()
-                guard pages.request == request else { return }
-                latestDiff = comparison
+                // A forced refresh with a partial failure must also retire the older cache entry.
+                pages.loadedSections.remove(.overview)
+                guard await loadOverview(client: client, request: request, force: force) else { return }
             case .explore:
                 guard status?.last != nil else { return }
                 let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0"])
@@ -173,6 +155,7 @@ extension EbbStore {
         cancelPageLoad()
         resultsRevision += 1
         pages.loadedSections.removeAll()
+        overviewReads.removeAll()
         pages.folders.removeAll()
         pages.folderOrder.removeAll()
     }

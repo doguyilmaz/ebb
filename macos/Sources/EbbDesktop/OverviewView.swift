@@ -10,23 +10,21 @@ struct OverviewView: View {
     }
 
     var body: some View {
-        if let snapshot = store.status?.last, let disk = store.volume {
+        if let snapshot = store.status?.last {
             GeometryReader { geometry in
                 Group {
                     if showDetails {
-                        WorkspaceScrollView { dashboard(snapshot: snapshot, disk: disk, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height))) }
+                        WorkspaceScrollView { dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height))) }
                     } else {
-                        dashboard(snapshot: snapshot, disk: disk, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
+                        dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
                     }
                 }
             }
-        } else if store.loading {
-            ProgressView("Opening your scan…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScanWelcomeView(store: store)
         }
     }
-    private func dashboard(snapshot: Meta, disk: StorageBreakdown, width: CGFloat, workspaceHeight: CGFloat) -> some View {
+    private func dashboard(snapshot: Meta, width: CGFloat, workspaceHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 7) {
@@ -35,7 +33,9 @@ struct OverviewView: View {
                         .lineLimit(1).truncationMode(.middle).help(snapshot.root)
                 }
                 Spacer(minLength: 16)
-                StorageCapacitySummary(disk: disk, snapshot: snapshot, state: store.capacityState) { store.expandedChart = .capacity }.frame(width: 440)
+                let phase = store.overviewPhase(.capacity)
+                StorageCapacitySummary(disk: phase == .ready ? store.volume : nil, snapshot: snapshot, readPhase: phase, state: store.capacityState) { store.expandedChart = .capacity }
+                    .frame(width: 440)
             }.frame(height: 72).padding(.top, StorageWorkspaceLayout.bottomInset).padding(.bottom, 20)
             HStack(spacing: 0) {
                 DashboardMapView(store: store, snapshot: snapshot, overviewHeight: workspaceHeight)
@@ -44,7 +44,7 @@ struct OverviewView: View {
                 VStack(spacing: 0) {
                     DashboardCleanupView(store: store)
                     WorkspaceDivider().frame(height: 40)
-                    AgeChartView(buckets: store.ages?.buckets ?? [], expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
+                    AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
             }.frame(height: workspaceHeight).modifier(StorageWorkspacePanel())
             DisclosureGroup(isExpanded: $showDetails) {
@@ -56,15 +56,36 @@ struct OverviewView: View {
                             Spacer()
                             Button("History") { store.section = .history }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                         }
-                        if let diff = store.latestDiff { HistoryChanges(diff: diff, open: { path in Task { await store.openFolder(path) } }) }
-                        else if store.loading { Text("Comparing scans…").foregroundStyle(EbbTheme.muted) }
-                        else { Text("Scan again to see what grew and what shrank.").foregroundStyle(EbbTheme.muted) }
+                        switch store.overviewPhase(.comparison) {
+                        case .pending: Text("Comparing scans…").foregroundStyle(EbbTheme.muted)
+                        case .failed: Text("Scan comparison unavailable.").foregroundStyle(EbbTheme.muted)
+                        case .ready:
+                            if let diff = store.latestDiff, diff.from != nil {
+                                HistoryChanges(diff: diff, open: { path in Task { await store.openFolder(path) } })
+                            } else {
+                                Text("Scan again to see what grew and what shrank.").foregroundStyle(EbbTheme.muted)
+                            }
+                        }
                     }
                 }.padding(.top, 14)
             } label: {
                 Text("More about this scan").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                     .frame(height: StorageWorkspaceLayout.footerHeight)
-            }.tint(EbbTheme.tide)
+            }.tint(EbbTheme.tide).overlay(alignment: .topTrailing) { retryDetails }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
+    }
+
+    @ViewBuilder private var retryDetails: some View {
+        let failed = OverviewReadPart.allCases.filter { store.overviewPhase($0).error != nil }
+        if let first = failed.first {
+            Button {
+                Task { await store.load() }
+            } label: {
+                Label(failed.count == 1 ? "Retry \(first.label.lowercased())" : "Retry unavailable details", systemImage: "arrow.clockwise")
+                    .font(.system(size: 13, weight: .medium))
+            }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                .help(failed.map(\.label).joined(separator: ", "))
+                .frame(height: StorageWorkspaceLayout.footerHeight)
+        }
     }
 }

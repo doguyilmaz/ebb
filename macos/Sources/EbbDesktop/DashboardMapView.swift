@@ -20,14 +20,14 @@ struct DashboardMapView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("What is taking up space").font(.system(size: 17, weight: .semibold))
-                    if !expanded { Text("\(snapshot.files.formatted()) files · \(DiskFormat.bytes(snapshot.scanned)) in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
+                    if !expanded { Text("\(snapshot.files.formatted()) \(snapshot.files == 1 ? "file" : "files") · \(DiskFormat.bytes(snapshot.scanned)) in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
                 }
                 Spacer()
                 if expanded { Text(DiskFormat.bytes(snapshot.scanned)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(EbbTheme.muted) }
                 if !expanded { ChartExpandButton(chart: .overviewMap) { store.expandedChart = .overviewMap } }
                 Button { Task { await store.openFolder(snapshot.root) } } label: { Label("Browse", systemImage: "arrow.right") }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map")
             }
-            if let root = store.overviewSlice?.root {
+            if store.overviewPhase(.map) == .ready, let root = store.overviewSlice?.root {
                 Group {
                     if expanded {
                         SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: open, select: store.togglePath, inspect: inspect, escape: { store.expandedChart = nil }, showContents: showContents)
@@ -35,7 +35,9 @@ struct DashboardMapView: View {
                         OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: open, select: store.togglePath, inspect: inspect, showContents: showContents)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if store.loading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            } else if store.overviewPhase(.map) == .pending {
+                ProgressView("Reading folder map…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
             else {
                 VStack(spacing: 10) {
                     Image(systemName: "folder.badge.questionmark").font(.system(size: 30)).foregroundStyle(EbbTheme.muted)

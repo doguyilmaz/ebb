@@ -2,27 +2,36 @@ import EbbCore
 import SwiftUI
 
 struct StorageCapacitySummary: View {
-    let disk: StorageBreakdown
+    let disk: StorageBreakdown?
     let snapshot: Meta
+    let readPhase: OverviewReadPhase
     @ObservedObject var state: DiskCapacityState
     let showDetails: () -> Void
     private var current: VolumeCapacity? { state.current(for: snapshot) }
-    private var capacity: UInt64 { current?.capacity ?? disk.capacity }
-    private var used: UInt64 { current?.used ?? disk.used }
+    private var recordedDisk: StorageBreakdown? { disk.flatMap { $0.capacity > 0 ? $0 : nil } }
+    private var capacity: UInt64 {
+        if let current { return current.capacity }
+        if let recordedDisk { return recordedDisk.capacity }
+        let (total, overflow) = snapshot.used.addingReportingOverflow(snapshot.free)
+        return overflow ? 0 : total
+    }
+    private var used: UInt64 { current?.used ?? recordedDisk?.used ?? snapshot.used }
+    private var free: UInt64 { current?.free ?? recordedDisk?.free ?? snapshot.free }
     private var fraction: Double { min(1, max(0, Double(used) / Double(max(1, capacity)))) }
     var body: some View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(DiskFormat.bytes(current?.free ?? disk.free)).font(.system(size: 23, weight: .medium)).monospacedDigit()
-                    Text(current == nil ? "free at last scan" : "available").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                    Text(capacity > 0 ? DiskFormat.bytes(free) : "—").font(.system(size: 23, weight: .medium)).monospacedDigit()
+                    Text(capacity > 0 ? (current == nil ? "free at last scan" : "available") : (readPhase == .pending ? "Checking capacity…" : "Capacity unavailable"))
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 GeometryReader { geometry in
                     Capsule().fill(EbbTheme.tide.opacity(0.24))
                     Capsule().fill(EbbTheme.blue.opacity(0.8)).frame(width: geometry.size.width * fraction)
                 }.frame(height: 5).accessibilityHidden(true)
                 HStack(spacing: 6) {
-                    Text("\(DiskFormat.bytes(used)) used of \(DiskFormat.bytes(capacity))")
+                    Text(capacity > 0 ? "\(DiskFormat.bytes(used)) used of \(DiskFormat.bytes(capacity))" : "No capacity recorded for this scan")
                         .foregroundStyle(EbbTheme.secondary).monospacedDigit()
                     if fraction > 0.9 { Text(current == nil ? "· Low at scan" : "· Low space").foregroundStyle(EbbTheme.orange) }
                 }.font(.system(size: 13)).lineLimit(1)
@@ -33,7 +42,7 @@ struct StorageCapacitySummary: View {
                     Text("Disk details").font(.system(size: 12, weight: .medium))
                 }.foregroundStyle(fraction > 0.9 ? EbbTheme.orange : EbbTheme.tide)
                     .frame(width: 86, height: 60).contentShape(RoundedRectangle(cornerRadius: 10))
-            }.buttonStyle(.plain).help("Capacity, scan coverage and access permissions")
+            }.buttonStyle(.plain).disabled(disk == nil).help("Capacity, scan coverage and access permissions")
         }.accessibilityElement(children: .contain).accessibilityLabel("Your storage")
             .help(current.map { "Capacity checked " + DiskFormat.date($0.checkedAt) + ". File sizes still come from the scan." }
                 ?? "Capacity recorded at the last scan: " + DiskFormat.date(snapshot.time) + ". A current reading is unavailable.")
