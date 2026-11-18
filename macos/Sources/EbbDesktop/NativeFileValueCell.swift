@@ -1,8 +1,8 @@
 import AppKit
 
 final class NativeFileValueCell: NSTableCellView {
-    var share: Double? { didSet { needsLayout = true; needsDisplay = true } }
     let value = NSTextField(labelWithString: "")
+    private(set) var share: NSTextField?
     var leadingInset: CGFloat = 4 { didSet { needsLayout = true } }
     var trailingInset: CGFloat = 4 { didSet { needsLayout = true } }
     override init(frame: NSRect) {
@@ -11,17 +11,43 @@ final class NativeFileValueCell: NSTableCellView {
         addSubview(value)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        guard let share else { return }
-        let track = CGRect(x: 4, y: 8, width: max(0, bounds.width - 8), height: 3)
-        EbbTheme.nativePalette[0].withAlphaComponent(0.12).setFill()
-        NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).fill()
-        EbbTheme.nativePalette[0].withAlphaComponent(0.8).setFill()
-        NSBezierPath(roundedRect: CGRect(x: track.minX, y: track.minY, width: track.width * min(1, max(0, share)), height: track.height), xRadius: 1.5, yRadius: 1.5).fill()
+
+    func setSizeShare(_ fraction: Double?) {
+        guard let fraction else {
+            guard let share else { return }
+            share.isHidden = true
+            share.stringValue = ""
+            share.setAccessibilityLabel(nil)
+            toolTip = nil
+            needsLayout = true
+            return
+        }
+        let label = share ?? makeShareLabel()
+        let percentage = fraction.formatted(.percent.precision(.fractionLength(0...1)))
+        let explanation = "\(percentage) of listed allocated space"
+        label.stringValue = percentage
+        label.setAccessibilityLabel(explanation)
+        label.isHidden = false
+        toolTip = explanation
+        needsLayout = true
     }
+
+    private func makeShareLabel() -> NSTextField {
+        let label = NSTextField(labelWithString: "")
+        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        label.textColor = .secondaryLabelColor
+        label.alignment = .right
+        label.lineBreakMode = .byTruncatingTail
+        addSubview(label)
+        share = label
+        return label
+    }
+
     override func layout() {
         super.layout()
-        value.frame = CGRect(x: leadingInset, y: floor((bounds.height - 20) / 2), width: max(0, bounds.width - leadingInset - trailingInset), height: 20)
+        let width = max(0, bounds.width - leadingInset - trailingInset)
+        let center = floor(bounds.midY)
+        value.frame = CGRect(x: leadingInset, y: share?.isHidden == false ? center + 2 : center - 10, width: width, height: 20)
+        share?.frame = CGRect(x: leadingInset, y: center - 20, width: width, height: 18)
     }
 }

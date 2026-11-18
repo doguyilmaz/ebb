@@ -55,7 +55,9 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
             cell.identifier = id; cell.configure(change, maximum: maximum); return cell
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
-        cell.identifier = id; cell.share = nil; cell.leadingInset = 8; cell.trailingInset = 16
+        cell.identifier = id
+        cell.leadingInset = 8
+        cell.trailingInset = 16
         cell.value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .regular)
         cell.value.textColor = .secondaryLabelColor; cell.value.alignment = .right
         cell.value.stringValue = DiskFormat.bytes(id.rawValue == "before" ? change.before : change.after)

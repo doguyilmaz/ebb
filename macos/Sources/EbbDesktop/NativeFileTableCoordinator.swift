@@ -16,7 +16,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var rows: [FileItem] = []
     private var source: [FileItem] = []
     private var key = ""
-    private var listedBytes = 1.0
+    private var listedBytes = 0.0
     private var showsCountColumn = false
     private var updating = false
     private var highlightedPaths: Set<String> = []
@@ -36,7 +36,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             updating = true
             source = items
             showsCountColumn = countsVisible
-            listedBytes = max(1, items.reduce(0.0) { $0 + Double($1.alloc) })
+            listedBytes = items.reduce(0.0) { $0 + Double($1.alloc) }
             self.key = key
             rows = sorted(items)
             table?.reloadData()
@@ -98,8 +98,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
         cell.leadingInset = id.rawValue == "modified" ? 14 : 4
-        cell.share = id.rawValue == "size" ? Double(item.alloc) / listedBytes : nil
-        cell.toolTip = id.rawValue == "size" ? "\(Int(Double(item.alloc) / listedBytes * 100))% of listed allocated space" : nil
+        cell.setSizeShare(id.rawValue == "size" && listedBytes > 0 ? Double(item.alloc) / listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)
         field.textColor = id.rawValue == "size" ? .labelColor : .secondaryLabelColor

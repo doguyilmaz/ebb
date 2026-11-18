@@ -79,7 +79,8 @@ final class SystemActivityProcessCoordinator: NSObject, NSTableViewDataSource, N
         case "cpu": SystemActivityFormat.percent(process.cpuPercent.map { $0 / 100 })
         default: SystemActivityFormat.memory(process.residentBytes)
         }
-        cell.share = nil; cell.leadingInset = id == "process" ? 14 : 8; cell.trailingInset = 14
+        cell.leadingInset = id == "process" ? 14 : 8
+        cell.trailingInset = 14
         cell.value.font = id == "process" ? .systemFont(ofSize: 14, weight: .medium) : .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
         cell.value.textColor = id == "pid" ? .secondaryLabelColor : .labelColor
         cell.value.alignment = id == "process" ? .left : .right

@@ -16,6 +16,8 @@ final class FirstScanWorkspaceTests: XCTestCase {
         let heading = "See what is taking up space"
         let idle = try RenderedViewText.frames(in: host, labels: [heading, "Start scan"], region: welcome)
         let initialHeading = try XCTUnwrap(idle[heading])
+        let headingTop = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first)
+        let headingStart = try XCTUnwrap(RenderedHeadingPixels.leadingEdges(in: host, headings: [initialHeading]).first)
         let initialAction = try XCTUnwrap(idle["Start scan"])
         let initialFooter = try XCTUnwrap(try RenderedViewText.frames(in: host, labels: ["Ready to scan"], region: footer)["Ready to scan"])
         let divider = CGRect(x: 510, y: 701, width: 190, height: 6)
@@ -34,9 +36,9 @@ final class FirstScanWorkspaceTests: XCTestCase {
                 if let frame = current[action] { XCTAssertEqual(frame.midY, initialAction.midY, accuracy: 2, stage) }
                 else { XCTFail("Missing action \(action): \(stage)") }
             }
-            let title = try XCTUnwrap(current[heading], stage)
-            XCTAssertEqual(title.minX, initialHeading.minX, accuracy: 1, stage)
-            XCTAssertEqual(title.minY, initialHeading.minY, accuracy: 1, stage)
+            XCTAssertNotNil(current[heading], stage)
+            XCTAssertEqual(try RenderedHeadingPixels.leadingEdges(in: host, headings: [initialHeading]).first, headingStart, stage)
+            XCTAssertEqual(try RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first, headingTop, stage)
             if let label = try RenderedViewText.frames(in: host, labels: [feedback], region: footer)[feedback] {
                 XCTAssertEqual(label.midY, initialFooter.midY, accuracy: 2, stage)
             } else { XCTFail("Footer: \(stage)") }
