@@ -124,6 +124,41 @@ func TestAbsentLaunchAgentReferenceBudgetKeepsExistingNamedEvidence(t *testing.T
 	}
 }
 
+func TestAbsentInspectionKeepsAConfigurationFromTheSharedDirectory(t *testing.T) {
+	env, observed, app, _ := absentFixture(t)
+	shared, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(shared, "differently-named.plist")
+	program := filepath.Join(app, "Contents", "MacOS", "Worker")
+	data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>org.example.worker</string><key>Program</key><string>%s</string></dict></plist>`, program)
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	absent, catalogue, err := observed.VerifyAbsent(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspection, err := InspectAbsentApplication(ctx, InspectionOptions{Home: env.Home(), SharedLaunchAgents: shared}, absent, catalogue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := inspection.Summary()
+	if len(report.Locations) != 1 || !report.Complete {
+		t.Fatalf("shared evidence failed without a per-user plist: %+v", report)
+	}
+	item := report.Locations[0]
+	if item.Path != path || item.State != "kept" || !item.Shared || item.Bytes != nil || item.LaunchAgent == nil ||
+		item.LaunchAgent.Scope != "shared" || item.LaunchAgent.Match != "earlier-path" || item.LaunchAgent.Target != program {
+		t.Fatalf("unsafe or incomplete historical shared evidence: %+v", item)
+	}
+	if _, _, err := inspection.Selection([]string{path}); err == nil {
+		t.Fatal("shared configuration became eligible as historical app data")
+	}
+}
+
 func TestAbsentInspectionMeasuresFreshExactDataAndKeepsHistoricalAndSharedMatches(t *testing.T) {
 	env, observation, app, _ := absentFixture(t)
 	files := map[string]int{

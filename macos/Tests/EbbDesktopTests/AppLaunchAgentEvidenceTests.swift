@@ -78,6 +78,32 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
     }
 
+    func testSharedConfigurationReadsAsAppEvidenceAndStaysKept() throws {
+        let data = Data(#"{"path":"/Library/LaunchAgents/another-name.plist","relation":"launch-agent-reference","shared":true,"uncertain":true,"keptBecause":"This LaunchAgent is configured for all users. Its plist stays kept.","role":"data","state":"kept","launchAgent":{"label":"org.example.shared","target":"/Applications/Studio.app/Contents/MacOS/Agent","targetKind":"program","match":"recorded","scope":"shared"}}"#.utf8)
+        let item = try JSONDecoder().decode(ApplicationInspectionLocation.self, from: data)
+        let report = ApplicationInspectionReport(application: app, locations: [item], complete: true)
+        let inventory = AppFileInventory(report: report)
+        let group = try XCTUnwrap(inventory.roots.first)
+        let node = try XCTUnwrap(group.children.first)
+        XCTAssertEqual(group.title, "Background helpers")
+        XCTAssertEqual(node.detail, "org.example.shared · All users")
+        XCTAssertEqual(node.evidence.title, "LaunchAgent for all users")
+        XCTAssertTrue(inventory.removablePaths.isEmpty)
+        XCTAssertEqual(AppKeptFilesPresentation(report: report, query: "All users").visible, [item])
+
+        let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true),
+                                                     size: CGSize(width: 414, height: 464), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let labels = ["LaunchAgent for all users", "Service label", "Configured program", "another-name.plist"]
+        let visible = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(visible[label], label) }
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("launch-agent-shared.png"))
+        }
+    }
+
     private func location(_ agent: ApplicationLaunchAgentReference?, kept: Bool) -> ApplicationInspectionLocation {
         .init(path: path, relation: "identifier", uncertain: kept, keptBecause: kept ? "The current owner and service registration are unverified." : nil,
               role: "data", state: kept ? "kept" : "measured", bytes: kept ? nil : 50, alloc: kept ? nil : 4096, launchAgent: agent)

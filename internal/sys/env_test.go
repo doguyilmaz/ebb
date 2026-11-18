@@ -28,3 +28,21 @@ func TestSandboxed(t *testing.T) {
 		t.Fatal("want not sandboxed")
 	}
 }
+
+func TestSharedLaunchAgentDirectoryLeavesOwnedHomesIsolated(t *testing.T) {
+	t.Setenv(HomeEnv, "")
+	t.Setenv(SandboxEnv, "")
+	env := Real()
+	if env.OS() == "darwin" && env.SharedLaunchAgentDirectory() != "/Library/LaunchAgents" {
+		t.Fatal("the default macOS session did not use the fixed shared LaunchAgents directory")
+	}
+	for _, vars := range []map[string]string{{HomeEnv: t.TempDir()}, {SandboxEnv: "1"}} {
+		if dir := Override(env, vars).SharedLaunchAgentDirectory(); dir != "" {
+			t.Fatalf("an isolated session received a host directory: %q", dir)
+		}
+	}
+	t.Setenv(HomeEnv, t.TempDir())
+	if dir := env.SharedLaunchAgentDirectory(); dir != "" {
+		t.Fatalf("a real environment with an owned home read from %q", dir)
+	}
+}

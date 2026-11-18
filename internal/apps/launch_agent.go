@@ -24,6 +24,7 @@ type LaunchAgentReference struct {
 	TargetKind   string `json:"targetKind,omitempty"` // program | bundle-relative
 	Match        string `json:"match"`                // recorded | earlier-path | verified
 	ConflictPath string `json:"conflictPath,omitempty"`
+	Scope        string `json:"scope,omitempty"` // shared when discovered in the all-users directory
 }
 
 var errInvalidLaunchAgent = errors.New("invalid LaunchAgent property list")

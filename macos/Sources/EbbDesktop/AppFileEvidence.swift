@@ -25,7 +25,7 @@ struct AppFileEvidence {
             targetTitle = agent.targetKind == "bundle-relative" ? "App-relative program" : "Configured program"
             effect = location.canSelectForRemoval ? "Removing the configuration can prevent the helper from starting in the future." : nil
             selectionNote = "Not selected by default. Review this configuration before including it."
-            title = "LaunchAgent configuration"
+            title = agent.scope == "shared" ? "LaunchAgent for all users" : "LaunchAgent configuration"
             switch agent.match {
             case "verified": explanation = "The service label matches, and the executable was verified inside the selected app."
             case "earlier-path": explanation = "The configured program refers to this app’s earlier location."

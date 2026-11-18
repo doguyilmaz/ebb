@@ -201,6 +201,103 @@ func TestAppInspectionRevalidatesSelectionIdentityAndCurrentProtection(t *testin
 	}
 }
 
+func TestAppInspectionRechecksSharedLaunchAgentsBeforeUsingAnApprovedReview(t *testing.T) {
+	a, app, _ := inspectionApp(t)
+	ctx := context.Background()
+	env := a.Env.(*sys.Fake)
+	shared, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.SharedLaunchAgentsDir = shared
+	program := filepath.Join(app, "Contents", "MacOS", "Notely")
+	write(t, program, 32)
+	if err := os.Chmod(program, 0700); err != nil {
+		t.Fatal(err)
+	}
+	label := "com.example.Notely.worker"
+	local := filepath.Join(env.Home(), "Library", "LaunchAgents", label+".plist")
+	if err := os.MkdirAll(filepath.Dir(local), 0700); err != nil {
+		t.Fatal(err)
+	}
+	definition := func(label, target string) string {
+		return `<plist version="1.0"><dict><key>Label</key><string>` + label + `</string><key>Program</key><string>` + target + `</string></dict></plist>`
+	}
+	writeDefinition := func(path, value string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	localContent := definition(label, program)
+	writeDefinition(local, localContent)
+	id := strings.Repeat("3", 32)
+	readyInspection(t, a, app, id)
+	paths := []string{local}
+	plan, err := a.Plan(clean.Request{App: app, AppInspection: id, AppPaths: &paths})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Approve(plan.ID); err != nil {
+		t.Fatal(err)
+	}
+	foreign := filepath.Join(shared, "second-name.plist")
+	foreignContent := definition(label, "/usr/bin/true")
+	writeDefinition(foreign, foreignContent)
+	result, err := a.Execute(ctx, plan.ID, nil)
+	if !errors.Is(err, ErrAppInspectionChanged) || len(result.Ops) != 0 {
+		t.Errorf("approved review crossed a shared label conflict: %+v %v", result, err)
+	}
+	for file, original := range map[string]string{local: localContent, foreign: foreignContent} {
+		if current, err := os.ReadFile(file); err != nil || string(current) != original {
+			t.Fatalf("review did not preserve %s: %v", file, err)
+		}
+	}
+	associated := filepath.Join(shared, "another-shared-helper.plist")
+	writeDefinition(associated, definition("org.fixture.custom", program))
+	id = strings.Repeat("4", 32)
+	state := readyInspection(t, a, app, id)
+	var conflictShown, sharedShown bool
+	for _, item := range state.Report.Locations {
+		switch item.Path {
+		case local:
+			conflictShown = item.State == "kept" && item.LaunchAgent != nil && item.LaunchAgent.ConflictPath == foreign
+		case associated:
+			sharedShown = item.State == "kept" && item.Shared && item.Bytes == nil && item.LaunchAgent != nil && item.LaunchAgent.Target == program && item.LaunchAgent.Scope == "shared"
+		case foreign:
+			t.Error("same-label evidence alone was presented as an app-related configuration")
+		}
+	}
+	if !conflictShown || !sharedShown {
+		t.Errorf("inspection did not present the shared evidence: conflict=%v reference=%v", conflictShown, sharedShown)
+	}
+	for _, file := range []string{local, associated, foreign} {
+		selection := []string{file}
+		if _, err := a.Plan(clean.Request{App: app, AppInspection: id, AppPaths: &selection}); err == nil {
+			t.Errorf("shared or ambiguous configuration became selectable: %s", file)
+		}
+	}
+	if err := os.Remove(foreign); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(associated, filepath.Join(shared, "linked.plist")); err != nil {
+		t.Fatal(err)
+	}
+	partial := readyInspection(t, a, app, strings.Repeat("5", 32)).Report
+	if partial.Complete {
+		t.Error("a linked shared configuration was reported as checked")
+	}
+	for _, item := range partial.Locations {
+		if item.Path == local {
+			if item.State != "kept" || item.LaunchAgent == nil || item.LaunchAgent.ConflictPath != "" {
+				t.Errorf("partial cross-scope coverage granted eligibility or invented a conflict: %+v", item)
+			}
+			return
+		}
+	}
+	t.Error("the personal configuration disappeared from the partial report")
+}
+
 func TestAppInspectionCancellationDrainsBeforeTheNextHeavyOperation(t *testing.T) {
 	a, path, _ := inspectionApp(t)
 	id := strings.Repeat("d", 32)

@@ -8,6 +8,7 @@ struct InspectedAppFilePresentation {
         switch location.relation {
         case "native-host": .connections
         case "recent-documents": .personalHistory
+        case "launch-agent-reference": .helpers
         default: .containing(location.path)
         }
     }
@@ -24,7 +25,9 @@ struct InspectedAppFilePresentation {
     }
 
     var detail: String {
-        if let label = location.launchAgent?.label { return label }
+        if let agent = location.launchAgent, let label = agent.label {
+            return agent.scope == "shared" ? label + " · All users" : label
+        }
         switch location.relation {
         case "native-host": return location.nativeHost?.browser ?? "Browser registration"
         case "container-metadata": return location.containerMetadata?.identifier ?? "Container metadata"

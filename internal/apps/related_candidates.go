@@ -31,6 +31,7 @@ type RelatedCandidates struct {
 	Issues    []CatalogueIssue  `json:"issues,omitempty"`
 
 	home, resolvedHome string
+	sharedLaunchAgents string
 	homeStamp          fileIdentity
 	bundle             Bundle
 	catalogue          CatalogueProof
@@ -48,19 +49,19 @@ var errRelatedBudget = errors.New("related-file discovery reached its bounds")
 // DiscoverRelated lists immediate Library entries, documented defaults and bounded
 // browser native-host manifests. It never walks a matched subtree or runs a tool.
 func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue) (RelatedCandidates, error) {
-	return discoverRelated(ctx, home, bundle, catalogue, nil)
+	return discoverRelated(ctx, home, "", bundle, catalogue, nil)
 }
 
 func DiscoverAbsentRelated(ctx context.Context, home string, absent AbsentApplication, catalogue Catalogue) (RelatedCandidates, error) {
-	if !absent.valid || absent.env == nil || home != absent.env.Home() {
-		return RelatedCandidates{}, ErrAppAbsenceUnknown
-	}
-	return discoverRelated(ctx, home, absent.bundle, catalogue, &absent)
+	return discoverRelated(ctx, home, "", absent.bundle, catalogue, &absent)
 }
 
-func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
+func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
 	if err := ctx.Err(); err != nil {
 		return RelatedCandidates{}, err
+	}
+	if absent != nil && (!absent.valid || absent.env == nil || home != absent.env.Home()) {
+		return RelatedCandidates{}, ErrAppAbsenceUnknown
 	}
 	proof := catalogue.Proof()
 	if !proof.valid || bundle.stamp == (bundleStamp{}) {
@@ -109,7 +110,8 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		return RelatedCandidates{}, err
 	}
 	homeStamp.size, homeStamp.modified, homeStamp.changed, homeStamp.links = 0, 0, 0, 0
-	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, homeStamp: homeStamp, bundle: bundle, catalogue: proof, absent: absent, valid: true}
+	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, sharedLaunchAgents: sharedLaunchAgents,
+		homeStamp: homeStamp, bundle: bundle, catalogue: proof, absent: absent, valid: true}
 	launchAgentDirectory := filepath.Join("Library", "LaunchAgents")
 	launchAgentRoot := filepath.Join(home, launchAgentDirectory)
 	launchAgentCoverageComplete := true
@@ -408,6 +410,15 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			return RelatedCandidates{}, err
 		}
 	}
+	if !limited && sharedLaunchAgents != "" {
+		if err := out.readSharedLaunchAgents(ctx, agentLabels, &retained); err != nil {
+			if ctx.Err() != nil {
+				return RelatedCandidates{}, ctx.Err()
+			}
+			launchAgentCoverageComplete = false
+			issue(sharedLaunchAgents, "The shared LaunchAgent folder could only be partly checked.")
+		}
+	}
 	after, err := os.Stat(home)
 	if err != nil || !os.SameFile(before, after) || !after.IsDir() {
 		return RelatedCandidates{}, errors.New("home folder changed during app-data discovery")
@@ -437,7 +448,7 @@ func (c *RelatedCandidates) keepAmbiguousLaunchAgents(labels launchAgentLabels, 
 			continue
 		}
 		if other := labels.other(agent.Label, location.Path); other != "" {
-			location.KeptBecause = "Another LaunchAgent file in this account declares the same service label. Both configurations need a separate review."
+			location.KeptBecause = "Another LaunchAgent plist declares the same service label. Both configurations stay kept."
 			if *retained+len(other) <= 1<<20 {
 				agent.ConflictPath = other
 				*retained += len(other)

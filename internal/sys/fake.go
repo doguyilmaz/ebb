@@ -10,6 +10,7 @@ import (
 // Fake is an Env with fixed answers for tests.
 type Fake struct {
 	HomeDir                        string
+	SharedLaunchAgentsDir          string
 	GOOS                           string
 	GOARCH                         string
 	Host                           string
@@ -23,6 +24,8 @@ type Fake struct {
 }
 
 func (f *Fake) Home() string { return f.HomeDir }
+
+func (f *Fake) SharedLaunchAgentDirectory() string { return f.SharedLaunchAgentsDir }
 
 func (f *Fake) OS() string {
 	if f.GOOS == "" {

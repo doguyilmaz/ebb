@@ -348,6 +348,7 @@ export interface LaunchAgentReference {
   targetKind?: string;
   match: string;
   conflictPath?: string;
+  scope?: string;
 }
 
 export interface InspectedLocation {

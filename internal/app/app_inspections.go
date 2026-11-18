@@ -232,7 +232,7 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 				progress(state)
 			}
 		}
-		options := apps.InspectionOptions{Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads}
+		options := apps.InspectionOptions{Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads, SharedLaunchAgents: a.Env.SharedLaunchAgentDirectory()}
 		if presence != nil {
 			var absent apps.AbsentApplication
 			var catalogue apps.Catalogue
