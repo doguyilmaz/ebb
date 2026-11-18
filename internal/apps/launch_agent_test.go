@@ -102,3 +102,65 @@ func TestRelatedLaunchAgentRequiresTheSelectedAppsProgram(t *testing.T) {
 	}
 	t.Fatal("the changed configuration should still appear in the inspection")
 }
+
+func TestRelatedLaunchAgentKeepsSameLabelConfigurationsAndRetiresOlderProof(t *testing.T) {
+	ctx := context.Background()
+	home := t.TempDir()
+	applications := filepath.Join(home, "Applications")
+	selected := catalogueBundle(t, applications, "Studio.app", "org.fixture.Studio")
+	program := filepath.Join(selected, "Contents", "MacOS", "Example")
+	put(t, program, 24)
+	if err := os.Chmod(program, 0700); err != nil {
+		t.Fatal(err)
+	}
+	label := "org.fixture.Studio.worker"
+	named := filepath.Join(home, "Library", "LaunchAgents", label+".plist")
+	if err := os.MkdirAll(filepath.Dir(named), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, label, target string) {
+		t.Helper()
+		data := []byte(`<plist version="1.0"><dict><key>Label</key><string>` + label + `</string><key>Program</key><string>` + target + `</string></dict></plist>`)
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(named, label, program)
+	write(filepath.Join(filepath.Dir(named), "case-distinct.plist"), strings.ToUpper(label), "/usr/bin/true")
+	cat := relatedCatalogue(t, applications)
+	bundle := relatedBundle(t, cat, selected)
+	inspect := func() RelatedCandidates {
+		t.Helper()
+		result, err := DiscoverRelated(ctx, home, bundle, cat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	before := inspect()
+	if len(before.Locations) != 1 || before.Locations[0].Uncertain || len(before.launchAgents) != 1 {
+		t.Fatalf("the original definition was not independently reviewable: %+v", before.Locations)
+	}
+	conflict := filepath.Join(filepath.Dir(named), "other-filename.plist")
+	write(conflict, label, "/usr/bin/true")
+	after := inspect()
+	if len(after.Locations) != 1 || !after.Locations[0].Uncertain || len(after.launchAgents) != 0 || !strings.Contains(after.Locations[0].KeptBecause, "same service label") {
+		t.Errorf("the second file did not keep the ambiguous configuration: %+v", after.Locations)
+	} else if after.Locations[0].LaunchAgent == nil || after.Locations[0].LaunchAgent.ConflictPath != conflict || after.Locations[0].LaunchAgent.Match == "verified" {
+		t.Errorf("conflict evidence does not point to the other definition: %+v", after.Locations[0].LaunchAgent)
+	}
+	if err := before.Revalidate(ctx); err == nil {
+		t.Error("a previously reviewable configuration retained its proof after the second file appeared")
+	}
+	if err := os.Remove(conflict); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(named, filepath.Join(filepath.Dir(named), "unobserved-link.plist")); err != nil {
+		t.Fatal(err)
+	}
+	partial := inspect()
+	if partial.Complete || len(partial.Locations) != 1 || !partial.Locations[0].Uncertain || len(partial.launchAgents) != 0 ||
+		!strings.Contains(partial.Locations[0].KeptBecause, "could not be checked") || partial.Locations[0].LaunchAgent.ConflictPath != "" {
+		t.Errorf("incomplete coverage was treated as verified or invented a matching label: %+v", partial.Locations)
+	}
+}

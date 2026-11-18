@@ -50,6 +50,34 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
     }
 
+    func testSameLabelConflictStaysKeptAndShowsTheOtherConfiguration() throws {
+        let conflict = "/Users/sample/Library/LaunchAgents/different-name.plist"
+        let agent = ApplicationLaunchAgentReference(label: "org.example.Studio.agent", target: "/Applications/Studio.app/Contents/MacOS/Agent",
+                                                    targetKind: "program", match: "recorded", conflictPath: conflict)
+        let item = ApplicationInspectionLocation(path: path, relation: "identifier", uncertain: true,
+                                                keptBecause: "Another file declares the same service label.", role: "data", state: "kept", launchAgent: agent)
+        let report = ApplicationInspectionReport(application: app, locations: [item], complete: true)
+        let inventory = AppFileInventory(report: report)
+        XCTAssertTrue(inventory.removablePaths.isEmpty)
+        XCTAssertEqual(AppFileFilter(query: "different-name").visiblePaths(in: inventory, selection: []), [path])
+        let result = AppKeptFilesPresentation(report: report, query: "different-name")
+        XCTAssertEqual(result.visible, [item])
+        let node = result.node(for: item)
+        XCTAssertEqual(node.evidence.conflictingConfiguration, conflict)
+
+        let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true),
+                                                     size: CGSize(width: 394, height: 496), appearance: NSAppearance(named: .darkAqua))
+        defer { window.contentView = nil }
+        let labels = ["Why it stays", "Other plist with this label", "different-name.plist"]
+        let visible = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(visible[label], label) }
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("launch-agent-conflict.png"))
+        }
+    }
+
     private func location(_ agent: ApplicationLaunchAgentReference?, kept: Bool) -> ApplicationInspectionLocation {
         .init(path: path, relation: "identifier", uncertain: kept, keptBecause: kept ? "The current owner and service registration are unverified." : nil,
               role: "data", state: kept ? "kept" : "measured", bytes: kept ? nil : 50, alloc: kept ? nil : 4096, launchAgent: agent)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/xml"
+	"errors"
 	"io"
 	"path/filepath"
 	"strings"
@@ -18,11 +19,14 @@ import (
 // LaunchAgentReference describes a bounded plist read. Only a separate private
 // proof can make an installed app's configuration eligible for review.
 type LaunchAgentReference struct {
-	Label      string `json:"label,omitempty"`
-	Target     string `json:"target,omitempty"`
-	TargetKind string `json:"targetKind,omitempty"` // program | bundle-relative
-	Match      string `json:"match"`                // recorded | earlier-path | verified
+	Label        string `json:"label,omitempty"`
+	Target       string `json:"target,omitempty"`
+	TargetKind   string `json:"targetKind,omitempty"` // program | bundle-relative
+	Match        string `json:"match"`                // recorded | earlier-path | verified
+	ConflictPath string `json:"conflictPath,omitempty"`
 }
+
+var errInvalidLaunchAgent = errors.New("invalid LaunchAgent property list")
 
 type launchAgentDefinition struct {
 	reference     *LaunchAgentReference
@@ -34,6 +38,35 @@ type launchAgentDefinition struct {
 type launchAgentProof struct {
 	configuration, program walk.InspectionLocation
 	digest                 [32]byte
+	displayPath            string
+}
+
+// Keep the two lowest distinct paths so the result is deterministic even when
+// filesystem enumeration order changes. A third path cannot affect the lookup.
+type launchAgentLabels map[string][2]string
+
+func (labels launchAgentLabels) record(label, path string) {
+	if label == "" {
+		return
+	}
+	paths := labels[label]
+	if paths[0] == path || paths[1] == path {
+		return
+	}
+	if paths[0] == "" || path < paths[0] {
+		paths[0], paths[1] = path, paths[0]
+	} else if paths[1] == "" || path < paths[1] {
+		paths[1] = path
+	}
+	labels[label] = paths
+}
+
+func (labels launchAgentLabels) other(label, path string) string {
+	paths := labels[label]
+	if paths[0] == path {
+		return paths[1]
+	}
+	return paths[0]
 }
 
 type launchAgentXMLValue struct {
@@ -64,7 +97,10 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	}
 	fields, err := plist.StringsData(ctx, data, "Label", "Program", "BundleProgram")
 	if err != nil {
-		return launchAgentDefinition{}, err
+		if ctx.Err() != nil {
+			return launchAgentDefinition{}, ctx.Err()
+		}
+		return launchAgentDefinition{}, errInvalidLaunchAgent
 	}
 	label := fields["Label"]
 	if len(label) > 255 || !utf8.ValidString(label) || strings.ContainsFunc(label, unicode.IsControl) {

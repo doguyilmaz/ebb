@@ -172,7 +172,7 @@ def run_owned(engine, scratch, owner):
             check(all("bytes" not in item and "alloc" not in item for item in catalogue["apps"]), "live catalogue invented size measurements")
             result["checks"].append("live catalogue without a disk scan")
 
-            def inspect():
+            def inspect(label_conflict=None):
                 code, observed = request(base, token, "POST", "/apps/catalogue", {})
                 check(code == 200 and re.fullmatch(r"[a-f0-9]{64}", observed.get("revision", "")), "catalogue observation tag missing")
                 metadata = next((item for item in observed["apps"] if item["path"] == str(app)), {})
@@ -195,7 +195,13 @@ def run_owned(engine, scratch, owner):
                 check({str(app), str(preferences), str(cache)} <= measured, "fixture related locations were not eligible measurements")
                 kept_agent = next((item for item in locations if item["path"] == str(conflicting_agent)), None)
                 check(kept_agent is not None and kept_agent.get("state") == "kept" and kept_agent.get("uncertain") is True, "a filename match admitted a LaunchAgent for another app")
-                check(str(launch_agent) in measured, "a LaunchAgent with a verified app program became unavailable for review")
+                if label_conflict is None:
+                    check(str(launch_agent) in measured, "a LaunchAgent with a verified app program became unavailable for review")
+                else:
+                    ambiguous = next(item for item in locations if item["path"] == str(launch_agent))
+                    check(ambiguous.get("state") == "kept" and ambiguous.get("uncertain") is True
+                          and ambiguous.get("launchAgent", {}).get("conflictPath") == str(label_conflict)
+                          and str(launch_agent) not in measured, "same-label conflict did not preserve the verified configuration")
                 connection = next((item for item in locations if item["path"] == str(registration)), None)
                 check(connection is not None and connection.get("relation") == "native-host" and connection.get("nativeHost") == {"browser": "Google Chrome", "program": str(executable)}, "native browser reference missing")
                 check(str(registration) in measured and str(unrelated_registration) not in measured, "native registration selection was not exact")
@@ -252,6 +258,20 @@ def run_owned(engine, scratch, owner):
             code, _ = request(base, token, "POST", "/plans/" + agent_review["id"] + "/discard")
             check(code == 204, "changed LaunchAgent review could not be discarded")
             launch_agent.write_bytes(expected[launch_agent])
+            label_review = review(inspect(), [launch_agent])
+            same_label = agents / "independent-background-helper.plist"
+            same_label_bytes = plistlib.dumps({"Label": "com.example.ebbInspectionFixture.helper", "Program": str(other_executable)}, fmt=plistlib.FMT_BINARY)
+            same_label.write_bytes(same_label_bytes)
+            code, stale_agent = request(base, token, "POST", "/plans/" + label_review["id"] + "/execute")
+            check(code == 409 and stale_agent.get("code") == "app-inspection-changed", "a newly conflicting label did not retire approval")
+            check(launch_agent.read_bytes() == expected[launch_agent] and same_label.read_bytes() == same_label_bytes, "same-label refusal changed a configuration")
+            identifier = inspect(label_conflict=same_label)
+            code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(launch_agent)], "source": "native-app-smoke"})
+            check(code == 400, "same-label configuration could still enter a fresh review")
+            code, _ = request(base, token, "POST", "/plans/" + label_review["id"] + "/discard")
+            check(code == 204, "conflicting LaunchAgent review could not be discarded")
+            same_label.unlink()
+            result["checks"].append("a second plist with the same label retires a previously approved review and blocks a fresh review")
             agent_receipt = execute(review(inspect(), [launch_agent]), 1)
             check(not launch_agent.exists() and conflicting_agent.read_bytes() == expected[conflicting_agent] and other_executable.read_bytes() == expected[other_executable], "exact LaunchAgent review touched another target")
             code, _ = request(base, token, "POST", "/ops/" + agent_receipt["ops"][0]["id"] + "/undo")

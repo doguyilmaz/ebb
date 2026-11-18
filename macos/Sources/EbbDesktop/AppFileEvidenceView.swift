@@ -65,6 +65,13 @@ struct AppFileEvidenceView: View {
                                 .fixedSize(horizontal: false, vertical: true).help(path)
                         }
                     }
+                    if let path = node.evidence.conflictingConfiguration {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Other plist with this label").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                            Text(path).font(.system(size: 13)).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                                .fixedSize(horizontal: false, vertical: true).help(path)
+                        }
+                    }
                     if node.keptReason == nil, let note = node.evidence.selectionNote {
                         Text(note).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)

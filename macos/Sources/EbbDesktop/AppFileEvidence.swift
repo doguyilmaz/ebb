@@ -10,12 +10,14 @@ struct AppFileEvidence {
     let targetTitle: String
     let identifier: String?
     let serviceLabel: String?
+    let conflictingConfiguration: String?
     let effect: String?
     let selectionNote: String?
 
     init(location: ApplicationInspectionLocation) {
         let relation = location.role == "application" ? nil : location.relation
         serviceLabel = location.launchAgent?.label
+        conflictingConfiguration = location.launchAgent?.conflictPath
         source = "Selected-app check"
         if let agent = location.launchAgent {
             identifier = nil
@@ -93,6 +95,7 @@ struct AppFileEvidence {
         target = nil
         identifier = nil
         serviceLabel = nil
+        conflictingConfiguration = nil
         targetTitle = "Connects to"
         source = "Disk scan"
         title = "Found in the disk scan"

@@ -110,8 +110,14 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	}
 	homeStamp.size, homeStamp.modified, homeStamp.changed, homeStamp.links = 0, 0, 0, 0
 	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, homeStamp: homeStamp, bundle: bundle, catalogue: proof, absent: absent, valid: true}
+	launchAgentDirectory := filepath.Join("Library", "LaunchAgents")
+	launchAgentRoot := filepath.Join(home, launchAgentDirectory)
+	launchAgentCoverageComplete := true
 	issue := func(path, message string) {
 		out.Complete = false
+		if relatedWithin(path, launchAgentRoot) {
+			launchAgentCoverageComplete = false
+		}
 		if len(out.Issues) < 128 {
 			out.Issues = append(out.Issues, CatalogueIssue{Path: path, Message: message})
 		}
@@ -137,7 +143,7 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 	remaining, retained := 32768, 0
 	launchAgentReadBudget := int64(1 << 20)
 	additionalAgents, additionalAgentReadBudget := 256, int64(1<<20)
-	launchAgentDirectory := filepath.Join("Library", "LaunchAgents")
+	agentLabels := make(launchAgentLabels)
 	var launchAgentProofBytes uint64
 	seen := map[string]bool{}
 	add := func(relative, relation string, shared bool) error {
@@ -155,15 +161,13 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		if seen[path] {
 			return nil
 		}
-		byProgram := relation == "launch-agent-reference"
+		additionalAgent := relation == "launch-agent-reference"
 		info, err := root.Lstat(relative)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) || bundleDataless(info) {
-			if !byProgram {
-				issue(path, "This matching location is unavailable, a link/special file or not downloaded; it is kept.")
-			}
+			issue(path, "This location is unavailable, a link/special file or not downloaded; it is kept.")
 			return nil
 		}
 		isLaunchAgent := filepath.Dir(relative) == launchAgentDirectory
@@ -171,7 +175,7 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		var agentErr error
 		if isLaunchAgent {
 			budget := &launchAgentReadBudget
-			if byProgram {
+			if additionalAgent {
 				if !info.Mode().IsRegular() {
 					return nil
 				}
@@ -185,8 +189,14 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			if err := ctx.Err(); err != nil {
 				return err
 			}
+			if agent.reference != nil {
+				agentLabels.record(agent.reference.Label, path)
+			}
+			if agentErr != nil && !errors.Is(agentErr, errInvalidLaunchAgent) && !(additionalAgent && errors.Is(agentErr, errRelatedBudget)) {
+				issue(path, "This LaunchAgent’s label could not be checked safely.")
+			}
 			_, inside := relatedProgramPath(bundle, agent.strictProgram)
-			if byProgram && (agentErr != nil || !inside) {
+			if additionalAgent && (absent == nil || agentErr != nil || !inside) {
 				if errors.Is(agentErr, errRelatedBudget) {
 					return errRelatedBudget
 				}
@@ -262,6 +272,7 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 				charge := proof.configuration.RetainedBytes() + proof.program.RetainedBytes()
 				if launchAgentProofBytes+charge <= 4<<20 {
 					launchAgentProofBytes += charge
+					proof.displayPath = path
 					out.launchAgents = append(out.launchAgents, proof)
 					location.LaunchAgent.Match = "verified"
 				} else {
@@ -387,12 +398,12 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 			return RelatedCandidates{}, err
 		}
 	}
-	if !limited && absent != nil {
+	if !limited && (absent != nil || len(agentLabels) != 0) {
 		err := list(launchAgentDirectory, func(name string) (string, bool) {
 			return "launch-agent-reference", strings.EqualFold(filepath.Ext(name), ".plist")
 		}, false)
 		if errors.Is(err, errRelatedBudget) {
-			issue(filepath.Join(home, launchAgentDirectory), "The file check only covered some LaunchAgent program references.")
+			issue(launchAgentRoot, "The file check only covered some LaunchAgent program references and service labels.")
 		} else if err != nil {
 			return RelatedCandidates{}, err
 		}
@@ -408,9 +419,39 @@ func discoverRelated(ctx context.Context, home string, bundle Bundle, catalogue 
 		return RelatedCandidates{}, err
 	}
 	slices.SortFunc(out.Locations, func(a, b RelatedLocation) int { return strings.Compare(a.Path, b.Path) })
+	keptAgents := out.keepAmbiguousLaunchAgents(agentLabels, !limited && launchAgentCoverageComplete, &retained)
+	out.launchAgents = slices.DeleteFunc(out.launchAgents, func(proof launchAgentProof) bool { return keptAgents[proof.displayPath] })
 	slices.SortFunc(out.launchAgents, func(a, b launchAgentProof) int {
 		return strings.Compare(a.configuration.ResolvedPath(), b.configuration.ResolvedPath())
 	})
 	out.fingerprint = relatedFingerprint(out)
 	return out, nil
+}
+
+func (c *RelatedCandidates) keepAmbiguousLaunchAgents(labels launchAgentLabels, complete bool, retained *int) map[string]bool {
+	kept := make(map[string]bool)
+	for i := range c.Locations {
+		location := &c.Locations[i]
+		agent := location.LaunchAgent
+		if agent == nil || agent.Label == "" {
+			continue
+		}
+		if other := labels.other(agent.Label, location.Path); other != "" {
+			location.KeptBecause = "Another LaunchAgent file in this account declares the same service label. Both configurations need a separate review."
+			if *retained+len(other) <= 1<<20 {
+				agent.ConflictPath = other
+				*retained += len(other)
+			}
+		} else if agent.Match == "verified" && !complete {
+			location.KeptBecause = "Some LaunchAgent files could not be checked for the same service label. This configuration stays kept."
+		} else {
+			continue
+		}
+		location.Uncertain = true
+		kept[location.Path] = true
+		if agent.Match == "verified" {
+			agent.Match = "recorded"
+		}
+	}
+	return kept
 }
