@@ -10,6 +10,12 @@ struct ExploreView: View {
     @AppStorage("explore.age") private var age = false
     @AppStorage("explore.fileMinimum") private var fileMinimum = 100
     @AppStorage("explore.fileAge") private var fileAge = 0
+    @State private var largeFilesRetry = 0
+
+    private struct LargeFilesTaskID: Equatable {
+        let query: LargeFilesQuery?
+        let retry: Int
+    }
 
     init(store: EbbStore) {
         self.store = store
@@ -31,15 +37,23 @@ struct ExploreView: View {
         if case .failed(let key, let message) = state.directory, key == directoryKey { return message }
         return nil
     }
+    private var largeFilesQuery: LargeFilesQuery? {
+        guard !path.isEmpty, let last = store.status?.last, let client = store.client else { return nil }
+        return LargeFilesQuery(path: path, scanID: last.id, revision: store.resultsRevision, client: ObjectIdentifier(client),
+                               minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge)
+    }
+    private var largeFiles: [FileItem]? { state.largeFiles.items(for: largeFilesQuery) }
     private var fileTableEnabled: Bool {
+        let currentFolder = store.pendingFolderPath == nil || store.pendingFolderPath == path
         if usesDirectoryList {
-            return directoryReady && (store.pendingFolderPath == nil || store.pendingFolderPath == path)
+            return directoryReady && currentFolder
         }
-        return !store.loading && (mode != .files || !state.filesLoading)
+        if mode == .files { return largeFiles != nil && currentFolder }
+        return !store.loading
     }
     private var visible: [FileItem] {
         if usesDirectoryList { return directoryResponse?.items ?? [] }
-        return (mode == .files ? state.files : store.children).filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) }
+        return (mode == .files ? largeFiles ?? [] : store.children).filter { state.filter.isEmpty || $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
@@ -72,7 +86,7 @@ struct ExploreView: View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
                 Button { open(URL(fileURLWithPath: path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
-                    .disabled(atRoot || (usesDirectoryList ? !fileTableEnabled : root == nil))
+                    .disabled(atRoot || (usesDirectoryList || mode == .files ? !fileTableEnabled : root == nil))
                     .accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
                     .keyboardShortcut(.upArrow, modifiers: .command)
                 VStack(alignment: .leading, spacing: 5) {
@@ -154,9 +168,11 @@ struct ExploreView: View {
     }
 
     private var fileList: some View {
-        NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
+        let isUpdating = (usesDirectoryList && !directoryReady) || (mode == .files && largeFiles == nil)
+        let showsRows = mode == .files ? largeFiles != nil : !usesDirectoryList || directoryResponse != nil
+        return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
             state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
-        }, reveal: store.reveal, isUpdating: usesDirectoryList && !directoryReady, showsRows: !usesDirectoryList || directoryResponse != nil)
+        }, reveal: store.reveal, isUpdating: isUpdating, showsRows: showsRows)
             .disabled(!fileTableEnabled)
             .overlay { fileListFeedback }
             .task(id: usesDirectoryList ? directoryKey : nil) {
@@ -167,6 +183,17 @@ struct ExploreView: View {
     @ViewBuilder private var fileListFeedback: some View {
         if store.status?.last == nil {
             folderPlaceholder
+        } else if mode == .files {
+            if let error = state.largeFiles.failure(for: largeFilesQuery) {
+                VStack(spacing: 10) {
+                    Text("Couldn’t read large files").font(EbbTheme.strong(16))
+                    Button("Retry") { largeFilesRetry &+= 1 }.help(error)
+                }
+            } else if largeFiles == nil {
+                ProgressView("Reading large files…")
+            } else if visible.isEmpty {
+                Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
+            }
         } else if usesDirectoryList {
             if directoryError != nil {
                 Text("This folder could not be read.").foregroundStyle(EbbTheme.secondary)
@@ -181,7 +208,7 @@ struct ExploreView: View {
         } else if visible.isEmpty {
             if state.folderFailure != nil {
                 folderPlaceholder
-            } else if store.loading || (mode == .files && state.filesLoading) || root == nil {
+            } else if store.loading || root == nil {
                 ProgressView("Reading folder…")
             } else {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
@@ -203,10 +230,15 @@ struct ExploreView: View {
                 Text("2 years+").tag(730)
             }.pickerStyle(.segmented).labelsHidden().frame(width: 330)
             Spacer()
-            Text(state.filesLoading ? "Updating…" : "\(state.files.count) \(state.files.count == 1 ? "file" : "files")")
-                .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
+            if let largeFiles {
+                Text("\(largeFiles.count) \(largeFiles.count == 1 ? "file" : "files")")
+                    .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
+            }
         }.padding(.horizontal, 20).frame(height: 48)
-            .task(id: "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(fileMinimum)|\(fileAge)") { await loadFiles() }
+            .task(id: LargeFilesTaskID(query: largeFilesQuery, retry: largeFilesRetry)) {
+                guard let query = largeFilesQuery, let client = store.client else { return }
+                await state.loadLargeFiles(client: client, query: query)
+            }
     }
 
     private var fileFooter: some View {
@@ -248,11 +280,4 @@ struct ExploreView: View {
         await state.loadDirectory(client: client, key: directoryKey, query: DiskFormat.query("/directory", ["path": path, "q": state.filter, "limit": String(state.directoryLimit)]), debounce: !state.filter.isEmpty, force: force)
     }
 
-    private func loadFiles() async {
-        guard let client = store.client, store.status?.last != nil, !path.isEmpty else { return }
-        let key = "\(store.resultsRevision)|\(store.status?.last?.id ?? "")|\(path)|\(fileMinimum)|\(fileAge)"
-        do {
-            try await state.loadFiles(client: client, key: key, query: DiskFormat.query("/files", ["path": path, "minSize": String(fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20), "olderThanDays": String(fileAge), "limit": "2000"]))
-        } catch { if !Task.isCancelled { store.error = error.localizedDescription } }
-    }
 }

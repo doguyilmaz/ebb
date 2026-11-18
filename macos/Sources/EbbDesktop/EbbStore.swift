@@ -11,6 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
+                exploreState.invalidateLargeFiles()
                 folderDuplicateSearch.cancel(clear: true)
                 imageSearch.cancel(clear: true)
                 imageChoices.reset()

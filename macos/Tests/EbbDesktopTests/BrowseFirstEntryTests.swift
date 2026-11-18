@@ -127,7 +127,8 @@ final class BrowseFirstEntryTests: XCTestCase {
             try render(host, stage: "list-\(Int(size.width))")
             defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
             await waitForLayout(in: host) {
-                self.table(in: host)?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden == true && !store.exploreState.filesKey.isEmpty
+                self.table(in: host)?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden == true
+                    && self.table(in: host)?.isEnabled == true
             }
             let table = try XCTUnwrap(table(in: host))
             XCTAssertTrue(table === list, "Changing file modes preserves the native table.")
@@ -175,6 +176,86 @@ final class BrowseFirstEntryTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
         XCTAssertEqual(store.slice?.path, root)
+        await store.stop()
+    }
+
+    func testLargeFilesIsUsableWhileTheFirstChartReadIsHeld() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdOverviewRead("tree")
+        let store = try fixture(path: "/scan")
+        let suite = "ebb.browse-first-large-files." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        store.section = .explore
+        let read = Task { await store.load() }
+        await DesktopTransport.shared.waitUntilHeld()
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        XCTAssertTrue(store.loading)
+        XCTAssertNil(store.slice)
+        XCTAssertEqual(table(in: host)?.numberOfRows, 1)
+        XCTAssertEqual(table(in: host)?.isEnabled, true)
+        await DesktopTransport.shared.release()
+        await read.value
+        await store.stop()
+    }
+
+    func testFailedLargeFilesReadCannotEnableAnotherFoldersRows() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/scan"
+        let next = root + "/Archive"
+        let store = try fixture(path: root)
+        store.section = .explore
+        await store.load()
+        let suite = "ebb.browse-large-files-failure." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults), size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        let table = try XCTUnwrap(table(in: host))
+        XCTAssertTrue(table.isEnabled)
+        let initialEdges = try panelEdges(in: host)
+
+        await DesktopTransport.shared.failFiles(at: next)
+        await store.openFolder(next)
+        await waitForLayout(in: host) {
+            if case .failed = store.exploreState.largeFiles { return true }
+            return false
+        }
+        guard case .failed(let query, _) = store.exploreState.largeFiles else { return XCTFail("The file read did not fail inline.") }
+        XCTAssertEqual(query.path, next)
+        XCTAssertNil(store.error)
+        XCTAssertEqual(store.browsePath, next)
+        XCTAssertFalse(table.isEnabled, "A failed Archive request must not enable entries from the previous folder.")
+        XCTAssertTrue(table.enclosingScrollView?.isHidden == true)
+        if table.numberOfRows > 0 {
+            table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        }
+        let space = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        _ = table.keyHandler?(space)
+        XCTAssertTrue(store.selectedPaths.isEmpty, "Space must not include a file from the previous folder.")
+        XCTAssertEqual(try panelEdges(in: host), initialEdges)
+        let copy = try RenderedViewText.frames(in: host, labels: ["read large files", "Retry"])
+        XCTAssertNotNil(copy["read large files"])
+        XCTAssertNotNil(copy["Retry"])
+        try render(host, stage: "large-files-failed")
+
+        await DesktopTransport.shared.failFiles(at: nil)
+        await store.exploreState.loadLargeFiles(client: try XCTUnwrap(store.client), query: query)
+        await waitForLayout(in: host) { table.isEnabled }
+        XCTAssertTrue(table === self.table(in: host))
+        XCTAssertTrue(table.isEnabled)
+        XCTAssertEqual(store.exploreState.largeFiles.items(for: query)?.first?.path, next + "/item")
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        XCTAssertTrue(table.keyHandler?(space) == true)
+        XCTAssertEqual(store.selectedPaths, [next + "/item"])
+        XCTAssertEqual(try panelEdges(in: host), initialEdges)
+        try render(host, stage: "large-files-recovered")
         await store.stop()
     }
 

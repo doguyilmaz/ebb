@@ -10,9 +10,8 @@ final class ExploreState: ObservableObject {
     var tablePositions: [String: CGFloat] = [:]
     @Published var filter = ""
     @Published var folderOrder: ExploreFolderOrder = .largest
-    @Published var files: [FileItem] = []
-    @Published var filesKey = ""
-    @Published var filesLoading = false
+    @Published var largeFiles: LargeFilesPhase = .idle
+    var cachedLargeFiles: (query: LargeFilesQuery, items: [FileItem])?
     var filesRequest = UUID()
     @Published var directory: DirectoryListingPhase = .idle
     @Published var directoryLimit = 2000
@@ -22,15 +21,12 @@ final class ExploreState: ObservableObject {
 
     func reset() {
         mapHover.configure(nil)
-        filesRequest = UUID()
+        invalidateLargeFiles()
         directoryRequest = UUID()
         directory = .idle
         directoryLimit = 2000
-        filesLoading = false
         tablePositions.removeAll()
         filter = ""
-        files = []
-        filesKey = ""
         detailTarget = nil
         folderFailure = nil
     }

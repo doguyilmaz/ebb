@@ -117,16 +117,52 @@ final class DesktopStateTests: XCTestCase {
         let store = try store()
         let client = try XCTUnwrap(store.client)
         let state = store.exploreState
-        try await state.loadFiles(client: client, key: "first", query: "/files?path=/scan/first")
-        let pending = Task { try await state.loadFiles(client: client, key: "slow", query: "/files?path=/scan/slow") }
+        func query(_ path: String) -> LargeFilesQuery {
+            LargeFilesQuery(path: path, scanID: "owned", revision: 0, client: ObjectIdentifier(client),
+                            minimumBytes: 100 << 20, olderThanDays: 0)
+        }
+        let first = query("/scan/first")
+        let slow = query("/scan/slow")
+        await state.loadLargeFiles(client: client, query: first)
+        let pending = Task { await state.loadLargeFiles(client: client, query: slow) }
         await DesktopTransport.shared.waitUntilHeld()
         pending.cancel()
         await DesktopTransport.shared.release()
-        _ = await pending.result
-        try await state.loadFiles(client: client, key: "first", query: "/files?path=/scan/first")
-        XCTAssertFalse(state.filesLoading)
-        XCTAssertEqual(state.filesKey, "first")
-        XCTAssertEqual(state.files.first?.path, "/scan/first/item")
+        await pending.value
+        await state.loadLargeFiles(client: client, query: first)
+        XCTAssertEqual(state.largeFiles.items(for: first)?.first?.path, "/scan/first/item")
+        XCTAssertNil(state.largeFiles.items(for: slow))
+        let requests = await DesktopTransport.shared.count("files")
+        XCTAssertEqual(requests, 2, "Returning to the existing query does not repeat its I/O.")
+    }
+
+    func testRetiredLargeFileResponsesAndDifferentFoldersAreRejected() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store()
+        let client = try XCTUnwrap(store.client)
+        let state = store.exploreState
+        func query(_ path: String, revision: Int = 0) -> LargeFilesQuery {
+            LargeFilesQuery(path: path, scanID: "owned", revision: revision, client: ObjectIdentifier(client),
+                            minimumBytes: 100 << 20, olderThanDays: 0)
+        }
+        let slow = query("/scan/slow")
+        let retired = Task { await state.loadLargeFiles(client: client, query: slow) }
+        await DesktopTransport.shared.waitUntilHeld()
+        store.invalidateResults()
+        let current = query("/scan/current", revision: store.resultsRevision)
+        await state.loadLargeFiles(client: client, query: current)
+        await DesktopTransport.shared.release()
+        await retired.value
+        XCTAssertEqual(state.largeFiles.items(for: current)?.first?.path, "/scan/current/item")
+        XCTAssertNil(state.largeFiles.items(for: slow))
+
+        let requested = query("/scan/expected", revision: store.resultsRevision)
+        await DesktopTransport.shared.reportFiles(at: "/scan/other")
+        await state.loadLargeFiles(client: client, query: requested)
+        XCTAssertNil(state.largeFiles.items(for: requested))
+        XCTAssertNotNil(state.largeFiles.failure(for: requested))
+        XCTAssertNil(state.largeFiles.items(for: current))
+        await DesktopTransport.shared.reportFiles(at: nil)
     }
 
     func testCachedSectionDoesNotRefetchUntilExplicitRefresh() async throws {

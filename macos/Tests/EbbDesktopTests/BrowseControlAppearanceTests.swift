@@ -11,19 +11,28 @@ final class BrowseControlAppearanceTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+        defaults.set(100, forKey: "explore.fileMinimum")
+        defaults.set(0, forKey: "explore.fileAge")
 
         for dark in [false, true] {
             let store = try OverviewFixture.store()
-            store.connection = .opening
+            let session = URLSessionConfiguration.ephemeral
+            session.protocolClasses = [DesktopURLProtocol.self]
+            store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!,
+                                                    token: "owned-fixture", session: URLSession(configuration: session)))
             store.section = .explore
             store.slice = store.overviewSlice
             store.path = "/SampleDisk"
-            store.exploreState.files = [
+            let client = try XCTUnwrap(store.client)
+            let scan = try XCTUnwrap(store.status?.last?.id)
+            let request = LargeFilesQuery(path: store.path, scanID: scan, revision: store.resultsRevision,
+                                          client: ObjectIdentifier(client), minimumBytes: 100 << 20, olderThanDays: 0)
+            store.exploreState.largeFiles = .ready(request, [
                 FileItem(path: "/SampleDisk/Projects/Studio archive.zip", name: "Studio archive.zip", kind: "file",
                          alloc: 600_000_000, bytes: 600_000_000, files: 1, modified: 1_761_250_000),
                 FileItem(path: "/SampleDisk/Downloads/Camera masters.mov", name: "Camera masters.mov", kind: "file",
                          alloc: 300_000_000, bytes: 300_000_000, files: 1, modified: 1_757_000_000)
-            ]
+            ])
             let view = EbbWorkspaceView(store: store).defaultAppStorage(defaults)
                 .environment(\.colorScheme, dark ? .dark : .light)
             let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1200, height: 740),

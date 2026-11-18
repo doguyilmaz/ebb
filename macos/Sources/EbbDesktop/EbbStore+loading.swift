@@ -153,6 +153,7 @@ extension EbbStore {
 
     func invalidateResults() {
         cancelPageLoad()
+        exploreState.invalidateLargeFiles()
         resultsRevision += 1
         pages.loadedSections.removeAll()
         overviewReads.removeAll()
