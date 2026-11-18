@@ -13,16 +13,20 @@ struct ExplorerModePicker: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: mode.symbol).font(.system(size: 13, weight: .medium))
-                        Text(mode.title).underline(focused == mode).font(.system(size: 13, weight: .medium))
+                        Text(mode.title).font(.system(size: 13, weight: .medium))
                     }.padding(.horizontal, 10).frame(height: 30)
                         .foregroundStyle(selection == mode ? EbbTheme.blue : EbbTheme.muted)
                         .background {
                             if selection == mode || focused == mode { RoundedRectangle(cornerRadius: 8).fill(EbbTheme.blue.opacity(selection == mode ? 0.13 : 0.06)) }
+                        }.overlay {
+                            if #available(macOS 14.0, *), focused == mode {
+                                RoundedRectangle(cornerRadius: 8).strokeBorder(EbbTheme.blue, lineWidth: 1)
+                            }
                         }.contentShape(RoundedRectangle(cornerRadius: 8))
                 }.buttonStyle(.plain).focused($focused, equals: mode).modifier(QuietFocusStyle())
                     .accessibilityLabel(mode.title).accessibilityAddTraits(selection == mode ? [.isSelected] : [])
             }
-        }.padding(3).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 11))
+        }.padding(3).background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 11))
             .accessibilityElement(children: .contain).accessibilityLabel("Map view")
     }
 }

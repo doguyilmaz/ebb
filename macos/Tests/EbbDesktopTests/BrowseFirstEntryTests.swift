@@ -276,7 +276,14 @@ final class BrowseFirstEntryTests: XCTestCase {
         let head = CGRect(x: 88, y: 0, width: 1112, height: 114)
         let pane = CGRect(x: 88, y: 114, width: 1112, height: 590)
         let header = try RenderedViewText.frames(in: host, labels: ["slow", "Rings"], region: head)
-        let content = try RenderedViewText.frames(in: host, labels: ["Contents", "Folder details", "Reading folder", "No scan yet"], region: pane)
+        var content = try RenderedViewText.frames(in: host, labels: ["Contents", "Folder details", "Reading folder", "No scan yet"], region: pane)
+        if let title = content["Contents"] {
+            // Vision identifies the title; the signature uses the painted
+            // edges because nearby counts can change the recognized word box.
+            let left = try XCTUnwrap(RenderedHeadingPixels.leadingEdges(in: host, headings: [title]).first)
+            let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [title]).first)
+            content["Contents"] = CGRect(origin: CGPoint(x: left, y: top), size: title.size)
+        }
         return header.merging(content) { first, _ in first }
     }
 

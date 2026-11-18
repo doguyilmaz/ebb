@@ -1,0 +1,109 @@
+import AppKit
+import EbbCore
+import SwiftUI
+import XCTest
+@testable import EbbDesktop
+
+@MainActor
+final class BrowseControlAppearanceTests: XCTestCase {
+    func testBrowseControlsUseQuietSurfacesAcrossAppearances() throws {
+        let suite = "ebb.browse-controls." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
+
+        for dark in [false, true] {
+            let store = try OverviewFixture.store()
+            store.connection = .opening
+            store.section = .explore
+            store.slice = store.overviewSlice
+            store.path = "/SampleDisk"
+            store.exploreState.files = [
+                FileItem(path: "/SampleDisk/Projects/Studio archive.zip", name: "Studio archive.zip", kind: "file",
+                         alloc: 600_000_000, bytes: 600_000_000, files: 1, modified: 1_761_250_000),
+                FileItem(path: "/SampleDisk/Downloads/Camera masters.mov", name: "Camera masters.mov", kind: "file",
+                         alloc: 300_000_000, bytes: 300_000_000, files: 1, modified: 1_757_000_000)
+            ]
+            let view = EbbWorkspaceView(store: store).defaultAppStorage(defaults)
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1200, height: 740),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let shell = try XCTUnwrap(field.superview as? BrowseSearchControl)
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let frame = shell.convert(shell.bounds, to: host)
+            XCTAssertEqual(frame.height, 24, accuracy: 1)
+            XCTAssertEqual(frame.width, 200, accuracy: 1)
+            XCTAssertEqual(field.placeholderAttributedString?.string, "Filter this folder")
+            XCTAssertEqual(field.accessibilityLabel(), "Filter this folder")
+            let fieldY = host.isFlipped ? frame.midY : host.bounds.maxY - frame.midY
+            let fieldSurface = try color(in: bitmap, point: CGPoint(x: frame.maxX - 20, y: fieldY), size: host.bounds.size)
+            let modeSurface = try color(in: bitmap, point: CGPoint(x: 439, y: 67), size: host.bounds.size)
+            XCTAssertEqual(fieldSurface.redComponent, modeSurface.redComponent, accuracy: 0.01)
+            XCTAssertEqual(fieldSurface.greenComponent, modeSurface.greenComponent, accuracy: 0.01)
+            XCTAssertEqual(fieldSurface.blueComponent, modeSurface.blueComponent, accuracy: 0.01)
+            XCTAssertLessThan(fieldSurface.redComponent, dark ? 0.35 : 0.97, "The inactive field and mode rail use the tinted surface.")
+            if let directory = ProcessInfo.processInfo.environment["EBB_BROWSE_CONTROLS_RENDER_DIR"] {
+                let path = URL(fileURLWithPath: directory).appendingPathComponent(dark ? "dark.png" : "light.png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: path)
+            }
+        }
+    }
+
+    func testBrowseSearchRetainsNativeEditingAndDrawsFocusInPlace() throws {
+        var query = ""
+        let coordinator = SearchFieldCoordinator(text: Binding(get: { query }, set: { query = $0 }))
+        let field = EbbSearchField.makeField(coordinator: coordinator, appearance: .browse)
+        let shell = BrowseSearchControl(field: field)
+        let frame = CGRect(x: 0, y: 0, width: 200, height: 24)
+        let window = FocusWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = shell
+        defer { coordinator.detach(); window.contentView = nil }
+
+        shell.frame = frame
+        shell.layoutSubtreeIfNeeded()
+        let initialFrame = field.frame
+        let inactive = try edge(of: shell)
+        XCTAssertTrue(window.makeFirstResponder(field))
+        let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+        XCTAssertTrue(window.firstResponder === editor)
+        let focused = try edge(of: shell)
+        XCTAssertGreaterThan(focused.blueComponent - focused.redComponent, 0.15)
+        XCTAssertGreaterThan(abs(focused.redComponent - inactive.redComponent), 0.1)
+        XCTAssertEqual(field.frame, initialFrame)
+
+        editor.insertText("Archive", replacementRange: NSRange(location: 0, length: 0))
+        XCTAssertEqual(query, "Archive")
+        XCTAssertTrue(window.makeFirstResponder(nil))
+        XCTAssertNil(field.currentEditor())
+        let restored = try edge(of: shell)
+        XCTAssertEqual(restored.redComponent, inactive.redComponent, accuracy: 0.01)
+        XCTAssertEqual(restored.blueComponent, inactive.blueComponent, accuracy: 0.01)
+        XCTAssertEqual(field.frame, initialFrame)
+
+        let cell = try XCTUnwrap(field.cell as? NSSearchFieldCell)
+        try XCTUnwrap(cell.cancelButtonCell).performClick(field)
+        XCTAssertEqual(query, "")
+        XCTAssertEqual(field.stringValue, "")
+    }
+
+    private func edge(of view: NSView) throws -> NSColor {
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return try color(in: bitmap, point: CGPoint(x: view.bounds.midX, y: 0), size: view.bounds.size)
+    }
+
+    private func color(in bitmap: NSBitmapImageRep, point: CGPoint, size: CGSize) throws -> NSColor {
+        let x = Int(point.x * CGFloat(bitmap.pixelsWide) / size.width)
+        let y = Int(point.y * CGFloat(bitmap.pixelsHigh) / size.height)
+        return try XCTUnwrap(bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB))
+    }
+
+    private final class FocusWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+    }
+}
