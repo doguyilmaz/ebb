@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.166 /412**, sources `f2e527e` and `d570f5c`. Rings, Blocks, Columns, List and Large files share panel edges. The first List is usable when its own read completes, even during a delayed chart read. File sizes retain their percentage shares in aligned text. Build 411 preserves the intermediate layout for comparison. All seven parent workstreams remain open. [Evidence and limits](qa/native-browse-file-modes.md).
+The latest prepared checkpoint is **0.8.167 /413**, source `040a383`. Browse’s filter fields and view picker use a matching tinted surface, and keyboard focus appears as a thin blue outline. Native editing and the 24-point search field frame pass their checks. All seven parent workstreams remain open. [Evidence and renders](qa/native-browse-controls.md).
+
+Checkpoint **0.8.166 /412** includes sources `f2e527e` and `d570f5c`. Rings, Blocks, Columns, List and Large files share panel edges. The first List is usable when its own read completes, even during a delayed chart read. File sizes retain their percentage shares in aligned text. Build 411 preserves the intermediate layout for comparison. [Evidence and limits](qa/native-browse-file-modes.md).
 
 Checkpoint **0.8.164 /410** kept a selected LaunchAgent configuration and the rest of the app review when a requested stop could not be verified. A confirmed inactive service or a verified stop supports exact Trash and Undo. [Evidence and limits](qa/native-installed-agent-stop.md).
 
