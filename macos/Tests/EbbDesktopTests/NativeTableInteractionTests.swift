@@ -89,6 +89,56 @@ final class NativeTableInteractionTests: XCTestCase {
         XCTAssertNil(coordinator.table?.keyHandler)
     }
 
+    func testRetiredContextMenuCannotActOnAnOverlappingFileInTheNextResult() throws {
+        var selected: Set<String> = ["/elsewhere/keep"]
+        var inspected: [String] = []
+        var revealed: [String] = []
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        coordinator.inspect = { inspected.append($0) }
+        coordinator.reveal = { revealed.append($0) }
+        coordinator.update(items: [item("A"), item("B")], key: "/scan|large")
+        let old = try XCTUnwrap(coordinator.menu(row: 0))
+
+        coordinator.update(items: [item("A")], key: "/scan|list")
+        old.performActionForItem(at: 0)
+        old.performActionForItem(at: 1)
+        old.performActionForItem(at: old.items.count - 1)
+        XCTAssertTrue(inspected.isEmpty)
+        XCTAssertTrue(revealed.isEmpty)
+        XCTAssertEqual(selected, ["/elsewhere/keep"])
+
+        let current = try XCTUnwrap(coordinator.menu(row: 0))
+        current.performActionForItem(at: 0)
+        current.performActionForItem(at: 1)
+        current.performActionForItem(at: current.items.count - 1)
+        XCTAssertEqual(inspected, ["/scan/A"])
+        XCTAssertEqual(revealed, ["/scan/A"])
+        XCTAssertEqual(selected, ["/scan/A", "/elsewhere/keep"])
+        withExtendedLifetime(container) {}
+    }
+
+    func testContextMenuPerformsTheDisplayedOperationIfSelectionChanges() throws {
+        var selected: Set<String> = ["/scan/A", "/elsewhere/keep"]
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        coordinator.update(items: [item("A")], key: "/scan")
+
+        let remove = try XCTUnwrap(coordinator.menu(row: 0))
+        XCTAssertEqual(remove.items.last?.title, "Remove from cleanup")
+        selected.remove("/scan/A")
+        remove.performActionForItem(at: remove.items.count - 1)
+        XCTAssertEqual(selected, ["/elsewhere/keep"])
+
+        selected.remove("/scan/A")
+        let add = try XCTUnwrap(coordinator.menu(row: 0))
+        XCTAssertEqual(add.items.last?.title, "Add to cleanup")
+        selected.insert("/scan/A")
+        add.performActionForItem(at: add.items.count - 1)
+        XCTAssertEqual(selected, ["/scan/A", "/elsewhere/keep"])
+        withExtendedLifetime(container) {}
+    }
+
     func testUpdatingDisablesNativeKeyboardMenusAndExistingMenuActions() throws {
         var selected: Set<String> = []
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
@@ -103,6 +153,8 @@ final class NativeTableInteractionTests: XCTestCase {
         menu.performActionForItem(at: menu.items.count - 1)
         XCTAssertTrue(selected.isEmpty)
         coordinator.setInteractive(true)
+        menu.performActionForItem(at: menu.items.count - 1)
+        XCTAssertTrue(selected.isEmpty, "Enabling the table must not renew retired menu actions.")
         XCTAssertTrue(coordinator.handleKey(try key(49)))
         XCTAssertEqual(selected, ["/scan/A"])
         withExtendedLifetime(container) {}

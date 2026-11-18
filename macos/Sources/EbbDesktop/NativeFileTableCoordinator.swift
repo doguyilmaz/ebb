@@ -4,6 +4,18 @@ import SwiftUI
 
 @MainActor
 final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    private enum CleanupAction { case add, remove, toggle }
+
+    private struct MenuCommand {
+        enum Action {
+            case details(String)
+            case reveal(String)
+            case cleanup(Set<String>, CleanupAction)
+        }
+        let revision: Int
+        let action: Action
+    }
+
     let state: ExploreState
     var selection: Binding<Set<String>>
     var open: (String) -> Void = { _ in }
@@ -14,6 +26,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     weak var header: NativeFileHeaderView?
     weak var scroll: NativeFileScrollView?
     private var rows: [FileItem] = []
+    private var rowPaths: Set<String> = []
     private var source: [FileItem] = []
     private var key = ""
     private var listedBytes = 0.0
@@ -21,6 +34,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var updating = false
     private var highlightedPaths: Set<String> = []
     private var isInteractive = true
+    private var menuRevision = 0
     var displayedContext: String { key }
 
     init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
@@ -33,7 +47,9 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         if source != items || self.key != key || showsCountColumn != countsVisible {
             let position = self.key == key ? (scroll?.retainedPosition ?? 0) : (state.tablePositions[key] ?? 0)
-            highlightedPaths = self.key == key ? highlightedPaths.intersection(items.map(\.path)) : []
+            menuRevision &+= 1
+            rowPaths = Set(items.lazy.map(\.path))
+            highlightedPaths = self.key == key ? highlightedPaths.intersection(rowPaths) : []
             updating = true
             source = items
             showsCountColumn = countsVisible
@@ -182,16 +198,16 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         item.kind == "dir" ? open(item.path) : inspect(item.path)
     }
     @objc private func revealRow(_ sender: NativeFileActionButton) {
-        if isInteractive, rows.contains(where: { $0.path == sender.filePath }) { reveal(sender.filePath) }
+        if isInteractive, rowPaths.contains(sender.filePath) { reveal(sender.filePath) }
     }
     @objc private func toggleCheck(_ sender: NativeFileActionButton) {
-        toggleCleanup([sender.filePath])
+        changeCleanup([sender.filePath], action: .toggle)
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
         guard isInteractive, event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
         if event.keyCode == 49 {
-            if !event.isARepeat { toggleCleanup(rows.filter { highlightedPaths.contains($0.path) }.map(\.path)) }
+            if !event.isARepeat { changeCleanup(highlightedPaths, action: .toggle) }
             return true
         }
         if event.keyCode == 36 || event.keyCode == 76 {
@@ -203,11 +219,18 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         return false
     }
 
-    private func toggleCleanup(_ paths: [String]) {
-        let valid = Set(paths).intersection(rows.map(\.path))
-        guard isInteractive, !valid.isEmpty else { return }
-        var picked = selection.wrappedValue
-        if valid.isSubset(of: picked) { picked.subtract(valid) } else { picked.formUnion(valid) }
+    private func changeCleanup(_ paths: Set<String>, action: CleanupAction) {
+        guard isInteractive else { return }
+        let valid = paths.intersection(rowPaths)
+        guard !valid.isEmpty else { return }
+        let previous = selection.wrappedValue
+        var picked = previous
+        if action == .remove || (action == .toggle && valid.isSubset(of: previous)) {
+            picked.subtract(valid)
+        } else {
+            picked.formUnion(valid)
+        }
+        guard picked != previous else { return }
         selection.wrappedValue = picked
         refreshChecks()
     }
@@ -220,27 +243,30 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         let menu = NSMenu()
         let path = rows[row].path
-        for (title, selector) in [("Details", #selector(detailsMenu(_:))), ("Show in Finder", #selector(revealMenu(_:)))] {
-            let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+        func addItem(_ title: String, _ action: MenuCommand.Action) {
+            let item = NSMenuItem(title: title, action: #selector(performMenuCommand(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = path
+            item.representedObject = MenuCommand(revision: menuRevision, action: action)
             menu.addItem(item)
         }
+        addItem("Details", .details(path))
+        addItem("Show in Finder", .reveal(path))
         menu.addItem(.separator())
-        let paths = rows.filter { highlightedPaths.contains($0.path) }.map(\.path)
-        let removing = Set(paths).isSubset(of: selection.wrappedValue)
+        let paths = highlightedPaths.intersection(rowPaths)
+        let removing = paths.isSubset(of: selection.wrappedValue)
         let title = paths.count == 1 ? (removing ? "Remove from cleanup" : "Add to cleanup") : (removing ? "Remove \(paths.count) items from cleanup" : "Add \(paths.count) items to cleanup")
-        let item = NSMenuItem(title: title, action: #selector(selectMenu(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = paths
-        menu.addItem(item)
+        addItem(title, .cleanup(paths, removing ? .remove : .add))
         return menu
     }
-    @objc private func detailsMenu(_ item: NSMenuItem) { if isInteractive, let path = item.representedObject as? String { inspect(path) } }
-    @objc private func revealMenu(_ item: NSMenuItem) { if isInteractive, let path = item.representedObject as? String { reveal(path) } }
-    @objc private func selectMenu(_ item: NSMenuItem) {
-        guard let paths = item.representedObject as? [String] else { return }
-        toggleCleanup(paths)
+
+    @objc private func performMenuCommand(_ item: NSMenuItem) {
+        guard isInteractive, let command = item.representedObject as? MenuCommand,
+              command.revision == menuRevision else { return }
+        switch command.action {
+        case .details(let path): inspect(path)
+        case .reveal(let path): reveal(path)
+        case .cleanup(let paths, let action): changeCleanup(paths, action: action)
+        }
     }
 
     func close() {
@@ -254,12 +280,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         scroll?.didScroll = nil
         selection = .constant([])
         open = { _ in }; inspect = { _ in }; reveal = { _ in }
-        rows = []; source = []; highlightedPaths = []
+        rows = []; rowPaths = []; source = []; highlightedPaths = []
     }
 
     func setInteractive(_ enabled: Bool) {
         guard isInteractive != enabled else { return }
         isInteractive = enabled
+        if !enabled { menuRevision &+= 1 }
         table?.isEnabled = enabled
         header?.needsLayout = true
         refreshChecks()
