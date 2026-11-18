@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.167 /413**, source `040a383`. Browse’s filter fields and view picker use a matching tinted surface, and keyboard focus appears as a thin blue outline. Native editing and the 24-point search field frame pass their checks. All seven parent workstreams remain open. [Evidence and renders](qa/native-browse-controls.md).
+The latest prepared checkpoint is **0.8.168 /414**, sources `515c6d6` and `86338b4`. Large Files now takes input as soon as its own current-scope result is ready, even during the initial chart read. A failed folder read keeps earlier rows out of cleanup selection and offers a retry in the same pane. All seven parent workstreams remain open. [Evidence and limits](qa/native-large-files-scope.md).
+
+Checkpoint **0.8.167 /413** uses source `040a383`. Browse’s filter fields and view picker use a matching tinted surface, and keyboard focus appears as a thin blue outline. Native editing and the 24-point search field frame pass their checks. [Evidence and renders](qa/native-browse-controls.md).
 
 Checkpoint **0.8.166 /412** includes sources `f2e527e` and `d570f5c`. Rings, Blocks, Columns, List and Large files share panel edges. The first List is usable when its own read completes, even during a delayed chart read. File sizes retain their percentage shares in aligned text. Build 411 preserves the intermediate layout for comparison. [Evidence and limits](qa/native-browse-file-modes.md).
 
@@ -105,6 +107,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] First Storage → Browse entry in 397. The no-scan flash and control jump reproduce before the fix. The same-window delayed-read test verifies the fixed header, bottom rule and Contents scroller. A failed first read preserves the location and is retryable. [Evidence](qa/native-browse-first-entry.md).
 
 - [x] Builds 411–412 extend first entry to List. The independently loaded rows accept keyboard input before the chart is ready, while the old rows stay disabled during another folder’s load. All five Browse modes retain the outer panel and footer bounds. Native file rows keep their size and relative share with the same structural divider color. [Evidence and limits](qa/native-browse-file-modes.md).
+
+- [x] Build 414 extends independent first-entry input to Large Files and fixes a reproduced cleanup-selection error after a failed folder read. Retry stays inside the panel, and its recovery keeps the same native table and panel edges. [Evidence and limits](qa/native-large-files-scope.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
