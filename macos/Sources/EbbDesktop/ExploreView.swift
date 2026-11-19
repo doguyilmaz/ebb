@@ -29,7 +29,7 @@ struct ExploreView: View {
     }
 
     private var graphMode: Bool { mode != .list && mode != .files }
-    private var root: DiskNode? { store.slice?.root }
+    private var root: DiskNode? { store.browseChartSlice?.root }
     private var path: String { store.browsePath }
     private var targetPath: String { store.browseTargetPath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
@@ -137,7 +137,7 @@ struct ExploreView: View {
         HStack(spacing: 0) {
             Group {
                 if let root {
-                    ExplorerChartSurface(store: store, root: root, mode: mode, unique: unique, age: age)
+                    ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age)
                 } else {
                     folderPlaceholder
                 }

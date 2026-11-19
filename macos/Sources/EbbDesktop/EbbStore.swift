@@ -371,6 +371,9 @@ final class EbbStore: ObservableObject {
             return
         }
         let alreadyExploring = section == .explore
+        // Keep the visible root while a folder opened from the Storage map
+        // carried into Browse is being read for the first time.
+        if alreadyExploring, self.path.isEmpty, let visible = browseChartSlice { self.path = visible.path }
         pendingFolderPath = path
         section = .explore
         if alreadyExploring { await load() }

@@ -125,7 +125,7 @@ struct DiskMapInteractionTests {
         let root = try #require(store.overviewSlice?.root)
         store.path = snapshot.root
         let browse = [ExplorerMode.sunburst, .treemap, .icicle].map { mode in
-            AnyView(ExplorerChartSurface(store: store, root: root, mode: mode, unique: false, age: false))
+            AnyView(ExplorerChartSurface(store: store, root: root, base: snapshot.root, mode: mode, unique: false, age: false))
         }
         let workspaceMaps = [
             AnyView(DashboardMapView(store: store, snapshot: snapshot)),

@@ -4,12 +4,13 @@ import SwiftUI
 struct ExplorerChartSurface: View {
     @ObservedObject var store: EbbStore
     let root: DiskNode
+    let base: String
     let mode: ExplorerMode
     let unique: Bool
     let age: Bool
     var escape: (() -> Void)? = nil
     private var now: Double { DiskFormat.timestamp(store.status?.last?.time) }
-    private var atRoot: Bool { store.path == store.status?.last?.root }
+    private var atRoot: Bool { base == store.status?.last?.root }
 
     var body: some View {
         Group {
@@ -18,11 +19,11 @@ struct ExplorerChartSurface: View {
             } else {
                 switch mode {
                 case .sunburst:
-                    SunburstChart(root: root, base: store.path, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
+                    SunburstChart(root: root, base: base, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
                 case .treemap:
-                    DiskTreemapView(root: root, base: store.path, unique: unique, age: age, now: now, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
+                    DiskTreemapView(root: root, base: base, unique: unique, age: age, now: now, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
                 case .icicle:
-                    IcicleChart(root: root, base: store.path, unique: unique, age: age, now: now, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
+                    IcicleChart(root: root, base: base, unique: unique, age: age, now: now, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover)
                 default: EmptyView()
                 }
             }
@@ -30,6 +31,6 @@ struct ExplorerChartSurface: View {
     }
 
     private func open(_ path: String) { Task { await store.openFolder(path) } }
-    private func inspect(_ path: String) { store.exploreState.detailTarget = PathDetailTarget(path: path, root: root, base: store.path) }
+    private func inspect(_ path: String) { store.exploreState.detailTarget = PathDetailTarget(path: path, root: root, base: base) }
     private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
 }

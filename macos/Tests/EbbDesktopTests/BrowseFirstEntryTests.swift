@@ -96,6 +96,78 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testFirstBrowseKeepsTheReadyStorageMapWhileFetchingMoreDetail() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture(path: "/SampleDisk")
+        await store.load()
+        let storage = try XCTUnwrap(store.overviewSlice)
+        XCTAssertEqual(storage.path, store.status?.last?.root)
+        XCTAssertEqual(store.overviewPhase(.map), .ready)
+        XCTAssertNil(store.slice)
+        let suite = "ebb.browse-storage-handoff." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        let edges = try workspaceEdges(in: host)
+        func map() -> DiskMapNSView? { AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first }
+
+        await DesktopTransport.shared.holdOverviewRead("tree")
+        store.section = .explore
+        host.layoutSubtreeIfNeeded()
+        let entering = map()
+        XCTAssertNotNil(entering, "The first Browse frame should already have the verified Storage map.")
+        XCTAssertEqual(entering?.configuration?.base, storage.path)
+        XCTAssertEqual(entering?.configuration?.root, storage.root)
+        XCTAssertEqual(try workspaceEdges(in: host), edges)
+
+        let task = Task { await store.load() }
+        await DesktopTransport.shared.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNil(store.slice, "The detail response is still in flight.")
+        let held = map()
+        let heldBounds = held.map { $0.convert($0.bounds, to: host) }
+        await DesktopTransport.shared.release()
+        await task.value
+        host.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(store.slice?.path, storage.path)
+        XCTAssertNotEqual(storage.root, store.slice?.root, "The fixture must supply a distinct detail response.")
+        XCTAssertEqual(map()?.configuration?.root, store.slice?.root)
+        XCTAssertNotNil(held)
+        XCTAssertTrue(entering === held && held === map(), "The map read should refine the mounted map in place.")
+        XCTAssertEqual(map().map { $0.convert($0.bounds, to: host) }, heldBounds)
+        XCTAssertEqual(try workspaceEdges(in: host), edges)
+        await store.stop()
+    }
+
+    func testRetainedStorageMapStaysScopedToTheSavedRoot() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try fixture(path: "/SampleDisk")
+        await store.load()
+        let storage = try XCTUnwrap(store.overviewSlice)
+        let child = storage.path + "/Projects"
+        await store.openFolder(child)
+        XCTAssertEqual(store.browsePath, child)
+        XCTAssertNil(store.browseChartSlice, "A direct folder entry cannot show the Storage root as that folder.")
+
+        store.section = .overview
+        store.section = .explore
+        XCTAssertEqual(store.browseChartSlice, storage)
+        await DesktopTransport.shared.failTree(true)
+        await store.openFolder(child)
+        XCTAssertEqual(store.browsePath, storage.path)
+        XCTAssertEqual(store.browseChartSlice, storage)
+        XCTAssertEqual(store.exploreState.folderFailure?.path, child)
+        XCTAssertNil(store.slice)
+        store.invalidateResults()
+        XCTAssertNotNil(store.overviewSlice, "The earlier object can remain in memory after invalidation.")
+        XCTAssertNil(store.browseChartSlice, "Invalidation must retire the Storage handoff.")
+        await store.stop()
+    }
+
     func testEveryModeKeepsThePanelAndOuterFooterOnTheSameEdges() async throws {
         await DesktopTransport.shared.reset()
         for (size, scheme) in [(CGSize(width: 1200, height: 740), ColorScheme.light),

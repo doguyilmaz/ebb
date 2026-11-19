@@ -12,6 +12,15 @@ extension EbbStore {
         pendingFolderPath ?? exploreState.folderFailure?.path ?? browsePath
     }
 
+    var browseChartSlice: DiskSlice? {
+        if let slice, slice.root != nil { return slice }
+        // The Storage map is a shallower view of the same saved scan.
+        // Keep it out of the folder cache so Browse still requests its detail.
+        guard overviewPhase(.map) == .ready, let overviewSlice, overviewSlice.root != nil,
+              overviewSlice.path == status?.last?.root, overviewSlice.path == browsePath else { return nil }
+        return overviewSlice
+    }
+
     func presentBrowseFolder(_ folder: String, from client: EbbClient, scanID: String) {
         guard !Task.isCancelled, section == .explore, expandedChart == nil, self.client === client,
               status?.last?.id == scanID, browseTargetPath == folder, folder != path else { return }
