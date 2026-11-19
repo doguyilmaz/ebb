@@ -31,13 +31,22 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         let identifier = "org.example.ebbStoreObservation." + UUID().uuidString.lowercased()
         let app = root.appendingPathComponent("Applications/Native Store Observation.app")
         let info = app.appendingPathComponent("Contents/Info.plist")
-        for path in ["Applications", "Desktop", "Downloads", "Library/Preferences", ".Trash"] {
+        for path in ["Applications", "Desktop", "Downloads", "Library/Preferences", "Library/LaunchAgents", ".Trash"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(path), withIntermediateDirectories: true)
         }
         try FileManager.default.createDirectory(at: info.deletingLastPathComponent(), withIntermediateDirectories: true)
         try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": identifier, "CFBundleName": "Native Store Observation", "CFBundleShortVersionString": "1.0.0"], format: .xml, options: 0).write(to: info)
         let data = root.appendingPathComponent("Library/Preferences/\(identifier).plist"), expected = Data(repeating: 0x71, count: 1024)
         try expected.write(to: data)
+        let worker = app.appendingPathComponent("Contents/MacOS/OwnedWorker")
+        try FileManager.default.createDirectory(at: worker.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("owned executable fixture".utf8).write(to: worker)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: worker.path)
+        let helperLabel = "\(identifier).worker"
+        let helperPlist = root.appendingPathComponent("Library/LaunchAgents/old-worker.plist")
+        let helperBytes = try PropertyListSerialization.data(fromPropertyList: ["Label": helperLabel,
+            "ProgramArguments": [worker.path, "--private-fixture-argument"]], format: .binary, options: 0)
+        try helperBytes.write(to: helperPlist)
 
         let watch = RemovedAppsState(), store = EbbStore(removedApps: watch)
         store.engineCapabilities = Set(health.capabilities ?? [])
@@ -76,6 +85,15 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         XCTAssertTrue(ready.report.applicationMissing)
         XCTAssertTrue(ready.report.locations.allSatisfy { $0.role == "data" })
         XCTAssertTrue(ready.inventory.removablePaths.contains(data.path))
+        let kept = AppKeptFilesPresentation(report: ready.report, query: helperLabel)
+        let helper = try XCTUnwrap(kept.visible.first { $0.path == helperPlist.path })
+        XCTAssertEqual(helper.launchAgent?.target, worker.path)
+        XCTAssertEqual(helper.launchAgent?.match, "earlier-path")
+        XCTAssertNil(helper.launchAgent?.observedAt)
+        XCTAssertNil(helper.launchAgent?.registration)
+        XCTAssertFalse(helper.canSelectForRemoval)
+        XCTAssertEqual(kept.node(for: helper).evidence.serviceLabel, helperLabel)
+        XCTAssertFalse(ready.inventory.removablePaths.contains(helperPlist.path))
         XCTAssertTrue(store.appInspection.selected.isEmpty, "No absent-app data is preselected")
         store.appInspection.selected = [data.path]
         await store.plan(PlanRequest(app: app.path, appPaths: store.appInspection.selected.sorted(), appInspection: ready.id, source: "native-left-behind"))
@@ -110,6 +128,7 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         let final: Status = try await client.get("/status")
         XCTAssertNil(final.last); XCTAssertFalse(final.scan.running)
         XCTAssertEqual(try Data(contentsOf: data), expected)
+        XCTAssertEqual(try Data(contentsOf: helperPlist), helperBytes)
         await store.stop()
         print("ok    native FSEvents owner, foreground handoff, empty selection, reviewed data-only Trash/Undo and explicit stop")
     }
