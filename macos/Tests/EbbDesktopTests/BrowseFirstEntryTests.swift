@@ -168,6 +168,75 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testNewScanAtTheSameRootSuspendsThePreviousMapUntilTheDetailReadSucceeds() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/SampleDisk"
+        let store = try fixture(path: root)
+        let previous = try XCTUnwrap(store.overviewSlice)
+        store.section = .explore
+        store.path = root
+        store.slice = previous
+        let suite = "ebb.browse-scan-replacement." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        func map() -> DiskMapNSView? { AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first }
+        let mounted = try XCTUnwrap(map())
+        let bounds = mounted.convert(mounted.bounds, to: host)
+        let location = root + "/Projects"
+        let index = try XCTUnwrap(mounted.regions.firstIndex { $0.part.path == location })
+        let space = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        mounted.highlight(index, animated: false)
+        XCTAssertTrue(mounted.handleKey(space))
+        XCTAssertEqual(store.selectedPaths, [location])
+
+        let original = try XCTUnwrap(store.status)
+        let replacement = Status(version: original.version, scan: .init(running: false),
+            last: Meta(id: "replacement", time: "2026-11-15T12:01:00Z", root: root, scanned: 100, files: 1),
+            defaultRoot: root, fullDiskAccess: true, access: original.access, askAvailable: false, sandboxed: true)
+        store.accept(replacement)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertFalse(mounted.isInteractive)
+        XCTAssertTrue(store.selectedPaths.isEmpty)
+        mounted.highlight(index, animated: false)
+        XCTAssertFalse(mounted.handleKey(space))
+
+        await DesktopTransport.shared.failTree(true)
+        await store.load(force: true)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(store.browsePath, root)
+        XCTAssertEqual(store.exploreState.folderFailure?.path, root)
+        XCTAssertTrue(map() === mounted)
+        XCTAssertFalse(mounted.isInteractive)
+        XCTAssertEqual(mounted.convert(mounted.bounds, to: host), bounds)
+
+        await DesktopTransport.shared.failTree(false)
+        await DesktopTransport.shared.holdOverviewRead("tree")
+        let pending = Task { await store.load(force: true) }
+        await DesktopTransport.shared.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(map() === mounted)
+        XCTAssertFalse(mounted.isInteractive)
+        XCTAssertEqual(mounted.configuration?.root, previous.root)
+        let updating = try? RenderedViewText.frames(in: host, labels: ["Updating map"],
+            region: CGRect(x: 100, y: 58, width: 1080, height: 44))
+        await DesktopTransport.shared.release()
+        await pending.value
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(updating?["Updating map"])
+
+        XCTAssertTrue(map() === mounted)
+        XCTAssertTrue(mounted.isInteractive)
+        XCTAssertEqual(mounted.convert(mounted.bounds, to: host), bounds)
+        XCTAssertNotEqual(mounted.configuration?.root, previous.root)
+        XCTAssertTrue(store.selectedPaths.isEmpty)
+        await store.stop()
+    }
+
     func testEveryModeKeepsThePanelAndOuterFooterOnTheSameEdges() async throws {
         await DesktopTransport.shared.reset()
         for (size, scheme) in [(CGSize(width: 1200, height: 740), ColorScheme.light),

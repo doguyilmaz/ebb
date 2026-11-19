@@ -14,9 +14,10 @@ struct DiskTreemapView: View {
     var showContents: ((String) -> Void)? = nil
     var canGoUp = false
     var hoverLink: DiskMapHoverState? = nil
+    var interactionRevision = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .treemap, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion), open: open, cleanupSelection: $cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, hoverLink: hoverLink)
+        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .treemap, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion, interactionRevision: interactionRevision), open: open, cleanupSelection: $cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, hoverLink: hoverLink)
     }
 }

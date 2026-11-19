@@ -98,6 +98,30 @@ struct DiskMapInteractionTests {
         }
     }
 
+    @Test func aNewInteractionRevisionRetiresCommandsWithoutChangingGeometry() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = try makeView(mode: mode)
+            var selected: Set<String> = []
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
+            let path = "/SampleDisk/Shared.dat"
+            let earlier = try menu(for: path, in: view)
+            let earlierAccessibility = elements(view).filter { $0.isAccessibilityEnabled() }
+            #expect(!earlierAccessibility.isEmpty)
+            let builds = view.geometryBuilds
+            var refreshed = try #require(view.configuration)
+            refreshed.interactionRevision += 1
+            view.configure(refreshed)
+            view.layoutSubtreeIfNeeded()
+            earlier.performActionForItem(at: 1)
+            #expect(selected.isEmpty)
+            #expect(earlierAccessibility.allSatisfy { !$0.accessibilityPerformPress() })
+            #expect(view.geometryBuilds == builds)
+            let current = try menu(for: path, in: view)
+            current.performActionForItem(at: 1)
+            #expect(selected == [path])
+        }
+    }
+
     @Test func spaceTogglesOnlyTheHighlightedFileAndIgnoresKeyRepeatAndSummaries() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = try makeView(mode: mode)
@@ -125,7 +149,8 @@ struct DiskMapInteractionTests {
         let root = try #require(store.overviewSlice?.root)
         store.path = snapshot.root
         let browse = [ExplorerMode.sunburst, .treemap, .icicle].map { mode in
-            AnyView(ExplorerChartSurface(store: store, root: root, base: snapshot.root, mode: mode, unique: false, age: false))
+            AnyView(ExplorerChartSurface(store: store, root: root, base: snapshot.root, mode: mode, unique: false, age: false,
+                revision: store.resultsRevision))
         }
         let workspaceMaps = [
             AnyView(DashboardMapView(store: store, snapshot: snapshot)),

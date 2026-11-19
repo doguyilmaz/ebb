@@ -2,16 +2,23 @@ import EbbCore
 
 extension EbbStore {
     func accept(_ newStatus: Status) {
+        let scanChanged = status?.last?.id != newStatus.last?.id
+        let rootChanged = status?.last?.root != newStatus.last?.root
         if newStatus.scan.running || status?.last != newStatus.last { liveScan.notice = nil }
         if status?.last != newStatus.last { liveScan.stopped = false; liveScan.stopRequested = false }
         if newStatus.scan.running && !liveScan.stopRequested { liveScan.stopped = false }
         if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
         if newStatus.scan.error == "context canceled" { liveScan.stopped = true }
         if status?.last != newStatus.last { invalidateResults(); capacityState.invalidate() }
-        if status?.last?.id != newStatus.last?.id { latestDiff = nil }
+        if scanChanged { latestDiff = nil }
+        if scanChanged || rootChanged {
+            selectedFindings.removeAll()
+            selectedPaths.removeAll()
+            exploreState.detailTarget = nil
+        }
         if !newStatus.scan.running { progress = nil }
         if let message = newStatus.scan.error, !message.isEmpty, message != "context canceled", message != status?.scan.error { error = message }
-        if status?.last?.root != newStatus.last?.root {
+        if rootChanged {
             expandedChart = nil
             path = ""
             pendingFolderPath = nil
@@ -33,8 +40,6 @@ extension EbbStore {
             presets = []
             apps = []
             if !supportsDirectAppInspection { appsState.selectedPath = nil; supportsAppRemovalSelection = false }
-            selectedFindings.removeAll()
-            selectedPaths.removeAll()
             exploreState.reset()
         }
         if status != newStatus { status = newStatus }

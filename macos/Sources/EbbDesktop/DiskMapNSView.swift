@@ -56,9 +56,10 @@ final class DiskMapNSView: NSView {
 
     func configure(_ value: DiskMapConfiguration) {
         guard !isDetached, configuration != value else { return }
-        if configuration?.layoutKey != value.layoutKey {
+        if configuration?.layoutKey != value.layoutKey || configuration?.interactionRevision != value.interactionRevision {
             generation = UUID()
             retireAccessibility()
+            accessibilityChanged = true
         }
         if configuration?.canGoUp != value.canGoUp { accessibilityChanged = true }
         configuration = value

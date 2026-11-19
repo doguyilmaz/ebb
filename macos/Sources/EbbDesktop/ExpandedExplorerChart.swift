@@ -21,8 +21,10 @@ struct ExpandedExplorerChart: View {
             }
             if let root = store.browseChartSlice?.root {
                 VStack(spacing: 14) {
-                    ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age, escape: { store.expandedChart = nil })
+                    ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age,
+                        revision: store.resultsRevision, escape: { store.expandedChart = nil })
                     ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: DiskFormat.timestamp(store.status?.last?.time), canGoUp: !atRoot, hover: store.exploreState.mapHover)
+                        .disabled(store.browseChartIsStale)
                 }.padding(18).modifier(StorageWorkspacePanel())
             } else { ProgressView("Reading the folder…").frame(maxWidth: .infinity, maxHeight: .infinity) }
         }

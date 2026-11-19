@@ -109,7 +109,8 @@ struct ExploreView: View {
                 ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
                 let showsOpeningFeedback = root != nil || (!graphMode && path != targetPath)
                 ExplorerNavigationFeedback(path: showsOpeningFeedback ? store.pendingFolderPath : nil,
-                    failure: graphMode && root != nil ? state.folderFailure : nil, retry: open)
+                    failure: graphMode && root != nil ? state.folderFailure : nil, retry: open,
+                    staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading)
                 if graphMode {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
@@ -137,14 +138,15 @@ struct ExploreView: View {
         HStack(spacing: 0) {
             Group {
                 if let root {
-                    ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age)
+                    ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age,
+                        revision: store.resultsRevision)
                 } else {
                     folderPlaceholder
                 }
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider(axis: .vertical)
             ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
-                .frame(width: inspectorWidth)
+                .frame(width: inspectorWidth).disabled(store.browseChartIsStale)
         }.frame(maxHeight: .infinity).modifier(StorageWorkspacePanel())
     }
 
@@ -156,7 +158,7 @@ struct ExploreView: View {
                 Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
             }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.blue)
                 .disabled(root == nil).padding(.horizontal, 8).frame(width: inspectorWidth, alignment: .trailing)
-        }.frame(height: StorageWorkspaceLayout.footerHeight)
+        }.frame(height: StorageWorkspaceLayout.footerHeight).disabled(store.browseChartIsStale)
     }
 
     @ViewBuilder private var folderPlaceholder: some View {

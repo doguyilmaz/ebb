@@ -21,6 +21,10 @@ extension EbbStore {
         return overviewSlice
     }
 
+    var browseChartIsStale: Bool {
+        slice?.root != nil && browseSliceRevision != resultsRevision
+    }
+
     func presentBrowseFolder(_ folder: String, from client: EbbClient, scanID: String) {
         guard !Task.isCancelled, section == .explore, expandedChart == nil, self.client === client,
               status?.last?.id == scanID, browseTargetPath == folder, folder != path else { return }

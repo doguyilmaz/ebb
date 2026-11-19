@@ -11,6 +11,7 @@ struct ExploreFolderList: View {
     let open: (String) -> Void
     var body: some View {
         let base = store.browsePath
+        let revision = store.resultsRevision
         let rows = root.map { ExploreFolderEntry.listing(root: $0, base: base, query: state.filter, unique: unique, order: state.folderOrder) } ?? []
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
@@ -36,7 +37,11 @@ struct ExploreFolderList: View {
                         let value = unique ? node.unique : node.alloc
                         let fraction = Double(value) / Double(max(1, total))
                         let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : EbbTheme.palette[entry.paletteIndex % EbbTheme.palette.count]
-                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in store.togglePath(path) })) {
+                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
+                            guard revision == store.resultsRevision, !store.browseChartIsStale else { return }
+                            store.togglePath(path)
+                        })) {
+                            guard revision == store.resultsRevision, !store.browseChartIsStale else { return }
                             if node.isMapSummary { Task { await store.showFolderContents(base) } }
                             else if node.kind == 0 { open(path) }
                             else { state.detailTarget = PathDetailTarget(path: path, layout: node.kind == 1 || node.kind == 2 ? .file : .standard) }
