@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.178 /424**, source `4d128f5`. First Browse entry carries over the ready Storage map for the current saved root. The deeper response updates the same native view within the same panel and status dividers. Matching paths, failed child reads, all five Browse modes and the packaged saved-scan endpoints pass. All seven parent workstreams remain open. [Evidence](qa/native-browse-storage-handoff.md).
+The latest prepared checkpoint is **0.8.179 /425**, source `ba7a02c`. When a new scan replaces the same root, Browse retains the previous map while blocking old actions until the current details arrive. The same native map survives delay, failure and recovery. A separate interaction revision retires menus and accessibility commands even when the geometry matches. All seven parent workstreams remain open. [Evidence](qa/native-browse-scan-replacement.md).
+
+Checkpoint **0.8.178 /424** uses source `4d128f5`. First Browse entry carries over the ready Storage map for the current saved root. The deeper response updates the same native view within the same panel and status dividers. Matching paths, failed child reads, all five Browse modes and the packaged saved-scan endpoints pass. [Evidence](qa/native-browse-storage-handoff.md).
 
 Checkpoint **0.8.177 /423** uses source `e7eb1ed`. Left behind admits a binary per-user LaunchAgent to explicit review after earlier executable verification, current file and app checks, complete label coverage and confirmed absence from launchd. Owned tests verify exact Trash and Undo. The package keeps the same definition when live registration is unverified. [Evidence](qa/native-binary-launch-agent-review.md).
 
@@ -128,6 +130,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] First Storage → Browse entry in 397. The no-scan flash and control jump reproduce before the fix. The same-window delayed-read test verifies the fixed header, bottom rule and Contents scroller. A failed first read preserves the location and is retryable. [Evidence](qa/native-browse-first-entry.md).
 
 - [x] Build 424 keeps the ready Storage map on the first Browse frame while detail loads. The mounted map, panel and status divider retain their bounds. A different folder and a retired scan cannot borrow the earlier map. Physical frame pacing and foreground pointer acceptance remain open. [Evidence](qa/native-browse-storage-handoff.md).
+
+- [x] Build 425 keeps the previous detailed map in place during same-root scan replacement and suspends its input through delay and failure. Fresh details restore input in the same frame. Old menus and accessibility actions are retired independently of geometry. [Evidence](qa/native-browse-scan-replacement.md).
 
 - [x] Builds 411–412 extend first entry to List. The independently loaded rows accept keyboard input before the chart is ready, while the old rows stay disabled during another folder’s load. All five Browse modes retain the outer panel and footer bounds. Native file rows keep their size and relative share with the same structural divider color. [Evidence and limits](qa/native-browse-file-modes.md).
 
