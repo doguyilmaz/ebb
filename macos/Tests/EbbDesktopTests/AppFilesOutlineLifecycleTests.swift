@@ -48,6 +48,65 @@ final class AppFilesOutlineLifecycleTests: XCTestCase {
         XCTAssertNil(table.contextMenuProvider)
     }
 
+    func testRemovalMenuAppliesTheDisplayedOperationAfterAGroupSelectionChanges() throws {
+        let inventory = AppFileInventory(app: app([10, 20]))
+        let group = try XCTUnwrap(inventory.roots.first { $0.children.count == 2 })
+        let onePath = try XCTUnwrap(group.children.first?.path)
+        let unrelated = "/another-app/keep"
+        var selected: Set<String> = group.removablePaths.union([unrelated])
+        let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selected }, set: { selected = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(inventory)
+        let row = table.row(forItem: group)
+
+        let keep = try XCTUnwrap(coordinator.menu(row: row))
+        XCTAssertEqual(keep.items.last?.title, "Keep these files")
+        selected.remove(onePath)
+        keep.performActionForItem(at: keep.items.count - 1)
+        XCTAssertEqual(selected, [unrelated])
+
+        selected = [unrelated, onePath]
+        let include = try XCTUnwrap(coordinator.menu(row: row))
+        XCTAssertEqual(include.items.last?.title, "Select for removal")
+        selected = group.removablePaths.union([unrelated])
+        include.performActionForItem(at: include.items.count - 1)
+        XCTAssertEqual(selected, group.removablePaths.union([unrelated]))
+    }
+
+    func testOnlyFreshRemovalMenusCanSelectFilesAfterResumingOrReturningToTheFilter() throws {
+        let inventory = AppFileInventory(app: app([10, 20]))
+        let node = try XCTUnwrap(inventory.roots.flatMap(\.children).first)
+        let path = try XCTUnwrap(node.path)
+        var selected: Set<String> = []
+        let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selected }, set: { selected = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(inventory)
+
+        let beforeSuspension = try XCTUnwrap(coordinator.menu(row: table.row(forItem: node)))
+        coordinator.selectionEnabled = false
+        beforeSuspension.performActionForItem(at: beforeSuspension.items.count - 1)
+        XCTAssertTrue(selected.isEmpty)
+        coordinator.selectionEnabled = true
+        beforeSuspension.performActionForItem(at: beforeSuspension.items.count - 1)
+        XCTAssertTrue(selected.isEmpty)
+
+        selected = []
+        let beforeFilter = try XCTUnwrap(coordinator.menu(row: table.row(forItem: node)))
+        coordinator.update(inventory, filter: AppFileFilter(query: "absent"))
+        coordinator.update(inventory)
+        beforeFilter.performActionForItem(at: beforeFilter.items.count - 1)
+        XCTAssertTrue(selected.isEmpty)
+
+        let current = try XCTUnwrap(coordinator.menu(row: table.row(forItem: node)))
+        XCTAssertEqual(current.items.last?.title, "Select for removal")
+        current.performActionForItem(at: current.items.count - 1)
+        XCTAssertEqual(selected, [path])
+    }
+
     func testDismantleReleasesSelectionAndRevealOwnersWithTheCoordinatorRetained() {
         weak var releasedState: AppRemovalState?
         weak var releasedStore: EbbStore?
@@ -88,6 +147,9 @@ final class AppFilesOutlineLifecycleTests: XCTestCase {
         XCTAssertNotNil(kept.keptReason)
         XCTAssertTrue(table.isItemExpanded(removable))
         table.expandItem(kept); table.collapseItem(removable)
+        let keptFile = try XCTUnwrap(kept.children.first)
+        let menu = try XCTUnwrap(coordinator.menu(row: table.row(forItem: keptFile)))
+        XCTAssertEqual(menu.items.map(\.title), ["Copy location", "Show in Finder"])
         let refreshed = inventory(20)
         coordinator.update(refreshed)
         XCTAssertTrue(table.isItemExpanded(try XCTUnwrap(refreshed.roots.first { $0.key == kept.key })))

@@ -4,10 +4,23 @@ import SwiftUI
 
 @MainActor
 final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
+    private enum SelectionChange { case include, keep, toggle }
+
+    private struct SelectionCommand {
+        let node: AppFileNode
+        let change: SelectionChange
+        let revision: Int
+    }
+
     var selection: Binding<Set<String>>
     var reveal: (String) -> Void = { _ in }
     var selectionEnabled = true {
-        didSet { if oldValue && !selectionEnabled { closeEvidence() } }
+        didSet {
+            if oldValue && !selectionEnabled {
+                selectionRevision &+= 1
+                closeEvidence()
+            }
+        }
     }
     weak var table: NSOutlineView?
     private var roots: [AppFileNode] = []
@@ -16,6 +29,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     private var filteredSelection = Set<String>()
     private var rememberedExpansion: [String: Bool] = [:]
     private var nodesByKey: [String: AppFileNode] = [:]
+    private var selectionRevision = 0
     private let evidencePopover = NSPopover()
     private(set) var isDetached = false
 
@@ -26,6 +40,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         let nextSelection = filter.scope == .selected ? selection.wrappedValue.intersection(inventory.removablePaths) : []
         let filterChanged = currentFilter != filter
         if filterChanged || filteredSelection != nextSelection || !sourceRoots.elementsEqual(inventory.roots, by: { $0 === $1 }) {
+            selectionRevision &+= 1
             closeEvidence()
             let scroll = table?.enclosingScrollView as? NativeFileScrollView
             let position = scroll?.retainedPosition ?? 0
@@ -140,10 +155,19 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     func toggle(_ node: AppFileNode) {
+        applySelection(.toggle, to: node)
+    }
+
+    private func applySelection(_ change: SelectionChange, to node: AppFileNode) {
         guard isCurrent(node), selectionEnabled, !node.removablePaths.isEmpty else { return }
-        var next = selection.wrappedValue
-        if node.removablePaths.isSubset(of: next) { next.subtract(node.removablePaths) }
-        else { next.formUnion(node.removablePaths) }
+        let current = selection.wrappedValue
+        var next = current
+        if change == .keep || (change == .toggle && node.removablePaths.isSubset(of: current)) {
+            next.subtract(node.removablePaths)
+        } else {
+            next.formUnion(node.removablePaths)
+        }
+        guard next != current else { return }
         selection.wrappedValue = next
         refreshChecks()
     }
@@ -175,14 +199,17 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         if selectionEnabled && !node.removablePaths.isEmpty {
             let selected = node.removablePaths.isSubset(of: selection.wrappedValue)
             let check = NSMenuItem(title: selected ? "Keep these files" : "Select for removal", action: #selector(selectNode(_:)), keyEquivalent: "")
-            check.representedObject = node
+            check.representedObject = SelectionCommand(node: node, change: selected ? .keep : .include, revision: selectionRevision)
             check.target = self
             menu.addItem(check)
         }
         return menu.items.isEmpty ? nil : menu
     }
 
-    @objc private func selectNode(_ item: NSMenuItem) { if let node = item.representedObject as? AppFileNode { toggle(node) } }
+    @objc private func selectNode(_ item: NSMenuItem) {
+        guard let command = item.representedObject as? SelectionCommand, command.revision == selectionRevision else { return }
+        applySelection(command.change, to: command.node)
+    }
     @objc private func copyLocation(_ item: NSMenuItem) {
         guard let node = item.representedObject as? AppFileNode, isCurrent(node), let path = node.path else { return }
         NSPasteboard.general.clearContents()
