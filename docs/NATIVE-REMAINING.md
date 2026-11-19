@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.174 /420**, sources `f68ced8` and `86ce61b`. Apps file menus preserve the displayed removal selection and retire commands after filtering or suspension. The Scanning location field and chooser stay in place through native typing, clearing and a picker result. The exact packaged helper passes installed, removed-app and native observation probes with owned files. All seven parent workstreams remain open. [Evidence](qa/native-app-file-menu-scope.md).
+The latest prepared checkpoint is **0.8.175 /421**, source `40f85ff`. Settings uses the workspace’s tinted input surface and a thin blue focus edge. The Low-space reminder keeps the same slot through editing and validation and exposes its label and help through AppKit. The packaged helper accepts valid bounds and rejects invalid writes in an owned sandbox. All seven parent workstreams remain open. [Evidence](qa/native-low-space-editor.md).
+
+Checkpoint **0.8.174 /420** uses sources `f68ced8` and `86ce61b`. Apps file menus preserve the displayed removal selection and retire commands after filtering or suspension. The Scanning location field and chooser stay in place through native typing, clearing and a picker result. The exact packaged helper passes installed, removed-app and native observation probes with owned files. [Evidence](qa/native-app-file-menu-scope.md).
 
 Checkpoint **0.8.173 /419** uses source `c11ca5f`. Storage and Browse maps show the applicable Add or Remove command and keep its intent if selection changes. Space toggles the highlighted file or folder. Mounted tests verify the shared selection across five map entry points without new geometry builds. [Evidence and limits](qa/native-map-cleanup-selection.md).
 
@@ -134,6 +136,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 419 aligns map cleanup menus and adds keyboard selection. The native views preserve exact paths, retired actions and existing geometry across both Storage presentations and all three Browse chart modes. [Evidence and limits](qa/native-map-cleanup-selection.md).
 
 - [x] Build 420 fixes a 10-point Scanning location editor resize reproduced during the full suite. Native edits, clearing and a chooser result preserve the field and chooser positions at both tested widths. [Evidence](qa/native-app-file-menu-scope.md#scan-location-editor).
+
+- [x] Build 421 stabilizes the Low-space reminder slot and aligns the Settings input surfaces with Browse. Mounted geometry, dark corner pixels, keyboard focus, native label and help, draft validation and packaged settings checks pass. Foreground VoiceOver acceptance remains open. [Evidence](qa/native-low-space-editor.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
