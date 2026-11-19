@@ -80,8 +80,10 @@ def run(engine):
         agents.mkdir(mode=0o700)
         historical_agent = agents / "earlier-service.plist"
         binary_agent = agents / (bundle_id + ".binary.plist")
+        binary_argv = agents / "older-worker.plist"
         managed_agent = agents / (bundle_id + ".managed.plist")
         unrelated_agent = agents / "other-service.plist"
+        unrelated_binary_agent = agents / "other-worker.plist"
         verified_agent = agents / "verified-before-removal.plist"
         replaced_agent = agents / "replacement.plist"
         worker = app / "Contents" / "MacOS" / "Worker"
@@ -92,8 +94,10 @@ def run(engine):
         agent_fixtures = {
             historical_agent: plistlib.dumps({"Label": "org.example.fixture.worker", "ProgramArguments": [target, "--fixture-only"]}),
             binary_agent: plistlib.dumps({"Label": bundle_id + ".binary", "Program": target}, fmt=plistlib.FMT_BINARY),
+            binary_argv: plistlib.dumps({"Label": bundle_id + ".binary-argv", "ProgramArguments": [target, "--fixture-only"]}, fmt=plistlib.FMT_BINARY),
             managed_agent: plistlib.dumps({"Label": bundle_id + ".managed", "BundleProgram": "Contents/MacOS/Managed"}),
             unrelated_agent: plistlib.dumps({"Label": "org.example.fixture.other", "Program": target.replace("Fixture.app", "Fixture Pro.app")}),
+            unrelated_binary_agent: plistlib.dumps({"Label": bundle_id + ".rooted", "Program": target, "RootDirectory": "/alternate-fixture-root"}, fmt=plistlib.FMT_BINARY),
             verified_agent: plistlib.dumps({"Label": bundle_id + ".verified", "Program": target}),
             replaced_agent: plistlib.dumps({"Label": bundle_id + ".replacement", "Program": target}),
         }
@@ -170,7 +174,8 @@ def run(engine):
                 locations = {item["path"]: item for item in report["locations"]}
                 for path, label, program, kind, match in [
                     (historical_agent, "org.example.fixture.worker", target, "program", "earlier-path"),
-                    (binary_agent, bundle_id + ".binary", target, "program", "recorded"),
+                    (binary_agent, bundle_id + ".binary", target, "program", "earlier-path"),
+                    (binary_argv, bundle_id + ".binary-argv", target, "program", "earlier-path"),
                     (managed_agent, bundle_id + ".managed", "Contents/MacOS/Managed", "bundle-relative", "recorded"),
                     (verified_agent, bundle_id + ".verified", target, "program", "verified-earlier" if verified else "earlier-path"),
                     (replaced_agent, bundle_id + ".replacement", target, "program", "earlier-path"),
@@ -185,6 +190,7 @@ def run(engine):
                           and reference == {"label": label, "target": program, "targetKind": kind, "match": match},
                           "historical configuration lacked evidence or became eligible")
                 check(str(unrelated_agent) not in locations, "a similarly named app path became related")
+                check(str(unrelated_binary_agent) not in locations, "an alternate-root binary declaration became related")
                 check("--fixture-only" not in json.dumps(report), "the report included a private program argument")
                 return identifier
 
@@ -199,7 +205,7 @@ def run(engine):
 
             first_candidate = candidate()
             identifier = inspect(first_candidate)
-            for path in (historical_agent, binary_agent, managed_agent, verified_agent, replaced_agent):
+            for path in (historical_agent, binary_agent, binary_argv, managed_agent, verified_agent, replaced_agent):
                 code, _ = call("POST", "/plans", {"app": str(app), "appInspection": identifier,
                                "appPaths": [str(path)], "source": "native-absent-smoke"})
                 check(code == 400, "historical LaunchAgent entered the cleanup review")

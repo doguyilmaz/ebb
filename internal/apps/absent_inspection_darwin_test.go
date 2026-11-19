@@ -23,17 +23,26 @@ func TestAbsentInspectionShowsConfiguredLaunchAgentTargetsWithoutSelectingThem(t
 		{"org.example.Studio.plist", "org.example.Studio.old", "Program", target, "program", "earlier-path"},
 		{"old-service.plist", "org.example.old", "ProgramArguments", target, "program", "earlier-path"},
 		{"org.example.Studio.managed.plist", "org.example.Studio.managed", "BundleProgram", "Contents/MacOS/Managed", "bundle-relative", "recorded"},
-		{"org.example.Studio.binary.plist", "org.example.Studio.binary", "Program", target, "program", "recorded"},
+		{"org.example.Studio.binary.plist", "org.example.Studio.binary", "Program", target, "program", "earlier-path"},
+		{"old-binary-job.binary.plist", "org.example.old.binary", "Program", target, "program", "earlier-path"},
+		{"old-binary-arguments.binary.plist", "org.example.old.arguments", "ProgramArguments", target, "program", "earlier-path"},
 		{"other.plist", "org.example.other", "Program", strings.Replace(target, "Studio.app", "StudioPro.app", 1), "", ""},
 		{"rooted.plist", "org.example.rooted", "Program", target, "", ""},
+		{"other.binary.plist", "org.example.other.binary", "ProgramArguments", strings.Replace(target, "Studio.app", "StudioPro.app", 1), "", ""},
+		{"rooted.binary.plist", "org.example.rooted.binary", "Program", target, "", ""},
+		{"outside.binary.plist", "org.example.outside.binary", "ProgramArguments", target, "", ""},
+		{"managed.binary.plist", "org.example.managed.binary", "BundleProgram", "Contents/MacOS/Managed", "", ""},
 	}
 	for _, sample := range fixtures {
 		fields := fmt.Sprintf("<key>%s</key><string>%s</string>", sample.key, sample.program)
 		if sample.key == "ProgramArguments" {
 			fields = fmt.Sprintf("<key>%s</key><array><string>%s</string><string>--fixture-argument-not-reported</string></array>", sample.key, sample.program)
 		}
-		if sample.file == "rooted.plist" {
+		if strings.HasPrefix(sample.file, "rooted.") {
 			fields += "<key>RootDirectory</key><string>/another-root</string>"
+		}
+		if sample.file == "outside.binary.plist" {
+			fields += "<key>Program</key><string>/usr/bin/true</string>"
 		}
 		data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>%s</string>%s</dict></plist>`, sample.label, fields)
 		path := filepath.Join(root, sample.file)
@@ -59,7 +68,7 @@ func TestAbsentInspectionShowsConfiguredLaunchAgentTargetsWithoutSelectingThem(t
 	for _, location := range inspection.Summary().Locations {
 		results[filepath.Base(location.Path)] = location
 	}
-	for _, sample := range fixtures[:4] {
+	for _, sample := range fixtures[:6] {
 		location, ok := results[sample.file]
 		if !ok || location.State != "kept" || !location.Uncertain || location.Bytes != nil {
 			t.Errorf("%s must be listed and kept without size: %+v", sample.file, location)
@@ -72,7 +81,7 @@ func TestAbsentInspectionShowsConfiguredLaunchAgentTargetsWithoutSelectingThem(t
 			t.Errorf("configured target evidence in %s: got %+v, want %+v", sample.file, location.LaunchAgent, want)
 		}
 	}
-	for _, sample := range fixtures[4:] {
+	for _, sample := range fixtures[6:] {
 		if _, ok := results[sample.file]; ok {
 			t.Errorf("unrelated configuration listed: %s", sample.file)
 		}
@@ -131,10 +140,18 @@ func TestAbsentInspectionKeepsAConfigurationFromTheSharedDirectory(t *testing.T)
 		t.Fatal(err)
 	}
 	path := filepath.Join(shared, "differently-named.plist")
+	binary := filepath.Join(shared, "older-worker.plist")
 	program := filepath.Join(app, "Contents", "MacOS", "Worker")
 	data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>org.example.worker</string><key>Program</key><string>%s</string></dict></plist>`, program)
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
+	}
+	data = fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>org.example.older.worker</string><key>ProgramArguments</key><array><string>%s</string></array></dict></plist>`, program)
+	if err := os.WriteFile(binary, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command("/usr/bin/plutil", "-convert", "binary1", binary).CombinedOutput(); err != nil {
+		t.Fatalf("write shared binary fixture: %s (%v)", output, err)
 	}
 	ctx := context.Background()
 	absent, catalogue, err := observed.VerifyAbsent(ctx, env)
@@ -146,16 +163,17 @@ func TestAbsentInspectionKeepsAConfigurationFromTheSharedDirectory(t *testing.T)
 		t.Fatal(err)
 	}
 	report := inspection.Summary()
-	if len(report.Locations) != 1 || !report.Complete {
+	if len(report.Locations) != 2 || !report.Complete {
 		t.Fatalf("shared evidence failed without a per-user plist: %+v", report)
 	}
-	item := report.Locations[0]
-	if item.Path != path || item.State != "kept" || !item.Shared || item.Bytes != nil || item.LaunchAgent == nil ||
-		item.LaunchAgent.Scope != "shared" || item.LaunchAgent.Match != "earlier-path" || item.LaunchAgent.Target != program {
-		t.Fatalf("unsafe or incomplete historical shared evidence: %+v", item)
-	}
-	if _, _, err := inspection.Selection([]string{path}); err == nil {
-		t.Fatal("shared configuration became eligible as historical app data")
+	for index, item := range report.Locations {
+		if item.Path != []string{path, binary}[index] || item.State != "kept" || !item.Shared || item.Bytes != nil || item.LaunchAgent == nil ||
+			item.LaunchAgent.Scope != "shared" || item.LaunchAgent.Match != "earlier-path" || item.LaunchAgent.Target != program {
+			t.Fatalf("unsafe or incomplete historical shared evidence: %+v", item)
+		}
+		if _, _, err := inspection.Selection([]string{item.Path}); err == nil {
+			t.Fatal("shared configuration became eligible as historical app data")
+		}
 	}
 }
 

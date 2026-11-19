@@ -77,6 +77,24 @@ func StringsData(ctx context.Context, data []byte, keys ...string) (map[string]s
 	return values, err
 }
 
+// BinaryLaunchAgentFields reads only the label and program declarations from
+// the supplied bytes. ReferencedProgram is present for a direct declaration
+// without a conflicting argument, managed target or alternate root. The caller
+// still has to validate the path. These fields do not authorize a service action.
+func BinaryLaunchAgentFields(ctx context.Context, data []byte) (map[string]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if len(data) > 64<<10 || !bytes.HasPrefix(data, []byte("bplist00")) {
+		return nil, errors.New("invalid or oversized binary LaunchAgent property list")
+	}
+	fields, err := nativeBinaryLaunchAgent(data)
+	if err == nil {
+		err = ctx.Err()
+	}
+	return fields, err
+}
+
 func topStrings(data []byte, keys []string) (map[string]string, error) {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	got := map[string]string{}

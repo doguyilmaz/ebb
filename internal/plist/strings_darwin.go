@@ -65,12 +65,19 @@ func nativeStringsData(data []byte, keys []string) (map[string]string, error) {
 	}
 	ckeys := C.CString(string(keyJSON))
 	defer C.free(unsafe.Pointer(ckeys))
-	output := C.ebb_plist_strings(unsafe.Pointer(&data[0]), C.size_t(len(data)), ckeys)
+	return decodeStringFields(C.ebb_plist_strings(unsafe.Pointer(&data[0]), C.size_t(len(data)), ckeys))
+}
+
+func nativeBinaryLaunchAgent(data []byte) (map[string]string, error) {
+	return decodeStringFields(C.ebb_plist_binary_launch_agent(unsafe.Pointer(&data[0]), C.size_t(len(data))))
+}
+
+func decodeStringFields(output *C.char) (map[string]string, error) {
 	if output == nil {
 		return nil, errors.New("invalid property list dictionary")
 	}
 	defer C.free(unsafe.Pointer(output))
 	var values map[string]string
-	err = json.Unmarshal([]byte(C.GoString(output)), &values)
+	err := json.Unmarshal([]byte(C.GoString(output)), &values)
 	return values, err
 }

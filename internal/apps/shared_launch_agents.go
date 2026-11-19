@@ -15,7 +15,7 @@ func (c *RelatedCandidates) readSharedLaunchAgents(ctx context.Context, labels l
 	return visitLaunchAgentDefinitions(ctx, c.sharedLaunchAgents, func(path string, definition launchAgentDefinition) error {
 		reference := definition.reference
 		labels.record(reference.Label, path)
-		if _, inside := relatedProgramPath(c.bundle, definition.invocation.Program); !inside {
+		if _, inside := relatedProgramPath(c.bundle, definition.referencedProgram); !inside {
 			return nil
 		}
 		cost := len(path) + len(reference.Label) + len(reference.Target)

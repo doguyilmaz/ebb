@@ -33,11 +33,12 @@ type LaunchAgentReference struct {
 var errInvalidLaunchAgent = errors.New("invalid LaunchAgent property list")
 
 type launchAgentDefinition struct {
-	reference     *LaunchAgentReference
-	invocation    sys.LaunchAgentInvocation
-	simpleSession bool
-	configuration walk.InspectionLocation
-	digest        [32]byte
+	reference         *LaunchAgentReference
+	referencedProgram string
+	invocation        sys.LaunchAgentInvocation
+	simpleSession     bool
+	configuration     walk.InspectionLocation
+	digest            [32]byte
 }
 
 type launchAgentProof struct {
@@ -107,7 +108,13 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	if err != nil {
 		return launchAgentDefinition{}, err
 	}
-	fields, err := plist.StringsData(ctx, data, "Label", "Program", "BundleProgram")
+	binary := bytes.HasPrefix(data, []byte("bplist00"))
+	var fields map[string]string
+	if binary {
+		fields, err = plist.BinaryLaunchAgentFields(ctx, data)
+	} else {
+		fields, err = plist.StringsData(ctx, data, "Label", "Program", "BundleProgram")
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return launchAgentDefinition{}, ctx.Err()
@@ -118,19 +125,28 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	if len(label) > 255 || !utf8.ValidString(label) || strings.ContainsFunc(label, unicode.IsControl) {
 		label = ""
 	}
-	invocation, simpleSession := launchAgentProgram(data, label)
-	if !relatedPlainPath(invocation.Program) {
-		invocation.Program = ""
+	var invocation sys.LaunchAgentInvocation
+	var simpleSession bool
+	program := fields["ReferencedProgram"]
+	if !binary {
+		invocation, simpleSession = launchAgentProgram(data, label)
+		if !relatedPlainPath(invocation.Program) {
+			invocation.Program = ""
+		}
+		program = invocation.Program
+	}
+	if !relatedPlainPath(program) || label == "" {
+		program = ""
 	}
 	reference := LaunchAgentReference{Label: label, Match: "recorded"}
 	if relative := fields["BundleProgram"]; filepath.IsLocal(relative) && filepath.Clean(relative) == relative && relative != "." && len(relative) <= 4096 && utf8.ValidString(relative) && !strings.ContainsFunc(relative, unicode.IsControl) {
 		reference.Target, reference.TargetKind = relative, "bundle-relative"
-	} else if invocation.Program != "" {
-		reference.Target, reference.TargetKind = invocation.Program, "program"
+	} else if program != "" {
+		reference.Target, reference.TargetKind = program, "program"
 	} else if program := fields["Program"]; relatedPlainPath(program) {
 		reference.Target, reference.TargetKind = program, "program"
 	}
-	definition := launchAgentDefinition{invocation: invocation, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
+	definition := launchAgentDefinition{referencedProgram: program, invocation: invocation, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
 	if reference.Target != "" || reference.Label != "" {
 		definition.reference = &reference
 	}

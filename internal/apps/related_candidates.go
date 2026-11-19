@@ -200,7 +200,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			if agentErr != nil && !errors.Is(agentErr, errInvalidLaunchAgent) && !(additionalAgent && errors.Is(agentErr, errRelatedBudget)) {
 				issue(path, "This LaunchAgent’s label could not be checked safely.")
 			}
-			_, inside := relatedProgramPath(bundle, agent.invocation.Program)
+			_, inside := relatedProgramPath(bundle, agent.referencedProgram)
 			if additionalAgent && (absent == nil || agentErr != nil || !inside) {
 				if errors.Is(agentErr, errRelatedBudget) {
 					return errRelatedBudget
