@@ -20,7 +20,7 @@ final class ExpandedBreadcrumbLayoutTests: XCTestCase {
             for width in [888.0, 1068.0] {
                 for dark in [false, true] {
                     let store = try OverviewFixture.store()
-                    store.path = path; store.slice = store.overviewSlice; store.expandedChart = .explorer
+                    store.path = path; store.slice = try OverviewFixture.map(at: path); store.expandedChart = .explorer
                     let (host, window) = AppLibraryFixture.mount(
                         ExpandedChartPane(store: store, chart: .explorer).defaultAppStorage(defaults)
                             .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light),
@@ -67,6 +67,7 @@ final class ExpandedBreadcrumbLayoutTests: XCTestCase {
                             XCTAssertLessThan(leaf.maxX, mode.minX)
                         }
                         let map = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+                        XCTAssertEqual(map.configuration?.base, path)
                         let mapFrame = map.convert(map.bounds, to: host)
                         XCTAssertTrue(host.bounds.contains(mapFrame))
                         if let previousMapFrame { XCTAssertEqual(mapFrame, previousMapFrame, "Opening feedback must not move the chart") }
