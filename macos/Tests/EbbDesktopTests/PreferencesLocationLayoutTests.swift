@@ -13,12 +13,26 @@ final class PreferencesLocationLayoutTests: XCTestCase {
             defer { window.contentView = nil }
             let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == "This Mac" })
             let initial = field.convert(field.bounds, to: host)
+            XCTAssertEqual(field.accessibilityLabel(), "Default scan location")
+            XCTAssertGreaterThan(initial.width, width / 2)
+            XCTAssertTrue(window.makeFirstResponder(field))
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            let label = "Choose folder"
+            let chooser = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [label])[label])
             for root in ["/", "/SampleDisk/Creative projects/İstanbul 東京", ""] {
-                state.root = root
+                editor.insertText(root, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
                 host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(state.root, root)
                 XCTAssertEqual(field.convert(field.bounds, to: host), initial, "The first typed character must not shrink the editor or move its chooser")
                 XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === field })
+                let currentChooser = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [label])[label])
+                XCTAssertEqual(currentChooser.minX, chooser.minX, accuracy: 1)
+                XCTAssertEqual(currentChooser.minY, chooser.minY, accuracy: 1)
             }
+            state.root = "/SampleDisk/Folder picker result"
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(editor.string, state.root)
+            XCTAssertEqual(field.convert(field.bounds, to: host), initial)
         }
     }
 }

@@ -7,7 +7,9 @@ struct PreferencesScanPane: View {
         VStack(spacing: 18) {
             PreferenceSection(title: "Start here", symbol: "folder") {
                 HStack(spacing: 12) {
-                    TextField("This Mac", text: $state.root).textFieldStyle(.roundedBorder).accessibilityLabel("Default scan location")
+                    PreferenceCompactTextField("This Mac", text: $state.root, label: "Default scan location")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 28)
                     Button("Choose folder…", action: chooseFolder)
                     Button("Use this Mac") { state.root = "" }.buttonStyle(.borderless).disabled(state.root.isEmpty)
                 }
@@ -54,6 +56,6 @@ struct PreferencesScanPane: View {
                     }.frame(minHeight: 74, alignment: .topLeading)
                 }
             }.fixedSize(horizontal: false, vertical: true)
-        }.textFieldStyle(.roundedBorder)
+        }
     }
 }
