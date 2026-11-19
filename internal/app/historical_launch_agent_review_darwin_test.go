@@ -19,9 +19,16 @@ import (
 )
 
 func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t *testing.T) {
-	for _, scenario := range []string{"undo", "loaded-after-approval", "loaded-at-execution", "label-conflict-at-execution",
-		"another-copy-after-first-item", "unknown", "matching-label-in-system", "unsupported-session", "writable-file", "extended-acl"} {
-		t.Run(scenario, func(t *testing.T) {
+	scenarios := []string{"undo", "loaded-after-approval", "loaded-at-execution", "label-conflict-at-execution",
+		"another-copy-after-first-item", "unknown", "matching-label-in-system", "unsupported-session", "writable-file", "extended-acl"}
+	for _, scenario := range scenarios {
+		scenarios = append(scenarios, "binary-"+scenario)
+	}
+	scenarios = append(scenarios, "binary-duplicate-key", "binary-unsupported-option", "binary-replaced-at-execution",
+		"binary-new-after-removal", "binary-ambiguous-label-at-execution")
+	for _, name := range scenarios {
+		t.Run(name, func(t *testing.T) {
+			scenario, binary := strings.CutPrefix(name, "binary-")
 			a, path, _ := inspectionApp(t)
 			ctx := context.Background()
 			env := a.Env.(*sys.Fake)
@@ -33,7 +40,9 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 			} else if scenario == "matching-label-in-system" {
 				state = sys.LaunchAgentRegistered
 			}
+			registrationReads := 0
 			env.LaunchAgentRegistrationFn = func(_ context.Context, got string) sys.LaunchAgentState {
+				registrationReads++
 				if got != label {
 					t.Errorf("wrong service queried: %q", got)
 					return sys.LaunchAgentUnknown
@@ -70,9 +79,21 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 			if scenario == "unsupported-session" {
 				sessionType = "Background"
 			}
-			data := []byte(fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>%s</string><key>Program</key><string>%s</string><key>LimitLoadToSessionType</key><string>%s</string></dict></plist>`, label, program, sessionType))
-			if err := os.WriteFile(plist, data, 0600); err != nil {
-				t.Fatal(err)
+			fields := fmt.Sprintf("<key>Label</key><string>%s</string><key>Program</key><string>%s</string><key>LimitLoadToSessionType</key><string>%s</string>", label, program, sessionType)
+			if binary {
+				fields += fmt.Sprintf("<key>ProgramArguments</key><array><string>%s</string><string>--owned-fixture</string></array>", program)
+			}
+			if scenario == "duplicate-key" {
+				fields += fmt.Sprintf("<key>Other</key><string>%s</string>", label)
+			}
+			if scenario == "unsupported-option" {
+				fields += "<key>LimitLoadFromSessionType</key><string>Aqua</string>"
+			}
+			data := writeHistoricalLaunchAgentFixture(t, plist, fields, binary, scenario == "duplicate-key")
+			if scenario == "new-after-removal" {
+				if err := os.Remove(plist); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if scenario == "writable-file" {
 				if err := os.Chmod(plist, 0660); err != nil {
@@ -89,6 +110,11 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 			if err := os.Rename(path, filepath.Join(trash, filepath.Base(path))); err != nil {
 				t.Fatal(err)
 			}
+			if scenario == "new-after-removal" {
+				if err := os.WriteFile(plist, data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			presence, err := a.RefreshAppPresence(ctx, session)
 			if err != nil || len(presence.Candidates) != 1 {
 				t.Fatalf("absent fixture: %+v %v", presence, err)
@@ -99,6 +125,10 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 			for _, location := range report.Locations {
 				if location.Path == plist {
 					visibleState = location.State
+					if location.State == "measured" && (location.LaunchAgent == nil || location.LaunchAgent.Match != "verified-earlier" ||
+						location.LaunchAgent.ObservedAt == "" || location.LaunchAgent.Registration != "not-registered") {
+						t.Fatalf("review lacked historical or live service evidence: %+v", location.LaunchAgent)
+					}
 				}
 			}
 			selection := []string{plist}
@@ -107,9 +137,13 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 			}
 			plan, err := a.Plan(clean.Request{App: path, AppInspection: id, AppPaths: &selection})
 			switch scenario {
-			case "unknown", "matching-label-in-system", "unsupported-session", "writable-file", "extended-acl":
+			case "unknown", "matching-label-in-system", "unsupported-session", "writable-file", "extended-acl",
+				"duplicate-key", "unsupported-option", "new-after-removal":
 				if err == nil || visibleState != "kept" {
 					t.Fatalf("unsafe configuration entered review: %q %+v %v", visibleState, plan, err)
+				}
+				if scenario == "duplicate-key" && (report.Complete || registrationReads != 0) {
+					t.Fatal("an ambiguous dictionary was treated as complete label coverage")
 				}
 				return
 			}
@@ -135,6 +169,17 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 					state = sys.LaunchAgentRegistered
 				case "label-conflict-at-execution":
 					if err := os.WriteFile(filepath.Join(local, "competing.plist"), data, 0600); err != nil {
+						t.Fatal(err)
+					}
+				case "ambiguous-label-at-execution":
+					ambiguous := fmt.Sprintf("<key>Label</key><string>com.example.different</string><key>Other</key><string>%s</string><key>Program</key><string>%s</string>", label, program)
+					writeHistoricalLaunchAgentFixture(t, filepath.Join(local, "ambiguous.plist"), ambiguous, true, true)
+				case "replaced-at-execution":
+					replacement := filepath.Join(local, "replacement.tmp")
+					if err := os.WriteFile(replacement, data, 0600); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Rename(replacement, plist); err != nil {
 						t.Fatal(err)
 					}
 				case "another-copy-after-first-item":
@@ -173,4 +218,32 @@ func TestHistoricalLaunchAgentReviewUsesCurrentRegistrationAtTheTrashBoundary(t 
 			}
 		})
 	}
+}
+
+func writeHistoricalLaunchAgentFixture(t *testing.T, path, fields string, binary, duplicateKey bool) []byte {
+	t.Helper()
+	data := []byte(`<plist version="1.0"><dict>` + fields + `</dict></plist>`)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !binary {
+		return data
+	}
+	if result, err := exec.Command("/usr/bin/plutil", "-convert", "binary1", path).CombinedOutput(); err != nil {
+		t.Fatalf("could not prepare owned binary fixture: %s (%v)", result, err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if duplicateKey {
+		if bytes.Count(data, []byte("Other")) != 1 {
+			t.Fatal("missing owned fixture's distinct key")
+		}
+		data = bytes.Replace(data, []byte("Other"), []byte("Label"), 1)
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return data
 }

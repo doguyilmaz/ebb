@@ -78,6 +78,9 @@ func visitLaunchAgentDefinitions(ctx context.Context, directory string, visit fu
 				incomplete = err
 				continue
 			}
+			if definition.uncertainLabels {
+				incomplete = errors.New("a binary LaunchAgent contains an ambiguous dictionary")
+			}
 			if definition.reference != nil {
 				if err := visit(path, definition); err != nil {
 					return err

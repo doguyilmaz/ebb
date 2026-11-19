@@ -174,8 +174,8 @@ def run(engine):
                 locations = {item["path"]: item for item in report["locations"]}
                 for path, label, program, kind, match in [
                     (historical_agent, "org.example.fixture.worker", target, "program", "earlier-path"),
-                    (binary_agent, bundle_id + ".binary", target, "program", "earlier-path"),
-                    (binary_argv, bundle_id + ".binary-argv", target, "program", "earlier-path"),
+                    (binary_agent, bundle_id + ".binary", target, "program", "verified-earlier" if verified else "earlier-path"),
+                    (binary_argv, bundle_id + ".binary-argv", target, "program", "verified-earlier" if verified else "earlier-path"),
                     (managed_agent, bundle_id + ".managed", "Contents/MacOS/Managed", "bundle-relative", "recorded"),
                     (verified_agent, bundle_id + ".verified", target, "program", "verified-earlier" if verified else "earlier-path"),
                     (replaced_agent, bundle_id + ".replacement", target, "program", "earlier-path"),

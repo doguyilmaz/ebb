@@ -35,6 +35,7 @@ var errInvalidLaunchAgent = errors.New("invalid LaunchAgent property list")
 type launchAgentDefinition struct {
 	reference         *LaunchAgentReference
 	referencedProgram string
+	uncertainLabels   bool
 	invocation        sys.LaunchAgentInvocation
 	simpleSession     bool
 	configuration     walk.InspectionLocation
@@ -110,14 +111,22 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	}
 	binary := bytes.HasPrefix(data, []byte("bplist00"))
 	var fields map[string]string
+	var simpleSession bool
+	var uncertainLabels bool
 	if binary {
-		fields, err = plist.BinaryLaunchAgentFields(ctx, data)
+		var decoded plist.BinaryLaunchAgent
+		decoded, err = plist.BinaryLaunchAgentFields(ctx, data)
+		fields, simpleSession, uncertainLabels = decoded.Fields, decoded.SimpleSession, decoded.UncertainLabels
 	} else {
 		fields, err = plist.StringsData(ctx, data, "Label", "Program", "BundleProgram")
 	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return launchAgentDefinition{}, ctx.Err()
+		}
+		if binary {
+			// An unreadable binary dictionary cannot rule out a label conflict.
+			return launchAgentDefinition{}, err
 		}
 		return launchAgentDefinition{}, errInvalidLaunchAgent
 	}
@@ -126,7 +135,6 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 		label = ""
 	}
 	var invocation sys.LaunchAgentInvocation
-	var simpleSession bool
 	program := fields["ReferencedProgram"]
 	if !binary {
 		invocation, simpleSession = launchAgentProgram(data, label)
@@ -146,20 +154,21 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 	} else if program := fields["Program"]; relatedPlainPath(program) {
 		reference.Target, reference.TargetKind = program, "program"
 	}
-	definition := launchAgentDefinition{referencedProgram: program, invocation: invocation, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
+	definition := launchAgentDefinition{referencedProgram: program, uncertainLabels: uncertainLabels, invocation: invocation, simpleSession: simpleSession, configuration: configuration, digest: sha256.Sum256(data)}
 	if reference.Target != "" || reference.Label != "" {
 		definition.reference = &reference
 	}
 	return definition, nil
 }
 
-// Filename matches and declarations are discovery hints. Authority still
-// requires the strict definition and its executable in the selected bundle.
-func (d launchAgentDefinition) verify(ctx context.Context, bundle Bundle) (launchAgentProof, string) {
-	if d.invocation.Program == "" || d.reference == nil || !launchAgentLabelMatches(d.reference.Label, bundle.BundleID) {
+// The installed-app path passes its independently parsed invocation. The
+// presence watcher can also pass a strictly checked binary declaration for a
+// historical observation, which carries no invocation for stopping a service.
+func (d launchAgentDefinition) verify(ctx context.Context, bundle Bundle, program string) (launchAgentProof, string) {
+	if program == "" || d.reference == nil || !launchAgentLabelMatches(d.reference.Label, bundle.BundleID) {
 		return launchAgentProof{}, "The filename matches, but the LaunchAgent’s label or program could not be verified. It stays kept."
 	}
-	relative, ok := relatedProgramPath(bundle, d.invocation.Program)
+	relative, ok := relatedProgramPath(bundle, program)
 	if !ok {
 		return launchAgentProof{}, "This LaunchAgent points outside the selected app. A matching filename does not establish ownership."
 	}

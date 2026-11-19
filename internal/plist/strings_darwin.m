@@ -34,12 +34,14 @@ char *ebb_plist_strings(const void *bytes, size_t length, const char *keys_json)
  }
 }
 
-char *ebb_plist_binary_launch_agent(const void *bytes, size_t length) {
+char *ebb_plist_binary_launch_agent(const void *bytes, size_t length, bool *simple_invocation, size_t *key_count) {
+ *simple_invocation = false;
  @autoreleasepool {
   NSData *data = [NSData dataWithBytesNoCopy:(void *)bytes length:length freeWhenDone:NO];
   NSPropertyListFormat format = 0;
   id plist = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:&format error:nil];
   if (format != NSPropertyListBinaryFormat_v1_0 || ![plist isKindOfClass:[NSDictionary class]]) return NULL;
+  *key_count = [plist count];
   NSMutableDictionary *result = [NSMutableDictionary dictionary];
   for (NSString *key in @[@"Label", @"Program", @"BundleProgram"]) {
    id value = plist[key];
@@ -57,16 +59,22 @@ char *ebb_plist_binary_launch_agent(const void *bytes, size_t length) {
   id program = plist[@"Program"];
   if (program && (![program isKindOfClass:[NSString class]] || [program length] == 0)) return copy_json(result);
   id arguments = plist[@"ProgramArguments"];
+  BOOL plainArguments = YES;
   if (arguments) {
    if (![arguments isKindOfClass:[NSArray class]] || [arguments count] == 0) return copy_json(result);
    for (id argument in arguments) {
     if (![argument isKindOfClass:[NSString class]]) return copy_json(result);
+    plainArguments = plainArguments && [argument rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location == NSNotFound;
    }
    NSString *first = [arguments firstObject];
    if (first.length == 0 || (program && ![program isEqualToString:first])) return copy_json(result);
    program = first;
   }
-  if (program) result[@"ReferencedProgram"] = program;
+  if (program) {
+   result[@"ReferencedProgram"] = program;
+   id session = plist[@"LimitLoadToSessionType"];
+   *simple_invocation = plainArguments && (!session || ([session isKindOfClass:[NSString class]] && [session isEqualToString:@"Aqua"]));
+  }
   return copy_json(result);
  }
 }

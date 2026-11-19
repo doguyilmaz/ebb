@@ -13,6 +13,6 @@ func nativeStringsFile(context.Context, string, []string) (map[string]string, bo
 
 func nativeStringsBytes([]byte, []string) (map[string]string, bool, error) { return nil, false, nil }
 
-func nativeBinaryLaunchAgent([]byte) (map[string]string, error) {
-	return nil, errors.New("binary property list reader is unavailable")
+func nativeBinaryLaunchAgent([]byte) (map[string]string, bool, uint64, error) {
+	return nil, false, 0, errors.New("binary property list reader is unavailable")
 }

@@ -197,7 +197,8 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			if agent.reference != nil {
 				agentLabels.record(agent.reference.Label, path)
 			}
-			if agentErr != nil && !errors.Is(agentErr, errInvalidLaunchAgent) && !(additionalAgent && errors.Is(agentErr, errRelatedBudget)) {
+			labelReadFailed := agentErr != nil && !errors.Is(agentErr, errInvalidLaunchAgent) && !(additionalAgent && errors.Is(agentErr, errRelatedBudget))
+			if agent.uncertainLabels || labelReadFailed {
 				issue(path, "This LaunchAgent’s label could not be checked safely.")
 			}
 			_, inside := relatedProgramPath(bundle, agent.referencedProgram)
@@ -283,7 +284,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			var proof launchAgentProof
 			reason := "This LaunchAgent’s configuration could not be checked safely. It stays kept."
 			if agentErr == nil {
-				proof, reason = agent.verify(ctx, bundle)
+				proof, reason = agent.verify(ctx, bundle, agent.invocation.Program)
 			}
 			if err := ctx.Err(); err != nil {
 				return err

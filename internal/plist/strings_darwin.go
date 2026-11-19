@@ -68,8 +68,11 @@ func nativeStringsData(data []byte, keys []string) (map[string]string, error) {
 	return decodeStringFields(C.ebb_plist_strings(unsafe.Pointer(&data[0]), C.size_t(len(data)), ckeys))
 }
 
-func nativeBinaryLaunchAgent(data []byte) (map[string]string, error) {
-	return decodeStringFields(C.ebb_plist_binary_launch_agent(unsafe.Pointer(&data[0]), C.size_t(len(data))))
+func nativeBinaryLaunchAgent(data []byte) (map[string]string, bool, uint64, error) {
+	var simple C.bool
+	var keys C.size_t
+	fields, err := decodeStringFields(C.ebb_plist_binary_launch_agent(unsafe.Pointer(&data[0]), C.size_t(len(data)), &simple, &keys))
+	return fields, bool(simple), uint64(keys), err
 }
 
 func decodeStringFields(output *C.char) (map[string]string, error) {

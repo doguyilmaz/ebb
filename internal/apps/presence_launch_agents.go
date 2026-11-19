@@ -51,10 +51,11 @@ func (history PresenceHistory) CaptureLaunchAgents(ctx context.Context, home, sh
 	userAgents := filepath.Join(resolved, "Library", "LaunchAgents")
 	err = visitLaunchAgentDefinitions(ctx, userAgents, func(path string, definition launchAgentDefinition) error {
 		labels.record(definition.reference.Label, path)
-		if definition.invocation.Program == "" {
+		program := definition.referencedProgram
+		if program == "" || (definition.invocation.Program == "" && !definition.simpleSession) {
 			return nil
 		}
-		for ancestor := filepath.Dir(definition.invocation.Program); ancestor != "/"; ancestor = filepath.Dir(ancestor) {
+		for ancestor := filepath.Dir(program); ancestor != "/"; ancestor = filepath.Dir(ancestor) {
 			bundle, found := bundles[ancestor]
 			if !found {
 				continue
@@ -84,7 +85,7 @@ func (history PresenceHistory) CaptureLaunchAgents(ctx context.Context, home, sh
 		if !launchAgentLabelMatches(label, bundle.BundleID) || labels.other(label, path) != "" || bundle.Revalidate(ctx) != nil {
 			continue
 		}
-		proof, reason := candidate.agent.verify(ctx, bundle)
+		proof, reason := candidate.agent.verify(ctx, bundle, candidate.agent.referencedProgram)
 		if reason == "" && bundle.Revalidate(ctx) == nil {
 			evidence[bundle.Path] = append(evidence[bundle.Path], observedLaunchAgent{proof.configuration, proof.digest})
 		}
