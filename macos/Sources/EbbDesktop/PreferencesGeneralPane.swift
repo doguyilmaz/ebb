@@ -28,11 +28,10 @@ struct PreferencesGeneralPane: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Get a low-space reminder before your disk fills up.").foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
-                        TextField("20", text: $state.lowSpace)
-                            .textFieldStyle(.roundedBorder).controlSize(.large)
-                            .font(.system(size: 22, weight: .medium)).frame(width: 92, height: 34)
-                            .accessibilityLabel("Low-space reminder in GB")
-                            .accessibilityHint(state.lowSpaceIssue ?? "Enter a whole number from 0 to 100000. Zero turns reminders off.")
+                        PreferenceTextField("20", text: $state.lowSpace, label: "Low-space reminder in GB",
+                            hint: state.lowSpaceIssue ?? "Enter a whole number from 0 to 100000. Zero turns reminders off.",
+                            style: .largeNumber)
+                            .fixedSize()
                         Text("GB available").foregroundStyle(EbbTheme.secondary)
                     }.disabled(!engineEditable)
                     PreferenceFieldHint(hint: "Use 0 to turn reminders off.", issue: state.lowSpaceIssue)

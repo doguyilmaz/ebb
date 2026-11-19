@@ -75,6 +75,8 @@ final class PreferencesValidationLayoutTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(field.stringValue, "35")
         XCTAssertEqual(field.accessibilityLabel(), "Old files after days")
-        XCTAssertEqual(field.bounds.height, 25)
+        let surface = try XCTUnwrap(field.superview as? PreferenceTextField.Host)
+        XCTAssertEqual(surface.outlineBounds.height, 25)
+        XCTAssertEqual(field.frame.midY, surface.outlineBounds.midY)
     }
 }

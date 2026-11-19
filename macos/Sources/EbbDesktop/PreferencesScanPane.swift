@@ -7,7 +7,7 @@ struct PreferencesScanPane: View {
         VStack(spacing: 18) {
             PreferenceSection(title: "Start here", symbol: "folder") {
                 HStack(spacing: 12) {
-                    PreferenceCompactTextField("This Mac", text: $state.root, label: "Default scan location")
+                    PreferenceTextField("This Mac", text: $state.root, label: "Default scan location")
                         .frame(maxWidth: .infinity)
                         .frame(height: 28)
                     Button("Choose folder…", action: chooseFolder)
@@ -21,7 +21,7 @@ struct PreferencesScanPane: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("Old files").font(.system(size: 14, weight: .medium))
                         HStack {
-                            PreferenceCompactTextField("90", text: $state.staleDays, label: "Old files after days",
+                            PreferenceTextField("90", text: $state.staleDays, label: "Old files after days",
                                                        hint: state.staleDaysIssue ?? "Enter a whole number from 1 to 3650.")
                                 .frame(width: 90, height: 28)
                             Text("days without changes").foregroundStyle(EbbTheme.secondary)
@@ -35,7 +35,7 @@ struct PreferencesScanPane: View {
                             Text("Highlight files above this size.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                         }
                         Spacer(minLength: 8)
-                        PreferenceCompactTextField("1GB", text: $state.largeFile, label: "Large file threshold")
+                        PreferenceTextField("1GB", text: $state.largeFile, label: "Large file threshold")
                             .frame(width: 90, height: 28)
                     }.frame(minHeight: 74, alignment: .topLeading)
                 }
