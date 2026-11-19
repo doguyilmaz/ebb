@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.173 /419**, source `c11ca5f`. Storage and Browse maps show the applicable Add or Remove command and keep its intent if selection changes. Space toggles the highlighted file or folder. Mounted tests verify the shared selection across five map entry points without new geometry builds. All seven parent workstreams remain open. [Evidence and limits](qa/native-map-cleanup-selection.md).
+The latest prepared checkpoint is **0.8.174 /420**, sources `f68ced8` and `86ce61b`. Apps file menus preserve the displayed removal selection and retire commands after filtering or suspension. The Scanning location field and chooser stay in place through native typing, clearing and a picker result. The exact packaged helper passes installed, removed-app and native observation probes with owned files. All seven parent workstreams remain open. [Evidence](qa/native-app-file-menu-scope.md).
+
+Checkpoint **0.8.173 /419** uses source `c11ca5f`. Storage and Browse maps show the applicable Add or Remove command and keep its intent if selection changes. Space toggles the highlighted file or folder. Mounted tests verify the shared selection across five map entry points without new geometry builds. [Evidence and limits](qa/native-map-cleanup-selection.md).
 
 Checkpoint **0.8.172 /418** uses source `aaebde6`. Browse file menus retire when the result changes or the table suspends input. Add and Remove keep the displayed operation through selection changes. [Evidence](qa/native-browse-menu-scope.md).
 
@@ -131,6 +133,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 - [x] Build 419 aligns map cleanup menus and adds keyboard selection. The native views preserve exact paths, retired actions and existing geometry across both Storage presentations and all three Browse chart modes. [Evidence and limits](qa/native-map-cleanup-selection.md).
 
+- [x] Build 420 fixes a 10-point Scanning location editor resize reproduced during the full suite. Native edits, clearing and a chooser result preserve the field and chooser positions at both tested widths. [Evidence](qa/native-app-file-menu-scope.md#scan-location-editor).
+
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
 
 - [x] Source `26ddc93`, prepared373: grouped accessibility excludes the retained Library subtree on other Apps tabs while preserving the same native table/viewport. 21 tests and live tab traversal pass. [Evidence](qa/native-app-page-accessibility.md). Broader accessibility and frame-time acceptance remain open.
@@ -159,6 +163,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Cold-load/complex-glob search, large live libraries and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 420 keeps the meaning of Keep and Select for removal stable across group selection changes. Filtering and suspending selection retire older menu commands. Protected rows keep their read-only location actions. All three owned packaged-helper probes pass for installed review, absence and native observation. [Evidence](qa/native-app-file-menu-scope.md).
 
 - [x] Source `44f823a`, prepared375: results and durable Trash/restore receipts retain recorded app/relationship context, readable container titles, searchable app names and exact paths. Legacy records remain uninferred; recovery authority is unchanged. Native, engine/race, packaged-helper and live acceptance pass. [Evidence](qa/native-app-receipts.md).
 
