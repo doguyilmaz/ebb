@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.183 /429**, source `b6c3494`. Apps keeps the file path and its exact copy action visible while evidence scrolls. Long kept-file reasons have a bounded preview and the full text remains expandable. All seven parent workstreams remain open. [Evidence](qa/native-app-file-evidence-location.md).
+The latest prepared checkpoint is **0.8.184 /430**, source `7b99a86`. The scan overlaps independent volume metadata queries after walking. Total median time fell from 609.4 to 577.5 ms in the deep local APFS fixture and from 489.1 to 421.8 ms in the wide fixture with real read-only metadata queries. The tree and finding summaries match. All seven parent workstreams remain open. [Evidence and limits](qa/native-scan-volume-timing.md).
+
+Checkpoint **0.8.183 /429** uses source `b6c3494`. Apps keeps the file path and its exact copy action visible while evidence scrolls. Long kept-file reasons have a bounded preview and the full text remains expandable. [Evidence](qa/native-app-file-evidence-location.md).
 
 Checkpoint **0.8.182 /428** uses source `6c0bef9`. Apps uses a shared live and disk-scan profile layout with more room for the file list and matching workspace dividers. Ready, expired and refreshing states keep the same file viewport. [Evidence](qa/native-app-file-viewport.md).
 
@@ -186,6 +188,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 - [x] Storage saved-scan first frame and independent reads in 398. The held and 503 age responses no longer block healthy sections. The chart is usable while ages are pending. Retry and same-root scan replacement have dedicated regression coverage. [Measured ordering, package evidence and limits](qa/native-storage-first-frame.md).
 - [x] First-scan feedback in 399. Reproduced the idle footer and disabled Start while work was active. The mounted window now shows starting, walking, analyzing, stopping and stopped states in place, then opens the first saved dashboard. Isolated package verifies cancellation and retry. [Evidence and live limits](qa/native-first-scan-feedback.md).
+- [x] Scan completion metadata in 430. Independent APFS, snapshot and capacity reads overlap. Alternating local APFS measurements retain result equality and show a lower end-to-end median on both real-metadata fixtures. The blocked-query control, cold caches and other filesystems keep their own validation scope. [Evidence](qa/native-scan-volume-timing.md).
 
 - [ ] Cold launch/scan, large inventories, fast page changes, chart interaction and search latency: reproducible measurements and budgets. Builds359–360 add dense-map synchronous hover/label/navigation measurements; no speedup or live FPS claim. An unhelpful conditional-opacity experiment was reverted. [Scope and raw results](qa/native-chart-hover-handoff.md).
 - [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
