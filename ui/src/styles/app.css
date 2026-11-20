@@ -116,8 +116,9 @@ kbd { border: 1px solid var(--line-strong); border-bottom-width: 2px; border-rad
 .input { height: 34px; border: 1px solid var(--line-strong); background: var(--surface); padding: 0 11px; border-radius: 8px; min-width: 0; transition: border-color 120ms ease; }
 .input:focus { outline: none; border-color: var(--text-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 10%, transparent); }
 textarea.input { height: auto; padding: 8px 11px; resize: vertical; width: 100%; line-height: 1.45; }
-.seg { display: inline-flex; gap: 2px; padding: 3px; height: 34px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
-.seg button { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-weight: 500; font-size: 13px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
+.seg { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; height: 34px; max-width: 100%; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { display: inline-flex; align-items: center; flex: none; white-space: nowrap; gap: 6px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-weight: 500; font-size: 13px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 160ms var(--ease-out); }
 .seg button:hover { color: var(--text); }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1), 0 0 0 1px var(--line); }
 .icon-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); cursor: pointer; transition: background-color 120ms ease, color 120ms ease, transform 160ms var(--ease-out); }
@@ -648,8 +649,10 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
 }
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .side { flex-direction: row; overflow-x: auto; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side::-webkit-scrollbar { display: none; }
   .side .stack { flex-direction: row; }
+  .nav { flex: none; white-space: nowrap; }
   .brand, .disk-meter { display: none; }
   .page, .topbar { padding-left: 16px; padding-right: 16px; }
   .scan-pill { display: none; }

@@ -31,9 +31,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname, hash } = useRouterState({ select: (r) => r.resolvedLocation ?? r.location });
   const wide = pathname.startsWith("/explore");
   const content = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLElement>(null);
   // A new page starts at its top, set before it is painted; one opened at an anchor scrolls there itself.
   useLayoutEffect(() => {
     if (!hash && content.current) content.current.scrollTop = 0;
+    if (typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches) {
+      side.current?.querySelector<HTMLElement>('.nav[data-status="active"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+    }
   }, [pathname]);
   const status = useStatus();
   const hasScan = !!status.data?.last;
@@ -49,7 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [hasScan, pathname, startTour]);
   return (
     <div className="shell">
-      <aside className="side">
+      <aside className="side" ref={side}>
         <Link to="/" className="brand" aria-label="ebb, go to the overview">
           <img src="/favicon.svg" width={26} height={26} alt="" />
           ebb
