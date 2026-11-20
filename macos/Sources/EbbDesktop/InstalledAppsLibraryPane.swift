@@ -38,10 +38,10 @@ struct InstalledAppsLibraryPane: View {
                     InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout)
                         .disabled(store.loading)
                 }.frame(maxHeight: .infinity)
-                Divider()
+                WorkspaceDivider()
                 libraryControls(listed: listed)
             }.frame(width: AppWorkspaceMetrics.libraryWidth)
-            Divider()
+            WorkspaceDivider(axis: .vertical)
             if let selected {
                 switch selected {
                 case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)

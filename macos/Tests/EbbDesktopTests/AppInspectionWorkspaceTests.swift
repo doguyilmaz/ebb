@@ -176,12 +176,19 @@ final class AppInspectionWorkspaceTests: XCTestCase {
                     let table = try XCTUnwrap(outline(in: host)), scroll = try XCTUnwrap(table.enclosingScrollView)
                     let key = "\(width)-\(appearance)", frame = scroll.convert(scroll.bounds, to: host)
                     if state == "ready" { frames[key] = frame } else { XCTAssertEqual(frame, frames[key]) }
-                    XCTAssertGreaterThan(table.visibleRect.height, 116)
+                    XCTAssertGreaterThanOrEqual(frame.height, 4 * table.rowHeight, "The file viewport must have room for four rows")
                     let coordinator = try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator)
                     XCTAssertEqual(coordinator.selectionEnabled, state == "ready")
                     let first = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? AppFileNameCell)
                     XCTAssertEqual(first.check.state, .on, "Previous selection stays visible during refresh and expiry")
                     XCTAssertEqual(first.check.isEnabled, state == "ready", "Old results cannot change the removal selection")
+                    if width == 610, appearance == "dark" {
+                        let heading = state == "ready" ? "Ready to review" : state == "expired" ? "Earlier results" : "Checking app and related files"
+                        let action = state == "refreshing" ? "Stop" : "Check again"
+                        let labels = [heading, action, "App details", "Review removal"]
+                        let text = try RenderedViewText.frames(in: host, labels: labels)
+                        for label in labels { XCTAssertNotNil(text[label], "\(state): \(label)") }
+                    }
                     if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
                         let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)

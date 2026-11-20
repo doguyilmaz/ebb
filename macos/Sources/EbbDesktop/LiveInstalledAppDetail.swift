@@ -35,9 +35,9 @@ struct LiveInstalledAppDetail: View {
     private var fileWorkspace: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            WorkspaceDivider()
             AppFileFilterBar(filter: $fileFilter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
-            Divider().opacity(0.35)
+            WorkspaceDivider()
             if let displayed = phase.displayed {
                 AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileFilter, reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,42 +45,34 @@ struct LiveInstalledAppDetail: View {
                 AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Divider()
+            WorkspaceDivider()
             footer
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 16) {
-                InstalledAppIcon(path: app.path, name: displayedApp.name, size: 54, revision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(displayedApp.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(displayedApp.name)
-                    Text(displayedApp.version.map { "Version " + $0 } ?? "Application").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(displayedApp.bundleId)
-                }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 72)
-                let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
-                VStack(spacing: 9) {
-                    sizeLine("App", value: sizes.app, color: EbbTheme.blue)
-                    sizeLine("Data", value: sizes.data, color: EbbTheme.violet)
-                }.frame(width: 148)
-                    .help("Measured app and related data, including kept files when measured. ≥ means some data is not measured. Your selection is totaled below.")
+        AppDetailHeader(path: app.path, name: displayedApp.name, version: displayedApp.version, bundleID: displayedApp.bundleId,
+            iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version) {
+            let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
+            VStack(spacing: 7) {
+                sizeLine("App", value: sizes.app, color: EbbTheme.blue)
+                sizeLine("Data", value: sizes.data, color: EbbTheme.violet)
+            }.frame(width: 148)
+                .help("Measured app and related data, including kept files when measured. ≥ means some data is not measured. Your selection is totaled below.")
+        } actions: {
+            Button("Show in Finder") { store.reveal(app.path) }
+            AppUpdateLink(store: store, path: app.path)
+            Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
+                .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
+            AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
+            if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
+                Button("Reset app…") { inspection.selected = ready.inventory.dataPaths; review(ready) }
+                    .disabled(running || store.working).help("Keep the app and review its data for removal")
             }
-            HStack(spacing: 14) {
-                Button("Show in Finder") { store.reveal(app.path) }
-                AppUpdateLink(store: store, path: app.path)
-                Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
-                    .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
-                AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
-                if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
-                    Button("Reset app…") { inspection.selected = ready.inventory.dataPaths; review(ready) }
-                        .disabled(running || store.working).help("Keep the app and review its data for removal")
-                }
-                if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
-                Spacer(minLength: 0)
-            }.font(.system(size: 13)).frame(height: 22)
+            if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
+        } status: {
             statusLine
-        }.padding(.horizontal, AppWorkspaceMetrics.inset).frame(height: AppWorkspaceMetrics.profileHeight)
-            .background(EbbTheme.panel.opacity(0.5))
+        }
     }
 
     private func sizeLine(_ title: String, value: String, color: Color) -> some View {
@@ -98,7 +90,7 @@ struct LiveInstalledAppDetail: View {
                 Image(systemName: statusSymbol).foregroundStyle(statusColor).opacity(phase.isBusy ? 0 : 1)
                 if phase.isBusy { ProgressView().controlSize(.small) }
             }.frame(width: 18, height: 18).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(statusColor).lineLimit(1)
                 Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
             }
@@ -112,7 +104,7 @@ struct LiveInstalledAppDetail: View {
             Spacer(minLength: 8)
             if phase.isBusy { Button("Stop") { inspection.cancel() } }
             else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
-        }.frame(height: 38)
+        }
     }
 
     private func setKeptVisible(_ visible: Bool) {

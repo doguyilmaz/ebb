@@ -40,6 +40,14 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
                 for node in nodes { paths.formUnion(node.children.compactMap(\.path)) }
                 XCTAssertEqual(paths, Set([bundle] + targets.map(\.path)), "Collapsed groups must still retain every file location")
                 XCTAssertGreaterThan(table.visibleRect.height, 58, "At least one file row must remain usable")
+                if fixture == "stress" {
+                    XCTAssertGreaterThanOrEqual(table.numberOfRows, 4)
+                    XCTAssertLessThanOrEqual(table.rect(ofRow: 3).maxY, table.visibleRect.maxY,
+                        "Four complete file rows must fit in a 610 × 540-point inspector")
+                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Reset app", "Review removal"]
+                    let frames = try RenderedViewText.frames(in: host, labels: labels)
+                    for label in labels { XCTAssertNotNil(frames[label], label) }
+                }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: rep)
