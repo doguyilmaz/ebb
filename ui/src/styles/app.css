@@ -655,6 +655,14 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
   .scan-pill { display: none; }
   .ops li, .plan-items li { grid-template-columns: 1fr auto; }
   .hero-figure { font-size: 44px; }
+  .lv-row { grid-template-columns: 24px minmax(0, 1fr) 108px; gap: 8px; }
+  .lv-row > :nth-child(n+4) { display: none; }
+  .lv-row.fv-row { grid-template-columns: 24px minmax(0, 1fr) 76px; }
+  .pkg-head, .pkg-main { grid-template-columns: 16px minmax(0, 1fr) 96px; gap: 8px; padding-left: 14px; padding-right: 14px; }
+  .pkg-head > :nth-child(3), .pkg-head > :nth-child(4), .pkg-main > :nth-child(3), .pkg-main > :nth-child(4) { display: none; }
+  .pkg-projects { margin-left: 34px; }
+  .history-change { grid-template-columns: minmax(0, 1fr) auto; }
+  .history-change .change-track { display: none; }
 }
 @media (max-width: 560px) {
   .gate-card { padding: 20px 16px; }
