@@ -7,7 +7,6 @@ struct BrewPackageInspector: View {
     var reveal: (String) -> Void = { _ in }
     var manage: (BrewPackageOperation) -> Void = { _ in }
     let review: () -> Void
-    @State private var fullDescription = false
     @State private var showNotes = false
     var body: some View {
         VStack(spacing: 0) {
@@ -23,10 +22,7 @@ struct BrewPackageInspector: View {
                     }
                     BrewPackageVersions(package: package)
                     if !package.summary.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(package.summary).font(.system(size: 15)).lineLimit(fullDescription ? nil : 4).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                            if package.summary.count > 220 { Button(fullDescription ? "Short description" : "Read full description") { fullDescription.toggle() }.buttonStyle(.borderless).font(.system(size: 13)) }
-                        }
+                        BrewPackageDescription(text: package.summary)
                     }
                     if package.selfUpdating {
                         Text("This package has its own updater. Homebrew’s installed version can differ from the app’s current version.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
@@ -60,6 +56,6 @@ struct BrewPackageInspector: View {
                 }.disabled(!enabled).fixedSize().help(package.pinned == true ? "Allow updates before removing this package" : "Review pinning or removing this Homebrew package")
                 if package.canUpgrade { Button("Review update…", action: review).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!enabled).fixedSize() }
             }.padding(20).frame(minHeight: 72)
-        }.onChange(of: package.id) { _ in fullDescription = false; showNotes = false }
+        }.onChange(of: package.id) { _ in showNotes = false }
     }
 }

@@ -3,6 +3,13 @@ import SwiftUI
 
 struct BrewPackageVersions: View {
     let package: BrewPackage
+    @State private var showingFullVersions = false
+
+    private let installedTitle = "Installed through Homebrew"
+    private let catalogTitle = "Version in catalog"
+    private let bundleTitle = "App version reported by Homebrew"
+    private var installed: String { package.installed.isEmpty ? "Not reported" : package.installed.joined(separator: ", ") }
+    private var catalog: String { package.available ?? "Not reported" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -11,17 +18,17 @@ struct BrewPackageVersions: View {
                     .foregroundStyle(package.outdated == true && !package.selfUpdating ? EbbTheme.orange : EbbTheme.tide)
                 Spacer(minLength: 0)
                 Text(package.kind.title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                Button { showingFullVersions = true } label: { Text("Full versions…").foregroundStyle(EbbTheme.tide) }
+                    .buttonStyle(.borderless).font(.system(size: 13)).fixedSize()
+                    .popover(isPresented: $showingFullVersions) { fullVersions }
             }
             HStack(alignment: .top, spacing: 24) {
-                version("Installed through Homebrew", package.installed.isEmpty ? "Not reported" : package.installed.joined(separator: ", "))
-                version("Version in catalog", package.available ?? "Not reported")
+                version(installedTitle, installed)
+                version(catalogTitle, catalog)
             }
-            if let version = package.cask?.bundleVersion {
+            if let bundleVersion = package.cask?.bundleVersion {
                 Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("App version reported by Homebrew").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                    Text(version).font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                }
+                version(bundleTitle, bundleVersion, size: 14)
             }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 12))
@@ -29,10 +36,25 @@ struct BrewPackageVersions: View {
             .accessibilityElement(children: .contain).accessibilityLabel("Package versions")
     }
 
-    private func version(_ title: String, _ value: String) -> some View {
+    private var fullVersions: some View {
+        WorkspaceScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Full versions").font(.system(size: 17, weight: .semibold))
+                version(installedTitle, installed, size: 14, expanded: true)
+                version(catalogTitle, catalog, size: 14, expanded: true)
+                if let bundleVersion = package.cask?.bundleVersion {
+                    version(bundleTitle, bundleVersion, size: 14, expanded: true)
+                }
+            }.padding(20)
+        }.frame(width: 440, height: 250).background(EbbTheme.paper)
+    }
+
+    private func version(_ title: String, _ value: String, size: CGFloat = 18, expanded: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-            Text(value).font(.system(size: 18, weight: .medium)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Text(value).font(.system(size: size, weight: .medium)).monospacedDigit()
+                .lineLimit(expanded ? nil : 1).truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }.frame(maxWidth: .infinity, alignment: .topLeading)
             .accessibilityElement(children: .combine)
     }

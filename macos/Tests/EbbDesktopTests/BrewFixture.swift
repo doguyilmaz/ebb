@@ -6,10 +6,11 @@ import Foundation
 
 @MainActor
 enum BrewFixture {
-    static func inventory(count: Int = 30, long: Bool = false, refreshed: Bool = false) throws -> BrewInventory {
+    static func inventory(count: Int = 30, long: Bool = false, refreshed: Bool = false, summary: String? = nil) throws -> BrewInventory {
+        let description = summary ?? (long ? String(repeating: "Archive tools for İstanbul and 東京. ", count: 60) : "Tools for a smaller, organized workspace.")
         let formulae: [[String: Any]] = (0..<count).map { index in
             ["name": index == 0 && long ? String(repeating: "archive-workspace-", count: 12) : "tool-\(String(format: "%04d", index))", "full_name": "studio/tools/tool-\(index)",
-             "desc": long ? String(repeating: "Archive tools for İstanbul and 東京. ", count: 60) : "Tools for a smaller, organized workspace.",
+             "desc": description,
              "installed": [["version": long ? String(repeating: "1.0.0-20261115+", count: 10) : "1.0.0"]], "versions": ["stable": "2.0.0"], "revision": 0,
              "outdated": index % 3 == 0, "pinned": index == 3, "disabled": index == 6, "dependencies": long ? (0..<70).map { "dependency-\($0)" } : ["libarchive"]]
         }

@@ -58,11 +58,30 @@ final class BrewInspectorLayoutTests: XCTestCase {
                         let frame = try XCTUnwrap(actions[label], "\(name), \(width), long: \(long), \(label)")
                         XCTAssertTrue(host.bounds.contains(frame)); XCTAssertFalse(viewport.intersects(frame))
                     }
-                    if !long { XCTAssertLessThanOrEqual(document.bounds.height, scroll.contentSize.height, "Ordinary package detail fits without scrolling") }
+                    let details = try RenderedViewText.frames(in: host, labels: ["Full versions", "Read full description"])
+                    XCTAssertNotNil(details["Full versions"])
+                    if long {
+                        XCTAssertNotNil(details["Read full description"], "A long version must leave the description control above the fold")
+                    } else {
+                        XCTAssertLessThanOrEqual(document.bounds.height, scroll.contentSize.height, "Ordinary package detail fits without scrolling")
+                        XCTAssertNil(details["Read full description"], "A fitting description needs no extra control")
+                    }
                     try render(host, name: "inspector-\(long ? "long" : "ordinary")-\(name)-\(Int(width))")
                 }
             }
         }
+    }
+
+    func testShortMultilineDescriptionCanBeReadInFull() throws {
+        let summary = (1...7).map { "Package detail line \($0)" }.joined(separator: "\n")
+        XCTAssertLessThan(summary.count, 220)
+        let package = try XCTUnwrap(BrewFixture.inventory(count: 1, summary: summary).packages.first { $0.kind == .formula })
+        let (host, window) = AppLibraryFixture.mount(BrewPackageInspector(package: package, enabled: true, review: {})
+            .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: CGSize(width: 554, height: 550))
+        defer { window.contentView = nil }
+        let frames = try RenderedViewText.frames(in: host, labels: ["Read full description", "Package detail line 7"])
+        XCTAssertNotNil(frames["Read full description"])
+        XCTAssertNil(frames["Package detail line 7"])
     }
 
     private func render(_ view: NSView, name: String) throws {
