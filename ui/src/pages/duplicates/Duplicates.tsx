@@ -166,7 +166,7 @@ function Row({ g, root, picked, onPick, kept, onKeep }: { g: Group; root: string
             <li key={c.path}>
               <label className="row">
                 <input type="radio" name={`keep-${copies[0].path}`} checked={kept === c.path} onChange={() => onKeep(c.path)} />
-                <span className="tag">{kept === c.path ? "Keep" : "Extra"}</span>
+                <span className="tag" data-term={kept === c.path ? "duplicates.keep" : "duplicates.extra"}>{kept === c.path ? "Keep" : "Extra"}</span>
               </label>
               <span className="mono ellipsis" title={c.path}>{within(root, c.path)}</span>
               <span className="faint small-text">{ago(c.mtime)}</span>

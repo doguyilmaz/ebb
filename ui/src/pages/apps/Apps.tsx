@@ -29,7 +29,7 @@ export default function Apps() {
         <input className="input" type="search" placeholder="Filter apps" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Filter apps" />
         <div className="seg" role="group" aria-label="Sort">
           {(["total", "library", "name"] as const).map((s) => (
-            <button key={s} aria-pressed={sort === s} onClick={() => pick(s)}>
+            <button key={s} aria-pressed={sort === s} onClick={() => pick(s)} data-term={s === "library" ? "apps.library" : undefined}>
               {s === "total" ? "Size" : s === "library" ? "Library data" : "Name"}
             </button>
           ))}

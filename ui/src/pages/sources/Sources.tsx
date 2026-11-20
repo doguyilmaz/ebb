@@ -20,8 +20,8 @@ export default function Sources() {
     <>
       <PageHead title="Sources" sub="Where the space comes from: which folders hold it, which tool or app put it there and what kind it is.">
         <div className="seg" role="tablist" aria-label="Show">
-          <button role="tab" aria-selected={tab === "flows"} aria-pressed={tab === "flows"} onClick={() => pick("flows")}>Flows</button>
-          <button role="tab" aria-selected={tab === "packages"} aria-pressed={tab === "packages"} onClick={() => pick("packages")}>Packages</button>
+          <button role="tab" aria-selected={tab === "flows"} aria-pressed={tab === "flows"} onClick={() => pick("flows")} data-term="sources.flows">Flows</button>
+          <button role="tab" aria-selected={tab === "packages"} aria-pressed={tab === "packages"} onClick={() => pick("packages")} data-term="sources.packages">Packages</button>
         </div>
       </PageHead>
       {tab === "flows" ? (
