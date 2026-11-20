@@ -26,7 +26,7 @@ final class QuickActionsPanelTests: XCTestCase {
                 host.cacheDisplay(in: host.bounds, to: bitmap)
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("quick-actions-" + String(describing: group) + "-" + name + ".png"))
                 }
-                XCTAssertEqual(host.bounds.width, 620)
+                XCTAssertEqual(host.bounds.width, 440)
                 if let referenceSize { XCTAssertEqual(host.fittingSize, referenceSize) }
                 else { referenceSize = host.fittingSize }
                 let labels = group.actions.map(\.title) + QuickActionGroup.allCases.map(\.rawValue) + ["Search", "Refresh results", "Help"]

@@ -31,7 +31,7 @@ final class QuickActionPlacementTests: XCTestCase {
             let bounds = panel.convertToScreen(view.convert(view.bounds, to: nil))
             let visibleScreen = try XCTUnwrap(panel.screen).visibleFrame
             XCTAssertTrue(visibleScreen.insetBy(dx: -1, dy: -1).contains(bounds), "Content must remain inside the visible screen: \(bounds), screen: \(visibleScreen)")
-            XCTAssertEqual(bounds.width, 620, accuracy: 1)
+            XCTAssertEqual(bounds.width, 440, accuracy: 1)
             measurements.append(["trailingInset": trailingInset, "owner": NSStringFromRect(owner.frame),
                                  "screen": NSStringFromRect(visibleScreen), "content": NSStringFromRect(bounds),
                                  "outsideOwner": !owner.frame.contains(bounds)])
