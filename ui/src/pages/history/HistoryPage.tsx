@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useDiff, useHistory } from "#/api/hooks.ts";
 import { baseName, bytes, count } from "#/lib/format.ts";
 import { PageHead } from "#/ui/PageHead.tsx";
+import { Select } from "#/ui/Select.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
 import { Timeline } from "./Timeline.tsx";
 
@@ -14,6 +15,8 @@ export default function HistoryPage() {
   const snaps = history.data?.snapshots ?? [];
   const [from, setFrom] = useState<string>();
   const [to, setTo] = useState<string>();
+  const fromId = useId();
+  const toId = useId();
   useEffect(() => {
     if (snaps.length >= 2 && !from && !to) {
       setTo(snaps[0].id);
@@ -53,22 +56,24 @@ export default function HistoryPage() {
             <div className="card-head" style={{ flexWrap: "wrap", gap: 10 }}>
               <h2>What changed</h2>
               <span className="grow" />
-              <label className="row small-text muted">
-                From
-                <select className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
-                  {snaps.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.id === to}>{when(s.time)}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="row small-text muted">
-                To
-                <select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
-                  {snaps.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.id === from}>{when(s.time)}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="row small-text muted">
+                <span id={fromId}>From</span>
+                <Select
+                  aria-labelledby={fromId}
+                  value={from}
+                  onChange={setFrom}
+                  options={snaps.map((s) => ({ value: s.id, label: when(s.time), disabled: s.id === to }))}
+                />
+              </div>
+              <div className="row small-text muted">
+                <span id={toId}>To</span>
+                <Select
+                  aria-labelledby={toId}
+                  value={to}
+                  onChange={setTo}
+                  options={snaps.map((s) => ({ value: s.id, label: when(s.time), disabled: s.id === from }))}
+                />
+              </div>
             </div>
             {diff.isLoading ? (
               <Loading label="Comparing…" />
