@@ -16,10 +16,10 @@ These figures come from the implementing changes. They were not measured again o
 | --- | --- | ---: |
 | `detect.Run` median | Real home | 760 to 793 → 201 to 205 ms |
 | Requests after a scan ends | `ScanCompletionEventStormTests`, four events through a mocked transport | 27 → 9 |
-| Check for changes after a replay of 8,000 events | Fixture not recorded | 1.093 s full walk → 1.116 s incremental |
+| Check for changes after 8,000 folders were created and deleted (64,187 events) | 46-folder temporary root on the data volume | 1.093 s full walk → 1.116 s incremental |
 | Hosted page after losing its session | Hosted page | about 1 s blank → connection screen at once |
 
-The test asserts 9 requests with one per endpoint. The count of 27 for the earlier client is not in the repository. The replay result is a parity result: the check takes the same time and stays incremental instead of reading the whole tree.
+The test asserts 9 requests with one per endpoint. The count of 27 for the earlier client is not in the repository. The fixture root is tiny, so its full walk is as fast as the replay. On a full data volume the same fallback would walk the whole tree, which takes about 30 s.
 
 ## Validation
 
