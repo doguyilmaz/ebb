@@ -53,10 +53,12 @@ export default function Findings() {
   return (
     <>
       <PageHead title="Findings" sub="What takes space and whether it is safe to remove. Pick what you want gone, then review the plan; nothing runs before you approve it.">
-        <label className="row muted small-text">
-          <input type="checkbox" checked={showIgnored} onChange={(e) => setShowIgnored(e.target.checked)} /> Show ignored
+        <div className="row muted small-text">
+          <label className="row" style={{ cursor: "pointer" }}>
+            <Check state={showIgnored ? "all" : "none"} label="Show ignored" onClick={() => setShowIgnored((v) => !v)} /> Show ignored
+          </label>
           <Info term="ignore" />
-        </label>
+        </div>
       </PageHead>
 
       <section className="card triage-head">

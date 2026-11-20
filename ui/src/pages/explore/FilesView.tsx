@@ -1,10 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { File, Square, SquareCheck } from "lucide-react";
+import { File } from "lucide-react";
 import { useRef, useState } from "react";
 import { useFiles } from "#/api/hooks.ts";
 import { ago, bytes, count } from "#/lib/format.ts";
 import { readPrefs, savePrefs } from "#/lib/prefs.ts";
 import { useSelection } from "#/lib/selection.ts";
+import { Check } from "#/ui/Check.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
 import type { Focus } from "./SidePanel.tsx";
 
@@ -69,9 +70,7 @@ export function FilesView({ path, onPick }: { path: string; onPick: (f: Focus) =
               const picked = selected.has(it.path);
               return (
                 <div key={it.path} className="lv-row fv-row" style={{ position: "absolute", top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)` }}>
-                  <button className="icon-btn" aria-label={picked ? "Remove from cleanup" : "Add to cleanup"} aria-pressed={picked} onClick={() => toggle(it.path)}>
-                    {picked ? <SquareCheck size={16} /> : <Square size={16} />}
-                  </button>
+                  <Check state={picked ? "all" : "none"} label={picked ? "Remove from cleanup" : "Add to cleanup"} onClick={() => toggle(it.path)} />
                   <button
                     className="lv-name"
                     onClick={() => onPick({ path: it.path, node: { id: 0, name: it.name, kind: 1, alloc: it.alloc, unique: it.bytes, files: 1, modified: it.modified, children: null } })}

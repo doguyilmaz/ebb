@@ -1,10 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Folder, File, Square, SquareCheck } from "lucide-react";
+import { Folder, File } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useChildren } from "#/api/hooks.ts";
 import type { Item } from "#/api/types.gen.ts";
 import { ago, bytes, count, percent } from "#/lib/format.ts";
 import { useSelection } from "#/lib/selection.ts";
+import { Check } from "#/ui/Check.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
 import type { Focus } from "./SidePanel.tsx";
 
@@ -54,9 +55,7 @@ export function ListView({ path, onOpen, onPick }: { path: string; onOpen: (p: s
             const picked = selected.has(it.path);
             return (
               <div key={it.path} className="lv-row" style={{ position: "absolute", top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)` }}>
-                <button className="icon-btn" aria-label={picked ? "Remove from cleanup" : "Add to cleanup"} aria-pressed={picked} onClick={() => toggle(it.path)}>
-                  {picked ? <SquareCheck size={16} /> : <Square size={16} />}
-                </button>
+                <Check state={picked ? "all" : "none"} label={picked ? "Remove from cleanup" : "Add to cleanup"} onClick={() => toggle(it.path)} />
                 <button
                   className="lv-name"
                   onClick={() => (it.kind === "dir" ? onOpen(it.path) : onPick({ path: it.path, node: { id: 0, name: it.name, kind: 1, alloc: it.alloc, unique: it.bytes, files: it.files, modified: it.modified, children: null } }))}
@@ -77,8 +76,8 @@ export function ListView({ path, onOpen, onPick }: { path: string; onOpen: (p: s
           })}
         </div>
       </div>
-      <label className="lv-foot muted">
-        <input type="checkbox" checked={small} onChange={(e) => setSmall(e.target.checked)} /> Also list files under 1 MB
+      <label className="lv-foot muted" style={{ cursor: "pointer" }}>
+        <Check state={small ? "all" : "none"} label="Also list files under 1 MB" onClick={() => setSmall((v) => !v)} /> Also list files under 1 MB
         {small && children.data.small && ` (${children.data.small.length})`}
       </label>
       {small && (children.data.small?.length ?? 0) > 0 && (

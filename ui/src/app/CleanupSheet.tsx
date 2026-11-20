@@ -7,6 +7,7 @@ import type { Plan, PlanItem, PlanResult } from "#/api/types.gen.ts";
 import { bytes } from "#/lib/format.ts";
 import { useLive } from "#/lib/live.ts";
 import type { SheetRequest } from "#/lib/sheet.ts";
+import { Check } from "#/ui/Check.tsx";
 import { Safety } from "#/ui/Safety.tsx";
 import { canRun, cleanupFailureResult, initial, reduce, summary } from "./cleanup.ts";
 
@@ -165,8 +166,8 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
       </div>
       <footer className="sheet-foot">
         {s.phase === "review" && s.plan?.needsApproval && (
-          <label className="row confirm">
-            <input type="checkbox" checked={s.confirmed} onChange={(e) => dispatch({ type: "confirm", value: e.target.checked })} />
+          <label className="row confirm" style={{ cursor: "pointer" }}>
+            <Check state={s.confirmed ? "all" : "none"} label="I checked these items; some cannot be rebuilt by a tool." onClick={() => dispatch({ type: "confirm", value: !s.confirmed })} />
             I checked these items; some cannot be rebuilt by a tool.
           </label>
         )}
