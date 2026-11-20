@@ -63,6 +63,13 @@ function Field({ label, help, term, htmlFor, children }: { label: string; help: 
   );
 }
 
+export function formatLargeFile(raw: string): string {
+  const m = raw.trim().match(/^(\d+(?:\.\d+)?)\s*([KMGT])i?B$/i);
+  if (!m) return raw;
+  const unit = m[2].toUpperCase() === "K" ? "kB" : `${m[2].toUpperCase()}B`;
+  return `${m[1]} ${unit}`;
+}
+
 function Scan() {
   const settings = useSettings();
   const save = useSaveSettings();
@@ -71,11 +78,17 @@ function Scan() {
   const picker = useChooseFolder();
   const disks = useDisks();
   const [draft, setDraft] = useState<S | null>(null);
+  const [largeFileText, setLargeFileText] = useState("");
+  const [largeFileDirty, setLargeFileDirty] = useState(false);
   const rootId = useId();
   const threadsId = useId();
   const staleId = useId();
   const largeId = useId();
-  useEffect(() => setDraft(settings.data ?? null), [settings.data]);
+  useEffect(() => {
+    setDraft(settings.data ?? null);
+    setLargeFileText(settings.data ? formatLargeFile(settings.data.largeFile) : "");
+    setLargeFileDirty(false);
+  }, [settings.data]);
   if (settings.error) return <Problem error={settings.error} onRetry={() => settings.refetch()} />;
   if (!draft) return <Loading />;
   const set = <K extends keyof S>(k: K, v: S[K]) => setDraft({ ...draft, [k]: v });
@@ -123,7 +136,16 @@ function Scan() {
           </span>
         </Field>
         <Field label="Large file from" htmlFor={largeId} term="settings.largeFile" help="Files at least this big are listed, like 500 MB or 2 GB.">
-          <input id={largeId} className="input" value={draft.largeFile} onChange={(e) => set("largeFile", e.target.value)} />
+          <input
+            id={largeId}
+            className="input"
+            value={largeFileText}
+            onChange={(e) => {
+              const v = e.target.value;
+              setLargeFileText(v);
+              setLargeFileDirty(v !== formatLargeFile(settings.data?.largeFile ?? ""));
+            }}
+          />
         </Field>
       </div>
       <div className="row">
@@ -135,7 +157,8 @@ function Scan() {
             const last = status.data?.last?.root;
             const moved = last && (draft.root || status.data?.defaultRoot) !== last;
             start.reset();
-            save.mutate(draft, { onSuccess: () => moved && scan({ root: draft.root || undefined }) });
+            const payload = largeFileDirty ? { ...draft, largeFile: largeFileText } : draft;
+            save.mutate(payload, { onSuccess: () => moved && scan({ root: draft.root || undefined }) });
           }}
         >
           Save
