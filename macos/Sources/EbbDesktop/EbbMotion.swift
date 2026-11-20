@@ -1,7 +1,10 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 enum EbbMotion {
+    static let fadeDuration = 0.16
+    static var timingFunction: CAMediaTimingFunction { CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1) }
     static let fadeCurve = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.16)
     static let discloseCurve = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.18)
     static let morphCurve = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.22)
