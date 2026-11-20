@@ -551,7 +551,7 @@ final class EbbStore: ObservableObject {
                         let effective = attempt > 0 && event.name == "hello"
                             ? EbbEvent(name: "sync.required", data: Data())
                             : event
-                        let coalesced = await events.coalescePendingRefresh(effective)
+                        let coalesced = try await events.coalescePendingRefresh(effective)
                         try await receive(coalesced, from: client)
                     }
                 } catch is CancellationError {

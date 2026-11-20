@@ -68,20 +68,16 @@ final class EbbEventQueueTests: XCTestCase {
         catch { XCTAssertEqual(error as? EbbClientError, .invalidResponse) }
     }
 
-    func testPendingRefreshEventsCoalesceKeepingStrongestWithoutCrossingOtherEvents() async throws {
+    func testLeadingRefreshEventsMergeIntoStrongestWithoutCrossingOtherEvents() async throws {
         let queue = EbbEventQueue()
-        try await queue.send([
-            EbbEvent(name: "findings.changed", data: Data()),
-            EbbEvent(name: "scan.done", data: Data()),
-            EbbEvent(name: "history.changed", data: Data()),
-            EbbEvent(name: "duplicates.done", data: Data()),
-            EbbEvent(name: "plan.done", data: Data()),
-            EbbEvent(name: "sync.required", data: Data()),
-            EbbEvent(name: "scan.done", data: Data()),
-        ])
+        for name in ["scan.done", "history.changed", "duplicates.done", "plan.done", "sync.required", "findings.changed"] {
+            try await queue.send(EbbEvent(name: name, data: Data()))
+        }
         await queue.finish()
         var names: [String] = []
-        while let event = try await queue.next() { names.append(event.name) }
+        while let event = try await queue.next() {
+            names.append(await queue.takeLeadingRefresh(merging: event).name)
+        }
         XCTAssertEqual(names, ["scan.done", "duplicates.done", "sync.required"])
     }
 

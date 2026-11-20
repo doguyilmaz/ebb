@@ -8,146 +8,99 @@ private actor EventStormTransport {
 
     private struct Entry {
         var requests: [String] = []
-        var statusData = Data()
-        var sseWriter: (@Sendable (Data) -> Void)?
-        var sseReadyContinuation: CheckedContinuation<Void, Never>?
-        var sentinelCount = 0
+        var status = Data()
+        var write: (@Sendable (Data) -> Void)?
+        var writeReady: CheckedContinuation<Void, Never>?
+        var sentinels = 0
         var sentinelWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
-        var recording = false
         var holdPath: String?
-        var heldContinuation: CheckedContinuation<Void, Never>?
-        var releaseContinuation: CheckedContinuation<Void, Never>?
-        var holdTriggered = false
+        var held: CheckedContinuation<Void, Never>?
+        var release: CheckedContinuation<Void, Never>?
     }
 
     private var entries: [String: Entry] = [:]
 
-    func register(_ token: String, statusData: Data) {
-        entries[token] = Entry(statusData: statusData)
-    }
+    func register(_ token: String, status: Data) { entries[token] = Entry(status: status) }
 
     func unregister(_ token: String) {
-        entries[token]?.sseReadyContinuation?.resume()
-        for waiter in entries[token]?.sentinelWaiters ?? [] { waiter.continuation.resume() }
-        entries[token]?.heldContinuation?.resume()
-        entries[token]?.releaseContinuation?.resume()
-        entries[token] = nil
+        guard let entry = entries.removeValue(forKey: token) else { return }
+        entry.writeReady?.resume()
+        entry.sentinelWaiters.forEach { $0.continuation.resume() }
+        entry.held?.resume()
+        entry.release?.resume()
     }
 
-    func updateStatus(_ token: String, statusData: Data) {
-        entries[token]?.statusData = statusData
+    func setStatus(_ token: String, _ status: Status) throws { entries[token]?.status = try JSONEncoder().encode(status) }
+    func resetRequests(_ token: String) { entries[token]?.requests.removeAll() }
+    func requests(_ token: String) -> [String] { entries[token]?.requests ?? [] }
+
+    func attach(_ token: String, write: @escaping @Sendable (Data) -> Void) {
+        entries[token]?.write = write
+        entries[token]?.writeReady?.resume()
+        entries[token]?.writeReady = nil
     }
 
-    func startRecording(_ token: String) {
-        entries[token]?.requests.removeAll()
-        entries[token]?.recording = true
+    func waitForStream(_ token: String) async {
+        guard entries[token]?.write == nil else { return }
+        await withCheckedContinuation { entries[token]?.writeReady = $0 }
     }
 
-    func requests(_ token: String) -> [String] {
-        entries[token]?.requests ?? []
-    }
-
-    func attachSSE(_ token: String, writer: @escaping @Sendable (Data) -> Void) {
-        entries[token]?.sseWriter = writer
-        if let cont = entries[token]?.sseReadyContinuation {
-            entries[token]?.sseReadyContinuation = nil
-            cont.resume()
+    func emit(_ token: String, _ names: [String]) async throws {
+        for name in names {
+            entries[token]?.write?(Data("event: \(name)\ndata: {}\n\n".utf8))
+            try await Task.sleep(nanoseconds: 1_000_000)
         }
     }
 
-    func waitForSSE(_ token: String) async {
-        if entries[token]?.sseWriter != nil { return }
-        await withCheckedContinuation { cont in
-            entries[token]?.sseReadyContinuation = cont
-        }
+    func waitForSentinel(_ token: String, count: Int) async {
+        guard (entries[token]?.sentinels ?? 0) < count else { return }
+        await withCheckedContinuation { entries[token]?.sentinelWaiters.append((count, $0)) }
     }
 
-    func emitSSE(_ token: String, payload: String) {
-        entries[token]?.sseWriter?(Data(payload.utf8))
-    }
-
-    func waitForSentinel(_ token: String, count: Int = 1) async {
-        if (entries[token]?.sentinelCount ?? 0) >= count { return }
-        await withCheckedContinuation { cont in
-            entries[token]?.sentinelWaiters.append((count, cont))
-        }
-    }
-
-    func armHold(_ token: String, path: String) {
-        entries[token]?.holdPath = path
-        entries[token]?.holdTriggered = false
-    }
+    func hold(_ token: String, path: String) { entries[token]?.holdPath = path }
 
     func waitUntilHeld(_ token: String) async {
-        if entries[token]?.holdTriggered == true { return }
-        await withCheckedContinuation { cont in
-            entries[token]?.heldContinuation = cont
-        }
+        guard entries[token]?.release == nil else { return }
+        await withCheckedContinuation { entries[token]?.held = $0 }
     }
 
-    func releaseHold(_ token: String) {
-        entries[token]?.holdPath = nil
-        if let cont = entries[token]?.releaseContinuation {
-            entries[token]?.releaseContinuation = nil
-            cont.resume()
-        }
+    func release(_ token: String) {
+        entries[token]?.release?.resume()
+        entries[token]?.release = nil
     }
 
     func respond(_ request: URLRequest) async -> (Int, Data) {
         let token = String((request.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
-        guard let url = request.url, entries[token] != nil else {
-            return (404, Data(#"{"error":"missing fixture"}"#.utf8))
-        }
-        let path = url.path
+        guard let path = request.url?.path, entries[token] != nil else { return (404, Data("{}".utf8)) }
         if entries[token]?.holdPath == path {
             entries[token]?.holdPath = nil
-            entries[token]?.holdTriggered = true
-            if let cont = entries[token]?.heldContinuation {
-                entries[token]?.heldContinuation = nil
-                cont.resume()
-            }
-            await withCheckedContinuation { cont in
-                entries[token]?.releaseContinuation = cont
-            }
+            entries[token]?.held?.resume()
+            entries[token]?.held = nil
+            await withCheckedContinuation { entries[token]?.release = $0 }
         }
-        guard let entry = entries[token] else {
-            return (404, Data(#"{"error":"missing fixture"}"#.utf8))
-        }
+        guard let entry = entries[token] else { return (404, Data("{}".utf8)) }
         if path == "/api/v1/duplicates" {
-            let nextCount = entry.sentinelCount + 1
-            entries[token]?.sentinelCount = nextCount
-            let waiters = entries[token]?.sentinelWaiters ?? []
-            entries[token]?.sentinelWaiters = waiters.filter { $0.target > nextCount }
-            for waiter in waiters where waiter.target <= nextCount {
-                waiter.continuation.resume()
-            }
+            let count = entry.sentinels + 1
+            entries[token]?.sentinels = count
+            entries[token]?.sentinelWaiters = entry.sentinelWaiters.filter { $0.target > count }
+            for waiter in entry.sentinelWaiters where waiter.target <= count { waiter.continuation.resume() }
             return (200, Data(#"{"running":false,"stopped":false}"#.utf8))
         }
-        if entry.recording {
-            entries[token]?.requests.append(path)
-        }
+        entries[token]?.requests.append(path)
+        let body: String
         switch path {
-        case "/api/v1/status":
-            return (200, entry.statusData)
-        case "/api/v1/reviews":
-            return (200, Data(#"{"reviews":[]}"#.utf8))
-        case "/api/v1/volume":
-            return (200, Data(#"{"capacity":1000,"used":500,"free":500,"scanned":100,"fullDiskAccess":true}"#.utf8))
-        case "/api/v1/findings":
-            return (200, Data(#"{"findings":[],"reclaimable":0}"#.utf8))
-        case "/api/v1/ages":
-            return (200, Data(#"{"path":"/SampleDisk","buckets":[]}"#.utf8))
-        case "/api/v1/presets":
-            return (200, Data(#"[]"#.utf8))
-        case "/api/v1/history/diff":
-            return (200, Data(#"{"to":{"id":"scan-2","time":"2026-11-20T12:00:00Z","root":"/SampleDisk"},"changes":[]}"#.utf8))
-        case "/api/v1/tree":
-            return (200, Data(#"{"path":"/SampleDisk","root":{"id":0,"name":"SampleDisk","kind":0,"alloc":100,"unique":100,"files":1}}"#.utf8))
-        case "/api/v1/volume/current":
-            return (200, Data(#"{"scanId":"scan-2","root":"/SampleDisk","checkedAt":"2026-11-20T12:00:00Z","capacity":1000,"used":500,"free":500}"#.utf8))
-        default:
-            return (404, Data(#"{"error":"unexpected path"}"#.utf8))
+        case "/api/v1/status": return (200, entry.status)
+        case "/api/v1/reviews": body = #"{"reviews":[]}"#
+        case "/api/v1/volume": body = #"{"capacity":1000,"used":500,"free":500,"scanned":100,"fullDiskAccess":true}"#
+        case "/api/v1/findings": body = #"{"findings":[],"reclaimable":0}"#
+        case "/api/v1/ages": body = #"{"path":"/SampleDisk","buckets":[]}"#
+        case "/api/v1/presets": body = "[]"
+        case "/api/v1/history/diff": body = #"{"to":{"id":"scan-2","time":"2026-11-20T12:00:00Z","root":"/SampleDisk"},"changes":[]}"#
+        case "/api/v1/tree": body = #"{"path":"/SampleDisk","root":{"id":0,"name":"SampleDisk","kind":0,"alloc":100,"unique":100,"files":1}}"#
+        case "/api/v1/volume/current": body = #"{"scanId":"scan-2","root":"/SampleDisk","checkedAt":"2026-11-20T12:00:00Z","capacity":1000,"used":500,"free":500}"#
+        default: return (404, Data("{}".utf8))
         }
+        return (200, Data(body.utf8))
     }
 }
 
@@ -157,28 +110,23 @@ private final class EventStormURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let snapshot = request
-        guard let url = snapshot.url else { return }
+        let request = request
+        guard let url = request.url else { return }
         nonisolated(unsafe) let proto = self
-        let protoClient = client
+        let client = client
         if url.path == "/api/v1/events" {
-            let token = String((snapshot.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
-            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/event-stream"])!
-            protoClient?.urlProtocol(proto, didReceive: response, cacheStoragePolicy: .notAllowed)
-            protoClient?.urlProtocol(proto, didLoad: Data("event: hello\ndata: {}\n\n".utf8))
-            let writer: @Sendable (Data) -> Void = { data in
-                protoClient?.urlProtocol(proto, didLoad: data)
-            }
-            responseTask = Task { await EventStormTransport.shared.attachSSE(token, writer: writer) }
+            let token = String((request.value(forHTTPHeaderField: "Authorization") ?? "").dropFirst(7))
+            client?.urlProtocol(proto, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "text/event-stream"])!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(proto, didLoad: Data("event: hello\ndata: {}\n\n".utf8))
+            responseTask = Task { await EventStormTransport.shared.attach(token) { client?.urlProtocol(proto, didLoad: $0) } }
             return
         }
         responseTask = Task {
-            let (status, data) = await EventStormTransport.shared.respond(snapshot)
+            let (status, data) = await EventStormTransport.shared.respond(request)
             guard !Task.isCancelled else { return }
-            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
-            protoClient?.urlProtocol(proto, didReceive: response, cacheStoragePolicy: .notAllowed)
-            protoClient?.urlProtocol(proto, didLoad: data)
-            protoClient?.urlProtocolDidFinishLoading(proto)
+            client?.urlProtocol(proto, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(proto, didLoad: data)
+            client?.urlProtocolDidFinishLoading(proto)
         }
     }
 
@@ -187,29 +135,27 @@ private final class EventStormURLProtocol: URLProtocol {
 
 @MainActor
 struct ScanCompletionEventStormTests {
-    private func makeStatus(id: String, time: String, running: Bool, withConnection: Bool = false) -> Status {
+    private let transport = EventStormTransport.shared
+
+    private func status(_ id: String, running: Bool = false, connection: Bool = false) -> Status {
         Status(
             version: "0.8.97",
             scan: ScanState(running: running),
-            last: Meta(id: id, time: time, root: "/SampleDisk"),
+            last: Meta(id: id, time: "2026-11-20T12:00:00Z", root: "/SampleDisk"),
             defaultRoot: "/SampleDisk",
             fullDiskAccess: true,
             access: Access(kind: "app"),
             askAvailable: false,
             sandboxed: true,
-            connection: withConnection
-                ? ConnectionSnapshot(
-                    capabilities: ["review-lifecycle-v1", "current-volume-capacity-v1"],
-                    duplicates: DuplicateActivity(running: false)
-                )
+            connection: connection
+                ? ConnectionSnapshot(capabilities: ["review-lifecycle-v1", "current-volume-capacity-v1"], duplicates: DuplicateActivity(running: false))
                 : nil
         )
     }
 
     private func fixture(_ body: (EbbStore, String) async throws -> Void) async throws {
         let token = "event-storm-" + UUID().uuidString
-        let initialStatus = makeStatus(id: "scan-1", time: "2026-11-20T11:00:00Z", running: true, withConnection: true)
-        await EventStormTransport.shared.register(token, statusData: try JSONEncoder().encode(initialStatus))
+        await transport.register(token, status: try JSONEncoder().encode(status("scan-1", running: true, connection: true)))
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [EventStormURLProtocol.self]
         let session = URLSession(configuration: config)
@@ -218,126 +164,77 @@ struct ScanCompletionEventStormTests {
         store.section = .overview
         await store.connect()
         await store.reviewRefreshTask?.value
-        await EventStormTransport.shared.waitForSSE(token)
-        do {
-            try await body(store, token)
-        } catch {
-            await store.stop()
-            session.invalidateAndCancel()
-            await EventStormTransport.shared.unregister(token)
-            throw error
-        }
+        await transport.waitForStream(token)
+        await transport.resetRequests(token)
+        var failure: Error?
+        do { try await body(store, token) } catch { failure = error }
         await store.stop()
         session.invalidateAndCancel()
-        await EventStormTransport.shared.unregister(token)
+        await transport.unregister(token)
+        if let failure { throw failure }
     }
 
-    @Test func backToBackScanCompletionEventsTriggerOneRefresh() async throws {
+    private func refreshCounts(_ token: String) async -> [String: Int] {
+        Dictionary(grouping: await transport.requests(token), by: { $0 }).mapValues(\.count)
+    }
+
+    @Test func scanCompletionBurstTriggersOneRefresh() async throws {
         try await fixture { store, token in
             store.progress = Progress(files: 42)
-            let doneStatus = makeStatus(id: "scan-2", time: "2026-11-20T12:00:00Z", running: false)
-            await EventStormTransport.shared.updateStatus(token, statusData: try JSONEncoder().encode(doneStatus))
-            await EventStormTransport.shared.startRecording(token)
-
-            let burst =
-                "event: scan.done\ndata: {\"id\":\"scan-2\",\"time\":\"2026-11-20T12:00:00Z\",\"root\":\"/SampleDisk\"}\n\n" +
-                "event: findings.changed\ndata: {}\n\n" +
-                "event: history.changed\ndata: {}\n\n" +
-                "event: duplicates.done\ndata: {}\n\n"
-            async let sentinelDone: Void = EventStormTransport.shared.waitForSentinel(token)
-            await EventStormTransport.shared.emitSSE(token, payload: burst)
-            await sentinelDone
+            try await transport.setStatus(token, status("scan-2"))
+            async let done: Void = transport.waitForSentinel(token, count: 1)
+            try await transport.emit(token, ["scan.done", "findings.changed", "history.changed", "duplicates.done"])
+            await done
             await store.reviewRefreshTask?.value
-
-            let recorded = await EventStormTransport.shared.requests(token)
-            let counts = Dictionary(grouping: recorded, by: { $0 }).mapValues(\.count)
 
             #expect(store.progress == nil)
             #expect(store.status?.last?.id == "scan-2")
-            #expect(counts["/api/v1/status"] == 1)
-            #expect(counts["/api/v1/volume"] == 1)
-            #expect(counts["/api/v1/findings"] == 1)
-            #expect(counts["/api/v1/ages"] == 1)
-            #expect(counts["/api/v1/presets"] == 1)
-            #expect(counts["/api/v1/history/diff"] == 1)
-            #expect(counts["/api/v1/tree"] == 1)
-            #expect(counts["/api/v1/volume/current"] == 1)
-            #expect(counts["/api/v1/reviews"] == 1)
-            #expect(recorded.count == 9)
+            #expect(await transport.requests(token).count == 9)
+            #expect(await refreshCounts(token).values.allSatisfy { $0 == 1 })
         }
     }
 
-    @Test func burstPreservesDistinctSideEffectsRegardlessOfEventOrder() async throws {
+    @Test func mergedBurstKeepsEachEventsSideEffects() async throws {
         try await fixture { store, token in
             store.progress = Progress(files: 42)
-            let runningStatus = makeStatus(id: "scan-2", time: "2026-11-20T12:00:00Z", running: true)
-            await EventStormTransport.shared.updateStatus(token, statusData: try JSONEncoder().encode(runningStatus))
-            await EventStormTransport.shared.startRecording(token)
-
-            let scanBurst =
-                "event: findings.changed\ndata: {}\n\n" +
-                "event: scan.done\ndata: {}\n\n" +
-                "event: history.changed\ndata: {}\n\n" +
-                "event: duplicates.done\ndata: {}\n\n"
-            async let firstSentinel: Void = EventStormTransport.shared.waitForSentinel(token, count: 1)
-            await EventStormTransport.shared.emitSSE(token, payload: scanBurst)
-            await firstSentinel
+            try await transport.setStatus(token, status("scan-2", running: true))
+            async let scanDone: Void = transport.waitForSentinel(token, count: 1)
+            try await transport.emit(token, ["findings.changed", "scan.done", "history.changed", "duplicates.done"])
+            await scanDone
             await store.reviewRefreshTask?.value
-
             #expect(store.progress == nil)
-            #expect(await EventStormTransport.shared.requests(token).count == 9)
+            #expect(await transport.requests(token).count == 9)
 
             store.progress = Progress(files: 7)
             store.liveOperations.duplicates = DuplicateProgress(phase: "hashing", done: 3, total: 10)
-            await EventStormTransport.shared.startRecording(token)
-
-            let resyncBurst =
-                "event: findings.changed\ndata: {}\n\n" +
-                "event: sync.required\ndata: {}\n\n" +
-                "event: history.changed\ndata: {}\n\n" +
-                "event: duplicates.done\ndata: {}\n\n"
-            async let secondSentinel: Void = EventStormTransport.shared.waitForSentinel(token, count: 3)
-            await EventStormTransport.shared.emitSSE(token, payload: resyncBurst)
-            await secondSentinel
+            await transport.resetRequests(token)
+            async let resynced: Void = transport.waitForSentinel(token, count: 3)
+            try await transport.emit(token, ["findings.changed", "sync.required", "history.changed", "duplicates.done"])
+            await resynced
             await store.reviewRefreshTask?.value
-
             #expect(store.progress == nil)
             #expect(store.liveOperations.duplicates == nil)
-            #expect(await EventStormTransport.shared.requests(token).count == 9)
+            #expect(await transport.requests(token).count == 9)
         }
     }
 
-    @Test func eventArrivingMidRefreshTriggersOneFollowUpRefreshWithNewerState() async throws {
+    @Test func eventDuringRefreshTriggersOneFollowUpRefresh() async throws {
         try await fixture { store, token in
-            let scan2 = makeStatus(id: "scan-2", time: "2026-11-20T12:00:00Z", running: false)
-            let scan3 = makeStatus(id: "scan-3", time: "2026-11-20T12:05:00Z", running: false)
-            await EventStormTransport.shared.updateStatus(token, statusData: try JSONEncoder().encode(scan2))
-            await EventStormTransport.shared.startRecording(token)
-            await EventStormTransport.shared.armHold(token, path: "/api/v1/findings")
+            try await transport.setStatus(token, status("scan-2"))
+            await transport.hold(token, path: "/api/v1/findings")
+            try await transport.emit(token, ["scan.done"])
+            await transport.waitUntilHeld(token)
 
-            async let held: Void = EventStormTransport.shared.waitUntilHeld(token)
-            await EventStormTransport.shared.emitSSE(token, payload: "event: scan.done\ndata: {}\n\n")
-            await held
-
-            await EventStormTransport.shared.updateStatus(token, statusData: try JSONEncoder().encode(scan3))
-            let midRefreshBurst =
-                "event: findings.changed\ndata: {}\n\n" +
-                "event: history.changed\ndata: {}\n\n" +
-                "event: duplicates.done\ndata: {}\n\n"
-            async let sentinelDone: Void = EventStormTransport.shared.waitForSentinel(token)
-            await EventStormTransport.shared.emitSSE(token, payload: midRefreshBurst)
-            await EventStormTransport.shared.releaseHold(token)
-            await sentinelDone
+            try await transport.setStatus(token, status("scan-3"))
+            async let done: Void = transport.waitForSentinel(token, count: 1)
+            try await transport.emit(token, ["findings.changed", "history.changed", "duplicates.done"])
+            await transport.release(token)
+            await done
             await store.reviewRefreshTask?.value
 
-            let recorded = await EventStormTransport.shared.requests(token)
-            let counts = Dictionary(grouping: recorded, by: { $0 }).mapValues(\.count)
-
             #expect(store.status?.last?.id == "scan-3")
-            #expect(counts["/api/v1/status"] == 2)
-            #expect(counts["/api/v1/findings"] == 2)
-            #expect(counts["/api/v1/reviews"] == 2)
-            #expect(recorded.count == 18)
+            #expect(await transport.requests(token).count == 18)
+            #expect(await refreshCounts(token).values.allSatisfy { $0 == 2 })
         }
     }
 }

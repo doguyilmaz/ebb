@@ -1,5 +1,7 @@
 import Foundation
 
+/// A single producer/consumer queue. Control events are ordered; only pending
+/// progress within the same control-event boundary may be replaced.
 actor EbbEventQueue {
     private let countLimit: Int
     private let byteLimit: Int
@@ -16,24 +18,23 @@ actor EbbEventQueue {
     }
 
     func send(_ event: EbbEvent) async throws {
-        try await send([event])
-    }
-
-    func send(_ batch: [EbbEvent]) async throws {
         try Task.checkCancellation()
         guard !finished else { throw CancellationError() }
-        guard !batch.isEmpty else { return }
-        defer { if !finished { deliverIfWaiting() } }
-        for event in batch {
-            try Task.checkCancellation()
-            guard !finished else { throw CancellationError() }
-            guard size(event) <= byteLimit else { throw EbbClientError.decoding("SSE event exceeds the pending-event byte limit") }
-            if coalesceIntoPending(event) { continue }
-            if !fits(event) { deliverIfWaiting() }
-            if fits(event) { append(event); continue }
-            guard sender == nil else { throw EbbClientError.decoding("SSE stream already has a pending producer") }
-            try await withCheckedThrowingContinuation { sender = (event, $0) }
+        guard size(event) <= byteLimit else { throw EbbClientError.decoding("SSE event exceeds the pending-event byte limit") }
+        if let reader {
+            self.reader = nil; reader.resume(returning: event); return
         }
+        if isProgress(event) {
+            for index in events.indices.reversed() {
+                guard isProgress(events[index]) else { break }
+                if events[index].name == event.name {
+                    bytes -= size(events.remove(at: index)); break
+                }
+            }
+        }
+        if fits(event) { append(event); return }
+        guard sender == nil else { throw EbbClientError.decoding("SSE stream already has a pending producer") }
+        try await withCheckedThrowingContinuation { sender = (event, $0) }
     }
 
     func takeLeadingRefresh(merging event: EbbEvent) -> EbbEvent {
@@ -42,16 +43,29 @@ actor EbbEventQueue {
         while let first = events.first, let rank = Self.refreshRank(first) {
             bytes -= size(events.removeFirst())
             if rank >= bestRank { best = first; bestRank = rank }
-            admitWaitingSender()
+            if let (pending, continuation) = sender, fits(pending) {
+                sender = nil; append(pending); continuation.resume()
+            }
         }
         return best
+    }
+
+    static func refreshRank(_ event: EbbEvent) -> Int? {
+        switch event.name {
+        case "sync.required": 3
+        case "scan.done": 2
+        case "findings.changed", "plan.done", "history.changed": 1
+        default: nil
+        }
     }
 
     func next() async throws -> EbbEvent? {
         try Task.checkCancellation()
         if !events.isEmpty {
             let event = events.removeFirst(); bytes -= size(event)
-            admitWaitingSender()
+            if let (pending, continuation) = sender, fits(pending) {
+                sender = nil; append(pending); continuation.resume()
+            }
             return event
         }
         if finished {
@@ -79,54 +93,6 @@ actor EbbEventQueue {
 
     func snapshot() -> (count: Int, bytes: Int, senderWaiting: Bool, readerWaiting: Bool) {
         (events.count, bytes, sender != nil, reader != nil)
-    }
-
-    static func refreshRank(_ event: EbbEvent) -> Int? {
-        switch event.name {
-        case "sync.required": 3
-        case "scan.done": 2
-        case "findings.changed", "plan.done", "history.changed": 1
-        default: nil
-        }
-    }
-
-    private func deliverIfWaiting() {
-        guard let reader, !events.isEmpty else { return }
-        self.reader = nil
-        let event = events.removeFirst(); bytes -= size(event)
-        admitWaitingSender()
-        reader.resume(returning: event)
-    }
-
-    private func admitWaitingSender() {
-        if let (pending, continuation) = sender {
-            if coalesceIntoPending(pending) {
-                sender = nil; continuation.resume()
-            } else if fits(pending) {
-                sender = nil; append(pending); continuation.resume()
-            }
-        }
-    }
-
-    private func coalesceIntoPending(_ event: EbbEvent) -> Bool {
-        if isProgress(event) {
-            for index in events.indices.reversed() {
-                guard isProgress(events[index]) else { break }
-                if events[index].name == event.name {
-                    bytes -= size(events.remove(at: index)); break
-                }
-            }
-            return false
-        }
-        if let rank = Self.refreshRank(event), let last = events.last, let lastRank = Self.refreshRank(last) {
-            if rank < lastRank { return true }
-            if bytes - size(last) + size(event) <= byteLimit {
-                bytes -= size(events.removeLast())
-                append(event)
-                return true
-            }
-        }
-        return false
     }
 
     private func isProgress(_ event: EbbEvent) -> Bool {
