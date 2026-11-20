@@ -76,7 +76,7 @@ func Load(r io.Reader) (*Tree, error) {
 	if err != nil {
 		return nil, err
 	}
-	br := bufio.NewReaderSize(zr, 1<<20)
+	br := bufio.NewReaderSize(zr, 128<<10)
 	get := func(v any) error { return binary.Read(br, le, v) }
 	head := make([]byte, len(magic))
 	if _, err := io.ReadFull(br, head); err != nil || string(head) != magic {
@@ -104,7 +104,7 @@ func Load(r io.Reader) (*Tree, error) {
 		smallCount: make([]uint32, n), maxMtime: make([]int64, n), ownMtime: make([]int64, n)}
 	for _, v := range []any{t.parent, t.first, t.next, t.nameOff, t.nameLen, t.depth, t.markers, t.kind, t.flags, t.alloc, t.unique,
 		t.logical, t.smallAlloc, t.files, t.smallCount, t.maxMtime, t.ownMtime} {
-		if err := get(v); err != nil {
+		if err := readColumn(br, v); err != nil {
 			return nil, err
 		}
 	}
@@ -141,6 +141,48 @@ func Load(r io.Reader) (*Tree, error) {
 		return nil, err
 	}
 	return t, nil
+}
+
+func readColumn(r *bufio.Reader, column any) error {
+	switch values := column.(type) {
+	case []uint16:
+		return decodeColumn(r, values)
+	case []uint32:
+		return decodeColumn(r, values)
+	case []uint64:
+		return decodeColumn(r, values)
+	case []int64:
+		return decodeColumn(r, values)
+	case []Kind:
+		return decodeColumn(r, values)
+	case []Flag:
+		return decodeColumn(r, values)
+	default:
+		return errors.New("unsupported tree column")
+	}
+}
+
+// Decode directly from the reader's buffer rather than making a temporary
+// copy of each full column. Peek keeps the bytes valid through decoding.
+func decodeColumn[T ~uint8 | uint16 | uint32 | uint64 | int64](r *bufio.Reader, values []T) error {
+	var zero T
+	width := binary.Size(zero)
+	for len(values) > 0 {
+		count := min(len(values), r.Size()/width)
+		size := count * width
+		data, err := r.Peek(size)
+		if err != nil {
+			return err
+		}
+		if _, err := binary.Decode(data, le, values[:count]); err != nil {
+			return err
+		}
+		if _, err := r.Discard(size); err != nil {
+			return err
+		}
+		values = values[count:]
+	}
+	return nil
 }
 
 const (

@@ -222,6 +222,11 @@ func TestLoadRejectsCorrupt(t *testing.T) {
 	if err := corrupt(func(b []byte) []byte { return b[:len(b)/2] }); err == nil {
 		t.Fatal("truncated file accepted")
 	}
+	badChecksum := append([]byte(nil), good.Bytes()...)
+	badChecksum[len(badChecksum)-8] ^= 1 // The gzip trailer begins with the file CRC.
+	if _, err := Load(bytes.NewReader(badChecksum)); err == nil {
+		t.Fatal("damaged gzip checksum accepted")
+	}
 }
 
 func gunzip(t *testing.T, b []byte) []byte {

@@ -3,6 +3,7 @@ package tree
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -154,5 +155,34 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	}
 	if got.Path(leaf) != "/r/a/é.bin" || got.Reclaimable(tr.Root()) != tr.Reclaimable(tr.Root()) {
 		t.Fatal("path or links lost")
+	}
+}
+
+func TestSaveLoadAcrossColumnChunks(t *testing.T) {
+	tr := synthetic(12_000, 10)
+	var leaf ID
+	tr.Write(func(w *Writer) {
+		dir := w.AddDir(tr.Root(), []byte("arşiv"), -90, FlagProject)
+		leaf = w.AddFile(dir, []byte("東京.bin"), KindFile, 8<<20, 2<<20, 9<<20, -45, FlagClone)
+	})
+	tr.Finish()
+	var encoded bytes.Buffer
+	if err := tr.Save(&encoded); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(&encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Len() != tr.Len() || !slices.Equal(loaded.first, tr.first) || !slices.Equal(loaded.next, tr.next) || !slices.Equal(loaded.depth, tr.depth) {
+		t.Fatal("saved tree structure changed")
+	}
+	for i := range tr.Len() {
+		if want, got := tr.Node(ID(i)), loaded.Node(ID(i)); got != want {
+			t.Fatalf("node %d: got %+v, want %+v", i, got, want)
+		}
+	}
+	if loaded.Path(leaf) != "/r/arşiv/東京.bin" {
+		t.Fatalf("saved path changed: %s", loaded.Path(leaf))
 	}
 }
