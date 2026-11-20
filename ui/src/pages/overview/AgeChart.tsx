@@ -27,14 +27,14 @@ export function AgeChart() {
         <div className={`cols${enter ? " enter" : ""}`} style={{ ["--n" as string]: b.length }} role="img" aria-label={b.map((x) => `${x.label}: ${bytes(x.bytes)}`).join(", ")}>
           {b.map((x, i) => (
             <div key={x.label} className="col" data-tip={`Last changed: ${x.label.toLowerCase()}`} data-value={`${bytes(x.bytes)} · ${percent(x.bytes / total)}`} style={{ ["--i" as string]: i }}>
-              <span className="col-value num">{bytes(x.bytes)}</span>
-              <span className="col-bar" style={{ height: `${Math.max(1, (x.bytes / max) * 78)}%`, background: ageColor(i, b.length) }} />
+              {x.bytes > 0 && <span className="col-value num">{bytes(x.bytes)}</span>}
+              <span className="col-bar" style={{ height: x.bytes > 0 ? `${Math.max(2, (x.bytes / max) * 78)}%` : 2, background: x.bytes > 0 ? ageColor(i, b.length) : "var(--line-strong)" }} />
             </div>
           ))}
         </div>
         <div className="col-labels" style={{ ["--n" as string]: b.length }} aria-hidden>
           {b.map((x) => (
-            <span key={x.label}>{x.label}</span>
+            <span key={x.label} className={x.bytes > 0 ? undefined : "faint"}>{x.label}</span>
           ))}
         </div>
       </div>
