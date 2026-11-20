@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -577,6 +576,7 @@ func TestInteractiveScanFallsBackInsteadOfWaitingForJournalRecovery(t *testing.T
 	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
 	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
 	defer cancel()
+	logged := fullScansLogged(a)
 	var phases []string
 	result, err := a.Scan(ctx, ScanOptions{Root: home}, func(p walk.Progress) {
 		if p.Phase != "" {
@@ -589,7 +589,7 @@ func TestInteractiveScanFallsBackInsteadOfWaitingForJournalRecovery(t *testing.T
 	if !slices.Contains(phases, "checking-changes") || !slices.Contains(phases, "reading-files") || !slices.Contains(phases, "analyzing") {
 		t.Fatalf("scan phases: %v", phases)
 	}
-	assertFallbackLog(t, a, home, "the change history replay did not finish in time")
+	assertFullScanLogged(t, logged(), home, "the change history replay did not finish in time")
 }
 
 func TestHistoryReplayPastTheOldQuietBoundStaysIncremental(t *testing.T) {
@@ -633,6 +633,7 @@ func TestHistoryReplayPastTheOldQuietBoundStaysIncremental(t *testing.T) {
 		a.mu.Lock()
 		a.watch = w
 		a.mu.Unlock()
+		logged := fullScansLogged(a)
 		checks, waited := 0, time.Duration(0)
 		res, err := a.Scan(context.Background(), ScanOptions{Root: home}, func(p walk.Progress) {
 			if p.Phase != "checking-changes" {
@@ -649,8 +650,8 @@ func TestHistoryReplayPastTheOldQuietBoundStaysIncremental(t *testing.T) {
 		if !res.Meta.Incremental || checks < 2 || waited < time.Second {
 			t.Fatalf("incremental=%v checks=%d waited=%s", res.Meta.Incremental, checks, waited)
 		}
-		if log, err := os.ReadFile(a.statePath("daemon.log")); err == nil && strings.Contains(string(log), "changes unknown") {
-			t.Fatalf("incremental scan logged a fallback: %s", log)
+		if whys := logged(); len(whys) > 0 {
+			t.Fatalf("incremental scan logged a full scan: %v", whys)
 		}
 	})
 }
@@ -681,6 +682,7 @@ func TestUnconfirmedChangeStreamLogsTheFullScan(t *testing.T) {
 	a.mu.Lock()
 	a.watch = w
 	a.mu.Unlock()
+	logged := fullScansLogged(a)
 	res, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -688,18 +690,80 @@ func TestUnconfirmedChangeStreamLogsTheFullScan(t *testing.T) {
 	if res.Meta.Incremental {
 		t.Fatal("unconfirmed change stream was trusted")
 	}
-	assertFallbackLog(t, a, home, "the change stream did not confirm it was caught up")
+	assertFullScanLogged(t, logged(), home, "the change stream did not confirm it was caught up")
 }
 
-func assertFallbackLog(t *testing.T, a *App, home, why string) {
-	t.Helper()
-	log, err := os.ReadFile(a.statePath("daemon.log"))
-	if err != nil {
-		t.Fatal(err)
+// fullScansLogged records why scans of a had to read everything.
+func fullScansLogged(a *App) func() []string {
+	var mu sync.Mutex
+	var whys []string
+	a.SetChangesUnknownHandler(func(why string) {
+		mu.Lock()
+		defer mu.Unlock()
+		whys = append(whys, why)
+	})
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(whys)
 	}
-	line := "full scan started (changes unknown: " + why + ")"
-	if !strings.Contains(string(log), line) || strings.Contains(string(log), home) {
-		t.Fatalf("fallback log: %s", log)
+}
+
+func assertFullScanLogged(t *testing.T, whys []string, home, why string) {
+	t.Helper()
+	if !slices.Equal(whys, []string{why}) || strings.Contains(strings.Join(whys, "\n"), home) {
+		t.Fatalf("full scan reasons: %v", whys)
+	}
+}
+
+func TestCancelledCheckForChangesReturnsAtOnce(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		done bool // the replay finished, so the wait is for the flush
+	}{{"replay", false}, {"flush", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, home := cleanApp(t)
+			last, err := a.Last()
+			if err != nil {
+				t.Fatal(err)
+			}
+			last.Meta.EventID = 100
+			last.Meta.FSEvents = "fixture-volume"
+			logged := fullScansLogged(a)
+			synctest.Test(t, func(t *testing.T) {
+				set := newChanges(func(p string) (string, bool) { return p, true }, "")
+				if tc.done {
+					set.add([]fsevents.Event{{ID: 101, Flags: fsevents.HistoryDone}})
+				}
+				w := &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
+				a.mu.Lock()
+				a.watch = w
+				a.mu.Unlock()
+				ctx, cancel := context.WithCancel(context.Background())
+				feeding := make(chan struct{})
+				go func() {
+					defer close(feeding)
+					for id := uint64(101); ctx.Err() == nil; id++ {
+						set.add([]fsevents.Event{{Path: filepath.Join(home, "w"), ID: id}})
+						time.Sleep(50 * time.Millisecond)
+					}
+				}()
+				time.AfterFunc(3*time.Second, cancel)
+				started := time.Now()
+				var phases []string
+				_, err := a.Scan(ctx, ScanOptions{Root: home}, func(p walk.Progress) { phases = append(phases, p.Phase) })
+				if waited := time.Since(started); waited > 3*time.Second+100*time.Millisecond {
+					t.Fatalf("cancelled check returned after %s", waited)
+				}
+				if err == nil || slices.Contains(phases, "reading-files") {
+					t.Fatalf("cancelled check went on: err=%v phases=%v", err, phases)
+				}
+				<-feeding
+			})
+			if whys := logged(); len(whys) > 0 {
+				t.Fatalf("cancelled check logged a full scan: %v", whys)
+			}
+		})
 	}
 }
 

@@ -76,6 +76,7 @@ func Run(ctx context.Context, a *app.App, opt Options) error {
 		d.opt.Out = io.Discard
 	}
 	svc.TrimLog(d.dir, maxLog)
+	a.SetChangesUnknownHandler(d.logFull)
 	defer func() {
 		d.st.PID, d.st.Waiting = 0, false
 		d.save()
@@ -225,7 +226,7 @@ func (d *daemon) check(ctx context.Context) {
 	d.st.LastWork, d.st.LastWorkAt = work.String(), now
 	// A full scan takes minutes: the log says why one was needed.
 	if work == Full && c.Lost && why != "" {
-		d.logf("full scan started (changes unknown: %s)", why)
+		d.logFull(why)
 		return
 	}
 	d.logf("%s scan started", work)
@@ -260,6 +261,8 @@ func (d *daemon) lastFull(last *app.ScanResult) time.Time {
 	}
 	return time.Time{}
 }
+
+func (d *daemon) logFull(why string) { d.logf("full scan started (changes unknown: %s)", why) }
 
 func (d *daemon) save() { _ = svc.WriteStatus(d.dir, d.st) }
 

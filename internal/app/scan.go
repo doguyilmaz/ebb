@@ -87,6 +87,9 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		if out, ok, err := a.update(ctx, root, wopt, progress); ok {
 			return out, err
 		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 	}
 	// Taken before the walk, so whatever changes while it runs is replayed by the next update.
 	eventID, uuid := fsevents.Current(), fsevents.UUID(root)

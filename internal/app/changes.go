@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -36,14 +35,10 @@ const maxUpdate = 60_000
 // recoveryWindow means an overload that does not end, and the set is lost;
 // the next scan reads everything, as it always did.
 const (
-	calmFor        = 5 * time.Second
-	calmMax        = 30 * time.Second
-	maxRecoveries  = 8
-	recoveryWindow = 10 * time.Minute
-	// syncTimeout bounds one flush, including the history replay on the first one.
-	// An interactive scan uses that same bound while events are still arriving,
-	// gives up after interactiveQuiet when they are not, and never waits out
-	// replayCap (a full walk of the data volume is much longer).
+	calmFor          = 5 * time.Second
+	calmMax          = 30 * time.Second
+	maxRecoveries    = 8
+	recoveryWindow   = 10 * time.Minute
 	syncTimeout      = 5 * time.Second
 	interactiveQuiet = time.Second
 	replayCap        = 12 * time.Second
@@ -448,12 +443,11 @@ func (a *App) rewatch(r *ScanResult) {
 
 // changesSince finds what changed after the last scan: from the live watcher
 // when one runs, otherwise by replaying the history once. ok is false when
-// only a full scan can be trusted. pulse, when set, is called while this waits
-// so the scan stays on the checking-changes phase.
+// only a full scan can be trusted. pulse is called while it waits.
 func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, pulse func(time.Duration)) (changeSet, *changes, bool) {
 	root := last.Tree.RootPath()
 	if last.Meta.EventID == 0 || last.Meta.FSEvents == "" {
-		a.logFallback("the last scan did not record where the volume's change history stood")
+		a.fullScanNeeded("the last scan did not record where the volume's change history stood")
 		return changeSet{}, nil, false
 	}
 	a.mu.Lock()
@@ -464,111 +458,89 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, p
 		defer func() { w.stop(); <-w.ended }()
 	}
 	set := w.set
-	started := time.Now()
-	pulseCtx, stopPulse := context.WithCancel(ctx)
-	pulseDone := make(chan struct{})
-	go func() {
-		defer close(pulseDone)
-		pulseChecking(pulseCtx, started, pulse)
-	}()
-	defer func() { stopPulse(); <-pulseDone }()
+	defer pulseEvery(ctx, pulse)()
+	started, limit := time.Now(), interactiveQuiet
 	for {
-		if ctx.Err() != nil {
-			return changeSet{}, nil, false
-		}
-		if !waitReplay(ctx, set, gentle) {
-			if ctx.Err() != nil {
-				return changeSet{}, nil, false
+		var why string
+		switch {
+		case !waitReplay(ctx, set, gentle, started, &limit):
+			why = "the change history replay did not finish in time"
+		case set.report().Lost:
+		case !w.sync(ctx):
+			why = "the change stream did not confirm it was caught up"
+		default:
+			s, ok, again := set.takeSettled()
+			if again {
+				continue
 			}
-			a.logFallback(fallbackWhy(set, "the change history replay did not finish in time"))
-			return changeSet{}, nil, false
-		}
-		if set.report().Lost {
-			a.logFallback(fallbackWhy(set, "the recorded changes cannot be trusted"))
-			return changeSet{}, nil, false
-		}
-		syncCtx, cancel := context.WithTimeout(ctx, syncTimeout)
-		synced := w.sync(syncCtx)
-		syncErr := syncCtx.Err()
-		cancel()
-		if !synced {
-			if ctx.Err() != nil {
-				return changeSet{}, nil, false
+			if ok {
+				return s, set, true
 			}
-			why := "the change stream did not confirm it was caught up"
-			if syncErr != nil {
-				why = "the change history replay did not finish in time"
-			}
-			a.logFallback(fallbackWhy(set, why))
-			return changeSet{}, nil, false
 		}
-		if s, ok, again := set.takeSettled(); !again {
-			if !ok {
-				a.logFallback(fallbackWhy(set, "the recorded changes cannot be trusted"))
-			}
-			return s, set, ok
+		if r := set.report(); r.Lost {
+			why = r.LostWhy
 		}
+		if ctx.Err() == nil {
+			a.fullScanNeeded(why)
+		}
+		return changeSet{}, nil, false
 	}
 }
 
-// waitReplay blocks until the history replay has settled. An interactive scan
-// keeps waiting while events are still arriving, and stops at interactiveQuiet
-// when they are not. A drop recovery is not that replay.
-func waitReplay(ctx context.Context, set *changes, gentle bool) bool {
+// waitReplay waits until the set is ready: up to a minute after started for a
+// background scan, otherwise up to limit, which grows while replayed events
+// keep arriving.
+func waitReplay(ctx context.Context, set *changes, gentle bool, started time.Time, limit *time.Duration) bool {
 	if gentle {
-		gctx, cancel := context.WithTimeout(ctx, time.Minute)
+		ctx, cancel := context.WithDeadline(ctx, started.Add(time.Minute))
 		defer cancel()
-		return set.waitReady(gctx)
+		return set.waitReady(ctx)
 	}
-	started := time.Now()
-	deadline := started.Add(interactiveQuiet)
 	last, _ := set.replayState()
 	for {
-		if ctx.Err() != nil || !time.Now().Before(deadline) {
+		left := *limit - time.Since(started)
+		if left <= 0 {
 			return false
 		}
-		slice := 100 * time.Millisecond
-		if left := time.Until(deadline); left < slice {
-			slice = left
-		}
-		wctx, cancel := context.WithTimeout(ctx, slice)
+		wctx, cancel := context.WithTimeout(ctx, min(100*time.Millisecond, left))
 		ready := set.waitReady(wctx)
 		cancel()
-		id, ph := set.replayState()
-		switch {
+		if ready || ctx.Err() != nil {
+			return ready
+		}
+		switch id, ph := set.replayState(); {
 		case ph == restarting:
-			if limit := started.Add(interactiveQuiet); deadline.After(limit) {
-				deadline = limit
-			}
+			*limit = min(*limit, interactiveQuiet)
 		case id != last:
 			last = id
-			if ext := time.Now().Add(syncTimeout); ext.After(deadline) {
-				deadline = ext
-			}
-			if cap := started.Add(replayCap); deadline.After(cap) {
-				deadline = cap
-			}
-		}
-		if ready {
-			return ctx.Err() == nil
+			*limit = max(*limit, min(time.Since(started)+syncTimeout, replayCap))
 		}
 	}
 }
 
-func pulseChecking(ctx context.Context, started time.Time, pulse func(time.Duration)) {
-	if pulse == nil {
-		return
+// pulseEvery calls fn every 100 ms with the time since it started, until the
+// returned stop is called.
+func pulseEvery(ctx context.Context, fn func(time.Duration)) (stop func()) {
+	if fn == nil {
+		return func() {}
 	}
-	tick := time.NewTicker(100 * time.Millisecond)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-tick.C:
-			pulse(now.Sub(started))
+	ctx, cancel := context.WithCancel(ctx)
+	exited := make(chan struct{})
+	go func() {
+		defer close(exited)
+		started := time.Now()
+		tick := time.NewTicker(100 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-tick.C:
+				fn(now.Sub(started))
+			}
 		}
-	}
+	}()
+	return func() { cancel(); <-exited }
 }
 
 func (c *changes) replayState() (last uint64, ph phase) {
@@ -577,23 +549,13 @@ func (c *changes) replayState() (last uint64, ph phase) {
 	return c.last, c.phase
 }
 
-func fallbackWhy(set *changes, fallback string) string {
-	if r := set.report(); r.Lost && r.LostWhy != "" {
-		return r.LostWhy
+func (a *App) fullScanNeeded(why string) {
+	a.mu.Lock()
+	fn := a.changesUnknown
+	a.mu.Unlock()
+	if fn != nil && why != "" {
+		fn(why)
 	}
-	return fallback
-}
-
-func (a *App) logFallback(why string) {
-	if why == "" {
-		return
-	}
-	f, err := os.OpenFile(a.statePath("daemon.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	fmt.Fprintf(f, "%s full scan started (changes unknown: %s)\n", time.Now().Format(time.RFC3339), why)
-	f.Close()
 }
 
 // Changes says how many folders changed since the last scan, for the UI.

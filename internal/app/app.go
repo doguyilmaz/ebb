@@ -108,6 +108,8 @@ type App struct {
 	// externalDupesReload is called after Duplicates reads a result saved by
 	// another ebb process. The server uses it to refresh the duplicates page.
 	externalDupesReload func()
+	// changesUnknown is told why a scan reads everything instead of only what changed.
+	changesUnknown func(why string)
 }
 
 func New(env sys.Env) (*App, error) {
@@ -163,6 +165,14 @@ func (a *App) SetExternalReloadHandler(fn func(*ScanResult)) {
 func (a *App) SetExternalDuplicatesReloadHandler(fn func()) {
 	a.mu.Lock()
 	a.externalDupesReload = fn
+	a.mu.Unlock()
+}
+
+// SetChangesUnknownHandler installs the notification told why a scan reads
+// everything instead of only what changed.
+func (a *App) SetChangesUnknownHandler(fn func(why string)) {
+	a.mu.Lock()
+	a.changesUnknown = fn
 	a.mu.Unlock()
 }
 
