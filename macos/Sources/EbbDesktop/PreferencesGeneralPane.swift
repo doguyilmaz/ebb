@@ -28,7 +28,7 @@ struct PreferencesGeneralPane: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Get a low-space reminder before your disk fills up.").foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
-                        PreferenceTextField("20", text: $state.lowSpace, label: "Low-space reminder in GB",
+                        PreferenceTextField(engineEditable ? "20" : "", text: $state.lowSpace, label: "Low-space reminder in GB",
                             hint: state.lowSpaceIssue ?? "Enter a whole number from 0 to 100000. Zero turns reminders off.",
                             style: .largeNumber)
                             .fixedSize()

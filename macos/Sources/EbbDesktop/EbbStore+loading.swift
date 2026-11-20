@@ -214,6 +214,7 @@ extension EbbStore {
                 try Task.checkCancellation()
                 guard pages.request == request, settingsReadRequest == request else { return }
                 settings = value
+                preferencesState.accept(value)
             case .background, .maintenance, .systemActivity, .homebrew: break // Local native tools own their state.
             }
             if pages.request == request {

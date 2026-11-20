@@ -33,10 +33,22 @@ struct PreferencesView: View {
                     }
                 }
             }.padding(.horizontal, 24).frame(height: 86)
-            Picker("Settings category", selection: $page) {
-                ForEach(PreferencesPage.allCases) { Text($0.title).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 560, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 18)
+            HStack(spacing: 12) {
+                Picker("Settings category", selection: $page) {
+                    ForEach(PreferencesPage.allCases) { Text($0.title).tag($0) }
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Spacer(minLength: 0)
+                if page != .connections && store.settings == nil && (store.client == nil || (store.pages.loadedSections.contains(.settings) && !store.loading)) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "info.circle").foregroundStyle(EbbTheme.blue)
+                        Text(store.client == nil ? "Connect to edit scan settings." : "Scan settings unavailable.")
+                            .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                        if store.client != nil {
+                            Button("Reload") { Task { await store.loadSettings() } }.controlSize(.small)
+                        }
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 28).padding(.horizontal, 24).padding(.bottom, 18)
             ZStack {
                 if hasVisitedConnections {
                     WorkspaceScrollView {
@@ -49,15 +61,6 @@ struct PreferencesView: View {
                 if page != .connections {
                     WorkspaceScrollView {
                         VStack(alignment: .leading, spacing: 18) {
-                            if store.settings == nil {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "info.circle").foregroundStyle(EbbTheme.blue)
-                                    Text(store.client == nil ? "Connect to the local engine to edit scan preferences." : "Scan preferences are not available yet.")
-                                        .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
-                                    Spacer()
-                                    Button("Reload") { Task { await store.loadSettings() } }.disabled(store.client == nil)
-                                }
-                            }
                             switch page {
                             case .general:
                                 PreferencesGeneralPane(state: state, appearance: $appearance, showMenuBar: $showMenuBar, engineEditable: engineEditable) { page = .connections }
@@ -77,6 +80,7 @@ struct PreferencesView: View {
         }.font(.system(size: 14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(.bordered).controlSize(.large)
             .onAppear { read() }.onChange(of: store.settings) { _ in read() }
             .onChange(of: page) { if $0 == .connections { hasVisitedConnections = true } }
+            .task { if store.settings == nil { await store.loadSettings() } }
     }
 
     private var footer: some View {

@@ -5,11 +5,11 @@ import EbbCore
 final class PreferencesState: ObservableObject {
     @Published var root = ""
     @Published var threads = 0
-    @Published var staleDays = "90"
-    @Published var largeFile = "1GB"
+    @Published var staleDays = ""
+    @Published var largeFile = ""
     @Published var protect = ""
     @Published var background = true
-    @Published var lowSpace = "20"
+    @Published var lowSpace = ""
     @Published var saving = false
     @Published var saved = false
     @Published var saveError: String?

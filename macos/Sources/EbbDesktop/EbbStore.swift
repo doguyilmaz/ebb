@@ -308,6 +308,8 @@ final class EbbStore: ObservableObject {
             let value: EbbCore.Settings = try await client.get("/settings")
             guard self.client === client, settingsReadRequest == request, !Task.isCancelled else { return }
             settings = value
+            preferencesState.accept(value)
+            revealDisplayedSectionIfReady()
         } catch { if self.client === client, settingsReadRequest == request, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
@@ -530,6 +532,7 @@ final class EbbStore: ObservableObject {
             guard self.client === client, settingsSaveRequest == request, !Task.isCancelled else { return false }
             settingsReadRequest = UUID()
             self.settings = saved
+            preferencesState.accept(saved)
             return true
         } catch {
             if self.client === client, settingsSaveRequest == request, !Task.isCancelled { self.error = error.localizedDescription }
