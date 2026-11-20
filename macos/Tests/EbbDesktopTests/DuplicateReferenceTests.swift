@@ -46,10 +46,11 @@ final class DuplicateReferenceTests: XCTestCase {
     }
 
     func testSwitchingBetweenBroadAndReferenceResultsKeepsRightHandActionsVisible() async throws {
-        let store = try OverviewFixture.store(); store.section = .duplicates
+        let store = try OverviewFixture.store()
         store.engineCapabilities = ["duplicate-reference-search-v1", "verified-duplicate-removal-v1"]
         let group = DuplicateGroup(size: 4_000_000, copies: [.init(path: "/tmp/ebb-desktop-qa-fixture/SampleDisk/Duplicate preview QA — long workspace/Originals/original.png"), .init(path: "/tmp/ebb-desktop-qa-fixture/SampleDisk/Duplicate preview QA — long workspace/Copies/copy.png")])
         store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "initial", groups: [group], verification: "stable-files-v1"))
+        store.section = .duplicates
         let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store), size: .init(width: 1200, height: 740))
         defer { window.contentView = nil }
         for index in 0..<4 {
