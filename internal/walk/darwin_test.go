@@ -185,7 +185,9 @@ func TestOwnTrashLinkIsNotFollowed(t *testing.T) {
 
 func TestBulkReadHonorsCancellationBeforeTheNextNativeBatch(t *testing.T) {
 	root, err := filepath.EvalSymlinks(fixture(t))
-    if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	fd, err := syscall.Open(root, openFlags, 0)
 	if err != nil {
 		t.Fatal(err)
