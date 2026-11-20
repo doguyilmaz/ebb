@@ -32,7 +32,7 @@ export function ListView({ path, onOpen, onPick }: { path: string; onOpen: (p: s
   const total = rows.reduce((n, r) => n + r.alloc, 0) || 1;
   const virt = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => 38, overscan: 12 });
 
-  if (children.error) return <Problem error={children.error} />;
+  if (children.error) return <Problem error={children.error} onRetry={() => children.refetch()} card={false} />;
   if (!children.data) return <Loading />;
   const head = (s: Sort, label: string) => (
     <button className="th" aria-pressed={sort === s} onClick={() => setSort(s)}>

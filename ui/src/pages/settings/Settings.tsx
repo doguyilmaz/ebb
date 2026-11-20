@@ -76,7 +76,7 @@ function Scan() {
   const staleId = useId();
   const largeId = useId();
   useEffect(() => setDraft(settings.data ?? null), [settings.data]);
-  if (settings.error) return <Problem error={settings.error} />;
+  if (settings.error) return <Problem error={settings.error} onRetry={() => settings.refetch()} />;
   if (!draft) return <Loading />;
   const set = <K extends keyof S>(k: K, v: S[K]) => setDraft({ ...draft, [k]: v });
   return (

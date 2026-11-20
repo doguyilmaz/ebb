@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartLine } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useDiff, useHistory } from "#/api/hooks.ts";
 import { baseName, bytes, count } from "#/lib/format.ts";
 import { PageHead } from "#/ui/PageHead.tsx";
 import { Select } from "#/ui/Select.tsx";
-import { Loading, Problem } from "#/ui/states.tsx";
+import { Empty, Loading, Problem } from "#/ui/states.tsx";
 import { Timeline } from "./Timeline.tsx";
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -24,7 +24,7 @@ export default function HistoryPage() {
     }
   }, [snaps, from, to]);
   const diff = useDiff(from ?? "", to ?? "");
-  if (history.error) return <Problem error={history.error} />;
+  if (history.error) return <Problem error={history.error} onRetry={() => history.refetch()} />;
   if (!history.data) return <Loading label="Reading the history…" />;
   const pick = (id: string) => {
     if (id === to || id === from) return;
@@ -41,7 +41,9 @@ export default function HistoryPage() {
     <>
       <PageHead title="History" sub="How the disk filled up over time. Every scan is kept; pick two to see what grew and what shrank between them." />
       {snaps.length < 2 ? (
-        <p className="empty card">After a second scan, this shows how space changed. Scan again any time; it takes seconds.</p>
+        <Empty icon={ChartLine} title="One scan so far">
+          After a second scan, this shows how space changed. Scan again any time; it takes seconds.
+        </Empty>
       ) : (
         <>
           <section className="card">
