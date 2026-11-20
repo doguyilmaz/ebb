@@ -16,7 +16,7 @@ struct VolumeBarView: View {
                 Text("\(DiskFormat.bytes(disk.used)) used of \(DiskFormat.bytes(disk.capacity))").font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
             ProgressView(value: Double(disk.used), total: Double(max(1, disk.capacity)))
-                .progressViewStyle(.linear).tint(.accentColor).controlSize(.regular)
+                .progressViewStyle(.linear).tint(EbbTheme.tide).controlSize(.regular)
                 .accessibilityLabel("Used disk space")
                 .animation(EbbMotion.morph(reduceMotion: reduceMotion), value: disk.used)
             HStack(spacing: 22) {

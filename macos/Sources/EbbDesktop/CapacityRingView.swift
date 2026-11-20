@@ -12,11 +12,11 @@ struct CapacityRingView: View {
         ZStack {
             Circle().stroke(EbbTheme.line.opacity(0.45), lineWidth: 14)
             Circle().trim(from: 0, to: max(0, fraction - 0.003))
-                .stroke(AngularGradient(colors: [EbbTheme.blue.opacity(0.7), EbbTheme.blue], center: .center), style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .stroke(AngularGradient(colors: [EbbTheme.tide.opacity(0.7), EbbTheme.tide], center: .center), style: StrokeStyle(lineWidth: 14, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             if fraction < 0.995 {
                 Circle().trim(from: min(1, fraction + 0.005), to: 0.995)
-                    .stroke(EbbTheme.tide, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
+                    .stroke(EbbTheme.line, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
             }
             VStack(spacing: 5) {
                 Text(DiskFormat.bytes(free)).font(EbbTheme.number(diameter * 0.155)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)

@@ -27,8 +27,8 @@ struct StorageCapacitySummary: View {
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 GeometryReader { geometry in
-                    Capsule().fill(EbbTheme.tide.opacity(0.24))
-                    Capsule().fill(EbbTheme.blue.opacity(0.8)).frame(width: geometry.size.width * fraction)
+                    Capsule().fill(EbbTheme.line)
+                    Capsule().fill(EbbTheme.tide).frame(width: geometry.size.width * fraction)
                 }.frame(height: 5).accessibilityHidden(true)
                 HStack(spacing: 6) {
                     Text(capacity > 0 ? "\(DiskFormat.bytes(used)) used of \(DiskFormat.bytes(capacity))" : (readPhase == .pending ? "" : "No capacity recorded for this scan"))
