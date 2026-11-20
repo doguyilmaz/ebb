@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -39,6 +40,13 @@ const (
 	calmMax        = 30 * time.Second
 	maxRecoveries  = 8
 	recoveryWindow = 10 * time.Minute
+	// syncTimeout bounds one flush, including the history replay on the first one.
+	// An interactive scan uses that same bound while events are still arriving,
+	// gives up after interactiveQuiet when they are not, and never waits out
+	// replayCap (a full walk of the data volume is much longer).
+	syncTimeout      = 5 * time.Second
+	interactiveQuiet = time.Second
+	replayCap        = 12 * time.Second
 )
 
 // phase tracks whether journal replay/recovery is complete. Live FSEvents
@@ -286,7 +294,7 @@ type watcher struct {
 // sync asks for a positive delivery boundary. A timeout or negative response
 // never authorizes publishing an incomplete incremental update.
 func (w *watcher) sync(ctx context.Context) bool {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, syncTimeout)
 	defer cancel()
 	done := make(chan bool, 1)
 	select {
@@ -440,10 +448,12 @@ func (a *App) rewatch(r *ScanResult) {
 
 // changesSince finds what changed after the last scan: from the live watcher
 // when one runs, otherwise by replaying the history once. ok is false when
-// only a full scan can be trusted.
-func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool) (changeSet, *changes, bool) {
+// only a full scan can be trusted. pulse, when set, is called while this waits
+// so the scan stays on the checking-changes phase.
+func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, pulse func(time.Duration)) (changeSet, *changes, bool) {
 	root := last.Tree.RootPath()
 	if last.Meta.EventID == 0 || last.Meta.FSEvents == "" {
+		a.logFallback("the last scan did not record where the volume's change history stood")
 		return changeSet{}, nil, false
 	}
 	a.mu.Lock()
@@ -454,27 +464,136 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool) (
 		defer func() { w.stop(); <-w.ended }()
 	}
 	set := w.set
-	// A drop can come in with the flush; then the set is incomplete again
-	// until the replay that fills the gap is done.
-	// Interactive scans should read the disk rather than wait up to a minute
-	// for a dropped/backlogged journal to recover. Background scans can wait.
-	wait := time.Second
-	if gentle {
-		wait = time.Minute
-	}
-	ctx, cancel := context.WithTimeout(ctx, wait)
-	defer cancel()
+	started := time.Now()
+	pulseCtx, stopPulse := context.WithCancel(ctx)
+	pulseDone := make(chan struct{})
+	go func() {
+		defer close(pulseDone)
+		pulseChecking(pulseCtx, started, pulse)
+	}()
+	defer func() { stopPulse(); <-pulseDone }()
 	for {
-		if !set.waitReady(ctx) {
+		if ctx.Err() != nil {
 			return changeSet{}, nil, false
 		}
-		if !w.sync(ctx) {
+		if !waitReplay(ctx, set, gentle) {
+			if ctx.Err() != nil {
+				return changeSet{}, nil, false
+			}
+			a.logFallback(fallbackWhy(set, "the change history replay did not finish in time"))
 			return changeSet{}, nil, false
 		}
-		if s, ok, wait := set.takeSettled(); !wait {
+		if set.report().Lost {
+			a.logFallback(fallbackWhy(set, "the recorded changes cannot be trusted"))
+			return changeSet{}, nil, false
+		}
+		syncCtx, cancel := context.WithTimeout(ctx, syncTimeout)
+		synced := w.sync(syncCtx)
+		syncErr := syncCtx.Err()
+		cancel()
+		if !synced {
+			if ctx.Err() != nil {
+				return changeSet{}, nil, false
+			}
+			why := "the change stream did not confirm it was caught up"
+			if syncErr != nil {
+				why = "the change history replay did not finish in time"
+			}
+			a.logFallback(fallbackWhy(set, why))
+			return changeSet{}, nil, false
+		}
+		if s, ok, again := set.takeSettled(); !again {
+			if !ok {
+				a.logFallback(fallbackWhy(set, "the recorded changes cannot be trusted"))
+			}
 			return s, set, ok
 		}
 	}
+}
+
+// waitReplay blocks until the history replay has settled. An interactive scan
+// keeps waiting while events are still arriving, and stops at interactiveQuiet
+// when they are not. A drop recovery is not that replay.
+func waitReplay(ctx context.Context, set *changes, gentle bool) bool {
+	if gentle {
+		gctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		return set.waitReady(gctx)
+	}
+	started := time.Now()
+	deadline := started.Add(interactiveQuiet)
+	last, _ := set.replayState()
+	for {
+		if ctx.Err() != nil || !time.Now().Before(deadline) {
+			return false
+		}
+		slice := 100 * time.Millisecond
+		if left := time.Until(deadline); left < slice {
+			slice = left
+		}
+		wctx, cancel := context.WithTimeout(ctx, slice)
+		ready := set.waitReady(wctx)
+		cancel()
+		id, ph := set.replayState()
+		switch {
+		case ph == restarting:
+			if limit := started.Add(interactiveQuiet); deadline.After(limit) {
+				deadline = limit
+			}
+		case id != last:
+			last = id
+			if ext := time.Now().Add(syncTimeout); ext.After(deadline) {
+				deadline = ext
+			}
+			if cap := started.Add(replayCap); deadline.After(cap) {
+				deadline = cap
+			}
+		}
+		if ready {
+			return ctx.Err() == nil
+		}
+	}
+}
+
+func pulseChecking(ctx context.Context, started time.Time, pulse func(time.Duration)) {
+	if pulse == nil {
+		return
+	}
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-tick.C:
+			pulse(now.Sub(started))
+		}
+	}
+}
+
+func (c *changes) replayState() (last uint64, ph phase) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.last, c.phase
+}
+
+func fallbackWhy(set *changes, fallback string) string {
+	if r := set.report(); r.Lost && r.LostWhy != "" {
+		return r.LostWhy
+	}
+	return fallback
+}
+
+func (a *App) logFallback(why string) {
+	if why == "" {
+		return
+	}
+	f, err := os.OpenFile(a.statePath("daemon.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	fmt.Fprintf(f, "%s full scan started (changes unknown: %s)\n", time.Now().Format(time.RFC3339), why)
+	f.Close()
 }
 
 // Changes says how many folders changed since the last scan, for the UI.

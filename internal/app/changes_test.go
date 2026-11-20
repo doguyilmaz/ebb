@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -587,6 +589,118 @@ func TestInteractiveScanFallsBackInsteadOfWaitingForJournalRecovery(t *testing.T
 	if !slices.Contains(phases, "checking-changes") || !slices.Contains(phases, "reading-files") || !slices.Contains(phases, "analyzing") {
 		t.Fatalf("scan phases: %v", phases)
 	}
+	assertFallbackLog(t, a, home, "the change history replay did not finish in time")
+}
+
+func TestHistoryReplayPastTheOldQuietBoundStaysIncremental(t *testing.T) {
+	a, home := cleanApp(t)
+	last, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	last.Meta.EventID = 100
+	last.Meta.FSEvents = "fixture-volume"
+	folder := filepath.Join(home, "w")
+	synctest.Test(t, func(t *testing.T) {
+		watch := func(ctx context.Context, _ string, _ uint64, _ time.Duration, fn func([]fsevents.Event), flush <-chan fsevents.FlushRequest) error {
+			const n = 8000
+			for i := 0; i < n; i += 1000 {
+				batch := make([]fsevents.Event, 1000)
+				for j := range batch {
+					batch[j] = fsevents.Event{Path: folder, ID: uint64(101 + i + j)}
+				}
+				fn(batch)
+				time.Sleep(200 * time.Millisecond)
+			}
+			fn([]fsevents.Event{{Flags: fsevents.HistoryDone, ID: 8101}})
+			select {
+			case <-ctx.Done():
+				return nil
+			case req := <-flush:
+				time.Sleep(1200 * time.Millisecond)
+				select {
+				case req.Done <- true:
+				case <-ctx.Done():
+				}
+			}
+			<-ctx.Done()
+			return nil
+		}
+		set := newChanges(func(p string) (string, bool) { return p, true }, "")
+		set.good = 100
+		w := startWatcher(context.Background(), last.Tree.RootPath(), 100, set, watch)
+		defer func() { w.stop(); <-w.ended }()
+		a.mu.Lock()
+		a.watch = w
+		a.mu.Unlock()
+		checks, waited := 0, time.Duration(0)
+		res, err := a.Scan(context.Background(), ScanOptions{Root: home}, func(p walk.Progress) {
+			if p.Phase != "checking-changes" {
+				return
+			}
+			checks++
+			if p.Elapsed > waited {
+				waited = p.Elapsed
+			}
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !res.Meta.Incremental || checks < 2 || waited < time.Second {
+			t.Fatalf("incremental=%v checks=%d waited=%s", res.Meta.Incremental, checks, waited)
+		}
+		if log, err := os.ReadFile(a.statePath("daemon.log")); err == nil && strings.Contains(string(log), "changes unknown") {
+			t.Fatalf("incremental scan logged a fallback: %s", log)
+		}
+	})
+}
+
+func TestUnconfirmedChangeStreamLogsTheFullScan(t *testing.T) {
+	a, home := cleanApp(t)
+	last, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	last.Meta.EventID = 123
+	last.Meta.FSEvents = "fixture-volume"
+	set := newChanges(func(p string) (string, bool) { return p, true }, "")
+	set.add([]fsevents.Event{{ID: 124, Flags: fsevents.HistoryDone}})
+	w := &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case req := <-w.flush:
+				req.Done <- false
+			}
+		}
+	}()
+	a.mu.Lock()
+	a.watch = w
+	a.mu.Unlock()
+	res, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Meta.Incremental {
+		t.Fatal("unconfirmed change stream was trusted")
+	}
+	assertFallbackLog(t, a, home, "the change stream did not confirm it was caught up")
+}
+
+func assertFallbackLog(t *testing.T, a *App, home, why string) {
+	t.Helper()
+	log, err := os.ReadFile(a.statePath("daemon.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := "full scan started (changes unknown: " + why + ")"
+	if !strings.Contains(string(log), line) || strings.Contains(string(log), home) {
+		t.Fatalf("fallback log: %s", log)
+	}
 }
 
 func TestChangeSetIsNotUsedWhenTheFlushWasNotAcknowledged(t *testing.T) {
@@ -599,7 +713,7 @@ func TestChangeSetIsNotUsedWhenTheFlushWasNotAcknowledged(t *testing.T) {
 	a.watch = &watcher{root: last.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if _, _, ok := a.changesSince(ctx, last, false); ok {
+	if _, _, ok := a.changesSince(ctx, last, false, nil); ok {
 		t.Fatal("unflushed change set was trusted")
 	}
 }

@@ -118,7 +118,11 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 	if err != nil || last.Tree.RootPath() != root {
 		return nil, false, nil
 	}
-	set, from, ok := a.changesSince(ctx, last, opt.Gentle)
+	set, from, ok := a.changesSince(ctx, last, opt.Gentle, func(elapsed time.Duration) {
+		if progress != nil {
+			progress(walk.Progress{Phase: "checking-changes", Path: root, Elapsed: elapsed})
+		}
+	})
 	if !ok {
 		return nil, false, nil
 	}
