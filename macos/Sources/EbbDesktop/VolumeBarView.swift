@@ -18,7 +18,7 @@ struct VolumeBarView: View {
             ProgressView(value: Double(disk.used), total: Double(max(1, disk.capacity)))
                 .progressViewStyle(.linear).tint(.accentColor).controlSize(.regular)
                 .accessibilityLabel("Used disk space")
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: disk.used)
+                .animation(EbbMotion.morph(reduceMotion: reduceMotion), value: disk.used)
             HStack(spacing: 22) {
                 ForEach(segments) { segment in
                     HStack(spacing: 6) {

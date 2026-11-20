@@ -23,7 +23,7 @@ struct CapacityRingView: View {
                 Text("available").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }.padding(20)
         }.padding(10).frame(width: diameter, height: diameter)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: used)
+            .animation(EbbMotion.morph(reduceMotion: reduceMotion), value: used)
             .accessibilityElement(children: .ignore).accessibilityLabel("Disk space")
             .accessibilityValue("\(DiskFormat.bytes(used)) used, \(DiskFormat.bytes(free)) available of \(DiskFormat.bytes(capacity))")
     }

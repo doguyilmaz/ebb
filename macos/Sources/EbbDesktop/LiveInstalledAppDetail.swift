@@ -108,7 +108,7 @@ struct LiveInstalledAppDetail: View {
     }
 
     private func setKeptVisible(_ visible: Bool) {
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { showsKept = visible }
+        EbbMotion.disclose(reduceMotion: reduceMotion) { showsKept = visible }
     }
 
     private var footer: some View {

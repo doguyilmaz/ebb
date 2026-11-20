@@ -4,6 +4,7 @@ import SwiftUI
 struct OverviewView: View {
     @ObservedObject var store: EbbStore
     @State private var showDetails: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: EbbStore, showDetails: Bool = false) {
         self.store = store; _showDetails = State(initialValue: showDetails)
@@ -47,7 +48,7 @@ struct OverviewView: View {
                     AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
             }.frame(height: workspaceHeight).modifier(StorageWorkspacePanel())
-            DisclosureGroup(isExpanded: $showDetails) {
+            DisclosureGroup(isExpanded: Binding(get: { showDetails }, set: { next in EbbMotion.disclose(reduceMotion: reduceMotion) { showDetails = next } })) {
                 HStack(alignment: .top, spacing: 18) {
                     DashboardCategoriesView(store: store)
                     EbbCard {

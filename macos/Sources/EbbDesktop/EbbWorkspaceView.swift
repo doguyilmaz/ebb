@@ -20,7 +20,7 @@ struct EbbWorkspaceView: View {
                         ExpandedChartPane(store: store, chart: chart).transition(.opacity)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: store.expandedChart)
+                    .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.expandedChart)
 
                 statusBar
             }

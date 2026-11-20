@@ -43,7 +43,7 @@ struct InstalledAppsView: View {
         }
         .overlay {
             RoundedRectangle(cornerRadius: 14).stroke(EbbTheme.tide, lineWidth: 2).padding(12).opacity(dropTarget ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: dropTarget).allowsHitTesting(false)
+                .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: dropTarget).allowsHitTesting(false)
         }
         .onDrop(of: [UTType.fileURL], isTargeted: $dropTarget) { providers in
             ApplicationDropReceiver.receive(providers) { [weak store] result in

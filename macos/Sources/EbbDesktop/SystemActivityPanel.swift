@@ -78,7 +78,7 @@ struct SystemActivityPanel: View {
     }
 
     private func changeExpansion(_ metric: SystemActivityMetric?) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) { presentation.expanded = metric }
+        EbbMotion.disclose(reduceMotion: reduceMotion) { presentation.expanded = metric }
     }
 
     private func failureDetails(_ message: String) -> some View {

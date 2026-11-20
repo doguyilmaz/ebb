@@ -38,7 +38,7 @@ struct ScanControl: View {
                 if running { observeScan() } else { acknowledgeCompletion() }
             }
             .onChange(of: live.stopped) { stopped in if stopped { awaitingReceipt = false; acknowledgedReceipt = nil } }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: acknowledgedReceipt != nil)
+            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: acknowledgedReceipt != nil)
             .task(id: acknowledgedReceipt) {
                 guard acknowledgedReceipt != nil else { return }
                 // Acknowledgement stays visible briefly; the scan is already
