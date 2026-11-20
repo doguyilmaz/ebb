@@ -40,7 +40,7 @@ struct PreferencesView: View {
                 Spacer(minLength: 0)
                 if page != .connections && store.settings == nil && (store.client == nil || (store.pages.loadedSections.contains(.settings) && !store.loading)) {
                     HStack(spacing: 8) {
-                        Image(systemName: "info.circle").foregroundStyle(EbbTheme.blue)
+                        Image(systemName: "info.circle").foregroundStyle(EbbTheme.secondary)
                         Text(store.client == nil ? "Connect to edit scan settings." : "Scan settings unavailable.")
                             .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                         if store.client != nil {

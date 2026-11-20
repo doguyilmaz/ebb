@@ -17,7 +17,7 @@ struct PreferencesScanPane: View {
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .top, spacing: 18) {
-                PreferenceSection(title: "What stands out", symbol: "sparkle.magnifyingglass", tint: EbbTheme.violet, fillHeight: true) {
+                PreferenceSection(title: "What stands out", symbol: "sparkle.magnifyingglass", fillHeight: true) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("Old files").font(.system(size: 14, weight: .medium))
                         HStack {
@@ -39,7 +39,7 @@ struct PreferencesScanPane: View {
                             .frame(width: 90, height: 28)
                     }.frame(minHeight: 74, alignment: .topLeading)
                 }
-                PreferenceSection(title: "Scan behavior", symbol: "speedometer", tint: EbbTheme.blue, fillHeight: true) {
+                PreferenceSection(title: "Scan behavior", symbol: "speedometer", fillHeight: true) {
                     VStack(alignment: .leading, spacing: 12) {
                         Stepper(value: $state.threads, in: 0...64) {
                             VStack(alignment: .leading, spacing: 6) {

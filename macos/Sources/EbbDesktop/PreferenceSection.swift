@@ -3,14 +3,13 @@ import SwiftUI
 struct PreferenceSection<Content: View>: View {
     let title: String
     let symbol: String
-    var tint: Color = EbbTheme.tide
     var fillHeight = false
     @ViewBuilder let content: () -> Content
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(tint)
-                    .frame(width: 30, height: 30).background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(EbbTheme.tide)
+                    .frame(width: 30, height: 30).background(EbbTheme.tide.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
                 Text(title).font(.system(size: 17, weight: .semibold))
             }

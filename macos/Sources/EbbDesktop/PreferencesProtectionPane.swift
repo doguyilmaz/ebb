@@ -6,7 +6,7 @@ struct PreferencesProtectionPane: View {
     @State private var editingPatterns = false
     var body: some View {
         let patterns = state.protectionPatterns
-        return PreferenceSection(title: "Folders to keep", symbol: "lock.shield", tint: EbbTheme.blue) {
+        return PreferenceSection(title: "Folders to keep", symbol: "lock.shield") {
             Text(editingPatterns ? "One path or pattern per line. Matching files stay out of cleanup plans." : "These rules keep matching files out of cleanup plans. Changes apply after you save.")
                 .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
             Group {
@@ -18,7 +18,7 @@ struct PreferencesProtectionPane: View {
                         .accessibilityLabel("Folders excluded from cleanup")
                 } else if patterns.isEmpty {
                     VStack(spacing: 9) {
-                        Image(systemName: "folder.badge.plus").font(.system(size: 24)).foregroundStyle(EbbTheme.blue)
+                        Image(systemName: "folder.badge.plus").font(.system(size: 24)).foregroundStyle(EbbTheme.tide)
                         Text("Keep a folder out of cleanup").font(.system(size: 15, weight: .medium))
                         Text("Add a folder below, or start with a common location.").foregroundStyle(EbbTheme.secondary)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -28,7 +28,7 @@ struct PreferencesProtectionPane: View {
                             ForEach(Array(patterns.enumerated()), id: \.offset) { index, pattern in
                                 let rule = ProtectionRule(pattern: pattern)
                                 HStack(spacing: 14) {
-                                    Image(systemName: rule.isFolderRule ? "folder" : "text.alignleft").font(.system(size: 20)).foregroundStyle(EbbTheme.blue).frame(width: 28)
+                                    Image(systemName: rule.isFolderRule ? "folder" : "text.alignleft").font(.system(size: 20)).foregroundStyle(EbbTheme.tide).frame(width: 28)
                                     VStack(alignment: .leading, spacing: 5) {
                                         Text(rule.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                                         Text(pattern).font(.system(size: 13, design: .monospaced)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(pattern)

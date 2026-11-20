@@ -24,7 +24,7 @@ struct PreferencesGeneralPane: View {
                 }.toggleStyle(.switch).tint(EbbTheme.tide).accessibilityLabel("Show ebb in the menu bar")
                     .frame(minHeight: 70, alignment: .topLeading)
             }
-            PreferenceSection(title: "Space reminders", symbol: "externaldrive.badge.exclamationmark", tint: EbbTheme.orange, fillHeight: true) {
+            PreferenceSection(title: "Space reminders", symbol: "externaldrive.badge.exclamationmark", fillHeight: true) {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Get a low-space reminder before your disk fills up.").foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) {
