@@ -36,7 +36,7 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         if case .heading = rows[row] { true } else { false }
     }
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { !self.tableView(tableView, isGroupRow: row) }
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { PaletteSelectionRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         switch rows[row] {
         case .heading(let group):
@@ -81,5 +81,15 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
                 cell.shortcut.isHidden = row != table.selectedRow
             }
         }
+    }
+}
+
+private final class PaletteSelectionRowView: NSTableRowView {
+    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
+    override func drawSelection(in dirtyRect: NSRect) {
+        EbbTheme.nativeTide.withAlphaComponent(isEmphasized ? 0.10 : 0.05).setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 7, dy: 2), xRadius: 8, yRadius: 8).fill()
+        EbbTheme.nativeTide.withAlphaComponent(isEmphasized ? 0.72 : 0.35).setFill()
+        NSBezierPath(roundedRect: CGRect(x: 7, y: 12, width: 2, height: max(0, bounds.height - 24)), xRadius: 1, yRadius: 1).fill()
     }
 }

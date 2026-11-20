@@ -6,14 +6,14 @@ struct NativeHelpView: View {
 
     var body: some View {
         let access = FullDiskAccessGuide(access: store.status?.access)
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("A quick guide to ebb").font(EbbTheme.strong(22))
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
+            }.padding(.horizontal, 22).padding(.top, 22)
             WorkspaceScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     EbbCard {
                         Text("Scan, explore, review").font(EbbTheme.strong(15))
                         Text("Scan this Mac or choose a folder. Browse shows where space goes; Clean up explains what can be removed and what it costs. Select items and review their exact locations before confirming.")
@@ -48,9 +48,9 @@ struct NativeHelpView: View {
                         Text("⌘K  Search files, folders and commands\n⌘1–9  Switch sections\n⌘R  Refresh results\n⇧⌘R  Scan again\nEsc  Close a sheet or command palette")
                             .font(EbbTheme.mono(12)).textSelection(.enabled)
                     }
-                }
+                }.padding(.horizontal, 22).padding(.top, 2).padding(.bottom, 24)
             }
-        }.padding(22).frame(width: 680, height: 640).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.ink)
+        }.frame(width: 680, height: 660).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.ink)
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
     }
 }

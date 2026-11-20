@@ -4,7 +4,7 @@ final class PaletteResultCell: NSTableCellView {
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
-    let shortcut = NSImageView()
+    let shortcut = PaletteReturnKeycap()
     override init(frame: NSRect) {
         super.init(frame: frame)
         autoresizingMask = [.width, .height]
@@ -19,8 +19,6 @@ final class PaletteResultCell: NSTableCellView {
         symbol.imageScaling = .scaleProportionallyDown
         symbol.contentTintColor = .secondaryLabelColor
         symbol.setAccessibilityElement(false)
-        shortcut.image = NSImage(systemSymbolName: "return", accessibilityDescription: nil)
-        shortcut.contentTintColor = .secondaryLabelColor
         shortcut.setAccessibilityElement(false)
         for view in [symbol, name, detail, shortcut] { addSubview(view) }
     }
@@ -32,9 +30,35 @@ final class PaletteResultCell: NSTableCellView {
     override func layout() {
         super.layout()
         symbol.frame = CGRect(x: 14, y: 18, width: 20, height: 20)
-        let width = max(0, bounds.width - 86)
+        let width = max(0, bounds.width - 96)
         name.frame = CGRect(x: 47, y: detail.isHidden ? 18 : 31, width: width, height: 20)
         detail.frame = CGRect(x: 47, y: 8, width: width, height: 18)
-        shortcut.frame = CGRect(x: bounds.width - 28, y: 19, width: 16, height: 18)
+        shortcut.frame = CGRect(x: bounds.width - 36, y: 17, width: 24, height: 22)
+    }
+}
+
+final class PaletteReturnKeycap: NSView {
+    private let glyph = NSImageView()
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        glyph.image = NSImage(systemSymbolName: "return", accessibilityDescription: nil)
+        glyph.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 11, weight: .medium)
+        glyph.contentTintColor = .secondaryLabelColor
+        glyph.imageScaling = .scaleProportionallyDown
+        addSubview(glyph)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    override func layout() {
+        super.layout()
+        glyph.frame = bounds.insetBy(dx: 5, dy: 4)
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
+        let path = NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5)
+        EbbTheme.nativeRaised.setFill()
+        path.fill()
+        EbbTheme.nativeLine.setStroke()
+        path.lineWidth = 1
+        path.stroke()
     }
 }

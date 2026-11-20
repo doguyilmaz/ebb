@@ -63,7 +63,11 @@ struct EbbCommandPalette: View {
                 Text(footer).lineLimit(1).truncationMode(.middle)
                     .help(state.error ?? (state.scope.searchesFiles ? "File results come from the last completed scan" : footer))
                 Spacer(minLength: 8)
-                Text("↑↓ choose   ↩ open   esc close").fixedSize()
+                HStack(spacing: 10) {
+                    keycapHint("↑↓", "choose")
+                    keycapHint("↩", "open")
+                    keycapHint("esc", "close")
+                }.fixedSize()
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36)
         }.frame(width: 640).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
             .task { await state.loadDisks(client: store.client) }
@@ -101,6 +105,19 @@ struct EbbCommandPalette: View {
         if !state.files.isEmpty { return "\(state.files.count) file \(state.files.count == 1 ? "match" : "matches") shown · Last scan" }
         if state.scope == .files { return "Files from your last completed scan" }
         return "Tasks · Files from your last scan"
+    }
+
+    private func keycapHint(_ key: String, _ label: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(EbbTheme.secondary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 4))
+                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(EbbTheme.line, lineWidth: 1))
+            Text(label)
+        }
     }
 
     private func move(_ direction: Int) { state.move(direction, in: commands) }

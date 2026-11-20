@@ -33,6 +33,8 @@ struct MaintenanceView: View {
                         Image(systemName: "info.circle").accessibilityHidden(true)
                         Text("Excluded locations or a full Spotlight reindex?")
                         Link("Apple’s guide ↗", destination: URL(string: "https://support.apple.com/en-us/102321")!)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(EbbTheme.tide)
                     }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 4)
                     Divider()
                     HStack(spacing: 16) {
