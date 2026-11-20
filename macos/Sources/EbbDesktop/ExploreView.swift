@@ -103,7 +103,10 @@ struct ExploreView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(path.isEmpty ? "Browse" : DiskFormat.locationName(path))
                         .font(.system(size: 23, weight: .semibold)).lineLimit(1).truncationMode(.middle).help(path)
-                    if !atRoot { FolderBreadcrumbs(path: path, root: store.status?.last?.root ?? path, open: open) }
+                    Group {
+                        if !atRoot { FolderBreadcrumbs(path: path, root: store.status?.last?.root ?? path, open: open) }
+                        else { Color.clear.accessibilityHidden(true) }
+                    }.frame(height: 20)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 folderTotals
             }.frame(height: 52)

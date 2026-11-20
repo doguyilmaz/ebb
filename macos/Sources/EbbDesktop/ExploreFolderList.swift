@@ -9,6 +9,7 @@ struct ExploreFolderList: View {
     let age: Bool
     let now: Double
     let open: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         let base = store.browsePath
         let revision = store.resultsRevision
@@ -49,7 +50,9 @@ struct ExploreFolderList: View {
                     }
                     if rows.isEmpty, root != nil { Text(state.filter.isEmpty ? "No items to show." : "No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }
                 }.padding(.trailing, 12)
-            }
+                    .id(base)
+                    .transition(.opacity)
+            }.animation(EbbMotion.morph(reduceMotion: reduceMotion), value: base)
         }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
