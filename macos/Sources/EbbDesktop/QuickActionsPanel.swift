@@ -5,10 +5,6 @@ struct QuickActionsPanel: View {
     let choose: (QuickActionDestination) -> Void
     @State var selectedGroup: QuickActionGroup = .space
 
-    private var tint: Color {
-        selectedGroup == .space ? EbbTheme.blue : selectedGroup == .apps ? EbbTheme.violet : EbbTheme.tide
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
@@ -24,13 +20,13 @@ struct QuickActionsPanel: View {
                 ForEach(QuickActionGroup.allCases) { group in
                     Text(group.rawValue).tag(group)
                 }
-            }.pickerStyle(.segmented).labelsHidden().tint(EbbTheme.tide)
+            }.pickerStyle(.segmented).labelsHidden()
             VStack(alignment: .leading, spacing: 4) {
                 Text(selectedGroup.guidance).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .topLeading)
                     .padding(.horizontal, 6)
                 ForEach(selectedGroup.actions) { action in
-                    QuickActionTile(action: action, tint: tint) { choose(.task(action)) }
+                    QuickActionTile(action: action) { choose(.task(action)) }
                 }
             }.frame(height: 272)
             Divider().opacity(0.5)

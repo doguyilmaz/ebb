@@ -13,7 +13,7 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
         self.store = store; self.popover = popover
         super.init()
         popover.behavior = .transient; popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: QuickActionsPanel(store: store) { [weak self] in self?.choose($0) })
+        popover.contentViewController = NSHostingController(rootView: QuickActionsPanel(store: store) { [weak self] in self?.choose($0) }.tint(EbbTheme.tideFill))
     }
     @objc func toggle(_ button: NSButton) {
         guard !detached else { return }

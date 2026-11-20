@@ -18,7 +18,7 @@ final class ReviewQueueCoordinator: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: ReviewQueuePopover(store: store))
+        popover.contentViewController = NSHostingController(rootView: ReviewQueuePopover(store: store).tint(EbbTheme.tideFill))
     }
 
     @objc func toggle(_ button: NSButton) {
