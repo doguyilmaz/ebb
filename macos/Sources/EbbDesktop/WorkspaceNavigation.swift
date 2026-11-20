@@ -71,7 +71,7 @@ struct WorkspaceNavigation: View {
                 Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }.foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
                 .frame(width: 74, height: height)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: section.map { focused == $0 } ?? toolsSwitchFocused))
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: section.map { focused == $0 && !selected } ?? toolsSwitchFocused))
             .modifier(QuietFocusStyle())
         if let section {
             button.focused($focused, equals: section)
