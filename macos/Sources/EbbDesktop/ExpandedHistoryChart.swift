@@ -7,6 +7,8 @@ struct ExpandedHistoryChart: View {
 
     init(store: EbbStore) { self.store = store; state = store.historyState }
     private var snapshots: [Meta] { state.snapshots(in: store.history) }
+    private var includeSeconds: Bool { DiskFormat.sharesMinute(snapshots.map(\.time)) }
+    private func snapshotLabel(_ snapshot: Meta) -> String { includeSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time) }
 
     var body: some View {
         GeometryReader { geometry in
@@ -14,10 +16,10 @@ struct ExpandedHistoryChart: View {
                 HStack(spacing: 20) {
                     if snapshots.count > 1 {
                     Picker("From", selection: $state.from) {
-                        ForEach(snapshots.filter { $0.id != state.to }) { Text(DiskFormat.date($0.time)).tag($0.id) }
+                        ForEach(snapshots.filter { $0.id != state.to }) { Text(snapshotLabel($0)).tag($0.id) }
                     }.frame(maxWidth: 300)
                     Picker("To", selection: $state.to) {
-                        ForEach(snapshots.filter { $0.id != state.from }) { Text(DiskFormat.date($0.time)).tag($0.id) }
+                        ForEach(snapshots.filter { $0.id != state.from }) { Text(snapshotLabel($0)).tag($0.id) }
                     }.frame(maxWidth: 300)
                     } else if let snapshot = snapshots.first {
                         Text(DiskFormat.date(snapshot.time)).font(.system(size: 14, weight: .medium))

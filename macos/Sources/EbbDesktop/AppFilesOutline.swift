@@ -23,8 +23,9 @@ struct AppFilesOutline: NSViewRepresentable {
         table.backgroundColor = .clear
         table.gridStyleMask = []
         table.allowsMultipleSelection = false
+        table.style = .plain
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        for (key, width) in [("name", CGFloat(450)), ("size", 100), ("details", 28), ("finder", 34)] {
+        for (key, width) in [("name", CGFloat(450)), ("size", 96), ("details", 28), ("finder", 34)] {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(key))
             column.width = width
             column.minWidth = key == "name" ? 180 : width

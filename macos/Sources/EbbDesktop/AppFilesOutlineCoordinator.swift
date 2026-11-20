@@ -123,6 +123,8 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             let field = NSTextField(labelWithString: "")
             field.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
             field.alignment = .right
+            field.maximumNumberOfLines = 1
+            field.lineBreakMode = .byClipping
             field.translatesAutoresizingMaskIntoConstraints = false
             cell.addSubview(field)
             cell.textField = field

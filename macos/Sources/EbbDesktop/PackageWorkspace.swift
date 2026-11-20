@@ -18,11 +18,12 @@ struct PackageWorkspace: View {
             GeometryReader { geometry in
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        VStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 12) {
                             EbbSearchField(prompt: "Find a package, version or project", text: $state.query).frame(height: 28)
                             HStack(spacing: 10) {
                                 Picker("Package source", selection: $state.scope) { ForEach(PackageScope.allCases, id: \.self) { Text($0.title).tag($0) } }.labelsHidden()
                                 Picker("Sort packages", selection: $state.sort) { ForEach(PackageSort.allCases, id: \.self) { Text($0.title).tag($0) } }.labelsHidden().frame(width: 105)
+                                Spacer(minLength: 0)
                             }
                             HStack {
                                 Text("\(state.listing.count.formatted()) of \(state.totalCount.formatted()) records").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)

@@ -18,7 +18,7 @@ struct BrewView: View {
             Divider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    VStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 12) {
                         EbbSearchField(prompt: "Find a Homebrew package", text: $state.query)
                         Picker("Show Homebrew packages", selection: $state.filter) { ForEach(BrewFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden()
                         HStack {

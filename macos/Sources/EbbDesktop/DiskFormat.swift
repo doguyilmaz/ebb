@@ -59,6 +59,24 @@ enum DiskFormat {
         formatter.timeStyle = .short
         return formatter
     }()
+    private static let displayWithSeconds: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .medium
+        return formatter
+    }()
+    private static let dayDisplay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter
+    }()
+    private static let timeDisplay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter
+    }()
 
     static func parsedDate(_ value: String) -> Date? {
         fractional.date(from: value) ?? standard.date(from: value)
@@ -72,6 +90,25 @@ enum DiskFormat {
     static func date(_ value: String) -> String {
         guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
         return display.string(from: date)
+    }
+
+    static func dateWithSeconds(_ value: String) -> String {
+        guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
+        return displayWithSeconds.string(from: date)
+    }
+
+    static func day(_ value: String) -> String {
+        guard let date = parsedDate(value) else { return value }
+        return dayDisplay.string(from: date)
+    }
+
+    static func shortTime(_ value: String) -> String {
+        guard let date = parsedDate(value) else { return "" }
+        return timeDisplay.string(from: date)
+    }
+
+    static func sharesMinute(_ values: [String]) -> Bool {
+        values.count > 1 && Set(values.map(date)).count < values.count
     }
 
     private static let fileDisplay: DateFormatter = {

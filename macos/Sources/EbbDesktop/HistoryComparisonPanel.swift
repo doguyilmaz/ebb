@@ -14,16 +14,19 @@ struct HistoryComparisonPanel: View {
         return "\(rows.count.formatted()) \(rows.count == 1 ? "folder change" : "folder changes")"
     }
 
+    private var includeSeconds: Bool { DiskFormat.sharesMinute(snapshots.map(\.time)) }
+    private func snapshotLabel(_ snapshot: Meta) -> String { includeSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time) }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 18) {
                 Text("Compare").font(.system(size: 15, weight: .semibold))
                 Picker("From", selection: $state.from) {
-                    ForEach(snapshots.filter { $0.id != state.to }) { Text(DiskFormat.date($0.time)).tag($0.id) }
+                    ForEach(snapshots.filter { $0.id != state.to }) { Text(snapshotLabel($0)).tag($0.id) }
                 }.frame(maxWidth: 290)
                 Image(systemName: "arrow.right").foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
                 Picker("To", selection: $state.to) {
-                    ForEach(snapshots.filter { $0.id != state.from }) { Text(DiskFormat.date($0.time)).tag($0.id) }
+                    ForEach(snapshots.filter { $0.id != state.from }) { Text(snapshotLabel($0)).tag($0.id) }
                 }.frame(maxWidth: 290)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 14)

@@ -15,6 +15,8 @@ struct HistoryChartPlot: View {
         return (times.max() ?? 0) - (times.min() ?? 0)
     }
 
+    private var showSeconds: Bool { timeSpan < 300 || DiskFormat.sharesMinute(snapshots.map(\.time)) }
+
     var body: some View {
         Chart(Array(snapshots.reversed())) { snapshot in
             let date = Date(timeIntervalSince1970: DiskFormat.timestamp(snapshot.time))
@@ -26,7 +28,7 @@ struct HistoryChartPlot: View {
             PointMark(x: .value("Scan", date), y: .value("Visible", Double(snapshot.scanned)))
                 .symbolSize(snapshot.id == from || snapshot.id == to ? 55 : 18)
                 .foregroundStyle(snapshot.id == from || snapshot.id == to ? EbbTheme.tide : EbbTheme.tide.opacity(0.5))
-                .accessibilityLabel(DiskFormat.date(snapshot.time)).accessibilityValue(DiskFormat.bytes(snapshot.scanned))
+                .accessibilityLabel(showSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time)).accessibilityValue(DiskFormat.bytes(snapshot.scanned))
         }
         .chartYScale(domain: 0...max(1, Double(snapshots.map(\.scanned).max() ?? 1)) * 1.15)
         .chartYAxis {
@@ -39,6 +41,7 @@ struct HistoryChartPlot: View {
             AxisMarks(values: .automatic(desiredCount: 4)) {
                 if timeSpan > 31_536_000 { AxisValueLabel(format: .dateTime.month(.abbreviated).year(.twoDigits)).font(.system(size: 12)) }
                 else if timeSpan > 86_400 { AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.system(size: 12)) }
+                else if showSeconds { AxisValueLabel(format: .dateTime.hour().minute().second()).font(.system(size: 12)) }
                 else { AxisValueLabel(format: .dateTime.hour().minute()).font(.system(size: 12)) }
             }
         }
