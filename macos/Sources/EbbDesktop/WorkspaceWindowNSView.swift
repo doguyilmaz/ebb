@@ -13,7 +13,7 @@ final class WorkspaceWindowNSView: NSView {
             let accessory = NSTitlebarAccessoryViewController()
             accessory.layoutAttribute = .left
             accessory.view = NSHostingView(rootView: WorkspaceContextBar(store: store))
-            accessory.view.setFrameSize(NSSize(width: 410, height: 48))
+            accessory.view.setFrameSize(NSSize(width: 410, height: 52))
             window.addTitlebarAccessoryViewController(accessory)
             scanAccessory = accessory
         }
