@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChartPie, FileStack, LayoutGrid, List, Rows3 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { sliceQuery, useAges, useSlice, useStatus, useVolume } from "#/api/hooks.ts";
+import { agesQuery, childrenQuery, filesQuery, sliceQuery, useAges, useSlice, useStatus, useVolume } from "#/api/hooks.ts";
 import { ageColor } from "#/lib/ages.ts";
 import { readPrefs, savePrefs } from "#/lib/prefs.ts";
 import { budgetFor, depthFor } from "./params.ts";
@@ -64,7 +64,22 @@ export default function Explore() {
   const up = () => open(atTop ? undefined : parent);
   const metric = unique ? "unique" : "alloc";
   const current = views.find((v) => v.id === view)!;
-  const prefetch = (p: string) => view !== "list" && view !== "files" && qc.prefetchQuery(sliceQuery(p, depthFor(view), budgetFor(view)));
+  const prefetch = (p: string) => {
+    if (view !== "list" && view !== "files") qc.prefetchQuery(sliceQuery(p, depthFor(view), budgetFor(view)));
+    else if (view === "list") qc.prefetchQuery(childrenQuery(p));
+    else {
+      const pr = readPrefs();
+      qc.prefetchQuery(filesQuery(p, pr.filesMin ?? 100 << 20, pr.filesAge ?? 0));
+    }
+  };
+  const prefetchView = (v: View) => {
+    qc.prefetchQuery(sliceQuery(path, depthFor(v), budgetFor(v)));
+    if (v === "list") qc.prefetchQuery(childrenQuery(here));
+    else if (v === "files") {
+      const pr = readPrefs();
+      qc.prefetchQuery(filesQuery(here, pr.filesMin ?? 100 << 20, pr.filesAge ?? 0));
+    }
+  };
 
   return (
     <div className="explore">
@@ -81,12 +96,12 @@ export default function Explore() {
         {view !== "list" && view !== "files" && (
           <div className="seg" role="group" aria-label="Colour">
             <button aria-pressed={color === "folder"} onClick={() => choose({ color: "folder" })} data-term="color.folder">Folders</button>
-            <button aria-pressed={color === "age"} onClick={() => choose({ color: "age" })} data-term="color.age">Age</button>
+            <button aria-pressed={color === "age"} onPointerEnter={() => qc.prefetchQuery(agesQuery(here))} onClick={() => choose({ color: "age" })} data-term="color.age">Age</button>
           </div>
         )}
         <div className="seg" role="group" aria-label="View" data-tour="views">
           {views.map(({ id, label, icon: Icon }) => (
-            <button key={id} aria-pressed={view === id} onClick={() => choose({ view: id })} aria-label={label} data-term={`view.${id}`}>
+            <button key={id} aria-pressed={view === id} onPointerEnter={() => prefetchView(id)} onFocus={() => prefetchView(id)} onClick={() => choose({ view: id })} aria-label={label} data-term={`view.${id}`}>
               <Icon size={15} aria-hidden />
               <span className="seg-label">{label}</span>
             </button>

@@ -80,7 +80,11 @@ export function Chart(props: Props) {
   cb.current = props;
 
   useEffect(() => {
-    const ro = new ResizeObserver(([e]) => setSize({ w: Math.floor(e.contentRect.width), h: Math.floor(e.contentRect.height) }));
+    const ro = new ResizeObserver(([e]) => {
+      const w = Math.floor(e.contentRect.width);
+      const h = Math.floor(e.contentRect.height);
+      setSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+    });
     ro.observe(wrap.current!);
     return () => ro.disconnect();
   }, []);
@@ -100,7 +104,7 @@ export function Chart(props: Props) {
     view: "" as ChartView | "",
     size: "",
     anim: null as Anim | null,
-    rest: 0,
+    rest: -LABEL_FADE,
     raf: 0,
     palette: null as Palette | null,
   });
@@ -123,12 +127,14 @@ export function Chart(props: Props) {
     const p = (s.palette ??= readPalette());
     let frames: Frame<Any>[];
     let moving = false;
+    let progress = 1;
     if (s.anim) {
-      const t = Math.min(1, (now - s.anim.start) / s.anim.ms);
-      frames = frame(s.anim.tr, s.anim.ease(t), s.anim.lerp);
+      const t = Math.min(1, Math.max(0, (now - s.anim.start) / s.anim.ms));
+      progress = s.anim.ease(t);
+      frames = frame(s.anim.tr, progress, s.anim.lerp);
       if (t >= 1) {
         s.anim = null;
-        s.rest = now;
+        s.rest = now - LABEL_FADE;
       } else moving = true;
     } else frames = s.shown.map((shape) => ({ shape, alpha: 1 }));
     const em = moving ? { keys: null, hover: null } : emphasis();
@@ -139,7 +145,7 @@ export function Chart(props: Props) {
     const rects = frames.filter((f) => !isArc(f.shape)) as Frame<Rect>[];
     if (rects.length) drawRects(ctx, rects, p, em, color, size.w, size.h, view === "icicle" ? 1 : 0);
     if (arcs.length) drawArcs(ctx, arcs, cx, cy, p, em, color);
-    const labels = moving ? 0 : Math.min(1, (now - s.rest) / LABEL_FADE);
+    const labels = moving ? Math.max(0.4, progress) : Math.min(1, (now - s.rest) / LABEL_FADE);
     if (labels > 0) {
       if (view === "sunburst") drawArcLabels(ctx, s.shown as Arc[], cx, cy, em, color, labels);
       else if (view === "treemap") drawTreemapLabels(ctx, s.shown as Rect[], em, color, labels);
@@ -176,7 +182,7 @@ export function Chart(props: Props) {
     const now = performance.now();
     if (!target.length) return;
     const first = s.shown.length === 0 && !s.anim;
-    if (s.size !== sizeKey && !first) {
+    if (s.size !== sizeKey || first) {
       s.shown = target;
       s.anim = null;
       s.size = sizeKey;
@@ -220,7 +226,10 @@ export function Chart(props: Props) {
     kick();
   }, [target]);
 
-  useEffect(kick, [hoverKey, center, props.upLabel, props.color, props.now, props.cuts]);
+  useEffect(() => {
+    st.current.rest = performance.now() - LABEL_FADE;
+    kick();
+  }, [hoverKey, center, props.upLabel, props.color, props.now, props.cuts]);
   useEffect(() => () => cancelAnimationFrame(st.current.raf), []);
 
   const locate = (e: React.PointerEvent | React.MouseEvent): Any | "center" | null => {

@@ -14,7 +14,7 @@ export default function Sources() {
   const [chosen, setTab] = useState<Tab>(() => readPrefs().sourcesTab ?? "flows");
   const tab = useTouring("flows") ? "flows" : chosen;
   const flows = useSources();
-  const pkgs = usePackages(tab === "packages");
+  const pkgs = usePackages();
   const pick = (t: Tab) => (setTab(t), savePrefs({ sourcesTab: t }));
   return (
     <>
