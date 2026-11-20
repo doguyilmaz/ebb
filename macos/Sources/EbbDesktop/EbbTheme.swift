@@ -56,6 +56,12 @@ enum EbbTheme {
         }
     }
 
+    static func resolved(_ color: NSColor, dark: Bool) -> NSColor {
+        var result = color
+        NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance { result = color.usingColorSpace(.sRGB) ?? color }
+        return result
+    }
+
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color { Color(nsColor: native(light, dark)) }
     private static func native(_ light: UInt32, _ dark: UInt32) -> NSColor {
         NSColor(name: nil) { appearance in

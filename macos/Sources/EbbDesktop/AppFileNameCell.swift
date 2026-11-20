@@ -2,7 +2,7 @@ import AppKit
 
 final class AppFileNameCell: NSTableCellView {
     var node: AppFileNode?
-    let check = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    let check = TideBezelButton(checkboxWithTitle: "", target: nil, action: nil)
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")

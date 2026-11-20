@@ -11,6 +11,7 @@ struct NativeSafetyPicker: NSViewRepresentable {
         "Documents, media and other files you created or saved."
     ]
     @Binding var selection: String
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeCoordinator() -> NativeSafetyPickerCoordinator { NativeSafetyPickerCoordinator(selection: $selection) }
 
@@ -25,6 +26,7 @@ struct NativeSafetyPicker: NSViewRepresentable {
 
     func updateNSView(_ control: NSSegmentedControl, context: Context) {
         context.coordinator.selection = $selection
+        control.selectedSegmentBezelColor = EbbTheme.resolved(EbbTheme.nativeTideFill, dark: colorScheme == .dark)
         let index = Self.values.firstIndex(of: selection) ?? -1
         if control.selectedSegment != index { control.selectedSegment = index }
     }

@@ -1,5 +1,5 @@
 import AppKit
 
-final class NativeFileActionButton: NSButton {
+final class NativeFileActionButton: TideBezelButton {
     var filePath = ""
 }
