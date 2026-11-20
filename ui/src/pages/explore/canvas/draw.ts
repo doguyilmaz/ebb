@@ -1,5 +1,5 @@
 import { bytes } from "#/lib/format.ts";
-import { ageFill, css, fill, frame, inkOn, type ColorMode, type Palette, type RGB } from "./colors.ts";
+import { ageFill, css, fill, frame, inkOn, mix, type ColorMode, type Palette, type RGB } from "./colors.ts";
 import { HEADER, isFramed, type Arc, type Rect, type Shape } from "./layout.ts";
 import type { Frame } from "./morph.ts";
 
@@ -97,8 +97,10 @@ export function drawArcs(ctx: CanvasRenderingContext2D, frames: Frame<Arc>[], cx
   if (hovered) {
     const path = new Path2D();
     arcPath(path, hovered.shape, cx, cy);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = p.text;
+    ctx.fillStyle = css(mix(color(hovered.shape), [255, 255, 255], 0.12));
+    ctx.fill(path);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = p.surfaceCss;
     ctx.stroke(path);
   }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { SliceNode } from "#/api/types.gen.ts";
-import { ago, bytes, count, percent } from "#/lib/format.ts";
+import { ago, bytes, count, diskName, percent } from "#/lib/format.ts";
 import { easeInOut, easeOut, reducedMotion } from "#/lib/motion.ts";
 import { useSchemeVersion } from "#/lib/theme.ts";
 import { readPalette, type ColorMode, type Palette } from "./colors.ts";
@@ -91,6 +91,7 @@ export function Chart(props: Props) {
 
   const radius = Math.max(10, Math.min(size.w, size.h) / 2 - 10);
   const rc = radius * CENTER;
+  const rootTitle = root.name.startsWith("/") ? diskName(root.name) : root.name;
   const target = useMemo<Any[]>(() => {
     if (!size.w || !size.h) return [];
     if (view === "sunburst") return sunburst(root, radius, metric, base);
@@ -153,7 +154,7 @@ export function Chart(props: Props) {
     }
     if (view === "sunburst") {
       const n = root[metric];
-      drawCenter(ctx, cx, cy, rc, p, root.name, bytes(n), `${count(root.files)} files`, center && props.upLabel ? props.upLabel : null);
+      drawCenter(ctx, cx, cy, rc, p, rootTitle, bytes(n), `${count(root.files)} files`, center && props.upLabel ? props.upLabel : null);
     }
     if (moving || labels < 1) s.raf = requestAnimationFrame(paint);
   };
@@ -260,14 +261,29 @@ export function Chart(props: Props) {
       const y = e.clientY - b.top;
       const tw = el.offsetWidth;
       const th = el.offsetHeight;
-      const left = x + 16 + tw > size.w ? x - 16 - tw : x + 16;
-      const top = y + 16 + th > size.h ? y - 12 - th : y + 16;
-      el.style.transform = `translate(${Math.max(4, left)}px, ${Math.max(4, top)}px)`;
+      let left = x + 16 + tw > size.w ? x - 16 - tw : x + 16;
+      let top = y + 16 + th > size.h ? y - 12 - th : y + 16;
+      if (view === "sunburst") {
+        const cx = size.w / 2;
+        const cy = size.h / 2;
+        const hitCenter = (l: number, t: number) =>
+          Math.hypot(Math.max(l - cx, 0, cx - (l + tw)), Math.max(t - cy, 0, cy - (t + th))) < rc + 6;
+        if (hitCenter(left, top)) {
+          left = x < cx ? x - 16 - tw : x + 16;
+          top = y < cy ? y - 12 - th : y + 16;
+          if (left < 4 || left + tw > size.w - 4) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
+          if (top < 4 || top + th > size.h - 4) top = y < cy ? cy - rc - 8 - th : cy + rc + 8;
+          if (hitCenter(left, top)) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
+        }
+      }
+      left = Math.max(4, Math.min(Math.max(4, size.w - tw - 4), left));
+      top = Math.max(4, Math.min(Math.max(4, size.h - th - 4), top));
+      el.style.transform = `translate(${left}px, ${top}px)`;
     }
   };
 
   const total = Math.max(1, root[metric]);
-  const label = `${view} of ${root.name}: ${(root.children ?? []).slice(0, 8).map((c) => `${c.name} ${bytes(c[metric])}`).join(", ")}`;
+  const label = `${view} of ${rootTitle}: ${(root.children ?? []).slice(0, 8).map((c) => `${c.name} ${bytes(c[metric])}`).join(", ")}`;
   return (
     <div className={`chart${stale ? " stale" : ""}`} ref={wrap}>
       <canvas

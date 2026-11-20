@@ -6,7 +6,7 @@ import { agesQuery, childrenQuery, filesQuery, sliceQuery, useAges, useSlice, us
 import { ageColor } from "#/lib/ages.ts";
 import { readPrefs, savePrefs } from "#/lib/prefs.ts";
 import { budgetFor, depthFor } from "./params.ts";
-import { baseName } from "#/lib/format.ts";
+import { baseName, diskName } from "#/lib/format.ts";
 import { exploreRoute, type View } from "#/router.tsx";
 import { Loading, Problem } from "#/ui/states.tsx";
 import { Info } from "#/ui/Tip.tsx";
@@ -120,7 +120,7 @@ export default function Explore() {
               root={slice.data.root}
               base={here}
               metric={metric}
-              upLabel={atTop ? undefined : baseName(parent) || parent}
+              upLabel={atTop ? undefined : parent === scanned ? diskName(scanned) : baseName(parent) || parent}
               disk={volume.data?.capacity}
               color={color}
               now={status.data?.last ? Math.floor(new Date(status.data.last.time).getTime() / 1000) : Math.floor(Date.now() / 1000)}
