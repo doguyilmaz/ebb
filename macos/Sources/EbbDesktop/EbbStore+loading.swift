@@ -38,7 +38,7 @@ extension EbbStore {
         if pages.loadedSections.contains(target) { return true }
         switch target {
         case .overview:
-            return status?.last == nil || [OverviewReadPart.capacity, .findings, .ages, .map].allSatisfy { overviewPhase($0) != .pending }
+            return status?.last == nil || isOverviewInitialReady
         case .explore, .background, .maintenance, .systemActivity, .homebrew:
             return true
         case .findings:

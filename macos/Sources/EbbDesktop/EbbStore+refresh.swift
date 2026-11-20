@@ -43,8 +43,9 @@ extension EbbStore {
                     guard ownsRefresh(client, request: request) else { return }
                     duplicates = state
                 }
-                await load(force: true)
-                if ownsRefresh(client, request: request) { await refreshCapacity() }
+                async let pageLoad: Void = load(force: true)
+                async let capacityLoad: Void = refreshCapacity()
+                _ = await (pageLoad, capacityLoad)
             } catch {
                 if ownsRefresh(client, request: request) {
                     capacityState.invalidate()

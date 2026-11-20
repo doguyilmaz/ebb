@@ -4,25 +4,69 @@ import SwiftUI
 struct OverviewView: View {
     @ObservedObject var store: EbbStore
     @State private var showDetails: Bool
+    @State private var presentedSnapshot: Meta?
+    @State private var holdExpired = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: EbbStore, showDetails: Bool = false) {
-        self.store = store; _showDetails = State(initialValue: showDetails)
+        self.store = store
+        _showDetails = State(initialValue: showDetails)
+        let readyOnMount = store.client == nil || store.isOverviewInitialReady || (!store.loading && !store.scanRunning && store.workspaceRefresh == nil)
+        _presentedSnapshot = State(initialValue: readyOnMount ? store.status?.last : nil)
+    }
+
+    private var activeSnapshot: Meta? {
+        guard let latest = store.status?.last else { return nil }
+        if store.client == nil || store.isOverviewInitialReady || holdExpired { return latest }
+        return presentedSnapshot
     }
 
     var body: some View {
-        if let snapshot = store.status?.last {
-            GeometryReader { geometry in
-                Group {
-                    if showDetails {
-                        WorkspaceScrollView { dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height))) }
-                    } else {
-                        dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
+        Group {
+            if let snapshot = activeSnapshot {
+                GeometryReader { geometry in
+                    Group {
+                        if showDetails {
+                            WorkspaceScrollView { dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height))) }
+                        } else {
+                            dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
+                        }
                     }
                 }
+            } else {
+                ScanWelcomeView(store: store)
             }
-        } else {
-            ScanWelcomeView(store: store)
+        }
+        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: activeSnapshot?.id)
+        .onChange(of: store.status?.last) { latest in
+            if latest == nil {
+                presentedSnapshot = nil
+                holdExpired = false
+            } else if store.client == nil || store.isOverviewInitialReady {
+                presentedSnapshot = latest
+            } else {
+                holdExpired = false
+            }
+        }
+        .onChange(of: store.isOverviewInitialReady) { ready in
+            if ready, store.status?.last != nil {
+                EbbMotion.fade(reduceMotion: reduceMotion) {
+                    presentedSnapshot = store.status?.last
+                }
+            }
+        }
+        .task(id: store.status?.last?.id) {
+            guard let latest = store.status?.last else { return }
+            if store.client == nil || store.isOverviewInitialReady {
+                presentedSnapshot = latest
+                return
+            }
+            do { try await Task.sleep(nanoseconds: 300_000_000) }
+            catch { return }
+            EbbMotion.fade(reduceMotion: reduceMotion) {
+                holdExpired = true
+                presentedSnapshot = store.status?.last
+            }
         }
     }
     private func dashboard(snapshot: Meta, width: CGFloat, workspaceHeight: CGFloat) -> some View {
