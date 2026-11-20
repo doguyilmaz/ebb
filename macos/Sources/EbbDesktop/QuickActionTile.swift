@@ -4,7 +4,6 @@ struct QuickActionTile: View {
     let action: WorkspaceQuickAction
     let tint: Color
     let choose: () -> Void
-    @State private var hovered = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -20,9 +19,9 @@ struct QuickActionTile: View {
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(12).contentShape(RoundedRectangle(cornerRadius: 10))
-                .background(hovered || focused ? EbbTheme.raised : .clear, in: RoundedRectangle(cornerRadius: 10))
-        }.buttonStyle(.plain).focused($focused).modifier(QuietFocusStyle()).onHover { hovered = $0 }
+                .padding(12)
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, tint: tint, hoverFill: EbbTheme.raised, pressedFill: EbbTheme.selected, focused: focused))
+            .focused($focused).modifier(QuietFocusStyle())
             .frame(height: 76).help(action.searchHint)
             .accessibilityLabel(action.title).accessibilityHint(action.searchHint)
     }

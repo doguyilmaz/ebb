@@ -2,10 +2,8 @@ import SwiftUI
 
 struct WorkspaceNavigation: View {
     @Binding var selection: SidebarSection
-    @State private var hovered: SidebarSection?
     @FocusState private var focused: SidebarSection?
     @FocusState private var toolsSwitchFocused: Bool
-    @State private var toolsSwitchHovered = false
     @StateObject private var state: WorkspaceNavigationState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -28,8 +26,9 @@ struct WorkspaceNavigation: View {
                     }
                 } label: {
                     Label("Back", systemImage: "chevron.left").font(.system(size: 12, weight: .medium)).frame(width: 74, height: 32)
-                        .background(toolsSwitchFocused ? EbbTheme.selected : toolsSwitchHovered ? EbbTheme.muted.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 8))
-                }.buttonStyle(.plain).focused($toolsSwitchFocused).modifier(QuietFocusStyle()).help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue).onHover { toolsSwitchHovered = $0 }
+                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: toolsSwitchFocused))
+                    .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
+                    .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
             } else {
               VStack(spacing: 6) {
                 Image(nsImage: EbbBrandMark.image(size: 46, bands: true, monochrome: false)).frame(width: 46, height: 46)
@@ -50,8 +49,9 @@ struct WorkspaceNavigation: View {
                         Image(systemName: "square.grid.3x3").font(.system(size: 20))
                         Text("More").font(.system(size: 12, weight: .medium))
                     }.foregroundStyle(EbbTheme.muted).frame(width: 74, height: 54)
-                        .background(toolsSwitchFocused ? EbbTheme.selected : toolsSwitchHovered ? EbbTheme.muted.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 10)).contentShape(RoundedRectangle(cornerRadius: 10))
-                }.buttonStyle(.plain).focused($toolsSwitchFocused).modifier(QuietFocusStyle()).help("Show all tools in navigation").accessibilityLabel("More tools").onHover { toolsSwitchHovered = $0 }
+                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, focused: toolsSwitchFocused))
+                    .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
+                    .help("Show all tools in navigation").accessibilityLabel("More tools")
             }
             item(.settings).padding(.bottom, 14)
         }.frame(width: 88).background(EbbTheme.panel.opacity(0.5))
@@ -68,10 +68,9 @@ struct WorkspaceNavigation: View {
                 Text(section.navigationTitle).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }.foregroundStyle(selection == section ? EbbTheme.tide : EbbTheme.muted)
                 .frame(width: 74, height: height)
-                .background(selection == section ? EbbTheme.tide.opacity(0.1) : focused == section ? EbbTheme.selected : hovered == section ? EbbTheme.muted.opacity(0.07) : .clear, in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(RoundedRectangle(cornerRadius: 10))
-        }.buttonStyle(.plain).focused($focused, equals: section).modifier(QuietFocusStyle()).help(section.rawValue).accessibilityLabel(section.rawValue)
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selection == section, focused: focused == section))
+            .focused($focused, equals: section).modifier(QuietFocusStyle())
+            .help(section.rawValue).accessibilityLabel(section.rawValue)
             .accessibilityValue(selection == section ? "Selected" : "")
-            .onHover { hovered = $0 ? section : nil }
     }
 }

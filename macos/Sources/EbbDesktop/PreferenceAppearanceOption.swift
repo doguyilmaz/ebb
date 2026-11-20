@@ -4,6 +4,7 @@ struct PreferenceAppearanceOption: View {
     let value: String
     let title: String
     @Binding var selection: String
+    @FocusState private var focused: Bool
     private var selected: Bool { selection == value }
     var body: some View {
         Button { selection = value } label: {
@@ -38,8 +39,8 @@ struct PreferenceAppearanceOption: View {
                     if selected { Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(EbbTheme.tide) }
                 }.frame(height: 18)
             }.padding(8).frame(maxWidth: .infinity)
-                .background(selected ? EbbTheme.tide.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(RoundedRectangle(cornerRadius: 10))
-        }.buttonStyle(.plain).accessibilityLabel(title + " appearance").accessibilityValue(selected ? "Selected" : "")
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, tint: EbbTheme.tide, selectedFillOpacity: 0.08, focused: focused))
+            .focused($focused).modifier(QuietFocusStyle())
+            .accessibilityLabel(title + " appearance").accessibilityValue(selected ? "Selected" : "")
     }
 }
