@@ -28,7 +28,7 @@ struct WorkspaceNavigation: View {
                     HStack(spacing: 3) {
                         Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                         Text("Back").font(.system(size: 12, weight: .medium))
-                    }.foregroundStyle(EbbTheme.secondary).frame(width: 74, height: 28)
+                    }.foregroundStyle(EbbTheme.ink).frame(width: 74, height: 28)
                 }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: toolsSwitchFocused))
                     .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
                     .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
@@ -67,9 +67,10 @@ struct WorkspaceNavigation: View {
         let button = Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 18)).imageScale(.medium)
+                    .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
                     .frame(width: 28, height: 22)
-                Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-            }.foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
+                Text(title).font(.system(size: 12, weight: selected ? .semibold : .medium)).lineLimit(1)
+            }.foregroundStyle(EbbTheme.ink)
                 .frame(width: 74, height: height)
         }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: section.map { focused == $0 && !selected } ?? toolsSwitchFocused))
             .modifier(QuietFocusStyle())
