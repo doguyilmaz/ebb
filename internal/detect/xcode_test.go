@@ -324,12 +324,20 @@ func TestExistsOnlyReportsMissingWhenCertain(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(locked, 0o700) })
+	if err := os.Symlink("/Volumes/ebb-not-mounted/Projects", filepath.Join(dir, "away")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(".", filepath.Join(dir, "here")); err != nil {
+		t.Fatal(err)
+	}
 	c := &Context{}
 	for p, want := range map[string]bool{
-		dir:                                      true,
-		filepath.Join(dir, "gone.xcodeproj"):     false,
-		filepath.Join(locked, "App.xcodeproj"):   true,
-		"/Volumes/ebb-not-mounted/App.xcodeproj": true,
+		dir:                                          true,
+		filepath.Join(dir, "gone.xcodeproj"):         false,
+		filepath.Join(locked, "App.xcodeproj"):       true,
+		"/Volumes/ebb-not-mounted/App.xcodeproj":     true,
+		filepath.Join(dir, "away", "App.xcodeproj"):  true,
+		filepath.Join(dir, "here", "gone.xcodeproj"): false,
 	} {
 		if os.Geteuid() == 0 && strings.HasPrefix(p, locked) {
 			continue
