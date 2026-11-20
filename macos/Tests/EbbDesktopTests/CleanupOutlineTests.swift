@@ -20,16 +20,19 @@ struct CleanupOutlineTests {
     @Test func inspectionAndCheckboxSelectionAreIndependentAndCategoryChecksSkipKeptItems() throws {
         var selection: Set<String> = ["unrelated"]
         var expanded: Set<String> = ["app-cache"]
-        var inspected: [String] = []
+        let state = FindingsState()
+        state.inspect("finding:cache-previews")
+        state.inspectorPage = .details
         let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: Binding(get: { expanded }, set: { expanded = $0 }))
         let scroll = CleanupOutline.makeScrollView(coordinator: owner)
         defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
         let table = try #require(owner.table)
         let groups = CleanupGroup.grouped(CleanupWorkspaceFixture.findings())
-        owner.inspect = { inspected.append($0) }
+        owner.inspect = state.inspect
         owner.update(groups, highlightedKey: "finding:cache-previews")
         #expect(selection == ["unrelated"])
-        #expect(inspected.isEmpty, "Metadata/initial highlight must not write UI selection back during update")
+        #expect(state.inspectedKey == "finding:cache-previews")
+        #expect(state.inspectorPage == .details)
         let category = try #require((0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? CleanupOutlineNode }.first { $0.key == "category:app-cache" })
         owner.toggle(category.key)
         #expect(selection == ["unrelated", "cache-previews", "cache-downloads"])
@@ -37,7 +40,8 @@ struct CleanupOutlineTests {
         #expect(selection == ["unrelated", "cache-downloads"])
         #expect(category.eligibleIDs.isDisjoint(with: ["cache-ignored", "personal", "legacy-personal", "system"]))
         table.selectRowIndexes(IndexSet(integer: table.row(forItem: category)), byExtendingSelection: false)
-        #expect(inspected.last == category.key)
+        #expect(state.inspectedKey == category.key)
+        #expect(state.inspectorPage == .overview)
         #expect(selection == ["unrelated", "cache-downloads"])
     }
 
@@ -93,7 +97,7 @@ struct CleanupOutlineTests {
             let state = store.findingsState
             releasedStore = store; releasedState = state
             let owner = CleanupOutlineCoordinator(selection: Binding(get: { store.selectedFindings }, set: { store.selectedFindings = $0 }), expanded: Binding(get: { state.expandedGroups }, set: { state.expandedGroups = $0 }))
-            owner.inspect = { state.inspectedKey = $0 }; owner.showLocations = { state.showsLocations = true }
+            owner.inspect = state.inspect; owner.showLocations = { state.inspectorPage = .locations }
             let scroll = CleanupOutline.makeScrollView(coordinator: owner)
             owner.update(CleanupGroup.grouped(store.findings), highlightedKey: "category:app-cache")
             let table = owner.table

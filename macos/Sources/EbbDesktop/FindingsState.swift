@@ -10,7 +10,12 @@ final class FindingsState: ObservableObject {
     @Published var showIgnored = false
     @Published var safety = "all"
     @Published var inspectedKey: String?
-    @Published var showsLocations = false
+    @Published var inspectorPage: FindingInspectorPage = .overview
+
+    func inspect(_ key: String) {
+        if key != inspectedKey, inspectorPage == .details { inspectorPage = .overview }
+        inspectedKey = key
+    }
 
     func visible(_ findings: [FindingView], category: String?) -> [FindingView] {
         findings.filter {

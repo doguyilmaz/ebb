@@ -12,7 +12,7 @@ struct CleanupCategoryInspector: View {
                     .frame(width: 44, height: 44).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(EbbCategory.title(group.category)).font(.system(size: 22, weight: .semibold))
-                    Text("Choose an item to see its impact and locations.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                    Text("\(group.findings.count) items").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(DiskFormat.bytes(group.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
@@ -20,11 +20,12 @@ struct CleanupCategoryInspector: View {
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
             HStack {
-                Text("\(group.findings.count) items in this category").font(.system(size: 13, weight: .medium))
+                Text("Item").font(.system(size: 13, weight: .medium))
                 Spacer()
-                Text("Select a row for details").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                Text("Size").font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.muted)
+                    .padding(.trailing, 24)
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
-            Divider()
+            WorkspaceDivider()
             WorkspaceScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(group.findings) { finding in
@@ -32,10 +33,12 @@ struct CleanupCategoryInspector: View {
                     }
                 }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
             }
-            Divider()
+            WorkspaceDivider()
             HStack(spacing: 16) {
-                Text("Ignored items and guidance stay excluded.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if group.eligibleIDs.count < group.findings.count {
+                    Text("\(group.eligibleIDs.count) available to review").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                }
+                Spacer(minLength: 0)
                 if group.eligibleIDs.isEmpty {
                     Text("No items to review").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                 } else {

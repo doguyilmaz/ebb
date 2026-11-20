@@ -23,7 +23,9 @@ final class CleanupNameCell: NSTableCellView {
         super.layout()
         check.frame = NSRect(x: 1, y: (bounds.height - 18) / 2, width: 18, height: 18)
         symbol.frame = NSRect(x: 28, y: (bounds.height - 18) / 2, width: 18, height: 18)
-        name.frame = NSRect(x: 55, y: bounds.height / 2 + 2, width: max(0, bounds.width - 59), height: 20)
-        detail.frame = NSRect(x: 55, y: bounds.height / 2 - 20, width: max(0, bounds.width - 59), height: 18)
+        let inset: CGFloat = symbol.isHidden ? 49 : 55
+        let width = max(0, bounds.width - inset - 4)
+        name.frame = NSRect(x: inset, y: bounds.height / 2 + 2, width: width, height: 20)
+        detail.frame = NSRect(x: inset, y: bounds.height / 2 - 20, width: width, height: 18)
     }
 }

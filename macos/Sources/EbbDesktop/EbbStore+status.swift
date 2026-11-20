@@ -34,7 +34,7 @@ extension EbbStore {
             findingsState.all = []
             findingsState.expandedGroups.removeAll()
             findingsState.inspectedKey = nil
-            findingsState.showsLocations = false
+            findingsState.inspectorPage = .overview
             findingCategory = nil
             reclaimable = 0
             presets = []

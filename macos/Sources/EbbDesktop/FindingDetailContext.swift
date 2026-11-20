@@ -1,1 +1,1 @@
-enum FindingDetailContext { case inline, inspector }
+enum FindingDetailContext { case inline, inspector, details }

@@ -17,35 +17,29 @@ struct FindingDetailView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Why it’s here").font(.system(size: 15, weight: .semibold))
-                Text(finding.why).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }
-            FindingImpactSummary(finding: finding)
-            if finding.alloc > finding.bytes {
-                Text("\(DiskFormat.bytes(finding.alloc - finding.bytes)) is shared with copies elsewhere and would stay.")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
-            }
-            if context == .inspector, !finding.targets.isEmpty, let showLocations {
-                FindingLocationsPreview(targets: finding.targets, reveal: store.reveal, showAll: showLocations)
-            }
-            if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {
-                DisclosureGroup("Evidence & context") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let notes = finding.notes, !notes.isEmpty { Text(notes).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
-                        ForEach(Array(finding.evidence.enumerated()), id: \.offset) { _, evidence in
-                            Text(evidence).foregroundStyle(EbbTheme.muted).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }.padding(.top, 10)
+        VStack(alignment: .leading, spacing: 18) {
+            if context == .details {
+                fullDetails
+            } else {
+                FindingImpactSummary(finding: finding)
+                explanation(expanded: false)
+                if finding.alloc > finding.bytes {
+                    Label("\(DiskFormat.bytes(finding.alloc - finding.bytes)) shared with other copies stays on disk", systemImage: "square.on.square")
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if context == .inspector, !finding.targets.isEmpty, let showLocations {
+                    FindingLocationsPreview(targets: finding.targets, reveal: store.reveal, showAll: showLocations)
                 }
             }
-            if context == .inline, !finding.targets.isEmpty {
-                DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
-                    FindingLocationsView(targets: finding.targets, findingID: finding.id, reveal: store.reveal).frame(height: 280).padding(.top, 10)
+            if context == .inline {
+                DisclosureGroup("Full details") { fullDetails.padding(.top, 10) }
+                if !finding.targets.isEmpty {
+                    DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
+                        FindingLocationsView(targets: finding.targets, findingID: finding.id, reveal: store.reveal).frame(height: 280).padding(.top, 10)
+                    }
                 }
             }
-            if store.status?.askAvailable == true {
+            if context != .inspector, store.status?.askAvailable == true {
                 DisclosureGroup("Ask about this") { AskView(client: store.client, target: ["findingId": finding.id]).padding(.top, 12) }
             }
             if context == .inline {
@@ -60,5 +54,29 @@ struct FindingDetailView: View {
             }
         }.font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
             .onChange(of: finding.ignored) { ignored = $0 }
+    }
+
+    private func explanation(expanded: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Why it’s here").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(finding.why).foregroundStyle(EbbTheme.secondary)
+                .lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var fullDetails: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            explanation(expanded: true)
+            FindingImpactSummary(finding: finding, expanded: true)
+            if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Evidence & context").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    if let notes = finding.notes, !notes.isEmpty { Text(notes).fixedSize(horizontal: false, vertical: true) }
+                    ForEach(Array(finding.evidence.enumerated()), id: \.offset) { _, evidence in
+                        Text(evidence).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }.textSelection(.enabled)
     }
 }

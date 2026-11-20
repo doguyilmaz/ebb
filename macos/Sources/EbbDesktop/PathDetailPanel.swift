@@ -86,7 +86,8 @@ struct PathDetailPanel: View {
                         FindingDetailView(store: store, finding: finding).padding(.top, 14)
                     } label: {
                         HStack(spacing: 12) {
-                            Text(finding.title).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
+                            Text(finding.title).fontWeight(.medium).lineLimit(2).truncationMode(.middle)
+                                .fixedSize(horizontal: false, vertical: true).help(finding.title)
                             Spacer(minLength: 0)
                             EbbBadge(text: finding.safety)
                         }

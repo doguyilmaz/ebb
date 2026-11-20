@@ -6,13 +6,32 @@ import XCTest
 
 @MainActor
 final class CleanupDecisionLayoutTests: XCTestCase {
+    func testLongExplanationLeavesTheActionAndRecordedLocationVisible() throws {
+        let explanation = String(repeating: "Generated previews help Archive Studio open projects faster. ", count: 25)
+        let impact = String(repeating: "The application will regenerate these previews when you open an existing project. ", count: 25)
+        let finding = FindingView(id: "long-preview", ruleId: "preview", title: "Archive Studio previews", category: "app-cache",
+            safety: "regenerable", bytes: 4096, alloc: 4096,
+            targets: [.init(path: "/Users/sample/Library/Caches/Archive Studio/thumbnail.data", bytes: 4096, alloc: 4096)],
+            why: explanation, impact: impact, actions: [.init(kind: "trash")])
+        let (host, window) = AppLibraryFixture.mount(
+            FindingInspectorView(store: EbbStore(), finding: finding, page: .constant(.overview), locationsState: .init())
+                .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+            size: .init(width: 690, height: 547), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        try render(host, name: "decision-long-default")
+        let frames = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Recorded location", "thumbnail.data", "Review this item"])
+        for label in ["Move to Trash", "Recorded location", "thumbnail.data", "Review this item"] {
+            XCTAssertNotNil(frames[label], "\(label) must fit in the first screen of the inspector.")
+        }
+    }
+
     func testSingleLocationAndRemovalImpactAreVisibleWithoutSwitchingTabs() throws {
         for width: CGFloat in [690, 902] {
             for dark in [false, true] {
                 let store = EbbStore()
                 let finding = CleanupWorkspaceFixture.findings()[3]
                 let (host, window) = AppLibraryFixture.mount(
-                    FindingInspectorView(store: store, finding: finding, showsLocations: .constant(false), locationsState: .init())
+                    FindingInspectorView(store: store, finding: finding, page: .constant(.overview), locationsState: .init())
                         .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink)
                         .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper),
                     size: .init(width: width, height: 547))
@@ -34,6 +53,19 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                 XCTAssertLessThan(location.maxY, footer.minY, "The recorded file must appear above the fixed review footer")
             }
         }
+    }
+
+    func testDetailsRetainTheFullExplanationAndEvidence() throws {
+        let finding = CleanupWorkspaceFixture.findings()[0]
+        let (host, window) = AppLibraryFixture.mount(
+            FindingInspectorView(store: EbbStore(), finding: finding, page: .constant(.details), locationsState: .init())
+                .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+            size: .init(width: 690, height: 780), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let labels = ["before removing its previews", "slower first open", "Generated preview evidence 9", "Review this item"]
+        let frames = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(frames[label], label) }
+        try render(host, name: "decision-full-details")
     }
 
     func testLocationPreviewIsBoundedAndDoesNotInterpretRelativeCommandsAsPaths() throws {

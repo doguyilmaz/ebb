@@ -26,7 +26,7 @@ struct CleanupWorkspaceLayoutTests {
                 if fixture == "locations" || fixture == "selected" {
                     store.findingsState.expandedGroups = ["app-cache"]
                     store.findingsState.inspectedKey = "finding:cache-previews"
-                    store.findingsState.showsLocations = true
+                    store.findingsState.inspectorPage = .locations
                 }
                 if fixture == "selected" {
                     store.selectedFindings = ["cache-previews", "installers"]

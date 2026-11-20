@@ -41,30 +41,32 @@ struct FindingsView: View {
                 } label: { Text("Options").font(.system(size: 14)) }
                     .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
-            Divider()
+            WorkspaceDivider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     HStack {
                         Text("\(groups.count) \(groups.count == 1 ? "category" : "categories") · \(listed.count) \(listed.count == 1 ? "item" : "items")")
                         Spacer()
                         if state.showIgnored { Text("Includes ignored") }
-                    }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38).padding(.horizontal, 18)
+                        Text("Size").fontWeight(.medium)
+                    }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38)
+                        .padding(.leading, 18).padding(.trailing, 38)
                     CleanupOutline(groups: groups, highlightedKey: inspected?.key, selection: $store.selectedFindings, expanded: $state.expandedGroups,
-                        inspect: { state.inspectedKey = $0 }, showLocations: { state.showsLocations = true })
-                    Divider()
+                        inspect: state.inspect, showLocations: { state.inspectorPage = .locations })
+                    WorkspaceDivider()
                     CleanupSelectionFooter(store: store, visibleIDs: Set(listed.map(\.id)))
                 }.frame(width: 420)
-                Divider()
+                WorkspaceDivider(axis: .vertical)
                 if let inspected {
                     switch inspected.content {
                     case .finding(let finding):
-                        FindingInspectorView(store: store, finding: finding, showsLocations: $state.showsLocations, locationsState: state.locations).id(finding.id)
+                        FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage, locationsState: state.locations).id(finding.id)
                     case .category(let group):
                         if group.findings.count == 1, let finding = group.findings.first {
-                            FindingInspectorView(store: store, finding: finding, showsLocations: $state.showsLocations, locationsState: state.locations).id(finding.id)
+                            FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage, locationsState: state.locations).id(finding.id)
                         } else {
                             CleanupCategoryInspector(store: store, group: group) { key in
-                                state.expandedGroups.insert(group.category); state.inspectedKey = key
+                                state.expandedGroups.insert(group.category); state.inspect(key)
                             }
                         }
                     }

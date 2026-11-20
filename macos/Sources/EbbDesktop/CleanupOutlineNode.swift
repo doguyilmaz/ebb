@@ -28,8 +28,8 @@ final class CleanupOutlineNode {
         case .category(let group):
             if group.findings.count == 1, let finding = group.findings.first {
                 finding.ignored ? "1 item · Ignored" : !finding.canReview ? "1 item · Guidance only" : "1 item · \(finding.cleanupSafetyTitle)"
-            } else { "\(group.findings.count) cleanup items" }
-        case .finding(let finding): finding.ignored ? "Ignored · \(finding.cleanupSafetyTitle)" : finding.actions.first?.kind == "manual" ? "Guidance · \(finding.cleanupSafetyTitle)" : finding.cleanupSafetyTitle
+            } else { "\(group.findings.count) items" }
+        case .finding(let finding): finding.ignored ? "Ignored" : !finding.canReview ? "Guidance only" : finding.cleanupSafetyTitle
         }
     }
     var bytes: UInt64 {

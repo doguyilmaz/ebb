@@ -59,11 +59,14 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             cell.identifier = id; cell.key = node.key
             cell.name.stringValue = node.title
             cell.name.textColor = .labelColor
-            cell.name.font = .systemFont(ofSize: 15, weight: node.children.isEmpty ? .medium : .semibold)
+            let category = !node.children.isEmpty
+            cell.name.font = .systemFont(ofSize: category ? 15 : 14, weight: category ? .semibold : .medium)
             cell.detail.stringValue = node.detail
             cell.detail.textColor = .secondaryLabelColor
-            cell.symbol.image = NSImage(systemSymbolName: node.children.isEmpty ? (node.eligibleIDs.isEmpty ? "info.circle" : "doc.text") : EbbCategory.symbol(node.category), accessibilityDescription: nil)
-            cell.symbol.contentTintColor = EbbTheme.nativePalette[node.children.isEmpty ? 7 : 0]
+            cell.symbol.isHidden = !category
+            cell.symbol.image = category ? NSImage(systemSymbolName: EbbCategory.symbol(node.category), accessibilityDescription: nil) : nil
+            cell.symbol.contentTintColor = EbbTheme.nativePalette[0]
+            cell.needsLayout = true
             cell.toolTip = node.title + "\n" + node.detail
             configure(cell.check, node: node)
             cell.check.target = self; cell.check.action = #selector(toggleCheck(_:))

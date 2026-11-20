@@ -4,13 +4,13 @@ import SwiftUI
 struct FindingInspectorView: View {
     @ObservedObject var store: EbbStore
     let finding: FindingView
-    @Binding var showsLocations: Bool
+    @Binding var page: FindingInspectorPage
     let locationsState: FindingLocationsState
     @State private var ignoring = false
     @State private var showsNote = false
 
-    init(store: EbbStore, finding: FindingView, showsLocations: Binding<Bool>, locationsState: FindingLocationsState) {
-        self.store = store; self.finding = finding; _showsLocations = showsLocations
+    init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState) {
+        self.store = store; self.finding = finding; _page = page
         self.locationsState = locationsState
     }
     private var ignored: Bool { finding.ignored }
@@ -32,32 +32,34 @@ struct FindingInspectorView: View {
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
             HStack {
-                Picker("Cleanup item details", selection: $showsLocations) {
-                    Text("Overview").tag(false)
-                    Text("Locations (\(finding.targets.count.formatted()))").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
+                Picker("Cleanup item details", selection: $page) {
+                    Text("Overview").tag(FindingInspectorPage.overview)
+                    Text("Locations (\(finding.targets.count.formatted()))").tag(FindingInspectorPage.locations)
+                    Text("Details").tag(FindingInspectorPage.details)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 340)
                 Spacer(minLength: 0)
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
-            Divider()
-            if showsLocations {
+            WorkspaceDivider()
+            if page == .locations {
                 FindingLocationsView(targets: finding.targets, findingID: finding.id, state: locationsState, reveal: store.reveal)
             } else {
                 WorkspaceScrollView {
-                    FindingDetailView(store: store, finding: finding, context: .inspector,
-                        showLocations: { showsLocations = true }).padding(24)
-                }
+                    FindingDetailView(store: store, finding: finding, context: page == .details ? .details : .inspector,
+                        showLocations: { page = .locations }).padding(CleanupWorkspaceMetrics.inspectorInset)
+                }.id(page)
             }
-            Divider()
+            WorkspaceDivider()
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
                         let undo = ignored
                         Task { ignoring = true; await store.ignore(finding, undo: undo); ignoring = false }
                     }.buttonStyle(.borderless).disabled(ignoring || store.client == nil || store.working)
-                    Text(store.client == nil ? "Connect to prepare a review." : ignored ? "Ignored items stay out of removal reviews." : finding.canReview ? "Nothing changes until you review and confirm." : "Guidance only · use the owning app.")
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(2)
+                    if store.client == nil && finding.canReview {
+                        Text("Connect to prepare a review.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Button { showsNote.toggle() } label: { Image(systemName: !(finding.userNote ?? "").isEmpty ? "note.text" : "square.and.pencil") }
+                Button { showsNote.toggle() } label: { Label("Note", systemImage: !(finding.userNote ?? "").isEmpty ? "note.text" : "square.and.pencil") }
                     .buttonStyle(.borderless).help("Your note").accessibilityLabel("Edit note for \(finding.title)")
                     .popover(isPresented: $showsNote) {
                         NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "").padding(22).frame(width: 420)
