@@ -12,8 +12,8 @@ enum PreferencePanelPixels {
         // Use the actual rendered surface color (including the bitmap's color profile).
         let panel = try XCTUnwrap(bitmap.colorAt(x: Int(firstHeading.minX * scaleX), y: Int((firstHeading.minY - 10) * scaleY))?.usingColorSpace(.deviceRGB))
         return try headings.map { heading in
-            // Sample inside each panel's left padding, away from its rounded edge.
-            let x = Int((heading.minX - 40) * scaleX)
+            // Sample through each heading's centre, away from the rounded corners.
+            let x = Int(heading.midX * scaleX)
             var first: Int?, last: Int?
             for y in Int((heading.minY - 40) * scaleY)..<Int((view.bounds.height - 80) * scaleY) {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }

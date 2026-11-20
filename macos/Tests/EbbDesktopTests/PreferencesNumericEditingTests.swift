@@ -148,7 +148,7 @@ final class PreferencesNumericEditingTests: XCTestCase {
             XCTAssertTrue(window.makeFirstResponder(surface.field))
             XCTAssertNotNil(surface.field.currentEditor())
             let focused = try edge(of: surface)
-            XCTAssertGreaterThan(focused.blueComponent - initial.blueComponent, 0.4)
+            XCTAssertGreaterThan(focused.greenComponent - initial.greenComponent, 0.4)
             XCTAssertEqual(surface.field.frame, initialFrame)
             XCTAssertTrue(window.makeFirstResponder(nil))
             XCTAssertNil(surface.field.currentEditor())

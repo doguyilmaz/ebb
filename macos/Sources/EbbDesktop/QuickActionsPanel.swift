@@ -38,7 +38,7 @@ struct QuickActionsPanel: View {
                 Button("Service…") { choose(.service) }.disabled(store.reviewPlan != nil).help("Background service settings")
                 Button("Help") { choose(.help) }
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).buttonStyle(.borderless).padding(.horizontal, 6)
-        }.padding(16).frame(width: 440).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
+        }.padding(16).frame(width: 440).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel).tint(EbbTheme.tideFill)
             .modifier(PopoverInitialFocusReset())
     }
 }

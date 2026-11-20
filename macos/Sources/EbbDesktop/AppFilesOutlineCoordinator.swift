@@ -237,7 +237,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         closeEvidence()
         evidencePopover.behavior = .transient
         evidencePopover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        evidencePopover.contentViewController = NSHostingController(rootView: AppFileEvidenceView(node: node, isCurrent: selectionEnabled).tint(EbbTheme.tideFill))
+        evidencePopover.contentViewController = NSHostingController(rootView: AppFileEvidenceView(node: node, isCurrent: selectionEnabled))
         evidencePopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minX)
     }
 
