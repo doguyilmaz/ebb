@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.184 /430**, source `7b99a86`. The scan overlaps independent volume metadata queries after walking. Total median time fell from 609.4 to 577.5 ms in the deep local APFS fixture and from 489.1 to 421.8 ms in the wide fixture with real read-only metadata queries. The tree and finding summaries match. All seven parent workstreams remain open. [Evidence and limits](qa/native-scan-volume-timing.md).
+The latest prepared checkpoint is **0.8.185 /431**, source `b11cd45`. Loading a saved scan decodes each integer column in bounded windows. Allocation per read fell from 184.21 to 95.14 MB for a tree with 1,101,001 nodes and from 6.86 to 3.18 MB for 33,031 nodes with similar median times. The new helper loads a saved scan from 0.8.184 without rewriting it. All seven parent workstreams remain open. [Evidence and limits](qa/native-saved-tree-load-memory.md).
+
+Checkpoint **0.8.184 /430** uses source `7b99a86`. The scan overlaps independent volume metadata queries after walking. Total median time fell from 609.4 to 577.5 ms in the deep local APFS fixture and from 489.1 to 421.8 ms in the wide fixture with real read-only metadata queries. The tree and finding summaries match. [Evidence](qa/native-scan-volume-timing.md).
 
 Checkpoint **0.8.183 /429** uses source `b6c3494`. Apps keeps the file path and its exact copy action visible while evidence scrolls. Long kept-file reasons have a bounded preview and the full text remains expandable. [Evidence](qa/native-app-file-evidence-location.md).
 
