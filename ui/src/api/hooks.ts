@@ -57,13 +57,14 @@ export const sliceQuery = (path: string | undefined, depth: number, maxNodes: nu
 export const useSlice = (path: string | undefined, depth: number, maxNodes: number) =>
   useQuery({ ...sliceQuery(path, depth, maxNodes), placeholderData: keepPreviousData });
 
-export const useAges = (path?: string) =>
-  useQuery({
+export const agesQuery = (path?: string) =>
+  queryOptions({
     queryKey: ["ages", path ?? ""],
     queryFn: () => api.get<AgesResponse>(`/ages${path ? `?path=${q(path)}` : ""}`),
-    placeholderData: keepPreviousData,
     retry: false,
   });
+export const useAges = (path?: string) =>
+  useQuery({ ...agesQuery(path), placeholderData: keepPreviousData });
 
 export const useChildren = (path: string | undefined, small = false) =>
   useQuery({
@@ -89,7 +90,8 @@ export const useFiles = (path: string | undefined, minSize: number, olderThanDay
 export const useSearch = (term: string) =>
   useQuery({ queryKey: ["search", term], queryFn: () => api.get<SearchResponse>(`/search?limit=30&q=${q(term)}`), enabled: term.length > 1 });
 
-export const usePresets = () => useQuery({ queryKey: ["presets"], queryFn: () => api.get<PresetView[]>("/presets") });
+export const presetsQuery = queryOptions({ queryKey: ["presets"], queryFn: () => api.get<PresetView[]>("/presets"), retry: false });
+export const usePresets = () => useQuery(presetsQuery);
 export const opsQuery = queryOptions({ queryKey: ["ops"], queryFn: () => api.get<OpsResponse>("/ops?limit=500") });
 export const useOps = () => useQuery(opsQuery);
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/settings") });
