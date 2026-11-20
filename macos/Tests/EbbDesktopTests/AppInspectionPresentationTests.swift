@@ -112,4 +112,48 @@ final class AppInspectionPresentationTests: XCTestCase {
             }
         }
     }
+
+    func testLongKeptEvidenceKeepsTheRecordedLocationVisibleWhileReading() throws {
+        let reason = String(repeating: "Another installed app may use the same preference file. ", count: 28) + "Check both configurations before proceeding."
+        let configuration = ApplicationLaunchAgentReference(label: "org.example.customer.workspace.protected-launch-agent",
+            target: "/Applications/" + String(repeating: "LongArchiveStudioName", count: 8) + ".app/Contents/MacOS/Worker",
+            targetKind: "program", match: "recorded",
+            conflictPath: "/Users/sample/Library/LaunchAgents/org.example.customer.workspace.other-configuration.plist")
+        let location = ApplicationInspectionLocation(path: "/Applications/ProtectedUtilities/Staging/owned-settings.plist",
+            relation: "identifier", shared: true, keptBecause: reason, role: "data", state: "kept", launchAgent: configuration)
+        let inventory = AppFileInventory(report: .init(application: app, locations: [location], complete: true))
+        let node = try XCTUnwrap(inventory.roots.first?.children.first)
+        XCTAssertTrue(inventory.removablePaths.isEmpty)
+        let details = AppFileEvidenceView(node: node)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        details.copyLocation(to: pasteboard)
+        XCTAssertEqual(pasteboard.string(forType: .string), location.path, "Copy must use the recorded path")
+        let (host, window) = AppLibraryFixture.mount(details, size: CGSize(width: 400, height: 425),
+            appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+        let document = try XCTUnwrap(scroll.documentView)
+        XCTAssertGreaterThan(document.bounds.height - scroll.contentSize.height, 60, "The fixture must require scrolling")
+        let labels = ["Kept on your Mac", "Why it stays", "ProtectedUtilities", "Copy location", "Read full reason"]
+        let before = try RenderedViewText.frames(in: host, labels: labels + ["LaunchAgent configuration", "Check both configurations"])
+        for label in labels { XCTAssertNotNil(before[label], label) }
+        XCTAssertNotNil(before["LaunchAgent configuration"], "The preview must leave space for the evidence")
+        XCTAssertNil(before["Check both configurations"], "Long reasons should stay bounded until expanded")
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-evidence-long-kept.png"))
+        }
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: document.bounds.height - scroll.contentSize.height))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        XCTAssertGreaterThan(scroll.contentView.bounds.minY, 60)
+        let after = try RenderedViewText.frames(in: host, labels: ["ProtectedUtilities", "Other plist with this label"])
+        if let original = before["ProtectedUtilities"], let retained = after["ProtectedUtilities"] {
+            XCTAssertEqual(retained.midY, original.midY, accuracy: 1)
+        } else {
+            XCTFail("The recorded path must stay visible while reading evidence")
+        }
+        XCTAssertNotNil(after["Other plist with this label"], "The complete association evidence remains reachable")
+    }
 }

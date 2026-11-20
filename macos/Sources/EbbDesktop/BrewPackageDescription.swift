@@ -18,33 +18,9 @@ struct BrewPackageDescription: View {
                         }
                 }
             }.frame(height: 20)
-            description.lineLimit(4).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    GeometryReader { preview in
-                        description.fixedSize(horizontal: false, vertical: true)
-                            .hidden().accessibilityHidden(true)
-                            .background {
-                                GeometryReader { full in
-                                    Color.clear.preference(key: BrewDescriptionOverflow.self,
-                                        value: full.size.height > preview.size.height + 0.5)
-                                }
-                            }
-                    }
-                }
-        }.onPreferenceChange(BrewDescriptionOverflow.self) { overflow in
-            truncated = overflow
+            BoundedText(text: text, font: .system(size: 15), maxLines: 4, truncated: $truncated)
+        }.onChange(of: truncated) { overflow in
             if !overflow { showingFullDescription = false }
         }
-    }
-
-    private var description: some View { Text(text).font(.system(size: 15)) }
-}
-
-private struct BrewDescriptionOverflow: PreferenceKey {
-    static let defaultValue = false
-
-    static func reduce(value: inout Bool, nextValue: () -> Bool) {
-        value = value || nextValue()
     }
 }
