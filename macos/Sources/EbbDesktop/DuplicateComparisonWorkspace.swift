@@ -16,14 +16,14 @@ struct DuplicateComparisonWorkspace: View {
         let contentWidth = max(0, detailWidth - 40)
         let previewWidth = max(0, (contentWidth - 41) / 2)
         let compact = !enlarged && geometry.size.height < 520
-        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, max(72, geometry.size.height - 384))
+        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, compact ? max(72, geometry.size.height - 384) : max(116, geometry.size.height - 398))
         HStack(spacing: 0) {
             if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {
                 HStack { Text("Matching files").font(.system(size: 17, weight: .semibold)); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
                 DuplicateResultControls(choices: choices)
                 DuplicateMatchList(groups: matches, choices: choices)
-            }.padding(20).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
+            }.padding(.horizontal, 20).padding(.vertical, compact ? 16 : 20).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
             Divider()
             }
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
