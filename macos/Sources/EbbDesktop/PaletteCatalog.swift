@@ -17,8 +17,8 @@ enum PaletteCatalog {
         result += store.presets.filter { $0.bytes > 0 }.map { preset in
             PaletteCommand(id: "preset:" + preset.id, title: "Review: " + preset.title, symbol: "checklist", hint: DiskFormat.bytes(preset.bytes), destination: .preset(preset.id))
         }
-        result += SidebarSection.allCases.map { page in
-            PaletteCommand(id: "page:" + page.rawValue, title: page.rawValue, symbol: page.symbol,
+        result += SidebarSection.ordered.map { page in
+            PaletteCommand(id: "page:" + page.rawValue, title: page.title, symbol: page.symbol,
                 keywords: page.searchKeywords, group: .pages, destination: .page(page))
         }
         result += disks.filter { $0.path != store.status?.last?.root }.map { disk in

@@ -29,12 +29,12 @@ struct EbbDesktopApp: App {
                     .disabled(store.reviewPlan != nil)
             }
             CommandMenu("Navigate") {
-                ForEach(Array(SidebarSection.allCases.prefix(9).enumerated()), id: \.element) { index, section in
-                    Button(section.rawValue) { store.section = section }
+                ForEach(Array(SidebarSection.ordered.prefix(9).enumerated()), id: \.element) { index, section in
+                    Button(section.title) { store.section = section }
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
-                ForEach(Array(SidebarSection.allCases.dropFirst(9))) { section in
-                    Button(section.rawValue) { store.section = section }
+                ForEach(Array(SidebarSection.ordered.dropFirst(9))) { section in
+                    Button(section.title) { store.section = section }
                 }
             }
             CommandGroup(replacing: .newItem) {

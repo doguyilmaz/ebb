@@ -48,7 +48,7 @@ struct PackageInspector: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Up to 20 project locations are reported per package. A project can contain multiple copies.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
-                        Button("Open in Explorer") { if let path = state.selectedProject { open(path) } }.disabled(state.selectedProject == nil)
+                        Button("Browse") { if let path = state.selectedProject { open(path) } }.disabled(state.selectedProject == nil)
                         Button("Show in Finder") { if let path = state.selectedProject { reveal(path) } }.disabled(state.selectedProject == nil)
                         Button("Copy path") {
                             if let path = state.selectedProject { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(path, forType: .string) }

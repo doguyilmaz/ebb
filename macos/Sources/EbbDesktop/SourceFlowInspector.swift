@@ -13,8 +13,8 @@ struct SourceFlowInspector: View {
                 Text(state.selected.map { DiskFormat.bytes($0.bytes) } ?? "\(state.connections.count.formatted()) connections").font(.system(size:25,weight:.medium)).monospacedDigit()
                 Text(state.selected == nil ? "The same storage is shown at each step." : "\(state.connections.count.formatted()) direct \(state.connections.count == 1 ? "connection" : "connections")").font(.system(size:13)).foregroundStyle(EbbTheme.secondary)
                 HStack {
-                    if let path=state.selected?.path,!path.isEmpty {Button("Open in Explorer"){open(path)}.help(path)}
-                    else {Text("Places can be opened in Explorer.").font(.system(size:13)).foregroundStyle(EbbTheme.secondary)}
+                    if let path=state.selected?.path,!path.isEmpty {Button("Browse"){open(path)}.help(path)}
+                    else {Text("Select a place to browse it.").font(.system(size:13)).foregroundStyle(EbbTheme.secondary)}
                 }.frame(height:28)
             }.padding(18)
             Divider().opacity(0.5)
