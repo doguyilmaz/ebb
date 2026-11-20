@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.185 /431**, source `b11cd45`. Loading a saved scan decodes each integer column in bounded windows. Allocation per read fell from 184.21 to 95.14 MB for a tree with 1,101,001 nodes and from 6.86 to 3.18 MB for 33,031 nodes with similar median times. The new helper loads a saved scan from 0.8.184 without rewriting it. All seven parent workstreams remain open. [Evidence and limits](qa/native-saved-tree-load-memory.md).
+The latest prepared checkpoint is **0.8.186 /432**, source `06f8e48`. End-of-scan detectors read Xcode project info in process and query simulators together. The `detect.Run` median fell from 760-793 ms to 201-205 ms on a real home. The native app refreshes once when a scan ends, with 9 requests instead of 27. Checks for changes wait for a long FSEvents history replay and stay incremental. The hosted page shows the connection screen at once after losing its session. All seven parent workstreams remain open. [Evidence and limits](qa/native-scan-completion-speed.md).
+
+Checkpoint **0.8.185 /431** uses source `b11cd45`. Loading a saved scan decodes each integer column in bounded windows. Allocation per read fell from 184.21 to 95.14 MB for a tree with 1,101,001 nodes and from 6.86 to 3.18 MB for 33,031 nodes with similar median times. The new helper loads a saved scan from 0.8.184 without rewriting it. [Evidence](qa/native-saved-tree-load-memory.md).
 
 Checkpoint **0.8.184 /430** uses source `7b99a86`. The scan overlaps independent volume metadata queries after walking. Total median time fell from 609.4 to 577.5 ms in the deep local APFS fixture and from 489.1 to 421.8 ms in the wide fixture with real read-only metadata queries. The tree and finding summaries match. [Evidence](qa/native-scan-volume-timing.md).
 
