@@ -16,7 +16,7 @@ struct RemovedAppsView: View {
                 EmptyState(title: "A newer ebb engine is needed", message: "Connect to an engine that supports watching app changes. Your app library is still available.", symbol: "app.badge") { EmptyView() }
             } else if !store.watchesRemovedApps {
                 EmptyState(title: "Watch for leftover files", message: "Keep ebb open as you remove apps. Their remaining files get a separate check before you choose what to remove.", symbol: "app.dashed") {
-                    Button("Watch for leftover files") { store.setApplicationObservation(true) }
+                    Button("Start watching") { store.setApplicationObservation(true) }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).tint(EbbTheme.tide).disabled(!store.canEnableApplicationObservation)
                 }
             } else if state.count == 0 {

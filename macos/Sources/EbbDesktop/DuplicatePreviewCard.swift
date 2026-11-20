@@ -38,8 +38,8 @@ struct DuplicatePreviewCard: View {
                 RoundedRectangle(cornerRadius: 10).fill(EbbTheme.paper)
                 switch preview.phase {
                 case .idle:
-                    VStack(spacing: 10) {
-                        Image(systemName: request.supported ? "photo.on.rectangle" : "doc.text").font(.system(size: 27, weight: .light)).foregroundStyle(EbbTheme.muted)
+                    VStack(spacing: previewHeight < 96 ? 6 : 10) {
+                        Image(systemName: request.supported ? "photo.on.rectangle" : "doc.text").font(.system(size: previewHeight < 96 ? 22 : 27, weight: .light)).foregroundStyle(EbbTheme.muted)
                         if request.supported, request.stamp != nil { Button("Load preview") { preview.start(request) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide) }
                         else if request.supported { Text("Search again for previews").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary) }
                         else { Text("File comparison").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }

@@ -73,6 +73,13 @@ struct FindingsView: View {
                     }
                 } else if store.loading && !loadingGate.isVisible {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if !store.loading && store.status?.last == nil {
+                    EmptyState(title: "No scan yet", message: "Scan this Mac or choose a folder to see cleanup items you can review.", symbol: "sparkles") {
+                        Button(store.scanRunning ? "Scanning…" : "Scan") {
+                            Task { await store.scan(full: true) }
+                        }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || store.client == nil)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     EmptyState(title: store.loading ? "Reading cleanup items…" : "No matching cleanup items", message: "Try another kind, safety group or search.", symbol: "magnifyingglass") { EmptyView() }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

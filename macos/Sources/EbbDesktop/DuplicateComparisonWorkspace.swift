@@ -15,9 +15,8 @@ struct DuplicateComparisonWorkspace: View {
         let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
         let contentWidth = max(0, detailWidth - 40)
         let previewWidth = max(0, (contentWidth - 41) / 2)
-        // At the minimum window height the mode picker takes space from the
-        // comparison. Use a shorter preview there to show two complete rows.
-        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, max(116, geometry.size.height - 398))
+        let compact = !enlarged && geometry.size.height < 520
+        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, max(72, geometry.size.height - 384))
         HStack(spacing: 0) {
             if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {
@@ -28,7 +27,7 @@ struct DuplicateComparisonWorkspace: View {
             Divider()
             }
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: compact ? 10 : 14) {
                     HStack {
                         Text("\(group.copies.count.formatted()) identical copies").font(.system(size: 17, weight: .semibold))
                         Spacer()
@@ -52,7 +51,7 @@ struct DuplicateComparisonWorkspace: View {
                     DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
                         .frame(width: contentWidth).frame(maxHeight: .infinity)
                     }
-                }.padding(20).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
+                }.padding(.horizontal, 20).padding(.vertical, compact ? 16 : 20).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))

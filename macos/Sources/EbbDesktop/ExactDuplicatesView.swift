@@ -8,6 +8,7 @@ struct ExactDuplicatesView: View {
     @ObservedObject private var choices: DuplicateChoices
     @StateObject private var projection = DuplicateResultProjectionCache()
     @State private var showingSearchError = false
+    @FocusState private var focusedView: Bool?
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
     private var groups: [DuplicateGroup] { store.displayedDuplicates?.result?.groups ?? [] }
@@ -43,10 +44,27 @@ struct ExactDuplicatesView: View {
         VStack(spacing: 0) {
             DuplicateSearchControls(store: store, choices: choices, minimum: $minimum)
             HStack(spacing: 14) {
-                Picker("Results view", selection: $comparison) {
-                    Text("Compare").tag(true)
-                    Text("Groups").tag(false)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 176)
+                HStack(spacing: 2) {
+                    ForEach([(true, "Compare"), (false, "Groups")], id: \.0) { value, label in
+                        Button {
+                            comparison = value
+                        } label: {
+                            Text(label)
+                                .font(.system(size: 13, weight: .medium))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .foregroundStyle(comparison == value ? EbbTheme.tide : EbbTheme.muted)
+                        }
+                        .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, selected: comparison == value, tint: EbbTheme.tide, selectedFillOpacity: 0.14, hoverFill: EbbTheme.tide.opacity(0.06), pressedFill: EbbTheme.tide.opacity(0.18), showsBorder: true, focused: focusedView == value))
+                        .focused($focusedView, equals: value)
+                        .accessibilityLabel(label)
+                        .accessibilityAddTraits(comparison == value ? [.isSelected] : [])
+                    }
+                }
+                .padding(2)
+                .frame(width: 176, height: 28)
+                .background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Results view")
                 if store.folderDuplicateSearch.isBusy {
                     FolderDuplicateProgressView(phase: store.folderDuplicateSearch.phase).frame(width: 300, alignment: .leading)
                 } else if store.busyAction == "Starting duplicate search…" {
