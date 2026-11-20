@@ -7,7 +7,7 @@ final class HistoryChangeNameCell: NSTableCellView {
     let location = NSTextField(labelWithString: "")
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        symbol.image = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil); symbol.contentTintColor = .systemBlue
+        symbol.image = NSImage(systemSymbolName: "folder.fill", accessibilityDescription: nil); symbol.contentTintColor = EbbTheme.nativeTide
         name.font = .systemFont(ofSize: 15, weight: .medium); name.textColor = .labelColor
         location.font = .systemFont(ofSize: 13); location.textColor = .secondaryLabelColor
         for field in [name, location] { field.lineBreakMode = .byTruncatingMiddle; field.maximumNumberOfLines = 1 }

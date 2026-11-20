@@ -25,7 +25,7 @@ class NativeInputSurface: NSView {
         let outline = NSBezierPath(roundedRect: outlineBounds.insetBy(dx: width / 2, dy: width / 2), xRadius: 8, yRadius: 8)
         EbbTheme.nativeRaised.setFill()
         outline.fill()
-        let edge = focused ? EbbTheme.nativeBlue : increasedContrast ? .secondaryLabelColor : EbbTheme.nativeLine
+        let edge = focused ? EbbTheme.nativeTide : increasedContrast ? .secondaryLabelColor : EbbTheme.nativeLine
         edge.setStroke()
         outline.lineWidth = width
         outline.stroke()

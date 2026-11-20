@@ -15,8 +15,8 @@ struct ExplorerModePicker: View {
                         Image(systemName: mode.symbol).font(.system(size: 13, weight: .medium))
                         Text(mode.title).font(.system(size: 13, weight: .medium))
                     }.padding(.horizontal, 10).frame(height: 30)
-                        .foregroundStyle(selection == mode ? EbbTheme.blue : EbbTheme.muted)
-                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, selected: selection == mode, tint: EbbTheme.blue, selectedFillOpacity: 0.13, hoverFill: EbbTheme.blue.opacity(0.06), pressedFill: EbbTheme.blue.opacity(0.16), focused: focused == mode))
+                        .foregroundStyle(selection == mode ? EbbTheme.tide : EbbTheme.muted)
+                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, selected: selection == mode, selectedFillOpacity: 0.12, focused: focused == mode))
                     .focused($focused, equals: mode).modifier(QuietFocusStyle())
                     .accessibilityLabel(mode.title).accessibilityAddTraits(selection == mode ? [.isSelected] : [])
             }

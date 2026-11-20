@@ -51,9 +51,9 @@ struct PathDetailPanel: View {
     private var header: some View {
         HStack(spacing: 16) {
             Image(systemName: item?.kind == "dir" ? "folder.fill" : "doc")
-                .font(.system(size: 25, weight: .medium)).foregroundStyle(EbbTheme.blue)
+                .font(.system(size: 25, weight: .medium)).foregroundStyle(EbbTheme.tide)
                 .frame(width: 50, height: 50)
-                .background(EbbTheme.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                .background(EbbTheme.tide.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 5) {
                 Text(name).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(name)
                 Text(subtitle)

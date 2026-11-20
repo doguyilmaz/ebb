@@ -86,7 +86,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 : (parent as NSString).abbreviatingWithTildeInPath
             cell.detail.stringValue = item.kind == "dir" ? (showsCountColumn ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")") : location
             cell.symbol.image = NSImage(systemSymbolName: item.kind == "dir" ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: item.kind == "dir" ? "Folder" : "File")
-            cell.symbol.contentTintColor = item.kind == "dir" ? .systemBlue : .secondaryLabelColor
+            cell.symbol.contentTintColor = item.kind == "dir" ? EbbTheme.nativeTide : .secondaryLabelColor
             cell.check.target = self
             cell.check.action = #selector(toggleCheck(_:))
             cell.check.filePath = item.path
