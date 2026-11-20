@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -49,18 +50,26 @@ func Inspect(ctx context.Context, env sys.Env, dataRoot string) (Breakdown, erro
 		return Breakdown{}, err
 	}
 	b := fromStatfs(&st)
-	if raw, err := env.Run(ctx, "", "diskutil", "apfs", "list", "-plist"); err == nil {
-		if js, err := plist.JSON(ctx, env, raw); err == nil {
-			_ = applyAPFS(&b, js, device(&st))
+	// The snapshot, capacity and access queries do not depend on APFS layout.
+	var apfs sync.WaitGroup
+	apfs.Go(func() {
+		if raw, err := env.Run(ctx, "", "diskutil", "apfs", "list", "-plist"); err == nil {
+			if js, err := plist.JSON(ctx, env, raw); err == nil {
+				_ = applyAPFS(&b, js, device(&st))
+			}
 		}
-	}
-	if out, err := env.Run(ctx, "", "tmutil", "listlocalsnapshots", "/"); err == nil {
+	})
+	out, snapshotsErr := env.Run(ctx, "", "tmutil", "listlocalsnapshots", "/")
+	avail, important, hasCapacity := capacity(dataRoot)
+	fullDiskAccess := HasFullDiskAccess(env.Home())
+	apfs.Wait()
+	if snapshotsErr == nil {
 		b.Snapshots = parseSnapshots(out)
 	}
-	if avail, important, ok := capacity(dataRoot); ok && important > avail {
+	if hasCapacity && important > avail {
 		b.Purgeable = important - avail
 	}
-	b.FullDiskAccess = HasFullDiskAccess(env.Home())
+	b.FullDiskAccess = fullDiskAccess
 	return b, nil
 }
 

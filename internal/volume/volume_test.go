@@ -102,6 +102,57 @@ func TestInspectSandboxed(t *testing.T) {
 	}
 }
 
+func TestInspectReadsSnapshotsWhileAPFSIsPending(t *testing.T) {
+	root := t.TempDir()
+	raw, err := os.ReadFile("testdata/tmutil.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	diskStarted, snapshotsStarted := make(chan struct{}), make(chan struct{})
+	allowDisk := make(chan struct{}, 1)
+	defer close(allowDisk)
+	env := &sys.Fake{HomeDir: root, GOOS: "darwin", RunFn: func(dir, name string, args ...string) ([]byte, error) {
+		switch name {
+		case "diskutil":
+			close(diskStarted)
+			<-allowDisk
+			return nil, sys.ErrSandbox
+		case "tmutil":
+			close(snapshotsStarted)
+			return raw, nil
+		default:
+			return nil, sys.ErrSandbox
+		}
+	}}
+	type result struct {
+		volume Breakdown
+		err    error
+	}
+	done := make(chan result, 1)
+	go func() {
+		volume, err := Inspect(context.Background(), env, root)
+		done <- result{volume, err}
+	}()
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	for _, started := range []<-chan struct{}{diskStarted, snapshotsStarted} {
+		select {
+		case <-started:
+		case <-timer.C:
+			t.Fatal("snapshot query must start while the APFS query is pending")
+		}
+	}
+	allowDisk <- struct{}{}
+	select {
+	case outcome := <-done:
+		if outcome.err != nil || outcome.volume.Capacity == 0 || len(outcome.volume.Snapshots) != 2 {
+			t.Fatalf("snapshot or statfs result lost after APFS query failed: %+v", outcome)
+		}
+	case <-timer.C:
+		t.Fatal("volume inspection did not finish")
+	}
+}
+
 func TestFullDiskAccessProbe(t *testing.T) {
 	home := t.TempDir()
 	if HasFullDiskAccess(home) {
