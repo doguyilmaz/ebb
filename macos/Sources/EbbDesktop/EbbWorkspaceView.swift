@@ -14,10 +14,12 @@ struct EbbWorkspaceView: View {
                         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.section)
                         .disabled(store.expandedChart != nil)
                         .opacity(store.expandedChart == nil ? 1 : 0)
+                        .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)
                         .allowsHitTesting(store.expandedChart == nil)
                         .accessibilityHidden(store.expandedChart != nil)
                     if let chart = store.expandedChart {
-                        ExpandedChartPane(store: store, chart: chart).transition(.opacity)
+                        ExpandedChartPane(store: store, chart: chart)
+                            .transition(.asymmetric(insertion: .opacity, removal: .identity))
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.expandedChart)
