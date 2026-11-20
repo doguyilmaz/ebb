@@ -30,11 +30,11 @@ struct EbbDesktopApp: App {
             }
             CommandMenu("Navigate") {
                 ForEach(Array(SidebarSection.ordered.prefix(9).enumerated()), id: \.element) { index, section in
-                    Button(section.title) { store.section = section }
+                    Button(section.rawValue) { store.section = section }
                         .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
                 ForEach(Array(SidebarSection.ordered.dropFirst(9))) { section in
-                    Button(section.title) { store.section = section }
+                    Button(section.rawValue) { store.section = section }
                 }
             }
             CommandGroup(replacing: .newItem) {

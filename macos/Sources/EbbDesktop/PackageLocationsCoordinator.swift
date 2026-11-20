@@ -55,7 +55,7 @@ final class PackageLocationsCoordinator: NSObject, NSTableViewDataSource, NSTabl
     func menu(row: Int) -> NSMenu? {
         guard let action = action(row: row) else { return nil }
         let menu = NSMenu()
-        for (title, selector) in [("Open in Explorer", #selector(openLocation(_:))), ("Show in Finder", #selector(revealLocation(_:))), ("Copy path", #selector(copyLocation(_:)))] {
+        for (title, selector) in [("Browse", #selector(openLocation(_:))), ("Show in Finder", #selector(revealLocation(_:))), ("Copy path", #selector(copyLocation(_:)))] {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: ""); item.target = self; item.representedObject = action; menu.addItem(item)
         }
         return menu

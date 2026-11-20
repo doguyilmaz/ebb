@@ -46,7 +46,7 @@ struct MaintenanceView: View {
                             Text("Review their helpers and where they come from.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                         }
                         Spacer(minLength: 12)
-                        Button("Background items") { store.section = .background }
+                        Button("Background helpers") { store.section = .background }
                     }.padding(.vertical, 4)
                 }.frame(maxWidth: 1040, alignment: .leading).padding(.horizontal, 24).padding(.bottom, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -19,7 +19,7 @@ final class MaintenanceLayoutContinuityTests: XCTestCase {
         let scroll = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? NSScrollView }.first)
         let document = try XCTUnwrap(scroll.documentView)
         let originalSize = document.bounds.size, originalViewport = scroll.frame
-        let labels = ["Finder previews", "Spotlight search", "Review refresh", "Choose folder", "Background items"]
+        let labels = ["Finder previews", "Spotlight search", "Review refresh", "Choose folder", "Background helpers"]
         let originalFrames = try RenderedViewText.frames(in: host, labels: labels)
         let originalFolderEdge = try folderActionEdge(in: host, frames: originalFrames)
         XCTAssertEqual(originalFrames["Review refresh"]?.midY ?? -1, originalFrames["Choose folder"]?.midY ?? -2, accuracy: 1)

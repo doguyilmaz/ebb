@@ -31,7 +31,7 @@ struct WorkspaceNavigation: View {
                     }.foregroundStyle(EbbTheme.secondary).frame(width: 74, height: 28)
                 }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: toolsSwitchFocused))
                     .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
-                    .help("Back to " + state.returnSection.title).accessibilityLabel("Back to " + state.returnSection.title)
+                    .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
                     .padding(.bottom, 4)
             } else {
                 VStack(spacing: 4) {
@@ -75,7 +75,7 @@ struct WorkspaceNavigation: View {
             .modifier(QuietFocusStyle())
         if let section {
             button.focused($focused, equals: section)
-                .help(section.title).accessibilityLabel(section.title)
+                .help(section.rawValue).accessibilityLabel(section.rawValue)
                 .accessibilityValue(selected ? "Selected" : "")
         } else {
             button

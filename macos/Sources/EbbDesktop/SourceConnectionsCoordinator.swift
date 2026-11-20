@@ -23,7 +23,7 @@ final class SourceConnectionsCoordinator: NSObject, NSTableViewDelegate, NSTable
         for (title,selector) in [("Copy connection",#selector(copyConnection(_:)))] {
             let item=NSMenuItem(title:title,action:selector,keyEquivalent:"");item.target=self;item.representedObject=action;menu.addItem(item)
         }
-        if record.path != nil {let item=NSMenuItem(title:"Open folder in Explorer",action:#selector(openFolder(_:)),keyEquivalent:"");item.target=self;item.representedObject=action;menu.addItem(item)}
+        if record.path != nil {let item=NSMenuItem(title:"Browse folder",action:#selector(openFolder(_:)),keyEquivalent:"");item.target=self;item.representedObject=action;menu.addItem(item)}
         return menu
     }
     @objc func openSelected() {
