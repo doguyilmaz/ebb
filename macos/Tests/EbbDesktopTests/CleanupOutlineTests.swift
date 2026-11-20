@@ -23,14 +23,19 @@ struct CleanupOutlineTests {
         let state = FindingsState()
         state.inspect("finding:cache-previews")
         state.inspectorPage = .details
+        var inspectionCallbacks = 0
         let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: Binding(get: { expanded }, set: { expanded = $0 }))
         let scroll = CleanupOutline.makeScrollView(coordinator: owner)
         defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
         let table = try #require(owner.table)
         let groups = CleanupGroup.grouped(CleanupWorkspaceFixture.findings())
-        owner.inspect = state.inspect
+        owner.inspect = { key in
+            inspectionCallbacks += 1
+            state.inspect(key)
+        }
         owner.update(groups, highlightedKey: "finding:cache-previews")
         #expect(selection == ["unrelated"])
+        #expect(inspectionCallbacks == 0, "Updating the native highlight must not write it back to the workspace")
         #expect(state.inspectedKey == "finding:cache-previews")
         #expect(state.inspectorPage == .details)
         let category = try #require((0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? CleanupOutlineNode }.first { $0.key == "category:app-cache" })

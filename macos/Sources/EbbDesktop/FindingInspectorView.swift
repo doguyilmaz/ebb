@@ -34,9 +34,9 @@ struct FindingInspectorView: View {
             HStack {
                 Picker("Cleanup item details", selection: $page) {
                     Text("Overview").tag(FindingInspectorPage.overview)
-                    Text("Locations (\(finding.targets.count.formatted()))").tag(FindingInspectorPage.locations)
+                    Text("Locations").tag(FindingInspectorPage.locations)
                     Text("Details").tag(FindingInspectorPage.details)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 340)
+                }.pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
             WorkspaceDivider()

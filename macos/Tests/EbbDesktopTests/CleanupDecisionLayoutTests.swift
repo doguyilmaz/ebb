@@ -68,6 +68,33 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         try render(host, name: "decision-full-details")
     }
 
+    func testNavigationKeepsItsPositionAcrossLocationCounts() throws {
+        let target = Target(path: "/Users/Fixture/Cache/preview.data", bytes: 4096, alloc: 4096)
+        let labels = ["Overview", "Locations", "Details"]
+        var frames: [[String: CGRect]] = []
+        for count in [1, 10_000] {
+            let finding = FindingView(id: "cache-\(count)", ruleId: "cache", title: "Previews", category: "app-cache",
+                safety: "regenerable", bytes: 4096, alloc: 4096, targets: Array(repeating: target, count: count),
+                why: "Generated previews", impact: "The app regenerates them", actions: [.init(kind: "trash")])
+            let (host, window) = AppLibraryFixture.mount(
+                FindingInspectorView(store: EbbStore(), finding: finding, page: .constant(.overview), locationsState: .init())
+                    .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+                size: .init(width: 690, height: 547), appearance: NSAppearance(named: .aqua))
+            defer { window.contentView = nil }
+            let heading = CleanupWorkspaceMetrics.inspectorHeadingHeight
+            let height = CleanupWorkspaceMetrics.inspectorNavigationHeight
+            let top = host.isFlipped ? heading : host.bounds.height - heading - height
+            let navigation = CGRect(x: 0, y: top, width: host.bounds.width, height: height)
+            frames.append(try RenderedViewText.frames(in: host, labels: labels, region: navigation))
+        }
+        for label in labels {
+            let first = try XCTUnwrap(frames[0][label])
+            let last = try XCTUnwrap(frames[1][label])
+            XCTAssertEqual(first.midX, last.midX, accuracy: 1, label)
+            XCTAssertEqual(first.midY, last.midY, accuracy: 1, label)
+        }
+    }
+
     func testLocationPreviewIsBoundedAndDoesNotInterpretRelativeCommandsAsPaths() throws {
         let targets = (0..<10_000).map { Target(path: $0 == 1 ? "tool --clean" : "/Users/Fixture/Cache-\($0)/preview.data", bytes: 4096, alloc: 4096) }
         let (host, window) = AppLibraryFixture.mount(FindingLocationsPreview(targets: targets,
