@@ -23,7 +23,7 @@ struct CleanupSelectionFooter: View {
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
             CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), title: "Review selected…")
-                .buttonStyle(EbbButtonStyle(tone: .primary)).tint(EbbTheme.tide)
+                .buttonStyle(EbbButtonStyle(tone: .primary))
         }.padding(.horizontal, 18).frame(height: CleanupWorkspaceMetrics.footerHeight)
     }
 }

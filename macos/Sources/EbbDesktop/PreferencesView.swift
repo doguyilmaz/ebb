@@ -110,7 +110,7 @@ struct PreferencesView: View {
             }.frame(width: 48, height: 28).fixedSize()
             Button("Discard changes") { state.discardChanges() }.fixedSize().disabled(!state.dirty || state.saving)
             Button("Save preferences") { Task { await state.save(using: store) } }
-                .buttonStyle(.borderedProminent).tint(EbbTheme.tide).fixedSize().disabled(!state.dirty || state.draft == nil || state.saving || store.client == nil)
+                .buttonStyle(.borderedProminent).tint(EbbTheme.tideFill).fixedSize().disabled(!state.dirty || state.draft == nil || state.saving || store.client == nil)
         }.padding(.horizontal, 24).frame(height: 76).background(EbbTheme.panel)
             .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
     }

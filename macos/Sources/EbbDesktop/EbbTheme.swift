@@ -9,6 +9,7 @@ enum EbbTheme {
     static let nativeTide = native(0x0d786a, 0x52bba2)
     static let nativeTideFill = native(0x0d786a, 0x1b7e6d)
     static let nativeWarning = native(0xad5416, 0xe29a5c)
+    static let nativeWarningFill = native(0xad5416, 0xa85417)
     static let nativeOrange = nativeWarning
     static let nativeBlue = native(0x356acb, 0x76acff)
     static let paper = Color(nsColor: nativePaper)
@@ -26,6 +27,7 @@ enum EbbTheme {
     static let pressed = Color.primary.opacity(0.09)
     static let green = tide
     static let warning = Color(nsColor: nativeWarning)
+    static let warningFill = Color(nsColor: nativeWarningFill)
     static let orange = warning
     static let danger = color(0xb42335, 0xd23b4c)
     static let actionInk = Color.white

@@ -25,7 +25,7 @@ struct ScanControl: View {
                     .font(.system(size: 13, weight: .semibold))
             }.frame(width: 78, height: 20)
                 .foregroundStyle(controlActiveState == .key ? EbbTheme.actionInk : EbbTheme.ink)
-        }.buttonStyle(.borderedProminent).controlSize(.regular).tint(store.scanRunning ? EbbTheme.orange : EbbTheme.tide)
+        }.buttonStyle(.borderedProminent).controlSize(.regular).tint(store.scanRunning ? EbbTheme.warningFill : EbbTheme.tideFill)
             .disabled(live.command.isPending || (!store.scanRunning && store.working))
             .help(store.scanRunning ? "Stop this scan. Completed results stay available." : "Read every folder again · ⇧⌘R")
             .accessibilityLabel(store.scanRunning ? "Stop scan" : "Start full scan")

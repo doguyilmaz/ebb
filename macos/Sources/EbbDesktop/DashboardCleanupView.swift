@@ -27,7 +27,7 @@ struct DashboardCleanupView: View {
                 store.section = .findings
             } label: {
                 HStack { Text("Review files"); Spacer(); Image(systemName: "arrow.right") }.font(.system(size: 14, weight: .semibold))
-            }.buttonStyle(.borderedProminent).controlSize(.regular).tint(EbbTheme.tide).disabled(phase != .ready || groups == 0 || store.working)
+            }.buttonStyle(.borderedProminent).controlSize(.regular).tint(EbbTheme.tideFill).disabled(phase != .ready || groups == 0 || store.working)
             Text("Nothing is removed without review.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
         }.frame(maxWidth: .infinity).frame(height: 184, alignment: .topLeading)
     }

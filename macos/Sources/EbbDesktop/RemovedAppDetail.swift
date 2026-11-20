@@ -122,7 +122,7 @@ struct RemovedAppDetail: View {
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button("Review selected files…") { review() }
-                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
+                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
                 .disabled(!current || phase.ready == nil || selection.isEmpty || store.working || store.client == nil)
         }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
     }

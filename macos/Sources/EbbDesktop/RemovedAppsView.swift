@@ -17,7 +17,7 @@ struct RemovedAppsView: View {
             } else if !store.watchesRemovedApps {
                 EmptyState(title: "Watch for leftover files", message: "Keep ebb open as you remove apps. Their remaining files get a separate check before you choose what to remove.", symbol: "app.dashed") {
                     Button("Start watching") { store.setApplicationObservation(true) }
-                        .buttonStyle(EbbButtonStyle(tone: .primary)).tint(EbbTheme.tide).disabled(!store.canEnableApplicationObservation)
+                        .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!store.canEnableApplicationObservation)
                 }
             } else if state.count == 0 {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.dashed") {

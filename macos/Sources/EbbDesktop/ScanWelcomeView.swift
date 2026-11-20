@@ -37,7 +37,7 @@ struct ScanWelcomeView: View {
                 } label: {
                     Text(actionTitle).frame(width: 82)
                 }.buttonStyle(.borderedProminent).controlSize(.large)
-                    .tint(store.scanRunning ? EbbTheme.orange : EbbTheme.tide)
+                    .tint(store.scanRunning ? EbbTheme.warningFill : EbbTheme.tideFill)
                     .disabled(live.command.isPending || store.busyAction != nil || (!store.scanRunning && store.working))
             }
             Text(feedback).font(.system(size: 13)).monospacedDigit().lineLimit(1)

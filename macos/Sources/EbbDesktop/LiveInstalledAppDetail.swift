@@ -120,7 +120,7 @@ struct LiveInstalledAppDetail: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
             if running { Button("Quit app") { activity.requestQuit(path: app.path) }.disabled(store.working) }
             Button(selection.contains(app.path) || selection.isEmpty ? "Review removal…" : "Review app data…") { if let ready = phase.ready { review(ready) } }
-                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
+                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
                 .disabled(selection.isEmpty || running || store.working || phase.ready == nil)
         }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }

@@ -36,7 +36,7 @@ struct InstalledAppRemovalFooter: View {
                 Button("Quit app", action: quit).help("Ask \(app.name) to quit normally")
             }
             Button(selected.isEmpty || selected.contains(app.path) ? "Review removal…" : "Review app data…", action: review)
-                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.green)
+                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
                 .disabled(selected.isEmpty || working || running || app.apple || !supportsRemoval)
         }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }

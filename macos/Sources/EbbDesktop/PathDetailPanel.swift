@@ -149,7 +149,7 @@ struct PathDetailPanel: View {
             Button { store.togglePath(path) } label: {
                 Text(selected ? "Remove from cleanup" : "Add to cleanup").frame(width: 144)
             }.buttonStyle(EbbButtonStyle(tone: selected ? .secondary : .primary))
-                .tint(EbbTheme.tide).disabled(item == nil)
+                .disabled(item == nil)
                 .help("Choose items here, then review the cleanup before anything is removed.")
         }.padding(.horizontal, 24).frame(height: 70)
     }
