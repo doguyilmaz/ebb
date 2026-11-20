@@ -6,7 +6,7 @@ import { apiPort, claim, connect, forgetToken, isRemote, onAuthRejected, onToken
 import { detectOS, isSafari } from "#/lib/os.ts";
 import { isBehind, pageVersion, versionLabel } from "#/lib/version.ts";
 import { Command } from "#/ui/Command.tsx";
-import { showSplash } from "./splash.ts";
+import { hasSplash, showSplash } from "./splash.ts";
 
 type State =
   | { kind: "connecting" }
@@ -138,7 +138,7 @@ export function Connect({ children }: { children: ReactNode }) {
 
   switch (state.kind) {
     case "connecting":
-      if (!slow) return <Splash />;
+      if (!slow && hasSplash()) return <Splash />;
       return (
         <Gate version={version} title="Looking for ebb…">
           <p className="muted row" role="status">

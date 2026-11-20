@@ -4,8 +4,12 @@
  * while it shows a screen of its own (a gate, in a layout effect) and ends it when the router has rendered the
  * first page (main.tsx); both happen before the next paint, so it never shares a frame with what takes its place.
  */
-const splash = () => document.getElementById("splash");
+const splash = () => (typeof document === "undefined" ? null : document.getElementById("splash"));
 let waiting: ReturnType<typeof setTimeout> | undefined;
+
+export function hasSplash() {
+  return !!splash();
+}
 
 export function showSplash(on: boolean) {
   clearTimeout(waiting);

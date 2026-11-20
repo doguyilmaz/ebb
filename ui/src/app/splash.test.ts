@@ -1,5 +1,6 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { endSplash, hasSplash } from "./splash.ts";
 
 const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const body = html.slice(html.indexOf("<body>"));
@@ -30,4 +31,29 @@ test("the splash uses the theme's colours, so it matches light, dark and a chose
   expect(rule).toContain("background: var(--bg)");
   expect(rule).toContain("color: var(--text)");
   expect(style).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+});
+
+let savedDocument: PropertyDescriptor | undefined;
+
+afterEach(() => {
+  if (savedDocument) Object.defineProperty(globalThis, "document", savedDocument);
+  else Reflect.deleteProperty(globalThis, "document");
+  savedDocument = undefined;
+});
+
+test("hasSplash reflects whether #splash is still in the document across endSplash", () => {
+  savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  expect(hasSplash()).toBe(false);
+  let node: { remove: () => void } | null = {
+    remove() {
+      node = null;
+    },
+  };
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { getElementById: (id: string) => (id === "splash" ? node : null) },
+  });
+  expect(hasSplash()).toBe(true);
+  endSplash();
+  expect(hasSplash()).toBe(false);
 });
