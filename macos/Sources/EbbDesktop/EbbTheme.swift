@@ -2,10 +2,10 @@ import AppKit
 import SwiftUI
 
 enum EbbTheme {
-    static let nativePaper = system { dark in dark ? .windowBackgroundColor : shade(.windowBackgroundColor, 0.035, of: .black) }
-    static let nativePanel = system { dark in dark ? shade(.windowBackgroundColor, 0.04, of: .white) : .controlBackgroundColor }
-    static let nativeRaised = system { dark in dark ? shade(.windowBackgroundColor, 0.09, of: .white) : shade(.controlBackgroundColor, 0.06, of: .black) }
-    static let nativeLine = system { dark in dark ? shade(.windowBackgroundColor, 0.12, of: .white) : shade(.controlBackgroundColor, 0.13, of: .black) }
+    static let nativePaper = system { dark in dark ? .controlBackgroundColor : shade(.controlBackgroundColor, 0.035, of: .black) }
+    static let nativePanel = system { dark in dark ? shade(.controlBackgroundColor, 0.04, of: .white) : .controlBackgroundColor }
+    static let nativeRaised = system { dark in dark ? shade(.controlBackgroundColor, 0.09, of: .white) : shade(.controlBackgroundColor, 0.06, of: .black) }
+    static let nativeLine = system { dark in dark ? shade(.controlBackgroundColor, 0.12, of: .white) : shade(.controlBackgroundColor, 0.13, of: .black) }
     static let nativeTide = native(0x0d786a, 0x52bba2)
     static let nativeTideFill = native(0x0d786a, 0x1b7e6d)
     static let nativeWarning = native(0xad5416, 0xe29a5c)
