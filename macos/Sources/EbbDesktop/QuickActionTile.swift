@@ -20,7 +20,7 @@ struct QuickActionTile: View {
                     .foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(12)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, tint: tint, hoverFill: EbbTheme.raised, pressedFill: EbbTheme.selected, focused: focused))
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, tint: tint, focused: focused))
             .focused($focused).modifier(QuietFocusStyle())
             .frame(height: 76).help(action.searchHint)
             .accessibilityLabel(action.title).accessibilityHint(action.searchHint)
