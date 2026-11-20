@@ -2,10 +2,10 @@ import Foundation
 
 extension PreferencesState {
     var staleDaysIssue: String? {
-        Self.wholeNumber(staleDays, in: 1...3650) == nil ? "Enter 1–3650 whole days." : nil
+        isUnloaded(staleDays) || Self.wholeNumber(staleDays, in: 1...3650) != nil ? nil : "Enter 1–3650 whole days."
     }
     var lowSpaceIssue: String? {
-        Self.wholeNumber(lowSpace, in: 0...100_000) == nil ? "Enter 0–100000 GB, using whole numbers." : nil
+        isUnloaded(lowSpace) || Self.wholeNumber(lowSpace, in: 0...100_000) != nil ? nil : "Enter 0–100000 GB, using whole numbers."
     }
     var workersIssue: String? {
         (0...64).contains(threads) ? nil : "Choose automatic or 1–64 workers."
@@ -19,6 +19,8 @@ extension PreferencesState {
         if lowSpaceIssue != nil { return scanning ? "Check General and Scanning." : "Check Space reminders in General." }
         return scanning ? "Check highlighted values in Scanning." : nil
     }
+
+    private func isUnloaded(_ text: String) -> Bool { baseline == nil && text.isEmpty }
 
     static func wholeNumber(_ text: String, in range: ClosedRange<Int>) -> Int? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)

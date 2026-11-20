@@ -13,7 +13,7 @@ final class PreferencesState: ObservableObject {
     @Published var saving = false
     @Published var saved = false
     @Published var saveError: String?
-    private var baseline: EbbCore.Settings?
+    private(set) var baseline: EbbCore.Settings?
 
     var protectionPatterns: [String] {
         protect.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
