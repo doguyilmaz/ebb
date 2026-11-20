@@ -18,6 +18,7 @@ struct ImageSearchCoverageView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding(20).frame(width: 440, height: 320)
+            .modifier(PopoverInitialFocusReset())
     }
     private func row(_ path: String, reason: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {

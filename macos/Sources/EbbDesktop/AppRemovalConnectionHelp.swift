@@ -12,5 +12,6 @@ struct AppRemovalConnectionHelp: View {
                 .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
         }.padding(20).frame(width: 360, alignment: .leading)
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
+            .modifier(PopoverInitialFocusReset())
     }
 }

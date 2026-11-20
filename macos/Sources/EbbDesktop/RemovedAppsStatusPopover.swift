@@ -44,6 +44,7 @@ struct RemovedAppsStatusPopover: View {
             Text(state.session == nil ? "Nothing is removed automatically. You choose any files to review." : "Not found here can also mean moved elsewhere. Files are checked again before you choose what to remove.")
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(22).frame(width: 430, height: 430).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
+            .modifier(PopoverInitialFocusReset())
     }
     private var message: String? {
         switch state.phase {

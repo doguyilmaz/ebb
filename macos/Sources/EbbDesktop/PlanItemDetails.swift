@@ -22,6 +22,7 @@ struct PlanItemDetails: View {
                 }
             EbbBadge(text: item.safety)
         }.padding(20).frame(width: 420).foregroundStyle(EbbTheme.ink)
+            .modifier(PopoverInitialFocusReset())
     }
 
     private func fields(_ presentation: PlanItemPresentation) -> some View {

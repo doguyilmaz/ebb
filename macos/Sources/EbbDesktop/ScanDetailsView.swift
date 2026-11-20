@@ -42,5 +42,6 @@ struct ScanDetailsView: View {
                 .disabled(store.working || store.status?.last == nil)
             Text("Checks folders reported as changed by macOS. Scan reads the whole location.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
         }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
+            .modifier(PopoverInitialFocusReset())
     }
 }
