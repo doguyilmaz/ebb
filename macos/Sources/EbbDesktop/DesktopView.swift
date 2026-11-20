@@ -4,6 +4,16 @@ import SwiftUI
 struct DesktopView: View {
     @ObservedObject var store: EbbStore
     @State private var activation = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var connectionKey: Int {
+        switch store.connection {
+        case .opening: 0
+        case .failed: 1
+        case .ready: 2
+        }
+    }
+
     var body: some View {
         Group {
             switch store.connection {
@@ -22,7 +32,8 @@ struct DesktopView: View {
                         activation += 1
                     }
             }
-        }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+        }.animation(EbbMotion.fade(reduceMotion: reduceMotion), value: connectionKey)
+            .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
             .sheet(item: $store.reviewPlan) { plan in PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly) }
             .sheet(isPresented: $store.showHelp) { NativeHelpView(store: store) }

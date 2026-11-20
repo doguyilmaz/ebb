@@ -10,6 +10,7 @@ struct PreferencesView: View {
     @State private var page: PreferencesPage
     @State private var hasVisitedConnections: Bool
     @State private var showingSaveError = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let service: ServiceSettingsService
 
     init(store: EbbStore, initialPage: PreferencesPage = .general, service: ServiceSettingsService = .live) {
@@ -68,9 +69,10 @@ struct PreferencesView: View {
                             }
                         }.padding(.horizontal, 24).padding(.top, 6).padding(.bottom, page == .scanning ? 20 : 24)
                             .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
-                    }.id(page)
+                    }
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: page)
             footer
         }.font(.system(size: 14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(.bordered).controlSize(.large)
             .onAppear { read() }.onChange(of: store.settings) { _ in read() }

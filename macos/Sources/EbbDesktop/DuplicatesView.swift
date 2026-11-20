@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DuplicatesView: View {
     @ObservedObject var store: EbbStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
@@ -22,6 +23,6 @@ struct DuplicatesView: View {
             case .images: SimilarImagesView(store: store, choices: store.imageChoices, owner: store.imageSearch)
             case .pdfs: SimilarImagesView(store: store, choices: store.pdfChoices, owner: store.pdfSearch, kind: .pdf)
             }
-        }
+        }.animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.duplicateMode)
     }
 }

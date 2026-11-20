@@ -11,7 +11,7 @@ struct EbbWorkspaceView: View {
             VStack(spacing: 0) {
                 ZStack {
                     content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .id(store.section)
+                        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.section)
                         .disabled(store.expandedChart != nil)
                         .opacity(store.expandedChart == nil ? 1 : 0)
                         .allowsHitTesting(store.expandedChart == nil)

@@ -12,6 +12,7 @@ struct ExploreView: View {
     @AppStorage("explore.fileAge") private var fileAge = 0
     @State private var largeFilesRetry = 0
     @State private var directoryRetry = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct DirectoryTaskID: Equatable {
         let query: DirectoryQuery?
@@ -86,6 +87,7 @@ struct ExploreView: View {
                 fileFooter
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
+        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
         .sheet(item: $state.detailTarget) { target in
             PathDetailView(store: store, target: target).id(target.id)
         }
