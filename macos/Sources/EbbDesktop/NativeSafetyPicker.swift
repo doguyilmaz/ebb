@@ -4,6 +4,12 @@ import SwiftUI
 struct NativeSafetyPicker: NSViewRepresentable {
     static let values = ["all", "regenerable", "caution", "user-data"]
     static let titles = ["All files", "App-generated", "Review first", "Personal files"]
+    static let tooltips = [
+        "Show every cleanup item from this scan.",
+        "Caches, logs and build files that apps recreate automatically.",
+        "Installers, old projects or downloads you may still want to keep.",
+        "Documents, media and other files you created or saved."
+    ]
     @Binding var selection: String
 
     func makeCoordinator() -> NativeSafetyPickerCoordinator { NativeSafetyPickerCoordinator(selection: $selection) }
@@ -12,6 +18,7 @@ struct NativeSafetyPicker: NSViewRepresentable {
         let control = NSSegmentedControl(labels: Self.titles, trackingMode: .selectOne, target: context.coordinator, action: #selector(NativeSafetyPickerCoordinator.choose(_:)))
         control.segmentDistribution = .fillEqually
         control.font = .systemFont(ofSize: 14)
+        for (index, tip) in Self.tooltips.enumerated() { control.setToolTip(tip, forSegment: index) }
         control.setAccessibilityLabel("Cleanup file groups")
         return control
     }

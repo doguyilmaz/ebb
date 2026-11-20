@@ -47,6 +47,7 @@ struct PreferencesScanPane: View {
                                 Text(state.threads == 0 ? "Automatic" : "\(state.threads) workers").monospacedDigit().foregroundStyle(EbbTheme.secondary)
                             }
                         }.accessibilityLabel("Parallel scan workers")
+                            .help("How many folders ebb reads at the same time during a scan. Automatic chooses a balanced count for your Mac.")
                         PreferenceFieldHint(hint: "Automatic suits most disks. Up to 64 workers.", issue: state.workersIssue)
                     }.frame(height: 96, alignment: .topLeading)
                     Divider()

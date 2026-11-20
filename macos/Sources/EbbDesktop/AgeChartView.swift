@@ -22,6 +22,7 @@ struct AgeChartView: View {
         VStack(alignment: .leading, spacing: embedded ? 12 : 16) {
             HStack {
                 Text("How old the data is").font(EbbTheme.strong(embedded ? 17 : 15))
+                    .help("Age reflects each file’s last recorded modification, not when you last opened it.")
                 Spacer()
                 if let expand { ChartExpandButton(chart: .ages, expand: expand).disabled(readPhase != .ready) }
             }

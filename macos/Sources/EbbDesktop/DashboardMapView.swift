@@ -51,6 +51,7 @@ struct DashboardMapView: View {
                     Text("Choose a folder to look inside")
                     Spacer()
                     Text("On-disk size")
+                        .help("Space occupied on disk, including filesystem blocks and sparse allocation.")
                 }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).frame(height: 20)
             }
         }
