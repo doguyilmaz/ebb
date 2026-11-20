@@ -179,6 +179,7 @@ function rectPath(path: Path2D, x: number, y: number, w: number, h: number, radi
 export function drawRects(ctx: CanvasRenderingContext2D, frames: Frame<Rect>[], p: Palette, em: Emphasis, color: Colorer, w: number, h: number, gap: number) {
   const b = new Batches();
   for (const { shape: r, alpha } of frames) {
+    if (r.header === "" && r.node.children?.length) continue;
     const rw = r.x1 - r.x0 - gap;
     const rh = r.y1 - r.y0 - gap;
     if (rw < 0.5 || rh < 0.5 || alpha <= 0.01 || r.x1 < 0 || r.y1 < 0 || r.x0 > w || r.y0 > h) continue;
@@ -214,7 +215,7 @@ export function drawTreemapLabels(ctx: CanvasRenderingContext2D, rects: Rect[], 
       const room = w > sw + 70;
       ctx.font = `600 11.5px ${FONT}`;
       ctx.textAlign = "left";
-      const t = fitText(ctx, nameOf(r), w - 12 - (room ? sw + 8 : 0));
+      const t = fitText(ctx, r.header || nameOf(r), w - 12 - (room ? sw + 8 : 0));
       if (t) ctx.fillText(t, r.x0 + 6, r.y0 + HEADER / 2 + 1);
       if (room) {
         ctx.font = `400 11px ${FONT}`;

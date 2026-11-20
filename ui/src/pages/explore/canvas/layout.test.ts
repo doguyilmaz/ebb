@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SliceNode } from "#/api/types.gen.ts";
-import { arcZoom, CENTER, colorLevel, hitArc, hitRect, icicle, lineage, sunburst, treemap } from "./layout.ts";
+import { arcZoom, CENTER, colorLevel, hitArc, hitRect, icicle, isFramed, lineage, sunburst, treemap } from "./layout.ts";
 
 const leaf = (name: string, alloc: number, kind = 1): SliceNode => ({ id: 1, name, kind, alloc, unique: alloc, files: 1, children: null });
 const root: SliceNode = {
@@ -86,5 +86,31 @@ describe("layout", () => {
     const tops = arcs.filter((a) => a.depth === 2).map((a) => a.top);
     expect(new Set(tops).size).toBe(tops.length);
     expect(colorLevel(root, "alloc")).toEqual([]);
+  });
+
+  test("treemap collapses single-child folder chains into one framed header", () => {
+    const chain: SliceNode = {
+      id: 0, name: "/r", kind: 0, alloc: 100, unique: 100, files: 1,
+      children: [
+        {
+          id: 1, name: "code", kind: 0, alloc: 100, unique: 100, files: 1,
+          children: [
+            {
+              id: 2, name: "old-site", kind: 0, alloc: 100, unique: 100, files: 1,
+              children: [
+                { id: 3, name: "dist", kind: 0, alloc: 100, unique: 100, files: 1, children: [leaf("index.js", 100)] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const rects = treemap(chain, 400, 300, "alloc");
+    const byName = (n: string) => rects.find((r) => r.node.name === n)!;
+    expect(isFramed(byName("code"))).toBe(true);
+    expect(byName("code").header).toBe("code / old-site / dist");
+    expect(isFramed(byName("old-site"))).toBe(false);
+    expect(isFramed(byName("dist"))).toBe(false);
+    expect(byName("old-site").y0).toBe(byName("index.js").y0);
   });
 });

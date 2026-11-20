@@ -30,6 +30,7 @@ export interface Rect extends Shape {
   y0: number;
   x1: number;
   y1: number;
+  header?: string;
 }
 
 /** Fraction of the radius the centre (current folder) takes. */
@@ -39,7 +40,16 @@ export const HEADER = 17;
 
 const framedBox = (depth: number, folder: boolean, w: number, h: number) => depth >= 1 && folder && w > 40 && h > HEADER + 14;
 /** A treemap folder big enough for a frame and a name band; smaller ones spend their area on their contents. */
-export const isFramed = (r: Rect) => framedBox(r.depth, !!r.node.children?.length, r.x1 - r.x0, r.y1 - r.y0);
+export const isFramed = (r: Rect) => (r.header !== undefined ? r.header !== "" : framedBox(r.depth, !!r.node.children?.length, r.x1 - r.x0, r.y1 - r.y0));
+
+const folderChain = (n: SliceNode): string => {
+  const names = [n.name];
+  for (let cur = n; cur.children?.length === 1 && cur.children[0].children?.length; ) {
+    cur = cur.children[0];
+    names.push(cur.name);
+  }
+  return names.join(" / ");
+};
 
 const navigable = (n: SliceNode) => (n.kind === 0 || n.kind === 1 || n.kind === 2) && !n.other;
 const join = (base: string, name: string) => (base.endsWith("/") ? base + name : `${base}/${name}`);
@@ -108,7 +118,9 @@ export function sunburst(root: SliceNode, radius: number, metric: Metric, base =
 
 export function treemap(root: SliceNode, w: number, h: number, metric: Metric, base = root.name): Rect[] {
   const hr = build(root, metric).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+  const collapsed = (d: HierarchyNode<SliceNode>) => d.depth > 1 && d.parent?.children?.length === 1;
   const framed = (d: HierarchyNode<SliceNode>) => {
+    if (collapsed(d)) return false;
     const r = d as unknown as { x0: number; y0: number; x1: number; y1: number };
     return framedBox(d.depth, !!d.children, r.x1 - r.x0, r.y1 - r.y0);
   };
@@ -121,7 +133,7 @@ export function treemap(root: SliceNode, w: number, h: number, metric: Metric, b
     .round(true)(hr);
   return shapes<Rect>(hr, base, metric, (d) => {
     const r = d as unknown as { x0: number; y0: number; x1: number; y1: number };
-    return { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1 };
+    return { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, header: framed(d) ? folderChain(d.data) : "" };
   });
 }
 
@@ -176,6 +188,7 @@ export function hitArc(arcs: Arc[], x: number, y: number, radius: number): Arc |
 export function hitRect(rects: Rect[], x: number, y: number): Rect | null {
   for (let i = rects.length - 1; i >= 0; i--) {
     const r = rects[i];
+    if (r.header === "" && r.node.children?.length) continue;
     if (x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1) return r;
   }
   return null;
