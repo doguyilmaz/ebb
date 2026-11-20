@@ -24,6 +24,21 @@ final class QuickActionsCoordinatorTests: XCTestCase {
         XCTAssertNil(store.commandSearchOwner)
     }
 
+    func testPopoverAnchorStaysInsideItsPositioningViewAndTheWindowAtTheTrailingEdge() throws {
+        let store = EbbStore(), popover = ReviewTestPopover()
+        let window = QuickActionTestWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 600), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let coordinator = QuickActionsCoordinator(store: store, popover: popover)
+        defer { coordinator.detach(); window.contentView = nil }
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 1000, height: 600)); window.contentView = content
+        let button = NSButton(frame: NSRect(x: 870, y: 560, width: 120, height: 28)); content.addSubview(button)
+        coordinator.toggle(button)
+        let (rect, view) = try XCTUnwrap(popover.positioning, "The popover must be presented")
+        XCTAssertTrue(view.bounds.contains(rect), "A rect outside its positioning view is never presented by AppKit: \(rect) in \(view.bounds)")
+        let width = try XCTUnwrap(popover.contentViewController?.view).fittingSize.width
+        XCTAssertLessThanOrEqual(view.convert(rect, to: nil).midX + width / 2, window.frame.width, "The popover stays inside the window")
+    }
+
     func testSelectionWaitsForDismissalAndRunsOnlyOnce() throws {
         let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
         let coordinator = QuickActionsCoordinator(store: store, popover: popover)

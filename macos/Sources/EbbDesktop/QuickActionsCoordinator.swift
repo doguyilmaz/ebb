@@ -24,15 +24,15 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
         if let view = popover.contentViewController?.view {
             view.layoutSubtreeIfNeeded(); popover.contentSize = view.fittingSize
         }
-        var rect = button.bounds
+        var anchor: NSView = button, rect = button.bounds
         let width = popover.contentSize.width
-        if width > 0, rect.width > 0, window.frame.width >= width + 24 {
+        if width > 0, rect.width > 0, window.frame.width >= width + 24, let frameView = window.contentView?.superview {
             let inWindow = button.convert(rect, to: nil)
             let trailingMargin: CGFloat = 12
             let overflow = (inWindow.midX + width / 2) - (window.frame.width - trailingMargin)
-            if overflow > 0 { rect = rect.offsetBy(dx: -overflow, dy: 0) }
+            if overflow > 0 { anchor = frameView; rect = frameView.convert(inWindow.offsetBy(dx: -overflow, dy: 0), from: nil) }
         }
-        popover.show(relativeTo: rect, of: button, preferredEdge: .maxY)
+        popover.show(relativeTo: rect, of: anchor, preferredEdge: .maxY)
     }
     private func choose(_ destination: QuickActionDestination) {
         guard !detached, popover.isShown, pending == nil else { return }
