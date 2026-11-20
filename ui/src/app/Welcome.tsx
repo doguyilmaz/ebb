@@ -66,7 +66,7 @@ export function ScanProgress() {
   return (
     <div className="welcome scanning">
       <div className="stack" style={{ gap: 8 }}>
-        <span className="welcome-kicker row" style={{ gap: 8 }}>
+        <span className="welcome-kicker row" style={{ gap: 9 }}>
           <span className="pulse" aria-hidden /> Reading your disk
         </span>
         <h1 className="welcome-title">This takes about a minute</h1>

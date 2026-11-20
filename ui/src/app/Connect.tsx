@@ -320,7 +320,7 @@ function Footer({ port, setPort, onRetry, busy }: { port: number; setPort: (p: n
       <label className="faint small-text" htmlFor="port" data-tip="The port ebb listens on. Change it if you started ebb with --port.">
         Port
       </label>
-      <input id="port" className="input mono" type="number" value={port} onChange={(e) => setPort(Number(e.target.value) || 0)} onKeyDown={(e) => e.key === "Enter" && onRetry()} style={{ width: 92 }} />
+      <input id="port" className="input small mono" type="number" value={port} onChange={(e) => setPort(Number(e.target.value) || 0)} onKeyDown={(e) => e.key === "Enter" && onRetry()} style={{ width: 92 }} />
       <a className="small-text row" style={{ gap: 4 }} href={`http://127.0.0.1:${port}/`} target="_blank" rel="noreferrer">
         Local window <ExternalLink size={12} aria-hidden />
       </a>

@@ -283,11 +283,7 @@ function Background() {
       </p>
       {d.error && <p className="error small-text">{d.error}</p>}
       <div className="fields">
-        <div className="field">
-          <span className="row" style={{ gap: 4 }}>
-            <span>Keep the last scan fresh</span>
-            <Info term="settings.backgroundScans" />
-          </span>
+        <Field label="Keep the last scan fresh" term="settings.backgroundScans" help="Off: it serves the window and warns, but never scans by itself.">
           <button
             role="switch"
             aria-checked={s.backgroundScans}
@@ -295,8 +291,7 @@ function Background() {
             onClick={() => save.mutate({ backgroundScans: !s.backgroundScans })}
             aria-label="Keep the last scan fresh"
           />
-          <span className="field-help">Off: it serves the window and warns, but never scans by itself.</span>
-        </div>
+        </Field>
         <Field label="Warn below" htmlFor={warnId} help="Free space that triggers one notification. 0 never warns.">
           <span className="input-unit">
             <input
