@@ -9,7 +9,7 @@ struct AppBackgroundHelperRow: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 14) {
                 Image(systemName: "app.connected.to.app.below.fill")
-                    .font(.system(size: 21)).foregroundStyle(EbbTheme.violet).frame(width: 30)
+                    .font(.system(size: 21)).foregroundStyle(EbbTheme.tide).frame(width: 30)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(relationship.item.label).font(.system(size: 15, weight: .medium))

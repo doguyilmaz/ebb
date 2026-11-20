@@ -97,7 +97,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.detail.stringValue = node.children.isEmpty ? (node.keptReason == nil ? node.detail : "Kept · " + node.detail) : node.keptReason == nil ? node.detail : node.detail + " · kept"
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
-            cell.symbol.contentTintColor = node.keptReason != nil ? .secondaryLabelColor : node.symbol == "app.fill" ? .systemBlue : node.children.isEmpty ? .secondaryLabelColor : AppFileGroup(rawValue: node.title)?.nativeColor ?? EbbTheme.nativeTide
+            cell.symbol.contentTintColor = node.keptReason != nil ? .secondaryLabelColor : node.symbol == "app.fill" ? EbbTheme.nativeTide : node.children.isEmpty ? .secondaryLabelColor : AppFileGroup(rawValue: node.title)?.nativeColor ?? EbbTheme.nativeTide
             cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
             configure(cell.check, node: node)
             cell.check.target = self
@@ -237,7 +237,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         closeEvidence()
         evidencePopover.behavior = .transient
         evidencePopover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        evidencePopover.contentViewController = NSHostingController(rootView: AppFileEvidenceView(node: node, isCurrent: selectionEnabled))
+        evidencePopover.contentViewController = NSHostingController(rootView: AppFileEvidenceView(node: node, isCurrent: selectionEnabled).tint(EbbTheme.tideFill))
         evidencePopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minX)
     }
 

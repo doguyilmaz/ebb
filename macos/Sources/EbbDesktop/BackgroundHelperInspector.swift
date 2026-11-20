@@ -19,7 +19,7 @@ struct BackgroundHelperInspector: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .top, spacing: 14) {
                         if let path = item.applicationPath { InstalledAppIcon(path: path, name: item.title, size: 44) }
-                        else { Image(systemName: "app.connected.to.app.below.fill").font(.system(size: 27)).foregroundStyle(EbbTheme.violet).frame(width: 44, height: 44) }
+                        else { Image(systemName: "app.connected.to.app.below.fill").font(.system(size: 27)).foregroundStyle(EbbTheme.tide).frame(width: 44, height: 44) }
                         VStack(alignment: .leading, spacing: 7) {
                             Text(item.title).font(.system(size: 22, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(item.title)
                             Text(item.label).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)

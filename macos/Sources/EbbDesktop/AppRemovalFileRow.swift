@@ -16,7 +16,7 @@ struct AppRemovalFileRow: View {
         HStack(alignment: .top, spacing: 12) {
             Toggle(title, isOn: $selected).labelsHidden().toggleStyle(.checkbox)
                 .disabled(locked).accessibilityLabel("Remove \(title)").padding(.top, 3)
-            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(EbbTheme.blue).frame(width: 24).padding(.top, 2)
+            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(EbbTheme.tide).frame(width: 24).padding(.top, 2)
             VStack(alignment: .leading, spacing: 7) {
                 Text(title).font(.system(size: 14, weight: .medium)).lineLimit(2)
                 Button(showPath ? "Hide location" : "Show location") { showPath.toggle() }

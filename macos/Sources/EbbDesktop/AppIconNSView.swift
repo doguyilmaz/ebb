@@ -17,7 +17,7 @@ final class AppIconNSView: NSView {
         self.cache = cache
         super.init(frame: .zero)
         image.imageScaling = .scaleProportionallyUpOrDown
-        initial.alignment = .center; initial.textColor = .systemBlue
+        initial.alignment = .center; initial.textColor = EbbTheme.nativeTide
         for view in [image, initial] { view.setAccessibilityElement(false); addSubview(view) }
         setAccessibilityElement(false)
     }
@@ -56,7 +56,7 @@ final class AppIconNSView: NSView {
     }
     override func draw(_ dirtyRect: NSRect) {
         guard image.image == nil else { return }
-        NSColor.systemBlue.withAlphaComponent(0.1).setFill()
+        EbbTheme.nativeTide.withAlphaComponent(0.1).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 9, yRadius: 9).fill()
     }
     func detach() {

@@ -47,11 +47,11 @@ final class AppGridTile: NSView {
     }
     override func draw(_ dirtyRect: NSRect) {
         if selected || highlighted || hovered {
-            (selected || highlighted ? NSColor.controlAccentColor.withAlphaComponent(0.13) : NSColor.labelColor.withAlphaComponent(0.035)).setFill()
+            (selected || highlighted ? EbbTheme.nativeTide.withAlphaComponent(0.13) : NSColor.labelColor.withAlphaComponent(0.035)).setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 12, yRadius: 12).fill()
         }
         if selected {
-            NSColor.controlAccentColor.withAlphaComponent(0.85).setFill()
+            EbbTheme.nativeTide.withAlphaComponent(0.85).setFill()
             NSBezierPath(roundedRect: NSRect(x: bounds.midX - 12, y: bounds.height - 5, width: 24, height: 2.5), xRadius: 1.25, yRadius: 1.25).fill()
         }
         if running {
