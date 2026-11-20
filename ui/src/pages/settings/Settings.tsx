@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { FolderOpen, Plus, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { api, ApiError } from "#/api/client.ts";
 import { useDaemon, useDaemonAction, useDisks, useFindings, useIgnore, useSaveSettings, useSettings, useStatus, useWebAccess } from "#/api/hooks.ts";
 import type { ChooseResponse, Settings as S } from "#/api/types.gen.ts";
@@ -50,13 +50,16 @@ function useChooseFolder() {
   return { choose, error };
 }
 
-function Field({ label, help, children }: { label: string; help: string; children: ReactNode }) {
+function Field({ label, help, term, htmlFor, children }: { label: string; help: string; term?: TermId; htmlFor?: string; children: ReactNode }) {
   return (
-    <label className="field">
-      <span>{label}</span>
+    <div className="field">
+      <span className="row" style={{ gap: 4 }}>
+        <label htmlFor={htmlFor}>{label}</label>
+        {term && <Info term={term} />}
+      </span>
       {children}
       <span className="field-help">{help}</span>
-    </label>
+    </div>
   );
 }
 
@@ -68,6 +71,10 @@ function Scan() {
   const picker = useChooseFolder();
   const disks = useDisks();
   const [draft, setDraft] = useState<S | null>(null);
+  const rootId = useId();
+  const threadsId = useId();
+  const staleId = useId();
+  const largeId = useId();
   useEffect(() => setDraft(settings.data ?? null), [settings.data]);
   if (settings.error) return <Problem error={settings.error} />;
   if (!draft) return <Loading />;
@@ -75,9 +82,9 @@ function Scan() {
   return (
     <section className="card setting">
       <Head title="Scanning" />
-      <Field label="Folder to scan" help="Empty scans the whole disk. Type a path or pick one.">
+      <Field label="Folder to scan" htmlFor={rootId} help="Empty scans the whole disk. Type a path or pick one.">
         <span className="row">
-          <input className="input grow" value={draft.root} placeholder="/System/Volumes/Data" onChange={(e) => set("root", e.target.value)} />
+          <input id={rootId} className="input grow" value={draft.root} placeholder="/System/Volumes/Data" onChange={(e) => set("root", e.target.value)} />
           <button
             type="button"
             className="btn"
@@ -106,17 +113,17 @@ function Scan() {
       )}
       {picker.error && <p className="error small-text">{picker.error}</p>}
       <div className="fields">
-        <Field label="Parallel readers" help="Folders read at once. Empty picks what suits this Mac.">
-          <input className="input" type="number" min={0} max={64} placeholder="Automatic" value={draft.threads || ""} onChange={(e) => set("threads", Number(e.target.value) || 0)} />
+        <Field label="Parallel readers" htmlFor={threadsId} term="settings.threads" help="Folders read at once. Empty picks what suits this Mac.">
+          <input id={threadsId} className="input" type="number" min={0} max={64} placeholder="Automatic" value={draft.threads || ""} onChange={(e) => set("threads", Number(e.target.value) || 0)} />
         </Field>
-        <Field label="Untouched after" help="Days without changes before a project counts as untouched.">
+        <Field label="Untouched after" htmlFor={staleId} term="settings.staleDays" help="Days without changes before a project counts as untouched.">
           <span className="input-unit">
-            <input className="input" type="number" min={1} max={3650} value={draft.staleDays} onChange={(e) => set("staleDays", Number(e.target.value))} />
+            <input id={staleId} className="input" type="number" min={1} max={3650} value={draft.staleDays} onChange={(e) => set("staleDays", Number(e.target.value))} />
             <span className="faint">days</span>
           </span>
         </Field>
-        <Field label="Large file from" help="Files at least this big are listed, like 500 MB or 2 GB.">
-          <input className="input" value={draft.largeFile} onChange={(e) => set("largeFile", e.target.value)} />
+        <Field label="Large file from" htmlFor={largeId} term="settings.largeFile" help="Files at least this big are listed, like 500 MB or 2 GB.">
+          <input id={largeId} className="input" value={draft.largeFile} onChange={(e) => set("largeFile", e.target.value)} />
         </Field>
       </div>
       <div className="row">
@@ -221,6 +228,7 @@ function Background() {
   const save = useSaveSettings();
   const act = useDaemonAction();
   const [gb, setGb] = useState<string | null>(null);
+  const warnId = useId();
   const d = daemon.data;
   const s = settings.data;
   if (!d?.supported || !s) return null;
@@ -253,7 +261,10 @@ function Background() {
       {d.error && <p className="error small-text">{d.error}</p>}
       <div className="fields">
         <div className="field">
-          <span>Keep the last scan fresh</span>
+          <span className="row" style={{ gap: 4 }}>
+            <span>Keep the last scan fresh</span>
+            <Info term="settings.backgroundScans" />
+          </span>
           <button
             role="switch"
             aria-checked={s.backgroundScans}
@@ -263,9 +274,10 @@ function Background() {
           />
           <span className="field-help">Off: it serves the window and warns, but never scans by itself.</span>
         </div>
-        <Field label="Warn below" help="Free space that triggers one notification. 0 never warns.">
+        <Field label="Warn below" htmlFor={warnId} help="Free space that triggers one notification. 0 never warns.">
           <span className="input-unit">
             <input
+              id={warnId}
               className="input"
               type="number"
               min={0}
