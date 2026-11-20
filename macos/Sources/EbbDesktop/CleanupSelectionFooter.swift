@@ -13,9 +13,11 @@ struct CleanupSelectionFooter: View {
                 HStack(spacing: 10) {
                     Text(selected.isEmpty ? "Build your review" : "\(selected.count) selected · \(DiskFormat.bytes(selected.reduce(0) { $0 + $1.bytes }))")
                         .font(.system(size: 14, weight: .semibold)).monospacedDigit().lineLimit(1)
-                    Button("Clear") { store.selectedFindings.removeAll() }
-                        .font(.system(size: 12)).buttonStyle(.borderless).disabled(store.selectedFindings.isEmpty)
-                        .accessibilityLabel("Clear selection").help("Clear the checked cleanup items, including those outside this filter")
+                    if !store.selectedFindings.isEmpty {
+                        Button("Clear") { store.selectedFindings.removeAll() }
+                            .font(.system(size: 12)).buttonStyle(.borderless)
+                            .accessibilityLabel("Clear selection").help("Clear the checked cleanup items, including those outside this filter")
+                    }
                 }
                 Text(hidden > 0 ? "\(hidden) selected outside this filter" : selected.isEmpty ? "Check items to review them together." : "Nothing changes before confirmation.")
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(2)
