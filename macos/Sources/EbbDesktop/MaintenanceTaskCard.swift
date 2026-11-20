@@ -14,15 +14,14 @@ struct MaintenanceTaskCard: View {
     let stop: () -> Void
 
     private var isFinder: Bool { kind == .finderPreviews }
-    private var tint: Color { isFinder ? EbbTheme.blue : EbbTheme.violet }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Image(systemName: isFinder ? "photo.on.rectangle.angled" : "magnifyingglass")
-                    .font(.system(size: 21, weight: .medium)).foregroundStyle(tint)
+                    .font(.system(size: 21, weight: .medium)).foregroundStyle(EbbTheme.tide)
                     .frame(width: 44, height: 44)
-                    .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
+                    .background(EbbTheme.tide.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
                     .accessibilityHidden(true)
                 Text(isFinder ? "Finder previews" : "Spotlight search")
                     .font(.system(size: 20, weight: .semibold)).lineLimit(1)
