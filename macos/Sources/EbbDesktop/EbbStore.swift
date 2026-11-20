@@ -548,10 +548,11 @@ final class EbbStore: ObservableObject {
                         try Task.checkCancellation()
                         guard self.client === client else { return }
                         if eventWarning != nil { eventWarning = nil }
-                        if attempt > 0, event.name == "hello" {
-                            try await receive(EbbEvent(name: "sync.required", data: Data()), from: client)
-                        }
-                        try await receive(event, from: client)
+                        let effective = attempt > 0 && event.name == "hello"
+                            ? EbbEvent(name: "sync.required", data: Data())
+                            : event
+                        let coalesced = await events.coalescePendingRefresh(effective)
+                        try await receive(coalesced, from: client)
                     }
                 } catch is CancellationError {
                     return

@@ -68,6 +68,23 @@ final class EbbEventQueueTests: XCTestCase {
         catch { XCTAssertEqual(error as? EbbClientError, .invalidResponse) }
     }
 
+    func testPendingRefreshEventsCoalesceKeepingStrongestWithoutCrossingOtherEvents() async throws {
+        let queue = EbbEventQueue()
+        try await queue.send([
+            EbbEvent(name: "findings.changed", data: Data()),
+            EbbEvent(name: "scan.done", data: Data()),
+            EbbEvent(name: "history.changed", data: Data()),
+            EbbEvent(name: "duplicates.done", data: Data()),
+            EbbEvent(name: "plan.done", data: Data()),
+            EbbEvent(name: "sync.required", data: Data()),
+            EbbEvent(name: "scan.done", data: Data()),
+        ])
+        await queue.finish()
+        var names: [String] = []
+        while let event = try await queue.next() { names.append(event.name) }
+        XCTAssertEqual(names, ["scan.done", "duplicates.done", "sync.required"])
+    }
+
     private func waitForBackpressure(_ queue: EbbEventQueue) async {
         let deadline = ProcessInfo.processInfo.systemUptime + 5
         while ProcessInfo.processInfo.systemUptime < deadline {

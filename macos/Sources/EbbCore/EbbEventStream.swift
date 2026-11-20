@@ -20,6 +20,11 @@ public final class EbbEventStream: AsyncSequence, Sendable {
 
     public func makeAsyncIterator() -> EbbEventIterator { EbbEventIterator(stream: self) }
 
+    public func coalescePendingRefresh(_ event: EbbEvent) async -> EbbEvent {
+        guard EbbEventQueue.refreshRank(event) != nil else { return event }
+        return await queue.takeLeadingRefresh(merging: event)
+    }
+
     func next() async throws -> EbbEvent? {
         try await withTaskCancellationHandler {
             do {
