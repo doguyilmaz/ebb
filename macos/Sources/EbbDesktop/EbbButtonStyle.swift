@@ -8,7 +8,7 @@ struct EbbButtonStyle: PrimitiveButtonStyle {
         switch tone {
         case .primary, .accent:
             Button(configuration).buttonStyle(.borderedProminent).controlSize(.regular)
-                .tint(configuration.role == .destructive ? EbbTheme.danger : EbbTheme.tide)
+                .tint(configuration.role == .destructive ? EbbTheme.danger : EbbTheme.tideFill)
         case .secondary:
             Button(configuration).buttonStyle(.bordered).controlSize(.regular)
         case .quiet:

@@ -21,6 +21,6 @@ struct SourceFlowInspector: View {
             SourceConnectionsList(rows:state.connections,open:open).frame(maxWidth:.infinity,maxHeight:.infinity)
             Divider().opacity(0.5)
             Text("Colors follow owners. Shared data kept outside this scan is excluded.").font(.system(size:13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal:false,vertical:true).padding(18)
-        }.background(EbbTheme.panel.opacity(0.55))
+        }.background(EbbTheme.panel)
     }
 }

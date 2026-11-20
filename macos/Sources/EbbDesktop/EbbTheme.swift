@@ -2,30 +2,33 @@ import AppKit
 import SwiftUI
 
 enum EbbTheme {
-    static let nativePaper = native(0xf3f6fa, 0x121923)
-    static let nativePanel = native(0xffffff, 0x1b2533)
-    static let nativeTide = native(0x078276, 0x49d4b2)
-    static let nativeOrange = native(0xac5928, 0xf0a074)
-    static let nativeLine = native(0xdce4ef, 0x2c394a)
-    static let nativeRaised = native(0xeaf0f7, 0x243245)
+    static let nativePaper = system { dark in dark ? .windowBackgroundColor : shade(.windowBackgroundColor, 0.035, of: .black) }
+    static let nativePanel = system { dark in dark ? shade(.windowBackgroundColor, 0.04, of: .white) : .controlBackgroundColor }
+    static let nativeRaised = system { dark in dark ? shade(.windowBackgroundColor, 0.09, of: .white) : shade(.controlBackgroundColor, 0.06, of: .black) }
+    static let nativeLine = system { dark in dark ? shade(.windowBackgroundColor, 0.12, of: .white) : shade(.controlBackgroundColor, 0.13, of: .black) }
+    static let nativeTide = native(0x0d786a, 0x52bba2)
+    static let nativeTideFill = native(0x0d786a, 0x1b7e6d)
+    static let nativeWarning = native(0xad5416, 0xe29a5c)
+    static let nativeOrange = nativeWarning
     static let nativeBlue = native(0x356acb, 0x76acff)
     static let paper = Color(nsColor: nativePaper)
     static let panel = Color(nsColor: nativePanel)
     static let raised = Color(nsColor: nativeRaised)
-    static let selected = color(0xe4efff, 0x243c5d)
     static let ink = Color.primary
     static let secondary = Color.secondary
-    static let muted = color(0x64748b, 0x9baabd)
+    static let muted = color(0x6e6e73, 0x98989f)
     static let line = Color(nsColor: nativeLine)
-    static let strongLine = color(0xc3cede, 0x40516a)
-    static let control = color(0x97a6ba, 0x65768e)
+    static let control = Color(nsColor: .tertiaryLabelColor)
     static let tide = Color(nsColor: nativeTide)
+    static let tideFill = Color(nsColor: nativeTideFill)
+    static let selected = tide.opacity(0.12)
+    static let hover = Color.primary.opacity(0.05)
+    static let pressed = Color.primary.opacity(0.09)
     static let green = tide
-    static let warning = color(0xa76813, 0xf0b86b)
-    static let orange = Color(nsColor: nativeOrange)
+    static let warning = Color(nsColor: nativeWarning)
+    static let orange = warning
     static let danger = color(0xb42335, 0xd23b4c)
-    static let actionInk = color(0xffffff, 0x11212b)
-    static let paleOrange = warning.opacity(0.1)
+    static let actionInk = Color.white
     static let blue = Color(nsColor: nativeBlue)
     static let violet = color(0x7260c1, 0xb1a0ff)
     static let rose = color(0xcc667f, 0xf18fa6)
@@ -54,8 +57,22 @@ enum EbbTheme {
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color { Color(nsColor: native(light, dark)) }
     private static func native(_ light: UInt32, _ dark: UInt32) -> NSColor {
         NSColor(name: nil) { appearance in
-            let value = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            let value = isDark(appearance) ? dark : light
             return NSColor(srgbRed: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255, alpha: 1)
         }
+    }
+    private static func system(_ resolve: @escaping @Sendable (Bool) -> NSColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var resolved = NSColor.windowBackgroundColor
+            appearance.performAsCurrentDrawingAppearance { resolved = resolve(isDark(appearance)).usingColorSpace(.sRGB) ?? resolved }
+            return resolved
+        }
+    }
+    private static func shade(_ base: NSColor, _ fraction: CGFloat, of overlay: NSColor) -> NSColor {
+        let resolved = base.usingColorSpace(.sRGB) ?? base
+        return resolved.blended(withFraction: fraction, of: overlay) ?? resolved
+    }
+    private static func isDark(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.darkAqua, .aqua, .accessibilityHighContrastDarkAqua, .accessibilityHighContrastAqua]).map { $0 == .darkAqua || $0 == .accessibilityHighContrastDarkAqua } ?? false
     }
 }

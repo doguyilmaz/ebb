@@ -5,8 +5,8 @@ struct EbbSurfaceButtonStyle: ButtonStyle {
     var selected = false
     var tint: Color = EbbTheme.tide
     var selectedFillOpacity = 0.1
-    var hoverFill: Color = EbbTheme.muted.opacity(0.07)
-    var pressedFill: Color = EbbTheme.muted.opacity(0.14)
+    var hoverFill: Color = EbbTheme.hover
+    var pressedFill: Color = EbbTheme.pressed
     var showsBorder = false
     var focused = false
 

@@ -10,7 +10,7 @@ struct PackageInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(entry.kind).font(.system(size: 13, weight: .medium)).foregroundStyle(entry.isCache ? EbbTheme.orange : EbbTheme.tide)
+                Text(entry.kind).font(.system(size: 13, weight: .medium)).foregroundStyle(entry.isCache ? EbbTheme.warning : EbbTheme.tide)
                 Text(entry.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(entry.name)
                     .frame(height: 50, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -57,7 +57,7 @@ struct PackageInspector: View {
                     }
                 }.padding(.horizontal, 22).padding(.vertical, 14)
             }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(EbbTheme.panel.opacity(0.45))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(EbbTheme.panel)
             .onChange(of: entry.id) { _ in versions = false }
     }
 }

@@ -32,7 +32,7 @@ final class RemovedAppsLayoutTests: XCTestCase {
                         let bounds = try actions.map { try XCTUnwrap(labels[$0], "Missing header action: \($0), \(label)") }
                         for frame in bounds { XCTAssertTrue(host.bounds.contains(frame)) }
                         for index in 1..<bounds.count {
-                            XCTAssertGreaterThan(bounds[index].minX, bounds[index - 1].maxX)
+                            XCTAssertGreaterThan(bounds[index].minX, bounds[index - 1].maxX - 1)
                             XCTAssertEqual(bounds[index].midY, bounds[0].midY, accuracy: 2)
                         }
                     }

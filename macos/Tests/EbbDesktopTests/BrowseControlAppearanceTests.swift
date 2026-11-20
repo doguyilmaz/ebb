@@ -34,8 +34,8 @@ final class BrowseControlAppearanceTests: XCTestCase {
                 let point = CGPoint(x: frame.maxX - 30, y: host.isFlipped ? frame.midY : host.bounds.maxY - frame.midY)
                 let surface = try color(in: bitmap, point: point, size: host.bounds.size)
                 XCTAssertLessThan(surface.redComponent, scheme == .dark ? 0.40 : 0.97, "\(name) \(theme) search well")
-                XCTAssertGreaterThan(surface.blueComponent - surface.redComponent, scheme == .dark ? 0.075 : 0.02,
-                                     "\(name) \(theme) search well should use the workspace tint")
+                XCTAssertLessThan(abs(surface.blueComponent - surface.redComponent), 0.03,
+                                  "\(name) \(theme) search well should stay neutral")
                 print("SEARCH_LAYOUT \(name) \(theme) field=\(frame) surface=\(surface)")
                 if let directory = ProcessInfo.processInfo.environment["EBB_SEARCH_RENDER_DIR"] {
                     let file = URL(fileURLWithPath: directory).appendingPathComponent("\(name)-\(theme).png")
