@@ -96,9 +96,10 @@ describe("layout", () => {
           id: 1, name: "code", kind: 0, alloc: 100, unique: 100, files: 1,
           children: [
             {
-              id: 2, name: "old-site", kind: 0, alloc: 100, unique: 100, files: 1,
+              id: 2, name: "old-site", kind: 0, alloc: 100, unique: 100, files: 2,
               children: [
-                { id: 3, name: "dist", kind: 0, alloc: 100, unique: 100, files: 1, children: [leaf("index.js", 100)] },
+                { id: 3, name: "dist", kind: 0, alloc: 99.9, unique: 99.9, files: 1, children: [leaf("index.js", 99.9)] },
+                leaf("package.json", 0.1),
               ],
             },
           ],

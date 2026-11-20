@@ -42,12 +42,16 @@ const framedBox = (depth: number, folder: boolean, w: number, h: number) => dept
 /** A treemap folder big enough for a frame and a name band; smaller ones spend their area on their contents. */
 export const isFramed = (r: Rect) => (r.header !== undefined ? r.header !== "" : framedBox(r.depth, !!r.node.children?.length, r.x1 - r.x0, r.y1 - r.y0));
 
-const folderChain = (n: SliceNode): string => {
+const soleFolder = (n: SliceNode, metric: Metric): SliceNode | undefined => {
+  const kids = n.children;
+  if (!kids?.length) return undefined;
+  if (kids.length === 1) return kids[0].children?.length ? kids[0] : undefined;
+  return kids.find((k) => k.children?.length && n[metric] > 0 && k[metric] >= 0.99 * n[metric]);
+};
+
+const folderChain = (n: SliceNode, metric: Metric): string => {
   const names = [n.name];
-  for (let cur = n; cur.children?.length === 1 && cur.children[0].children?.length; ) {
-    cur = cur.children[0];
-    names.push(cur.name);
-  }
+  for (let cur: SliceNode | undefined = n; (cur = soleFolder(cur, metric)); ) names.push(cur.name);
   return names.join(" / ");
 };
 
@@ -118,7 +122,7 @@ export function sunburst(root: SliceNode, radius: number, metric: Metric, base =
 
 export function treemap(root: SliceNode, w: number, h: number, metric: Metric, base = root.name): Rect[] {
   const hr = build(root, metric).sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-  const collapsed = (d: HierarchyNode<SliceNode>) => d.depth > 1 && d.parent?.children?.length === 1;
+  const collapsed = (d: HierarchyNode<SliceNode>) => d.depth > 1 && !!d.parent && soleFolder(d.parent.data, metric) === d.data;
   const framed = (d: HierarchyNode<SliceNode>) => {
     if (collapsed(d)) return false;
     const r = d as unknown as { x0: number; y0: number; x1: number; y1: number };
@@ -133,7 +137,7 @@ export function treemap(root: SliceNode, w: number, h: number, metric: Metric, b
     .round(true)(hr);
   return shapes<Rect>(hr, base, metric, (d) => {
     const r = d as unknown as { x0: number; y0: number; x1: number; y1: number };
-    return { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, header: framed(d) ? folderChain(d.data) : "" };
+    return { x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, header: framed(d) ? folderChain(d.data, metric) : "" };
   });
 }
 

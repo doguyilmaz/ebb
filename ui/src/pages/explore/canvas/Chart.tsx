@@ -244,6 +244,34 @@ export function Chart(props: Props) {
   };
 
   const prefetch = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const ptr = useRef({ x: 0, y: 0 });
+  const placeTip = () => {
+    const el = tipEl.current;
+    if (!el || !tip) return;
+    const { x, y } = ptr.current;
+    const tw = el.offsetWidth;
+    const th = el.offsetHeight;
+    let left = x + 16 + tw > size.w ? x - 16 - tw : x + 16;
+    let top = y + 16 + th > size.h ? y - 12 - th : y + 16;
+    if (view === "sunburst") {
+      const cx = size.w / 2;
+      const cy = size.h / 2;
+      const hitCenter = (l: number, t: number) =>
+        Math.hypot(Math.max(l - cx, 0, cx - (l + tw)), Math.max(t - cy, 0, cy - (t + th))) < rc + 6;
+      if (hitCenter(left, top)) {
+        left = x < cx ? x - 16 - tw : x + 16;
+        top = y < cy ? y - 12 - th : y + 16;
+        if (left < 4 || left + tw > size.w - 4) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
+        if (top < 4 || top + th > size.h - 4) top = y < cy ? cy - rc - 8 - th : cy + rc + 8;
+        if (hitCenter(left, top)) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
+      }
+    }
+    left = Math.max(4, Math.min(Math.max(4, size.w - tw - 4), left));
+    top = Math.max(4, Math.min(Math.max(4, size.h - th - 4), top));
+    el.style.transform = `translate(${left}px, ${top}px)`;
+  };
+  useLayoutEffect(placeTip, [tip]);
+
   const move = (e: React.PointerEvent) => {
     const hit = locate(e);
     const s = hit && hit !== "center" ? hit : null;
@@ -254,31 +282,10 @@ export function Chart(props: Props) {
       clearTimeout(prefetch.current);
       if (s?.path && s.node.kind === 0) prefetch.current = setTimeout(() => cb.current.onPrefetch(s.path), 120);
     }
-    const el = tipEl.current;
-    if (el && s) {
+    if (s) {
       const b = wrap.current!.getBoundingClientRect();
-      const x = e.clientX - b.left;
-      const y = e.clientY - b.top;
-      const tw = el.offsetWidth;
-      const th = el.offsetHeight;
-      let left = x + 16 + tw > size.w ? x - 16 - tw : x + 16;
-      let top = y + 16 + th > size.h ? y - 12 - th : y + 16;
-      if (view === "sunburst") {
-        const cx = size.w / 2;
-        const cy = size.h / 2;
-        const hitCenter = (l: number, t: number) =>
-          Math.hypot(Math.max(l - cx, 0, cx - (l + tw)), Math.max(t - cy, 0, cy - (t + th))) < rc + 6;
-        if (hitCenter(left, top)) {
-          left = x < cx ? x - 16 - tw : x + 16;
-          top = y < cy ? y - 12 - th : y + 16;
-          if (left < 4 || left + tw > size.w - 4) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
-          if (top < 4 || top + th > size.h - 4) top = y < cy ? cy - rc - 8 - th : cy + rc + 8;
-          if (hitCenter(left, top)) left = x < cx ? cx - rc - 8 - tw : cx + rc + 8;
-        }
-      }
-      left = Math.max(4, Math.min(Math.max(4, size.w - tw - 4), left));
-      top = Math.max(4, Math.min(Math.max(4, size.h - th - 4), top));
-      el.style.transform = `translate(${left}px, ${top}px)`;
+      ptr.current = { x: e.clientX - b.left, y: e.clientY - b.top };
+      placeTip();
     }
   };
 
