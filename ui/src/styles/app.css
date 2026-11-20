@@ -256,7 +256,7 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
 .cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: end; border-bottom: 1px solid var(--line-strong); height: 170px; }
 .col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; cursor: help; }
 .col-value { font-size: 12px; font-weight: 500; color: var(--text-2); }
-.col-bar { width: 26px; border-radius: 4px 4px 0 0; min-height: 2px; transform-origin: bottom; transition: filter 150ms ease; }
+.col-bar { width: clamp(18px, 58%, 44px); border-radius: 4px 4px 0 0; min-height: 2px; transform-origin: bottom; transition: filter 150ms ease; }
 .cols.enter .col-bar { animation: grow-y 700ms var(--ease-out) both; animation-delay: calc(var(--i) * 55ms); }
 .col:hover .col-bar { filter: brightness(1.08); }
 .col-labels { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-top: 7px; font-size: 12px; color: var(--text-2); text-align: center; line-height: 1.25; }
@@ -674,6 +674,7 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
   .scan-pill { display: none; }
   .ops li, .plan-items li { grid-template-columns: 1fr auto; }
   .hero-figure { font-size: 44px; }
+  .col-value, .col-labels { font-size: 11px; }
   .lv-row { grid-template-columns: 24px minmax(0, 1fr) 108px; gap: 8px; }
   .lv-row > :nth-child(n+4) { display: none; }
   .lv-row.fv-row { grid-template-columns: 24px minmax(0, 1fr) 76px; }
