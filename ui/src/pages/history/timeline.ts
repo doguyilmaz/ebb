@@ -6,10 +6,11 @@ export function scale([d0, d1]: [number, number], [r0, r1]: [number, number]) {
 
 /** Round tick values (1, 2, 2.5 or 5 times a power of ten) that cover lo..hi in about n steps. */
 export function niceTicks(lo: number, hi: number, n: number): number[] {
-  if (hi <= lo) {
-    const pad = Math.max(Math.abs(lo) * 0.01, 1e9);
-    lo -= pad;
-    hi += pad;
+  const pad = Math.max(Math.abs(hi || lo) * 0.01, 1e9);
+  if (hi - lo < pad * 2) {
+    const mid = (lo + hi) / 2;
+    lo = Math.max(0, mid - pad);
+    hi = mid + pad;
   }
   const raw = (hi - lo) / Math.max(1, n);
   const pow = 10 ** Math.floor(Math.log10(raw));

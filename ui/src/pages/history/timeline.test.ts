@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { bytes } from "#/lib/format.ts";
 import { niceTicks, scale } from "./timeline.ts";
 
 test("ticks are round byte steps covering the data", () => {
@@ -13,6 +14,13 @@ test("a flat series still gets a range", () => {
   const t = niceTicks(470e9, 470e9, 4);
   expect(t.length).toBeGreaterThanOrEqual(2);
   expect(t[0]).toBeLessThan(470e9);
+});
+
+test("a tiny delta on a large disk spans enough for distinct gigabyte labels", () => {
+  const t = niceTicks(470.68e9, 470.72e9, 4);
+  const labels = t.map(bytes);
+  expect(new Set(labels).size).toBe(labels.length);
+  expect(t.at(-1)! - t[0]).toBeGreaterThanOrEqual(5e9);
 });
 
 test("scale maps the domain onto the range, inverted for y", () => {
