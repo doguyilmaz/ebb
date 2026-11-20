@@ -23,11 +23,9 @@ import (
 type machine struct {
 	power string
 	idle  time.Duration
-	ran   []string
 }
 
-func (m *machine) run(_ string, name string, args ...string) ([]byte, error) {
-	m.ran = append(m.ran, name+" "+strings.Join(args, " "))
+func (m *machine) run(_ string, name string, _ ...string) ([]byte, error) {
 	switch name {
 	case "pmset":
 		return []byte("Now drawing from '" + m.power + "'\n"), nil
