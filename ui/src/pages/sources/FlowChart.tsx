@@ -22,11 +22,14 @@ export function FlowChart({ flows }: { flows: Flows }) {
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(560, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const inner = width - LEFT - RIGHT;
+  const compact = width < 560;
+  const left = compact ? 0 : LEFT;
+  const right = compact ? 0 : RIGHT;
+  const inner = width - left - right;
   const { boxes, bands } = layout(flows, inner, HEIGHT);
   const kindOf = new Map<string, string>();
   for (const b of bands) if (b.to.startsWith("k:")) kindOf.set(b.from + ">" + b.to, b.to.slice(2));
@@ -37,7 +40,7 @@ export function FlowChart({ flows }: { flows: Flows }) {
   return (
     <div className="flowchart" ref={wrap}>
       <svg width={width} height={HEIGHT} role="img" aria-label="Where the scanned space comes from: places, owners and kinds">
-        <g transform={`translate(${LEFT},0)`}>
+        <g transform={`translate(${left},0)`}>
           {bands.map((b) => {
             const kind = kindOf.get(b.from + ">" + b.to);
             const on = touches(b.from, b.to);
@@ -57,7 +60,24 @@ export function FlowChart({ flows }: { flows: Flows }) {
             const kind = n.id.startsWith("k:") ? n.label : null;
             const clickable = n.column === 0 || (kind !== null && isFindingKind(kind));
             const text = label(n.id, n.label);
-            const tx = n.column === 0 ? n.x - 8 : n.x + NODE_WIDTH + 8;
+            const tx = compact
+              ? n.column === 0
+                ? n.x + NODE_WIDTH + 6
+                : n.column === 1
+                  ? n.x + NODE_WIDTH / 2
+                  : n.x - 6
+              : n.column === 0
+                ? n.x - 8
+                : n.x + NODE_WIDTH + 8;
+            const anchor = compact
+              ? n.column === 0
+                ? "start"
+                : n.column === 1
+                  ? "middle"
+                  : "end"
+              : n.column === 0
+                ? "end"
+                : "start";
             return (
               <g
                 key={n.id}
@@ -73,9 +93,9 @@ export function FlowChart({ flows }: { flows: Flows }) {
                 data-value={`${bytes(n.bytes)} · ${percent(n.bytes / total)}`}
               >
                 <rect x={n.x} y={n.y} width={NODE_WIDTH} height={n.h} rx={2} style={{ fill: kind ? kindColor(kind) : "var(--text-2)" }} />
-                <text x={tx} y={n.labelY} dy="0.35em" textAnchor={n.column === 0 ? "end" : "start"}>
+                <text x={tx} y={n.labelY} dy="0.35em" textAnchor={anchor}>
                   {text}
-                  <tspan className="faint"> {bytes(n.bytes)}</tspan>
+                  {!compact && <tspan className="faint"> {bytes(n.bytes)}</tspan>}
                 </text>
               </g>
             );
