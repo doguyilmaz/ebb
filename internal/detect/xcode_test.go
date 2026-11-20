@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -98,27 +100,49 @@ func TestSimulatorRuntimesOlderOnly(t *testing.T) {
 	}
 }
 
+func derivedInfo(workspace string) string {
+	return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>LastAccessedDate</key>
+	<date>2026-10-01T05:19:34Z</date>
+	<key>WorkspacePath</key>
+	<string>` + workspace + `</string>
+</dict>
+</plist>`
+}
+
 func TestDerivedDataOrphaned(t *testing.T) {
-	tr := home(t,
-		"Library/Developer/Xcode/DerivedData/App-abc/Build/x=300",
-		"Library/Developer/Xcode/DerivedData/Gone-def/Build/x=200",
-		"Library/Developer/Xcode/DerivedData/ModuleCache.noindex/x=100")
+	root := t.TempDir()
+	dd := "Library/Developer/Xcode/DerivedData/"
+	tr := treeAt(t, root, dd+"App-abc/Build/x=300", dd+"Çalışma-東京-def/Build/x=200", dd+"Bad-ghi/Build/x=150", dd+"ModuleCache.noindex/x=100")
+	gone := "/p/Proje Çalışma/東京.xcodeproj"
+	for dir, body := range map[string]string{"App-abc": derivedInfo("/p/App.xcodeproj"), "Çalışma-東京-def": derivedInfo(gone), "Bad-ghi": "not a property list"} {
+		if err := os.MkdirAll(filepath.Join(root, dd, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, dd, dir, "info.plist"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	c := ctxFor(t, tr)
-	c.Env.(*sys.Fake).RunFn = runner(t, map[string]string{
-		"plutil -convert json -o - /h/Library/Developer/Xcode/DerivedData/App-abc/info.plist":  `{"WorkspacePath":"/p/App.xcodeproj"}`,
-		"plutil -convert json -o - /h/Library/Developer/Xcode/DerivedData/Gone-def/info.plist": `{"WorkspacePath":"/p/Gone.xcodeproj"}`,
-	})
+	c.Env.(*sys.Fake).HomeDir = root
+	c.Env.(*sys.Fake).RunFn = func(_ string, name string, args ...string) ([]byte, error) {
+		t.Errorf("unexpected command %s %v", name, args)
+		return nil, errors.New("unexpected command")
+	}
 	c.Exists = func(p string) bool { return p == "/p/App.xcodeproj" }
 	fs, _ := derivedData{}.Detect(context.Background(), c)
 	orphan := byRule(fs, "deriveddata.orphaned")
-	if orphan == nil || !slices.Equal(paths(orphan), []string{"/h/Library/Developer/Xcode/DerivedData/Gone-def"}) {
+	if orphan == nil || !slices.Equal(paths(orphan), []string{filepath.Join(root, dd, "Çalışma-東京-def")}) {
 		t.Fatalf("orphaned %+v", orphan)
 	}
-	if !strings.Contains(strings.Join(orphan.Evidence, " "), "/p/Gone.xcodeproj") {
+	if !slices.Equal(orphan.Evidence, []string{gone + " is gone"}) {
 		t.Fatalf("evidence %v", orphan.Evidence)
 	}
 	rest := byRule(fs, "deriveddata")
-	if rest == nil || len(rest.Targets) != 2 {
+	if rest == nil || len(rest.Targets) != 3 {
 		t.Fatalf("rest %+v", rest)
 	}
 }
@@ -169,6 +193,74 @@ func TestAndroidUnusedAvdsAndUnreferencedImages(t *testing.T) {
 	img := byRule(fs, "android.images")
 	if img == nil || !slices.Equal(paths(img), []string{"/h/Library/Android/sdk/system-images/android-33/google_apis/arm64-v8a"}) {
 		t.Fatalf("images %+v", img)
+	}
+}
+
+type simctlEnv struct {
+	*sys.Fake
+	before func(ctx context.Context, args []string) error
+}
+
+func (e simctlEnv) Run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+	if err := e.before(ctx, args); err != nil {
+		return nil, err
+	}
+	return e.Fake.Run(ctx, dir, name, args...)
+}
+
+func TestSimulatorsQueryDevicesAndRuntimesTogether(t *testing.T) {
+	defer func(d time.Duration) { simctlTimeout = d }(simctlTimeout)
+	simctlTimeout = 2 * time.Second
+	c := simContext(t)
+	arrived := make(chan struct{}, 2)
+	c.Env = simctlEnv{c.Env.(*sys.Fake), func(ctx context.Context, _ []string) error {
+		arrived <- struct{}{}
+		for len(arrived) < 2 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Millisecond):
+			}
+		}
+		return nil
+	}}
+	fs, err := simulators{}.Detect(context.Background(), c)
+	if err != nil || byRule(fs, "simulators.unavailable") == nil || byRule(fs, "simulators.runtimes") == nil {
+		t.Fatalf("both simctl queries must be in flight together: %v %v", fs, err)
+	}
+}
+
+func TestSimulatorsBoundHungSimctl(t *testing.T) {
+	defer func(d time.Duration) { simctlTimeout = d }(simctlTimeout)
+	simctlTimeout = 50 * time.Millisecond
+	for name, hung := range map[string]string{"devices": "devices", "runtimes": "runtime", "both": "simctl"} {
+		t.Run(name, func(t *testing.T) {
+			c := simContext(t)
+			c.Env = simctlEnv{c.Env.(*sys.Fake), func(ctx context.Context, args []string) error {
+				if hung == "simctl" || slices.Contains(args, hung) {
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				return nil
+			}}
+			start := time.Now()
+			fs, err := simulators{}.Detect(context.Background(), c)
+			if elapsed := time.Since(start); elapsed > 5*time.Second {
+				t.Fatalf("hung simctl stalled detection for %v", elapsed)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if hung == "runtime" {
+				if byRule(fs, "simulators.unavailable") == nil || byRule(fs, "simulators.runtimes") != nil {
+					t.Fatalf("a hung runtime list must only drop runtime findings: %+v", fs)
+				}
+				return
+			}
+			if len(fs) != 0 {
+				t.Fatalf("a hung device list must yield nothing: %+v", fs)
+			}
+		})
 	}
 }
 

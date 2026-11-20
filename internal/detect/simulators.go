@@ -39,13 +39,37 @@ type simRuntime struct {
 	Path               string    `json:"path"`
 }
 
+var simctlTimeout = 10 * time.Second
+
+type simctlOutput struct {
+	out []byte
+	err error
+}
+
+func (c *Context) simctl(ctx context.Context, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, simctlTimeout)
+	defer cancel()
+	return c.Env.Run(ctx, "", "xcrun", append([]string{"simctl"}, args...)...)
+}
+
 func (simulators) Detect(ctx context.Context, c *Context) ([]finding.Finding, error) {
 	// Without simulator data there is nothing to ask about, and on a Mac
 	// without developer tools xcrun would offer to install them.
 	if _, ok := c.node(c.home("Library/Developer/CoreSimulator/Devices")); !ok {
 		return nil, nil
 	}
-	out, err := c.Env.Run(ctx, "", "xcrun", "simctl", "list", "devices", "-j")
+	ctx, cancel := context.WithCancel(ctx)
+	var runtimes simctlOutput
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runtimes.out, runtimes.err = c.simctl(ctx, "runtime", "list", "-j")
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
+	out, err := c.simctl(ctx, "list", "devices", "-j")
 	if err != nil {
 		return nil, nil
 	}
@@ -100,7 +124,8 @@ func (simulators) Detect(ctx context.Context, c *Context) ([]finding.Finding, er
 			fs = append(fs, finish(f))
 		}
 	}
-	if f, ok := c.oldRuntimes(ctx, recentRuntime); ok {
+	<-done
+	if f, ok := c.oldRuntimes(runtimes, recentRuntime); ok {
 		fs = append(fs, f)
 	}
 	return fs, nil
@@ -116,13 +141,12 @@ func runtimeName(id string) string {
 
 // oldRuntimes offers runtimes that a newer one of the same platform
 // replaces and that no recently used simulator still needs.
-func (c *Context) oldRuntimes(ctx context.Context, recent map[string]bool) (finding.Finding, bool) {
-	out, err := c.Env.Run(ctx, "", "xcrun", "simctl", "runtime", "list", "-j")
-	if err != nil {
+func (c *Context) oldRuntimes(list simctlOutput, recent map[string]bool) (finding.Finding, bool) {
+	if list.err != nil {
 		return finding.Finding{}, false
 	}
 	var rts map[string]simRuntime
-	if json.Unmarshal(out, &rts) != nil {
+	if json.Unmarshal(list.out, &rts) != nil {
 		return finding.Finding{}, false
 	}
 	newest := map[string]string{}

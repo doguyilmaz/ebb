@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/clean"
@@ -107,8 +108,11 @@ func verifyHomeRetargetRefused(t *testing.T, refresh bool) {
 	if err := os.Mkdir(other, 0700); err != nil {
 		t.Fatal(err)
 	}
+	var mu sync.Mutex
 	changed := false
 	env.RunFn = func(_ string, name string, _ ...string) ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
 		// This is a fake tool seam; no external command or simulator runs.
 		if name == "xcrun" && !changed {
 			if err := os.Remove(alias); err != nil {

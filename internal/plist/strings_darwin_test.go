@@ -59,6 +59,67 @@ func TestNativeStringsPreservesBinaryPlistStringSemantics(t *testing.T) {
 	}
 }
 
+func TestStringsDataMatchesPlutil(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "Proje Çalışma 東京")
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	workspace := "/Users/ö/Développer/東京 App/App.xcodeproj"
+	doc := func(extra string) string {
+		return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>` + extra + `
+	<key>WorkspacePath</key>
+	<string>` + workspace + `</string>
+</dict>
+</plist>`
+	}
+	files := map[string]string{
+		"plain.plist": doc(""),
+		"dated.plist": doc("\n\t<key>LastAccessedDate</key>\n\t<date>2026-11-20T05:19:34Z</date>"),
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := sys.Real().Run(ctx, "", "plutil", "-convert", "binary1", "-o", filepath.Join(dir, "binary-"+name), filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keys := []string{"WorkspacePath"}
+	want := map[string]string{"WorkspacePath": workspace}
+	for _, name := range []string{"plain.plist", "dated.plist", "binary-plain.plist", "binary-dated.plist"} {
+		path := filepath.Join(dir, name)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := StringsData(ctx, data, keys...)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: in-process %v %v", name, got, err)
+		}
+		xml, err := sys.Real().Run(ctx, "", "plutil", "-convert", "xml1", "-o", "-", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if legacy, err := topStrings(xml, keys); err != nil || !reflect.DeepEqual(got, legacy) {
+			t.Fatalf("%s: plutil xml1 %v %v", name, legacy, err)
+		}
+	}
+	for name, body := range map[string]string{"text.plist": "not a property list", "truncated.plist": doc("")[:120], "array.plist": "<plist><array/></plist>"} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var decoded struct{ WorkspacePath string }
+		if _, err := StringsData(ctx, []byte(body), keys...); err == nil || DecodeFile(ctx, sys.Real(), path, &decoded) == nil {
+			t.Fatalf("%s: malformed property list accepted", name)
+		}
+	}
+}
+
 func TestNativeStringsRejectsSpecialFileWithoutWriter(t *testing.T) {
 	if path := os.Getenv("EBB_PLIST_FIFO_CHILD"); path != "" {
 		if _, handled, err := nativeStringsFile(context.Background(), path, []string{"Name"}); !handled || err == nil {
