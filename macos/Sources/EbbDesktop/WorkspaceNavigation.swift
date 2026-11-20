@@ -12,12 +12,12 @@ struct WorkspaceNavigation: View {
     }
 
     var body: some View {
-        VStack(spacing: 5) {
+        VStack(spacing: 4) {
             if state.showsTools {
                 HStack(spacing: 6) {
-                    Image(nsImage: EbbBrandMark.image(size: 22, bands: false, monochrome: false)).frame(width: 22, height: 22)
+                    Image(nsImage: EbbBrandMark.image(size: 20, bands: false, monochrome: false)).frame(width: 20, height: 20)
                     Text("Tools").font(.system(size: 13, weight: .semibold))
-                }.frame(height: 32).padding(.top, 14).padding(.bottom, 4)
+                }.frame(height: 30).padding(.top, 8).padding(.bottom, 2)
                 Button {
                     EbbMotion.fade(reduceMotion: reduceMotion) {
                         let destination = state.returnToMain()
@@ -25,52 +25,60 @@ struct WorkspaceNavigation: View {
                         focused = destination
                     }
                 } label: {
-                    Label("Back", systemImage: "chevron.left").font(.system(size: 12, weight: .medium)).frame(width: 74, height: 32)
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                        Text("Back").font(.system(size: 12, weight: .medium))
+                    }.foregroundStyle(EbbTheme.secondary).frame(width: 74, height: 28)
                 }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: toolsSwitchFocused))
                     .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
-                    .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
+                    .help("Back to " + state.returnSection.title).accessibilityLabel("Back to " + state.returnSection.title)
+                    .padding(.bottom, 4)
             } else {
-              VStack(spacing: 6) {
-                Image(nsImage: EbbBrandMark.image(size: 46, bands: true, monochrome: false)).frame(width: 46, height: 46)
-                Text("ebb").font(.system(size: 17, weight: .semibold))
-            }.padding(.top, 14).padding(.bottom, 20).accessibilityElement(children: .ignore).accessibilityLabel("ebb")
+                VStack(spacing: 4) {
+                    Image(nsImage: EbbBrandMark.image(size: 36, bands: true, monochrome: false)).frame(width: 36, height: 36)
+                    Text("ebb").font(.system(size: 15, weight: .semibold))
+                }.padding(.top, 10).padding(.bottom, 14).accessibilityElement(children: .ignore).accessibilityLabel("ebb")
             }
-            ForEach(state.showsTools ? WorkspaceNavigationState.tools : WorkspaceNavigationState.primary) { section in item(section, height: state.showsTools ? 54 : 60) }
+            ForEach(state.showsTools ? WorkspaceNavigationState.tools : WorkspaceNavigationState.primary) { section in
+                item(section, symbol: section.symbol, title: section.navigationTitle, height: state.showsTools ? 52 : 58) { selection = section }
+            }
             Spacer(minLength: 8)
             if !state.showsTools {
-                Button {
+                item(nil, symbol: "ellipsis.circle", title: "More", height: 52) {
                     EbbMotion.fade(reduceMotion: reduceMotion) {
                         state.showTools(from: selection)
                         toolsSwitchFocused = false
                         focused = nil
                     }
-                } label: {
-                    VStack(spacing: 7) {
-                        Image(systemName: "square.grid.3x3").font(.system(size: 20))
-                        Text("More").font(.system(size: 12, weight: .medium))
-                    }.foregroundStyle(EbbTheme.muted).frame(width: 74, height: 54)
-                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, focused: toolsSwitchFocused))
-                    .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
-                    .help("Show all tools in navigation").accessibilityLabel("More tools")
+                }.focused($toolsSwitchFocused).help("Show all tools in navigation").accessibilityLabel("More tools")
             }
-            item(.settings).padding(.bottom, 14)
-        }.frame(width: 88).background(EbbTheme.panel.opacity(0.5))
+            item(.settings, symbol: SidebarSection.settings.symbol, title: SidebarSection.settings.navigationTitle, height: 52) { selection = .settings }
+                .padding(.bottom, 12)
+        }.frame(width: 88).frame(maxHeight: .infinity)
+            .background(SidebarMaterial().ignoresSafeArea())
             .overlay(alignment: .trailing) { WorkspaceDivider(axis: .vertical) }
             .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: state.showsTools)
             .onAppear { state.selectionChanged(selection) }
             .onChange(of: selection) { value in state.selectionChanged(value); focused = value }
     }
 
-    private func item(_ section: SidebarSection, height: CGFloat = 60) -> some View {
-        Button { selection = section } label: {
-            VStack(spacing: 7) {
-                Image(systemName: section.symbol).font(.system(size: 21, weight: selection == section ? .medium : .regular))
-                Text(section.navigationTitle).font(.system(size: 12, weight: .medium)).lineLimit(1)
-            }.foregroundStyle(selection == section ? EbbTheme.tide : EbbTheme.muted)
+    @ViewBuilder private func item(_ section: SidebarSection?, symbol: String, title: String, height: CGFloat, action: @escaping () -> Void) -> some View {
+        let selected = section == selection
+        let button = Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol).font(.system(size: 18)).imageScale(.medium)
+                    .frame(width: 28, height: 22)
+                Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+            }.foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
                 .frame(width: 74, height: height)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selection == section, focused: focused == section))
-            .focused($focused, equals: section).modifier(QuietFocusStyle())
-            .help(section.rawValue).accessibilityLabel(section.rawValue)
-            .accessibilityValue(selection == section ? "Selected" : "")
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: section.map { focused == $0 } ?? toolsSwitchFocused))
+            .modifier(QuietFocusStyle())
+        if let section {
+            button.focused($focused, equals: section)
+                .help(section.title).accessibilityLabel(section.title)
+                .accessibilityValue(selected ? "Selected" : "")
+        } else {
+            button
+        }
     }
 }
