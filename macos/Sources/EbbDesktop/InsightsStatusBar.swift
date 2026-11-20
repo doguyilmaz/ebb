@@ -5,9 +5,15 @@ struct InsightsStatusBar: View {
     let noun: String
     let retry: () -> Void
     @State private var details = false
+    @StateObject private var loadingGate = DelayedLoadingGate()
     var body: some View {
         HStack(spacing: 8) {
-            if phase.isLoading { ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 16, height: 16); Text("Reading \(noun)…") }
+            if phase.isLoading {
+                if loadingGate.isVisible {
+                    ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 16, height: 16)
+                    Text("Reading \(noun)…")
+                }
+            }
             else if phase.error != nil {
                 Image(systemName: "exclamationmark.circle").foregroundStyle(EbbTheme.warning)
                 Text("Couldn’t read \(noun).")
@@ -17,5 +23,7 @@ struct InsightsStatusBar: View {
                 Button("Retry", action: retry)
             }
         }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).frame(height: 28).frame(maxWidth: .infinity, alignment: .trailing)
+            .onAppear { loadingGate.update(loading: phase.isLoading) }
+            .onChange(of: phase.isLoading) { loadingGate.update(loading: $0) }
     }
 }

@@ -4,6 +4,7 @@ import SwiftUI
 struct FindingsView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: FindingsState
+    @StateObject private var loadingGate = DelayedLoadingGate()
     init(store: EbbStore) { self.store = store; state = store.findingsState }
 
     var body: some View {
@@ -70,12 +71,16 @@ struct FindingsView: View {
                             }
                         }
                     }
+                } else if store.loading && !loadingGate.isVisible {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     EmptyState(title: store.loading ? "Reading cleanup items…" : "No matching cleanup items", message: "Try another kind, safety group or search.", symbol: "magnifyingglass") { EmptyView() }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
+            .onAppear { loadingGate.update(loading: store.loading) }
+            .onChange(of: store.loading) { loadingGate.update(loading: $0) }
     }
 
     private func inspection(groups: [CleanupGroup], findings: [FindingView]) -> (key: String, content: CleanupOutlineContent)? {

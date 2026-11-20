@@ -33,13 +33,81 @@ extension EbbStore {
         path = folder
     }
 
+    func isSectionDataReady(_ target: SidebarSection) -> Bool {
+        guard client != nil else { return true }
+        if pages.loadedSections.contains(target) { return true }
+        switch target {
+        case .overview:
+            return status?.last == nil || [OverviewReadPart.capacity, .findings, .ages, .map].allSatisfy { overviewPhase($0) != .pending }
+        case .explore, .background, .maintenance, .systemActivity, .homebrew:
+            return true
+        case .findings:
+            return status?.last == nil || !findings.isEmpty || !findingsState.all.isEmpty || overviewPhase(.findings) != .pending
+        case .apps:
+            return appsState.page != .library || !appsState.listing.entries.isEmpty || appsState.catalogue != nil || (!supportsDirectAppInspection && status?.last == nil)
+        case .duplicates:
+            return duplicates != nil
+        case .sources:
+            return status?.last == nil || (!sourcePhase.isLoading && !packagePhase.isLoading && (sources != nil || sourcePhase.error != nil || packages != nil || packagePhase.error != nil))
+        case .history:
+            return !history.isEmpty
+        case .activity:
+            return !operationHistory.operations.isEmpty || operationHistory.phase.isFailure
+        case .settings:
+            return settings != nil
+        }
+    }
+
+    func updateDisplayedSection() {
+        sectionHoldTask?.cancel()
+        sectionHoldTask = nil
+        if isSectionDataReady(section) {
+            setDisplayedSection(section)
+            return
+        }
+        let target = section
+        let delay = sectionHoldNanoseconds
+        sectionHoldTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: delay) }
+            catch { return }
+            guard let self, !Task.isCancelled, self.section == target else { return }
+            self.setDisplayedSection(target)
+        }
+    }
+
+    func revealDisplayedSectionIfReady() {
+        guard displayedSection != section, isSectionDataReady(section) else { return }
+        sectionHoldTask?.cancel()
+        sectionHoldTask = nil
+        setDisplayedSection(section)
+    }
+
+    private func revealDisplayedSection(for target: SidebarSection) {
+        guard section == target, displayedSection != target else { return }
+        sectionHoldTask?.cancel()
+        sectionHoldTask = nil
+        setDisplayedSection(target)
+    }
+
     func load(force: Bool = false) async {
         guard !Task.isCancelled else { return }
-        if section == .apps && appsState.page != .library { cancelPageLoad(); return }
+        if section == .apps && appsState.page != .library {
+            cancelPageLoad()
+            revealDisplayedSectionIfReady()
+            return
+        }
+        if !force && section != .explore && pages.activeSection == section, let existing = pages.task {
+            await existing.value
+            revealDisplayedSectionIfReady()
+            return
+        }
         cancelPageLoad()
         let request = pages.request
         let requested = section
-        if requested == .overview, status?.last == nil { return }
+        if requested == .overview, status?.last == nil {
+            revealDisplayedSectionIfReady()
+            return
+        }
         let fallbackFolder = path.isEmpty ? status?.last?.root ?? "" : path
         let failedFolder = requested == .explore ? exploreState.folderFailure?.path : nil
         let folder = pendingFolderPath ?? failedFolder ?? fallbackFolder
@@ -52,14 +120,17 @@ extension EbbStore {
             path = cached.path
             pendingFolderPath = nil
             loading = false
+            revealDisplayedSectionIfReady()
             return
         }
         if !force && requested != .explore && pages.loadedSections.contains(requested) {
             loading = false
+            revealDisplayedSectionIfReady()
             return
         }
         if requested == .explore && force { exploreState.invalidateDirectory() }
         loading = true
+        pages.activeSection = requested
         let task = Task { await fetchPage(requested, path: folder, request: request, force: force) }
         pages.task = task
         await withTaskCancellationHandler {
@@ -67,7 +138,13 @@ extension EbbStore {
         } onCancel: {
             task.cancel()
         }
-        if pages.request == request { loading = false; pages.task = nil; pendingFolderPath = nil }
+        if pages.request == request {
+            loading = false
+            pages.task = nil
+            pages.activeSection = nil
+            pendingFolderPath = nil
+            revealDisplayedSectionIfReady()
+        }
     }
 
     private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID, force: Bool) async {
@@ -139,7 +216,10 @@ extension EbbStore {
                 settings = value
             case .background, .maintenance, .systemActivity, .homebrew: break // Local native tools own their state.
             }
-            if pages.request == request { pages.loadedSections.insert(requested) }
+            if pages.request == request {
+                pages.loadedSections.insert(requested)
+                revealDisplayedSectionIfReady()
+            }
         } catch is CancellationError {
         } catch {
             guard !Task.isCancelled, pages.request == request, section == requested, self.client === client,
@@ -149,6 +229,7 @@ extension EbbStore {
             } else {
                 self.error = error.localizedDescription
             }
+            revealDisplayedSection(for: requested)
         }
     }
 
@@ -156,6 +237,7 @@ extension EbbStore {
         operationHistory.cancel()
         pages.task?.cancel()
         pages.task = nil
+        pages.activeSection = nil
         pages.request = UUID()
         loading = false
         if sourcePhase.isLoading { sourcePhase = .unloaded }

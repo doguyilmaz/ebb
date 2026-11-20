@@ -3,7 +3,9 @@ import SwiftUI
 struct ActivityView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: OperationHistoryState
+    @StateObject private var loadingGate = DelayedLoadingGate()
     init(store: EbbStore) { self.store = store; self.state = store.operationHistory }
+    private var isWaiting: Bool { state.phase.loading || store.loading }
     var body: some View {
         let rows = state.listing
         VStack(spacing: 0) {
@@ -29,7 +31,9 @@ struct ActivityView: View {
                 NativeOperationHistory(rows: rows, state: state, contextKey: state.contextKey, reveal: { store.reveal($0) })
                     .disabled(store.client == nil)
                     .overlay {
-                        if state.operations.isEmpty && (state.phase.loading || store.loading) { ProgressView("Reading cleanup history…").controlSize(.small) }
+                        if state.operations.isEmpty && isWaiting {
+                            if loadingGate.isVisible { ProgressView("Reading cleanup history…").controlSize(.small) }
+                        }
                         else if store.client == nil {
                             VStack(spacing: 12) {
                                 Text("Connect to read cleanup history.").font(.system(size: 15, weight: .medium))
@@ -48,12 +52,14 @@ struct ActivityView: View {
             Divider().opacity(0.5)
             footer(shown: rows.count)
         }
+        .onAppear { loadingGate.update(loading: isWaiting) }
+        .onChange(of: isWaiting) { loadingGate.update(loading: $0) }
     }
     private func refresh() { guard let client = store.client else { return }; Task { await state.load(client: client, paged: store.engineCapabilities.contains("operation-pages-v1")) } }
     private func footer(shown: Int) -> some View {
         HStack(spacing: 12) {
             ZStack {
-                if state.phase.loading { ProgressView().controlSize(.mini) }
+                if state.phase.loading && loadingGate.isVisible { ProgressView().controlSize(.mini) }
             }.frame(width: 12, height: 12)
             if case let .failed(error, needsRefresh) = state.phase {
                 Text(needsRefresh ? "History needs a refresh" : "Older history couldn’t be loaded").foregroundStyle(EbbTheme.orange).help(error)

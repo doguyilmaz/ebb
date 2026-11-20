@@ -5,6 +5,7 @@ import Foundation
 final class PageLoadState {
     var task: Task<Void, Never>?
     var request = UUID()
+    var activeSection: SidebarSection?
     var loadedSections: Set<SidebarSection> = []
     var folders: [String: DiskSlice] = [:]
     var folderOrder: [String] = []

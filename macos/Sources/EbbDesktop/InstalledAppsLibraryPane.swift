@@ -9,6 +9,7 @@ struct InstalledAppsLibraryPane: View {
     let exporting: Bool
     let export: (AppExportFormat, [ApplicationLibraryEntry], Bool) -> Void
     @State private var showsLibraryDetails = false
+    @StateObject private var loadingGate = DelayedLoadingGate()
     var body: some View {
         let listing = state.listing
         let listed = listing.entries
@@ -47,6 +48,8 @@ struct InstalledAppsLibraryPane: View {
                 case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
                 case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
                 }
+            } else if state.filter.isEmpty && store.loading && !loadingGate.isVisible {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 EmptyState(title: state.filter.isEmpty ? (store.loading ? "Reading applications…" : "Choose an app to get started") : "No matching apps",
                     message: state.filter.isEmpty ? "Choose an app or drop it into this window to review its files. Apps in the last disk scan are also available from the library menu." : "Try a different name or bundle identifier.", symbol: "square.grid.2x2") {
@@ -57,6 +60,9 @@ struct InstalledAppsLibraryPane: View {
             }
         }.background(EbbTheme.panel.opacity(0.35))
             .onChange(of: state.page) { _ in showsLibraryDetails = false }
+            .onAppear { loadingGate.update(loading: store.loading && listed.isEmpty) }
+            .onChange(of: store.loading) { loadingGate.update(loading: $0 && listed.isEmpty) }
+            .onChange(of: listed.isEmpty) { loadingGate.update(loading: store.loading && $0) }
     }
 
     @ViewBuilder private var librarySource: some View {

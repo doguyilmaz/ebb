@@ -4,6 +4,7 @@ import SwiftUI
 struct HistoryWorkspacePanel: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: HistoryState
+    @StateObject private var loadingGate = DelayedLoadingGate()
     private var snapshots: [Meta] { state.snapshots(in: store.history) }
     var body: some View {
         VStack(spacing: 0) {
@@ -11,13 +12,18 @@ struct HistoryWorkspacePanel: View {
                 EbbPageHeading(title: "History", subtitle: "Compare saved scans to see which folders grew or shrank.")
                 Spacer(minLength: 10)
                 if !store.history.isEmpty {
+                    let roots = Array(Set(store.history.map(\.root))).sorted()
                     Picker("Folder", selection: $state.root) {
-                        ForEach(Array(Set(store.history.map(\.root))).sorted(), id: \.self) { Text(($0 as NSString).abbreviatingWithTildeInPath).tag($0) }
+                        ForEach(roots, id: \.self) { Text(folderLabel(for: $0, in: roots)).tag($0) }
                     }.frame(maxWidth: 300).help(state.root)
                 }
             }.padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 14)
             if snapshots.isEmpty {
-                EmptyState(title: store.loading ? "Reading scan history…" : "No saved scans yet", message: "Each completed scan adds a snapshot here.", symbol: "clock") { EmptyView() }
+                if store.loading && !loadingGate.isVisible {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    EmptyState(title: store.loading ? "Reading scan history…" : "No saved scans yet", message: "Each completed scan adds a snapshot here.", symbol: "clock") { EmptyView() }
+                }
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -39,5 +45,16 @@ struct HistoryWorkspacePanel: View {
                 }
             }
         }
+        .onAppear { loadingGate.update(loading: snapshots.isEmpty && store.loading) }
+        .onChange(of: store.loading) { loadingGate.update(loading: snapshots.isEmpty && $0) }
+        .onChange(of: snapshots.isEmpty) { loadingGate.update(loading: $0 && store.loading) }
+    }
+
+    private func folderLabel(for root: String, in roots: [String]) -> String {
+        let name = DiskFormat.locationName(root)
+        let duplicates = roots.filter { DiskFormat.locationName($0) == name }
+        guard duplicates.count > 1 else { return name }
+        let parent = URL(fileURLWithPath: root).deletingLastPathComponent().lastPathComponent
+        return parent.isEmpty || parent == "/" ? name : "\(name) (\(parent))"
     }
 }

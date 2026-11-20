@@ -31,7 +31,15 @@ final class EbbStore: ObservableObject {
             if section != .maintenance { maintenanceState.cancelFolderReview() }
             brewState.cancelReview()
             backgroundItemsState.cancelReview()
+            updateDisplayedSection()
         }
+    }
+    @Published private(set) var displayedSection: SidebarSection = .overview
+    var sectionHoldNanoseconds: UInt64 = 300_000_000
+    var sectionHoldTask: Task<Void, Never>?
+
+    func setDisplayedSection(_ target: SidebarSection) {
+        if displayedSection != target { displayedSection = target }
     }
     @Published var expandedChart: WorkspaceChart?
     @Published var status: Status?
@@ -275,6 +283,9 @@ final class EbbStore: ObservableObject {
         pollingTask?.cancel()
         operationHistory.cancel()
         cancelPageLoad()
+        sectionHoldTask?.cancel()
+        sectionHoldTask = nil
+        displayedSection = section
         let connecting = connectionTask
         connecting?.cancel()
         await connecting?.value

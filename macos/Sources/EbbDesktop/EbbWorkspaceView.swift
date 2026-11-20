@@ -11,7 +11,7 @@ struct EbbWorkspaceView: View {
             VStack(spacing: 0) {
                 ZStack {
                     content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.section)
+                        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.displayedSection)
                         .disabled(store.expandedChart != nil)
                         .opacity(store.expandedChart == nil ? 1 : 0)
                         .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)
@@ -68,7 +68,7 @@ struct EbbWorkspaceView: View {
     }
 
     @ViewBuilder private var content: some View {
-        switch store.section {
+        switch store.displayedSection {
         case .overview: OverviewView(store: store)
         case .explore: ExploreView(store: store)
         case .findings: FindingsView(store: store)
@@ -89,6 +89,7 @@ struct EbbWorkspaceView: View {
 private struct WorkspaceStatusLocation: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var live: LiveScanState
+    @StateObject private var loadingGate = DelayedLoadingGate()
 
     init(store: EbbStore) { self.store = store; live = store.liveScan }
 
@@ -96,7 +97,7 @@ private struct WorkspaceStatusLocation: View {
         let activity = live.activityTitle(isRunning: store.scanRunning)
         HStack(spacing: 8) {
             ZStack {
-                if store.loading || activity != nil { ProgressView().controlSize(.mini).accessibilityHidden(true) }
+                if loadingGate.isVisible || activity != nil { ProgressView().controlSize(.mini).accessibilityHidden(true) }
             }.frame(width: 12, height: 12)
             if let activity {
                 Text(activity).monospacedDigit().help(activePath ?? "")
@@ -114,6 +115,8 @@ private struct WorkspaceStatusLocation: View {
                 Text(statusLocation).help(statusPath ?? "")
             }
         }.font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+            .onAppear { loadingGate.update(loading: store.loading) }
+            .onChange(of: store.loading) { loadingGate.update(loading: $0) }
     }
 
     private var activePath: String? {
