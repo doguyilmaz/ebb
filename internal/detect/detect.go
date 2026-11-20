@@ -5,7 +5,9 @@ package detect
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -45,8 +47,16 @@ func (c *Context) exists(p string) bool {
 	if c.Exists != nil {
 		return c.Exists(p)
 	}
-	_, err := os.Stat(p)
-	return err == nil
+	if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if rest, ok := strings.CutPrefix(p, "/Volumes/"); ok {
+		name, _, _ := strings.Cut(rest, "/")
+		if _, err := os.Lstat("/Volumes/" + name); err != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *Context) readFile(p string) ([]byte, error) {

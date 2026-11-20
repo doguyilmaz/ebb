@@ -313,3 +313,29 @@ func TestSimulatorsSkipWithoutCoreSimulator(t *testing.T) {
 	}
 	simulators{}.Detect(context.Background(), c)
 }
+
+func TestExistsOnlyReportsMissingWhenCertain(t *testing.T) {
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "locked")
+	if err := os.Mkdir(locked, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(locked, 0o700) })
+	c := &Context{}
+	for p, want := range map[string]bool{
+		dir:                                      true,
+		filepath.Join(dir, "gone.xcodeproj"):     false,
+		filepath.Join(locked, "App.xcodeproj"):   true,
+		"/Volumes/ebb-not-mounted/App.xcodeproj": true,
+	} {
+		if os.Geteuid() == 0 && strings.HasPrefix(p, locked) {
+			continue
+		}
+		if got := c.exists(p); got != want {
+			t.Errorf("exists(%q) = %v, want %v", p, got, want)
+		}
+	}
+}
