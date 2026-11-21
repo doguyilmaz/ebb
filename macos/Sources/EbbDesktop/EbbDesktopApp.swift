@@ -11,7 +11,7 @@ struct EbbDesktopApp: App {
         WindowGroup("ebb") {
             DesktopView(store: store)
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
-                .tint(EbbTheme.tideFill)
+                .tint(EbbTheme.tide)
                 .frame(minWidth: 1200, idealWidth: 1380, minHeight: 740, idealHeight: 900)
                 .background(WorkspaceWindowAnchor(store: store).frame(width: 0, height: 0))
                 .onAppear { delegate.configure(store: store) }
@@ -56,7 +56,7 @@ struct EbbDesktopApp: App {
         Settings {
             PreferencesView(store: store)
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
-                .tint(EbbTheme.tideFill)
+                .tint(EbbTheme.tide)
                 .frame(width: 720, height: 740)
                 .task { await store.loadSettings() }
         }
