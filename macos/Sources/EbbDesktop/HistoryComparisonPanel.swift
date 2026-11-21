@@ -29,14 +29,14 @@ struct HistoryComparisonPanel: View {
                     ForEach(snapshots.filter { $0.id != state.from }) { Text(snapshotLabel($0)).tag($0.id) }
                 }.frame(maxWidth: 290)
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 14)
+            }.padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 14)
             HStack(spacing: 16) {
                 Picker("Changes", selection: $state.changeFilter) {
                     ForEach(HistoryChangeFilter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 250)
                 Spacer(minLength: 10)
                 EbbSearchField(prompt: "Find a changed folder", text: $state.filter).frame(width: 250)
-            }.padding(.horizontal, 22).padding(.bottom, 12)
+            }.padding(.horizontal, 24).padding(.bottom, 12)
             NativeHistoryChanges(rows: rows, state: state, contextKey: contextKey, root: state.root, open: { path in Task { await store.openFolder(path) } })
                 .disabled(state.loading || state.error != nil || state.diff == nil)
                 .overlay {
@@ -64,7 +64,7 @@ struct HistoryComparisonPanel: View {
                 Text(status)
                 Spacer(minLength: 10)
                 Text("Saved scans · 10 MB+ changes").help("The engine reports the folders that explain changes in allocated space. Parent and child changes may overlap; these rows are not a sum of disk space. Open a folder to browse the current scan, which may differ from these saved scans.")
-            }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).frame(height: 36)
+            }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 36)
         }
     }
 }

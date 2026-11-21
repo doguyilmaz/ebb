@@ -17,7 +17,7 @@ struct HistoryWorkspacePanel: View {
                         ForEach(roots, id: \.self) { Text(folderLabel(for: $0, in: roots)).tag($0) }
                     }.frame(maxWidth: 300).help(state.root)
                 }
-            }.padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 14)
+            }.padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 14)
             if snapshots.isEmpty {
                 if store.loading && !loadingGate.isVisible {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -36,7 +36,7 @@ struct HistoryWorkspacePanel: View {
                         ChartExpandButton(chart: .history) { store.expandedChart = .history }
                     }
                     HistoryTimeline(snapshots: snapshots, from: state.from, to: state.to, pick: { state.pick($0, in: snapshots) }, height: 160)
-                }.padding(.horizontal, 22).padding(.bottom, 14)
+                }.padding(.horizontal, 24).padding(.bottom, 14)
                 Divider().opacity(0.5)
                 if snapshots.count < 2 {
                     EmptyState(title: "One scan saved", message: "Scan this folder again to compare what changed.", symbol: "chart.xyaxis.line") { EmptyView() }

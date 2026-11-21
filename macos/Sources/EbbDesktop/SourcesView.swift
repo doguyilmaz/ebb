@@ -18,7 +18,7 @@ struct SourcesView: View {
                     }.labelsHidden().pickerStyle(.segmented).frame(width: 232)
                     InsightsStatusBar(phase: phase, noun: packages ? "packages" : "space flows") { Task { await store.load(force: true) } }
                 }.frame(width: 360)
-            }.frame(height: 60).padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 14)
+            }.frame(height: 60).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             Divider().opacity(0.5)
             if packages, let inventory = store.packages {
                 PackageWorkspace(store: store, state: store.packageBrowser, inventory: inventory)

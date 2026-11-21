@@ -17,7 +17,7 @@ struct SourceGraphPanel: View {
                     Text(DiskFormat.bytes(graph.total)).font(.system(size:16,weight:.medium)).monospacedDigit()
                 }.help("Storage attributable within this scan. Shared data kept alive outside the scanned folder is excluded.")
                 ChartExpandButton(chart:.sources){store.expandedChart = .sources}
-            }.padding(.horizontal,22).padding(.vertical,16)
+            }.padding(.horizontal,24).padding(.vertical,16)
             Divider().opacity(0.5)
             HStack(spacing:0) {
                 SourceFlowView(graph:graph,state:store.sourceFlowState){path in Task{await store.showFolderContents(path)}}.padding(12)

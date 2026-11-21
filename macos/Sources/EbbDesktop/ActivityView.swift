@@ -18,14 +18,14 @@ struct ActivityView: View {
                 Spacer(minLength: 0)
                 Button { refresh() } label: { Image(systemName: "arrow.clockwise") }.help("Refresh cleanup history").accessibilityLabel("Refresh cleanup history")
                     .disabled(state.phase.loading || store.client == nil)
-            }.padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 18)
+            }.padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 18)
             HStack(spacing: 18) {
                 Picker("Receipts", selection: $state.filter) {
                     ForEach(OperationHistoryFilter.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 420)
                 Spacer(minLength: 10)
                 EbbSearchField(prompt: "Search loaded history", text: $state.query).frame(width: 270)
-            }.padding(.horizontal, 22).padding(.bottom, 16)
+            }.padding(.horizontal, 24).padding(.bottom, 16)
             Divider().opacity(0.5)
             HStack(spacing: 0) {
                 NativeOperationHistory(rows: rows, state: state, contextKey: state.contextKey, reveal: { store.reveal($0) })
@@ -79,6 +79,6 @@ struct ActivityView: View {
                     Task { await state.load(client: client, paged: true, older: true) }
                 }.disabled(state.phase.loading || state.phase.needsRefresh || store.client == nil)
             } else if !state.operations.isEmpty { Text("End of loaded history") }
-        }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).frame(height: 44)
+        }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 44)
     }
 }

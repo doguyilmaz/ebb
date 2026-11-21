@@ -13,7 +13,7 @@ struct PackageWorkspace: View {
                 metric("Project dependencies", value: DiskFormat.bytes(inventory.nodeModules), color: EbbTheme.tide)
                 Divider().frame(height: 38)
                 metric("Bun cache", value: DiskFormat.bytes(inventory.cacheBytes), color: EbbTheme.orange)
-            }.padding(.horizontal, 22).padding(.vertical, 16)
+            }.padding(.horizontal, 24).padding(.vertical, 16)
             Divider().opacity(0.5)
             GeometryReader { geometry in
                 HStack(spacing: 0) {

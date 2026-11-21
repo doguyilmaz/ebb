@@ -68,9 +68,9 @@ final class DuplicateCaptionView: NSView {
         let width = max(0, bounds.width)
         let information = min(max(Self.textWidth(size), Self.textWidth(modified)), width * 0.45)
         let nameWidth = max(0, width - information - 12)
-        name.place(x: 0, baseline: 25, width: nameWidth, height: 18)
-        location.place(x: 0, baseline: 7, width: nameWidth, height: 18)
-        size.place(x: width - information, baseline: 25, width: information, height: 18)
-        modified.place(x: width - information, baseline: 7, width: information, height: 18)
+        name.place(x: 0, baseline: 24, width: nameWidth, height: 18)
+        location.place(x: 0, baseline: 6, width: nameWidth, height: 16)
+        size.place(x: width - information, baseline: 24, width: information, height: 18)
+        modified.place(x: width - information, baseline: 6, width: information, height: 16)
     }
 }
