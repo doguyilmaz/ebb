@@ -20,7 +20,8 @@ final class OperationOutcomeCell: NSTableCellView {
     }
     override func layout() {
         super.layout()
-        title.frame = CGRect(x: 8, y: detail.stringValue.isEmpty ? 23 : 34, width: max(0, bounds.width-18), height: 20)
-        detail.frame = CGRect(x: 8, y: 12, width: max(0, bounds.width-18), height: 18)
+        detail.isHidden = detail.stringValue.isEmpty
+        title.place(x: 8, baseline: detail.isHidden ? floor(bounds.midY) - 4 : 40, width: max(0, bounds.width - 18), height: 20)
+        detail.place(x: 8, baseline: 18, width: max(0, bounds.width - 18), height: 18)
     }
 }

@@ -40,7 +40,7 @@ final class DuplicateCopyMetadataCell: NSTableCellView {
     override func layout() {
         super.layout()
         let width = max(0, bounds.width - 8)
-        size.frame = CGRect(x: 4, y: 34, width: width, height: 20)
-        modified.frame = CGRect(x: 4, y: 11, width: width, height: 18)
+        size.place(x: 4, baseline: 40, width: width, height: 20)
+        modified.place(x: 4, baseline: 17, width: width, height: 18)
     }
 }

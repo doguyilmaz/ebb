@@ -17,7 +17,7 @@ final class OperationDateCell: NSTableCellView {
     }
     override func layout() {
         super.layout()
-        day.frame = CGRect(x: 8, y: 34, width: max(0, bounds.width-24), height: 20)
-        time.frame = CGRect(x: 8, y: 12, width: max(0, bounds.width-24), height: 18)
+        day.place(x: 8, baseline: 40, width: max(0, bounds.width - 24), height: 20)
+        time.place(x: 8, baseline: 18, width: max(0, bounds.width - 24), height: 18)
     }
 }

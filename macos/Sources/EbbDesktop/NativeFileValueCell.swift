@@ -47,7 +47,7 @@ final class NativeFileValueCell: NSTableCellView {
         super.layout()
         let width = max(0, bounds.width - leadingInset - trailingInset)
         let center = floor(bounds.midY)
-        value.frame = CGRect(x: leadingInset, y: share?.isHidden == false ? center + 2 : center - 10, width: width, height: 20)
-        share?.frame = CGRect(x: leadingInset, y: center - 20, width: width, height: 18)
+        value.place(x: leadingInset, baseline: share?.isHidden == false ? center + 8 : center - 4, width: width, height: 20)
+        share?.place(x: leadingInset, baseline: center - 14, width: width, height: 18)
     }
 }
