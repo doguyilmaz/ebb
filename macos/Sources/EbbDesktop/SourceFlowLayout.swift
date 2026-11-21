@@ -3,7 +3,7 @@ import SwiftUI
 
 struct SourceFlowLayout {
     private static let topInset: CGFloat = 34
-    private static let bottomInset: CGFloat = 18
+    private static let bottomInset: CGFloat = 24
     private static let minNodeHeight: CGFloat = 44
     private static let rowGap: CGFloat = 8
     private static let sideInset: CGFloat = 12
