@@ -40,10 +40,11 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         switch rows[row] {
         case .heading(let group):
-            let field = NSTextField(labelWithString: group.rawValue)
-            field.font = .systemFont(ofSize: 12, weight: .semibold)
-            field.textColor = .secondaryLabelColor
-            return field
+            let id = NSUserInterfaceItemIdentifier("heading")
+            let cell = tableView.makeView(withIdentifier: id, owner: self) as? PaletteHeadingCell ?? PaletteHeadingCell()
+            cell.identifier = id
+            cell.title.stringValue = group.rawValue
+            return cell
         case .command(let entry):
             let id = NSUserInterfaceItemIdentifier("result")
             let cell = tableView.makeView(withIdentifier: id, owner: self) as? PaletteResultCell ?? PaletteResultCell()
@@ -81,6 +82,24 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
                 cell.shortcut.isHidden = row != table.selectedRow
             }
         }
+    }
+}
+
+private final class PaletteHeadingCell: NSTableCellView {
+    let title = NSTextField(labelWithString: "")
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        title.font = .systemFont(ofSize: 12, weight: .semibold)
+        title.textColor = .secondaryLabelColor
+        addSubview(title)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layout() {
+        super.layout()
+        title.frame = CGRect(x: 14, y: 4, width: max(0, bounds.width - 28), height: 18)
     }
 }
 

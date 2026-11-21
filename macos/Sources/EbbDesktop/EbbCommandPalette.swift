@@ -108,7 +108,7 @@ struct EbbCommandPalette: View {
     }
 
     private func keycapHint(_ key: String, _ label: String) -> some View {
-        HStack(spacing: 4) {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(key)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(EbbTheme.secondary)

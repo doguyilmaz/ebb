@@ -7,7 +7,7 @@ enum StorageWorkspaceLayout {
     static let bottomInset: CGFloat = 22
 
     static func inspectorWidth(in panelWidth: CGFloat) -> CGFloat {
-        min(420, max(360, (panelWidth + 2 * inset) * 0.34))
+        floor(min(420, max(360, (panelWidth + 2 * inset) * 0.34)))
     }
 
     static func panelHeight(in height: CGFloat) -> CGFloat {

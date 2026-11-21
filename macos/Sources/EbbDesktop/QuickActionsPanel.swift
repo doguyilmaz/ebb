@@ -20,7 +20,7 @@ struct QuickActionsPanel: View {
                 ForEach(QuickActionGroup.allCases) { group in
                     Text(group.rawValue).tag(group)
                 }
-            }.pickerStyle(.segmented).labelsHidden()
+            }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 6)
             VStack(alignment: .leading, spacing: 4) {
                 Text(selectedGroup.guidance).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .topLeading)

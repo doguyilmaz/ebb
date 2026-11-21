@@ -44,7 +44,10 @@ struct DashboardStorageView: View {
                     }
                     Text("\(snapshot.files.formatted()) files in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                     if Double(free) / Double(max(1, capacity)) < 0.1 {
-                        Label(current == nil ? "Space was low at the last scan" : "Space is getting low", systemImage: "exclamationmark.circle").font(.system(size: 13)).foregroundStyle(EbbTheme.warning)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: "exclamationmark.circle").frame(width: 14, alignment: .center).accessibilityHidden(true)
+                            Text(current == nil ? "Space was low at the last scan" : "Space is getting low")
+                        }.font(.system(size: 13)).foregroundStyle(EbbTheme.warning)
                     }
                     if expanded {
                         Text("Scan coverage · " + DiskFormat.date(snapshot.time)).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)

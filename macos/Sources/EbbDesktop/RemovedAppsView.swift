@@ -28,7 +28,7 @@ struct RemovedAppsView: View {
             } else {
                 HStack(spacing: 0) {
                     VStack(spacing: 12) {
-                        EbbSearchField(prompt: "Find an app", text: $state.query).padding(.horizontal, 16).padding(.top, 16)
+                        EbbSearchField(prompt: "Find an app", text: $state.query).padding(.horizontal, 18).padding(.top, 16)
                         HStack {
                             Text("\(state.listing.count) \(state.listing.count == 1 ? "app" : "apps")")
                             Spacer()
@@ -69,7 +69,7 @@ struct RemovedAppsView: View {
                 Button("Stop & forget") { store.setApplicationObservation(false) }.disabled(state.phase == .stopping)
                     .accessibilityIdentifier("app-watch-stop")
             }
-        }.padding(.horizontal, 22).frame(height: 48)
+        }.padding(.horizontal, 24).frame(height: 48)
     }
     private var isWaiting: Bool { state.waitingForTask || state.phase == .waiting || store.watchesRemovedApps && state.phase == .off }
     private var statusTitle: String {

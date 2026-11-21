@@ -8,9 +8,13 @@ struct FindingImpactSummary: View {
     var body: some View {
         let removal = FindingRemovalPresentation(finding: finding)
         VStack(alignment: .leading, spacing: 6) {
-            Label(removal.title, systemImage: removal.symbol)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: removal.symbol).frame(width: 16, alignment: .center).accessibilityHidden(true)
+                Text(removal.title)
+            }
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(removal.permanent ? EbbTheme.orange : EbbTheme.ink)
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             if !finding.impact.isEmpty {
                 Text(finding.impact).foregroundStyle(EbbTheme.secondary)

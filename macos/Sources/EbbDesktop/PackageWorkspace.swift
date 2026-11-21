@@ -19,7 +19,7 @@ struct PackageWorkspace: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         VStack(alignment: .leading, spacing: 12) {
-                            EbbSearchField(prompt: "Find a package, version or project", text: $state.query).frame(height: 28)
+                            EbbSearchField(prompt: "Find a package, version or project", text: $state.query)
                             HStack(spacing: 10) {
                                 Picker("Package source", selection: $state.scope) { ForEach(PackageScope.allCases, id: \.self) { Text($0.title).tag($0) } }.labelsHidden()
                                 Picker("Sort packages", selection: $state.sort) { ForEach(PackageSort.allCases, id: \.self) { Text($0.title).tag($0) } }.labelsHidden().frame(width: 105)
@@ -35,7 +35,7 @@ struct PackageWorkspace: View {
                         }
                         Divider().opacity(0.5)
                         Text("The scan reports up to 200 of the largest packages per source.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14)
-                    }.frame(width: min(480, max(410, geometry.size.width * 0.43)))
+                    }.frame(width: floor(min(480, max(410, geometry.size.width * 0.43))))
                     Divider()
                     if let selected = state.selected {
                         PackageInspector(state: state, entry: selected, open: { path in Task { await store.showFolderContents(path) } }, reveal: store.reveal)

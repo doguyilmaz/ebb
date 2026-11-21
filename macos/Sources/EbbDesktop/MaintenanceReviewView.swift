@@ -13,11 +13,11 @@ struct MaintenanceReviewView: View {
             Text("macOS will reset its generated thumbnails and reload Quick Look preview generators.")
                 .font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 14) {
-                Label("Your documents stay in place.", systemImage: "doc")
-                Label("Previews are recreated the next time you use them.", systemImage: "arrow.clockwise")
+                iconRow("doc", "Your documents stay in place.")
+                iconRow("arrow.clockwise", "Previews are recreated the next time you use them.")
             }.font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
             if demo {
-                Label("Demo is preview-only. No system maintenance will run.", systemImage: "info.circle")
+                iconRow("info.circle", "Demo is preview-only. No system maintenance will run.")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.tide)
             }
             if busy && !demo {
@@ -31,5 +31,12 @@ struct MaintenanceReviewView: View {
             }.padding(.top, 6)
         }.padding(28).frame(width: 530).foregroundStyle(EbbTheme.ink)
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+    }
+
+    private func iconRow(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol).frame(width: 16, alignment: .center).accessibilityHidden(true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

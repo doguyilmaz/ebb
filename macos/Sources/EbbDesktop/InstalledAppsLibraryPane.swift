@@ -22,7 +22,7 @@ struct InstalledAppsLibraryPane: View {
                         Picker("App library layout", selection: $state.layout) {
                             ForEach(AppLibraryLayout.allCases) { Text($0.title).tag($0) }
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 102)
-                    }.padding(.horizontal, 16).padding(.top, 16)
+                    }.padding(.horizontal, 18).padding(.top, 16)
                     HStack {
                         Text("\(listed.count) \(listed.count == 1 ? "app" : "apps")").foregroundStyle(EbbTheme.muted)
                         Spacer()

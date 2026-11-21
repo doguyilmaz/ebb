@@ -29,7 +29,7 @@ struct AppUpdatesView: View {
                     }.opacity(catalog.isRunning ? 0 : 1).allowsHitTesting(!catalog.isRunning).accessibilityHidden(catalog.isRunning)
                     if catalog.isRunning { Button(catalog.work == .stopping ? "Stopping…" : "Stop") { catalog.requestStop() }.disabled(catalog.work == .stopping) }
                 }.frame(width: 338, alignment: .trailing)
-            }.padding(.horizontal, 22).frame(height: 68)
+            }.padding(.horizontal, 24).frame(height: 68)
             Divider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
@@ -59,7 +59,7 @@ struct AppUpdatesView: View {
                 Spacer(minLength: 0)
                 Button("Other packages…") { store.section = .homebrew }.buttonStyle(.borderless).font(.system(size: 12)).fixedSize()
                 Button("Open App Store") { store.openAppStore() }.font(.system(size: 13)).fixedSize()
-            }.padding(.horizontal, 22).frame(height: 54)
+            }.padding(.horizontal, 24).frame(height: 54)
         }.background(EbbTheme.paper)
     }
     private var emptyTitle: String { !state.hasInventory ? "App updates, without a disk scan" : state.listing.isEmpty && !state.query.isEmpty ? "No matching managed apps" : state.filter == .updates ? "No app updates reported" : "No managed apps reported" }
