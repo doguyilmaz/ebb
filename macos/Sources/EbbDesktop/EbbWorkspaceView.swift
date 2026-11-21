@@ -63,7 +63,7 @@ struct EbbWorkspaceView: View {
                 StorageFreeSpaceLabel(state: store.capacityState, snapshot: last)
             }
             if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(12)).foregroundStyle(EbbTheme.tide) }
-        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36).buttonStyle(.borderless)
+        }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 36).buttonStyle(.borderless)
             .overlay(alignment: .top) { WorkspaceDivider() }
     }
 
@@ -96,9 +96,6 @@ private struct WorkspaceStatusLocation: View {
     var body: some View {
         let activity = live.activityTitle(isRunning: store.scanRunning)
         HStack(spacing: 8) {
-            ZStack {
-                if loadingGate.isVisible || activity != nil { ProgressView().controlSize(.mini).accessibilityHidden(true) }
-            }.frame(width: 12, height: 12)
             if let activity {
                 Text(activity).monospacedDigit().help(activePath ?? "")
             } else if store.brewState.work != nil {
@@ -113,6 +110,9 @@ private struct WorkspaceStatusLocation: View {
                     .help("Show the Homebrew result: " + store.brewState.noticeDetail)
             } else {
                 Text(statusLocation).help(statusPath ?? "")
+            }
+            if loadingGate.isVisible || activity != nil {
+                ProgressView().controlSize(.mini).frame(width: 12, height: 12).accessibilityHidden(true)
             }
         }.font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
             .onAppear { loadingGate.update(loading: store.loading) }

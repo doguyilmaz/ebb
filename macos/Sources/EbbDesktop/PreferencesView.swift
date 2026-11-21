@@ -52,7 +52,7 @@ struct PreferencesView: View {
             ZStack {
                 if hasVisitedConnections {
                     WorkspaceScrollView {
-                        ServiceSettingsView(store: store, service: service).padding(24)
+                        ServiceSettingsView(store: store, service: service).padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 24)
                             .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                             .background(RetainedScrollVisibility(visible: page == .connections).frame(width: 0, height: 0))
                     }.opacity(page == .connections ? 1 : 0).allowsHitTesting(page == .connections)
@@ -85,13 +85,13 @@ struct PreferencesView: View {
 
     private var footer: some View {
         HStack(spacing: 14) {
-            ZStack {
-                if state.saving { ProgressView().controlSize(.small) }
-            }.frame(width: 20, height: 20).fixedSize()
             VStack(alignment: .leading, spacing: 4) {
-                Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(state.saveError != nil || state.validationSummary != nil ? EbbTheme.orange : EbbTheme.ink)
+                HStack(spacing: 8) {
+                    Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(state.saveError != nil || state.validationSummary != nil ? EbbTheme.orange : EbbTheme.ink)
+                    if state.saving { ProgressView().controlSize(.small) }
+                }.frame(height: 18, alignment: .leading)
                 Text(state.validationSummary ?? (state.dirty ? "Changes across all categories are saved together." : "Appearance and menu bar choices apply immediately."))
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 30, alignment: .topLeading)

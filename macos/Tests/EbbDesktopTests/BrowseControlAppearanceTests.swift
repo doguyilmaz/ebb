@@ -89,7 +89,7 @@ final class BrowseControlAppearanceTests: XCTestCase {
             XCTAssertEqual(field.accessibilityLabel(), "Filter this folder")
             let fieldY = host.isFlipped ? frame.midY : host.bounds.maxY - frame.midY
             let fieldSurface = try color(in: bitmap, point: CGPoint(x: frame.maxX - 20, y: fieldY), size: host.bounds.size)
-            let modeSurface = try color(in: bitmap, point: CGPoint(x: 439, y: 67), size: host.bounds.size)
+            let modeSurface = try color(in: bitmap, point: CGPoint(x: 439, y: fieldY), size: host.bounds.size)
             XCTAssertEqual(fieldSurface.redComponent, modeSurface.redComponent, accuracy: 0.01)
             XCTAssertEqual(fieldSurface.greenComponent, modeSurface.greenComponent, accuracy: 0.01)
             XCTAssertEqual(fieldSurface.blueComponent, modeSurface.blueComponent, accuracy: 0.01)

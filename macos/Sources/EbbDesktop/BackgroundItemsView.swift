@@ -19,9 +19,9 @@ struct BackgroundItemsView: View {
                 Button("Refresh") { state.requestRefresh() }.disabled(state.loading || state.isRunning)
             }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 14)
             HStack(spacing: 10) {
-                ProgressView().controlSize(.small).opacity(state.loading || state.isRunning ? 1 : 0).frame(width: 16)
                 Text(state.work?.title ?? (state.loading ? "Reading helper configurations…" : demo ? "Helper controls are unavailable in Demo." : inventoryIncomplete && state.error == nil ? "Some configuration folders couldn’t be read · result is incomplete" : state.notice))
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle).help(state.error ?? state.notice)
+                if state.loading || state.isRunning { ProgressView().controlSize(.small).frame(width: 16) }
                 Spacer(minLength: 8)
                 if state.error != nil || state.snapshot?.limited == true || state.snapshot?.unreadableSources.isEmpty == false {
                     Button { showsDetails = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).help("Show helper details").accessibilityLabel("Show helper status details")

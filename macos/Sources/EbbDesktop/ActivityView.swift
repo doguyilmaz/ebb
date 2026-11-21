@@ -58,9 +58,6 @@ struct ActivityView: View {
     private func refresh() { guard let client = store.client else { return }; Task { await state.load(client: client, paged: store.engineCapabilities.contains("operation-pages-v1")) } }
     private func footer(shown: Int) -> some View {
         HStack(spacing: 12) {
-            ZStack {
-                if state.phase.loading && loadingGate.isVisible { ProgressView().controlSize(.mini) }
-            }.frame(width: 12, height: 12)
             if case let .failed(error, needsRefresh) = state.phase {
                 Text(needsRefresh ? "History needs a refresh" : "Older history couldn’t be loaded").foregroundStyle(EbbTheme.orange).help(error)
                 Button(needsRefresh ? "Refresh" : "Try again") {
@@ -69,6 +66,9 @@ struct ActivityView: View {
                 }.disabled(store.client == nil)
             } else {
                 Text(state.phase == .loadingOlder ? "Reading older receipts…" : state.phase == .refreshing ? "Refreshing history…" : "\(shown.formatted()) shown · \(state.operations.count.formatted()) loaded")
+            }
+            if state.phase.loading && loadingGate.isVisible {
+                ProgressView().controlSize(.mini).frame(width: 12, height: 12)
             }
             Spacer(minLength: 8)
             if state.legacyLimited {

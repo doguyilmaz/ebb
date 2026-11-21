@@ -72,9 +72,11 @@ struct SystemActivityMetricCard: View {
     }
 
     private func rateRow(_ label: String, value: Double?, color: Color) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
-            Text(label).font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
+                Text(label).font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+            }
             Spacer(minLength: 2)
             Text(SystemActivityFormat.rate(value)).font(.system(size: 17, weight: .medium)).monospacedDigit().lineLimit(1)
         }

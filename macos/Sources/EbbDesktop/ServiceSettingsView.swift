@@ -106,12 +106,12 @@ struct ServiceSettingsView: View {
               }
             }.frame(height: 28, alignment: .leading)
             HStack(alignment: .top, spacing: 8) {
-                ZStack {
-                    if serviceRunning || (daemon == nil && error == nil) { ProgressView().controlSize(.small) }
-                }.frame(width: 16, height: 16)
                 Text(summary)
                     .font(.system(size: 13)).foregroundStyle(serviceError != nil || error != nil || !(daemon?.error ?? "").isEmpty || ["failed", "restored"].contains(serviceChange?.phase ?? "") ? EbbTheme.orange : EbbTheme.muted)
                     .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                if serviceRunning || (daemon == nil && error == nil) {
+                    ProgressView().controlSize(.small).frame(width: 16, height: 16)
+                }
             }.frame(height: 38, alignment: .top)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
