@@ -51,7 +51,7 @@ struct PreferenceTextField: NSViewRepresentable {
         init(style: Style) {
             let large = style == .largeNumber
             preferredSize = large ? NSSize(width: 92, height: 34) : NSSize(width: 90, height: 28)
-            surfaceHeight = large ? 34 : 25
+            surfaceHeight = large ? 34 : 28
             super.init(field: Field(string: ""))
             field.isEditable = true
             field.isSelectable = true

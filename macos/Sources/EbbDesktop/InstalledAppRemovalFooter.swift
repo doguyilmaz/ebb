@@ -31,9 +31,9 @@ struct InstalledAppRemovalFooter: View {
                 }.foregroundStyle(!app.apple && (!supportsRemoval || running) ? EbbTheme.orange : EbbTheme.muted)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !app.apple, !supportsRemoval {
-                Button("Reconnect", action: reconnect).disabled(!canReconnect)
+                Button("Reconnect", action: reconnect).controlSize(.large).disabled(!canReconnect)
             } else if !app.apple, running {
-                Button("Quit app", action: quit).help("Ask \(app.name) to quit normally")
+                Button("Quit app", action: quit).controlSize(.large).help("Ask \(app.name) to quit normally")
             }
             Button(selected.isEmpty || selected.contains(app.path) ? "Review removal…" : "Review app data…", action: review)
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)

@@ -7,12 +7,12 @@ struct EbbButtonStyle: PrimitiveButtonStyle {
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {
         switch tone {
         case .primary, .accent:
-            Button(configuration).buttonStyle(.borderedProminent).controlSize(.regular)
+            Button(configuration).buttonStyle(.borderedProminent)
                 .tint(configuration.role == .destructive ? EbbTheme.danger : EbbTheme.tideFill)
         case .secondary:
-            Button(configuration).buttonStyle(.bordered).controlSize(.regular)
+            Button(configuration).buttonStyle(.bordered)
         case .quiet:
-            Button(configuration).buttonStyle(.borderless).controlSize(.regular)
+            Button(configuration).buttonStyle(.borderless)
         }
     }
 }

@@ -68,7 +68,7 @@ struct OperationReceiptInspector: View {
                         Button("Show in Trash") { store.reveal(trash) }
                     }
                     if !receipt.operation.path.isEmpty {
-                        Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(receipt.operation.path, forType: .string) } label: { Image(systemName: "doc.on.doc") }
+                        Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(receipt.operation.path, forType: .string) } label: { Image(systemName: "doc.on.doc").frame(height: 16) }
                             .help("Copy original location").accessibilityLabel("Copy original location")
                     }
                     Spacer(minLength: 0)
