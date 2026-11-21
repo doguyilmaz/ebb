@@ -3,9 +3,9 @@ import SwiftUI
 
 struct SourceFlowLayout {
     private static let topInset: CGFloat = 34
-    private static let bottomInset: CGFloat = 24
+    private static let bottomInset: CGFloat = 18
     private static let minNodeHeight: CGFloat = 44
-    private static let rowGap: CGFloat = 10
+    private static let rowGap: CGFloat = 8
     private static let sideInset: CGFloat = 12
     private static let barWidth: CGFloat = 10
     private static let barGap: CGFloat = 6
@@ -15,7 +15,7 @@ struct SourceFlowLayout {
 
     static func minimumHeight(_ graph: SourceGraph) -> CGFloat {
         let rows = max(1, (0..<3).map { column in graph.nodes.filter { $0.column == column }.count }.max() ?? 1)
-        return max(420, topInset + bottomInset + CGFloat(rows) * minNodeHeight + CGFloat(rows - 1) * rowGap + (rows > 8 ? 120 : 40))
+        return max(420, topInset + bottomInset + CGFloat(rows) * minNodeHeight + CGFloat(rows - 1) * rowGap)
     }
 
     init(graph: SourceGraph, size: CGSize) {

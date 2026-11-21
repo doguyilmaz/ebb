@@ -14,7 +14,7 @@ struct SourceConnectionsList: NSViewRepresentable {
         table.contextMenuProvider = {[weak coordinator=context.coordinator] in coordinator?.menu(row:$0)}
         table.setAccessibilityLabel("Storage flow connections")
         scroll.drawsBackground=false;scroll.borderType = .noBorder;scroll.automaticallyAdjustsContentInsets=false
-        scroll.contentInsets=NSEdgeInsets(top:2,left:0,bottom:16,right:14);scroll.hasVerticalScroller=true;scroll.autohidesScrollers=true;scroll.scrollerStyle = .overlay;scroll.verticalScroller?.controlSize = .small;scroll.documentView=table
+        scroll.contentInsets=NSEdgeInsets(top:2,left:0,bottom:20,right:14);scroll.hasVerticalScroller=true;scroll.autohidesScrollers=true;scroll.scrollerStyle = .overlay;scroll.verticalScroller?.controlSize = .small;scroll.documentView=table
         return scroll
     }
     func updateNSView(_ view:NativeFileScrollView,context:Context) {context.coordinator.open=open;context.coordinator.setInteractive(context.environment.isEnabled);context.coordinator.update(rows)}

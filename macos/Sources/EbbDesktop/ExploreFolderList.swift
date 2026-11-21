@@ -49,9 +49,12 @@ struct ExploreFolderList: View {
                         }
                     }
                     if rows.isEmpty, root != nil { Text(state.filter.isEmpty ? "No items to show." : "No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }
-                }.padding(.trailing, 12)
+                }.padding(.trailing, 12).padding(.bottom, 16)
                     .id(base)
                     .transition(.opacity)
+            }.overlay(alignment: .bottom) {
+                LinearGradient(colors: [EbbTheme.panel.opacity(0), EbbTheme.panel], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 18).allowsHitTesting(false)
             }.animation(EbbMotion.morph(reduceMotion: reduceMotion), value: base)
         }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

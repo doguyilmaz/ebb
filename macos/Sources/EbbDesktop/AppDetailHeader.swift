@@ -23,7 +23,7 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 storage()
             }.frame(height: 70)
-            HStack(spacing: 14) {
+            HStack(spacing: 8) {
                 actions()
                 Spacer(minLength: 0)
             }.font(.system(size: 13)).frame(height: 24)
