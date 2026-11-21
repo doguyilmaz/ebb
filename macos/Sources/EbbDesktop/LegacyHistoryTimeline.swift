@@ -38,7 +38,7 @@ struct LegacyHistoryTimeline: View {
                 Text(ordered.first.map { DiskFormat.date($0.time) } ?? "")
                 Spacer()
                 Text(ordered.last.map { DiskFormat.date($0.time) } ?? "")
-            }.font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
+            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
         }
     }
 }

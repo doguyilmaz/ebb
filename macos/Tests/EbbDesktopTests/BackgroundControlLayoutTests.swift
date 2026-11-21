@@ -22,7 +22,7 @@ struct BackgroundControlLayoutTests {
                     if variant != "initial" { await state.load() }
                     if let item = state.selected, variant != "initial" { await state.check(item) }
                     let store = EbbStore(backgroundItemsState: state)
-                    let host = NSHostingView(rootView: BackgroundItemsView(store: store).frame(width: width, height: 704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+                    let host = NSHostingView(rootView: BackgroundItemsView(store: store).frame(width: width, height: 704).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
                     host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                     defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()

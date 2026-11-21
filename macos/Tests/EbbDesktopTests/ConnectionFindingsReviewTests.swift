@@ -12,7 +12,7 @@ final class ConnectionFindingsReviewTests: XCTestCase {
         for scheme in [ColorScheme.light, .dark] {
             func panel(_ findings: [FindingView]) -> some View {
                 ConnectionFindingsReview(findings: findings, enabled: true, height: height) { _ in XCTFail("Rendering cannot restore a finding") }
-                    .buttonStyle(EbbButtonStyle()).font(EbbTheme.body(14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme)
+                    .buttonStyle(EbbButtonStyle()).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme)
             }
             let (host, window) = AppLibraryFixture.mount(panel([entry]), size: CGSize(width: 460, height: height))
             defer { window.contentView = nil }
@@ -37,7 +37,7 @@ final class ConnectionFindingsReviewTests: XCTestCase {
         let entries = (0..<80).map { FindingView(id: "hidden-\($0)", ruleId: "cache", title: String(repeating: "Creative workspace 東京 archive ", count: 8) + "\($0)", category: "cache", safety: "regenerable", bytes: 1, alloc: 1, why: "Fixture", impact: "Fixture", ignored: true) }
         for scheme in [ColorScheme.light, .dark] {
             let (host, window) = AppLibraryFixture.mount(ConnectionFindingsReview(findings: entries, enabled: true) { _ in XCTFail("Rendering must not change hidden suggestions") }
-                .buttonStyle(EbbButtonStyle()).font(EbbTheme.body(14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme), size: CGSize(width: 460, height: 320))
+                .buttonStyle(EbbButtonStyle()).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme), size: CGSize(width: 460, height: 320))
             defer { window.contentView = nil }
             let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
             let document = try XCTUnwrap(scroll.documentView)

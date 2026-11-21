@@ -9,7 +9,7 @@ struct MaintenanceReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             EbbLabel(text: "Finder previews")
-            Text("Refresh previews?").font(.system(size: 25, weight: .semibold))
+            Text("Refresh previews?").font(EbbTheme.title)
             Text("macOS will reset its generated thumbnails and reload Quick Look preview generators.")
                 .font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 14) {

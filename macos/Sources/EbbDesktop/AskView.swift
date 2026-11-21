@@ -11,7 +11,7 @@ struct AskView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Ask Claude", systemImage: "sparkles").font(EbbTheme.strong(12))
+            Label("Ask Claude", systemImage: "sparkles").font(EbbTheme.caption.weight(.semibold))
             HStack {
                 TextField("Ask about this…", text: $question).textFieldStyle(.roundedBorder)
                     .onSubmit { ask(question) }
@@ -29,8 +29,8 @@ struct AskView: View {
             }
             if let error { Text(error).foregroundStyle(EbbTheme.orange) }
             if let answer { Text(.init(answer)).textSelection(.enabled) }
-            Text("Sends only metadata to your own Claude.").foregroundStyle(EbbTheme.muted).font(EbbTheme.body(10))
-        }.font(EbbTheme.body(12)).onDisappear { request?.cancel() }
+            Text("Sends only metadata to your own Claude.").foregroundStyle(EbbTheme.muted).font(EbbTheme.caption)
+        }.font(EbbTheme.caption).onDisappear { request?.cancel() }
     }
 
     private func ask(_ question: String) {

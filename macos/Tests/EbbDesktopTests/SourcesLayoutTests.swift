@@ -25,7 +25,7 @@ struct SourcesLayoutTests {
                     if variant == "no-matches" { store.packageBrowser.query = "No such package" }
                     if variant == "cached-error" { store.packagePhase = .failed(String(repeating: "Metadata unavailable. ", count: 100)) }
                     if variant == "refreshing" { store.packagePhase = .loading }
-                    let host = NSHostingView(rootView: SourcesView(store: store).frame(width: width, height: 704).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    let host = NSHostingView(rootView: SourcesView(store: store).frame(width: width, height: 704).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                     window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host

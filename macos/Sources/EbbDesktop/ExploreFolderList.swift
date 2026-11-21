@@ -18,7 +18,7 @@ struct ExploreFolderList: View {
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Contents").font(.system(size: 17, weight: .semibold))
+                Text("Contents").font(EbbTheme.heading)
                 if root != nil { Text("\(rows.count)").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
                 Spacer()
                 Menu {

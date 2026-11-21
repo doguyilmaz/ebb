@@ -47,7 +47,7 @@ struct PlanReviewView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.system(size: 24, weight: .semibold)).tracking(-0.4)
+                    Text(title).font(EbbTheme.title).tracking(-0.4)
                     Spacer()
                     Image(systemName: execution?.requiresAttention == true ? "exclamationmark.circle" : finished ? "checkmark.circle" : "checklist")
                         .font(.system(size: 23)).foregroundStyle(execution?.requiresAttention == true ? EbbTheme.orange : EbbTheme.tide).accessibilityHidden(true)
@@ -65,7 +65,7 @@ struct PlanReviewView: View {
                     if let safety = uniformSafety { EbbBadge(text: safety) }
                 }
                 Spacer()
-                Text(DiskFormat.bytes(result?.freed ?? plan.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
+                Text(DiskFormat.bytes(result?.freed ?? plan.bytes)).font(EbbTheme.number)
             }.padding(.horizontal, 24).padding(.vertical, 16).background(EbbTheme.panel)
 
             WorkspaceScrollView {

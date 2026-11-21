@@ -5,7 +5,7 @@ struct CleanupIssueDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Why cleanup needs attention").font(.system(size: 15, weight: .semibold))
+            Text("Why cleanup needs attention").font(EbbTheme.heading)
             WorkspaceScrollView {
                 Text(message).font(.system(size: 13)).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)

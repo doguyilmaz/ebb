@@ -53,13 +53,13 @@ struct RemovedAppDetail: View {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(app.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).help(app.name)
+                    Text(app.name).font(EbbTheme.title).lineLimit(2).help(app.name)
                     Text(app.version.map { "Last observed · " + $0 } ?? "Earlier app observation")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 70)
                 VStack(alignment: .trailing, spacing: 5) {
                     Text(phase.displayed.map { DiskFormat.bytes($0.inventory.bytes(in: $0.inventory.removablePaths)) } ?? "—")
-                        .font(EbbTheme.number(24)).monospacedDigit().fixedSize()
+                        .font(EbbTheme.number).fixedSize()
                     Text(phase.displayed == nil ? "Not checked" : phase.ready == nil ? "Earlier check" : "Reviewable data")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 }.frame(width: 145, alignment: .trailing)

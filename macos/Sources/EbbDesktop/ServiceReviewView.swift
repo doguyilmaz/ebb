@@ -29,7 +29,7 @@ struct ServiceReviewView: View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 12) {
                 Image(systemName: "gearshape.2.fill").font(.system(size: 25)).foregroundStyle(EbbTheme.tide)
-                Text(title).font(.system(size: 22, weight: .semibold))
+                Text(title).font(EbbTheme.title)
             }
             WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -88,6 +88,6 @@ struct ServiceReviewView: View {
         }
     }
     private func version(_ label: String, _ value: String?) -> some View {
-        VStack(alignment: .leading, spacing: 5) { Text(label).font(.system(size: 12)).foregroundStyle(EbbTheme.muted); Text(value ?? "Not running").font(.system(size: 17, weight: .medium)).monospacedDigit() }
+        VStack(alignment: .leading, spacing: 5) { Text(label).font(.system(size: 12)).foregroundStyle(EbbTheme.muted); Text(value ?? "Not running").font(EbbTheme.heading.weight(.medium)).monospacedDigit() }
     }
 }

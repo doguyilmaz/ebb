@@ -50,7 +50,7 @@ struct SimilarImagesView: View {
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: isPDF ? "doc.on.doc" : "photo.stack").font(.system(size: 44, weight: .light)).foregroundStyle(EbbTheme.tide)
-                    Text(choices.reference == nil ? (isPDF ? "Find versions of a PDF" : "Find another perspective") : "Ready to compare").font(.system(size: 22, weight: .semibold))
+                    Text(choices.reference == nil ? (isPDF ? "Find versions of a PDF" : "Find another perspective") : "Ready to compare").font(EbbTheme.title)
                     Text(isPDF ? "Choose a reference PDF of up to 12 pages.\nCompare it with PDFs that have the same number of pages." :
                                  "Explore edits, exports and different versions of an image.\nChoose a reference inside your folder to get started.")
                         .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)

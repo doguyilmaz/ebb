@@ -15,7 +15,7 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
             HStack(spacing: 14) {
                 InstalledAppIcon(path: path, name: name, size: 48, revision: iconRevision)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(name).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                    Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(name)
                     Text(version.map { "Version " + $0 } ?? "Application")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)

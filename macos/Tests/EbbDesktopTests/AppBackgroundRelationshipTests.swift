@@ -105,7 +105,7 @@ final class AppBackgroundRelationshipTests: XCTestCase {
                 let state = BackgroundWorkspaceFixture.state(snapshot)
                 await state.load()
                 let host = NSHostingView(rootView: AppBackgroundHelpersView(state: state, appPath: app, appName: variant == "long" ? String(repeating: "Archive Studio 東京 ", count: 12) : "Archive Studio", context: context, open: { _ in })
-                    .font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light))
+                    .font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); window.contentView = host

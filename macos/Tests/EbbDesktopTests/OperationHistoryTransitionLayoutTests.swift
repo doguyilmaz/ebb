@@ -15,7 +15,7 @@ final class OperationHistoryTransitionLayoutTests: XCTestCase {
         let store = OperationHistoryFixture.store("normal"); store.connection = .ready(client)
         await ReviewFixtureTransport.shared.setOperations(token, operations: store.operations)
         await store.operationHistory.load(client: client, paged: false)
-        let (host, window) = AppLibraryFixture.mount(ActivityView(store: store).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()), size: CGSize(width: 1112, height: 704))
+        let (host, window) = AppLibraryFixture.mount(ActivityView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()), size: CGSize(width: 1112, height: 704))
         defer { window.contentView = nil; session.invalidateAndCancel() }
         let region = CGRect(x: 0, y: 660, width: 500, height: 44)
         let initial = try XCTUnwrap(try RenderedViewText.frames(in: host, labels: ["9 shown"], region: region)["9 shown"])

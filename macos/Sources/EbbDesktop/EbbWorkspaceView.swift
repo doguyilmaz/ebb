@@ -26,7 +26,7 @@ struct EbbWorkspaceView: View {
 
                 statusBar
             }
-        }.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+        }.font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
             .navigationTitle("ebb")
             .toolbar { WorkspaceToolbar(store: store) }
@@ -58,11 +58,11 @@ struct EbbWorkspaceView: View {
                 Button("Review \(selected) selected") { Task { await store.reviewSelection() } }
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide).disabled(store.working)
             } else if let last = store.status?.last {
-                Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.body(12)).fixedSize()
+                Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.caption).fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
                 StorageFreeSpaceLabel(state: store.capacityState, snapshot: last)
             }
-            if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.strong(12)).foregroundStyle(EbbTheme.tide) }
+            if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.tide) }
         }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 36).buttonStyle(.borderless)
             .overlay(alignment: .top) { WorkspaceDivider() }
     }

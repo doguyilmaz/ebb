@@ -30,7 +30,7 @@ struct AppLibraryLayoutTests {
                 if variant == "loading" { store.loading = true }
                 if variant == "empty" { store.apps = [] }
                 let activity = AppActivity(runningPaths: variant == "running" ? Set(store.apps.map(\.path)) : [])
-                let panel = InstalledAppsView(store: store, activity: activity).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
+                let panel = InstalledAppsView(store: store, activity: activity).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
                 let (host, window) = AppLibraryFixture.mount(panel)
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
                 defer { window.contentView = nil }

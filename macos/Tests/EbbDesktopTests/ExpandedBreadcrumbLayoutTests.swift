@@ -54,7 +54,7 @@ final class ExpandedBreadcrumbLayoutTests: XCTestCase {
                         }
                         var words = try RenderedViewText.frames(in: host, labels: labels)
                         let trail = CGRect(x: 0, y: 50, width: width, height: 50)
-                        words.merge(try RenderedViewText.frames(in: host, labels: ["SampleDisk"], region: trail)) { first, _ in first }
+                        words.merge(try RenderedViewText.frames(in: host, labels: ["Up", "SampleDisk"], region: trail)) { first, _ in first }
                         for label in labels {
                             XCTAssertNotNil(words[label], "path=\(index), width=\(width), dark=\(dark), pending=\(pending): \(label)")
                         }

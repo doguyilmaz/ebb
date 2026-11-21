@@ -6,7 +6,7 @@ struct SystemActivityMemoryGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Memory, explained").font(.system(size: 18, weight: .semibold))
+                Text("Memory, explained").font(EbbTheme.title)
                 Spacer(minLength: 8)
                 Text("\(SystemActivityFormat.memory(memory.total)) installed").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
             }

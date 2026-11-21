@@ -9,7 +9,7 @@ struct AppInspectionPlaceholder: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "app.badge.checkmark").font(.system(size: 25)).foregroundStyle(EbbTheme.muted)
-            Text(title).font(EbbTheme.strong(19))
+            Text(title).font(EbbTheme.heading)
             Text(message).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 .lineLimit(3).multilineTextAlignment(.center).frame(maxWidth: 410)
             if showsDetails {

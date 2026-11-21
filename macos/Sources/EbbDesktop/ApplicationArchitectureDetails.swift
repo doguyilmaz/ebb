@@ -25,7 +25,7 @@ struct ApplicationArchitectureDetails: View {
                 case .unavailable:
                     Text("Architectures couldn’t be read for this app.").foregroundStyle(EbbTheme.secondary)
                 case .ready(let report):
-                    Text(report.isUniversal ? "Universal executable" : "Single architecture").font(.system(size: 15, weight: .semibold))
+                    Text(report.isUniversal ? "Universal executable" : "Single architecture").font(EbbTheme.heading)
                     ForEach(Array(report.architectures.enumerated()), id: \.offset) { _, architecture in
                         HStack(spacing: 12) {
                             Image(systemName: "cpu").font(.system(size: 18)).foregroundStyle(EbbTheme.green).frame(width: 26)

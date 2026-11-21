@@ -11,7 +11,7 @@ struct FindingLocationsPreview: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(targets.count == 1 ? "Recorded location" : "Recorded locations")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(EbbTheme.heading)
                 Spacer(minLength: 12)
                 Button(targets.count > 2 ? "View all \(targets.count.formatted())" : "Open list", action: showAll)
                     .buttonStyle(.borderless).font(.system(size: 13))

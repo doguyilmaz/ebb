@@ -9,8 +9,8 @@ struct ScanDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(DiskFormat.locationName(root)).font(.system(size: 18, weight: .semibold))
-            Text(root).font(EbbTheme.mono(12)).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
+            Text(DiskFormat.locationName(root)).font(EbbTheme.title)
+            Text(root).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
             if store.scanRunning || live.command.isPending {
                 ProgressView().progressViewStyle(.linear).tint(EbbTheme.tide)
                 Text(live.progress?.phase == "checking-changes" ? "Checking the macOS change history" : live.progress?.phase == "analyzing" ? "Finding files to review and saving your results" : "Reading files and folders")
@@ -21,17 +21,17 @@ struct ScanDetailsView: View {
                         Text("\(progress.dirs.formatted()) folders")
                         Text(DiskFormat.bytes(progress.bytes))
                     }.font(.system(size: 13)).monospacedDigit()
-                    Text(progress.path).font(EbbTheme.mono(12)).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
+                    Text(progress.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
                 }
             } else if let notice = live.notice {
-                Text(notice.title).font(.system(size: 15, weight: .semibold))
+                Text(notice.title).font(EbbTheme.heading)
                 Text(notice.detail).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             } else if live.stopped {
-                Text("Scan stopped").font(.system(size: 15, weight: .semibold))
+                Text("Scan stopped").font(EbbTheme.heading)
                 Text(store.status?.last == nil ? "Start a new scan when you are ready." : "Your previous completed scan is still available. The interrupted scan did not replace it.").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             } else if let last = store.status?.last {
                 let summary = ScanSummary(last)
-                Text(summary.title).font(.system(size: 15, weight: .semibold))
+                Text(summary.title).font(EbbTheme.heading)
                 Text(summary.explanation).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 Text(summary.detail).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
             } else {

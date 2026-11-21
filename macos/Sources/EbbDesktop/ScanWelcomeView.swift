@@ -22,7 +22,7 @@ struct ScanWelcomeView: View {
         VStack(spacing: 24) {
             Image(nsImage: NSApplication.shared.applicationIconImage).resizable().interpolation(.high).frame(width: 88, height: 88)
             VStack(spacing: 10) {
-                Text("See what is taking up space.").font(.system(size: 28, weight: .medium))
+                Text("See what is taking up space.").font(EbbTheme.display)
                 Text("Scan your Mac, find the files you no longer need,\nand review what to remove.")
                     .font(.system(size: 15)).foregroundStyle(EbbTheme.muted).multilineTextAlignment(.center).lineSpacing(4)
             }

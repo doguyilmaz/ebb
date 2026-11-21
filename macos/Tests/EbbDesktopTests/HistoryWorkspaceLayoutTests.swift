@@ -11,7 +11,7 @@ struct HistoryWorkspaceLayoutTests {
             for variant in ["normal", "loading", "error", "empty", "no-matches", "grew", "shrank", "long", "single", "no-history", "disconnected", "expanded", "expanded-single"] {
                 let store = HistoryWorkspaceFixture.store(variant: variant)
                 let panel = variant.hasPrefix("expanded") ? AnyView(ExpandedHistoryChart(store: store).padding(22)) : AnyView(HistoryWorkspacePanel(store: store, state: store.historyState))
-                let (host, window) = AppLibraryFixture.mount(panel.font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let (host, window) = AppLibraryFixture.mount(panel.font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
                 defer { window.contentView = nil }
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()

@@ -22,7 +22,7 @@ struct StorageCapacitySummary: View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(capacity > 0 ? DiskFormat.bytes(free) : "—").font(.system(size: 23, weight: .medium)).monospacedDigit()
+                    Text(capacity > 0 ? DiskFormat.bytes(free) : "—").font(EbbTheme.number)
                     Text(capacity > 0 ? (current == nil ? "free at last scan" : "available") : (readPhase == .pending ? "" : "Capacity unavailable"))
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }

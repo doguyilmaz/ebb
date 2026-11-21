@@ -10,7 +10,7 @@ struct SystemActivityProcesses: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Top processes").font(.system(size: 18, weight: .semibold))
+                    Text("Top processes").font(EbbTheme.title)
                     Text(summary).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(summary)
                 }
                 Spacer(minLength: 12)

@@ -15,8 +15,8 @@ struct DashboardCleanupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(phase == .ready ? "Ready to review" : "Clean up").font(.system(size: 17, weight: .semibold)).foregroundStyle(EbbTheme.tide)
-            Text(phase == .ready ? DiskFormat.bytes(store.reclaimable) : "—").font(EbbTheme.number(32)).monospacedDigit()
+            Text(phase == .ready ? "Ready to review" : "Clean up").font(EbbTheme.heading).foregroundStyle(EbbTheme.tide)
+            Text(phase == .ready ? DiskFormat.bytes(store.reclaimable) : "—").font(EbbTheme.display).monospacedDigit()
             Text(explanation)
                 .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

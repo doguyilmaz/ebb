@@ -14,7 +14,7 @@ struct ReviewQueuePopover: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Saved reviews").font(.system(size: 17, weight: .semibold))
+                Text("Saved reviews").font(EbbTheme.heading)
                 Spacer()
                 Button { Task { await store.refreshReviews(clearActionError: true) } } label: {
                     HStack(spacing: 5) {

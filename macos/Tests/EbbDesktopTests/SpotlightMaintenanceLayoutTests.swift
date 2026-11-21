@@ -38,7 +38,7 @@ struct SpotlightMaintenanceLayoutTests {
                     } else if variant=="preparing" {work=Task{await state.prepareFolder(folderURL)};await gate.waitUntilHeld()}
                     else if variant=="read-failed" {await state.prepareFolder(folderURL)}
                     else if variant != "idle" && variant != "finder-complete" {await state.run(.spotlightFolder(folder))}
-                    let host=NSHostingView(rootView:MaintenanceView(store:store).frame(width:width,height:704).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
+                    let host=NSHostingView(rootView:MaintenanceView(store:store).frame(width:width,height:704).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
                     host.frame=CGRect(x:0,y:0,width:width,height:704)
                     let window=NSWindow(contentRect:host.bounds,styleMask:[.borderless],backing:.buffered,defer:false);window.appearance=NSAppearance(named:name=="dark" ? .darkAqua:.aqua);window.contentView=host
                     do {
@@ -65,7 +65,7 @@ struct SpotlightMaintenanceLayoutTests {
         let service=MaintenanceService(environment:[:]),folder=try await service.reviewSpotlightFolder(url)
         for (name,scheme) in [("light",ColorScheme.light),("dark",ColorScheme.dark)] {
             for variant in ["live","demo","busy"] {
-                let host=NSHostingView(rootView:SpotlightFolderReviewView(folder:folder,demo:variant=="demo",busy:variant=="busy",run:{}).font(EbbTheme.body()).environment(\.colorScheme,scheme))
+                let host=NSHostingView(rootView:SpotlightFolderReviewView(folder:folder,demo:variant=="demo",busy:variant=="busy",run:{}).font(EbbTheme.body).environment(\.colorScheme,scheme))
                 host.frame.size=host.fittingSize
                 let window=NSWindow(contentRect:host.bounds,styleMask:[.borderless],backing:.buffered,defer:false);window.appearance=NSAppearance(named:name=="dark" ? .darkAqua:.aqua);window.contentView=host
                 defer{window.contentView=nil};window.layoutIfNeeded();host.layoutSubtreeIfNeeded()

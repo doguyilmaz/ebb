@@ -98,7 +98,7 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         store.apps = [InstalledApp(name: "Archive Studio", bundleId: "com.example.studio", version: "2.4.1", path: "/Applications/Archive Studio.app", bytes: 734_003_200, alloc: 734_003_200, apple: false, rootOwned: false, executable: "Studio", leftovers: (1...16).map { Target(path: "/Users/sample/Library/Caches/com.example.studio/cache-\($0)", bytes: 1_048_576, alloc: 1_048_576) }, leftoverBytes: 16_777_216)]
         // WindowGroup: 1200×740; navigation rail: 88; workspace status: 36.
         let host = NSHostingView(rootView: InstalledAppsView(store: store).frame(width: 1112, height: 704)
-            .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
+            .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
         host.frame = NSRect(x: 0, y: 0, width: 1112, height: 704)
         let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host

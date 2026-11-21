@@ -58,7 +58,7 @@ struct FindingDetailView: View {
 
     private func explanation(expanded: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Why it’s here").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text("Why it’s here").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
             Text(finding.why).foregroundStyle(EbbTheme.secondary)
                 .lineLimit(expanded ? nil : 2).fixedSize(horizontal: false, vertical: true)
         }
@@ -70,7 +70,7 @@ struct FindingDetailView: View {
             FindingImpactSummary(finding: finding, expanded: true)
             if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Evidence & context").font(.system(size: 15, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("Evidence & context").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                     if let notes = finding.notes, !notes.isEmpty { Text(notes).fixedSize(horizontal: false, vertical: true) }
                     ForEach(Array(finding.evidence.enumerated()), id: \.offset) { _, evidence in
                         Text(evidence).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)

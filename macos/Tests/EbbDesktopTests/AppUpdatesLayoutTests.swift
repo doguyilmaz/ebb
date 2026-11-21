@@ -27,7 +27,7 @@ struct AppUpdatesLayoutTests {
                         await catalog.prepare(nil); let review = try #require(catalog.review)
                         if variant == "running" { work = Task { await catalog.perform(review) }; await gate.waitUntilHeld() } else { await catalog.perform(review) }
                     }
-                    let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
                     do {
@@ -57,14 +57,14 @@ struct AppUpdatesLayoutTests {
         #expect(store.appUpdates.package(at: store.apps[0].path)?.canUpgrade == true)
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for width in [900.0, 1112.0] {
-                let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                 defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 try render(host, name: "app-updates-library-link-\(name)-\(Int(width))")
             }
             let review = BrewReview(executable: inventory.executable, package: nil)
-            let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, context: .applications, run: {}).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+            let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, context: .applications, run: {}).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
             host.frame.size = host.fittingSize
             let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
             defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()

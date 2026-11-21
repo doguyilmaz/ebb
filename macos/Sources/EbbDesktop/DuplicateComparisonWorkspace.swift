@@ -20,7 +20,7 @@ struct DuplicateComparisonWorkspace: View {
         HStack(spacing: 0) {
             if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("Matching files").font(.system(size: 17, weight: .semibold)); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
+                HStack { Text("Matching files").font(EbbTheme.heading); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
                 DuplicateResultControls(choices: choices)
                 DuplicateMatchList(groups: matches, choices: choices)
             }.padding(.horizontal, 20).padding(.vertical, compact ? 16 : 20).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
@@ -29,7 +29,7 @@ struct DuplicateComparisonWorkspace: View {
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
                 VStack(alignment: .leading, spacing: compact ? 10 : 14) {
                     HStack {
-                        Text("\(group.copies.count.formatted()) identical copies").font(.system(size: 17, weight: .semibold))
+                        Text("\(group.copies.count.formatted()) identical copies").font(EbbTheme.heading)
                         Spacer()
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                         Button("Review match…") { reviewMatch(group) }
@@ -55,7 +55,7 @@ struct DuplicateComparisonWorkspace: View {
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))
-                    Text("No matches in this view").font(.system(size: 17, weight: .semibold))
+                    Text("No matches in this view").font(EbbTheme.heading)
                     Text("Try another type, name or location.").font(.system(size: 13))
                     Button("Show all matches") { choices.filter = ""; choices.category = .all }
                 }.foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)

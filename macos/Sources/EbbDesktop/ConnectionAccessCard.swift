@@ -13,7 +13,7 @@ struct ConnectionAccessCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Image(systemName: "link").foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
-                    Text("Web access").font(EbbTheme.strong(15))
+                    Text("Web access").font(EbbTheme.heading)
                     Spacer()
                     Text(access.map { "\($0.allowed.count) allowed" } ?? "—").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 }

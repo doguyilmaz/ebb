@@ -19,7 +19,7 @@ struct DashboardMapView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("What is taking up space").font(.system(size: 17, weight: .semibold))
+                    Text("What is taking up space").font(EbbTheme.heading)
                     if !expanded { Text("\(snapshot.files.formatted()) \(snapshot.files == 1 ? "file" : "files") · \(DiskFormat.bytes(snapshot.scanned)) in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
                 }
                 Spacer()
@@ -41,7 +41,7 @@ struct DashboardMapView: View {
             else {
                 VStack(spacing: 10) {
                     Image(systemName: "folder.badge.questionmark").font(.system(size: 30)).foregroundStyle(EbbTheme.muted)
-                    Text("Folder map unavailable").font(.system(size: 17, weight: .medium))
+                    Text("Folder map unavailable").font(EbbTheme.heading.weight(.medium))
                     Text("Open Browse to read this location again.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }

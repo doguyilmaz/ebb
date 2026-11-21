@@ -19,7 +19,7 @@ final class BrewProgressLayoutTests: XCTestCase {
                     throw BrewError.followUpFailed("Owned inventory read failed.")
                 })
                 let store = BrewFixture.store(state); await state.read()
-                let (host, window) = AppLibraryFixture.mount(BrewView(store: store).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: width, height: 704))
+                let (host, window) = AppLibraryFixture.mount(BrewView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: width, height: 704))
                 window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
                 let table = try XCTUnwrap(scroll.documentView as? NSTableView)

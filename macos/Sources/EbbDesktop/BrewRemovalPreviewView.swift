@@ -4,7 +4,7 @@ struct BrewRemovalPreviewView: View {
     let text: String
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Homebrew’s removal preview").font(.system(size: 17, weight: .semibold))
+            Text("Homebrew’s removal preview").font(EbbTheme.heading)
             Text("Checked again before removal. Package scripts can have additional effects.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
             WorkspaceScrollView {
                 Text(text).font(.system(size: 13, design: .monospaced)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)

@@ -12,7 +12,7 @@ struct RestoreNoticeLayoutTests {
                 let path = variant == "long" ? "/SampleDisk/Projects/" + String(repeating: "Müşteri arşivi 東京 — ", count: 10) + "/Archive.data" : "/SampleDisk/Projects/Archive.data"
                 let receiptSaved = variant == "scan" || variant == "busy"
                 let result = RestoreResult(operation: .init(id: "undo-file", planId: "plan", path: path, action: "undo", time: "2026-11-14T12:00:00Z", result: "done", logError: receiptSaved ? nil : "fixture receipt failure"), receiptSaved: receiptSaved, scanError: variant == "receipt" || variant == "long" ? nil : "fixture scan save failure")
-                let host = NSHostingView(rootView: RestoreNoticeView(result: result, reveal: {}, scan: {}, done: {}, canScan: variant != "busy").font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let host = NSHostingView(rootView: RestoreNoticeView(result: result, reveal: {}, scan: {}, done: {}, canScan: variant != "busy").font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 #expect(host.fittingSize.width == 390)
                 #expect(host.fittingSize.height < 440)
                 host.frame = CGRect(origin: .zero, size: host.fittingSize)

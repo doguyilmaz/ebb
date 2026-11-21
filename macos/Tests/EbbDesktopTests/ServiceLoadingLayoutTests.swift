@@ -31,7 +31,7 @@ final class ServiceLoadingLayoutTests: XCTestCase {
         }, latest: { nil }, read: base.read, pid: base.pid, review: base.review, start: base.start, wait: base.wait, now: base.now)
         let store = EbbStore()
         let host = NSHostingView(rootView: ServiceSettingsView(store: store, serviceOnly: true, service: service)
-            .frame(width: 612).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
+            .frame(width: 612).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper))
         host.frame = CGRect(x: 0, y: 0, width: 612, height: 420)
         let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host

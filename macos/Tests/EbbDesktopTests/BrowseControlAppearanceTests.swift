@@ -19,7 +19,7 @@ final class BrowseControlAppearanceTests: XCTestCase {
             for (theme, scheme, appearanceName) in [("light", ColorScheme.light, NSAppearance.Name.aqua),
                                                      ("dark", ColorScheme.dark, NSAppearance.Name.darkAqua)] {
                 let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
-                let (host, window) = AppLibraryFixture.mount(workspace.font(EbbTheme.body())
+                let (host, window) = AppLibraryFixture.mount(workspace.font(EbbTheme.body)
                     .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper),
                     size: CGSize(width: 1112, height: 704), appearance: appearance)
                 defer { window.contentView = nil }

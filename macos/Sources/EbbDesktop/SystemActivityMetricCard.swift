@@ -14,7 +14,7 @@ struct SystemActivityMetricCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: metric.symbol).foregroundStyle(metric.color).accessibilityHidden(true)
-                Text(metric.title).font(.system(size: 15, weight: .semibold))
+                Text(metric.title).font(EbbTheme.heading)
                 Spacer(minLength: 4)
                 Button(action: toggleExpansion) { Image(systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
                     .buttonStyle(.borderless)
@@ -45,7 +45,7 @@ struct SystemActivityMetricCard: View {
         switch metric {
         case .cpu:
             VStack(alignment: .leading, spacing: 3) {
-                Text(SystemActivityFormat.percent(snapshot?.cpuUsage)).font(.system(size: 29, weight: .medium)).monospacedDigit()
+                Text(SystemActivityFormat.percent(snapshot?.cpuUsage)).font(EbbTheme.display).monospacedDigit()
                 Text(snapshot?.cpuUsage == nil ? missingCaption(available: snapshot?.cpuCounterAvailable == true) : "of total CPU capacity")
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(1)
             }
@@ -53,7 +53,7 @@ struct SystemActivityMetricCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(snapshot?.memory.map { SystemActivityFormat.memory($0.inUse) } ?? "—")
-                        .font(.system(size: 29, weight: .medium)).monospacedDigit().lineLimit(1)
+                        .font(EbbTheme.display).monospacedDigit().lineLimit(1)
                     if snapshot?.memory != nil { Text("in use").font(.system(size: 12)).foregroundStyle(EbbTheme.muted).fixedSize() }
                 }.accessibilityElement(children: .combine)
                 if let memory = snapshot?.memory { SystemActivityPressureLabel(pressure: memory.pressure) }
@@ -78,7 +78,7 @@ struct SystemActivityMetricCard: View {
                 Text(label).font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }
             Spacer(minLength: 2)
-            Text(SystemActivityFormat.rate(value)).font(.system(size: 17, weight: .medium)).monospacedDigit().lineLimit(1)
+            Text(SystemActivityFormat.rate(value)).font(EbbTheme.heading.weight(.medium)).monospacedDigit().lineLimit(1)
         }
     }
 

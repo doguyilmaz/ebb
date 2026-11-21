@@ -12,7 +12,7 @@ struct AppUpdatesView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Homebrew apps").font(.system(size: 15, weight: .semibold))
+                    Text("Homebrew apps").font(EbbTheme.heading)
                         .help(catalog.inventory?.catalogRefreshedAt.map { "Update information refreshed " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Update information hasn’t been refreshed here yet")
                     HStack(spacing: 8) {
                         if catalog.work != nil { ProgressView().controlSize(.small).frame(width: 16) }

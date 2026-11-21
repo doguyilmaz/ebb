@@ -24,7 +24,7 @@ struct MaintenanceTaskCard: View {
                     .background(EbbTheme.tide.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
                     .accessibilityHidden(true)
                 Text(isFinder ? "Finder previews" : "Spotlight search")
-                    .font(.system(size: 20, weight: .semibold)).lineLimit(1)
+                    .font(EbbTheme.title).lineLimit(1)
             }
             Text(isFinder ? "Refresh missing thumbnails and Quick Look previews." : "Ask Spotlight to reread a folder with missing or outdated search results.")
                 .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)

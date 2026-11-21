@@ -5,7 +5,7 @@ struct ReviewQueueDetailsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Review details").font(.system(size: 15, weight: .semibold))
+            Text("Review details").font(EbbTheme.heading)
             WorkspaceScrollView {
                 Text(message).font(.system(size: 13)).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)

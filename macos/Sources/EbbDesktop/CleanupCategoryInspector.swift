@@ -11,11 +11,11 @@ struct CleanupCategoryInspector: View {
                 Image(systemName: EbbCategory.symbol(group.category)).font(.system(size: 25)).foregroundStyle(EbbTheme.tide)
                     .frame(width: 44, height: 44).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(EbbCategory.title(group.category)).font(.system(size: 22, weight: .semibold))
+                    Text(EbbCategory.title(group.category)).font(EbbTheme.title)
                     Text("\(group.findings.count) items").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(DiskFormat.bytes(group.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
+                    Text(DiskFormat.bytes(group.bytes)).font(EbbTheme.number)
                     Text("Estimated size").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)

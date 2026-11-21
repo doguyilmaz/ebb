@@ -16,8 +16,8 @@ struct HistoryChanges: View {
                 Button { open(change.path) } label: {
                     HStack(spacing: 14) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(URL(fileURLWithPath: change.path).lastPathComponent).font(EbbTheme.medium(12))
-                            Text(change.path).font(EbbTheme.mono(9)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
+                            Text(URL(fileURLWithPath: change.path).lastPathComponent).font(EbbTheme.caption.weight(.medium))
+                            Text(change.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                         GeometryReader { geometry in
                             RoundedRectangle(cornerRadius: 2).fill(change.delta > 0 ? EbbTheme.orange : EbbTheme.green)

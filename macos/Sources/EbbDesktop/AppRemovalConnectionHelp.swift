@@ -5,7 +5,7 @@ struct AppRemovalConnectionHelp: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("App removal is unavailable").font(.system(size: 16, weight: .semibold))
+            Text("App removal is unavailable").font(EbbTheme.heading)
             Text("This window is connected to ebb \(version).")
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
             Text("Close the older ebb app or update its background service, then reconnect to use app removal.")

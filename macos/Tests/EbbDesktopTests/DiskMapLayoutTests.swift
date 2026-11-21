@@ -18,7 +18,7 @@ struct DiskMapLayoutTests {
                     defaults.set(state == "age", forKey: "explore.age")
                     let store = try fixture(long: state == "long")
                     let panel = state == "expanded" ? AnyView(ExpandedExplorerChart(store: store).padding(22)) : AnyView(ExploreView(store: store))
-                    let host = NSHostingView(rootView: panel.frame(width: 1112, height: 704).defaultAppStorage(defaults).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    let host = NSHostingView(rootView: panel.frame(width: 1112, height: 704).defaultAppStorage(defaults).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame = CGRect(x: 0, y: 0, width: 1112, height: 704)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                     window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)

@@ -9,7 +9,7 @@ struct PathFolderAnalysis: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Age of files").font(.system(size: 15, weight: .semibold))
+            Text("Age of files").font(EbbTheme.heading)
             switch state.ages {
             case .idle, .loading:
                 ProgressView("Reading file ages…").frame(maxWidth: .infinity, minHeight: 260)

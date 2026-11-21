@@ -19,7 +19,7 @@ struct FindingInspectorView: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(finding.title).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                    Text(finding.title).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(finding.title)
                     HStack(spacing: 8) {
                         EbbBadge(text: finding.safety)
@@ -27,7 +27,7 @@ struct FindingInspectorView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(DiskFormat.bytes(finding.bytes)).font(.system(size: 23, weight: .medium)).monospacedDigit()
+                    Text(DiskFormat.bytes(finding.bytes)).font(EbbTheme.number)
                     Text("Estimated size").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)

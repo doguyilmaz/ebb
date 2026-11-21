@@ -9,9 +9,9 @@ struct EbbMetric: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             EbbLabel(text: title)
-            Text(value).font(EbbTheme.number(36)).foregroundStyle(accent ? EbbTheme.orange : EbbTheme.ink)
+            Text(value).font(EbbTheme.display.monospacedDigit()).foregroundStyle(accent ? EbbTheme.orange : EbbTheme.ink)
                 .lineLimit(1).minimumScaleFactor(0.65)
-            Text(detail).font(EbbTheme.body(11)).foregroundStyle(EbbTheme.muted)
+            Text(detail).font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

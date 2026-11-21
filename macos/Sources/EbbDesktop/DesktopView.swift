@@ -33,7 +33,7 @@ struct DesktopView: View {
                     }
             }
         }.animation(EbbMotion.fade(reduceMotion: reduceMotion), value: connectionKey)
-            .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+            .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
             .sheet(item: $store.reviewPlan) { plan in PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly) }
             .sheet(isPresented: $store.showHelp) { NativeHelpView(store: store) }

@@ -9,7 +9,7 @@ struct ExpandedChartPane: View {
         VStack(spacing: 14) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(chart.title).font(.system(size: 18, weight: .semibold))
+                    Text(chart.title).font(EbbTheme.title)
                     if chart != .explorer {
                         Text(DiskFormat.locationName(store.status?.last?.root ?? ""))
                             .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)

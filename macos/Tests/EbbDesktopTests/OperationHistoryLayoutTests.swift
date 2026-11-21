@@ -36,7 +36,7 @@ struct OperationHistoryLayoutTests {
                     }
                 }
                 do {
-                let host = NSHostingView(rootView: ActivityView(store: store).frame(width: 1112, height: 704).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let host = NSHostingView(rootView: ActivityView(store: store).frame(width: 1112, height: 704).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 host.frame = CGRect(x: 0, y: 0, width: 1112, height: 704)
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host

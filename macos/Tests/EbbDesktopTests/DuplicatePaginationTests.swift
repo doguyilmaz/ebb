@@ -82,7 +82,7 @@ final class DuplicatePaginationTests: XCTestCase {
                 cache.insert(try image(), detail: "Page 12 of 120", pageCount: 120, for: request.selectingPage(12))
                 let copy = DuplicateCopy(path: request.path, mtime: 1, bytes: 32, stamp: request.stamp)
                 let view = DuplicatePreviewCard(copy: copy, size: 32, resultTime: "result", kept: true, reveal: { _ in }, previewHeight: height, cache: cache)
-                let (host, window) = AppLibraryFixture.mount(view.font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: 320, height: height + 130))
+                let (host, window) = AppLibraryFixture.mount(view.font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: 320, height: height + 130))
                 defer { window.contentView = nil }; window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
                 if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)

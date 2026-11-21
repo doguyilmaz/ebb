@@ -13,7 +13,7 @@ struct BrewReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Label(title, systemImage: symbol)
-                .font(.system(size: 23, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(review.package?.name ?? "Refresh the Homebrew catalog")
+                .font(EbbTheme.title).lineLimit(2).truncationMode(.middle).help(review.package?.name ?? "Refresh the Homebrew catalog")
             if let package = review.package {
                 VStack(alignment: .leading, spacing: 8) {
                     WorkspaceScrollView { Text(versions(package)).font(.system(size: 16, weight: .medium)).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14).textSelection(.enabled) }.frame(height: package.installed.joined(separator: ", ").count + (package.available?.count ?? 0) > 60 ? 64 : 24)

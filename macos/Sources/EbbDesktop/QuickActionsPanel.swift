@@ -9,7 +9,7 @@ struct QuickActionsPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("What would you like to do?").font(.system(size: 18, weight: .semibold))
+                    Text("What would you like to do?").font(EbbTheme.title)
                     Text("Review the details before making changes.")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }

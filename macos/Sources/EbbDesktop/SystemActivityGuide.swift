@@ -3,7 +3,7 @@ import SwiftUI
 struct SystemActivityGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("A moment on your Mac").font(.system(size: 18, weight: .semibold))
+            Text("A moment on your Mac").font(EbbTheme.title)
             Text("Readings update while this page is visible and ebb is active. Up to four minutes stay in this pane; nothing is saved.")
             Text("CPU is the share of your Mac’s total capacity. Process CPU uses one core as 100%, so a busy app can exceed 100%.")
             Text("Disk rates combine reporting storage drivers. Network rates cover the primary interface, including traffic outside ebb. Missing readings appear as —.")

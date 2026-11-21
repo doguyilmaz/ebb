@@ -11,10 +11,10 @@ struct PackageInspector: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(entry.kind).font(.system(size: 13, weight: .medium)).foregroundStyle(entry.isCache ? EbbTheme.warning : EbbTheme.tide)
-                Text(entry.name).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(entry.name)
-                    .frame(height: 50, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
+                Text(entry.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(entry.name)
+                    .frame(minHeight: 50, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text(DiskFormat.bytes(entry.bytes)).font(.system(size: 28, weight: .medium)).monospacedDigit()
+                    Text(DiskFormat.bytes(entry.bytes)).font(EbbTheme.display).monospacedDigit()
                     if let copies = entry.copies { Text("across \(copies.formatted()) \(copies == 1 ? "copy" : "copies")").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
                 }
                 HStack(spacing: 10) {

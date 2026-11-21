@@ -4,11 +4,11 @@ struct RemovedAppIdentityPopover: View {
     let entry: RemovedAppEntry
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Earlier app observation").font(.system(size: 18, weight: .semibold))
+            Text("Earlier app observation").font(EbbTheme.title)
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(entry.application.name).font(.system(size: 16, weight: .semibold)).textSelection(.enabled)
+                        Text(entry.application.name).font(EbbTheme.heading).textSelection(.enabled)
                         Text(entry.application.bundleId).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).textSelection(.enabled)
                     }
                     VStack(alignment: .leading, spacing: 6) {

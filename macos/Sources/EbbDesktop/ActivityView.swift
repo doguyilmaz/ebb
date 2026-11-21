@@ -11,7 +11,7 @@ struct ActivityView: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 24) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("Removed files").font(.system(size: 23, weight: .semibold))
+                    Text("Removed files").font(EbbTheme.title)
                     Text("A record of your cleanups. Select an item to see what happened or put it back.")
                         .font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
                 }

@@ -13,9 +13,9 @@ struct ConnectionFindingsReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Hidden from cleanup").font(EbbTheme.strong(17))
+            Text("Hidden from cleanup").font(EbbTheme.heading)
             Text("Showing a suggestion again does not remove its files.")
-                .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
+                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(findings) { finding in

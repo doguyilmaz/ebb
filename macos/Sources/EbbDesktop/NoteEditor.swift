@@ -12,7 +12,7 @@ struct NoteEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Your note").font(EbbTheme.strong(12))
+            Text("Your note").font(EbbTheme.caption.weight(.semibold))
             TextField("Why this stays, when to clean it…", text: $text)
                 .textFieldStyle(.roundedBorder).accessibilityLabel("Your note")
             HStack {
@@ -21,7 +21,7 @@ struct NoteEditor: View {
                 Button(saving ? "Saving…" : "Save note") { Task { await save() } }
                     .disabled(client == nil || saving || text == saved)
             }
-        }.font(EbbTheme.body(12))
+        }.font(EbbTheme.caption)
             .task(id: key) {
                 text = initial
                 saved = initial

@@ -33,11 +33,13 @@ enum EbbTheme {
     static let rose = color(0xcc667f, 0xf18fa6)
     static let nativePalette = [native(0x5d8be9, 0x79abff), native(0x37a99d, 0x58cdb9), native(0x9380d7, 0xb09beb), native(0xd7a15b, 0xeab878), native(0xd77e94, 0xf19bb0), native(0x64a7bc, 0x81c6d9), native(0x89ad73, 0xadc993), native(0x8193b0, 0xa2b2ce)]
     static let palette = nativePalette.map { Color(nsColor: $0) }
-    static func body(_ size: CGFloat = 14) -> Font { .system(size: max(13, size)) }
-    static func strong(_ size: CGFloat = 14) -> Font { .system(size: max(13, size), weight: .semibold) }
-    static func medium(_ size: CGFloat = 14) -> Font { .system(size: max(13, size), weight: .medium) }
-    static func number(_ size: CGFloat = 28) -> Font { .system(size: size, weight: .medium) }
-    static func mono(_ size: CGFloat = 12) -> Font { .system(size: max(12, size), design: .monospaced) }
+    static let display = Font.system(size: 28, weight: .medium)
+    static let title = Font.system(size: 22, weight: .semibold)
+    static let heading = Font.system(size: 16, weight: .semibold)
+    static let body = Font.system(size: 14)
+    static let caption = Font.system(size: 13)
+    static let mono = Font.system(size: 13, design: .monospaced)
+    static let number = Font.system(size: 24, weight: .medium).monospacedDigit()
 
     static func ageColor(modified: Int64?, now: Double) -> Color { Color(nsColor: nativeAgeColor(modified: modified, now: now)) }
     static func nativeAgeColor(modified: Int64?, now: Double) -> NSColor {

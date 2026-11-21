@@ -74,7 +74,7 @@ struct OverviewView: View {
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("Storage").font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.secondary)
-                    Text(DiskFormat.locationName(snapshot.root)).font(.system(size: 25, weight: .semibold))
+                    Text(DiskFormat.locationName(snapshot.root)).font(EbbTheme.title)
                         .lineLimit(1).truncationMode(.middle).help(snapshot.root)
                 }
                 Spacer(minLength: 16)

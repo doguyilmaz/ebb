@@ -31,7 +31,7 @@ struct WorkspaceContextBar: View {
                 }.frame(width: 18, height: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text(DiskFormat.locationName(root)).font(.system(size: 15, weight: .semibold))
+                        Text(DiskFormat.locationName(root)).font(EbbTheme.heading)
                         Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.muted)
                     }
                     Text(subtitle).font(.system(size: 12)).foregroundStyle(live.notice == nil ? EbbTheme.muted : EbbTheme.orange).monospacedDigit()

@@ -21,7 +21,7 @@ struct AgeChartView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: embedded ? 12 : 16) {
             HStack {
-                Text("How old the data is").font(EbbTheme.strong(embedded ? 17 : 15))
+                Text("How old the data is").font(EbbTheme.heading)
                     .help("Age reflects each file’s last recorded modification, not when you last opened it.")
                 Spacer()
                 if let expand { ChartExpandButton(chart: .ages, expand: expand).disabled(readPhase != .ready) }
@@ -32,7 +32,7 @@ struct AgeChartView: View {
                 Text("File ages unavailable.").foregroundStyle(EbbTheme.muted)
             } else if total > 0 {
                 Text("\(Int(Double(old) / Double(total) * 100))% has not changed in over a year")
-                    .font(EbbTheme.body(12)).foregroundStyle(EbbTheme.secondary)
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 AgeChartPlot(buckets: buckets, expanded: expanded, overviewHeight: overviewHeight - (embedded ? 58 : 104))
             } else {
                 Text("No allocated file data to compare in this scan.").foregroundStyle(EbbTheme.muted).frame(height: 145)

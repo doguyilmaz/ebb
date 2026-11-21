@@ -16,7 +16,7 @@ struct FindingsView: View {
             HStack(spacing: 20) {
                 EbbPageHeading(title: "Clean up", subtitle: "Choose what to review. Your files stay in place until you confirm.")
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(.system(size: 25, weight: .medium)).monospacedDigit()
+                    Text(DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
                     Text("Shown in this view").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)

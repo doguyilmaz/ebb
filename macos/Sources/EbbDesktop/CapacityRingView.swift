@@ -19,7 +19,7 @@ struct CapacityRingView: View {
                     .stroke(EbbTheme.line, style: StrokeStyle(lineWidth: 14, lineCap: .round)).rotationEffect(.degrees(-90))
             }
             VStack(spacing: 5) {
-                Text(DiskFormat.bytes(free)).font(EbbTheme.number(diameter * 0.155)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                Text(DiskFormat.bytes(free)).font(.system(size: diameter * 0.155, weight: .medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 Text("available").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }.padding(20)
         }.padding(10).frame(width: diameter, height: diameter)

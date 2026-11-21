@@ -7,7 +7,7 @@ struct AppLibraryStatusPopover: View {
     let chosenPaths: [String]
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("App library").font(.system(size: 18, weight: .semibold))
+            Text("App library").font(EbbTheme.title)
             Text(freshness.phase.message).font(.system(size: 14)).lineLimit(2).frame(height: 40, alignment: .topLeading)
             Divider()
             WorkspaceScrollView {

@@ -55,7 +55,7 @@ struct PathDetailPanel: View {
                 .frame(width: 50, height: 50)
                 .background(EbbTheme.tide.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 5) {
-                Text(name).font(.system(size: 20, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(name)
+                Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle).help(name)
                 Text(subtitle)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }.frame(maxWidth: .infinity, alignment: .leading)
@@ -80,7 +80,7 @@ struct PathDetailPanel: View {
         if !details.findings.isEmpty {
             Divider()
             VStack(alignment: .leading, spacing: 16) {
-                Text("What ebb found").font(.system(size: 15, weight: .semibold))
+                Text("What ebb found").font(EbbTheme.heading)
                 ForEach(details.findings) { finding in
                     DisclosureGroup {
                         FindingDetailView(store: store, finding: finding).padding(.top, 14)
@@ -156,7 +156,7 @@ struct PathDetailPanel: View {
 
     private func message(_ title: String, description: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 16, weight: .semibold))
+            Text(title).font(EbbTheme.heading)
             Text(description).foregroundStyle(EbbTheme.muted).textSelection(.enabled)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

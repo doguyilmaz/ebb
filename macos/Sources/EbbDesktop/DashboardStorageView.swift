@@ -28,7 +28,7 @@ struct DashboardStorageView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack {
-                Text(expanded ? "Disk details" : "Your storage").font(.system(size: 16, weight: .semibold))
+                Text(expanded ? "Disk details" : "Your storage").font(EbbTheme.heading)
                 Spacer()
                 Text(current.map { "Capacity checked " + DiskFormat.date($0.checkedAt) } ?? "Capacity at last scan")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)

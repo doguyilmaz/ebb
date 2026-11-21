@@ -16,7 +16,7 @@ struct ApplicationIdentityDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("App details").font(.system(size: 18, weight: .semibold))
+                Text("App details").font(EbbTheme.title)
                 Spacer(minLength: 8)
                 if observation.isPrevious { Label("Earlier check", systemImage: "clock").font(.system(size: 13)).foregroundStyle(EbbTheme.orange) }
             }
@@ -50,7 +50,7 @@ struct ApplicationIdentityDetails: View {
     }
     @ViewBuilder private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Signing information").font(.system(size: 15, weight: .semibold))
+            Text("Signing information").font(EbbTheme.heading)
             if let signature {
                 switch signature.state {
                 case "unsigned": Text("No code signature reported")
@@ -70,7 +70,7 @@ struct ApplicationIdentityDetails: View {
     }
     @ViewBuilder private var groups: some View {
         if let signature, signature.state == "recorded" {
-            Text("\(signature.groups.count) reported app group\(signature.groups.count == 1 ? "" : "s")").font(.system(size: 15, weight: .semibold))
+            Text("\(signature.groups.count) reported app group\(signature.groups.count == 1 ? "" : "s")").font(EbbTheme.heading)
             if !signature.complete { Text("Some group details couldn’t be read.").foregroundStyle(EbbTheme.secondary) }
             ForEach(Array(signature.groups.enumerated()), id: \.offset) { _, group in Text(group).textSelection(.enabled) }
         } else { Text(!observation.wasChecked ? "Check this app’s files to read its shared groups." : "No shared-group details available in this check").foregroundStyle(EbbTheme.secondary) }

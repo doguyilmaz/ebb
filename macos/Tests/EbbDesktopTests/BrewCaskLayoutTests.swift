@@ -23,7 +23,7 @@ struct BrewCaskLayoutTests {
                 let applications = try BrewApplicationReader.read(paths)
                 let review = BrewReview(executable: inventory.executable, package: package, applications: applications)
                 let running = variant == "running" ? [BrewRunningApplication(path: paths[0], bundleID: nil, name: "Owned Studio")] : []
-                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: variant != "demo" && variant != "busy", running: running, quit: {}, run: {}).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: variant != "demo" && variant != "busy", running: running, quit: {}, run: {}).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                 defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
@@ -40,7 +40,7 @@ struct BrewCaskLayoutTests {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 // The inspector is rendered directly; the inventory/list workspace
                 // geometry is covered separately by BrewLayoutTests.
-                let host = NSHostingView(rootView: BrewPackageInspector(package: package, enabled: true, reveal: { _ in }, review: {}).frame(width: width - 345, height: 574).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let host = NSHostingView(rootView: BrewPackageInspector(package: package, enabled: true, reveal: { _ in }, review: {}).frame(width: width - 345, height: 574).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 host.frame = CGRect(x: 0, y: 0, width: width - 345, height: 574)
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                 defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()

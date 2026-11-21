@@ -10,9 +10,9 @@ struct SpotlightFolderReviewView: View {
     var body: some View {
         VStack(alignment:.leading,spacing:18) {
             EbbLabel(text:"Spotlight search")
-            Text("Refresh this folder’s search?").font(.system(size:24,weight:.semibold))
+            Text("Refresh this folder’s search?").font(EbbTheme.title)
             Text("Ask Spotlight to reread this folder’s file metadata. This does not erase the disk’s search index.").font(.system(size:15)).fixedSize(horizontal:false,vertical:true)
-            Text(folder.name).font(.system(size:18,weight:.medium)).lineLimit(2).help(folder.url.path)
+            Text(folder.name).font(EbbTheme.heading.weight(.medium)).lineLimit(2).help(folder.url.path)
             WorkspaceScrollView {Text(folder.url.path).font(.system(size:13,design:.monospaced)).textSelection(.enabled).fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading).padding(10)}
                 .frame(height:88).background(EbbTheme.panel,in:RoundedRectangle(cornerRadius:8))
             VStack(alignment:.leading,spacing:12) {

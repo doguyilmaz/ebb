@@ -39,7 +39,7 @@ struct CleanupWorkspaceLayoutTests {
                 if fixture == "ignored" { store.findingsState.expandedGroups = ["app-cache"]; store.findingsState.inspectedKey = "finding:cache-ignored" }
                 if fixture == "manual" { store.findingsState.expandedGroups = ["snapshot"]; store.findingsState.inspectedKey = "finding:system" }
                 if fixture == "busy" { store.busyAction = "Preparing cleanup…" }
-                let host = NSHostingView(rootView: FindingsView(store: store).frame(width: 1112, height: 704).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let host = NSHostingView(rootView: FindingsView(store: store).frame(width: 1112, height: 704).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 host.frame = NSRect(x: 0, y: 0, width: 1112, height: 704)
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)

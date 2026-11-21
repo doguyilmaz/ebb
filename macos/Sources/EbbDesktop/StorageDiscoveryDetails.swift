@@ -5,7 +5,7 @@ struct StorageDiscoveryDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Location details").font(.system(size: 16, weight: .semibold))
+            Text("Location details").font(EbbTheme.heading)
             if case .ready(let catalog, _) = phase {
                 WorkspaceScrollView {
                     VStack(spacing: 0) {

@@ -49,7 +49,7 @@ struct PackageWorkspace: View {
     private func metric(_ title: String, value: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-            Text(value).font(.system(size: 23, weight: .medium)).monospacedDigit().foregroundStyle(color)
+            Text(value).font(EbbTheme.number).foregroundStyle(color)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, title == "Projects" ? 0 : 28)
     }
 }

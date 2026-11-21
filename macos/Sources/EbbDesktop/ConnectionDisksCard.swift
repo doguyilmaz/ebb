@@ -13,7 +13,7 @@ struct ConnectionDisksCard: View {
         EbbCard(minimumHeight: 218) {
             HStack(spacing: 8) {
                 Image(systemName: "externaldrive").foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
-                Text("Available disks").font(EbbTheme.strong(15))
+                Text("Available disks").font(EbbTheme.heading)
                 Spacer()
                 Text(loaded ? "\(disks.count) connected" : "—").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
             }
@@ -24,7 +24,7 @@ struct ConnectionDisksCard: View {
                         ForEach(disks) { disk in
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(disk.name).font(EbbTheme.medium(14)).lineLimit(1).help(disk.path)
+                                    Text(disk.name).font(EbbTheme.body.weight(.medium)).lineLimit(1).help(disk.path)
                                     Text("\(DiskFormat.bytes(disk.free)) free · \(disk.fs)\(disk.readOnly ? " · read only" : "")")
                                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                                 }

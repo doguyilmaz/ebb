@@ -9,8 +9,8 @@ struct EbbSelectionFooter: View {
     var body: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(summary).font(EbbTheme.strong(13))
-                Text("Review the plan before anything changes.").font(EbbTheme.body(10)).foregroundStyle(EbbTheme.muted)
+                Text(summary).font(EbbTheme.caption.weight(.semibold))
+                Text("Review the plan before anything changes.").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
             }
             Spacer()
             Button(action: action) { HStack { Text(actionTitle); Image(systemName: "arrow.right") } }

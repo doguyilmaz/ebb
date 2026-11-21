@@ -5,7 +5,7 @@ struct RemovedAppsStatusPopover: View {
     @ObservedObject var state: RemovedAppsState
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("App watch").font(.system(size: 18, weight: .semibold))
+            Text("App watch").font(EbbTheme.title)
             Text("App watch runs while ebb is open. Stopping forgets its observations and keeps your files.")
                 .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             if let checked = state.session?.checkedDate {

@@ -13,7 +13,7 @@ struct SourceFlowWorkspaceLayoutTests {
                 for variant in ["all","place","owner","kind","long","dense"] {
                     let graph=try SourceFlowFixture.graph(long:variant=="long",dense:variant=="dense"),store=EbbStore();store.sources=graph
                     store.sourceFlowState.select(variant=="place" ? "p:docs" : variant=="owner" || variant=="long" ? "o:dev" : variant=="kind" ? "k:yours" : nil)
-                    let host=NSHostingView(rootView:SourceGraphPanel(store:store,graph:graph).frame(width:width,height:612).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
+                    let host=NSHostingView(rootView:SourceGraphPanel(store:store,graph:graph).frame(width:width,height:612).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
                     host.frame=CGRect(x:0,y:0,width:width,height:612)
                     let window=NSWindow(contentRect:host.bounds,styleMask:[.borderless],backing:.buffered,defer:false);window.appearance=NSAppearance(named:name=="dark" ? .darkAqua:.aqua);window.contentView=host
                     defer{window.contentView=nil};window.layoutIfNeeded();host.layoutSubtreeIfNeeded()
@@ -32,7 +32,7 @@ struct SourceFlowWorkspaceLayoutTests {
     @Test func expandedChartUsesThePaneAndRetainsItsChosenGroup() throws {
         for (name,scheme) in [("light",ColorScheme.light),("dark",ColorScheme.dark)] {
             let graph=try SourceFlowFixture.graph(),store=EbbStore();store.sources=graph;store.sourceFlowState.select("o:dev")
-            let host=NSHostingView(rootView:ExpandedChartPane(store:store,chart:.sources).frame(width:1112,height:704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
+            let host=NSHostingView(rootView:ExpandedChartPane(store:store,chart:.sources).frame(width:1112,height:704).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
             host.frame=CGRect(x:0,y:0,width:1112,height:704)
             let window=NSWindow(contentRect:host.bounds,styleMask:[.borderless],backing:.buffered,defer:false);window.appearance=NSAppearance(named:name=="dark" ? .darkAqua:.aqua);window.contentView=host
             defer{window.contentView=nil};window.layoutIfNeeded();host.layoutSubtreeIfNeeded()
@@ -47,7 +47,7 @@ struct SourceFlowWorkspaceLayoutTests {
         defer{if let saved{defaults.set(saved,forKey:"sources.packages")}else{defaults.removeObject(forKey:"sources.packages")}}
         for (name,scheme) in [("light",ColorScheme.light),("dark",ColorScheme.dark)] {
             let store=EbbStore();store.sources=try SourcesFixture.graph();store.sourcePhase = .ready
-            let host=NSHostingView(rootView:SourcesView(store:store).frame(width:1112,height:704).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
+            let host=NSHostingView(rootView:SourcesView(store:store).frame(width:1112,height:704).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme,scheme).background(EbbTheme.paper))
             host.frame=CGRect(x:0,y:0,width:1112,height:704)
             let window=NSWindow(contentRect:host.bounds,styleMask:[.borderless],backing:.buffered,defer:false);window.appearance=NSAppearance(named:name=="dark" ? .darkAqua:.aqua);window.contentView=host
             defer{window.contentView=nil};window.layoutIfNeeded();host.layoutSubtreeIfNeeded()

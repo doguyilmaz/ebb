@@ -102,7 +102,7 @@ struct ExploreView: View {
                     .keyboardShortcut(.upArrow, modifiers: .command)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(path.isEmpty ? "Browse" : DiskFormat.locationName(path))
-                        .font(.system(size: 23, weight: .semibold)).lineLimit(1).truncationMode(.middle).help(path)
+                        .font(EbbTheme.title).lineLimit(1).truncationMode(.middle).help(path)
                     Group {
                         if !atRoot { FolderBreadcrumbs(path: path, root: store.status?.last?.root ?? path, open: open) }
                         else { Color.clear.accessibilityHidden(true) }
@@ -131,7 +131,7 @@ struct ExploreView: View {
         let bytes = unique && graphMode ? root?.unique : root?.alloc ?? snapshot?.scanned
         let count = root?.files ?? snapshot?.files
         return VStack(alignment: .trailing, spacing: 4) {
-            Text(bytes.map(DiskFormat.bytes) ?? "—").font(EbbTheme.number(22)).monospacedDigit()
+            Text(bytes.map(DiskFormat.bytes) ?? "—").font(EbbTheme.number)
                 .accessibilityLabel(bytes.map(DiskFormat.bytes) ?? "Space unknown")
             Text(count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" } ?? "—")
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
@@ -170,7 +170,7 @@ struct ExploreView: View {
         if let failure = state.folderFailure {
             VStack(spacing: 10) {
                 Image(systemName: "folder.badge.questionmark").font(.system(size: 23)).foregroundStyle(EbbTheme.muted)
-                Text("Couldn’t read this folder").font(EbbTheme.strong(16))
+                Text("Couldn’t read this folder").font(EbbTheme.heading)
                 Button("Retry") { open(failure.path) }.help(failure.message)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if store.status?.last != nil {
@@ -178,7 +178,7 @@ struct ExploreView: View {
         } else {
             VStack(spacing: 10) {
                 Image(systemName: "internaldrive").font(.system(size: 23)).foregroundStyle(EbbTheme.muted)
-                Text("No scan yet").font(EbbTheme.strong(16))
+                Text("No scan yet").font(EbbTheme.heading)
                 Text("Choose a location in Storage to see what takes up space.").foregroundStyle(EbbTheme.secondary)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -229,7 +229,7 @@ struct ExploreView: View {
         let canStay = !current.isEmpty && current != destination
         return VStack(spacing: 12) {
             Text(canStay ? "Couldn’t open " + DiskFormat.locationName(destination) : title)
-                .font(EbbTheme.strong(16)).lineLimit(1).truncationMode(.middle).help(destination)
+                .font(EbbTheme.heading).lineLimit(1).truncationMode(.middle).help(destination)
             HStack(spacing: 12) {
                 if canStay {
                     Button("Stay here") { open(current) }
@@ -258,7 +258,7 @@ struct ExploreView: View {
             Spacer()
             if fileResultsReady, let largeFiles {
                 Text("\(largeFiles.count) \(largeFiles.count == 1 ? "file" : "files")")
-                    .font(EbbTheme.body(13)).foregroundStyle(EbbTheme.muted)
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
             }
         }.padding(.horizontal, 20).frame(height: 48)
             .task(id: LargeFilesTaskID(query: query, retry: largeFilesRetry)) {

@@ -66,7 +66,7 @@ struct ServiceSettingsView: View {
                     }.frame(maxWidth: .infinity, alignment: .topLeading)
                 }.fixedSize(horizontal: false, vertical: true)
             }
-        }.font(EbbTheme.body(14)).task(id: store.client.map(ObjectIdentifier.init)) {
+        }.font(EbbTheme.body).task(id: store.client.map(ObjectIdentifier.init)) {
             reviewState.close()
             web = nil; disks = []; ignored = []; ignoredLoaded = false
             if action == "web" { webRequest = nil; action = nil }
@@ -87,7 +87,7 @@ struct ServiceSettingsView: View {
 
     private var serviceCard: some View {
         EbbCard {
-            Text("Background service").font(EbbTheme.strong(15))
+            Text("Background service").font(EbbTheme.heading)
             Text(statusDescription)
                 .foregroundStyle(EbbTheme.secondary).lineLimit(2).frame(minHeight: 36, alignment: .topLeading)
             Text("Keeps your scan fresh while the Mac is idle and on power. It never cleans by itself.")

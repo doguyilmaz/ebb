@@ -40,7 +40,7 @@ struct ServiceReviewLayoutTests {
             for variant in ["running", "waiting", "off", "stopped", "preparing", "stopping", "installing", "verifying", "restoring", "failed", "restored", "complete", "background-error"] {
                 let store = EbbStore(); store.connection = .failed("Fixture connection unavailable")
                 let daemon = ServiceReviewFixture.daemon(variant), service = ServiceReviewFixture.service(variant)
-                let host = NSHostingView(rootView: ServiceSettingsView(store: store, serviceOnly: true, service: service, initialDaemon: daemon, initialChange: ServiceReviewFixture.change(variant)).frame(width: 612).font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                let host = NSHostingView(rootView: ServiceSettingsView(store: store, serviceOnly: true, service: service, initialDaemon: daemon, initialChange: ServiceReviewFixture.change(variant)).frame(width: 612).font(EbbTheme.body).foregroundStyle(EbbTheme.ink).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 let size = host.fittingSize
                 #expect(size.width == 612 && size.height < 420)
                 if let firstHeight { #expect(size.height == firstHeight) } else { firstHeight = size.height }

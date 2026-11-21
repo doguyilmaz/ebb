@@ -19,7 +19,7 @@ struct ImageComparisonWorkspace: View {
             HStack(spacing: 0) {
                 if !choices.expanded {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack { Text("Closest first").font(.system(size: 16, weight: .semibold)); Spacer(); Text(rows.count.formatted()).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
+                        HStack { Text("Closest first").font(EbbTheme.heading); Spacer(); Text(rows.count.formatted()).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
                         EbbSearchField(prompt: "Filter " + items, text: $choices.filter)
                         ImageCandidateList(rows: rows, resultID: result.id, choices: choices, isPDF: isPDF)
                     }.padding(16).frame(width: listWidth)
@@ -27,7 +27,7 @@ struct ImageComparisonWorkspace: View {
                 }
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
-                        Text("Compare " + items).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                        Text("Compare " + items).font(EbbTheme.heading).lineLimit(1)
                         Spacer(minLength: 8)
                         if let count = result.comparison.pdfPageCount { pageControls(count: count) }
                         if choices.expanded { resizeButton.keyboardShortcut(.cancelAction) }

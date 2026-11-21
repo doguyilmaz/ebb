@@ -26,7 +26,7 @@ struct AppsStorageSummary: View {
     private func metric(_ title: String, value: UInt64, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) { Circle().fill(color).frame(width: 6, height: 6); Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
-            Text(DiskFormat.bytes(value)).font(EbbTheme.number(23)).monospacedDigit()
+            Text(DiskFormat.bytes(value)).font(EbbTheme.number)
         }.frame(minWidth: 170, alignment: .leading)
     }
 }

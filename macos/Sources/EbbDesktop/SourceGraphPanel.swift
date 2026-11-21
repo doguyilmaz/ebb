@@ -8,7 +8,7 @@ struct SourceGraphPanel: View {
         VStack(spacing:0) {
             HStack {
                 VStack(alignment:.leading,spacing:5) {
-                    Text("Where the space comes from").font(.system(size:16,weight:.semibold))
+                    Text("Where the space comes from").font(EbbTheme.heading)
                     Text("Select a group to inspect its connections. Double-click a place to explore.").font(.system(size:13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer(minLength:12)

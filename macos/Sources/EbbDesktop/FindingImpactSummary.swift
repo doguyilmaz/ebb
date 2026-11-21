@@ -12,7 +12,7 @@ struct FindingImpactSummary: View {
                 Image(systemName: removal.symbol).frame(width: 16, height: 18, alignment: .leading).accessibilityHidden(true)
                 Text(removal.title)
             }
-                .font(.system(size: 15, weight: .semibold))
+                .font(EbbTheme.heading)
                 .foregroundStyle(removal.permanent ? EbbTheme.orange : EbbTheme.ink)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)

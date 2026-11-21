@@ -9,9 +9,9 @@ struct BackgroundControlReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Label(review.action == .pause ? "Pause this helper?" : "Resume this helper?", systemImage: review.action == .pause ? "pause.circle" : "play.circle")
-                .font(.system(size: 23, weight: .semibold))
+                .font(EbbTheme.title)
             VStack(alignment: .leading, spacing: 6) {
-                Text(review.item.title).font(.system(size: 17, weight: .medium)).lineLimit(2).truncationMode(.tail).help(review.item.title)
+                Text(review.item.title).font(EbbTheme.heading.weight(.medium)).lineLimit(2).truncationMode(.tail).help(review.item.title)
                 Text(review.item.label).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
             }
             Text(review.action == .pause ? "Pause startup for your account and unload this helper if it is loaded. Some app features or background work may stop. Save your work first." : "Allow this helper for your account and ask macOS to load its configuration. It may start background work or its configured commands. macOS decides when it runs.")

@@ -23,7 +23,7 @@ struct AppBackgroundHelpersView: View {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: appPath, name: appName, size: 42)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(context.title).font(.system(size: 22, weight: .semibold))
+                    Text(context.title).font(EbbTheme.title)
                     Text(appName).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(appName)
                 }
                 Spacer(minLength: 12)

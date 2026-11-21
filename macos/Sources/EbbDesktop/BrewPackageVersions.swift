@@ -39,7 +39,7 @@ struct BrewPackageVersions: View {
     private var fullVersions: some View {
         WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Full versions").font(.system(size: 17, weight: .semibold))
+                Text("Full versions").font(EbbTheme.heading)
                 version(installedTitle, installed, size: 14, expanded: true)
                 version(catalogTitle, catalog, size: 14, expanded: true)
                 if let bundleVersion = package.cask?.bundleVersion {

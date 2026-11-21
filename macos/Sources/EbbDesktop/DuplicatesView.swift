@@ -7,7 +7,7 @@ struct DuplicatesView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Duplicates").font(.system(size: 24, weight: .semibold))
+                    Text("Duplicates").font(EbbTheme.title)
                     Spacer(minLength: 16)
                     Picker("Comparison kind", selection: $store.duplicateMode) {
                         Text("Exact copies").tag(DuplicateMode.exact)

@@ -6,8 +6,8 @@ struct StoragePickerDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let source {
-                Text(source.name).font(.system(size: 21, weight: .semibold)).lineLimit(2)
-                    .frame(height: 52, alignment: .topLeading).help(source.name)
+                Text(source.name).font(EbbTheme.title).lineLimit(2)
+                    .frame(minHeight: 52, alignment: .topLeading).help(source.name)
                 Text(source.path).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(source.path)
                     .frame(height: 36, alignment: .topLeading)
@@ -21,7 +21,7 @@ struct StoragePickerDetail: View {
             } else {
                 Image(systemName: "externaldrive.badge.magnifyingglass").font(.system(size: 34, weight: .light)).foregroundStyle(EbbTheme.tide)
                     .padding(.top, 30)
-                Text("Where should we look?").font(.system(size: 21, weight: .semibold))
+                Text("Where should we look?").font(EbbTheme.title)
                 Text("Choose a disk or folder to see its details. For another location, use Choose folder.")
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                 Spacer(minLength: 0)

@@ -21,8 +21,8 @@ struct BackgroundHelperInspector: View {
                         if let path = item.applicationPath { InstalledAppIcon(path: path, name: item.title, size: 44) }
                         else { Image(systemName: "app.connected.to.app.below.fill").font(.system(size: 27)).foregroundStyle(EbbTheme.tide).frame(width: 44, height: 44) }
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(item.title).font(.system(size: 22, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(item.title)
-                            Text(item.label).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            Text(item.title).font(EbbTheme.title).lineLimit(2).truncationMode(.middle).help(item.title)
+                            Text(item.label).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                 .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(item.label)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -33,7 +33,7 @@ struct BackgroundHelperInspector: View {
                         }
                         if let conflictingConfiguration {
                             Text("Another plist declares this service label. Pause and Resume are unavailable.")
-                                .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                             BackgroundHelperLocation(title: "Other plist with this label", path: conflictingConfiguration, symbol: "doc.on.doc", reveal: reveal)
                         } else if let checked {
                             HStack(alignment: .top, spacing: 20) {
@@ -41,10 +41,10 @@ struct BackgroundHelperInspector: View {
                                 field("At startup", checked.startupAllowed ? "Allowed" : "Paused")
                             }
                             Text("Loaded helpers may wait for an app or timer; loaded doesn’t mean running.")
-                                .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         } else {
                             Text(supported ? "Startup and session status haven’t been checked." : "Manage this helper through its app or Login Items settings.")
-                                .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         }
                     }
                     Divider()
@@ -57,10 +57,10 @@ struct BackgroundHelperInspector: View {
                     if !item.applicationReferences.isEmpty {
                         DisclosureGroup("App references · ownership unverified") {
                             BackgroundReferenceDetails(references: item.applicationReferences).padding(.top, 12)
-                        }.font(.system(size: 14))
+                        }.font(EbbTheme.body)
                     }
-                    if item.status.needsReview { Text("An unavailable target can be on a disconnected disk. Check its location before deciding it is no longer needed.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
-                    if item.scope == .sharedAgents { Text("Pausing a shared helper here changes your account’s startup setting. Other accounts keep their own settings.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
+                    if item.status.needsReview { Text("An unavailable target can be on a disconnected disk. Check its location before deciding it is no longer needed.").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary) }
+                    if item.scope == .sharedAgents { Text("Pausing a shared helper here changes your account’s startup setting. Other accounts keep their own settings.").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary) }
                 }.padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading)
             }
             Divider()
@@ -73,18 +73,18 @@ struct BackgroundHelperInspector: View {
                         if !checked.loaded || !checked.startupAllowed { Button("Resume…") { prepare(.resume) }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!enabled) }
                     } else {
                         Text(conflictingConfiguration == nil ? "Your account · reviewed changes" : "Conflicting service label")
-                            .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         Spacer(minLength: 8)
                         Button(conflictingConfiguration == nil ? "Check current status" : "Check again", action: check).disabled(!enabled)
                     }
-                } else { Text("Configuration kept · manage outside this screen").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary); Spacer() }
+                } else { Text("Configuration kept · manage outside this screen").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary); Spacer() }
             }.padding(.horizontal, 22).frame(height: 76)
         }
     }
     private func field(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-            Text(value).font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Text(title).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+            Text(value).font(EbbTheme.body.weight(.medium)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var programStatus: String {

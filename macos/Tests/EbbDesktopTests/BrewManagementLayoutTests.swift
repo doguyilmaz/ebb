@@ -17,7 +17,7 @@ struct BrewManagementLayoutTests {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for (variant, action) in actions {
                 let review = BrewReview(executable: inventory.executable, action: action)
-                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, run: {}).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, run: {}).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host

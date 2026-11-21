@@ -26,7 +26,7 @@ struct PathDetailSummary: View {
 
     private var amount: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(DiskFormat.bytes(item.alloc)).font(EbbTheme.number(32)).monospacedDigit()
+            Text(DiskFormat.bytes(item.alloc)).font(EbbTheme.display).monospacedDigit()
             Text("on disk").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
         }.fixedSize(horizontal: true, vertical: false)
     }

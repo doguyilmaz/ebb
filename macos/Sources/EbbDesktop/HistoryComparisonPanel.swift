@@ -20,7 +20,7 @@ struct HistoryComparisonPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 18) {
-                Text("Compare").font(.system(size: 15, weight: .semibold))
+                Text("Compare").font(EbbTheme.heading)
                 Picker("From", selection: $state.from) {
                     ForEach(snapshots.filter { $0.id != state.to }) { Text(snapshotLabel($0)).tag($0.id) }
                 }.frame(maxWidth: 290)

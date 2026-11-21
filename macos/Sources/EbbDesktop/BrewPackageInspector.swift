@@ -16,7 +16,7 @@ struct BrewPackageInspector: View {
                         if let path = package.cask?.applicationPaths.first { InstalledAppIcon(path: path, name: package.name, size: 42) }
                         else { Image(systemName: package.kind == .formula ? "terminal" : package.cask?.artifactKinds.contains("font") == true ? "textformat" : "shippingbox").font(.system(size: 28)).foregroundStyle(EbbTheme.tide).frame(width: 42, height: 46) }
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(package.name).font(.system(size: 23, weight: .semibold)).lineLimit(2).truncationMode(.middle).help(package.name).textSelection(.enabled)
+                            Text(package.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle).help(package.name).textSelection(.enabled)
                             Text(package.token).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                         }
                     }

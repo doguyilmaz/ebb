@@ -22,7 +22,7 @@ struct ConnectionFindingsCard: View {
         EbbCard(minimumHeight: 100) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    Text("Ignored findings").font(EbbTheme.strong(15))
+                    Text("Ignored findings").font(EbbTheme.heading)
                     Spacer(minLength: 8)
                     Button("Review…") {
                         reviewHeight = ConnectionFindingsReview.preferredHeight(count: findings.count)
@@ -34,7 +34,7 @@ struct ConnectionFindingsCard: View {
                             ConnectionFindingsReview(findings: findings, enabled: !busy && !failed && connected, height: reviewHeight, restore: restore)
                         }
                 }.frame(height: 28)
-                Text(summary).font(EbbTheme.body(13)).foregroundStyle(EbbTheme.secondary)
+                Text(summary).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(2).frame(height: 32, alignment: .topLeading)
             }
         }.frame(height: 100)

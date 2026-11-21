@@ -20,7 +20,7 @@ struct StoragePickerPanel: View {
         VStack(spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Choose a scan location").font(.system(size: 23, weight: .semibold))
+                    Text("Choose a scan location").font(EbbTheme.title)
                     Text("Your Mac, a connected disk, or a folder you choose.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer()
@@ -55,7 +55,7 @@ struct StoragePickerPanel: View {
                     .disabled(showingDetails || checking || refreshing || busy || !selectionReady || selected?.canScan != true).frame(width: 126)
             }.frame(height: 32)
         }.padding(24).frame(width: 740, height: 548)
-            .font(EbbTheme.body()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+            .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
             .onChange(of: phase.hasDetails) { available in
                 if !available { showingDetails = false }
             }

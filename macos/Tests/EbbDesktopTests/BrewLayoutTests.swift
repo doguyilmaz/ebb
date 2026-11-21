@@ -29,7 +29,7 @@ struct BrewLayoutTests {
                         if variant == "failed" { await state.perform(review) }
                         else { work = Task { await state.perform(review) }; await gate.waitUntilHeld(); if variant == "stopping" { state.requestStop() } }
                     }
-                    let host = NSHostingView(rootView: BrewView(store: store).frame(width: width, height: 704).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
+                    let host = NSHostingView(rootView: BrewView(store: store).frame(width: width, height: 704).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                     do {
@@ -52,7 +52,7 @@ struct BrewLayoutTests {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for kind in ["catalog", "package"] {
                 let review = BrewReview(executable: inventory.executable, package: kind == "catalog" ? nil : package)
-                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, run: {}).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: true, run: {}).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                 defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()

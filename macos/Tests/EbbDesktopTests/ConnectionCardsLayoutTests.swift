@@ -19,7 +19,7 @@ final class ConnectionCardsLayoutTests: XCTestCase {
                     VStack(spacing: 18) {
                         ConnectionAccessCard(access: loaded ? access : nil, connected: true, failed: false, busy: false) { _ in XCTFail("Rendering must not revoke access") }
                         ConnectionDisksCard(disks: loaded ? disks : [], loaded: loaded, connected: true, failed: false, busy: false) { _ in XCTFail("Rendering must not start a scan") }
-                    }.frame(width: width).font(EbbTheme.body()).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme)
+                    }.frame(width: width).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme)
                 }
                 let (host, window) = AppLibraryFixture.mount(panel(loaded: false), size: CGSize(width: width, height: 412))
                 window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)

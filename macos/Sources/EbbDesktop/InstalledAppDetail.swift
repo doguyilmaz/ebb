@@ -24,7 +24,7 @@ struct InstalledAppDetail: View {
         VStack(spacing: 0) {
             AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version) {
                 VStack(alignment: .trailing, spacing: 5) {
-                    Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.number(24)).monospacedDigit().fixedSize()
+                    Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.number).fixedSize()
                     Text("App + files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }
             } actions: {
