@@ -17,7 +17,7 @@ struct ExploreFolderList: View {
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Contents").font(.system(size: 17, weight: .semibold))
                 if root != nil { Text("\(rows.count)").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
                 Spacer()

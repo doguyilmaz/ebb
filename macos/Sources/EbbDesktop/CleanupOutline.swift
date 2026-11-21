@@ -42,7 +42,7 @@ struct CleanupOutline: NSViewRepresentable {
         let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder; scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsets(top: 8, left: 4, bottom: 12, right: 16)
+        scroll.contentInsets = NSEdgeInsets(top: 8, left: 7, bottom: 12, right: 16)
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay; scroll.verticalScroller?.controlSize = .small
         scroll.documentView = table

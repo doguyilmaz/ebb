@@ -76,9 +76,11 @@ struct LiveInstalledAppDetail: View {
     }
 
     private func sizeLine(_ title: String, value: String, color: Color) -> some View {
-        HStack(spacing: 8) {
-            Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
-            Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(spacing: 8) {
+                Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
+                Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+            }
             Spacer(minLength: 2)
             Text(value).font(EbbTheme.number(17)).monospacedDigit().fixedSize()
         }.accessibilityElement(children: .combine)

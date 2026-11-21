@@ -7,7 +7,7 @@ struct BackgroundFilterPicker: NSViewRepresentable {
     func makeCoordinator() -> BackgroundFilterPickerCoordinator { BackgroundFilterPickerCoordinator(selection: $selection) }
     func makeNSView(context: Context) -> NSSegmentedControl {
         let control = NSSegmentedControl(labels: BackgroundItemFilter.allCases.map(\.title), trackingMode: .selectOne, target: context.coordinator, action: #selector(BackgroundFilterPickerCoordinator.choose(_:)))
-        control.font = .systemFont(ofSize: 14)
+        control.font = .systemFont(ofSize: 13)
         control.segmentDistribution = .fillEqually
         control.setAccessibilityLabel("Background helper groups")
         return control

@@ -21,7 +21,7 @@ struct FindingsView: View {
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
-                NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 30)
+                NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 24)
                 Spacer(minLength: 0)
                 EbbSearchField(prompt: "Find cleanup items", text: $state.filter).frame(width: 220)
                 Menu {
@@ -39,7 +39,7 @@ struct FindingsView: View {
                     Button("Select all shown") { store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id)) }
                     Button("Select all app-generated items") { store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id)) }
                     Button("Clear cleanup selection") { store.selectedFindings.removeAll() }
-                } label: { Text("Options").font(.system(size: 14)) }
+                } label: { Text("Options") }
                     .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
             WorkspaceDivider()

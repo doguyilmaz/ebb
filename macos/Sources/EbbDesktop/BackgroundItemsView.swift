@@ -35,7 +35,7 @@ struct BackgroundItemsView: View {
                 VStack(spacing: 0) {
                     VStack(spacing: 12) {
                         EbbSearchField(prompt: "Find a helper", text: $state.query)
-                        BackgroundFilterPicker(selection: $state.filter).frame(height: 28)
+                        BackgroundFilterPicker(selection: $state.filter).frame(height: 24)
                         HStack { Text("\(state.listing.count.formatted()) shown · " + (inventoryIncomplete ? "partial result" : "\(state.snapshot?.items.count ?? 0) configured")).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary); Spacer(minLength: 0) }
                     }.padding(18)
                     BackgroundItemsList(state: state, reveal: store.reveal)

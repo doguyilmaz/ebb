@@ -25,7 +25,7 @@ struct DashboardMapView: View {
                 Spacer()
                 if expanded { Text(DiskFormat.bytes(snapshot.scanned)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(EbbTheme.muted) }
                 if !expanded { ChartExpandButton(chart: .overviewMap) { store.expandedChart = .overviewMap } }
-                Button { Task { await store.openFolder(snapshot.root) } } label: { Label("Browse", systemImage: "arrow.right") }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map")
+                Button { Task { await store.openFolder(snapshot.root) } } label: { Label("Browse", systemImage: "arrow.right").font(.system(size: 13, weight: .medium)) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map")
             }
             if store.overviewPhase(.map) == .ready, let root = store.overviewSlice?.root {
                 Group {

@@ -18,7 +18,7 @@ struct NativeSafetyPicker: NSViewRepresentable {
     func makeNSView(context: Context) -> NSSegmentedControl {
         let control = NSSegmentedControl(labels: Self.titles, trackingMode: .selectOne, target: context.coordinator, action: #selector(NativeSafetyPickerCoordinator.choose(_:)))
         control.segmentDistribution = .fillEqually
-        control.font = .systemFont(ofSize: 14)
+        control.font = .systemFont(ofSize: 13)
         for (index, tip) in Self.tooltips.enumerated() { control.setToolTip(tip, forSegment: index) }
         control.setAccessibilityLabel("Cleanup file groups")
         return control
