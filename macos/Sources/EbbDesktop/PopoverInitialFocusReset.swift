@@ -22,19 +22,28 @@ private struct PopoverInitialFocusAnchor: NSViewRepresentable {
 }
 
 private final class PopoverInitialFocusView: NSView {
-    private var clearedWindow: ObjectIdentifier?
+    private var observedWindow: ObjectIdentifier?
+    private var clearedOnShow = false
+
+    deinit { NotificationCenter.default.removeObserver(self) }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        NotificationCenter.default.removeObserver(self)
         guard let window else {
-            clearedWindow = nil
+            observedWindow = nil
+            clearedOnShow = false
             return
         }
         let id = ObjectIdentifier(window)
-        guard clearedWindow != id else { return }
+        if observedWindow != id {
+            observedWindow = id
+            clearedOnShow = false
+        }
+        guard !clearedOnShow else { return }
+        NotificationCenter.default.addObserver(self, selector: #selector(popoverDidShow(_:)), name: NSPopover.didShowNotification, object: nil)
         if window.isKeyWindow {
-            clearInitialFocus(for: window, id: id)
+            scheduleFocusClear(for: window)
         } else {
             NotificationCenter.default.addObserver(self, selector: #selector(windowDidBecomeKey(_:)), name: NSWindow.didBecomeKeyNotification, object: window)
         }
@@ -42,12 +51,19 @@ private final class PopoverInitialFocusView: NSView {
 
     @objc private func windowDidBecomeKey(_ notification: Notification) {
         guard let window = notification.object as? NSWindow, window === self.window else { return }
-        clearInitialFocus(for: window, id: ObjectIdentifier(window))
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: window)
+        scheduleFocusClear(for: window)
     }
 
-    private func clearInitialFocus(for window: NSWindow, id: ObjectIdentifier) {
-        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: window)
-        clearedWindow = id
+    @objc private func popoverDidShow(_ notification: Notification) {
+        guard let popover = notification.object as? NSPopover,
+              let window, popover.contentViewController?.view.window === window else { return }
+        clearedOnShow = true
+        NotificationCenter.default.removeObserver(self)
+        scheduleFocusClear(for: window)
+    }
+
+    private func scheduleFocusClear(for window: NSWindow) {
         window.makeFirstResponder(nil)
         DispatchQueue.main.async { [weak self, weak window] in
             guard let self, let window, self.window === window, window.isKeyWindow else { return }
