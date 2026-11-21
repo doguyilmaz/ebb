@@ -59,7 +59,7 @@ export default function HistoryPage() {
               <h2>What changed</h2>
               <span className="grow" />
               <div className="row small-text muted">
-                <span id={fromId}>From</span>
+                <span id={fromId} className="pick-label">From</span>
                 <Select
                   aria-labelledby={fromId}
                   value={from}
@@ -68,7 +68,7 @@ export default function HistoryPage() {
                 />
               </div>
               <div className="row small-text muted">
-                <span id={toId}>To</span>
+                <span id={toId} className="pick-label">To</span>
                 <Select
                   aria-labelledby={toId}
                   value={to}
