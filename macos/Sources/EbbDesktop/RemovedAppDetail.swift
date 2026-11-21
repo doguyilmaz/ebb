@@ -64,16 +64,16 @@ struct RemovedAppDetail: View {
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 }.frame(width: 145, alignment: .trailing)
             }
-            HStack(spacing: 14) {
+            HStack(spacing: 8) {
                 Button("Earlier location") { store.reveal(URL(fileURLWithPath: app.path).deletingLastPathComponent().path) }
-                Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
+                Button("App details") { showsIdentity = true }
                     .popover(isPresented: $showsIdentity) { RemovedAppIdentityPopover(entry: entry) }
                 AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId))
                 Spacer(minLength: 0)
                 Button("Forget this app") { Task { await store.dismissRemovedApplication(entry) } }
-                    .buttonStyle(.borderless).help("Keep its files and remove this app from the watch list")
+                    .help("Keep its files and remove this app from the watch list")
                     .disabled(!store.applicationObservationMayRead || store.removedApps.isRequesting)
-            }.font(.system(size: 13)).frame(height: 22)
+            }.font(.system(size: 13)).frame(height: 24)
         }.padding(22)
     }
 

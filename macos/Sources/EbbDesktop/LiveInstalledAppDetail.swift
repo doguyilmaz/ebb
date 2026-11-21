@@ -55,14 +55,14 @@ struct LiveInstalledAppDetail: View {
             iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version) {
             let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
             VStack(spacing: 7) {
-                sizeLine("App", value: sizes.app, color: EbbTheme.blue)
-                sizeLine("Data", value: sizes.data, color: EbbTheme.violet)
+                sizeLine("App", value: sizes.app, color: EbbTheme.tide)
+                sizeLine("Data", value: sizes.data, color: EbbTheme.secondary)
             }.frame(width: 148)
                 .help("Measured app and related data, including kept files when measured. ≥ means some data is not measured. Your selection is totaled below.")
         } actions: {
             Button("Show in Finder") { store.reveal(app.path) }
             AppUpdateLink(store: store, path: app.path)
-            Button("App details") { showsIdentity = true }.buttonStyle(.borderless)
+            Button("App details") { showsIdentity = true }
                 .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
             AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
             if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {

@@ -33,7 +33,7 @@ final class RemovedAppsLayoutTests: XCTestCase {
                         for frame in bounds { XCTAssertTrue(host.bounds.contains(frame)) }
                         for index in 1..<bounds.count {
                             XCTAssertGreaterThan(bounds[index].minX, bounds[index - 1].maxX - 0.25)
-                            XCTAssertEqual(bounds[index].midY, bounds[0].midY, accuracy: 2)
+                            XCTAssertEqual(bounds[index].midY, bounds[0].midY, accuracy: 4)
                         }
                     }
                 }

@@ -11,7 +11,7 @@ struct AppBackgroundHelpersButton: View {
         Button("Helpers…") {
             if context.historicalIdentifier != nil { store.backgroundItemsState.requestRefresh() }
             presented = true
-        }.buttonStyle(.borderless)
+        }
             .help(context.historicalIdentifier == nil ? "Inspect background configurations that reference this app" : "Check configurations that reference the earlier app path or identifier")
             .sheet(isPresented: $presented) {
                 AppBackgroundHelpersView(state: store.backgroundItemsState, appPath: appPath, appName: appName, context: context) { item in
