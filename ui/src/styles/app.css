@@ -278,9 +278,7 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
 .preset:active { transform: scale(0.985); }
 .preset-size { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .preset-title { font-weight: 500; }
-.presets { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-.presets::-webkit-scrollbar { display: none; }
-.presets .btn { flex: none; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); min-width: 0; }
@@ -416,6 +414,8 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
 .easy p { color: var(--text-2); }
 .easy strong { color: var(--text); }
 .triage-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.triage-bar .seg { flex-wrap: wrap; height: auto; overflow: visible; }
+.triage-bar .seg button { min-height: 28px; }
 .seg-count { display: inline-flex; align-items: center; justify-content: center; height: 18px; line-height: 1; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 11.5px; text-align: center; }
 .seg button[aria-pressed="true"] .seg-count { background: var(--surface-2); }
 .group { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 16px; }
