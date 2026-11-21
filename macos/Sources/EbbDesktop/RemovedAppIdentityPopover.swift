@@ -4,7 +4,7 @@ struct RemovedAppIdentityPopover: View {
     let entry: RemovedAppEntry
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Earlier app observation").font(EbbTheme.title)
+            Text("Earlier app observation").font(EbbTheme.heading)
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 6) {

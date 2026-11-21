@@ -9,7 +9,7 @@ struct RestoreNoticeView: View {
     var canScan = true
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("File restored", systemImage: "checkmark.circle.fill").font(EbbTheme.title).foregroundStyle(EbbTheme.tide)
+            Label("File restored", systemImage: "checkmark.circle.fill").font(EbbTheme.heading).foregroundStyle(EbbTheme.tide)
             VStack(alignment: .leading, spacing: 7) {
                 Text(URL(fileURLWithPath: result.operation.path).lastPathComponent).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle)
                 Text(result.operation.path).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle).textSelection(.enabled).help(result.operation.path)

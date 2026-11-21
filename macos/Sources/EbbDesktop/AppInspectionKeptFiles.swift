@@ -30,7 +30,7 @@ struct AppInspectionKeptFiles: View {
                             .keyboardShortcut(.cancelAction).accessibilityLabel("Back to app files")
                             .padding(.bottom, 5)
                     }
-                    Text("Kept on your Mac").font(EbbTheme.title)
+                    Text("Kept on your Mac").font(EbbTheme.heading)
                     Text(report.application.name).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 8)

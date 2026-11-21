@@ -83,7 +83,7 @@ struct SystemActivityPanel: View {
 
     private func failureDetails(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Readings stopped").font(EbbTheme.title)
+            Text("Readings stopped").font(EbbTheme.heading)
             Text(message).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
             if snapshot != nil {
                 Text("The last successful readings stay visible. Try again to start a new reading.")

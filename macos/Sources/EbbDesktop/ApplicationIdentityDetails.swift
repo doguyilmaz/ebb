@@ -16,7 +16,7 @@ struct ApplicationIdentityDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("App details").font(EbbTheme.title)
+                Text("App details").font(EbbTheme.heading)
                 Spacer(minLength: 8)
                 if observation.isPrevious { Label("Earlier check", systemImage: "clock").font(.system(size: 13)).foregroundStyle(EbbTheme.orange) }
             }
