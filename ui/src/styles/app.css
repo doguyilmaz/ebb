@@ -279,6 +279,7 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
 .preset-size { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .preset-title { font-weight: 500; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.presets .btn { max-width: 100%; height: auto; min-height: 34px; padding-block: 6px; white-space: normal; text-align: left; }
 
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--surface); min-width: 0; }
@@ -415,7 +416,7 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
 .easy strong { color: var(--text); }
 .triage-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .triage-bar .seg { flex-wrap: wrap; height: auto; overflow: visible; }
-.triage-bar .seg button { min-height: 28px; }
+.triage-bar .seg button { min-height: 26px; }
 .seg-count { display: inline-flex; align-items: center; justify-content: center; height: 18px; line-height: 1; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 11.5px; text-align: center; }
 .seg button[aria-pressed="true"] .seg-count { background: var(--surface-2); }
 .group { display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 16px; }
@@ -706,6 +707,8 @@ dialog:not(.palette)::backdrop { transition: background-color 220ms ease, displa
   .history-change .change-track { display: none; }
 }
 @media (max-width: 560px) {
+  .triage-bar .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .triage-bar .seg button { justify-content: center; }
   .gate-card { padding: 20px 16px; }
   .gate-features { grid-template-columns: 1fr; }
   .gate-features li { align-items: center; padding: 10px 12px; }
