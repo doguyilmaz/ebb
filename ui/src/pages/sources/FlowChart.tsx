@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Flows } from "#/api/types.gen.ts";
 import { bytes, percent } from "#/lib/format.ts";
 import { categoryTitle } from "#/lib/glossary.ts";
@@ -8,28 +8,17 @@ import { kindColor, layout, NODE_WIDTH } from "./sankey.ts";
 const HEIGHT = 520;
 const LEFT = 150;
 const RIGHT = 190;
+export const MIN_CHART_WIDTH = 560;
 
 const kindLabels: Record<string, string> = { yours: "Your files", apps: "Apps", unclaimed: "Not claimed by a finding" };
 export const kindLabel = (k: string) => kindLabels[k] ?? categoryTitle(k);
 const isFindingKind = (k: string) => !(k in kindLabels) && k !== "user-data";
 
 /** Place → owner → kind as bands whose width is the space; hover a node to follow its flows. */
-export function FlowChart({ flows }: { flows: Flows }) {
-  const wrap = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(900);
+export function FlowChart({ flows, width }: { flows: Flows; width: number }) {
   const [hover, setHover] = useState<string | null>(null);
   const navigate = useNavigate();
-  useLayoutEffect(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  const compact = width < 560;
-  const left = compact ? 0 : LEFT;
-  const right = compact ? 0 : RIGHT;
-  const inner = width - left - right;
+  const inner = width - LEFT - RIGHT;
   const { boxes, bands } = layout(flows, inner, HEIGHT);
   const kindOf = new Map<string, string>();
   for (const b of bands) if (b.to.startsWith("k:")) kindOf.set(b.from + ">" + b.to, b.to.slice(2));
@@ -38,9 +27,9 @@ export function FlowChart({ flows }: { flows: Flows }) {
   const total = Math.max(1, flows.total);
 
   return (
-    <div className="flowchart" ref={wrap}>
+    <div className="flowchart">
       <svg width={width} height={HEIGHT} role="img" aria-label="Where the scanned space comes from: places, owners and kinds">
-        <g transform={`translate(${left},0)`}>
+        <g transform={`translate(${LEFT},0)`}>
           {bands.map((b) => {
             const kind = kindOf.get(b.from + ">" + b.to);
             const on = touches(b.from, b.to);
@@ -60,24 +49,8 @@ export function FlowChart({ flows }: { flows: Flows }) {
             const kind = n.id.startsWith("k:") ? n.label : null;
             const clickable = n.column === 0 || (kind !== null && isFindingKind(kind));
             const text = label(n.id, n.label);
-            const tx = compact
-              ? n.column === 0
-                ? n.x + NODE_WIDTH + 6
-                : n.column === 1
-                  ? n.x + NODE_WIDTH / 2
-                  : n.x - 6
-              : n.column === 0
-                ? n.x - 8
-                : n.x + NODE_WIDTH + 8;
-            const anchor = compact
-              ? n.column === 0
-                ? "start"
-                : n.column === 1
-                  ? "middle"
-                  : "end"
-              : n.column === 0
-                ? "end"
-                : "start";
+            const tx = n.column === 0 ? n.x - 8 : n.x + NODE_WIDTH + 8;
+            const anchor = n.column === 0 ? "end" : "start";
             return (
               <g
                 key={n.id}
@@ -95,7 +68,7 @@ export function FlowChart({ flows }: { flows: Flows }) {
                 <rect x={n.x} y={n.y} width={NODE_WIDTH} height={n.h} rx={2} style={{ fill: kind ? kindColor(kind) : "var(--text-2)" }} />
                 <text x={tx} y={n.labelY} dy="0.35em" textAnchor={anchor}>
                   {text}
-                  {!compact && <tspan className="faint"> {bytes(n.bytes)}</tspan>}
+                  <tspan className="faint"> {bytes(n.bytes)}</tspan>
                 </text>
               </g>
             );
