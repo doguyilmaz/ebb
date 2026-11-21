@@ -8,8 +8,8 @@ struct FindingImpactSummary: View {
     var body: some View {
         let removal = FindingRemovalPresentation(finding: finding)
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: removal.symbol).frame(width: 16, alignment: .center).accessibilityHidden(true)
+            HStack(spacing: 8) {
+                Image(systemName: removal.symbol).frame(width: 16, height: 18, alignment: .leading).accessibilityHidden(true)
                 Text(removal.title)
             }
                 .font(.system(size: 15, weight: .semibold))

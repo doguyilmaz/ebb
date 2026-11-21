@@ -22,7 +22,7 @@ final class OperationReceiptCell: NSTableCellView {
     override func layout() {
         super.layout()
         symbol.frame = CGRect(x: 18, y: 22, width: 20, height: 20)
-        name.frame = CGRect(x: 48, y: 34, width: max(0, bounds.width - 60), height: 20)
-        location.frame = CGRect(x: 48, y: 12, width: max(0, bounds.width - 60), height: 18)
+        name.place(x: 48, baseline: 40, width: max(0, bounds.width - 60), height: 20)
+        location.place(x: 48, baseline: 18, width: max(0, bounds.width - 60), height: 18)
     }
 }

@@ -22,8 +22,12 @@ struct DuplicatePreviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
-                Label(kept ? "Kept copy" : "Compare with", systemImage: kept ? "checkmark.circle.fill" : "doc.on.doc")
+                HStack(spacing: 6) {
+                    Image(systemName: kept ? "checkmark.circle.fill" : "doc.on.doc").frame(width: 14, height: 16, alignment: .leading).accessibilityHidden(true)
+                    Text(kept ? "Kept copy" : "Compare with")
+                }
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
+                    .accessibilityElement(children: .combine)
                 Spacer(minLength: 8)
                 if !kept, let keep {
                     Button("Keep this", action: keep).buttonStyle(.borderless)

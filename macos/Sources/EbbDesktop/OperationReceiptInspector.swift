@@ -13,8 +13,8 @@ struct OperationReceiptInspector: View {
                 WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Image(systemName: receipt.symbol).frame(width: 15, alignment: .center).accessibilityHidden(true)
+                            HStack(spacing: 6) {
+                                Image(systemName: receipt.symbol).frame(width: 15, height: 18, alignment: .leading).accessibilityHidden(true)
                                 Text(receipt.statusTitle)
                             }.font(.system(size: 14, weight: .medium))
                                 .foregroundStyle(receipt.needsAttention ? EbbTheme.orange : receipt.restored ? EbbTheme.tide : EbbTheme.muted)

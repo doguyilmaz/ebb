@@ -23,7 +23,7 @@ final class DuplicateFileNameCell: NSTableCellView {
         super.layout()
         let inset: CGFloat = symbol.isHidden ? 8 : 38
         symbol.frame = CGRect(x: 7, y: 22, width: 20, height: 20)
-        name.frame = CGRect(x: inset, y: 34, width: max(0, bounds.width - inset - 12), height: 20)
-        location.frame = CGRect(x: inset, y: 11, width: max(0, bounds.width - inset - 12), height: 18)
+        name.place(x: inset, baseline: 40, width: max(0, bounds.width - inset - 12), height: 20)
+        location.place(x: inset, baseline: 17, width: max(0, bounds.width - inset - 12), height: 18)
     }
 }
