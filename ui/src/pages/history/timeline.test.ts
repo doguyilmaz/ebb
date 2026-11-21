@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { bytes } from "#/lib/format.ts";
-import { niceTicks, scale } from "./timeline.ts";
+import { niceTicks, scale, tellApart } from "./timeline.ts";
 
 test("ticks are round byte steps covering the data", () => {
   const t = niceTicks(463e9, 478e9, 4);
@@ -28,4 +28,11 @@ test("scale maps the domain onto the range, inverted for y", () => {
   expect(y(0)).toBe(200);
   expect(y(100)).toBe(0);
   expect(y(50)).toBe(100);
+});
+
+test("seconds appear only for scans that share a minute", () => {
+  const label = (iso: string, seconds: boolean) => iso.slice(11, seconds ? 19 : 16);
+  const times = ["2026-01-01T10:00:05Z", "2026-01-01T10:00:40Z", "2026-01-01T10:05:00Z"];
+  expect(tellApart(times, label)).toEqual(["10:00:05", "10:00:40", "10:05"]);
+  expect(tellApart(times.slice(2), label)).toEqual(["10:05"]);
 });

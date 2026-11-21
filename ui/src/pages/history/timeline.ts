@@ -20,3 +20,9 @@ export function niceTicks(lo: number, hi: number, n: number): number[] {
   if (out.at(-1)! < hi) out.push(out.at(-1)! + step);
   return out;
 }
+
+/** One label per time; seconds only where the minute-rounded labels would be identical. */
+export function tellApart(times: string[], label: (iso: string, seconds: boolean) => string): string[] {
+  const plain = times.map((t) => label(t, false));
+  return plain.map((l, i) => (plain.indexOf(l) !== plain.lastIndexOf(l) ? label(times[i], true) : l));
+}

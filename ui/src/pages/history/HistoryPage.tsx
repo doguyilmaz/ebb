@@ -7,8 +7,9 @@ import { PageHead } from "#/ui/PageHead.tsx";
 import { Select } from "#/ui/Select.tsx";
 import { Empty, Loading, Problem } from "#/ui/states.tsx";
 import { Timeline } from "./Timeline.tsx";
+import { tellApart } from "./timeline.ts";
 
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string, seconds: boolean) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: seconds ? "medium" : "short" });
 
 export default function HistoryPage() {
   const history = useHistory();
@@ -23,6 +24,7 @@ export default function HistoryPage() {
       setFrom(snaps[1].id);
     }
   }, [snaps, from, to]);
+  const labels = tellApart(snaps.map((s) => s.time), when);
   const diff = useDiff(from ?? "", to ?? "");
   if (history.error) return <Problem error={history.error} onRetry={() => history.refetch()} />;
   if (!history.data) return <Loading label="Reading the history…" />;
@@ -64,7 +66,7 @@ export default function HistoryPage() {
                   aria-labelledby={fromId}
                   value={from}
                   onChange={setFrom}
-                  options={snaps.map((s) => ({ value: s.id, label: when(s.time), disabled: s.id === to }))}
+                  options={snaps.map((s, i) => ({ value: s.id, label: labels[i], disabled: s.id === to }))}
                 />
               </div>
               <div className="row small-text muted">
@@ -73,7 +75,7 @@ export default function HistoryPage() {
                   aria-labelledby={toId}
                   value={to}
                   onChange={setTo}
-                  options={snaps.map((s) => ({ value: s.id, label: when(s.time), disabled: s.id === from }))}
+                  options={snaps.map((s, i) => ({ value: s.id, label: labels[i], disabled: s.id === from }))}
                 />
               </div>
             </div>

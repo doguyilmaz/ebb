@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Meta } from "#/api/types.gen.ts";
 import { bytes } from "#/lib/format.ts";
 import { firstTime } from "#/lib/theme.ts";
-import { niceTicks, scale } from "./timeline.ts";
+import { niceTicks, scale, tellApart } from "./timeline.ts";
 
 const H = 240;
 const PAD = { top: 16, right: 18, bottom: 28, left: 64 };
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = (iso: string, seconds: boolean) =>
+  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: seconds ? "2-digit" : undefined });
 
 /** Used space per scan over time: one line, a crosshair that snaps to the nearest scan, click to compare. */
 export function Timeline({ snaps, from, to, onPick }: { snaps: Meta[]; from?: string; to?: string; onPick: (id: string) => void }) {
@@ -20,6 +21,7 @@ export function Timeline({ snaps, from, to, onPick }: { snaps: Meta[]; from?: st
     return () => ro.disconnect();
   }, []);
   const pts = [...snaps].sort((a, b) => a.time.localeCompare(b.time));
+  const labels = tellApart(pts.map((p) => p.time), when);
   const ticks = niceTicks(Math.min(...pts.map((p) => p.used)), Math.max(...pts.map((p) => p.used)), 4);
   const t0 = new Date(pts[0]?.time ?? 0).getTime();
   const t1 = new Date(pts.at(-1)?.time ?? 0).getTime();
@@ -51,9 +53,9 @@ export function Timeline({ snaps, from, to, onPick }: { snaps: Meta[]; from?: st
               </text>
             </g>
           ))}
-          {[pts[0], pts.at(-1)!].filter((p, i, a) => i === 0 || p !== a[0]).map((p, i) => (
-            <text key={p.id} x={x(new Date(p.time).getTime())} y={H - 8} className="tl-tick" textAnchor={i ? "end" : "start"}>
-              {when(p.time)}
+          {[...new Set([0, pts.length - 1])].map((i, k) => (
+            <text key={pts[i].id} x={x(new Date(pts[i].time).getTime())} y={H - 8} className="tl-tick" textAnchor={k ? "end" : "start"}>
+              {labels[i]}
             </text>
           ))}
           <path d={area} className="tl-area" />
@@ -74,7 +76,7 @@ export function Timeline({ snaps, from, to, onPick }: { snaps: Meta[]; from?: st
               {bytes(Math.abs(h.used - prev.used))} since the scan before
             </span>
           )}
-          <span className="faint">{when(h.time)}{h.incremental ? " · update" : ""}</span>
+          <span className="faint">{labels[hover!]}{h.incremental ? " · update" : ""}</span>
           <span className="chart-tip-hint">Click to compare</span>
         </div>
       )}
