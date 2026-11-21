@@ -8,7 +8,7 @@ struct PackageWorkspace: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                metric("Projects", value: inventory.projects.formatted(), color: EbbTheme.blue)
+                metric("Projects", value: inventory.projects.formatted(), color: EbbTheme.tide)
                 Divider().frame(height: 38)
                 metric("Project dependencies", value: DiskFormat.bytes(inventory.nodeModules), color: EbbTheme.tide)
                 Divider().frame(height: 38)

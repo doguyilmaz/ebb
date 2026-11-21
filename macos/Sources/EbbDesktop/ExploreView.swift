@@ -161,7 +161,7 @@ struct ExploreView: View {
                 .padding(.horizontal, 8)
             Button { state.detailTarget = PathDetailTarget(path: path) } label: {
                 Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
-            }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.blue)
+            }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
                 .disabled(root == nil).padding(.horizontal, 8).frame(width: inspectorWidth, alignment: .trailing)
         }.frame(height: StorageWorkspaceLayout.footerHeight).disabled(store.browseChartIsStale)
     }

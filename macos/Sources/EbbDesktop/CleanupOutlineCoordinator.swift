@@ -65,7 +65,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.isHidden = !category
             cell.symbol.image = category ? NSImage(systemSymbolName: EbbCategory.symbol(node.category), accessibilityDescription: nil) : nil
-            cell.symbol.contentTintColor = EbbTheme.nativePalette[0]
+            cell.symbol.contentTintColor = EbbTheme.nativeTide
             cell.needsLayout = true
             cell.toolTip = node.title + "\n" + node.detail
             configure(cell.check, node: node)

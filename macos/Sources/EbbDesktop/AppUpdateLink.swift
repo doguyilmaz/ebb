@@ -12,7 +12,7 @@ struct AppUpdateLink: View {
             if package.canUpgrade {
                 Button("Review update…") { Task { await store.reviewAppUpdate(package) } }.disabled(store.working || store.status?.sandboxed != false)
             } else {
-                Button("Homebrew details…") { store.showAppsPage(.updates); updates.show(package.id) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                Button("Homebrew details…") { store.showAppsPage(.updates); updates.show(package.id) }
             }
         }
     }

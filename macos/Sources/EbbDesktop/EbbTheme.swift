@@ -11,7 +11,6 @@ enum EbbTheme {
     static let nativeWarning = native(0xad5416, 0xe29a5c)
     static let nativeWarningFill = native(0xad5416, 0xa85417)
     static let nativeOrange = nativeWarning
-    static let nativeBlue = native(0x356acb, 0x76acff)
     static let paper = Color(nsColor: nativePaper)
     static let panel = Color(nsColor: nativePanel)
     static let raised = Color(nsColor: nativeRaised)
@@ -31,8 +30,6 @@ enum EbbTheme {
     static let orange = warning
     static let danger = color(0xb42335, 0xd23b4c)
     static let actionInk = Color.white
-    static let blue = Color(nsColor: nativeBlue)
-    static let violet = color(0x7260c1, 0xb1a0ff)
     static let rose = color(0xcc667f, 0xf18fa6)
     static let nativePalette = [native(0x5d8be9, 0x79abff), native(0x37a99d, 0x58cdb9), native(0x9380d7, 0xb09beb), native(0xd7a15b, 0xeab878), native(0xd77e94, 0xf19bb0), native(0x64a7bc, 0x81c6d9), native(0x89ad73, 0xadc993), native(0x8193b0, 0xa2b2ce)]
     static let palette = nativePalette.map { Color(nsColor: $0) }

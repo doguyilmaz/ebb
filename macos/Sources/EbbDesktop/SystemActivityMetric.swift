@@ -10,9 +10,9 @@ enum SystemActivityMetric: String, CaseIterable, Identifiable {
         switch self { case .cpu: "cpu"; case .memory: "memorychip"; case .disk: "internaldrive"; case .network: "network" }
     }
     var color: Color {
-        switch self { case .cpu: EbbTheme.blue; case .memory: EbbTheme.violet; case .disk: EbbTheme.tide; case .network: EbbTheme.rose }
+        switch self { case .cpu: EbbTheme.palette[0]; case .memory: EbbTheme.palette[2]; case .disk: EbbTheme.tide; case .network: EbbTheme.palette[4] }
     }
-    var secondaryColor: Color { self == .disk ? EbbTheme.violet : EbbTheme.blue }
+    var secondaryColor: Color { self == .disk ? EbbTheme.palette[2] : EbbTheme.palette[0] }
     func upperBound(_ points: [SystemActivityPoint]) -> Double {
         if self == .cpu || self == .memory { return 1 }
         return max(1, points.reduce(0) { maximum, point in

@@ -191,7 +191,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         let indicator = NSImage(systemSymbolName: kept ? "largecircle.fill.circle" : "circle", accessibilityDescription: nil)
         button.image = indicator
         button.alternateImage = indicator
-        button.contentTintColor = kept ? EbbTheme.nativePalette[1] : .secondaryLabelColor
+        button.contentTintColor = kept ? EbbTheme.nativeTide : .secondaryLabelColor
         button.setAccessibilityLabel("Keep \(copy.path)")
         button.toolTip = kept ? "This copy stays on your Mac" : "Keep this copy instead"
     }

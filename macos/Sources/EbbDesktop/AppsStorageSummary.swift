@@ -8,15 +8,15 @@ struct AppsStorageSummary: View {
 
     var body: some View {
         HStack(spacing: 24) {
-            metric("App bundles", value: binaries, color: EbbTheme.blue)
-            metric("Library data", value: library, color: EbbTheme.violet)
+            metric("App bundles", value: binaries, color: EbbTheme.tide)
+            metric("Library data", value: library, color: EbbTheme.secondary)
             Spacer(minLength: 10)
             VStack(alignment: .trailing, spacing: 7) {
                 Text("Combined footprint").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 HStack(spacing: 3) {
                     let fraction = Double(binaries) / Double(max(1, binaries + library))
-                    Capsule().fill(EbbTheme.blue).frame(width: 170 * fraction)
-                    Capsule().fill(EbbTheme.violet).frame(width: 170 * (1 - fraction))
+                    Capsule().fill(EbbTheme.tide).frame(width: 170 * fraction)
+                    Capsule().fill(EbbTheme.secondary).frame(width: 170 * (1 - fraction))
                 }.frame(height: 6)
                 Text(DiskFormat.bytes(binaries + library)).font(.system(size: 13, weight: .medium)).monospacedDigit()
             }

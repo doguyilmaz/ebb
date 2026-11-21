@@ -40,7 +40,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         cell.summary.stringValue = "\(group.copies.count.formatted()) copies · \(DiskFormat.bytes(group.extraBytes(keeping: keeps[group.id]))) extra"
         let category = DuplicateFileCategory.category(path: group.copies.first?.path ?? "")
         cell.symbol.image = NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil)
-        cell.symbol.contentTintColor = EbbTheme.nativePalette[category == .images ? 1 : category == .pdfs ? 4 : 0]
+        cell.symbol.contentTintColor = EbbTheme.nativeTide
         cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.summary.stringValue + "\n" + (group.copies.first?.path ?? "")
         return cell
     }
