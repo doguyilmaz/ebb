@@ -19,7 +19,6 @@ struct SourceFlowInspector: View {
             }.padding(18)
             Divider().opacity(0.5)
             SourceConnectionsList(rows:state.connections,open:open).frame(maxWidth:.infinity,maxHeight:.infinity)
-                .scrollBottomFade(color: EbbTheme.nativePanel)
             Divider().opacity(0.5)
             Text("Colors follow owners. Shared data kept outside this scan is excluded.").font(.system(size:13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal:false,vertical:true).padding(18)
         }.background(EbbTheme.panel)

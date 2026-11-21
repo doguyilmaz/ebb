@@ -50,10 +50,10 @@ struct ExploreFolderList: View {
                     }
                     if rows.isEmpty, root != nil { Text(state.filter.isEmpty ? "No items to show." : "No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }
                 }.padding(.trailing, 12).padding(.bottom, 24)
+                    .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel, bottomPadding: 24))
                     .id(base)
                     .transition(.opacity)
-            }.scrollBottomFade(color: EbbTheme.nativePanel, bottomPadding: 24)
-                .animation(EbbMotion.morph(reduceMotion: reduceMotion), value: base)
+            }.animation(EbbMotion.morph(reduceMotion: reduceMotion), value: base)
         }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
