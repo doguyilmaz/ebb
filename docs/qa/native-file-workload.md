@@ -38,6 +38,31 @@ All 30 Go packages, the affected tree/app/cleanup/duplicates race suites and the
 
 After a completed exact search on build 455, 21 samples over 20.4 seconds measured the instrumented Swift debug window and the actual release helper. The window used 0.06 CPU seconds with a median 94.4 MB RSS. The helper used 0.01 CPU seconds with a median 12.9 MB RSS. This is an idle footprint for a small scanned fixture after comparison. Release UI memory, repeated navigation growth, peak memory during work and whole-app lifetime require additional measurements.
 
+### Release idle after opening a saved scan
+
+Build 457 used the release executable and the exact packaged helper in an isolated bundle with its own identifier, sample home and port. The main executable matched the prepared binary after removing the code signatures for comparison. The test launched three fresh processes through LaunchServices. Each opened a completed scan of 612 generated files on local APFS. Sampling began three seconds after the isolated helper served the saved status. `ps` sampled process RSS and cumulative CPU once per second for 21 samples, separately for the Swift process and the Go helper. The machine was an arm64 Mac14,9 with 32 GiB of RAM and macOS 26.7.1. LaunchServices opened the app in the background. No UI testing library was injected.
+
+| Run | UI median RSS | UI CPU in ~20 s | Helper median RSS | Helper CPU in ~20 s |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 111.8 MiB | 0.05 s | 22.3 MiB | 0.00 s |
+| 2 | 111.8 MiB | 0.06 s | 22.6 MiB | 0.00 s |
+| 3 | 112.0 MiB | 0.06 s | 22.1 MiB | 0.00 s |
+
+The UI peaked at 116.8 MiB among these samples. `ps` reports CPU to 0.01 s and includes shared resident pages in RSS. These values establish a short idle baseline on a small saved scan. The different build, data and harness prevent a direct comparison with the 455 debug sample. All 612 fixture files matched their SHA-256 baselines after the runs.
+
+### Release idle after repeat navigation
+
+A fourth process opened the same saved scan. An external macOS Accessibility client pressed Browse, Clean up, Apps, Duplicates and Storage, in that order, ten times. It checked unique content after every press. The app and helper retained the same PIDs throughout. The pre-navigation reading used an already settled process. Each later reading began three seconds after returning to Storage, with sampling identical to the idle baseline. AX observation and input take place before the measured idle interval.
+
+| Storage after | UI median RSS | UI CPU in ~20 s | Helper median RSS | Helper CPU in ~20 s |
+| --- | ---: | ---: | ---: | ---: |
+| No navigation | 91.3 MiB | 0.01 s | 18.6 MiB | 0.00 s |
+| One loop | 127.4 MiB | 0.03 s | 19.2 MiB | 0.01 s |
+| Five loops | 128.2 MiB | 0.04 s | 19.2 MiB | 0.00 s |
+| Ten loops | 98.4 MiB | 0.06 s | 14.4 MiB | 0.01 s |
+
+Fifty navigation and content checks passed. UI RSS increased between the first two intervals and fell from 126.0 MiB to 98.3 MiB during the final interval. Helper RSS also fell during the final interval. This is a single repeated-navigation run over a small scan. The counters include system-managed resident pages and are insufficient to attribute the changes to specific allocations. Large inventories, longer runs, foreground frame pacing and leak diagnosis remain open. All 612 files matched their baseline hashes again.
+
 ## Atomic result save
 
 The previous save assembled the complete gzip output in RAM before writing the state file. Build 456 streams the gzip output through a 256 KiB buffer into the temporary file. Sync, mode, close and atomic rename remain in the state writer. A simulated serialization error leaves the previous result available and removes the incomplete temporary file. The complete result still loads using the same format.
