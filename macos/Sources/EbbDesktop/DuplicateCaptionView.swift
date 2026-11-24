@@ -7,6 +7,7 @@ final class DuplicateCaptionView: NSView {
     let size = NSTextField(labelWithString: "")
     let modified = NSTextField(labelWithString: "")
     private(set) var path = ""
+    private var stacked = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -27,16 +28,22 @@ final class DuplicateCaptionView: NSView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 38) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: stacked ? 58 : 38) }
 
-    func configure(copy: DuplicateCopy, root: String?, kept: Bool) {
+    func configure(copy: DuplicateCopy, root: String?, kept: Bool, stacked: Bool) {
+        if self.stacked != stacked {
+            self.stacked = stacked
+            invalidateIntrinsicContentSize()
+        }
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
         location.stringValue = Self.location(copy.path, relativeTo: root)
+        location.lineBreakMode = stacked ? .byTruncatingHead : .byTruncatingMiddle
         size.stringValue = kept ? "" : DiskFormat.bytes(copy.bytes) + " recoverable"
         size.isHidden = kept
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
+        modified.alignment = stacked ? .left : .right
         toolTip = copy.path
         name.toolTip = copy.path; location.toolTip = url.deletingLastPathComponent().path
         size.setAccessibilityLabel("Recoverable space")
@@ -68,6 +75,13 @@ final class DuplicateCaptionView: NSView {
         super.layout()
         let width = max(0, bounds.width)
         let information = min(max(Self.textWidth(size), Self.textWidth(modified)), width * 0.45)
+        if stacked {
+            name.place(x: 0, baseline: 44, width: width, height: 18)
+            location.place(x: 0, baseline: 26, width: width, height: 16)
+            modified.place(x: 0, baseline: 6, width: max(0, width - information - 12), height: 16)
+            size.place(x: width - information, baseline: 6, width: information, height: 16)
+            return
+        }
         let nameWidth = max(0, width - information - 12)
         name.place(x: 0, baseline: 24, width: nameWidth, height: 18)
         location.place(x: 0, baseline: 6, width: nameWidth, height: 16)

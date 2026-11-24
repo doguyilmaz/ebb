@@ -1,4 +1,5 @@
 import EbbCore
+import EbbRuntime
 import SwiftUI
 
 struct DuplicateComparisonWorkspace: View {
@@ -31,6 +32,10 @@ struct DuplicateComparisonWorkspace: View {
                     HStack {
                         Text("\(group.copies.count.formatted()) identical copies").font(EbbTheme.heading)
                         Spacer()
+                        if [keeper, other].contains(where: { $0.stamp == nil && DuplicatePreviewRequest.supports(path: $0.path) }) {
+                            Text("Search again for previews").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
+                        }
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                         Button("Review match…") { reviewMatch(group) }
                             .disabled(!canReview).help("Review only the extra copies of this matching file")

@@ -33,3 +33,7 @@ The write-path improvement is the bounded heap allocation. Process RSS stayed cl
 Reproduce with `python3 scripts/native-workload-benchmark.py BASELINE_HELPER CANDIDATE_HELPER /tmp/ebb-workload.json --layout folders`. The files layout is the default. The report retains raw samples and computed medians. All generated and moved files live in a temporary fixture.
 
 All 30 Go packages, the affected tree/app/cleanup/duplicates race suites and the exact signed helper smoke passed. The helper smoke covers scan, guarded cleanup results and byte-exact restore.
+
+## Idle sample
+
+After a completed exact search on build 455, 21 samples over 20.4 seconds measured the instrumented Swift debug window and the actual release helper. The window used 0.06 CPU seconds with a median 94.4 MB RSS. The helper used 0.01 CPU seconds with a median 12.9 MB RSS. This is an idle footprint for a small scanned fixture after comparison. Release UI memory, repeated navigation growth, peak memory during work and whole-app lifetime require additional measurements.

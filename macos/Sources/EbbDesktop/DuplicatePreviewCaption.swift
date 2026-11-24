@@ -9,13 +9,14 @@ struct DuplicatePreviewCaption: NSViewRepresentable {
     let copy: DuplicateCopy
     let root: String?
     let kept: Bool
+    var stacked = false
 
     func makeNSView(context: Context) -> DuplicateCaptionView { DuplicateCaptionView() }
     func updateNSView(_ view: DuplicateCaptionView, context: Context) {
-        view.configure(copy: copy, root: root, kept: kept)
+        view.configure(copy: copy, root: root, kept: kept, stacked: stacked)
     }
     @available(macOS 13.0, *)
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: DuplicateCaptionView, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? 0, height: 38)
+        CGSize(width: proposal.width ?? 0, height: stacked ? 58 : 38)
     }
 }

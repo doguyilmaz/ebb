@@ -32,6 +32,14 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 XCTAssertEqual(matching.selectedRow, 1, "Native list highlight must follow the displayed comparison")
                 let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
                 XCTAssertEqual(captions.count, 2)
+                let firstCaption = try XCTUnwrap(captions.first)
+                let secondCaption = try XCTUnwrap(captions.last)
+                let firstFrame = firstCaption.convert(firstCaption.bounds, to: host)
+                let secondFrame = secondCaption.convert(secondCaption.bounds, to: host)
+                XCTAssertEqual(firstFrame.midY, secondFrame.midY, accuracy: 1)
+                XCTAssertEqual(firstFrame.width, secondFrame.width, accuracy: 1)
+                let guide = try XCTUnwrap(RenderedViewText.frames(in: host, labels: ["Search again for previews"])["Search again for previews"])
+                XCTAssertTrue(host.isFlipped ? guide.maxY < firstFrame.minY : guide.minY > firstFrame.maxY)
                 for caption in captions {
                     XCTAssertEqual(caption.size.isHidden, caption.path == copies[0].path)
                     for field in [caption.name, caption.location, caption.size, caption.modified] {
@@ -39,7 +47,10 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                     }
                     XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
                     XCTAssertGreaterThanOrEqual(caption.modified.frame.width, DuplicateCaptionView.textWidth(caption.modified))
-                    XCTAssertLessThanOrEqual(caption.name.frame.maxX + 12, caption.size.frame.minX + 0.5)
+                    XCTAssertEqual(caption.name.frame.width, caption.bounds.width, accuracy: 0.5)
+                    XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingHead)
+                    XCTAssertEqual(caption.modified.frame.midY, caption.size.frame.midY, accuracy: 0.5)
+                    XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 12, caption.size.frame.minX + 0.5)
                     XCTAssertEqual(caption.toolTip, caption.path)
                 }
                 XCTAssertEqual(Set(captions.map(\.path)), Set(copies.map(\.path)))

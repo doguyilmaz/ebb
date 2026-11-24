@@ -39,41 +39,72 @@ struct DuplicatePreviewCard: View {
                 Button { reveal(copy.path) } label: { Image(systemName: "arrow.up.forward.square") }
                     .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
             }.frame(height: 20)
-            ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(EbbTheme.paper)
-                switch preview.phase {
-                case .idle:
-                    VStack(spacing: previewHeight < 96 ? 6 : 10) {
-                        Image(systemName: request.supported ? "photo.on.rectangle" : "doc.text").font(.system(size: previewHeight < 96 ? 22 : 27, weight: .light)).foregroundStyle(EbbTheme.muted)
-                        if request.supported, request.stamp != nil { Button("Load preview") { preview.start(request) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide) }
-                        else if request.supported { Text("Search again for previews").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary) }
-                        else { Text("File comparison").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
-                    }
-                case .loading: ProgressView("Reading preview…").font(.system(size: 12))
-                case let .ready(image, detail):
-                    VStack(spacing: 4) {
-                        DuplicatePreviewCanvas(image: image, role: kept ? "Kept copy" : "Comparison copy",
-                                               contentID: preview.contentID, inspect: { preview.improveDetail() })
-                            .overlay(alignment: .topTrailing) {
-                                if preview.isLoading {
-                                    ProgressView().controlSize(.small).padding(5)
-                                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
-                                        .accessibilityLabel(preview.isLoadingDetail ? "Reading more detail" : "Reading PDF page")
-                                } else if let failure = preview.detailFailure {
-                                    Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }
-                                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.warning).padding(5)
-                                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
-                                        .help(failure + " Click to retry more detail.")
-                                        .accessibilityLabel("Retry detailed preview · " + (kept ? "Kept copy" : "Comparison copy"))
-                                }
-                            }
-                        if (preview.pageCount ?? 0) > 1 { DuplicatePreviewPageControls(preview: preview, request: request, role: kept ? "Kept copy" : "Comparison copy") }
-                        else { Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary).frame(height: 24) }
-                    }.padding(8)
-                case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
-                }
-            }.frame(height: previewHeight)
-            DuplicatePreviewCaption(copy: copy, root: root, kept: kept).frame(height: 38)
+            if request.supported, request.stamp != nil {
+                previewSurface
+                caption
+            } else {
+                fileIdentity
+            }
         }.frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
+    }
+
+    private var caption: some View {
+        DuplicatePreviewCaption(copy: copy, root: root, kept: kept).frame(height: 38)
+    }
+
+    private var fileIdentity: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: DuplicateFileCategory.category(path: copy.path).symbol)
+                .font(.system(size: 21, weight: .regular))
+                .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
+                .frame(width: 36, height: 38)
+                .accessibilityHidden(true)
+            DuplicatePreviewCaption(copy: copy, root: root, kept: kept, stacked: true).frame(height: 58)
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity)
+        .frame(height: previewHeight + 47)
+        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(alignment: .leading) {
+            Capsule().fill(kept ? EbbTheme.tide : EbbTheme.line)
+                .frame(width: 3).padding(.vertical, 16).accessibilityHidden(true)
+        }
+    }
+
+    private var previewSurface: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10).fill(EbbTheme.paper)
+            switch preview.phase {
+            case .idle:
+                VStack(spacing: previewHeight < 96 ? 6 : 10) {
+                    Image(systemName: request.isPDF ? "doc.richtext" : "photo.on.rectangle")
+                        .font(.system(size: previewHeight < 96 ? 22 : 27, weight: .light)).foregroundStyle(EbbTheme.muted)
+                        .accessibilityHidden(true)
+                    Button("Load preview") { preview.start(request) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                }
+            case .loading: ProgressView("Reading preview…").font(.system(size: 12))
+            case let .ready(image, detail):
+                VStack(spacing: 4) {
+                    DuplicatePreviewCanvas(image: image, role: kept ? "Kept copy" : "Comparison copy",
+                                           contentID: preview.contentID, inspect: { preview.improveDetail() })
+                        .overlay(alignment: .topTrailing) {
+                            if preview.isLoading {
+                                ProgressView().controlSize(.small).padding(5)
+                                    .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
+                                    .accessibilityLabel(preview.isLoadingDetail ? "Reading more detail" : "Reading PDF page")
+                            } else if let failure = preview.detailFailure {
+                                Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }
+                                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.warning).padding(5)
+                                    .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
+                                    .help(failure + " Click to retry more detail.")
+                                    .accessibilityLabel("Retry detailed preview · " + (kept ? "Kept copy" : "Comparison copy"))
+                            }
+                        }
+                    if (preview.pageCount ?? 0) > 1 { DuplicatePreviewPageControls(preview: preview, request: request, role: kept ? "Kept copy" : "Comparison copy") }
+                    else { Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary).frame(height: 24) }
+                }.padding(8)
+            case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
+            }
+        }.frame(height: previewHeight)
     }
 }

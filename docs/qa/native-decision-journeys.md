@@ -32,3 +32,11 @@ The live review used the default native window with synthetic data. Opening a wo
 | Quick actions and search | Which action reaches the task with the fewest steps | Check first-choice relevance, keyboard discovery and the extra context needed before shortcut-driven file changes. |
 
 This review establishes scoped decisions and outcomes. Physical display-frame timing, VoiceOver speech, cloud providers, external storage, and whole-app resource and lifetime measurements remain open.
+
+## Paired copy presentation
+
+Build 455 gives exact copies the same one-surface hierarchy as Browse. Both file identities have equal geometry and the selected side’s tide line matches the selected match and keeper control. Filename, closest folder and date have separate aligned lines. The savings estimate remains on the extra only. Verified preview formats keep their image and PDF controls. Earlier results show one shared reminder to use the search control to renew preview evidence.
+
+The 1112-point renders use long real-world path shapes and mixed-script names. The filename has the full available width and the location preserves the last folder when truncated. [Light appearance](images/duplicates-455-light.png), [dark appearance](images/duplicates-455-dark.png).
+
+The 24-step live replay opened a saved scan, ran the exact search, changed the keeper and switched between Groups and Compare. The keeper, comparison and All copies labels had the same on-screen bounds before and after the keeper change. The 22 authored files matched their hash baselines. The focused Swift run executed 123 XCTest cases with one opt-in skip and 10 Swift Testing cases and had no failures. The live run uses the current debug UI and signed package helper.
