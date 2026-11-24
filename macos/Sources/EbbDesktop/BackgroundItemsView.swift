@@ -42,7 +42,15 @@ struct BackgroundItemsView: View {
                 }.frame(width: 345)
                 Divider()
                 if let item = state.selected {
+                    let earlier = store.earlierApplication(for: item)
+                    let watch = store.removedApps.session?.id
                     BackgroundHelperInspector(item: item, checked: state.checked, conflictingConfiguration: state.conflictingConfiguration,
+                                              earlierAppName: earlier?.application.name,
+                                              earlierAppEnabled: store.applicationObservationMayRead && !state.loading && state.error == nil,
+                                              openEarlierApp: {
+                                                  guard let earlier, let watch else { return }
+                                                  store.showEarlierApplication(for: item, candidateID: earlier.id, sessionID: watch)
+                                              },
                                               enabled: allowed, reveal: store.reveal, check: { Task { if allowed { await state.check(item) } } },
                                               prepare: { action in Task { if allowed { await state.prepare(action, for: item) } } })
                 } else {

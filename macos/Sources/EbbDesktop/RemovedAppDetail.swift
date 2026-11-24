@@ -18,6 +18,10 @@ struct RemovedAppDetail: View {
     private var selection: Set<String> { inspection.selected.intersection(phase.ready?.inventory.removablePaths ?? []) }
     private var selectedBytes: UInt64 { phase.ready?.inventory.bytes(in: selection) ?? 0 }
     private var current: Bool { store.removedApps.phase == .watching && entry.canCheck }
+    private var focusedHelper: RemovedAppHelper? {
+        guard let helper = store.removedApps.helper, helper.candidateID == entry.id else { return nil }
+        return helper
+    }
 
     var body: some View {
         AppInspectionDetailSurface(keptReport: showsKept ? phase.displayed?.report : nil,
@@ -36,6 +40,10 @@ struct RemovedAppDetail: View {
             Divider()
             statusLine
             Divider().opacity(0.5)
+            if let helper = focusedHelper {
+                helperLine(helper)
+                Divider().opacity(0.5)
+            }
             if let displayed = phase.displayed {
                 AppFilesOutline(inventory: displayed.inventory, selection: $inspection.selected, reveal: store.reveal, selectionEnabled: current && phase.ready != nil && !store.working && store.client != nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -46,6 +54,50 @@ struct RemovedAppDetail: View {
             Divider()
             footer
         }
+    }
+
+    private func helperLine(_ helper: RemovedAppHelper) -> some View {
+        let message = helperMessage(helper)
+        let canReview = helperRequest(helper) != nil
+        return HStack(spacing: 12) {
+            Image(systemName: "doc.text.magnifyingglass").foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(URL(fileURLWithPath: helper.item.path).lastPathComponent)
+                    .font(EbbTheme.body.weight(.medium)).lineLimit(1).truncationMode(.middle).help(helper.item.path)
+                Text(message).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(message)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if canReview {
+                Button("Review helper file…") {
+                    Task {
+                        guard !Task.isCancelled, let request = helperRequest(helper) else { return }
+                        await store.plan(request)
+                    }
+                }.fixedSize()
+            }
+        }.padding(.horizontal, 22).frame(height: 60)
+            .background(EbbTheme.panel)
+    }
+
+    private func helperRequest(_ helper: RemovedAppHelper) -> PlanRequest? {
+        guard store.section == .apps, store.appsState.page == .leftovers, !store.working, store.client != nil,
+              current, store.removedApps.selected?.id == entry.id, focusedHelper == helper,
+              let presence = store.removedApps.selection, presence.session == helper.sessionID,
+              inspection.presenceSelection == presence, let ready = phase.ready else { return nil }
+        return helper.review(in: ready)
+    }
+
+    private func helperMessage(_ helper: RemovedAppHelper) -> String {
+        guard current, let ready = phase.ready else {
+            return phase.isBusy ? "Checking this configuration…" : "Check the earlier app for a current result."
+        }
+        guard let location = helper.location(in: ready.report) else {
+            return "This check didn’t list the configuration."
+        }
+        if !location.canSelectForRemoval {
+            return location.keptBecause ?? location.reason ?? "This configuration stays in place."
+        }
+        return helper.review(in: ready) != nil ? "Available for individual Trash review." :
+            "The current check doesn’t match the original configuration."
     }
 
     private var header: some View {

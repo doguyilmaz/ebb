@@ -1,4 +1,5 @@
 import EbbCore
+import EbbRuntime
 
 extension EbbStore {
     var canEnableApplicationObservation: Bool { supportsAppObservation && client != nil }
@@ -22,6 +23,21 @@ extension EbbStore {
     func retryApplicationObservation() {
         guard watchesRemovedApps, supportsAppObservation, applicationObservationMayRead, let client else { return }
         removedApps.start(client: client, paths: appsState.chosenPaths)
+    }
+
+    func earlierApplication(for item: BackgroundItem) -> RemovedAppEntry? {
+        guard supportsAppObservation, watchesRemovedApps,
+              let path = RemovedAppHelper.applicationPath(for: item) else { return nil }
+        return removedApps.earlierApp(at: path)
+    }
+
+    func showEarlierApplication(for item: BackgroundItem, candidateID: String, sessionID: String) {
+        guard section == .background, applicationObservationMayRead, !backgroundItemsState.loading,
+              backgroundItemsState.error == nil, backgroundItemsState.selected == item,
+              let entry = earlierApplication(for: item), entry.id == candidateID,
+              removedApps.show(RemovedAppHelper(sessionID: sessionID, candidateID: entry.id,
+                                               applicationPath: entry.application.path, item: item)) else { return }
+        showAppsPage(.leftovers)
     }
     func inspectRemovedApplication(_ entry: RemovedAppEntry, force: Bool = false) {
         guard supportsAppObservation, let client, let session = removedApps.session,

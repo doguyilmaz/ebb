@@ -6,6 +6,23 @@ import XCTest
 
 @MainActor
 final class BackgroundInspectorLayoutTests: XCTestCase {
+    func testEarlierAppLinkAndExistingControlFooterFitAtMinimumWidth() throws {
+        let item = BackgroundWorkspaceFixture.inventory(count: 1).items[0]
+        for appearance in [ColorScheme.light, .dark] {
+            let view = BackgroundHelperInspector(item: item, checked: nil,
+                earlierAppName: String(repeating: "Studio workspace 東京 ", count: 12), earlierAppEnabled: true,
+                openEarlierApp: { XCTFail("Rendering must not navigate") }, enabled: true, reveal: { _ in },
+                check: { XCTFail("Rendering must not check launchd") }, prepare: { _ in })
+                .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, appearance).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: .init(width: 555, height: 577),
+                appearance: NSAppearance(named: appearance == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Earlier app location", "View in Left behind", "Configuration", "Check current status"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+        }
+    }
+
     func testFileSummariesAndReviewActionsStayReadableAtBothWorkspaceWidths() throws {
         for width: CGFloat in [555, 767] {
             for dark in [false, true] {

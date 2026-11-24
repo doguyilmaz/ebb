@@ -5,6 +5,9 @@ struct BackgroundHelperInspector: View {
     let item: BackgroundItem
     let checked: BackgroundLaunchState?
     var conflictingConfiguration: String? = nil
+    var earlierAppName: String? = nil
+    var earlierAppEnabled = false
+    var openEarlierApp: () -> Void = {}
     let enabled: Bool
     let reveal: (String) -> Void
     let check: () -> Void
@@ -48,6 +51,17 @@ struct BackgroundHelperInspector: View {
                         }
                     }
                     Divider()
+                    if let earlierAppName {
+                        HStack(spacing: 16) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Earlier app location").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                Text(earlierAppName).font(EbbTheme.heading).lineLimit(1).truncationMode(.middle).help(earlierAppName)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            Button("View in Left behind", action: openEarlierApp).disabled(!earlierAppEnabled)
+                                .help("Check this exact configuration in the earlier app’s file review")
+                        }.frame(height: 46)
+                        Divider()
+                    }
                     VStack(alignment: .leading, spacing: 12) {
                         if let executable = item.executable {
                             BackgroundHelperLocation(title: "Program location", path: executable, symbol: "terminal", reveal: reveal)

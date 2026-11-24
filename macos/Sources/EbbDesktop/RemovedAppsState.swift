@@ -13,7 +13,10 @@ final class RemovedAppsState: ObservableObject {
     @Published private(set) var unsupportedPaths: [String] = []
     @Published private(set) var waitingForTask = false
     @Published var query = "" { didSet { if query != oldValue { rebuild() } } }
-    @Published var selectedID: String?
+    @Published var selectedID: String? {
+        didSet { if helper?.candidateID != selectedID { helper = nil } }
+    }
+    @Published private(set) var helper: RemovedAppHelper?
     var canRead: () -> Bool = { true }
     var changed: (ApplicationPresenceSession?) -> Void = { _ in }
     private let freshness: AppLibraryFreshnessState
@@ -44,6 +47,20 @@ final class RemovedAppsState: ObservableObject {
     var selection: ApplicationPresenceSelection? {
         guard phase == .watching, let session, let selected, selected.canCheck else { return nil }
         return ApplicationPresenceSelection(session: session.id, candidate: selected.id)
+    }
+
+    func earlierApp(at path: String) -> RemovedAppEntry? {
+        guard phase == .watching, let expiry = session?.expiryDate, expiry > Date() else { return nil }
+        return entries.first { $0.application.path.utf8.elementsEqual(path.utf8) && $0.canCheck }
+    }
+
+    func show(_ helper: RemovedAppHelper) -> Bool {
+        guard session?.id == helper.sessionID,
+              earlierApp(at: helper.applicationPath)?.id == helper.candidateID else { return false }
+        query = ""
+        selectedID = helper.candidateID
+        self.helper = helper
+        return true
     }
 
     func setEligible(_ value: Bool) {
