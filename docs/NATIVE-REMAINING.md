@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.193 /439**. Cleanup review names the exact action at confirmation and reserves the Return shortcut for local Trash-only reviews. Storage distinguishes the scan location from the containing disk’s capacity. The share card matches the app and landing copy. Sixty-three focused checks, the exact packaged helper smoke and live permanent-delete and Trash review presentations passed. [Evidence and remaining UX gaps](qa/native-first-run-product.md).
+The latest prepared checkpoint is **0.8.194 /440**. Storage links largest-item rows to their Rings sectors, shows size and proportional share, and names the cleanup estimate and reviewable findings. Forty-six focused checks, the packaged helper smoke and live scan, folder navigation and Cleanup entry passed. [Evidence and remaining work](qa/native-storage-overview-review.md).
+
+Checkpoint **0.8.193 /439** names the exact action at cleanup confirmation and reserves Return for local Trash-only reviews. Storage distinguishes the scan location from the containing disk’s capacity. The share card matches the app and landing copy. Sixty-three focused checks, the exact packaged helper smoke and live permanent-delete and Trash review presentations passed. [Evidence and remaining UX gaps](qa/native-first-run-product.md).
 
 Checkpoint **0.8.192 /438** shows the scan location and read-only boundary beside the first action. The landing copy shares the same promise and replaces general timing claims with the actual workflow. Fifteen focused tests and the signed fixture journey from first scan to saved cleanup review passed.
 

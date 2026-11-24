@@ -49,9 +49,10 @@ final class OverviewMapNSView: NSView {
 
     override func layout() {
         super.layout()
-        // The minimum supported window leaves enough room for the original map
-        // diameter plus a legible list. Smaller transient sizes keep the map usable.
-        let showList = bounds.width >= 580 && !rows.isEmpty
+        let rowStep: CGFloat = 62
+        let headerHeight: CGFloat = 30
+        let listHeight = headerHeight + CGFloat(rows.count) * rowStep
+        let showList = bounds.width >= 580 && bounds.height >= listHeight && !rows.isEmpty
         heading.isHidden = !showList
         for row in rows {
             if !showList, !row.isHidden {
@@ -65,10 +66,10 @@ final class OverviewMapNSView: NSView {
         map.frame = NSRect(x: 0, y: 0, width: max(0, bounds.width - listWidth - gap), height: bounds.height)
         guard showList else { return }
         let x = bounds.width - listWidth
-        let top = max(0, (bounds.height - CGFloat(rows.count) * 62 - 30) / 2)
+        let top = (bounds.height - listHeight) / 2
         heading.frame = NSRect(x: x + 10, y: top, width: listWidth - 20, height: 20)
         for (index, row) in rows.enumerated() {
-            row.frame = NSRect(x: x, y: top + 30 + CGFloat(index) * 62, width: listWidth, height: 58)
+            row.frame = NSRect(x: x, y: top + headerHeight + CGFloat(index) * rowStep, width: listWidth, height: 58)
         }
     }
 

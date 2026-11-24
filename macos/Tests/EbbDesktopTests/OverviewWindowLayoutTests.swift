@@ -27,13 +27,13 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertFalse(map.frame.intersects(row.frame), "Legend rows cannot overlap the map")
                     XCTAssertGreaterThanOrEqual(row.bounds.width, 200)
                 }
-                let labels = ["Scan location", "SampleDisk", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Ready to review", "Review files", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
+                let labels = ["Scan location", "SampleDisk", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup review", "estimated", "findings to review", "Review files", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
                 let words = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels {
                     let rect = try XCTUnwrap(words[label], "Visible landing label: " + label)
                     XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(rect), label)
                 }
-                let headings = ["What is taking up space", "Ready to review"]
+                let headings = ["What is taking up space", "Cleanup review"]
                 let edges = try RenderedHeadingPixels.topEdges(in: host, headings: headings.map { try XCTUnwrap(words[$0]) })
                 XCTAssertEqual(edges[0], edges[1], accuracy: 1, "Shared heading ink: \(appearance), \(size), dense=\(dense)")
                 if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
@@ -48,10 +48,20 @@ final class OverviewWindowLayoutTests: XCTestCase {
         let store = try OverviewFixture.store(); store.overviewSlice = nil; store.ages = nil; store.findings = []; store.reclaimable = 0
         let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()))
         defer { window.contentView = nil }
-        let labels = ["Folder map unavailable", "Browse", "No removable files", "No allocated file data", "More about this scan"]
+        let labels = ["Folder map unavailable", "Browse", "No files available for review", "No allocated file data", "More about this scan"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
         XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSProgressIndicator || $0 is NSScrollView })
+    }
+    func testStorageDoesNotDisplayMapFromADifferentRoot() throws {
+        let store = try OverviewFixture.store()
+        store.overviewSlice = try OverviewFixture.map(at: "/EarlierScan")
+        let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()))
+        defer { window.contentView = nil }
+        XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is OverviewMapNSView })
+        let frames = try RenderedViewText.frames(in: host, labels: ["Folder map unavailable", "Browse"])
+        XCTAssertNotNil(frames["Folder map unavailable"])
+        XCTAssertNotNil(frames["Browse"])
     }
     func testExpandedOptionalScanDetailsStillHaveAScroller() throws {
         let host = NSHostingView(rootView: OverviewView(store: try OverviewFixture.store(), showDetails: true).frame(width: 1112, height: 704))

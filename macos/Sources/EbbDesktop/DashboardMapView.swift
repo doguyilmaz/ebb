@@ -19,7 +19,7 @@ struct DashboardMapView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("What is taking up space").font(EbbTheme.heading)
+                    Text("What is taking up space").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                     if !expanded { Text("\(snapshot.files.formatted()) \(snapshot.files == 1 ? "file" : "files") · \(DiskFormat.bytes(snapshot.scanned)) in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
                 }
                 Spacer()
@@ -27,7 +27,7 @@ struct DashboardMapView: View {
                 if !expanded { ChartExpandButton(chart: .overviewMap) { store.expandedChart = .overviewMap } }
                 Button { Task { await store.openFolder(snapshot.root) } } label: { Label("Browse", systemImage: "arrow.right").font(.system(size: 13, weight: .medium)) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map")
             }
-            if store.overviewPhase(.map) == .ready, let root = store.overviewSlice?.root {
+            if store.overviewPhase(.map) == .ready, let slice = store.overviewSlice, slice.path == snapshot.root, let root = slice.root {
                 Group {
                     if expanded {
                         SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: { store.expandedChart = nil }, showContents: showContents)
@@ -48,7 +48,7 @@ struct DashboardMapView: View {
             if !expanded {
                 HStack(spacing: 7) {
                     Image(systemName: "cursorarrow.rays")
-                    Text("Choose a folder to look inside")
+                    Text("Choose an item to explore")
                     Spacer()
                     Text("On-disk size")
                         .help("Space occupied on disk, including filesystem blocks and sparse allocation.")

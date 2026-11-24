@@ -16,6 +16,26 @@ final class OverviewMapInteractionTests: XCTestCase {
         XCTAssertEqual(inspected, ["/SampleDisk/Shared.dat"])
         XCTAssertEqual(listed, ["/SampleDisk", "/SampleDisk"], "Aggregates must never authorize synthetic paths")
         XCTAssertTrue(view.rows.allSatisfy { $0.accessibilityLabel()?.contains(DiskFormat.bytes($0.part.node.alloc)) == true })
+        for row in view.rows {
+            XCTAssertEqual(row.share, (row.part.end - row.part.start) / (2 * .pi), accuracy: 0.0001)
+            XCTAssertTrue(row.accessibilityLabel()?.contains("of the map") == true)
+        }
+    }
+
+    func testKeyboardFocusLinksARowAndTransfersToMapWhenHeightShrinks() throws {
+        let view = try makeView()
+        let window = NSWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = view
+        defer { view.detach(); window.contentView = nil }
+        let row = try XCTUnwrap(view.rows.first)
+        XCTAssertTrue(window.makeFirstResponder(row))
+        XCTAssertEqual(view.hoverState.current?.part.path, row.part.path)
+        XCTAssertTrue(row.linkedHighlight)
+        view.setFrameSize(NSSize(width: 638, height: 240))
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(row.isHidden)
+        XCTAssertTrue(window.firstResponder === view.map)
+        XCTAssertNil(view.hoverState.current)
     }
 
     func testBidirectionalHoverDoesNotRebuildGeometryAndRetiresOldRows() throws {
