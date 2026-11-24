@@ -81,4 +81,19 @@ struct PlanActionSummary {
                 : "These actions have no Undo in ebb."
         }
     }
+
+    static func completionNote(for result: PlanResult) -> String {
+        if hasRestorableItems(in: result) {
+            return "See Removed files for restore options. Emptying Trash frees the space used by the trashed items."
+        }
+        if result.ops.contains(where: { $0.result == "done" && $0.action == "trash" }) {
+            return "Items moved to Trash. Open Trash in Finder to see them."
+        }
+        if result.done == 0 { return "No changes were completed." }
+        return "Completed actions are listed above. Permanent actions cannot be undone in ebb."
+    }
+
+    static func hasRestorableItems(in result: PlanResult) -> Bool {
+        result.ops.contains { OperationReceipt(operation: $0, restored: false).canRestore }
+    }
 }

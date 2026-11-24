@@ -120,7 +120,6 @@ final class DuplicateResultContinuityTests: XCTestCase {
                         }
                     }
                     let labels = ["Kept copy", "Compare with", "Keep this", "All copies",
-                                  reference ? "1 MB recoverable" : "3 MB recoverable",
                                   reference ? "2 MB recoverable" : "4 MB recoverable"]
                     let painted = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels {
@@ -130,6 +129,7 @@ final class DuplicateResultContinuityTests: XCTestCase {
                     for caption in captions {
                         XCTAssertTrue(host.bounds.contains(caption.convert(caption.bounds, to: host)))
                         XCTAssertFalse(caption.visibleRect.isEmpty)
+                        XCTAssertEqual(caption.size.isHidden, caption.path == (reference ? document : photograph).copies[0].path)
                     }
                 }
                 await store.stop()

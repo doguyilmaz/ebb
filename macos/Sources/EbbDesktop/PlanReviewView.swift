@@ -104,8 +104,8 @@ struct PlanReviewView: View {
                         }.foregroundStyle(EbbTheme.orange)
                     } else if approvedElsewhere || (finished && approveOnly) {
                         Text("No files changed here. The requesting client can run the approved review.")
-                    } else if finished {
-                        Text(actions.movesToTrash ? "Items in Trash can be restored from Removed files. Space is freed when Trash is emptied." : actions.recoveryNote)
+                    } else if let result {
+                        Text(PlanActionSummary.completionNote(for: result))
                     } else {
                         Text(actions.recoveryNote).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                     }
@@ -130,6 +130,13 @@ struct PlanReviewView: View {
                     }
                     Spacer()
                     Button(finished ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                    if let result, PlanActionSummary.hasRestorableItems(in: result) {
+                        Button("Open Removed files") {
+                            dismiss()
+                            store.section = .activity
+                        }.buttonStyle(EbbButtonStyle(tone: .primary))
+                            .disabled(store.client == nil)
+                    }
                     if !finished && !approvedElsewhere {
                         if actions.movesToTrash && !approveOnly {
                             confirmButton(actions).keyboardShortcut(.defaultAction)

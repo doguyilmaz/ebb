@@ -73,7 +73,7 @@ struct DuplicatePreviewCard: View {
                 case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
                 }
             }.frame(height: previewHeight)
-            DuplicatePreviewCaption(copy: copy, root: root).frame(height: 38)
+            DuplicatePreviewCaption(copy: copy, root: root, kept: kept).frame(height: 38)
         }.frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
     }
 }

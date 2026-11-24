@@ -137,7 +137,7 @@ struct ExactDuplicatesView: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) in extra copies").font(.system(size: 13, weight: .semibold))
+                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) estimated in extra copies").font(.system(size: 13, weight: .semibold))
                     Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)

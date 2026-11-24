@@ -1,0 +1,34 @@
+# Native decision journeys
+
+Build 452 separates app reset review from the checked removal draft, shows recoverable estimates only for extra copies, and describes completed cleanup using the operation receipts. Build 453 opens Removed files directly from the result when the receipt supports a restore. Finder remains the recovery route for a completed Trash action without a usable receipt.
+
+## What was exercised
+
+- A fresh scan of the owned SampleDisk fixture opened the storage map. Apps inspected Sketchpad and found its bundle, a cache, a container and a preference file. Unchecking Preferences and filtering to the app left three checked locations, two outside the view. Reset prepared a separate three-item data review with the bundle excluded. Discarding it returned to the same draft.
+- Compare showed a logical size for each matching file and a recoverable estimate only for the other copy. Changing the keeper switched the estimate in the preview and the copies list. Review showed the exact extra path and the disabled Trash action until acknowledgement. A completed Trash action showed its outcome and completed item size. The user could put the extra copy back through Removed files.
+- Mounted tests cover light and dark, 1112- and 1292-point workspaces, long multilingual names, empty allocation, recorded dates and native cell reuse. Existing tests cover protected and shared Apps locations and the refusal and cancellation paths for cleanup.
+- Build 452 passed 850 XCTest cases with seven opt-in skips and all 266 Swift Testing cases. Build 453 passed the focused review and receipt suites. The packaged 452 helper passed isolated app inspection/reset/removal, ownership revalidation, byte-for-byte undo, saved review, partial completion and receipt-history checks.
+- Fresh Argent recordings and replay covered the 452 sequence and the 453 direct route. The 66- and 62-step sequences passed without replay failures. The original 22 fixture files were checked by SHA-256 after restoration.
+
+## Workspace review
+
+The live review used the default native window with synthetic data. Opening a workspace establishes its entry state. The last column identifies the behavior that still needs a dedicated user journey.
+
+| Workspace | What people need to decide | Next verification |
+| --- | --- | --- |
+| Storage | Which location is shown and where to start | Repeat first scan, stop and retry from a slow or lost source. Check the exact saved root and full opening composition at minimum size. |
+| Browse | Which folder is large and how to get back | Follow the same long-name branch through Rings, Blocks and Columns, synchronize the list with hover and return to the parent during a delayed response. |
+| Clean up | Which items are selected and what each action does | Repeat a mixed Trash and permanent review after filtering or a failed refresh. Verify only the intended selection reaches the review. |
+| Apps | Whether the app itself, its data or neither should go | Move kept and unverified evidence nearer the selection. Repeat reset after an expired or failed inspection and verify the independent draft. |
+| Duplicates | Which copy to keep and what space the extras represent | Give earlier and unsupported previews a useful comparison surface. Preserve name, location and date and offer one clear route to refresh eligible previews. Test similar image and PDF comparison separately. |
+| Insights | Why an owner or category accounts for that space | Carry the chosen relationship into Browse or the relevant app. Check selected and unmeasured categories in dense flows. |
+| Homebrew | What will update, what is in use and how far it got | The live fixture opened the disconnected/inventory state. Verify real package updates in an owned prefix, including partial results, failures and return from another page. |
+| History | Which two scans are comparable and what changed | The first-scan state asks for another scan. Check different roots and exact folder navigation from a multi-scan comparison. |
+| Removed files | Which action actually happened and what can be put back | The direct handoff and exact restore were exercised. Check prior filters, multiple affected items, missing Trash objects and a destination collision. |
+| System activity | What resource is under pressure and how current the figures are | Check that CPU samples, unavailable rates and frame costs remain distinguishable under normal and heavy load. |
+| Maintenance | What a preview refresh or Spotlight reread touches | Verify the chosen-folder review, cancel and outcome using fixtures, including delayed and failed tool responses. |
+| Background helpers | Which app owns an item and the effect of pause or resume | Verify the exact plist, a competing or ambiguous owner and a partial multi-step action while keeping the user in the same detail. |
+| Settings | Where scope, exclusions and permissions take effect | Verify pending versus saved settings, external sources, protected paths and a failed Save without changing the visible form or discarding edits. |
+| Quick actions and search | Which action reaches the task with the fewest steps | Check first-choice relevance, keyboard discovery and the extra context needed before shortcut-driven file changes. |
+
+This review establishes scoped decisions and outcomes. Physical display-frame timing, VoiceOver speech, cloud providers, external storage, and whole-app resource and lifetime measurements remain open.

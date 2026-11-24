@@ -70,6 +70,10 @@ The public introduction to the Code with Beto guide describes evaluating each fr
 
 ## Required work, retained in full
 
+November 25 follow-up. Review each workspace through the task a person came to do, from entry to result and recovery. Keep the original ebb mark and use the round storage map where it explains the files. Keep common actions easy to find, give estimates a clear label, and put exact targets and outcomes beside the action. Use matched heights and heading baselines for comparable panels. Exercise waits, errors, cancellation and retry in the same window. [Workspace review and evidence](qa/native-decision-journeys.md).
+
+Measure the file engine alongside the native interface. Track full and incremental scans, duplicate discovery and hashing, review preparation, Trash and restoration, and the writes made while saving their results. Measure time, CPU and peak memory on comparable fixtures. Keep filesystem cache conditions, data shape and concurrency explicit. Confirm equality and recheck ownership before claiming a speedup. Measure idle resources and frame timing independently.
+
 - Revisit Storage, Browse, Cleanup, Apps, Duplicates, Settings and secondary tools together. Improve readability, layout, brand character, discoverability and measured interaction responsiveness; preserve features rather than compressing everything or removing advanced screens.
 - Browse: parent/hierarchy navigation, Blocks/Columns color relationships, Rings, hover/click response, list-to-chart relationships, readable side lists, purposeful space and pane expansion. Physical pointer/trackpad behavior remains unverified from checkpoint297.
 - Homebrew: clear running/stopping/completed/failed feedback near the user's task and across navigation, with honest progress. No percentage without a measurable denominator. Review authority and cancellation semantics remain intact.

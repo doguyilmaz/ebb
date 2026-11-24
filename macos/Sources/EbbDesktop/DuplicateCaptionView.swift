@@ -29,17 +29,18 @@ final class DuplicateCaptionView: NSView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 38) }
 
-    func configure(copy: DuplicateCopy, root: String?) {
+    func configure(copy: DuplicateCopy, root: String?, kept: Bool) {
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
         location.stringValue = Self.location(copy.path, relativeTo: root)
-        size.stringValue = DiskFormat.bytes(copy.bytes) + " recoverable"
+        size.stringValue = kept ? "" : DiskFormat.bytes(copy.bytes) + " recoverable"
+        size.isHidden = kept
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
         toolTip = copy.path
         name.toolTip = copy.path; location.toolTip = url.deletingLastPathComponent().path
         size.setAccessibilityLabel("Recoverable space")
-        size.toolTip = size.stringValue + ". Estimated space freed if this copy is removed; shared blocks can reduce it."
+        size.toolTip = kept ? nil : "Estimated space freed when this copy is removed and Trash is emptied."
         modified.toolTip = "Modified: " + modified.stringValue
         location.setAccessibilityHelp(url.deletingLastPathComponent().path)
         modified.setAccessibilityLabel("Modified")

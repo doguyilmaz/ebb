@@ -8,10 +8,11 @@ import SwiftUI
 struct DuplicatePreviewCaption: NSViewRepresentable {
     let copy: DuplicateCopy
     let root: String?
+    let kept: Bool
 
     func makeNSView(context: Context) -> DuplicateCaptionView { DuplicateCaptionView() }
     func updateNSView(_ view: DuplicateCaptionView, context: Context) {
-        view.configure(copy: copy, root: root)
+        view.configure(copy: copy, root: root, kept: kept)
     }
     @available(macOS 13.0, *)
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: DuplicateCaptionView, context: Context) -> CGSize? {

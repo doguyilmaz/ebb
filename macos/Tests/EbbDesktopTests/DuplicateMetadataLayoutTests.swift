@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class DuplicateMetadataLayoutTests: XCTestCase {
-    func testBothCopiesPaintCompleteSizeLabelsInsideTheirPane() throws {
+    func testOnlyTheExtraCopyPaintsACompleteSavingsLabelInsideItsPane() throws {
         for dark in [false, true] {
             for width in [1112.0, 1292.0] {
                 let copies = [
@@ -26,14 +26,14 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 let detailWidth = width - 48 - 301, contentWidth = detailWidth - 40
                 let rightX = 345 + (contentWidth + 41) / 2
                 let regions = [CGRect(x: 345, y: 0, width: (contentWidth-41)/2, height: 704), CGRect(x: rightX, y: 0, width: (contentWidth-41)/2, height: 704)]
-                for (index, label) in ["1 MB recoverable", "2 MB recoverable"].enumerated() {
-                    XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [label], region: regions[index])[label], "\(label), width=\(width), dark=\(dark)")
-                }
+                XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["1 MB recoverable"], region: regions[0])["1 MB recoverable"])
+                XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["2 MB recoverable"], region: regions[1])["2 MB recoverable"])
                 let matching = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
                 XCTAssertEqual(matching.selectedRow, 1, "Native list highlight must follow the displayed comparison")
                 let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
                 XCTAssertEqual(captions.count, 2)
                 for caption in captions {
+                    XCTAssertEqual(caption.size.isHidden, caption.path == copies[0].path)
                     for field in [caption.name, caption.location, caption.size, caption.modified] {
                         XCTAssertTrue(caption.bounds.contains(field.frame), "Metadata must stay within its own preview")
                     }

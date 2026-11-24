@@ -33,9 +33,7 @@ struct InstalledAppDetail: View {
                 AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name)
                 if !app.apple && !removal.inventory.dataPaths.isEmpty {
                     Button("Reset app…") {
-                        guard !activity.isChecking, !running else { return }
-                        removal.selected = removal.inventory.dataPaths
-                        prepareReview(paths: selected, source: "native-app-reset")
+                        prepareReview(paths: removal.inventory.dataPaths, source: "native-app-reset")
                     }.disabled(activity.isChecking || running || store.working || !store.supportsAppRemovalSelection)
                         .help("Keep the application and review its settings and data for removal")
                 }
@@ -68,7 +66,7 @@ struct InstalledAppDetail: View {
     }
 
     private func prepareReview(paths: Set<String>, source: String) {
-        guard !activity.isChecking, !running else { return }
+        guard !paths.isEmpty, !activity.isChecking, !running else { return }
         let request = PlanRequest(app: app.path, appPaths: paths.sorted(), source: source)
         Task { await store.plan(request) }
     }

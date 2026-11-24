@@ -23,8 +23,7 @@ final class DuplicateCopyMetadataCell: NSTableCellView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func configure(_ copy: DuplicateCopy) {
-        size.stringValue = DiskFormat.bytes(copy.bytes) + " recoverable"
+    func configure(_ copy: DuplicateCopy, kept: Bool) {
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
         let timestamp = copy.mtime > 0
             ? Date(timeIntervalSince1970: Double(copy.mtime)).formatted(date: .abbreviated, time: .standard)
@@ -32,9 +31,16 @@ final class DuplicateCopyMetadataCell: NSTableCellView {
         size.setAccessibilityLabel("Recoverable space")
         modified.setAccessibilityLabel("Modified")
         modified.recordedTimestamp = timestamp
-        toolTip = "\(size.stringValue)\nModified: \(timestamp)\n\(copy.path)"
-        size.toolTip = size.stringValue + ". Estimated space freed if this copy is removed; shared blocks can reduce it."
         modified.toolTip = "Modified: " + timestamp
+        updateSavings(for: copy, kept: kept)
+    }
+
+    func updateSavings(for copy: DuplicateCopy, kept: Bool) {
+        size.stringValue = kept ? "" : DiskFormat.bytes(copy.bytes) + " recoverable"
+        size.isHidden = kept
+        size.toolTip = kept ? nil : "Estimated space freed when this copy is removed and Trash is emptied."
+        let status = kept ? "Kept copy" : size.stringValue
+        toolTip = "\(status)\nModified: \(modified.recordedTimestamp)\n\(copy.path)"
     }
 
     override func layout() {

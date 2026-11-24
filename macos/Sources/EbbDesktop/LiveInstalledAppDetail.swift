@@ -67,9 +67,7 @@ struct LiveInstalledAppDetail: View {
             AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
             if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
                 Button("Reset app…") {
-                    guard !activity.isChecking, !running else { return }
-                    inspection.selected = ready.inventory.dataPaths
-                    review(ready)
+                    review(ready, paths: ready.inventory.dataPaths)
                 }.disabled(activity.isChecking || running || store.working).help("Keep the app and review its data for removal")
             }
             if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
@@ -124,7 +122,9 @@ struct LiveInstalledAppDetail: View {
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if running { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
-            Button(selection.contains(app.path) || selection.isEmpty ? "Review removal…" : "Review app data…") { if let ready = phase.ready { review(ready) } }
+            Button(selection.contains(app.path) || selection.isEmpty ? "Review removal…" : "Review app data…") {
+                if let ready = phase.ready { review(ready, paths: selection) }
+            }
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
                 .disabled(selection.isEmpty || activity.isChecking || running || store.working || phase.ready == nil)
         }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
@@ -134,8 +134,11 @@ struct LiveInstalledAppDetail: View {
         let hidden = phase.displayed.map { fileFilter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
         let prefix = hidden > 0 ? "\(hidden) selected outside this view · " : ""
         if activity.isChecking { return prefix + "Checking which apps are running…" }
-        let hint = running ? "Quit this app before reviewing removal" : phase.ready == nil ? "Check files before reviewing removal" : selection.isEmpty ? "Select files above to review removal" : selection.contains(app.path) ? "Move to Trash · you can put items back" : "App stays · selected data moves to Trash"
-        return prefix + hint
+        if running { return prefix + "Quit this app before reviewing removal" }
+        if phase.ready == nil { return prefix + "Check files before reviewing removal" }
+        if selection.isEmpty { return prefix + "Select files above to review removal" }
+        if !selection.contains(app.path) { return prefix + "App stays · selected data moves to Trash" }
+        return prefix + (selection.count == 1 ? "App moves to Trash" : "App and selected data move to Trash")
     }
 
     private var statusColor: Color {
@@ -155,9 +158,8 @@ struct LiveInstalledAppDetail: View {
         }
     }
 
-    private func review(_ ready: AppInspectionReady) {
-        guard !activity.isChecking, !running else { return }
-        let paths = inspection.selected.intersection(ready.inventory.removablePaths)
+    private func review(_ ready: AppInspectionReady, paths: Set<String>) {
+        guard !paths.isEmpty, inspection.phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
         Task { await store.plan(PlanRequest(app: app.path, appPaths: paths.sorted(), appInspection: ready.id, source: paths.contains(app.path) ? "native-apps" : "native-app-reset")) }
     }
 

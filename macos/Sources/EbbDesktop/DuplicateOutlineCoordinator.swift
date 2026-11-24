@@ -105,7 +105,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             cell.toolTip = "Group \(index.formatted()) · " + cell.name.stringValue + "\n" + cell.location.stringValue
             cell.needsLayout = true
             return cell
-        case let .copy(_, copy):
+        case let .copy(groupID, copy):
             let cell = outlineView.makeView(withIdentifier: column.identifier, owner: self) as? DuplicateCopyRowCell ?? DuplicateCopyRowCell()
             cell.identifier = column.identifier
             let url = URL(fileURLWithPath: copy.path)
@@ -117,7 +117,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             name.symbol.contentTintColor = .secondaryLabelColor
             name.toolTip = copy.path
             cell.toolTip = copy.path
-            cell.metadataCell.configure(copy)
+            cell.metadataCell.configure(copy, kept: keptPaths[groupID] == copy.path)
             for button in [cell.keepCell.button, cell.finderCell.button] {
                 button.node = node
                 button.isBordered = false
@@ -187,7 +187,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         let kept = keptPaths[groupID] == copy.path
         button.setButtonType(.radio)
         button.state = kept ? .on : .off
-        button.title = kept ? "Keep" : "Keep this"
+        button.title = kept ? "Kept" : "Keep this"
         let indicator = NSImage(systemSymbolName: kept ? "largecircle.fill.circle" : "circle", accessibilityDescription: nil)
         button.image = indicator
         button.alternateImage = indicator
@@ -201,7 +201,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound {
-            if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell, let node = cell.keepCell.button.node { configure(cell.keepCell.button, node: node) }
+            guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell,
+                  let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
+            configure(cell.keepCell.button, node: node)
+            cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path)
         }
     }
 

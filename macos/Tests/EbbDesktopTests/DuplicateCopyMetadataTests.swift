@@ -28,14 +28,15 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                 for row in copies.indices {
                     let copyRow = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell)
                     let metadata = copyRow.metadataCell
-                    XCTAssertEqual(metadata.size.stringValue, DiskFormat.bytes(copies[row].bytes) + " recoverable")
+                    XCTAssertEqual(metadata.size.stringValue, row == 0 ? "" : DiskFormat.bytes(copies[row].bytes) + " recoverable")
+                    XCTAssertEqual(metadata.size.isHidden, row == 0)
                     XCTAssertEqual(metadata.modified.stringValue, DiskFormat.fileDate(copies[row].mtime))
                     XCTAssertEqual(metadata.modified.accessibilityValue() as? String,
                         Date(timeIntervalSince1970: Double(copies[row].mtime)).formatted(date: .abbreviated, time: .standard))
                     XCTAssertEqual(metadata.size.accessibilityLabel(), "Recoverable space")
                     XCTAssertTrue(metadata.modified.toolTip?.contains(":") == true, "The tooltip includes the recorded time as well as the displayed day")
                     XCTAssertTrue(metadata.toolTip?.contains(copies[row].path) == true)
-                    for field in [metadata.size, metadata.modified] {
+                    for field in [metadata.size, metadata.modified] where !field.isHidden {
                         XCTAssertTrue(metadata.bounds.contains(field.frame), "metadata=\(metadata.bounds) field=\(field.frame)")
                         XCTAssertGreaterThanOrEqual(field.frame.width, ceil((field.stringValue as NSString).size(withAttributes: [.font: field.font!]).width))
                         XCTAssertFalse(field.visibleRect.isEmpty)
@@ -46,18 +47,25 @@ final class DuplicateCopyMetadataTests: XCTestCase {
                 }
                 XCTAssertEqual(store.duplicates?.result?.removalSelection(keeping: store.duplicateChoices.kept), priorSelection)
                 XCTAssertTrue(store.duplicateChoices.kept.isEmpty, "Showing metadata must not change the keeper")
-                let second = try XCTUnwrap(table.view(atColumn: 0, row: 1, makeIfNecessary: false) as? DuplicateCopyRowCell).keepCell
-                second.button.performClick(nil)
+                let first = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: false) as? DuplicateCopyRowCell)
+                let second = try XCTUnwrap(table.view(atColumn: 0, row: 1, makeIfNecessary: false) as? DuplicateCopyRowCell)
+                second.keepCell.button.performClick(nil)
                 XCTAssertEqual(store.duplicateChoices.kept[group.id], copies[1].path, "The explicit Keep action must remain wired to the correct copy")
+                XCTAssertEqual(first.metadataCell.size.stringValue, "1 MB recoverable")
+                XCTAssertFalse(first.metadataCell.size.isHidden)
+                XCTAssertTrue(second.metadataCell.size.isHidden)
+                XCTAssertNil(second.metadataCell.size.toolTip)
+                XCTAssertEqual(group.extraBytes(keeping: store.duplicateChoices.kept[group.id]), 1_000_000)
             }
         }
     }
 
     func testUnavailableDateAndZeroAllocationRemainTruthfulWhenACellIsReused() {
         let cell = DuplicateCopyMetadataCell()
-        cell.configure(.init(path: "/scan/older.pdf", mtime: 1_700_000_000, bytes: 1_000_000))
-        cell.configure(.init(path: "/scan/sparse.pdf", mtime: 0, bytes: 0))
+        cell.configure(.init(path: "/scan/older.pdf", mtime: 1_700_000_000, bytes: 1_000_000), kept: true)
+        cell.configure(.init(path: "/scan/sparse.pdf", mtime: 0, bytes: 0), kept: false)
         XCTAssertEqual(cell.size.stringValue, "0 B recoverable")
+        XCTAssertFalse(cell.size.isHidden)
         XCTAssertEqual(cell.modified.stringValue, "—")
         XCTAssertEqual(cell.modified.toolTip, "Modified: Not recorded")
         XCTAssertEqual(cell.modified.accessibilityValue() as? String, "Not recorded")

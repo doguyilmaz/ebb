@@ -65,6 +65,25 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(summary([]).runnableCount, 0)
     }
 
+    func testCompletionDescribesWhatActuallyHappenedAndChecksRestoreReceipts() {
+        func trash(result: String = "done", identity: String? = nil, logError: String? = nil) -> EbbCore.Operation {
+            Operation(id: "trash", planId: "fixture", path: "/owned/file", action: "trash", time: "",
+                      result: result, trashUrl: "/owned/.Trash/file", trashIdentity: identity, logError: logError)
+        }
+        let summary = PlanActionSummary.completionNote
+        XCTAssertEqual(summary(.init(planId: "fixture", refused: 1, ops: [trash(result: "refused")])), "No changes were completed.")
+        for operation in [trash(), trash(identity: "identity", logError: "History unavailable")] {
+            let result = PlanResult(planId: "fixture", done: 1, ops: [operation])
+            XCTAssertTrue(summary(result).contains("Finder"))
+            XCTAssertFalse(PlanActionSummary.hasRestorableItems(in: result))
+        }
+        let deletion = Operation(id: "delete", planId: "fixture", path: "/owned/cache", action: "delete", time: "", result: "done")
+        XCTAssertTrue(summary(.init(planId: "fixture", done: 1, ops: [deletion])).contains("cannot be undone"))
+        let mixed = PlanResult(planId: "fixture", done: 2, ops: [deletion, trash(identity: "identity")])
+        XCTAssertTrue(summary(mixed).contains("Removed files"))
+        XCTAssertTrue(PlanActionSummary.hasRestorableItems(in: mixed))
+    }
+
     func testEachIrreversibleActionStatesItsEffectAtTheConfirmation() {
         for (kind, title, warning) in [
             ("delete", "Permanently delete 1 item", "cannot be restored"),
