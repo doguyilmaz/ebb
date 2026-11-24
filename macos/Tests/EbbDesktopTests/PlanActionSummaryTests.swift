@@ -3,6 +3,42 @@ import XCTest
 @testable import EbbDesktop
 
 final class PlanActionSummaryTests: XCTestCase {
+    func testMixedReviewTalliesSeparateKeptItemsAndEachActionType() {
+        func item(_ kind: String, blocked: String? = nil) -> PlanItem {
+            PlanItem(path: "/owned/" + kind, safety: "caution", action: .init(kind: kind), blocked: blocked)
+        }
+        let plan = Plan(id: "fixture", created: "", expires: "", source: "ui", items: [
+            item("trash"), item("delete"), item("empty-trash"), item("delete", blocked: "Protected"),
+            item("command"), item("manual"), item("new-kind")
+        ])
+        let summary = PlanActionSummary(plan: plan)
+        XCTAssertEqual(summary.runnableCount, 5)
+        XCTAssertEqual(summary.tallies, [
+            .init(title: "To Trash", count: 1),
+            .init(title: "Permanent deletion", count: 2, drawsAttention: true),
+            .init(title: "Cleanup tools", count: 1, drawsAttention: true),
+            .init(title: "Other actions", count: 1, drawsAttention: true),
+            .init(title: "Kept", count: 2)
+        ])
+    }
+
+    func testResultCountsTrashOnlyWithACompletedTrashOperation() {
+        let result = PlanResult(planId: "fixture", freed: 60, done: 2, refused: 1, failed: 1, manual: 1, unprocessed: 1, ops: [
+            Operation(id: "trash", planId: "fixture", path: "/owned/installer.dmg", action: "trash", time: "", bytes: 50, result: "done"),
+            Operation(id: "refused", planId: "fixture", path: "/owned/changed.dmg", action: "trash", time: "", bytes: 100, result: "refused"),
+            Operation(id: "delete", planId: "fixture", path: "/owned/cache", action: "delete", time: "", bytes: 10, result: "done")
+        ])
+        XCTAssertEqual(PlanReviewTally.completed(result), [
+            .init(title: "In Trash", count: 1),
+            .init(title: "Completed", count: 1),
+            .init(title: "Kept", count: 2),
+            .init(title: "Failed", count: 1, drawsAttention: true),
+            .init(title: "Unprocessed", count: 1, drawsAttention: true)
+        ])
+        XCTAssertEqual(PlanReviewTally.completed(.init(planId: "legacy", done: 1)), [.init(title: "Completed", count: 1)])
+        XCTAssertTrue(PlanReviewTally.completed(.init(planId: "empty")).isEmpty)
+    }
+
     func testTrashCopyNeverDescribesRunnablePermanentOrToolActionsAsRecoverable() {
         func summary(_ items: [PlanItem]) -> PlanActionSummary {
             PlanActionSummary(plan: Plan(id: "fixture", created: "", expires: "", source: "ui", items: items))

@@ -179,4 +179,54 @@ final class AppReviewPresentationTests: XCTestCase {
             }
         }
     }
+
+    func testMixedReviewKeepsConsequencesAndAlignedFileColumnsVisible() throws {
+        let items = [
+            PlanItem(path: "/Studio Archive/Downloads/Editing Studio.dmg", bytes: 1_200_000_000, safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio Archive/Library/Caches/Proxy Render Cache", bytes: 42_000_000, safety: "regenerable", action: .init(kind: "delete")),
+            PlanItem(path: "/Studio Archive/Library/Caches/Photos Preview Tool", bytes: 800_000, safety: "regenerable", action: .init(kind: "command")),
+            PlanItem(path: "/Studio Archive/Archives/Project Reference.pdf", bytes: 200, safety: "caution", action: .init(kind: "delete"), blocked: "This file changed after scanning."),
+            PlanItem(path: "/Studio Archive/Library/Photos Library.photoslibrary", bytes: 100, safety: "system", action: .init(kind: "manual")),
+            PlanItem(path: "/Studio Archive/Other/Archived Asset", bytes: 10, safety: "caution", action: .init(kind: "future-action"))
+        ]
+        let plan = Plan(id: "mixed", created: "", expires: "2100-01-01T00:00:00Z", source: "ui", items: items, bytes: 1_242_800_010, needsApproval: true)
+        let size = CGSize(width: 820, height: 640)
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: size, appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let aboveList: CGFloat = 200
+            let header = CGRect(x: 0, y: host.isFlipped ? 0 : size.height - aboveList, width: size.width, height: aboveList)
+            let labels = ["To Trash", "Permanent deletion", "Cleanup tools", "Other actions", "Kept", "Planned item size", "File and location"]
+            let tops = try RenderedViewText.frames(in: host, labels: labels, region: header)
+            for label in labels { XCTAssertNotNil(tops[label], label) }
+            let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
+            for y in tallyYs { XCTAssertEqual(y, tallyYs[0], accuracy: 2) }
+            let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently", "Run reviewed actions"])
+            for (name, action) in [("Editing Studio.dmg", "Move to Trash"), ("Proxy Render Cache", "Delete permanently")] {
+                let action = try XCTUnwrap(rows[action], action)
+                let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
+                let titles = try RenderedViewText.frames(in: host, labels: [name], region: titleRegion)
+                let filename = try XCTUnwrap(titles[name], name)
+                XCTAssertEqual(filename.midY, action.midY, accuracy: 3)
+                XCTAssertLessThan(filename.maxX, action.minX)
+            }
+            XCTAssertNotNil(rows["Run reviewed actions"])
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-mixed-\(appearance).png"))
+            }
+        }
+    }
+
+    func testEmptyReviewShowsWhyThereIsNoAction() throws {
+        let plan = Plan(id: "empty", created: "", expires: "2100-01-01T00:00:00Z", source: "ui")
+        let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),
+                                                       size: CGSize(width: 820, height: 450))
+        defer { window.contentView = nil }
+        let labels = ["No planned actions", "No files in this review", "Review later"]
+        let frames = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(frames[label], label) }
+    }
 }

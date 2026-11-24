@@ -1,21 +1,54 @@
 import EbbCore
 
+struct PlanReviewTally: Equatable {
+    let title: String
+    let count: Int
+    var drawsAttention = false
+
+    static func completed(_ result: PlanResult) -> [Self] {
+        let trashed = result.ops.lazy.filter { $0.result == "done" && $0.action == "trash" }.count
+        return [
+            Self(title: "In Trash", count: trashed),
+            Self(title: "Completed", count: max(0, result.done - trashed)),
+            Self(title: "Kept", count: result.refused + result.manual),
+            Self(title: "Failed", count: result.failed, drawsAttention: true),
+            Self(title: "Unprocessed", count: result.unprocessed, drawsAttention: true)
+        ].filter { $0.count > 0 }
+    }
+}
+
 struct PlanActionSummary {
     let runnableCount: Int
+    let tallies: [PlanReviewTally]
+    let uniformSafety: String?
     private let kinds: Set<String>
 
     var movesToTrash: Bool { kinds == ["trash"] }
     var needsCaution: Bool { runnableCount > 0 && !movesToTrash }
 
     init(plan: Plan) {
-        var count = 0
-        var kinds: Set<String> = []
+        var counts: [String: Int] = [:]
         for item in plan.items where item.blocked == nil && item.action.kind != "manual" {
-            count += 1
-            kinds.insert(item.action.kind)
+            counts[item.action.kind, default: 0] += 1
         }
+        let count = counts.values.reduce(0, +)
+        let trash = counts["trash", default: 0]
+        let permanent = counts["delete", default: 0] + counts["empty-trash", default: 0]
+        let tools = counts["command", default: 0]
         runnableCount = count
-        self.kinds = kinds
+        kinds = Set(counts.keys)
+        if let safety = plan.items.first?.safety, plan.items.allSatisfy({ $0.safety == safety }) {
+            uniformSafety = safety
+        } else {
+            uniformSafety = nil
+        }
+        tallies = [
+            PlanReviewTally(title: "To Trash", count: trash),
+            PlanReviewTally(title: "Permanent deletion", count: permanent, drawsAttention: true),
+            PlanReviewTally(title: "Cleanup tools", count: tools, drawsAttention: true),
+            PlanReviewTally(title: "Other actions", count: count - trash - permanent - tools, drawsAttention: true),
+            PlanReviewTally(title: "Kept", count: plan.items.count - count)
+        ].filter { $0.count > 0 }
     }
 
     var actionTitle: String {

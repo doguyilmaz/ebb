@@ -5,6 +5,7 @@ struct PlanReviewView: View {
     @ObservedObject var store: EbbStore
     let plan: Plan
     let approveOnly: Bool
+    private let actions: PlanActionSummary
     @Environment(\.dismiss) private var dismiss
     @State private var confirmed = false
     @State private var running = false
@@ -16,11 +17,17 @@ struct PlanReviewView: View {
     @State private var detailedPath: String?
     @State private var showingExecutionIssue = false
 
+    init(store: EbbStore, plan: Plan, approveOnly: Bool) {
+        self.store = store
+        self.plan = plan
+        self.approveOnly = approveOnly
+        actions = PlanActionSummary(plan: plan)
+    }
+
     private var result: PlanResult? { execution?.result }
 
     private var appRemoval: Bool { plan.source == "native-apps" }
     private var appReset: Bool { plan.source == "native-app-reset" }
-    private var uniformSafety: String? { Set(plan.items.map(\.safety)).count == 1 ? plan.items.first?.safety : nil }
     private var approvedElsewhere: Bool { approveOnly && plan.approved }
     private var busy: Bool { running || discarding }
     private var reviewHeight: CGFloat { min(640, 340 + CGFloat(max(1, plan.items.count)) * 110) }
@@ -43,7 +50,6 @@ struct PlanReviewView: View {
     }
 
     var body: some View {
-        let actions = PlanActionSummary(plan: plan)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
@@ -56,17 +62,8 @@ struct PlanReviewView: View {
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
             }.padding(24)
 
-            HStack(spacing: 12) {
-                if let result {
-                    Text("\(result.done) done · \(result.refused + result.manual) kept · \(result.failed) failed").font(.system(size: 14, weight: .medium))
-                    if result.unprocessed > 0 { Text("\(result.unprocessed) not processed").font(.system(size: 14)).foregroundStyle(EbbTheme.orange) }
-                } else {
-                    Text("\(actions.runnableCount.formatted()) \(actions.runnableCount == 1 ? "item" : "items")\(actions.movesToTrash ? " · Move to Trash" : " to review")").font(.system(size: 14))
-                    if let safety = uniformSafety { EbbBadge(text: safety) }
-                }
-                Spacer()
-                Text(DiskFormat.bytes(result?.freed ?? plan.bytes)).font(EbbTheme.number)
-            }.padding(.horizontal, 24).padding(.vertical, 16).background(EbbTheme.panel)
+            summary(result.map(PlanReviewTally.completed) ?? actions.tallies, result: result)
+            columnHeadings(showingResult: result != nil)
 
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -78,14 +75,17 @@ struct PlanReviewView: View {
                         ForEach(plan.items.suffix(max(0, result.unprocessed)), id: \.path) { item in
                             PlanReviewItemRow(item: item, showsSafety: false, unprocessed: true, detailedPath: $detailedPath)
                         }
+                    } else if plan.items.isEmpty {
+                        Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
                     } else {
-                        ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
-                            PlanReviewItemRow(item: item, showsSafety: uniformSafety == nil, detailedPath: $detailedPath)
+                        ForEach(plan.items.indices, id: \.self) { index in
+                            PlanReviewItemRow(item: plan.items[index], showsSafety: actions.uniformSafety == nil, detailedPath: $detailedPath)
                         }
                     }
                 }.padding(.horizontal, 24)
             }.frame(maxHeight: .infinity)
 
+            WorkspaceDivider()
             VStack(alignment: .leading, spacing: 12) {
                 Group {
                     if running {
@@ -112,13 +112,15 @@ struct PlanReviewView: View {
                 }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(2).frame(height: 36, alignment: .leading)
 
-                HStack(spacing: 10) {
-                    if !finished && !approvedElsewhere && plan.needsApproval {
-                        EbbCheckBox(title: "I reviewed these items and understand what will be removed", isOn: $confirmed).disabled(busy)
-                        Text("I reviewed these items and understand what will be removed.").font(.system(size: 14)).lineLimit(2)
-                    }
-                    Spacer(minLength: 0)
-                }.frame(height: 36)
+                if plan.needsApproval {
+                    HStack(spacing: 10) {
+                        if !finished && !approvedElsewhere {
+                            EbbCheckBox(title: "I reviewed these items and understand what will be removed", isOn: $confirmed).disabled(busy)
+                            Text("I reviewed these items and understand what will be removed.").font(.system(size: 14)).lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                    }.frame(height: 36)
+                }
 
                 HStack(spacing: 10) {
                     if !finished {
@@ -144,6 +146,44 @@ struct PlanReviewView: View {
                 else if detailedPath != nil { detailedPath = nil }
                 else if !busy { dismiss() }
             }
+    }
+
+    private func summary(_ tallies: [PlanReviewTally], result: PlanResult?) -> some View {
+        HStack(spacing: 18) {
+            if tallies.isEmpty {
+                Text(result == nil ? "No planned actions" : "No completed actions").foregroundStyle(EbbTheme.secondary)
+            }
+            ForEach(tallies, id: \.title) { tally in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(tally.count.formatted()).font(EbbTheme.heading).monospacedDigit()
+                    Text(tally.title).font(EbbTheme.caption)
+                        .foregroundStyle(tally.drawsAttention ? EbbTheme.orange : EbbTheme.secondary)
+                }.accessibilityElement(children: .ignore).accessibilityLabel("\(tally.count.formatted()) \(tally.title)")
+            }
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(DiskFormat.bytes(result?.freed ?? plan.bytes)).font(EbbTheme.number).monospacedDigit()
+                Text(result == nil ? "Planned item size" : "Completed item size").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+            }.fixedSize().accessibilityElement(children: .combine)
+                .help(result == nil ? "Estimated size of the files in planned actions."
+                    : "Reported sizes for completed actions, including files moved to Trash.")
+        }.padding(.horizontal, 24).frame(height: 66)
+            .background(EbbTheme.panel)
+            .overlay(alignment: .bottom) { WorkspaceDivider() }
+    }
+
+    private func columnHeadings(showingResult: Bool) -> some View {
+        HStack(spacing: PlanReviewColumns.gap) {
+            HStack(spacing: 10) {
+                Text("File and location").accessibilityAddTraits(.isHeader)
+                if !showingResult, let safety = actions.uniformSafety { EbbBadge(text: safety) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Text(showingResult ? "Outcome" : "Action").frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            Text("Size").frame(width: PlanReviewColumns.sizeWidth, alignment: .trailing).accessibilityAddTraits(.isHeader)
+        }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 24)
+            .frame(height: 32)
+            .overlay(alignment: .bottom) { WorkspaceDivider() }
     }
 
     private func confirmButton(_ actions: PlanActionSummary) -> some View {
