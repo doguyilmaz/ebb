@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.201 /447**. Cleanup opens with a summary of the visible findings and an unselected list. Choosing a row opens its exact operation and effect. Returning to the summary preserves checked items. [Evidence and limits](qa/native-first-run-product.md#first-visit-to-cleanup).
+The latest prepared checkpoint is **0.8.205 /451**. The first scan shows the original complete ebb mark and separately labelled example folder measurements on the native Storage surface. The toolbar scan label uses native control contrast. [Evidence and limits](qa/native-first-run-product.md#original-mark-and-example).
+
+Checkpoint **0.8.201 /447** opens Cleanup with a summary of the visible findings and an unselected list. Choosing a row opens its exact operation and effect. Returning to the summary preserves checked items. [Evidence and limits](qa/native-first-run-product.md#first-visit-to-cleanup).
 
 Checkpoint **0.8.200 /446** explains what a scan returns and shows the exact location beside its one primary action. First-scan retries preserve the verified folder after a stop. The product page opens with the native Storage workspace and identified sample data. [Evidence and limits](qa/native-first-run-product.md#first-scan-scope-and-brand).
 

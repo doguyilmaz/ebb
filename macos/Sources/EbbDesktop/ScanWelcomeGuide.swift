@@ -1,53 +1,84 @@
 import SwiftUI
 
 struct ScanWelcomeGuide: View {
+    private struct Folder: Identifiable {
+        let id: String
+        let gigabytes: Int
+    }
+
+    private static let folders = [
+        Folder(id: "Projects", gigabytes: 27),
+        Folder(id: "Photos", gigabytes: 16),
+        Folder(id: "Downloads", gigabytes: 5)
+    ]
+    private static let largestFolder = max(1, folders.map(\.gigabytes).max() ?? 0)
     private static let mark = EbbBrandMark.image(size: 188, bands: true, monochrome: false)
-    private let surface = Color(red: 0.065, green: 0.105, blue: 0.13)
-    private let copy = Color(red: 0.75, green: 0.81, blue: 0.84)
-    private let line = Color.white.opacity(0.13)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ZStack {
-                RadialGradient(colors: [Color(red: 0.10, green: 0.22, blue: 0.25), surface],
-                               center: .center, startRadius: 22, endRadius: 152)
-                Circle().strokeBorder(line, lineWidth: 1).frame(width: 220, height: 220)
-                Circle().strokeBorder(line.opacity(0.65), lineWidth: 1).frame(width: 247, height: 247)
-                Image(nsImage: Self.mark).frame(width: 188, height: 188)
+            HStack(alignment: .firstTextBaseline) {
+                Text("After the scan").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Text("Example folder").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
-            .frame(height: 226).clipped().accessibilityHidden(true)
+            .padding(.bottom, 17)
 
-            VStack(alignment: .leading, spacing: 0) {
-                Text("After the scan")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(copy).accessibilityAddTraits(.isHeader)
-                    .padding(.bottom, 12)
-                step("Explore your storage", "See which folders and files take up space.", symbol: "chart.pie")
-                Rectangle().fill(line).frame(height: 1).padding(.vertical, 11).accessibilityHidden(true)
-                step("Review what could go", "See each file and action before you confirm.", symbol: "checklist")
+            HStack(spacing: 16) {
+                artwork
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Self.folders) { folder in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 5) {
+                                Text(folder.id)
+                                Spacer(minLength: 0)
+                                Text("\(folder.gigabytes) GB")
+                                    .fontWeight(.medium).monospacedDigit().fixedSize()
+                            }
+                            .font(EbbTheme.caption)
+                            GeometryReader { geometry in
+                                Capsule().fill(EbbTheme.line)
+                                Capsule().fill(EbbTheme.tide)
+                                    .frame(width: geometry.size.width * CGFloat(folder.gigabytes) / CGFloat(Self.largestFolder))
+                            }
+                            .frame(height: 3)
+                            .accessibilityHidden(true)
+                        }.accessibilityElement(children: .combine)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 24)
+            .padding(.bottom, 20)
+
+            WorkspaceDivider().accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 20) {
+                step("Explore your storage", "See which files and folders take up space.")
+                step("Review what could go", "See each file and action before you confirm.")
+            }
+            .padding(.top, 17)
         }
+        .padding(24)
         .frame(width: 392)
-        .background(surface)
-        .clipShape(RoundedRectangle(cornerRadius: 18))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18).strokeBorder(line, lineWidth: 1).allowsHitTesting(false)
-        }
+        .modifier(StorageWorkspacePanel())
     }
 
-    private func step(_ title: String, _ description: String, symbol: String) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Color(red: 0.44, green: 0.85, blue: 0.76))
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(EbbTheme.heading).foregroundStyle(.white)
-                Text(description).font(EbbTheme.caption).foregroundStyle(copy)
-            }
-            .accessibilityElement(children: .combine)
+    private var artwork: some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [EbbTheme.tide.opacity(0.08), .clear],
+                                         center: .center, startRadius: 20, endRadius: 102))
+            Circle().strokeBorder(EbbTheme.line.opacity(0.7), lineWidth: 1)
+            Image(nsImage: Self.mark).frame(width: 188, height: 188)
         }
+        .frame(width: 206, height: 206)
+        .accessibilityHidden(true)
+    }
+
+    private func step(_ title: String, _ description: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(EbbTheme.body.weight(.semibold))
+            Text(description).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

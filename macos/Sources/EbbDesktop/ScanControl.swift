@@ -7,7 +7,6 @@ struct ScanControl: View {
     @State private var previousReceipt: String?
     @State private var awaitingReceipt = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.controlActiveState) private var controlActiveState
 
     init(store: EbbStore) { self.store = store; live = store.liveScan }
 
@@ -19,13 +18,15 @@ struct ScanControl: View {
             }
         } label: {
             HStack(spacing: 7) {
-                if store.scanRunning { Image(systemName: "stop.fill").font(.system(size: 8, weight: .semibold)) }
+                if store.scanRunning {
+                    Image(systemName: "stop.fill").font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(EbbTheme.warning)
+                }
                 else if acknowledgedReceipt != nil { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)) }
                 Text(live.command == .stopping ? "Stopping…" : store.scanRunning ? "Stop" : live.command.isPending ? "Starting…" : acknowledgedReceipt != nil ? "Scanned" : "Scan")
                     .font(.system(size: 13, weight: .semibold))
             }.frame(width: 78, height: 20)
-                .foregroundStyle(controlActiveState == .key ? EbbTheme.actionInk : EbbTheme.ink)
-        }.buttonStyle(.borderedProminent).controlSize(.regular).tint(store.scanRunning ? EbbTheme.warningFill : EbbTheme.tideFill)
+        }.buttonStyle(.bordered).controlSize(.regular)
             .disabled(live.command.isPending || (!store.scanRunning && store.working))
             .help(store.scanRunning ? "Stop this scan. Completed results stay available." : "Read every folder again · ⇧⌘R")
             .accessibilityLabel(store.scanRunning ? "Stop scan" : "Start full scan")

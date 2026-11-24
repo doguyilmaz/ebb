@@ -55,3 +55,11 @@ Mounted light and dark tests started with a permanent-delete category as the lar
 The live route from Storage opened the summary. Inspecting Old projects revealed Delete permanently with zero items checked. Checking the item, returning to the summary and opening the bulk review showed the exact `node_modules` path and consequence. Discarding the review returned to the same checked item. The 28-step flow passed twice and the 20 files in the isolated Studio Review fixture matched their original hashes. The QA copy paired the current Swift executable with the 446 helper. The exact signed 447 helper passed the separate integration smoke test.
 
 The full Swift suite ran 849 XCTest cases with seven opt-in skips and 266 Swift Testing cases. Both suites passed. Build 446's bundle and executable hashes remained the same.
+
+## Original mark and example
+
+The 447 artwork put a 247-point ring in a 226-point clipped region. The fixed dark surface dominated the light workspace. Build **0.8.205 /451** uses the same full, colored ebb artwork as the earlier opening screen. The figure has a square drawing area with clear space around the artwork. The adjacent folder names, sizes and bars form their own labelled example. The surface uses the Storage workspace appearance and follows light and dark modes.
+
+The native title bar showed an almost white Scan label against the light toolbar while the control remained actionable. The toolbar now uses native bordered button ink for Scan and Stop and uses the warning accent on the Stop symbol. The main scan action remains the primary control in the body. The final source passed six XCTest and eleven Swift Testing cases covering the first-run layout, Storage layout and bound scan commands. The side-by-side comparison uses the same sample location at 1200 × 740 points.
+
+An isolated app with the final Swift executable opened in both appearances. The light window was inactive during capture and the dark window was active. The open window showed the full mark, the example, and the toolbar label in both captures. The exact 451 package passed strict signature verification and its helper passed the integration smoke. Build 447's comparison hashes matched.

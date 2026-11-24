@@ -23,7 +23,8 @@ final class FirstScanWorkspaceTests: XCTestCase {
         let heading = "See where"
         let idle = try RenderedViewText.frames(in: host, labels: [heading, "space goes", "Start scan", "Scan location",
             "Owned samples", "Choose a location", "Scanning never removes files"], region: welcome)
-        let guideLabels = ["After the scan", "Explore your storage", "Review what could go", "before you confirm"]
+        let guideLabels = ["After the scan", "Example folder", "Projects", "Photos", "Downloads",
+                           "Explore your storage", "Review what could go", "before you confirm"]
         let guide = try RenderedViewText.frames(in: host, labels: guideLabels,
             region: CGRect(x: 655, y: 130, width: 525, height: 490))
         for label in guideLabels { XCTAssertNotNil(guide[label], "First-run guide: \(label)") }
