@@ -6,6 +6,7 @@ struct BrewReviewView: View {
     let allowed: Bool
     var context: BrewReviewContext = .packages
     var running: [BrewRunningApplication] = []
+    var checkingActivity = false
     var quit: () -> Void = {}
     let run: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -19,7 +20,9 @@ struct BrewReviewView: View {
                     WorkspaceScrollView { Text(versions(package)).font(.system(size: 16, weight: .medium)).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14).textSelection(.enabled) }.frame(height: package.installed.joined(separator: ", ").count + (package.available?.count ?? 0) > 60 ? 64 : 24)
                     Text(package.token).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).textSelection(.enabled)
                 }
-                if !review.applications.isEmpty { BrewReviewApplications(applications: review.applications, running: running, quit: quit) }
+                if !review.applications.isEmpty {
+                    BrewReviewApplications(applications: review.applications, running: running, checking: checkingActivity, quit: quit)
+                }
                 if review.action.operation == .upgrade {
                     Text(package.kind == .cask ? "Homebrew will replace the installed package and may install dependencies or run installer and service steps. Save your work and keep the listed apps closed until it finishes. Automatic cleanup is disabled." : "Homebrew may also install or update dependencies and repair dependent packages. Package scripts can change settings or services. Automatic cleanup and autoremove are disabled.")
                         .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
@@ -37,6 +40,9 @@ struct BrewReviewView: View {
             HStack {
                 Button("Go back") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
+                if checkingActivity {
+                    Text("Checking running apps…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }
                 if review.action.operation == .remove {
                     Button("Remove package", role: .destructive, action: run).buttonStyle(.bordered).disabled(!canRun)
                 } else {
@@ -46,7 +52,7 @@ struct BrewReviewView: View {
         }.padding(28).frame(width: 550).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
     }
     private var canRun: Bool {
-        allowed && review.action.canPerform && !running.contains { current in review.applications.contains { $0.matches(current) } }
+        allowed && !checkingActivity && review.action.canPerform && !running.contains { current in review.applications.contains { $0.matches(current) } }
     }
     private var title: String {
         guard let package = review.package else { return context.catalogTitle }

@@ -45,6 +45,7 @@ final class BrewInspectorLayoutTests: XCTestCase {
                         .environment(\.colorScheme, scheme).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: CGSize(width: width, height: 550))
                     defer { window.contentView = nil }
                     window.appearance = NSAppearance(named: name == "light" ? .aqua : .darkAqua)
+                    try render(host, name: "inspector-\(long ? "long" : "ordinary")-\(name)-\(Int(width))")
                     let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
                     let document = try XCTUnwrap(scroll.documentView)
                     XCTAssertLessThanOrEqual(document.bounds.width, scroll.contentSize.width + 0.5)
@@ -52,7 +53,9 @@ final class BrewInspectorLayoutTests: XCTestCase {
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
                     let viewport = scroll.convert(scroll.bounds, to: host)
-                    let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 72 : 0, width: width, height: 72)
+                    // Read the controls in their trailing group. Vision can drop the
+                    // native menu label when the footer includes a wide empty gap.
+                    let footer = CGRect(x: width - 320, y: host.isFlipped ? host.bounds.height - 72 : 0, width: 320, height: 72)
                     let actions = try RenderedViewText.frames(in: host, labels: ["Manage", "Review update"], region: footer)
                     for label in ["Manage", "Review update"] {
                         let frame = try XCTUnwrap(actions[label], "\(name), \(width), long: \(long), \(label)")
@@ -66,7 +69,6 @@ final class BrewInspectorLayoutTests: XCTestCase {
                         XCTAssertLessThanOrEqual(document.bounds.height, scroll.contentSize.height, "Ordinary package detail fits without scrolling")
                         XCTAssertNil(details["Read full description"], "A fitting description needs no extra control")
                     }
-                    try render(host, name: "inspector-\(long ? "long" : "ordinary")-\(name)-\(Int(width))")
                 }
             }
         }

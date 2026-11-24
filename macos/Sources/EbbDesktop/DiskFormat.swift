@@ -78,22 +78,29 @@ enum DiskFormat {
         return formatter
     }()
 
+    private static var cachedDateInput: String?
+    private static var cachedDateValue: Date?
+
     static func parsedDate(_ value: String) -> Date? {
-        fractional.date(from: value) ?? standard.date(from: value)
+        if cachedDateInput == value { return cachedDateValue }
+        let parsed = (value.contains(".") ? fractional.date(from: value) : nil) ?? standard.date(from: value) ?? fractional.date(from: value)
+        cachedDateInput = value
+        cachedDateValue = parsed
+        return parsed
     }
 
     static func timestamp(_ value: String?) -> Double {
-        guard let value, let date = fractional.date(from: value) ?? standard.date(from: value) else { return Date().timeIntervalSince1970 }
+        guard let value, let date = parsedDate(value) else { return Date().timeIntervalSince1970 }
         return date.timeIntervalSince1970
     }
 
     static func date(_ value: String) -> String {
-        guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
+        guard let date = parsedDate(value) else { return value }
         return display.string(from: date)
     }
 
     static func dateWithSeconds(_ value: String) -> String {
-        guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
+        guard let date = parsedDate(value) else { return value }
         return displayWithSeconds.string(from: date)
     }
 
@@ -127,7 +134,7 @@ enum DiskFormat {
     }()
 
     static func scanTime(_ value: String) -> String {
-        guard let date = fractional.date(from: value) ?? standard.date(from: value) else { return value }
+        guard let date = parsedDate(value) else { return value }
         return scanDisplay.string(from: date)
     }
 

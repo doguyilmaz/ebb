@@ -1,24 +1,30 @@
 import SwiftUI
 
 struct WorkspaceContextBar: View {
-    @ObservedObject var store: EbbStore
+    let store: EbbStore
+    @StateObject private var model: WorkspaceContextModel
     @ObservedObject private var live: LiveScanState
     @State private var showingDetails = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(store: EbbStore) { self.store = store; live = store.liveScan }
+    init(store: EbbStore) {
+        self.store = store
+        live = store.liveScan
+        _model = StateObject(wrappedValue: WorkspaceContextModel(store: store))
+    }
 
-    private var connected: Bool { store.client != nil }
-    private var active: Bool { store.scanRunning || live.command.isPending }
+    private var connected: Bool { model.connected }
+    private var scanRunning: Bool { model.status?.scan.running == true || live.progress != nil }
+    private var active: Bool { scanRunning || live.command.isPending }
     private var root: String {
         if case .starting(_, let root) = live.command { return root }
-        return (store.status?.scan.running == true ? store.status?.scan.root : nil) ?? store.status?.last?.root ?? store.status?.defaultRoot ?? ""
+        return (model.status?.scan.running == true ? model.status?.scan.root : nil) ?? model.status?.last?.root ?? model.status?.defaultRoot ?? ""
     }
     private var subtitle: String {
-        if let activity = live.activityTitle(isRunning: store.scanRunning) { return activity }
+        if let activity = live.activityTitle(isRunning: scanRunning) { return activity }
         if let notice = live.notice { return notice.summary }
-        if live.stopped { return store.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
-        if let last = store.status?.last { return ScanSummary(last).title + " · " + DiskFormat.scanTime(last.time) }
+        if live.stopped { return model.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
+        if let summary = model.lastSummary { return summary }
         return "Scan to see what is taking up space"
     }
 
@@ -27,7 +33,7 @@ struct WorkspaceContextBar: View {
             HStack(spacing: 11) {
                 ZStack {
                     if active { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                    else { Circle().fill(store.status?.last == nil ? EbbTheme.control : EbbTheme.tide).frame(width: 6, height: 6) }
+                    else { Circle().fill(model.status?.last == nil ? EbbTheme.control : EbbTheme.tide).frame(width: 6, height: 6) }
                 }.frame(width: 18, height: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {

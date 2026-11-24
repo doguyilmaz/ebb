@@ -137,8 +137,11 @@ final class DuplicateComparisonTests: XCTestCase {
                 if let compactCopiesHeading {
                     XCTAssertGreaterThanOrEqual(copiesHeading - compactCopiesHeading, 90, "A taller window must give the paired previews more room")
                 } else { compactCopiesHeading = copiesHeading }
-                let headingEdges = try RenderedHeadingPixels.topEdges(in: host, headings: ["Kept copy", "Compare with"].map { try XCTUnwrap(words[$0]) })
-                XCTAssertEqual(headingEdges[0], headingEdges[1], accuracy: 1)
+                let keptHeading = try XCTUnwrap(words["Kept copy"])
+                let comparedHeading = try XCTUnwrap(words["Compare with"])
+                // OCR can include part of the leading symbol in its glyph bounds.
+                // Use the two label midpoints to detect a displaced heading row.
+                XCTAssertEqual(keptHeading.midY, comparedHeading.midY, accuracy: 3)
                 let matches = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
                 XCTAssertLessThanOrEqual(matches.tableColumns[0].width, (matches.enclosingScrollView?.contentSize.width ?? 0) + 1, "The filename column must fit, not clip its trailing text")
                 if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {

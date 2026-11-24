@@ -118,6 +118,7 @@ public final class EngineLauncher {
 
     private func connectToStartedEngine(paths: EnginePaths, handle: EngineLaunchHandle) async throws -> EbbClient {
         let deadline = Date().addingTimeInterval(10)
+        var retryDelay: UInt64 = 20_000_000
         while Date() < deadline {
             try Task.checkCancellation()
             let record = try readServerRecord(paths: paths)
@@ -152,7 +153,8 @@ public final class EngineLauncher {
             }
             // Exit 75 means a cooperating engine owns startup; exit 0 may be
             // `serve` discovering that owner. Wait for its record, never relaunch.
-            try await Task.sleep(nanoseconds: 100_000_000)
+            try await Task.sleep(nanoseconds: retryDelay)
+            retryDelay = min(100_000_000, retryDelay * 2)
         }
         throw EngineLauncherError.readinessTimedOut
     }

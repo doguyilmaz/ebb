@@ -6,6 +6,20 @@ import XCTest
 
 @MainActor
 final class BrowseFileSizePresentationTests: XCTestCase {
+    func testNameCellKeepsTheParentOfAFileStartingWithACombiningMark() throws {
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: .constant([]))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(container.scroll.documentView as? NativeFileTableView)
+        let name = try XCTUnwrap(table.tableColumn(withIdentifier: .init("name")))
+        let leaf = "\u{0301}image.png"
+        let directory = "/Owned/Photos"
+        coordinator.basePath = directory
+        coordinator.update(items: [.init(path: directory + "/" + leaf, name: leaf, kind: "file", alloc: 1, bytes: 1, files: 1, modified: 0)], key: directory)
+        let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: name, row: 0) as? NativeFileCell)
+        XCTAssertEqual(cell.name.stringValue, leaf)
+        XCTAssertEqual(cell.detail.stringValue, "Photos")
+    }
+
     func testListedSizeSharesUseAlignedTextAndAnAccessibleMeaning() throws {
         let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: .constant([]))
         let container = NativeFileTable.makeContainer(coordinator: coordinator)

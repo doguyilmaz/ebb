@@ -6,6 +6,21 @@ import Testing
 
 @MainActor
 struct SourceFlowInteractionTests {
+    @Test func bottomFadeUsesTheNewGraphBeforeTheUserScrolls() throws {
+        let view = SourceFlowContainer(frame: CGRect(x: 0, y: 0, width: 760, height: 500))
+        let fade = try #require(view.scroll.subviews.compactMap { $0 as? ScrollBottomFadeView }.first)
+        for dense in [false, true, false] {
+            view.canvas.configure(graph: try SourceFlowFixture.graph(dense: dense), selected: nil, interactive: true)
+            view.needsLayout = true
+            view.layoutSubtreeIfNeeded()
+            let layout = try #require(view.canvas.geometry)
+            let bottom = try #require(layout.nodes.map(\.rect.maxY).max())
+            #expect((bottom - view.scroll.documentVisibleRect.maxY > 1) == dense)
+            #expect(view.scroll.contentView.bounds.minY == 0)
+            #expect(fade.isHidden == !dense)
+        }
+    }
+
     @Test func allConnectionsAndDirectSelectionPreserveEverySuppliedLink() throws {
         let graph=try SourceFlowFixture.graph(),state=SourceFlowState();state.replace(graph)
         #expect(state.connections.count==graph.links.count)

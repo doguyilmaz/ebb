@@ -11,6 +11,7 @@ struct InstalledAppRemovalFooter: View {
     let canReconnect: Bool
     let engineVersion: String
     var hiddenSelectedCount = 0
+    var checkingActivity = false
     let review: () -> Void
     let quit: () -> Void
     let reconnect: () -> Void
@@ -37,13 +38,14 @@ struct InstalledAppRemovalFooter: View {
             }
             Button(selected.isEmpty || selected.contains(app.path) ? "Review removal…" : "Review app data…", action: review)
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
-                .disabled(selected.isEmpty || working || running || app.apple || !supportsRemoval)
+                .disabled(selected.isEmpty || working || checkingActivity || running || app.apple || !supportsRemoval)
         }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }
 
     private var hint: String {
         if app.apple { return "Apple apps and their data stay on your Mac." }
         if !supportsRemoval { return "App removal needs a newer ebb" }
+        if checkingActivity { return "Checking which apps are running…" }
         if running { return "Quit this app before reviewing removal" }
         if selected.isEmpty { return "Select files above to review removal" }
         return selected.contains(app.path) ? "Move to Trash · you can put items back" : "App stays · selected data moves to Trash"

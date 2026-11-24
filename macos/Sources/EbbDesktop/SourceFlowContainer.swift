@@ -4,13 +4,14 @@ import EbbCore
 final class SourceFlowContainer: NSView {
     let canvas = SourceFlowNSView()
     let scroll = NativeFileScrollView()
+    private weak var bottomFade: ScrollBottomFadeView?
     override var isFlipped: Bool { true }
     override init(frame frameRect: NSRect) {
         super.init(frame:frameRect)
         scroll.drawsBackground = false; scroll.borderType = .noBorder; scroll.automaticallyAdjustsContentInsets = false
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay; scroll.verticalScroller?.controlSize = .small
         scroll.documentView = canvas; addSubview(scroll)
-        ScrollBottomFadeView.install(in: scroll, color: EbbTheme.nativePaper) { [weak canvas] in canvas?.geometry?.nodes.map(\.rect.maxY).max() }
+        bottomFade = ScrollBottomFadeView.install(in: scroll, color: EbbTheme.nativePaper) { [weak canvas] in canvas?.geometry?.nodes.lazy.map(\.rect.maxY).max() }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     override func layout() {
@@ -24,5 +25,7 @@ final class SourceFlowContainer: NSView {
             let retained=anchor.flatMap { old in canvas.geometry?.nodes.first{$0.id==old.id}.map{$0.rect.minY+position-old.rect.minY} } ?? position
             scroll.restore(to:retained);scroll.layoutSubtreeIfNeeded()
         }
+        // Frame notifications precede the anchored canvas layout.
+        bottomFade?.update()
     }
 }

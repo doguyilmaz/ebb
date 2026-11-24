@@ -33,9 +33,10 @@ struct InstalledAppDetail: View {
                 AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name)
                 if !app.apple && !removal.inventory.dataPaths.isEmpty {
                     Button("Reset app…") {
+                        guard !activity.isChecking, !running else { return }
                         removal.selected = removal.inventory.dataPaths
                         prepareReview(paths: selected, source: "native-app-reset")
-                    }.disabled(running || store.working || !store.supportsAppRemovalSelection)
+                    }.disabled(activity.isChecking || running || store.working || !store.supportsAppRemovalSelection)
                         .help("Keep the application and review its settings and data for removal")
                 }
                 if app.apple {
@@ -59,7 +60,7 @@ struct InstalledAppDetail: View {
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
             }
             WorkspaceDivider()
-            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown", hiddenSelectedCount: fileFilter.hiddenSelectionCount(in: removal.inventory, selection: selected), review: {
+            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown", hiddenSelectedCount: fileFilter.hiddenSelectionCount(in: removal.inventory, selection: selected), checkingActivity: activity.isChecking, review: {
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }
@@ -67,6 +68,7 @@ struct InstalledAppDetail: View {
     }
 
     private func prepareReview(paths: Set<String>, source: String) {
+        guard !activity.isChecking, !running else { return }
         let request = PlanRequest(app: app.path, appPaths: paths.sorted(), source: source)
         Task { await store.plan(request) }
     }

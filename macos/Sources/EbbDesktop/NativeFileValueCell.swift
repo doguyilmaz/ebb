@@ -1,10 +1,11 @@
 import AppKit
 
 final class NativeFileValueCell: NSTableCellView {
+    private static let percentStyle = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(0...1))
     let value = NSTextField(labelWithString: "")
     private(set) var share: NSTextField?
-    var leadingInset: CGFloat = 4 { didSet { needsLayout = true } }
-    var trailingInset: CGFloat = 4 { didSet { needsLayout = true } }
+    var leadingInset: CGFloat = 4 { didSet { if oldValue != leadingInset { needsLayout = true } } }
+    var trailingInset: CGFloat = 4 { didSet { if oldValue != trailingInset { needsLayout = true } } }
     override init(frame: NSRect) {
         super.init(frame: frame)
         value.lineBreakMode = .byTruncatingTail
@@ -14,7 +15,7 @@ final class NativeFileValueCell: NSTableCellView {
 
     func setSizeShare(_ fraction: Double?) {
         guard let fraction else {
-            guard let share else { return }
+            guard let share, !share.isHidden else { return }
             share.isHidden = true
             share.stringValue = ""
             share.setAccessibilityLabel(nil)
@@ -22,14 +23,19 @@ final class NativeFileValueCell: NSTableCellView {
             needsLayout = true
             return
         }
+        let wasHidden = share?.isHidden ?? true
         let label = share ?? makeShareLabel()
-        let percentage = fraction.formatted(.percent.precision(.fractionLength(0...1)))
-        let explanation = "\(percentage) of listed allocated space"
-        label.stringValue = percentage
-        label.setAccessibilityLabel(explanation)
-        label.isHidden = false
-        toolTip = explanation
-        needsLayout = true
+        let percentage = fraction.formatted(Self.percentStyle)
+        if wasHidden || label.stringValue != percentage {
+            let explanation = "\(percentage) of listed allocated space"
+            label.stringValue = percentage
+            label.setAccessibilityLabel(explanation)
+            toolTip = explanation
+        }
+        if wasHidden {
+            label.isHidden = false
+            needsLayout = true
+        }
     }
 
     private func makeShareLabel() -> NSTextField {

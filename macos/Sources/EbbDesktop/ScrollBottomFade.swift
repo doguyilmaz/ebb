@@ -13,11 +13,13 @@ final class ScrollBottomFadeView: NSView {
 
     override var isFlipped: Bool { true }
 
-    static func install(in scroll: NSScrollView, color: NSColor, bottomPadding: CGFloat = 0, contentBottom: (() -> CGFloat?)? = nil) {
-        guard !scroll.subviews.contains(where: { $0 is ScrollBottomFadeView }) else { return }
+    @discardableResult
+    static func install(in scroll: NSScrollView, color: NSColor, bottomPadding: CGFloat = 0, contentBottom: (() -> CGFloat?)? = nil) -> ScrollBottomFadeView {
+        if let existing = scroll.subviews.compactMap({ $0 as? ScrollBottomFadeView }).first { return existing }
         let fade = ScrollBottomFadeView(scroll: scroll, color: color, bottomPadding: bottomPadding, contentBottom: contentBottom)
         scroll.addSubview(fade)
         fade.update()
+        return fade
     }
 
     private init(scroll: NSScrollView, color: NSColor, bottomPadding: CGFloat, contentBottom: (() -> CGFloat?)?) {
@@ -48,7 +50,7 @@ final class ScrollBottomFadeView: NSView {
     @objc func update() {
         guard let scroll, let doc = scroll.documentView else { isHidden = true; return }
         let size = scroll.bounds.size
-        let next = CGRect(x: 0, y: scroll.isFlipped ? size.height - Self.height : 0, width: max(0, size.width - Self.trailingGutter), height: min(Self.height, size.height))
+        let next = CGRect(x: 0, y: scroll.isFlipped ? max(0, size.height - Self.height) : 0, width: max(0, size.width - Self.trailingGutter), height: min(Self.height, size.height))
         if frame != next { frame = next }
         if doc !== observedDocument {
             if let old = observedDocument { NotificationCenter.default.removeObserver(self, name: NSView.frameDidChangeNotification, object: old) }

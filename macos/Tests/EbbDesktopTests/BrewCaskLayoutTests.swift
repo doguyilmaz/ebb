@@ -17,13 +17,13 @@ struct BrewCaskLayoutTests {
         let package = try #require(inventory.packages.first)
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             var size: CGSize?
-            for variant in ["closed", "running", "missing", "demo", "busy"] {
+            for variant in ["closed", "checking", "running", "missing", "demo", "busy"] {
                 if variant == "missing" { try FileManager.default.removeItem(atPath: paths[0]) }
                 else if !FileManager.default.fileExists(atPath: paths[0]) { try createBundle(paths[0]) }
                 let applications = try BrewApplicationReader.read(paths)
                 let review = BrewReview(executable: inventory.executable, package: package, applications: applications)
                 let running = variant == "running" ? [BrewRunningApplication(path: paths[0], bundleID: nil, name: "Owned Studio")] : []
-                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: variant != "demo" && variant != "busy", running: running, quit: {}, run: {}).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
+                let host = NSHostingView(rootView: BrewReviewView(review: review, allowed: variant != "demo" && variant != "busy", running: running, checkingActivity: variant == "checking", quit: {}, run: {}).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); window.contentView = host
                 defer { window.contentView = nil }; window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
@@ -32,6 +32,14 @@ struct BrewCaskLayoutTests {
                 let scrollers = SourcesFixture.views(host).compactMap { $0 as? NSScrollView }
                 #expect(scrollers.count >= 2 && scrollers.contains { $0.bounds.height <= 120 && ($0.documentView?.bounds.height ?? 0) > $0.contentSize.height })
                 #expect(scrollers.allSatisfy { $0.scrollerStyle == .overlay && $0.verticalScroller?.controlSize == .small })
+                if variant == "checking" {
+                    let list = try #require(scrollers.first { ($0.documentView?.bounds.height ?? 0) > $0.contentSize.height })
+                    let viewport = list.convert(list.bounds, to: host)
+                    let statuses = CGRect(x: viewport.maxX - 100, y: viewport.minY, width: 100, height: viewport.height)
+                    let printed = try RenderedViewText.frames(in: host, labels: ["Checking", "Closed"], region: statuses)
+                    #expect(printed["Checking"] != nil)
+                    #expect(printed["Closed"] == nil)
+                }
                 print("CASK_REVIEW_LAYOUT \(variant) \(name) size=\(host.bounds.size)")
                 try render(host, name: "cask-review-\(variant)-\(name)")
             }

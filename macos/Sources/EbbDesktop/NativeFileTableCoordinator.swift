@@ -16,12 +16,30 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let action: Action
     }
 
+    private static var symbolCache: [String: NSImage] = [:]
+    private static let finderImage = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
+
+    private static func symbolImage(named name: String, accessibilityDescription: String) -> NSImage? {
+        if let cached = symbolCache[name] { return cached }
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: accessibilityDescription) else { return nil }
+        symbolCache[name] = image
+        return image
+    }
+
     let state: ExploreState
     var selection: Binding<Set<String>>
     var open: (String) -> Void = { _ in }
     var inspect: (String) -> Void = { _ in }
     var reveal: (String) -> Void = { _ in }
-    var basePath = ""
+    var basePath = "" {
+        didSet {
+            guard basePath != oldValue else { return }
+            baseLocationName = DiskFormat.locationName(basePath)
+            basePrefix = basePath.isEmpty || basePath.hasSuffix("/") ? basePath : basePath + "/"
+        }
+    }
+    private var baseLocationName = DiskFormat.locationName("")
+    private var basePrefix = ""
     weak var table: NativeFileTableView?
     weak var header: NativeFileHeaderView?
     weak var scroll: NativeFileScrollView?
@@ -77,36 +95,58 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let item = rows[row]
         let id = column.identifier
         if id.rawValue == "name" {
-            let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileCell ?? NativeFileCell()
-            cell.identifier = id
+            let cell: NativeFileCell
+            let isNew: Bool
+            if let reused = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileCell {
+                cell = reused
+                isNew = false
+            } else {
+                cell = NativeFileCell()
+                cell.identifier = id
+                cell.check.target = self
+                cell.check.action = #selector(toggleCheck(_:))
+                cell.check.toolTip = "Include in cleanup review"
+                isNew = true
+            }
+            let isDir = item.kind == "dir"
+            let hadDetail = !cell.detail.stringValue.isEmpty
+            let newDetail: String
+            if isDir {
+                newDetail = showsCountColumn ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
+            } else {
+                let parent = parentPath(of: item.path)
+                newDetail = parent == basePath ? baseLocationName
+                    : !basePrefix.isEmpty && parent.hasPrefix(basePrefix) ? String(parent.dropFirst(basePrefix.count))
+                    : (parent as NSString).abbreviatingWithTildeInPath
+            }
             cell.name.stringValue = item.name
-            let parent = URL(fileURLWithPath: item.path).deletingLastPathComponent().path
-            let location = parent == basePath ? DiskFormat.locationName(basePath)
-                : !basePath.isEmpty && parent.hasPrefix(basePath + "/") ? String(parent.dropFirst(basePath.count + 1))
-                : (parent as NSString).abbreviatingWithTildeInPath
-            cell.detail.stringValue = item.kind == "dir" ? (showsCountColumn ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")") : location
-            cell.symbol.image = NSImage(systemSymbolName: item.kind == "dir" ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: item.kind == "dir" ? "Folder" : "File")
-            cell.symbol.contentTintColor = item.kind == "dir" ? EbbTheme.nativeTide : .secondaryLabelColor
-            cell.check.target = self
-            cell.check.action = #selector(toggleCheck(_:))
+            cell.detail.stringValue = newDetail
+            let image = Self.symbolImage(named: isDir ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: isDir ? "Folder" : "File")
+            if cell.symbol.image !== image { cell.symbol.image = image }
+            let tint: NSColor = isDir ? EbbTheme.nativeTide : .secondaryLabelColor
+            if cell.symbol.contentTintColor != tint { cell.symbol.contentTintColor = tint }
             cell.check.filePath = item.path
             cell.check.state = selection.wrappedValue.contains(item.path) ? .on : .off
             cell.check.isEnabled = isInteractive
             cell.check.setAccessibilityLabel("Include \(item.name) in cleanup")
-            cell.check.toolTip = "Include in cleanup review"
             cell.toolTip = item.path
-            cell.needsLayout = true
+            if isNew || hadDetail != !newDetail.isEmpty { cell.needsLayout = true }
             return cell
         }
         if id.rawValue == "finder" {
-            let button = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileActionButton ?? NativeFileActionButton()
-            button.identifier = id
-            button.isBordered = false
-            button.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
-            button.contentTintColor = .secondaryLabelColor
-            button.imagePosition = .imageOnly
-            button.target = self
-            button.action = #selector(revealRow(_:))
+            let button: NativeFileActionButton
+            if let reused = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileActionButton {
+                button = reused
+            } else {
+                button = NativeFileActionButton()
+                button.identifier = id
+                button.isBordered = false
+                button.image = Self.finderImage
+                button.contentTintColor = .secondaryLabelColor
+                button.imagePosition = .imageOnly
+                button.target = self
+                button.action = #selector(revealRow(_:))
+            }
             button.filePath = item.path
             button.isEnabled = isInteractive
             button.setAccessibilityLabel("Show \(item.name) in Finder")
@@ -291,8 +331,19 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         header?.needsLayout = true
         refreshChecks()
     }
+    private func parentPath(of path: String) -> String {
+        var bytes = path.utf8[...]
+        let slash: UInt8 = 0x2f
+        while bytes.last == slash && bytes.index(before: bytes.endIndex) != bytes.startIndex {
+            bytes = bytes.dropLast()
+        }
+        guard let separator = bytes.lastIndex(of: slash) else { return "." }
+        return separator == bytes.startIndex ? "/" : String(decoding: bytes[..<separator], as: UTF8.self)
+    }
+
     private func fileSymbol(_ name: String) -> String {
-        switch (name as NSString).pathExtension.lowercased() {
+        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return "doc" }
+        return switch name[name.index(after: dot)...].lowercased() {
         case "mov", "mp4", "mkv": "film"
         case "png", "jpg", "jpeg", "heic": "photo"
         case "dmg", "pkg", "zip": "shippingbox"

@@ -24,9 +24,10 @@ struct DuplicatePreviewCard: View {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: kept ? "checkmark.circle.fill" : "doc.on.doc").frame(width: 14, height: 16, alignment: .leading).accessibilityHidden(true)
+                        .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
                     Text(kept ? "Kept copy" : "Compare with")
                 }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.ink)
                     .accessibilityElement(children: .combine)
                 Spacer(minLength: 8)
                 if !kept, let keep {
