@@ -23,7 +23,7 @@ struct StorageCapacitySummary: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Text(capacity > 0 ? DiskFormat.bytes(free) : "—").font(EbbTheme.number)
-                    Text(capacity > 0 ? (current == nil ? "free at last scan" : "available") : (readPhase == .pending ? "" : "Capacity unavailable"))
+                    Text(capacity > 0 ? (current == nil ? "free on disk at last scan" : "available on disk") : (readPhase == .pending ? "" : "Capacity unavailable"))
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 GeometryReader { geometry in
@@ -43,7 +43,7 @@ struct StorageCapacitySummary: View {
                 }.foregroundStyle(fraction > 0.9 ? EbbTheme.orange : EbbTheme.tide)
                     .frame(width: 86, height: 60).contentShape(RoundedRectangle(cornerRadius: 10))
             }.buttonStyle(.plain).disabled(disk == nil).help("Capacity, scan coverage and access permissions")
-        }.accessibilityElement(children: .contain).accessibilityLabel("Your storage")
+        }.accessibilityElement(children: .contain).accessibilityLabel("Disk capacity")
             .help(current.map { "Capacity checked " + DiskFormat.date($0.checkedAt) + ". File sizes still come from the scan." }
                 ?? "Capacity recorded at the last scan: " + DiskFormat.date(snapshot.time) + ". A current reading is unavailable.")
     }

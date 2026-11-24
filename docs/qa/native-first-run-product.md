@@ -14,4 +14,18 @@ Fifteen focused Swift tests passed. The mounted first-scan test checks both appe
 
 The signed 438 app opened in an isolated fixture. The location chooser could be opened and canceled, the displayed fixture location was scanned, and Storage opened with the saved result. Review files led to Cleanup, where a single item’s exact path and operation were listed. Review later saved the pending review. No action was executed.
 
-Two issues stood out during that run. The storage summary's free-space number describes the containing disk, while the chart describes the selected folder. The first result should make that distinction more apparent. The same Remove selected files label covered permanent deletion, and Return was assigned the default confirmation. The confirmation needs to communicate the actual effect at the decision point. This pass covers the first-run hierarchy and supporting landing copy. The post-scan dashboard, trust language across all reviews and product-wide visual quality remain open.
+## Review and storage follow-up
+
+Build 439 labels the containing disk’s capacity and the selected scan location separately. The cleanup confirmation names the selected operation. Trash, permanent deletion, emptying Trash and tool-managed cleanup each state their recovery behavior. Mixed reviews identify the limits of Undo. Return is assigned only for local Trash-only reviews. The site’s share artwork uses the same promise and spectrum mark as the app.
+
+| Before | After | Why |
+| --- | --- | --- |
+| A folder name beside an unqualified available-space number | Scan location and Disk capacity are explicitly identified | A folder scan and its containing disk report different totals. |
+| Remove selected files on a permanent action | Permanently delete 1 item with a visible recovery warning | The consequence is clear at the button. |
+| Return assigned on every confirmation | Return assigned for local Trash-only reviews | Permanent, tool-managed and external approval actions require deliberate activation. |
+
+Sixty-three focused checks passed, including stable footer positions for each action in both appearances. Live 439 opened a saved folder scan, started a permanent cleanup review and then opened a recoverable installer review. The installer’s button was disabled with its acknowledgment unchecked. Both reviews were left unapplied. The exact packaged helper passed the separate owned smoke suite with byte-for-byte Undo.
+
+The full Swift run finished with 834 XCTest cases, seven skips, zero failures and 254 passing Swift Testing cases. Headless Chromium checked the local landing page at 360, 768, 1024 and 1280 pixels for heading, Mac download and web window links, viewport fit and artwork placement. The page and share artwork are repository changes.
+
+The first-run changes and review effects are verified in this scope. Continue the Storage-to-Cleanup journey through the visual hierarchy of the first result, explicit provenance and readable group/item details. Apply the same standards in Apps and Duplicates. The product-wide design, physical frame pacing and broader accessibility remain open.

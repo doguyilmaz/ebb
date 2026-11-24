@@ -15,13 +15,32 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertTrue(recoverable.movesToTrash)
         XCTAssertEqual(recoverable.actionTitle, "Move 1 item to Trash")
         XCTAssertFalse(recoverable.recoveryNote.contains("Permanent deletion"))
-        for kind in ["delete", "command", "unknown"] {
+        for kind in ["delete", "empty-trash", "command", "unknown"] {
             let mixed = summary([trash, PlanItem(path: "/dummy/other", safety: "caution", action: FindingAction(kind: kind))])
             XCTAssertFalse(mixed.movesToTrash)
-            XCTAssertTrue(mixed.recoveryNote.contains("cannot be undone"))
-            XCTAssertEqual(mixed.actionTitle, "Remove selected files")
+            XCTAssertTrue(mixed.needsCaution)
+            XCTAssertTrue(mixed.recoveryNote.contains("Other actions have no Undo"))
+            XCTAssertEqual(mixed.actionTitle, "Run reviewed actions")
         }
-        XCTAssertFalse(summary([manual, blocked]).movesToTrash)
+        let kept = summary([manual, blocked])
+        XCTAssertFalse(kept.movesToTrash)
+        XCTAssertFalse(kept.needsCaution)
+        XCTAssertEqual(kept.actionTitle, "No actions to run")
         XCTAssertEqual(summary([]).runnableCount, 0)
+    }
+
+    func testEachIrreversibleActionStatesItsEffectAtTheConfirmation() {
+        for (kind, title, warning) in [
+            ("delete", "Permanently delete 1 item", "cannot be restored"),
+            ("empty-trash", "Empty Trash", "permanently deletes"),
+            ("command", "Run cleanup tools", "cannot undo"),
+        ] {
+            let item = PlanItem(path: "/dummy/item", safety: "caution", action: .init(kind: kind))
+            let plan = Plan(id: "fixture", created: "", expires: "", source: "ui", items: [item])
+            let summary = PlanActionSummary(plan: plan)
+            XCTAssertTrue(summary.needsCaution)
+            XCTAssertEqual(summary.actionTitle, title)
+            XCTAssertTrue(summary.recoveryNote.contains(warning))
+        }
     }
 }

@@ -27,7 +27,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertFalse(map.frame.intersects(row.frame), "Legend rows cannot overlap the map")
                     XCTAssertGreaterThanOrEqual(row.bounds.width, 200)
                 }
-                let labels = ["Storage", "SampleDisk", "Largest items", "Disk details", "free at last scan", "Low at scan", "Ready to review", "Review files", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
+                let labels = ["Scan location", "SampleDisk", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Ready to review", "Review files", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
                 let words = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels {
                     let rect = try XCTUnwrap(words[label], "Visible landing label: " + label)

@@ -145,4 +145,38 @@ final class AppReviewPresentationTests: XCTestCase {
             }
         }
     }
+
+    func testReviewShowsTheActualActionAndRecoveryAboveTheSameFooter() throws {
+        let size = CGSize(width: 820, height: 450)
+        let fixtures = [
+            ("trash", "Move 1 item to Trash", "Restore them from Removed files"),
+            ("delete", "Permanently delete 1 item", "cannot be restored from Removed files"),
+            ("empty-trash", "Empty Trash", "permanently deletes its contents"),
+            ("command", "Run cleanup tools", "cannot undo their changes"),
+        ]
+        for scheme in [ColorScheme.light, .dark] {
+            var footerBaseline: CGFloat?
+            for (kind, action, recovery) in fixtures {
+                let item = PlanItem(path: container, bytes: 8192, safety: "caution", action: .init(kind: kind))
+                let plan = Plan(id: kind, created: "2026-11-17T00:00:00Z", expires: "2100-01-01T00:00:00Z",
+                                source: "ui", items: [item], bytes: 8192)
+                let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
+                    .environment(\.colorScheme, scheme)
+                let (host, window) = AppLibraryFixture.mount(view, size: size,
+                    appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let height: CGFloat = 157
+                let footer = CGRect(x: 0, y: host.isFlipped ? size.height - height : 0,
+                                    width: size.width, height: height)
+                let labels = try RenderedViewText.frames(in: host, labels: [action, recovery, "Review later"], region: footer)
+                let button = try XCTUnwrap(labels[action], kind)
+                let explanation = try XCTUnwrap(labels[recovery], kind)
+                let later = try XCTUnwrap(labels["Review later"], kind)
+                XCTAssertLessThan(later.maxX, button.minX, kind)
+                XCTAssertTrue(host.isFlipped ? explanation.maxY < button.minY : explanation.minY > button.maxY, kind)
+                if let footerBaseline { XCTAssertEqual(button.midY, footerBaseline, accuracy: 2, kind) }
+                else { footerBaseline = button.midY }
+            }
+        }
+    }
 }

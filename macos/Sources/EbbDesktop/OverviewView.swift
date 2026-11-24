@@ -73,7 +73,7 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("Storage").font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                    Text("Scan location").font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.secondary)
                     Text(DiskFormat.locationName(snapshot.root)).font(EbbTheme.title)
                         .lineLimit(1).truncationMode(.middle).help(snapshot.root)
                 }

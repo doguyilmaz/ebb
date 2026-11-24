@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.192 /438**. The first-run screen shows the scan location and read-only boundary beside the first action. The landing copy shares the same promise and replaces general timing claims with the actual workflow. Fifteen focused tests and the signed fixture journey from first scan to saved cleanup review passed. [Evidence and remaining UX gaps](qa/native-first-run-product.md).
+The latest prepared checkpoint is **0.8.193 /439**. Cleanup review names the exact action at confirmation and reserves the Return shortcut for local Trash-only reviews. Storage distinguishes the scan location from the containing disk’s capacity. The share card matches the app and landing copy. Sixty-three focused checks, the exact packaged helper smoke and live permanent-delete and Trash review presentations passed. [Evidence and remaining UX gaps](qa/native-first-run-product.md).
+
+Checkpoint **0.8.192 /438** shows the scan location and read-only boundary beside the first action. The landing copy shares the same promise and replaces general timing claims with the actual workflow. Fifteen focused tests and the signed fixture journey from first scan to saved cleanup review passed.
 
 Checkpoint **0.8.191 /437** retains the chosen popover responder and selection during presentation. The three Apps profiles reserve the same two-line identity height, keeping the actions and file list in place across short and long titles. The signed app passed focused layout and focus tests, the exact packaged helper smoke and isolated foreground Apps and Quick Actions checks. [Evidence and limits](qa/native-popover-focus-and-app-identity.md).
 

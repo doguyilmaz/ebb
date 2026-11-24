@@ -47,7 +47,7 @@ struct PlanReviewView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(EbbTheme.title).tracking(-0.4)
+                    Text(title).font(EbbTheme.title).tracking(-0.4).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Image(systemName: execution?.requiresAttention == true ? "exclamationmark.circle" : finished ? "checkmark.circle" : "checklist")
                         .font(.system(size: 23)).foregroundStyle(execution?.requiresAttention == true ? EbbTheme.orange : EbbTheme.tide).accessibilityHidden(true)
@@ -107,7 +107,7 @@ struct PlanReviewView: View {
                     } else if finished {
                         Text(actions.movesToTrash ? "Items in Trash can be restored from Removed files. Space is freed when Trash is emptied." : actions.recoveryNote)
                     } else {
-                        Text(actions.recoveryNote)
+                        Text(actions.recoveryNote).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                     }
                 }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(2).frame(height: 36, alignment: .leading)
@@ -129,9 +129,11 @@ struct PlanReviewView: View {
                     Spacer()
                     Button(finished ? "Close" : "Review later") { dismiss() }.disabled(busy)
                     if !finished && !approvedElsewhere {
-                        Button(approveOnly ? "Approve for client" : actions.actionTitle) { Task { await run() } }
-                            .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                            .disabled(busy || store.cleaning || invalidReview || !plan.isUnexpired || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
+                        if actions.movesToTrash && !approveOnly {
+                            confirmButton(actions).keyboardShortcut(.defaultAction)
+                        } else {
+                            confirmButton(actions)
+                        }
                     }
                 }
             }.padding(20).background(EbbTheme.panel)
@@ -142,6 +144,13 @@ struct PlanReviewView: View {
                 else if detailedPath != nil { detailedPath = nil }
                 else if !busy { dismiss() }
             }
+    }
+
+    private func confirmButton(_ actions: PlanActionSummary) -> some View {
+        Button(approveOnly ? "Approve for client" : actions.actionTitle,
+               role: actions.needsCaution ? .destructive : nil) { Task { await run() } }
+            .buttonStyle(EbbButtonStyle(tone: .primary))
+            .disabled(busy || store.cleaning || invalidReview || !plan.isUnexpired || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
     }
 
     private func run() async {

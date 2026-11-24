@@ -51,7 +51,11 @@ struct ScanWelcomeView: View {
                     }
                 }.frame(height: 36).padding(.top, 18)
 
-                Label("Scanning never removes files.", systemImage: "eye")
+                Label {
+                    Text("Scanning never removes files.")
+                } icon: {
+                    Image(systemName: "eye").accessibilityHidden(true)
+                }
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .padding(.top, 14)
             }
@@ -75,7 +79,7 @@ struct ScanWelcomeView: View {
                     Text("Scan location").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Text(DiskFormat.locationName(location)).font(EbbTheme.heading)
                         .lineLimit(1).truncationMode(.middle).help(location)
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                }.accessibilityElement(children: .combine).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Choose a location…") { store.showStoragePicker = true }
                     .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                     .fixedSize().disabled(store.working)
