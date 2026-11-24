@@ -7,18 +7,32 @@ import XCTest
 @MainActor
 final class FirstScanWorkspaceTests: XCTestCase {
     func testFirstScanKeepsItsWelcomeAnchorsAndReportsWorkInPlace() async throws {
+        try await checkFirstScan(appearance: "light", scheme: .light)
+        try await checkFirstScan(appearance: "dark", scheme: .dark)
+    }
+
+    private func checkFirstScan(appearance: String, scheme: ColorScheme) async throws {
         let store = EbbStore()
         store.status = status()
-        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store), size: CGSize(width: 1200, height: 740))
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).environment(\.colorScheme, scheme),
+            size: CGSize(width: 1200, height: 740), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
         defer { window.contentView = nil }
         let footer = CGRect(x: 88, y: 704, width: 390, height: 36)
-        let welcome = CGRect(x: 265, y: 165, width: 740, height: 390)
-        let heading = "See what is taking up space"
-        let idle = try RenderedViewText.frames(in: host, labels: [heading, "Start scan"], region: welcome)
+        let welcome = CGRect(x: 115, y: 130, width: 600, height: 454)
+        let heading = "See where"
+        let idle = try RenderedViewText.frames(in: host, labels: [heading, "space goes", "Start scan", "Scan location",
+            "Owned samples", "Choose a location", "Scanning never removes files"], region: welcome)
         let initialHeading = try XCTUnwrap(idle[heading])
         let headingTop = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first)
         let headingStart = try XCTUnwrap(RenderedHeadingPixels.leadingEdges(in: host, headings: [initialHeading]).first)
         let initialAction = try XCTUnwrap(idle["Start scan"])
+        XCTAssertNotNil(idle["space goes"])
+        XCTAssertNotNil(idle["Scan location"])
+        XCTAssertNotNil(idle["Choose a location"])
+        let location = try XCTUnwrap(idle["Owned samples"])
+        let protection = try XCTUnwrap(idle["Scanning never removes files"])
+        XCTAssertLessThan(location.maxY, initialAction.minY)
+        XCTAssertLessThan(initialAction.maxY, protection.minY)
         let initialFooter = try XCTUnwrap(try RenderedViewText.frames(in: host, labels: ["Ready to scan"], region: footer)["Ready to scan"])
         let divider = CGRect(x: 510, y: 701, width: 190, height: 6)
         func dividerPixels() throws -> Data {
@@ -27,6 +41,14 @@ final class FirstScanWorkspaceTests: XCTestCase {
             return try RenderedViewPixels.bytes(in: bitmap, pointSize: host.bounds.size, topRect: divider)
         }
         let initialDivider = try dividerPixels()
+
+        func capture(_ stage: String) throws {
+            guard let directory = ProcessInfo.processInfo.environment["EBB_FIRST_SCAN_RENDER_DIR"] else { return }
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let path = URL(fileURLWithPath: directory).appendingPathComponent("\(stage)-\(appearance).png")
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: path)
+        }
 
         func check(_ feedback: String, action: String? = nil, stage: String) throws {
             host.layoutSubtreeIfNeeded()
@@ -43,13 +65,10 @@ final class FirstScanWorkspaceTests: XCTestCase {
                 XCTAssertEqual(label.midY, initialFooter.midY, accuracy: 2, stage)
             } else { XCTFail("Footer: \(stage)") }
             XCTAssertEqual(try dividerPixels(), initialDivider, "Footer divider: \(stage)")
-            if let directory = ProcessInfo.processInfo.environment["EBB_FIRST_SCAN_RENDER_DIR"] {
-                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-                host.cacheDisplay(in: host.bounds, to: bitmap)
-                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(stage + ".png"))
-            }
+            try capture(stage)
         }
 
+        try capture("idle")
         store.liveScan.command = .starting(.full, root: "/Owned samples")
         try check("Starting full scan", stage: "starting")
         store.accept(status(running: true))
