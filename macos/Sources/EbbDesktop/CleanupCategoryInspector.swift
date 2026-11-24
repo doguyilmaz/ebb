@@ -3,6 +3,7 @@ import SwiftUI
 struct CleanupCategoryInspector: View {
     @ObservedObject var store: EbbStore
     let group: CleanupGroup
+    let showSummary: () -> Void
     let inspect: (String) -> Void
 
     var body: some View {
@@ -19,9 +20,10 @@ struct CleanupCategoryInspector: View {
                     Text("Estimated size").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
-            HStack {
+            HStack(spacing: 20) {
                 Text("Item").font(.system(size: 13, weight: .medium))
                 Spacer()
+                Button("Cleanup summary", action: showSummary).buttonStyle(.borderless)
                 Text("Size").font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.muted)
                     .padding(.trailing, 24)
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)

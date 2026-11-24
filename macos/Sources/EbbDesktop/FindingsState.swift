@@ -30,8 +30,8 @@ final class FindingsState: ObservableObject {
     @Published var inspectedKey: String?
     @Published var inspectorPage: FindingInspectorPage = .overview
 
-    func inspect(_ key: String) {
-        if key != inspectedKey, inspectorPage == .details { inspectorPage = .overview }
+    func inspect(_ key: String?) {
+        if key == nil || (key != inspectedKey && inspectorPage == .details) { inspectorPage = .overview }
         inspectedKey = key
     }
 

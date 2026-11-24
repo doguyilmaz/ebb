@@ -59,6 +59,15 @@ For visual critique, put detail into the product’s graphics and content, audit
 
 Use the writing guides to check onboarding and product copy. Use the codebase guide when there is an identified maintenance or reliability problem. [No AI Slop](https://www.skills.sh/petergyang/no-ai-slop/no-ai-slop), [Cursor Unslop](https://www.skills.sh/cursor/plugins/unslop), [Untangle Codebase](https://github.com/caldoai/skills/blob/main/skills/untangle-codebase/SKILL.md).
 
+### Apple frameworks and Xcode skills
+
+The public introduction to the Code with Beto guide describes evaluating each framework’s availability and access requirements. Its detailed catalogue requires membership. Ebb’s native deployment target is macOS 12. [Apple Frameworks for App Builders](https://codewithbeto.dev/blog/apple-frameworks-for-app-builders).
+
+- Use `OSSignposter` for local Instruments measurements of startup, scan-result readiness and workspace transitions. Record phase names without file paths. Measure first visible results and frame pacing separately from background request completion. The API is available on macOS 12. [Apple OSSignposter](https://developer.apple.com/documentation/os/ossignposter).
+- The image comparison already uses Vision and ImageIO. PDFs already use a bounded Core Graphics renderer. Quick Look thumbnailing could extend presentation to other file types after a deliberate preview request with a verified local file. Preview results carry no cleanup authority. [Apple Quick Look Thumbnailing](https://developer.apple.com/documentation/quicklookthumbnailing/qlthumbnailgenerator).
+- App Intents can expose actions to Shortcuts on supported macOS versions. Start by evaluating navigation and read-only actions such as opening the last Storage result. `AppIntent` requires macOS 13, so the current command palette and menus remain available on macOS 12. [Apple AppIntent](https://developer.apple.com/documentation/appintents/appintent).
+- Apple confirms that Xcode 27 includes SwiftUI Specialist and What’s New in SwiftUI and supports exporting the skills. Use Specialist for view identity and state updates when available. The displayed App Resizability skill focuses on UIKit scenes and iOS window APIs. Use AppKit and SwiftUI guidance for ebb’s native Mac window. [Apple’s SwiftUI session](https://developer.apple.com/videos/play/wwdc2026/269/), [Apple’s UIKit modernization session](https://developer.apple.com/videos/play/wwdc2026/278/).
+
 ## Required work, retained in full
 
 - Revisit Storage, Browse, Cleanup, Apps, Duplicates, Settings and secondary tools together. Improve readability, layout, brand character, discoverability and measured interaction responsiveness; preserve features rather than compressing everything or removing advanced screens.

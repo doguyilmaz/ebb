@@ -24,7 +24,7 @@ struct CleanupWorkspaceLayoutTests {
                 case "empty-scan": labels = ["No cleanup items in this scan", "Browse this scan"]
                 case "filtered": labels = ["No matching cleanup items", "Clear filters"]
                 case "failed": labels = ["read cleanup items", "Try again"]
-                default: labels = ["Showing the previous list", "Try again", "Downloaded installers"]
+                default: labels = ["Showing the previous list", "Try again", "Cleanup summary"]
                 }
                 let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).environment(\.colorScheme, scheme)
                     .background(EbbTheme.paper), appearance: NSAppearance(named: name == "dark" ? .darkAqua : .aqua))
@@ -38,6 +38,57 @@ struct CleanupWorkspaceLayoutTests {
                     #expect(!checkbox.isEnabled)
                 }
             }
+        }
+    }
+
+    @Test func openingCleanupLeavesInspectionToTheUserAndPreservesTheirReviewToggles() async throws {
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let store = CleanupWorkspaceFixture.store(ignored: true)
+            let build = FindingView(id: "build-output", ruleId: "build", title: "Old build output", category: "build-artifact",
+                safety: "regenerable", bytes: 8_589_934_592, alloc: 8_589_934_592,
+                targets: [Target(path: "/Users/sample/Projects/Archive/.build", bytes: 8_589_934_592, alloc: 8_589_934_592)],
+                why: "The build generated this folder.", impact: "The project will rebuild when you next open it.",
+                actions: [.init(kind: "delete")])
+            store.findings.insert(build, at: 0)
+            store.findingsState.all.insert(build, at: 0)
+            let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).buttonStyle(EbbButtonStyle())
+                .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+
+            let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+            let area = CGRect(x: 435, y: 112, width: 670, height: 582)
+            let labels = ["Cleanup summary", "Available to review", "Guidance only", "Ignored", "Delete permanently", "Review this item"]
+            let initial = try RenderedViewText.frames(in: host, labels: labels, region: area)
+            #expect(outline.selectedRow == -1)
+            #expect(store.selectedFindings.isEmpty)
+            for label in labels.prefix(4) { #expect(initial[label] != nil, "\(label) · \(appearance)") }
+            #expect(initial["Delete permanently"] == nil)
+            #expect(initial["Review this item"] == nil)
+            let outlineScroll = try #require(outline.enclosingScrollView)
+            let before = outlineScroll.frame
+            let root = try #require(outline.item(atRow: 0) as? CleanupOutlineNode)
+            #expect(root.key == "category:build-artifact")
+
+            outline.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            #expect(store.findingsState.inspectedKey == root.key)
+            #expect(store.selectedFindings.isEmpty)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let inspected = try RenderedViewText.frames(in: host, labels: labels, region: area)
+            #expect(inspected["Delete permanently"] != nil)
+            #expect(inspected["Review this item"] != nil)
+            #expect(inspected["Available to review"] == nil)
+            #expect(outlineScroll.frame == before)
+
+            store.selectedFindings = [build.id]
+            store.findingsState.inspectorPage = .locations
+            store.findingsState.inspect(nil)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            #expect(outline.selectedRow == -1)
+            #expect(store.findingsState.inspectorPage == .overview)
+            #expect(store.selectedFindings == [build.id])
+            #expect(outlineScroll.frame == before)
         }
     }
 

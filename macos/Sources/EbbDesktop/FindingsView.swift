@@ -75,18 +75,23 @@ struct FindingsView: View {
                 }.frame(width: 420)
                 WorkspaceDivider(axis: .vertical)
                 if let inspected {
+                    let showSummary = { state.inspect(nil) }
                     switch inspected.content {
                     case .finding(let finding):
-                        FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage, locationsState: state.locations).id(finding.id)
+                        FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
+                            locationsState: state.locations, showSummary: showSummary).id(finding.id)
                     case .category(let group):
                         if group.findings.count == 1, let finding = group.findings.first {
-                            FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage, locationsState: state.locations).id(finding.id)
+                            FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
+                                locationsState: state.locations, showSummary: showSummary).id(finding.id)
                         } else {
-                            CleanupCategoryInspector(store: store, group: group) { key in
+                            CleanupCategoryInspector(store: store, group: group, showSummary: showSummary) { key in
                                 state.expandedGroups.insert(group.category); state.inspect(key)
                             }
                         }
                     }
+                } else if !listed.isEmpty {
+                    CleanupFindingsSummary(findings: listed)
                 } else {
                     emptyPanel(hasItems: !all.isEmpty)
                 }
@@ -150,7 +155,6 @@ struct FindingsView: View {
             if let group = groups.first(where: { "category:" + $0.category == key }) { return (key, .category(group)) }
             if let finding = findings.first(where: { "finding:" + $0.id == key }) { return (key, .finding(finding)) }
         }
-        guard let first = groups.first else { return nil }
-        return ("category:" + first.category, .category(first))
+        return nil
     }
 }

@@ -20,7 +20,7 @@ struct DashboardCategoriesView: View {
                 if !expanded { ChartExpandButton(chart: .categories) { store.expandedChart = .categories }.disabled(phase != .ready) }
             }
             ForEach(Array(categories.prefix(expanded ? categories.count : 6).enumerated()), id: \.element.name) { index, category in
-                Button { store.findingsState.safety = "all"; store.findingsState.filter = ""; store.findingCategory = category.name; store.section = .findings } label: {
+                Button { store.showCleanup(category: category.name) } label: {
                     VStack(spacing: 7) {
                         HStack {
                             Text(EbbCategory.title(category.name)).font(.system(size: 13))

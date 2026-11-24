@@ -45,3 +45,13 @@ The mounted workspace test covers light and dark appearances at 1200 × 740 poin
 Argent opened and canceled the picker in an isolated macOS QA copy. The displayed Studio Review folder scanned, the saved result appeared, and Review files opened Cleanup. The same 15-step replay passed twice from fresh fixture state. All 20 original file hashes remained unchanged. The QA copy used the current Swift executable and the helper from build 445. The signed 446 package’s exact helper passed the native integration smoke, including isolated Trash and byte-for-byte undo. The local product page loaded its first native preview and fit Chrome widths of 360, 768, 1024 and 1440 pixels. [Native Storage sample](../../site/public/img/storage-native.webp).
 
 The first Cleanup visit may display a permanent-delete consequence for the automatically inspected category while there is still no selected file. This needs a clear first decision and explicit review context. The redesign, design acceptance and physical frame pacing remain open. [Product direction](../NATIVE-REDESIGN.md#product-direction).
+
+## First visit to Cleanup
+
+Build **0.8.201 /447** starts with an unselected outline and a summary of the current view. The summary counts reviewable findings, guidance and any ignored items shown. Opening a row inspects it. Its checkbox separately includes eligible items in the review. An explicit category link from Storage still opens that category. Cleanup summary in the inspector returns to the summary and keeps the checked items.
+
+Mounted light and dark tests started with a permanent-delete category as the largest result. The first view had zero selected rows or checked items. Selecting the row showed the consequence and the individual review control. Returning to the summary preserved checked items and the outline viewport frame. Filtered, empty, retained and failed cases ran in the same focused suite.
+
+The live route from Storage opened the summary. Inspecting Old projects revealed Delete permanently with zero items checked. Checking the item, returning to the summary and opening the bulk review showed the exact `node_modules` path and consequence. Discarding the review returned to the same checked item. The 28-step flow passed twice and the 20 files in the isolated Studio Review fixture matched their original hashes. The QA copy paired the current Swift executable with the 446 helper. The exact signed 447 helper passed the separate integration smoke test.
+
+The full Swift suite ran 849 XCTest cases with seven opt-in skips and 266 Swift Testing cases. Both suites passed. Build 446's bundle and executable hashes remained the same.

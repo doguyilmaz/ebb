@@ -30,10 +30,7 @@ struct DashboardCleanupView: View {
                 .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
             Spacer(minLength: 0)
             Button {
-                store.findingsState.safety = "all"
-                store.findingsState.filter = ""
-                store.findingCategory = nil
-                store.section = .findings
+                store.showCleanup()
             } label: {
                 HStack { Text("Review files"); Spacer(); Image(systemName: "arrow.right") }.font(.system(size: 14, weight: .semibold))
             }.buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)

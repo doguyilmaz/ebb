@@ -6,12 +6,15 @@ struct FindingInspectorView: View {
     let finding: FindingView
     @Binding var page: FindingInspectorPage
     let locationsState: FindingLocationsState
+    let showSummary: (() -> Void)?
     @State private var ignoring = false
     @State private var showsNote = false
 
-    init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState) {
+    init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState,
+         showSummary: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; _page = page
         self.locationsState = locationsState
+        self.showSummary = showSummary
     }
     private var ignored: Bool { finding.ignored }
 
@@ -40,6 +43,9 @@ struct FindingInspectorView: View {
                     Text("Details").tag(FindingInspectorPage.details)
                 }.pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
+                if let showSummary {
+                    Button("Cleanup summary", action: showSummary).buttonStyle(.borderless)
+                }
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
             WorkspaceDivider()
             if page == .locations {
