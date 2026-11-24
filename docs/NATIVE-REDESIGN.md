@@ -44,6 +44,21 @@ Build a distinctive, readable native Mac utility around clear tasks and visible 
 
 The next navigation/quick-action design should explain tasks in short phrases and group related operations. It must preserve every current destination/action and native keyboard/accessibility behavior. A long undifferentiated action menu is insufficient. Settings needs a task-based information hierarchy; contextual hints replace a forced tutorial. Stop/scan icons and progress must communicate actual state without shifting the workspace. A successful redesign includes the entire journey from starting work through reviewing and understanding its result.
 
+## Product direction
+
+**See where space goes. Decide what stays.** Start with a person whose Mac is running low on space. They should be able to choose a familiar folder, see what it contains and understand the effect of their next action. The public product page should show that same sequence using the native app with clearly identified sample data. Advanced comparisons, package tools and command-line access stay discoverable when they serve the current task.
+
+- Use the ebb rings as a recognizable mark at arrival and as working visual language in storage maps. Let the data determine chart colors. Use the tide accent for the primary action and keep states such as stale data, loss of access and permanent deletion visually distinct.
+- Keep scope, result freshness and the next action visible. Separate estimates from selected effects. For a change, name the exact target, the action and the recovery route before confirmation. Leave uncertain data available for inspection.
+- Let native windows, menus, keyboard focus, Finder integration and scroll behavior carry repeated interactions. Use matching baselines and shared spacing for comparable panes. Reserve space for progress and recovery, and keep content anchored through state changes. Review first draw as well as settled layouts.
+- Review a complete task at home size in light and dark appearances. Look for hidden primary actions, orphaned labels, clipped names and sudden geometry changes. Evaluate the screen with ordinary and unusually long data. Check pointer and keyboard access even when the static layout already passes.
+
+For native window, pointer and keyboard behavior, use Apple’s platform guidance and the macOS design references. Check API availability against the macOS 12 deployment target. [Apple macOS design](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos), [macOS App Design](https://skills.sh/heyimjames/ios-design-skills/macos-app-design), [macOS UI Design Critic](https://skills.sh/yankewei/agent-skills/macos-ui-design-critic).
+
+For visual critique, put detail into the product’s graphics and content, audit density and compare the rendered states. Apply motion only where it helps track a change. [Damir Sokolovsky’s Unslop](https://github.com/heydamir/unslop), [Frontend Design](https://www.ui-skills.com/skills/anthropics/frontend-design), [Better UI](https://www.ui-skills.com/skills/jakubkrehel/better-ui), [Interface Design](https://www.ui-skills.com/skills/dammyjay93/interface-design), [12 Principles of Animation](https://www.ui-skills.com/skills/raphaelsalaja/12-principles-of-animation).
+
+Use the writing guides to check onboarding and product copy. Use the codebase guide when there is an identified maintenance or reliability problem. [No AI Slop](https://www.skills.sh/petergyang/no-ai-slop/no-ai-slop), [Cursor Unslop](https://www.skills.sh/cursor/plugins/unslop), [Untangle Codebase](https://github.com/caldoai/skills/blob/main/skills/untangle-codebase/SKILL.md).
+
 ## Required work, retained in full
 
 - Revisit Storage, Browse, Cleanup, Apps, Duplicates, Settings and secondary tools together. Improve readability, layout, brand character, discoverability and measured interaction responsiveness; preserve features rather than compressing everything or removing advanced screens.

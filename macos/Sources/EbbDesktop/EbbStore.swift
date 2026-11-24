@@ -255,6 +255,7 @@ final class EbbStore: ObservableObject {
             reviewQueueActionError = nil
             eventWarning = nil
             liveScan.notice = nil
+            liveScan.firstScanLocation = nil
             liveOperations.duplicates = nil
             accept(initial)
             duplicates = currentDuplicates
@@ -282,6 +283,7 @@ final class EbbStore: ObservableObject {
         maintenanceRequest = nil
         liveScan.command = .idle
         liveScan.stopRequested = false
+        liveScan.firstScanLocation = nil
         cancelRefresh()
         cancelReviewRefresh()
         showServiceSettings = false
@@ -338,6 +340,10 @@ final class EbbStore: ObservableObject {
         liveScan.notice = nil
         liveScan.stopped = false
         liveScan.stopRequested = false
+        if previous == nil {
+            liveScan.firstScanLocation = bindChosenLocation ? .unverified(location) :
+                identity.map { .verified(path: location, identity: $0) }
+        }
         liveScan.command = .starting(readsAllFolders ? .full : .changes, root: location)
         defer { if self.client === client { busyAction = nil; liveScan.command = .idle } }
         do {
@@ -350,6 +356,9 @@ final class EbbStore: ObservableObject {
                     return
                 }
                 identity = selection.identity
+                if previous == nil && status?.last == nil {
+                    liveScan.firstScanLocation = .verified(path: location, identity: selection.identity)
+                }
                 busyAction = "Starting scan…"
             }
             let _: ScanState = try await client.post(identity == nil ? "/scans" : "/storage/scans", body: ScanRequest(root: location, full: readsAllFolders, expectedRootIdentity: identity))

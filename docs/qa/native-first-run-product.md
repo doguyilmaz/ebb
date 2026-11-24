@@ -29,3 +29,19 @@ Sixty-three focused checks passed, including stable footer positions for each ac
 The full Swift run finished with 834 XCTest cases, seven skips, zero failures and 254 passing Swift Testing cases. Headless Chromium checked the local landing page at 360, 768, 1024 and 1280 pixels for heading, Mac download and web window links, viewport fit and artwork placement. The page and share artwork are repository changes.
 
 The first-run changes and review effects are verified in this scope. Continue the Storage-to-Cleanup journey through the visual hierarchy of the first result, explicit provenance and readable group/item details. Apply the same standards in Apps and Duplicates. The product-wide design, physical frame pacing and broader accessibility remain open.
+
+## First scan scope and brand
+
+Build **0.8.200 /446** brings the spectrum rings and the two results of scanning into the same opening view. The location row shows a chosen folder’s full path when it fits and preserves the full path in its help. The first scan keeps its verified folder identity after a stop. The toolbar, application menu, menu bar and command palette use the same full-scan command. Unverified or unavailable folders require another selection.
+
+| Before | After | What this changes |
+| --- | --- | --- |
+| The brand mark sat next to a generic description. | The mark sits above a short guide to the Storage result and file review. At the minimum window size the scan controls and both guide rows fit without an outer scroller. | The first action and what follows it can be read together. |
+| A stopped first folder scan returned the opening view to the engine default. | The first scan retains the selected location and verified identity for retry. | The person can retry the folder they chose. |
+| A separate illustrated disk bar led the public product page. | The page shows the rendered native Storage workspace with clearly identified studio sample data. | People can see the interface they will use before downloading. |
+
+The mounted workspace test covers light and dark appearances at 1200 × 740 points. It checks unchanged headline, action and footer anchors during scan, analysis and stop. Command tests check the same folder and identity on retry and require explicit reselection after failed verification or lost location. The full Swift package ran 849 XCTest cases with seven opt-in skips and 265 Swift Testing cases, with zero failures.
+
+Argent opened and canceled the picker in an isolated macOS QA copy. The displayed Studio Review folder scanned, the saved result appeared, and Review files opened Cleanup. The same 15-step replay passed twice from fresh fixture state. All 20 original file hashes remained unchanged. The QA copy used the current Swift executable and the helper from build 445. The signed 446 package’s exact helper passed the native integration smoke, including isolated Trash and byte-for-byte undo. The local product page loaded its first native preview and fit Chrome widths of 360, 768, 1024 and 1440 pixels. [Native Storage sample](../../site/public/img/storage-native.webp).
+
+The first Cleanup visit may display a permanent-delete consequence for the automatically inspected category while there is still no selected file. This needs a clear first decision and explicit review context. The redesign, design acceptance and physical frame pacing remain open. [Product direction](../NATIVE-REDESIGN.md#product-direction).

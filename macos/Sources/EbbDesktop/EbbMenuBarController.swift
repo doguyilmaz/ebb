@@ -84,7 +84,7 @@ final class EbbMenuBarController: NSObject, NSMenuDelegate {
     @objc private func openApps() { store?.showAppsPage(.library); openWorkspace() }
     @objc private func openLeftBehind() { store?.showAppsPage(.leftovers); openWorkspace() }
     @objc private func largeFiles() { store?.showLargeFiles(); openWorkspace() }
-    @objc private func fullScan() { openWorkspace(); Task { [weak store] in await store?.scan(root: store?.status?.last?.root, full: true) } }
+    @objc private func fullScan() { openWorkspace(); Task { [weak store] in await store?.scanCurrentLocation() } }
     @objc private func checkChanges() { openWorkspace(); Task { [weak store] in await store?.scan(root: store?.status?.last?.root, full: false) } }
     @objc private func stopScan() { Task { [weak store] in await store?.stopScan() } }
     @objc private func quit() { NSApp.terminate(nil) }

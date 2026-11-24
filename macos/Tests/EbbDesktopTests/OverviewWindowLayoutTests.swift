@@ -39,6 +39,19 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("storage-\(dense ? "dense" : "default")-\(Int(size.width))-\(appearance).png"))
+                    if dense, size.width == 1292, scheme == .dark {
+                        let studio = try OverviewFixture.store(slice: DenseDiskMapFixture.slice(rootName: "Studio Files", folders: [
+                            "Notes", "Fonts", "Fonts in use", "Slides", "Design", "Audio", "References", "Downloads",
+                            "Exports", "Archive", "Photos", "Projects"
+                        ]))
+                        let (workspace, workspaceWindow) = AppLibraryFixture.mount(EbbWorkspaceView(store: studio).environment(\.colorScheme, scheme),
+                            size: CGSize(width: 1380, height: 900), appearance: window.appearance)
+                        defer { workspaceWindow.contentView = nil }
+                        let render = try XCTUnwrap(workspace.bitmapImageRepForCachingDisplay(in: workspace.bounds))
+                        workspace.cacheDisplay(in: workspace.bounds, to: render)
+                        try XCTUnwrap(render.representation(using: .png, properties: [:]))
+                            .write(to: URL(fileURLWithPath: directory).appendingPathComponent("storage-workspace-dark.png"))
+                    }
                 }
               }
             }

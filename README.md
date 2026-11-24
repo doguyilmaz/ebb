@@ -3,7 +3,7 @@
 <p align="center">See where space goes. Decide what stays.</p>
 <p align="center"><a href="https://ebb.doguyilmaz.com">ebb.doguyilmaz.com</a></p>
 
-ebb is a small macOS app (12 or later) with the `ebb` command inside. It has a fast parallel scanner and findings that explain what is large and whether it is safe to remove. It also has a local web window, a background service, a CLI and an MCP server for AI agents. Nothing leaves your Mac.
+ebb is a native Mac app for finding what takes up space and reviewing what you could remove. Scan your Mac or a folder you choose, explore its largest files and see what would happen before you confirm a cleanup. Scan data stays on your Mac. Requires macOS 12 or later. The local web window, CLI and MCP server use the same background service.
 
 ## Install
 
@@ -22,7 +22,7 @@ ebb         # the overview in the terminal
 
 The first `ebb open` asks whether ebb should keep running in the background. It then starts at login, keeps scans fresh and warns when space runs low. `ebb serve` runs it in a terminal instead, on 127.0.0.1:47340.
 
-The first scan reads the whole data volume, in about a minute for 6 million files. Later scans read only the folders that changed, usually in seconds.
+The first scan reads the location you choose. A check for changes can reuse the previous scan and read just the folders that changed. Use a full scan to read the whole location again.
 
 ### Full Disk Access
 

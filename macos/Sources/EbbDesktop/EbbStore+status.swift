@@ -5,7 +5,11 @@ extension EbbStore {
         let scanChanged = status?.last?.id != newStatus.last?.id
         let rootChanged = status?.last?.root != newStatus.last?.root
         if newStatus.scan.running || status?.last != newStatus.last { liveScan.notice = nil }
-        if status?.last != newStatus.last { liveScan.stopped = false; liveScan.stopRequested = false }
+        if status?.last != newStatus.last {
+            liveScan.stopped = false
+            liveScan.stopRequested = false
+            if newStatus.last != nil { liveScan.firstScanLocation = nil }
+        }
         if newStatus.scan.running && !liveScan.stopRequested { liveScan.stopped = false }
         if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
         if newStatus.scan.error == "context canceled" { liveScan.stopped = true }

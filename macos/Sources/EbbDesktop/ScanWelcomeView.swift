@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct ScanWelcomeView: View {
-    private static let mark = EbbBrandMark.image(size: 254, bands: true, monochrome: false)
-
     @ObservedObject var store: EbbStore
     @ObservedObject private var live: LiveScanState
 
@@ -17,28 +15,35 @@ struct ScanWelcomeView: View {
     private var feedback: String? {
         if let activity = live.activityTitle(isRunning: store.scanRunning) { return activity }
         if let notice = live.notice { return notice.summary }
+        if locationNeedsChoice { return "Choose this location again." }
         return live.stopped ? "Scan stopped" : nil
     }
 
     private var location: String {
         if case .starting(_, let root) = live.command { return root }
         if store.scanRunning, let root = store.status?.scan.root { return root }
-        return store.status?.defaultRoot ?? "/System/Volumes/Data"
+        if case .locationUnavailable(let path?) = live.notice { return path }
+        return live.firstScanLocation?.path ?? store.status?.defaultRoot ?? "/System/Volumes/Data"
+    }
+
+    private var locationNeedsChoice: Bool {
+        if case .unverified = live.firstScanLocation { return true }
+        return live.notice?.needsLocationChoice == true
     }
 
     var body: some View {
-        HStack(spacing: 64) {
+        HStack(spacing: 72) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("See where\nspace goes.")
-                    .font(.system(size: 54, weight: .semibold))
-                    .tracking(-2)
+                    .font(.system(size: 60, weight: .medium))
+                    .tracking(-2.8)
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Find large files and forgotten downloads. Review what to keep after the scan.")
+                Text("Find what’s taking up room on your Mac. Scan a disk or start with a folder you know.")
                     .font(.system(size: 17)).foregroundStyle(EbbTheme.secondary)
                     .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 380, alignment: .leading)
-                    .padding(.top, 14)
+                    .frame(maxWidth: 352, alignment: .leading)
+                    .padding(.top, 16)
 
                 scope.padding(.top, 28)
 
@@ -46,25 +51,25 @@ struct ScanWelcomeView: View {
                     scanButton
                     if let feedback {
                         Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)
-                            .foregroundStyle(live.notice == nil ? EbbTheme.secondary : EbbTheme.orange)
+                            .foregroundStyle(live.notice == nil && !locationNeedsChoice ? EbbTheme.secondary : EbbTheme.orange)
                             .help(feedback)
                     }
-                }.frame(height: 36).padding(.top, 18)
+                }.frame(height: 40).padding(.top, 19)
 
                 Label {
                     Text("Scanning never removes files.")
                 } icon: {
-                    Image(systemName: "eye").accessibilityHidden(true)
+                    Image(systemName: "lock.shield").accessibilityHidden(true)
                 }
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .padding(.top, 14)
             }
-            .frame(maxWidth: 460, alignment: .leading)
+            .frame(maxWidth: 432, alignment: .leading)
 
-            artwork
+            ScanWelcomeGuide()
         }
         .padding(.horizontal, 48)
-        .frame(maxWidth: 1000)
+        .frame(maxWidth: 1032)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -72,19 +77,23 @@ struct ScanWelcomeView: View {
         VStack(spacing: 0) {
             WorkspaceDivider()
             HStack(spacing: 16) {
-                Image(systemName: "internaldrive")
+                Image(systemName: DiskFormat.locationName(location) == "This Mac" ? "internaldrive" : "folder")
                     .font(.system(size: 20, weight: .medium)).foregroundStyle(EbbTheme.tide)
                     .frame(width: 28).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Scan location").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Text(DiskFormat.locationName(location)).font(EbbTheme.heading)
                         .lineLimit(1).truncationMode(.middle).help(location)
+                    if DiskFormat.locationName(location) != "This Mac" {
+                        Text(location).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                            .lineLimit(1).truncationMode(.middle).help(location)
+                    }
                 }.accessibilityElement(children: .combine).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Choose a location…") { store.showStoragePicker = true }
                     .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                    .fixedSize().disabled(store.working)
+                    .fixedSize().disabled(store.client == nil || store.working)
             }
-            .frame(height: 62)
+            .frame(height: 75)
             WorkspaceDivider()
         }
     }
@@ -93,24 +102,13 @@ struct ScanWelcomeView: View {
         Button {
             Task {
                 if store.scanRunning { await store.stopScan() }
-                else { await store.scan(full: true) }
+                else { await store.scanCurrentLocation() }
             }
         } label: {
-            Text(actionTitle).frame(width: 98)
+            Text(actionTitle).frame(width: 108)
         }.buttonStyle(.borderedProminent).controlSize(.large)
             .tint(store.scanRunning ? EbbTheme.warningFill : EbbTheme.tideFill)
-            .disabled(live.command.isPending || store.busyAction != nil || (!store.scanRunning && store.working))
-    }
-
-    private var artwork: some View {
-        ZStack {
-            Circle().fill(RadialGradient(colors: [EbbTheme.tide.opacity(0.10), EbbTheme.paper], center: .center,
-                                        startRadius: 30, endRadius: 174))
-            Circle().strokeBorder(EbbTheme.line.opacity(0.8), lineWidth: 1)
-            Circle().strokeBorder(EbbTheme.line.opacity(0.55), lineWidth: 1).padding(17)
-            Image(nsImage: Self.mark).frame(width: 254, height: 254)
-        }
-        .frame(width: 346, height: 346)
-        .accessibilityHidden(true)
+            .disabled(store.client == nil || live.command.isPending || store.busyAction != nil ||
+                (!store.scanRunning && (store.working || locationNeedsChoice)))
     }
 }

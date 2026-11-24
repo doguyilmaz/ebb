@@ -14,6 +14,7 @@ final class FirstScanWorkspaceTests: XCTestCase {
     private func checkFirstScan(appearance: String, scheme: ColorScheme) async throws {
         let store = EbbStore()
         store.status = status()
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "layout-only"))
         let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).environment(\.colorScheme, scheme),
             size: CGSize(width: 1200, height: 740), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
         defer { window.contentView = nil }
@@ -22,6 +23,14 @@ final class FirstScanWorkspaceTests: XCTestCase {
         let heading = "See where"
         let idle = try RenderedViewText.frames(in: host, labels: [heading, "space goes", "Start scan", "Scan location",
             "Owned samples", "Choose a location", "Scanning never removes files"], region: welcome)
+        let guideLabels = ["After the scan", "Explore your storage", "Review what could go", "before you confirm"]
+        let guide = try RenderedViewText.frames(in: host, labels: guideLabels,
+            region: CGRect(x: 655, y: 130, width: 525, height: 490))
+        for label in guideLabels { XCTAssertNotNil(guide[label], "First-run guide: \(label)") }
+        let guideTitle = try XCTUnwrap(guide["After the scan"])
+        XCTAssertGreaterThan(guideTitle.minX, try XCTUnwrap(idle["Choose a location"]).maxX)
+        XCTAssertLessThan(guideTitle.maxY, try XCTUnwrap(guide["Review what could go"]).minY)
+        XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSScrollView })
         let initialHeading = try XCTUnwrap(idle[heading])
         let headingTop = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first)
         let headingStart = try XCTUnwrap(RenderedHeadingPixels.leadingEdges(in: host, headings: [initialHeading]).first)
@@ -69,7 +78,9 @@ final class FirstScanWorkspaceTests: XCTestCase {
         }
 
         try capture("idle")
-        store.liveScan.command = .starting(.full, root: "/Owned samples")
+        let chosen = "/Owned samples/Selected folder"
+        store.liveScan.firstScanLocation = .verified(path: chosen, identity: "chosen-identity")
+        store.liveScan.command = .starting(.full, root: chosen)
         try check("Starting full scan", stage: "starting")
         store.accept(status(running: true))
         store.liveScan.command = .idle
@@ -83,9 +94,12 @@ final class FirstScanWorkspaceTests: XCTestCase {
         store.accept(status())
         store.liveScan.command = .idle
         try check("Scan stopped", action: "Start scan", stage: "stopped")
+        let kept = try RenderedViewText.frames(in: host, labels: ["Selected folder"], region: welcome)
+        XCTAssertNotNil(kept["Selected folder"])
         XCTAssertNil(store.status?.last)
 
         store.accept(status(last: .init(id: "first", time: "2026-11-18T05:50:00Z", root: "/Owned samples", used: 400, free: 600, files: 340)))
+        store.overviewReads = Dictionary(uniqueKeysWithValues: OverviewReadPart.allCases.map { ($0, .ready) })
         host.layoutSubtreeIfNeeded()
         let saved = try RenderedViewText.frames(in: host, labels: [heading, "What is taking up space"])
         XCTAssertNil(saved[heading])

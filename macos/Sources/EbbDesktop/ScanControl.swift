@@ -15,7 +15,7 @@ struct ScanControl: View {
         Button {
             Task {
                 if store.scanRunning { await store.stopScan() }
-                else { await store.scan(root: store.status?.last?.root ?? store.status?.defaultRoot, full: true) }
+                else { await store.scanCurrentLocation() }
             }
         } label: {
             HStack(spacing: 7) {

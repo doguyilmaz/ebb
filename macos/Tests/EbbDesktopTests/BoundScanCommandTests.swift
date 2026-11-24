@@ -161,4 +161,51 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test func firstScanRetryKeepsTheSelectedFolderAndNeverFallsBackToTheMac() async throws {
+        try await fixture { store, _, token in
+            let folder = "/Owned Library/Music"
+            let initial = try #require(store.status)
+            let stopped = Status(version: initial.version, scan: ScanState(running: false, root: folder, error: "context canceled"), last: nil,
+                defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess, access: initial.access, askAvailable: false, sandboxed: true)
+            store.accept(stopped)
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/Owned Library/Music","identity":"selected-identity"}"#.utf8))
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
+                data: try JSONEncoder().encode(ScanState(running: true, root: folder)))
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(stopped))
+
+            await store.scan(root: folder, bindChosenLocation: true)
+            #expect(store.liveScan.stopped)
+            #expect(store.liveScan.firstScanLocation == .verified(path: folder, identity: "selected-identity"))
+            await store.scanCurrentLocation()
+
+            let writes = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
+            #expect(writes.map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/scans", "/api/v1/storage/scans"])
+            for request in writes.dropFirst() {
+                let body = try JSONDecoder().decode(ScanRequest.self, from: request.body)
+                #expect(body.root == folder && body.expectedRootIdentity == "selected-identity" && body.full)
+            }
+
+            store.liveScan.notice = .locationUnavailable(folder)
+            await store.scanCurrentLocation()
+            #expect(store.showStoragePicker)
+            #expect(await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }.count == 3)
+        }
+    }
+
+    @Test func firstScanWithUnverifiedFolderRequiresAnExplicitSelectionAgain() async throws {
+        try await fixture { store, _, token in
+            let initial = try #require(store.status)
+            store.accept(Status(version: initial.version, scan: ScanState(running: false), last: nil,
+                defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess, access: initial.access, askAvailable: false, sandboxed: true))
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/Wrong folder","identity":"other-identity"}"#.utf8))
+            await store.scan(root: "/Requested folder", bindChosenLocation: true)
+            #expect(store.liveScan.firstScanLocation == .unverified("/Requested folder"))
+            await store.scanCurrentLocation()
+            #expect(store.showStoragePicker)
+            #expect(await ReviewFixtureTransport.shared.requests(token).map(\.path) == ["/api/v1/storage/selection"])
+        }
+    }
+
 }
