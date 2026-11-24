@@ -12,7 +12,11 @@ final class DuplicateChoices: ObservableObject {
     @Published var order: DuplicateMatchOrder = .space
     @Published var scopePath: String?
     @Published var scopeRoot: String?
-    @Published var independentFolder: String?
+    @Published var independentFolder: String? {
+        didSet {
+            if oldValue != independentFolder { resetResultChoices() }
+        }
+    }
     @Published var referencePath: String?
     @Published var referenceRoot: String?
     @Published var choosingFolder = false
@@ -24,6 +28,13 @@ final class DuplicateChoices: ObservableObject {
     let previews = DuplicatePreviewCache()
 
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
+
+    func resetResultChoices() {
+        if !kept.isEmpty { kept.removeAll() }
+        if !compared.isEmpty { compared.removeAll() }
+        comparisonScrollPositions.removeAll()
+        previews.clear()
+    }
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
     func reference(for root: String?) -> String? { root == referenceRoot ? referencePath : nil }

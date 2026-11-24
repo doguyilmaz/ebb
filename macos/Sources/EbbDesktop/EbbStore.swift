@@ -13,6 +13,7 @@ final class EbbStore: ObservableObject {
             if case .ready(let oldClient) = oldValue, oldClient !== client {
                 exploreState.invalidateLargeFiles()
                 exploreState.invalidateDirectory()
+                duplicateChoices.resetResultChoices()
                 folderDuplicateSearch.cancel(clear: true)
                 imageSearch.cancel(clear: true)
                 imageChoices.reset()
@@ -58,7 +59,13 @@ final class EbbStore: ObservableObject {
     @Published var supportsVerifiedDuplicateRemoval = false
     var engineCapabilities: Set<String> = []
     @Published var staleDuplicateResultTime: String?
-    @Published var duplicates: DuplicatesState?
+    @Published var duplicates: DuplicatesState? {
+        didSet {
+            if duplicateChoices.independentFolder == nil, oldValue?.result != duplicates?.result {
+                duplicateChoices.resetResultChoices()
+            }
+        }
+    }
     @Published var history: [Meta] = []
     let operationHistory = OperationHistoryState()
     var operations: [EbbCore.Operation] {
@@ -176,7 +183,14 @@ final class EbbStore: ObservableObject {
         brewChanges = self.brewState.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         appInspectionChanges = appInspection.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         removedAppsChanges = self.removedApps.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-        folderDuplicateChanges = folderDuplicateSearch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        folderDuplicateChanges = folderDuplicateSearch.$phase.sink { [weak self] phase in
+            guard let self else { return }
+            if phase.displayed?.id != self.folderDuplicateSearch.phase.displayed?.id,
+               self.duplicateChoices.independentFolder != nil {
+                self.duplicateChoices.resetResultChoices()
+            }
+            self.objectWillChange.send()
+        }
         imageSearchChanges = self.imageSearch.objectWillChange.merge(with: pdfSearch.objectWillChange)
             .sink { [weak self] _ in self?.objectWillChange.send() }
         bindApplicationObservation()

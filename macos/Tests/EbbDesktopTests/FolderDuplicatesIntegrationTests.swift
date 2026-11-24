@@ -71,7 +71,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
             } else { XCTAssertEqual(first.detail, "768 × 768") }
             store.duplicateChoices.kept[group.id] = keeper.path
         }
-        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)))
+        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), keeping: store.duplicateChoices.kept)
         XCTAssertNil(store.error)
         let plan = try XCTUnwrap(store.reviewPlan)
         XCTAssertTrue(plan.needsApproval)

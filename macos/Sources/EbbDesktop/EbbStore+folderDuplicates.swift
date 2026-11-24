@@ -22,8 +22,11 @@ extension EbbStore {
         duplicateChoices.clearReference()
     }
 
-    func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>) async {
-        let selection = result.removalSelection(keeping: duplicateChoices.kept, including: groups)
+    func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>, keeping keepers: [String: String]) async {
+        guard !Task.isCancelled, !working, displayedDuplicates?.result == result,
+              staleDuplicateResultTime != result.time else { return }
+        let selection = result.removalSelection(keeping: keepers, including: groups)
+        guard !selection.keepPaths.isEmpty else { return }
         if duplicateChoices.independentFolder != nil {
             guard let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
             await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection))

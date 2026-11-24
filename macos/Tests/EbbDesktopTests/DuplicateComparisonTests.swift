@@ -94,11 +94,13 @@ final class DuplicateComparisonTests: XCTestCase {
         defer { window.contentView = nil }
         let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
         let frames = scrolls.map { $0.convert($0.bounds, to: host) }
-        for (message, running, label) in [("Starting duplicate search…", false, "Starting search"), ("", true, "Comparing files"), ("Stopping duplicate search…", true, "Stopping")] {
+        for (message, running, label) in [("Starting duplicate search…", false, "Starting search"), ("", true, "Comparing files"), ("Stopping duplicate search…", true, "Stopping"), ("", false, "Search stopped")] {
             store.busyAction = message.isEmpty ? nil : message
-            store.duplicates = DuplicatesState(running: running, result: result)
+            store.duplicates = DuplicatesState(running: running, stopped: label == "Search stopped", result: result)
             host.layoutSubtreeIfNeeded()
-            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [label])[label])
+            let labels = [label, "Last search"]
+            let text = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(text[label], label) }
             let current = AppLibraryFixture.views(host)
             for (index, scroll) in scrolls.enumerated() {
                 XCTAssertTrue(current.contains { $0 === scroll }); XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index])

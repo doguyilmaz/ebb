@@ -5,6 +5,32 @@ import XCTest
 
 @MainActor
 final class VerifiedDuplicatePlanTests: XCTestCase {
+    func testReviewKeepsTheClickedChoiceAndRejectsARetiredDisplayedResult() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1"])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DesktopURLProtocol.self]
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47340/api/v1")!, token: "fixture", session: URLSession(configuration: configuration))
+        let store = EbbStore()
+        store.connection = .ready(client)
+        let group = DuplicateGroup(size: 2_000_000, copies: [.init(path: "/scan/original"), .init(path: "/scan/copy")])
+        let earlier = DuplicateResult(root: "/scan", time: "earlier", groups: [group], verification: "stable-files-v1")
+        let shown = DuplicateResult(root: "/scan", time: "shown", groups: [group], verification: "stable-files-v1")
+        store.duplicates = .init(result: shown)
+        await store.reviewDuplicateMatches(earlier, groups: [group.id], keeping: [:])
+        await store.reviewDuplicateMatches(shown, groups: [], keeping: [:])
+        let rejectedCount = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(rejectedCount, 0)
+
+        let clickedKeepers = [group.id: "/scan/copy"]
+        store.duplicateChoices.keep("/scan/original", in: group)
+        await store.reviewDuplicateMatches(shown, groups: [group.id], keeping: clickedKeepers)
+        let request = await DesktopTransport.shared.lastPlanRequest()
+        XCTAssertEqual(request?.duplicates?.keepPaths, ["/scan/copy"])
+        XCTAssertEqual(request?.duplicates?.resultTime, shown.time)
+        await store.stop()
+    }
+
     func testLegacyEngineCannotReceiveAFallbackPathOnlyDuplicatePlan() async throws {
         await DesktopTransport.shared.reset()
         let configuration = URLSessionConfiguration.ephemeral

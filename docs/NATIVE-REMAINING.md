@@ -2,7 +2,9 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
-The latest prepared checkpoint is **0.8.194 /440**. Storage links largest-item rows to their Rings sectors, shows size and proportional share, and names the cleanup estimate and reviewable findings. Forty-six focused checks, the packaged helper smoke and live scan, folder navigation and Cleanup entry passed. [Evidence and remaining work](qa/native-storage-overview-review.md).
+The latest prepared checkpoint is **0.8.195 /441**. Duplicates keeps the last search scope visible alongside progress. Keeper choices now belong to the result owner, and review captures the selection at activation. The packaged folder-search integration and live exact-copy review passed. [Evidence and remaining work](qa/native-duplicates-result-ownership.md).
+
+Checkpoint **0.8.194 /440** links Storage’s largest-item rows to their Rings sectors, shows size and proportional share, and names the cleanup estimate and reviewable findings. Forty-six focused checks, the packaged helper smoke and live scan, folder navigation and Cleanup entry passed. [Evidence and remaining work](qa/native-storage-overview-review.md).
 
 Checkpoint **0.8.193 /439** names the exact action at cleanup confirmation and reserves Return for local Trash-only reviews. Storage distinguishes the scan location from the containing disk’s capacity. The share card matches the app and landing copy. Sixty-three focused checks, the exact packaged helper smoke and live permanent-delete and Trash review presentations passed. [Evidence and remaining UX gaps](qa/native-first-run-product.md).
 

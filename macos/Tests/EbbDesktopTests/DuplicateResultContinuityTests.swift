@@ -6,6 +6,27 @@ import XCTest
 
 @MainActor
 final class DuplicateResultContinuityTests: XCTestCase {
+    func testResultChangesClearKeepersEvenWhenDuplicatesIsNotMounted() throws {
+        let store = try OverviewFixture.store()
+        let group = DuplicateGroup(size: 4_000_000, copies: [
+            .init(path: "/SampleDisk/Originals/Photo.png"),
+            .init(path: "/SampleDisk/Archive/Photo.png")])
+        let first = DuplicateResult(root: "/SampleDisk", time: "first", groups: [group])
+        store.duplicates = DuplicatesState(result: first)
+        store.duplicateChoices.keep(group.copies[1].path, in: group)
+        store.duplicateChoices.compared[group.id] = group.copies[0].path
+        store.duplicateChoices.comparisonExpanded = true
+        store.duplicates = DuplicatesState(running: true, result: first)
+        XCTAssertEqual(store.duplicateChoices.kept[group.id], group.copies[1].path)
+        XCTAssertEqual(store.duplicateChoices.compared[group.id], group.copies[0].path)
+
+        store.duplicates = DuplicatesState(result: .init(root: first.root, time: "second", groups: [group]))
+        XCTAssertTrue(store.duplicateChoices.kept.isEmpty)
+        XCTAssertTrue(store.duplicateChoices.compared.isEmpty)
+        XCTAssertTrue(store.duplicateChoices.comparisonExpanded)
+        XCTAssertEqual(store.duplicateChoices.selectedGroupID, group.id)
+    }
+
     func testCompletedRefreshRetainsNativeMatchingListAndItsReadingPosition() async throws {
         let store = try OverviewFixture.store(); store.section = .duplicates
         let groups = (0..<40).map { index in

@@ -11,21 +11,18 @@ struct ExactDuplicatesView: View {
     @FocusState private var focusedView: Bool?
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
-    private var groups: [DuplicateGroup] { store.displayedDuplicates?.result?.groups ?? [] }
-    private var visibleGroups: [DuplicateGroup] {
-        guard let result = store.displayedDuplicates?.result else { projection.clear(); return [] }
+    private func visibleGroups(in result: DuplicateResult?) -> [DuplicateGroup] {
+        guard let result else { projection.clear(); return [] }
         if result.referencePath != nil { return result.groups }
         return projection.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
     }
-    private var resultFiltered: Bool { store.displayedDuplicates?.result?.referencePath == nil && choices.resultFilter.isActive }
     private func hasExtras(in groups: [DuplicateGroup]) -> Bool {
         groups.contains { group in
             let keeper = group.copyToKeep(preferred: choices.kept[group.id])?.path
             return group.copies.contains { $0.path != keeper }
         }
     }
-    private var optionsChanged: Bool {
-        guard let result = store.displayedDuplicates?.result else { return false }
+    private func optionsChanged(since result: DuplicateResult) -> Bool {
         let size = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
         let path = store.duplicateSearchPath
         let reference = choices.reference(for: store.duplicateContextRoot)
@@ -33,10 +30,13 @@ struct ExactDuplicatesView: View {
     }
 
     var body: some View {
-        let result = store.displayedDuplicates?.result
+        let display = store.displayedDuplicates
+        let result = display?.result
         let discoveryProblems = choices.independentFolder == nil ? 0 : store.folderDuplicateSearch.phase.displayed?.inventory.problems ?? 0
-        let outcome = DuplicateSearchOutcome(result: result, running: store.displayedDuplicates?.running == true, error: store.displayedDuplicates?.error, stopped: store.displayedDuplicates?.stopped ?? false, discoveryProblems: discoveryProblems)
-        let visible = visibleGroups
+        let outcome = DuplicateSearchOutcome(result: result, running: display?.running == true, error: display?.error, stopped: display?.stopped ?? false, discoveryProblems: discoveryProblems)
+        let groups = result?.groups ?? []
+        let visible = visibleGroups(in: result)
+        let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let extraBytes = visible.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) }
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
@@ -72,7 +72,7 @@ struct ExactDuplicatesView: View {
                     Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 } else if store.duplicateRunning {
                     DuplicateSearchProgress(state: store.liveOperations).frame(width: 240, alignment: .leading)
-                } else if let message = store.displayedDuplicates?.error, !message.isEmpty {
+                } else if let message = display?.error, !message.isEmpty {
                     Label("Search needs attention", systemImage: "exclamationmark.circle")
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.orange).lineLimit(1)
                     Button("Details") { showingSearchError = true }.buttonStyle(.borderless)
@@ -82,7 +82,10 @@ struct ExactDuplicatesView: View {
                                 Text(message).font(.system(size: 14)).textSelection(.enabled).padding(18)
                             }.frame(width: 390, height: 210)
                         }
-                } else if let result {
+                } else if display?.stopped == true {
+                    Text("Search stopped").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize()
+                }
+                if let result {
                     let record = DuplicateSearchRecord(result)
                     Text(record.title)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
@@ -95,8 +98,10 @@ struct ExactDuplicatesView: View {
                         Text("\(discoveryProblems.formatted()) read issues").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
                             .help("Some locations could not be read while finding files. Results cover only files that were checked.")
                     }
-                    if optionsChanged { Text("New options apply on search").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize() }
-                } else if !store.supportsFolderDuplicates, store.status?.last == nil {
+                    if optionsChanged(since: result) {
+                        Text("New options apply on search").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
+                    }
+                } else if !store.supportsFolderDuplicates, store.status?.last == nil, display?.running != true {
                     Text("Scan a disk first, or reconnect to an updated ebb to choose a folder.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -106,7 +111,7 @@ struct ExactDuplicatesView: View {
             } else if comparison, let result {
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !store.working && review.canReview) { group in
-                        Task { await store.reviewDuplicateMatches(result, groups: [group.id]) }
+                        requestReview(result, groups: [group.id])
                     }
                     // Keep the copies viewport alive when the matches sidebar
                     // enters or leaves. Native sizing already fits its columns
@@ -139,15 +144,17 @@ struct ExactDuplicatesView: View {
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
                 Button(resultFiltered ? "Review filtered matches" : "Review extra copies") {
                     if let result {
-                        Task { await store.reviewDuplicateMatches(result, groups: Set(visible.map(\.id))) }
+                        requestReview(result, groups: Set(visible.map(\.id)))
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
                     .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
-        }.onChange(of: store.displayedDuplicates?.result) { _ in
-            choices.kept.removeAll(); choices.compared.removeAll(); choices.comparisonScrollPositions.removeAll()
-            choices.previews.clear()
         }
+    }
+
+    private func requestReview(_ result: DuplicateResult, groups: Set<String>) {
+        let keepers = choices.kept
+        Task { await store.reviewDuplicateMatches(result, groups: groups, keeping: keepers) }
     }
 }
