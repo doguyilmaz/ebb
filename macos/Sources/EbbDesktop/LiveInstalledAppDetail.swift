@@ -7,29 +7,38 @@ struct LiveInstalledAppDetail: View {
     @ObservedObject private var inspection: AppInspectionState
     let app: ApplicationMetadata
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsKept = false
+    @State private var evidencePage: AppInspectionEvidencePage?
     @State private var showsIdentity = false
     @State private var fileFilter = AppFileFilter()
-    @FocusState private var keptButtonFocused: Bool
+    @FocusState private var evidenceFocus: AppInspectionEvidencePage?
 
     init(store: EbbStore, activity: AppActivity, app: ApplicationMetadata) {
         self.store = store; self.activity = activity; self.app = app; inspection = store.appInspection
     }
 
-    private var phase: AppInspectionPhase { inspection.phase.path == app.path ? inspection.phase : .idle }
+    private var phase: AppInspectionPhase {
+        inspection.presenceSelection == nil && inspection.phase.path == app.path ? inspection.phase : .idle
+    }
     private var running: Bool { activity.runningPaths.contains(app.path) }
-    private var displayedApp: ApplicationMetadata { if case .expired = phase { return app }; return phase.displayed?.report.application ?? app }
+    private var displayedApp: ApplicationMetadata {
+        switch phase {
+        case .expired, .refreshFailed: app
+        default: phase.displayed?.report.application ?? app
+        }
+    }
     private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
     private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
 
     var body: some View {
-        AppInspectionDetailSurface(keptReport: showsKept ? phase.displayed?.report : nil, isCurrent: phase.ready != nil, onClose: {
-            setKeptVisible(false)
-            keptButtonFocused = true
+        AppInspectionDetailSurface(keptReport: evidencePage == nil ? nil : phase.displayed?.report,
+                                   evidencePage: evidencePage, isCurrent: phase.ready != nil, onClose: {
+            let page = evidencePage
+            showEvidence(nil)
+            evidenceFocus = page
         }) {
             fileWorkspace
-        }.onChange(of: app.path) { _ in showsIdentity = false; showsKept = false }
-            .onChange(of: phase.displayed == nil) { missing in if missing { showsKept = false } }
+        }.onChange(of: app.path) { _ in showsIdentity = false; evidencePage = nil }
+            .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
     }
 
     private var fileWorkspace: some View {
@@ -97,21 +106,15 @@ struct LiveInstalledAppDetail: View {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(statusColor).lineLimit(1)
                 Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
             }
-            if let displayed = phase.displayed {
-                let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
-                if !kept.isEmpty || !displayed.report.issues.isEmpty {
-                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { setKeptVisible(true) }
-                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary).focused($keptButtonFocused)
-                }
-            }
             Spacer(minLength: 8)
+            if case .refreshFailed(_, let message) = phase { AppInspectionFailureDetails(message: message) }
             if phase.isBusy { Button("Stop") { inspection.cancel() } }
             else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
         }
     }
 
-    private func setKeptVisible(_ visible: Bool) {
-        EbbMotion.disclose(reduceMotion: reduceMotion) { showsKept = visible }
+    private func showEvidence(_ page: AppInspectionEvidencePage?) {
+        EbbMotion.disclose(reduceMotion: reduceMotion) { evidencePage = page }
     }
 
     private var footer: some View {
@@ -120,6 +123,9 @@ struct LiveInstalledAppDetail: View {
                 Text((phase.ready == nil && phase.displayed != nil ? "Previous selection · " : "") + "\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
                 Text(selectionHint)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
+                if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
+                    AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if running { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
             Button(selection.contains(app.path) || selection.isEmpty ? "Review removal…" : "Review app data…") {
@@ -144,7 +150,7 @@ struct LiveInstalledAppDetail: View {
     private var statusColor: Color {
         switch phase {
         case .ready(let ready): ready.report.complete ? EbbTheme.tide : EbbTheme.orange
-        case .expired, .failed: EbbTheme.orange
+        case .expired, .failed, .refreshFailed: EbbTheme.orange
         default: EbbTheme.ink
         }
     }
@@ -153,7 +159,7 @@ struct LiveInstalledAppDetail: View {
         switch phase {
         case .ready(let ready): ready.report.complete ? "checkmark.circle" : "exclamationmark.circle"
         case .expired: "clock"
-        case .failed: "exclamationmark.circle"
+        case .failed, .refreshFailed: "exclamationmark.circle"
         default: "doc.text.magnifyingglass"
         }
     }
@@ -168,15 +174,16 @@ struct LiveInstalledAppDetail: View {
         case .idle: "Application files"
         case .checking, .refreshing: "Checking app and related files…"
         case .cancelling: "Stopping check…"
-        case .ready(let ready): ready.report.complete ? "Ready to review" : "Partial check · review notes"
+        case .ready(let ready): ready.report.complete ? "Ready to review" : "Partial result"
         case .expired: "Earlier results · check again"
+        case .refreshFailed: "Check failed · earlier results"
         case .failed: "Couldn’t check this app"
         }
     }
     private var freshnessDetail: String {
         if let displayed = phase.displayed {
             let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
-            if case .refreshing = phase { return "Previous result received " + date }
+            if phase.ready == nil { return "Previous result received " + date }
             return "Result received " + date
         }
         return "Checks this app directly · no disk scan needed"

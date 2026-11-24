@@ -19,7 +19,7 @@ The live review used the default native window with synthetic data. Opening a wo
 | Storage | Which location is shown and where to start | Repeat first scan, stop and retry from a slow or lost source. Check the exact saved root and full opening composition at minimum size. |
 | Browse | Which folder is large and how to get back | Follow the same long-name branch through Rings, Blocks and Columns, synchronize the list with hover and return to the parent during a delayed response. |
 | Clean up | Which items are selected and what each action does | Repeat a mixed Trash and permanent review after filtering or a failed refresh. Verify only the intended selection reaches the review. |
-| Apps | Whether the app itself, its data or neither should go | Move kept and unverified evidence nearer the selection. Repeat reset after an expired or failed inspection and verify the independent draft. |
+| Apps | Whether the app itself, its data or neither should go | Verify keyboard and VoiceOver movement between the selection, kept locations and check notes. Exercise a live evidence change as an installed app updates. |
 | Duplicates | Which copy to keep and what space the extras represent | Give earlier and unsupported previews a useful comparison surface. Preserve name, location and date and offer one clear route to refresh eligible previews. Test similar image and PDF comparison separately. |
 | Insights | Why an owner or category accounts for that space | Carry the chosen relationship into Browse or the relevant app. Check selected and unmeasured categories in dense flows. |
 | Homebrew | What will update, what is in use and how far it got | The live fixture opened the disconnected/inventory state. Verify real package updates in an owned prefix, including partial results, failures and return from another page. |
@@ -40,3 +40,13 @@ Build 455 gives exact copies the same one-surface hierarchy as Browse. Both file
 The 1112-point renders use long real-world path shapes and mixed-script names. The filename has the full available width and the location preserves the last folder when truncated. [Light appearance](images/duplicates-455-light.png), [dark appearance](images/duplicates-455-dark.png).
 
 The 24-step live replay opened a saved scan, ran the exact search, changed the keeper and switched between Groups and Compare. The keeper, comparison and All copies labels had the same on-screen bounds before and after the keeper change. The 22 authored files matched their hash baselines. The focused Swift run executed 123 XCTest cases with one opt-in skip and 10 Swift Testing cases and had no failures. The live run uses the current debug UI and signed package helper.
+
+## App review evidence
+
+Build 457 gives kept locations and check notes a place beside the current selection, estimate and review action. The two evidence links open the corresponding view in the same pane. Returning preserves the selection and native file list. Two locations with the same group name show distinct parent folders and retain their individually inspectable full paths.
+
+The mounted dark workspace at 610 × 540 points exercised a long mixed-script name, a separate data-only draft, a rejected review with HTTP 409, a failed recheck with HTTP 503, and a successful recheck. The native outline and its bounds stayed constant. The failed recheck kept the previous rows and selections visible, disabled editing and preparation, and explained how to retry. The successful recheck restored eligibility with the same draft. The full macOS run passed 845 XCTest cases and 266 Swift Testing cases, with seven opt-in XCTest skips.
+
+Two 26-step Argent replays with 20 hard checks each passed using a signed debug app and the preceding checkpoint’s helper. The isolated fixture entered Apps, unchecked the app bundle, opened the two kept locations, read a declared group reason and returned to the same two-item data-only draft. In a separate live check, temporarily removing the fixture’s app from the catalogue retired its review surface. Returning the bundle restored the app and its checked data-only draft. All eight authored files matched their SHA-256 baselines. The exact prepared 457 helper separately passed isolated inspection, review, reset, removal and undo checks.
+
+The transient HTTP failure was exercised in the mounted test. Live keyboard and VoiceOver traversal, physical display-frame timing and a real app update changing its evidence remain open.

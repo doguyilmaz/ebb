@@ -15,7 +15,8 @@ struct AppFileFilter: Equatable {
     }
 
     func hiddenSelectionCount(in inventory: AppFileInventory, selection: Set<String>) -> Int {
-        selection.intersection(inventory.removablePaths).subtracting(visiblePaths(in: inventory, selection: selection)).count
+        guard isActive, !selection.isEmpty else { return 0 }
+        return selection.intersection(inventory.removablePaths).subtracting(visiblePaths(in: inventory, selection: selection)).count
     }
 
     func visibleRoots(in inventory: AppFileInventory, selection: Set<String>) -> [AppFileNode] {

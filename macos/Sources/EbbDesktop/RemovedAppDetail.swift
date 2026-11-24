@@ -7,16 +7,16 @@ struct RemovedAppDetail: View {
     let entry: RemovedAppEntry
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsIdentity = false
-    @State private var showsKept = false
-    @FocusState private var keptButtonFocused: Bool
+    @State private var evidencePage: AppInspectionEvidencePage?
+    @FocusState private var evidenceFocus: AppInspectionEvidencePage?
 
     init(store: EbbStore, entry: RemovedAppEntry) {
         self.store = store; self.entry = entry; inspection = store.appInspection
     }
     private var app: ApplicationMetadata { entry.application }
     private var phase: AppInspectionPhase { inspection.presenceSelection?.candidate == entry.id ? inspection.phase : .idle }
-    private var selection: Set<String> { inspection.selected.intersection(phase.ready?.inventory.removablePaths ?? []) }
-    private var selectedBytes: UInt64 { phase.ready?.inventory.bytes(in: selection) ?? 0 }
+    private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
+    private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
     private var current: Bool { store.removedApps.phase == .watching && entry.canCheck }
     private var focusedHelper: RemovedAppHelper? {
         guard let helper = store.removedApps.helper, helper.candidateID == entry.id else { return nil }
@@ -24,14 +24,15 @@ struct RemovedAppDetail: View {
     }
 
     var body: some View {
-        AppInspectionDetailSurface(keptReport: showsKept ? phase.displayed?.report : nil,
+        AppInspectionDetailSurface(keptReport: evidencePage == nil ? nil : phase.displayed?.report, evidencePage: evidencePage,
                                    isCurrent: current && phase.ready != nil, onClose: {
-            setKeptVisible(false)
-            keptButtonFocused = true
+            let page = evidencePage
+            showEvidence(nil)
+            evidenceFocus = page
         }) {
             fileWorkspace
-        }.onChange(of: entry.id) { _ in showsIdentity = false; showsKept = false }
-            .onChange(of: phase.displayed == nil) { missing in if missing { showsKept = false } }
+        }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
+            .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
     }
 
     private var fileWorkspace: some View {
@@ -137,14 +138,8 @@ struct RemovedAppDetail: View {
                 if phase.isBusy { ProgressView().controlSize(.small) }
             }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
             Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
-            if let displayed = phase.displayed {
-                let kept = displayed.report.locations.filter { !$0.canSelectForRemoval }
-                if !kept.isEmpty || !displayed.report.issues.isEmpty {
-                    Button(kept.isEmpty ? "Review notes" : "\(kept.count) kept") { setKeptVisible(true) }
-                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary).focused($keptButtonFocused)
-                }
-            }
             Spacer(minLength: 8)
+            if case .refreshFailed(_, let message) = phase { AppInspectionFailureDetails(message: message) }
             Group {
                 if phase.isBusy { Button("Stop") { inspection.cancel() } }
                 else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!current || store.working || store.client == nil) }
@@ -162,17 +157,20 @@ struct RemovedAppDetail: View {
             }
         }.padding(.horizontal, 22).frame(height: 54)
     }
-    private func setKeptVisible(_ visible: Bool) {
-        EbbMotion.disclose(reduceMotion: reduceMotion) { showsKept = visible }
+    private func showEvidence(_ page: AppInspectionEvidencePage?) {
+        EbbMotion.disclose(reduceMotion: reduceMotion) { evidencePage = page }
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))")
+                Text((phase.ready == nil && phase.displayed != nil ? "Previous selection · " : "") + "\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))")
                     .font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                Text(phase.ready == nil ? "Check current files before choosing what to remove" : selection.isEmpty ? "Choose the files you want to review" : "Selected files move to Trash · Undo is available")
+                Text(!current || phase.ready == nil ? "Check current files before choosing what to remove" : selection.isEmpty ? "Choose the files you want to review" : "Selected files move to Trash · Undo is available")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
+                if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
+                    AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button("Review selected files…") { review() }
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
@@ -192,6 +190,7 @@ struct RemovedAppDetail: View {
         case .cancelling: return "Stopping check…"
         case .ready(let ready): return ready.report.complete ? "Files checked" : "Some locations are kept"
         case .expired: return "Check again before removal"
+        case .refreshFailed: return "Check failed · earlier results"
         case .failed: return "Couldn’t check these files"
         }
     }

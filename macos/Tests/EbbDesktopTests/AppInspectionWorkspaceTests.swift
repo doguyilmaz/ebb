@@ -74,6 +74,92 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await state.stop(); withExtendedLifetime(secondObservation) {}
     }
 
+    func testChangedReviewKeepsDraftThroughFailedRecheckAndRecovery() async throws {
+        let longApp = ApplicationMetadata(name: "Archive Studio — Customer Research and Production 東京", bundleId: "com.example.Studio", path: app.path)
+        let cache = "/Users/sample/Library/Caches/com.example.Studio"
+        let report = ApplicationInspectionReport(application: longApp, locations: [
+            .init(path: app.path, role: "application", state: "measured", bytes: 4096, alloc: 4096),
+            .init(path: cache, relation: "identifier", role: "data", state: "measured", bytes: 0, alloc: 0),
+            .init(path: "/Users/sample/Library/Preferences/com.example.Studio.plist", relation: "identifier", role: "data", state: "measured", bytes: 512, alloc: 4096),
+            .init(path: "/Users/sample/Library/Group Containers/group.com.example.Studio", shared: true, role: "data", state: "kept"),
+            .init(path: "/Users/sample/Library/Application Support/Studio", role: "data", state: "unavailable")
+        ], complete: false, issues: [.init(path: "/Users/sample/Library", message: "Some locations could not be read.")])
+        let transport = ReviewFixtureTransport.shared
+        let token = "app-recheck-" + UUID().uuidString
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/health", data: try JSONEncoder().encode(Health(ok: true, version: "0.8.210", allowed: true, capabilities: ["selective-app-removal-v1"])))
+        await transport.respondWith(token, method: "POST", path: "/plans", status: 409,
+                                    data: Data(#"{"error":"App files changed","code":"app-inspection-changed"}"#.utf8))
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+        let state = store.appInspection
+        let fixture = AppInspectionFixtureClient(report: report)
+        let first = expectation(description: "First inspection")
+        let initially = state.$phase.sink { if $0.ready != nil { first.fulfill() } }
+        state.inspect(longApp, client: fixture, paths: [])
+        await fulfillment(of: [first], timeout: 2)
+        initially.cancel()
+        let ready = try XCTUnwrap(state.phase.ready)
+        state.selected = [cache]
+
+        let (host, window) = AppLibraryFixture.mount(
+            LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: longApp)
+                .background(EbbTheme.paper).environment(\.colorScheme, .dark), size: CGSize(width: 610, height: 540))
+        defer { window.contentView = nil }
+        window.appearance = NSAppearance(named: .darkAqua)
+        let table = try XCTUnwrap(outline(in: host))
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        let frame = scroll.convert(scroll.bounds, to: host)
+        let footer = CGRect(x: 0, y: host.isFlipped ? 452 : 0, width: 610, height: 88)
+        let labels = ["1 selected", "2 kept", "Partial check", "Review app data"]
+        let visible = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+        for label in labels { XCTAssertNotNil(visible[label], label) }
+
+        // A separate reset plan can be refused without replacing this edit.
+        XCTAssertNotEqual(ready.inventory.dataPaths, state.selected)
+        await store.plan(.init(app: longApp.path, appPaths: ready.inventory.dataPaths.sorted(), appInspection: ready.id, source: "native-app-reset"))
+        XCTAssertNil(store.reviewPlan)
+        XCTAssertNil(state.phase.ready)
+        XCTAssertEqual(state.selected, [cache])
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["plans"])
+
+        await fixture.setStartFailure("The app’s original location is offline.")
+        let failed = expectation(description: "Failed refresh retains the old result")
+        let failure = state.$phase.sink { if case .refreshFailed = $0 { failed.fulfill() } }
+        state.inspect(longApp, client: fixture, paths: [])
+        await fulfillment(of: [failed], timeout: 2)
+        failure.cancel()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNil(state.phase.ready)
+        XCTAssertEqual(state.phase.displayed?.id, ready.id)
+        XCTAssertEqual(state.selected, [cache])
+        XCTAssertTrue(outline(in: host) === table)
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
+        XCTAssertFalse(try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator).selectionEnabled)
+        let failureLabels = ["Check failed", "Previous selection", "2 kept", "Partial check", "Details"]
+        let failedText = try RenderedViewText.frames(in: host, labels: failureLabels)
+        for label in failureLabels { XCTAssertNotNil(failedText[label], label) }
+
+        await fixture.setStartFailure(nil)
+        let retried = expectation(description: "New inspection recovers")
+        let recovered = state.$phase.sink { if $0.ready != nil { retried.fulfill() } }
+        state.inspect(longApp, client: fixture, paths: [])
+        await fulfillment(of: [retried], timeout: 2)
+        recovered.cancel()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNotEqual(state.phase.ready?.id, ready.id)
+        XCTAssertEqual(state.selected, [cache])
+        XCTAssertTrue(outline(in: host) === table)
+        XCTAssertTrue(try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator).selectionEnabled)
+        await store.stop()
+        await transport.unregister(token)
+    }
+
     func testOwnedTaskDoesNotRetainInspectorAndLateResponseReleasesContext() async {
         let client = AppInspectionFixtureClient(holdFirstStart: true)
         var state: AppInspectionState? = AppInspectionState()

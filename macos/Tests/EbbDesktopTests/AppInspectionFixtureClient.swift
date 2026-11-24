@@ -15,12 +15,13 @@ actor AppInspectionFixtureClient: AppInspectionClient {
     private var heldWaits: [String: CheckedContinuation<ApplicationInspection, Never>] = [:]
     private var holdFirst: Bool
     private var holdWaits = false
-    private let startFailure: String?
+    private var startFailure: String?
     private let reportOverride: ApplicationInspectionReport?
     private let cancelGone: Bool
 
     init(holdFirstStart: Bool = false, startFailure: String? = nil, report: ApplicationInspectionReport? = nil, cancelGone: Bool = false) { holdFirst = holdFirstStart; self.startFailure = startFailure; reportOverride = report; self.cancelGone = cancelGone }
     func startedRequests() -> [ApplicationInspectionRequest] { requests }
+    func setStartFailure(_ message: String?) { startFailure = message }
     func waitForStarts(_ count: Int) async {
         if requests.count >= count { return }
         await withCheckedContinuation { startObservers.append((count, $0)) }

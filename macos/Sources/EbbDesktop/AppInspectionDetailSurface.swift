@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AppInspectionDetailSurface<Files: View>: View {
     let keptReport: ApplicationInspectionReport?
+    var evidencePage: AppInspectionEvidencePage? = nil
     let isCurrent: Bool
     let onClose: () -> Void
     @ViewBuilder let files: () -> Files
@@ -17,7 +18,7 @@ struct AppInspectionDetailSurface<Files: View>: View {
             .accessibilityHidden(isShowingKept)
             .overlay {
                 if let keptReport {
-                    AppInspectionKeptFiles(report: keptReport, isCurrent: isCurrent, onClose: onClose)
+                    AppInspectionKeptFiles(report: keptReport, isCurrent: isCurrent, initialPage: evidencePage, onClose: onClose)
                         .transition(.opacity)
                 }
             }

@@ -11,10 +11,10 @@ struct AppInspectionKeptFiles: View {
     @State private var showsNotes = false
     @FocusState private var backFocused: Bool
 
-    init(report: ApplicationInspectionReport, isCurrent: Bool = true, onClose: (() -> Void)? = nil) {
+    init(report: ApplicationInspectionReport, isCurrent: Bool = true, initialPage: AppInspectionEvidencePage? = nil, onClose: (() -> Void)? = nil) {
         self.report = report; self.isCurrent = isCurrent
         self.onClose = onClose
-        _showsNotes = State(initialValue: !report.issues.isEmpty && report.locations.allSatisfy(\.canSelectForRemoval))
+        _showsNotes = State(initialValue: initialPage.map { $0 == .notes } ?? (!report.issues.isEmpty && report.locations.allSatisfy(\.canSelectForRemoval)))
     }
 
     var body: some View {
@@ -87,7 +87,8 @@ struct AppInspectionKeptFiles: View {
         WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if report.issues.isEmpty {
-                    Text("No additional notes from this check.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
+                    Text(report.complete ? "No additional notes from this check." : "Some locations could not be checked. Open Files to see which reported locations are kept.")
+                        .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                 }
                 ForEach(Array(report.issues.enumerated()), id: \.offset) { _, issue in
                     VStack(alignment: .leading, spacing: 7) {

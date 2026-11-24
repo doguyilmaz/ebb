@@ -46,7 +46,7 @@ final class AppInspectionState: ObservableObject {
             if let previous, !released, previous.client === client {
                 guard self?.revision == token else { return }
                 self?.pendingRetirement = previous
-                self?.phase = .failed(app, "The previous check couldn’t be stopped. Try again or reconnect.")
+                self?.fail(app, message: "The previous check couldn’t be stopped. Try again or reconnect.")
                 return
             }
             guard !Task.isCancelled, self?.revision == token else { return }
@@ -62,12 +62,12 @@ final class AppInspectionState: ObservableObject {
                 try Task.checkCancellation()
                 guard self?.revision == token else { _ = await request.release(); return }
                 guard result.id == request.request.id, result.path == app.path, let ready = AppInspectionReady(result), ready.expires > Date() else {
-                    self?.phase = .failed(app, result.error ?? "This check is no longer available. Check the app again.")
+                    self?.fail(app, message: result.error ?? "This check is no longer available. Check the app again.")
                     _ = await request.release()
                     return
                 }
                 guard ready.report.applicationMissing == (request.request.presence != nil) else {
-                    self?.phase = .failed(app, "This check doesn’t match the selected app observation. Check again.")
+                    self?.fail(app, message: "This check doesn’t match the selected app observation. Check again.")
                     _ = await request.release()
                     return
                 }
@@ -78,7 +78,7 @@ final class AppInspectionState: ObservableObject {
                 guard self?.revision == token else { return }
                 if !released { self?.pendingRetirement = request }
                 if cancelled { self?.phase = .idle }
-                else { self?.phase = .failed(app, error.localizedDescription) }
+                else { self?.fail(app, message: error.localizedDescription) }
             }
         }
     }
@@ -135,7 +135,15 @@ final class AppInspectionState: ObservableObject {
         switch phase {
         case .idle: nil
         case .checking(let app), .cancelling(let app), .failed(let app, _): app
-        case .ready(let ready), .refreshing(let ready), .expired(let ready): ready.report.application
+        case .ready(let ready), .refreshing(let ready), .expired(let ready), .refreshFailed(let ready, _): ready.report.application
+        }
+    }
+
+    private func fail(_ app: ApplicationMetadata, message: String) {
+        if case .refreshing(let previous) = phase {
+            phase = .refreshFailed(previous, message)
+        } else {
+            phase = .failed(app, message)
         }
     }
 

@@ -20,9 +20,9 @@ final class AppKeptFileCell: NSTableCellView {
         let presentation = InspectedAppFilePresentation(location: location)
         let group = presentation.group
         name.stringValue = presentation.title
-        detail.stringValue = group.rawValue
+        detail.stringValue = location.relation == "entitlement" ? presentation.detail : group.rawValue
         symbol.image = NSImage(systemSymbolName: group.symbol, accessibilityDescription: nil); symbol.contentTintColor = group.nativeColor
-        toolTip = location.path; setAccessibilityLabel(name.stringValue + ", " + group.rawValue + ", kept. " + location.path)
+        toolTip = location.path; setAccessibilityLabel(name.stringValue + ", " + detail.stringValue + ", kept. " + location.path)
     }
     override func layout() {
         super.layout()

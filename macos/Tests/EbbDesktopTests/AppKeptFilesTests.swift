@@ -8,6 +8,17 @@ import XCTest
 final class AppKeptFilesTests: XCTestCase {
     private let app = ApplicationMetadata(name: "Archive Studio", bundleId: "org.example.archive", path: "/Applications/Archive Studio.app")
 
+    func testSameNamedKeptFilesShowDifferentParentLocations() {
+        let cell = AppKeptFileCell()
+        for parent in ["Application Scripts", "Group Containers"] {
+            let path = "/Users/sample/Library/\(parent)/group.org.example.studio"
+            cell.configure(.init(path: path, relation: "entitlement", shared: true, role: "data", state: "kept"))
+            let text = cell.subviews.compactMap { ($0 as? NSTextField)?.stringValue }
+            XCTAssertEqual(text, ["group.org.example.studio", "Library/\(parent)"])
+            XCTAssertEqual(cell.toolTip, path)
+        }
+    }
+
     func testVisitingNotesKeepsTheNativeListSelectionAndViewport() throws {
         let locations = (0..<40).map { ApplicationInspectionLocation(path: "/Users/sample/Library/Group Containers/group.org.example.\($0)", relation: "entitlement", shared: true, role: "data", state: "kept") }
         let report = ApplicationInspectionReport(application: app, locations: locations, complete: false, issues: [.init(path: "/Users/sample/Library", message: "Partial check")])
