@@ -18,11 +18,11 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
                     Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(name)
                     Text(version.map { "Version " + $0 } ?? "Application")
-                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
+                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
                         .help(bundleID ?? "").textSelection(.enabled)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 storage()
-            }.frame(height: 70)
+            }.frame(height: AppWorkspaceMetrics.identityHeight)
             HStack(spacing: 8) {
                 actions()
                 Spacer(minLength: 0)

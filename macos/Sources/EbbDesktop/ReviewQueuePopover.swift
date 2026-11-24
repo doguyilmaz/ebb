@@ -62,7 +62,6 @@ struct ReviewQueuePopover: View {
             }.frame(height: store.reviews.isEmpty ? 76 : min(340, CGFloat(store.reviews.count) * 92))
             Text("Reviews expire 10 minutes after preparation.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
         }.padding(20).frame(width: 420).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
-            .modifier(PopoverInitialFocusReset())
             .task { if refreshOnAppear { await store.refreshReviews() } }
     }
 }

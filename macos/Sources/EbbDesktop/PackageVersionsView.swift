@@ -13,6 +13,5 @@ struct PackageVersionsView: View {
                 if entry.versions.isEmpty { Text("The scan did not report a version for this package.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
             }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
         }.frame(width: 390, height: 340).background(EbbTheme.panel)
-            .modifier(PopoverInitialFocusReset())
     }
 }

@@ -76,7 +76,6 @@ struct AppFileEvidenceView: View {
         }.padding(20).frame(width: embedded ? nil : 400)
             .frame(maxWidth: embedded ? .infinity : nil, maxHeight: embedded ? .infinity : nil, alignment: .topLeading)
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
-            .modifier(PopoverInitialFocusReset(enabled: !embedded))
     }
 
     private func location(_ path: String) -> some View {

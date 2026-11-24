@@ -44,9 +44,14 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
                     XCTAssertGreaterThanOrEqual(table.numberOfRows, 4)
                     XCTAssertLessThanOrEqual(table.rect(ofRow: 3).maxY, table.visibleRect.maxY,
                         "Four complete file rows must fit in a 610 × 540-point inspector")
-                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Reset app", "Review removal"]
+                    let labels = ["From your disk scan", "Shared data stays on your Mac", "Show in Finder", "Reset app"]
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(frames[label], label) }
+                    let footerHeight = AppWorkspaceMetrics.footerHeight
+                    let footer = CGRect(x: width / 2, y: host.isFlipped ? height - footerHeight : 0,
+                                        width: width / 2, height: footerHeight)
+                    let review = try RenderedViewText.frames(in: host, labels: ["Review removal"], region: footer)
+                    XCTAssertNotNil(review["Review removal"], "Review removal must be painted in the trailing footer")
                 }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))

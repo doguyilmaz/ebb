@@ -34,6 +34,5 @@ struct AppLibraryStatusPopover: View {
             Divider()
             Text("You can refresh manually at any time. Removal has a separate review.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
         }.padding(22).frame(width: 430, height: 420).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
-            .modifier(PopoverInitialFocusReset())
     }
 }

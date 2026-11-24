@@ -12,6 +12,5 @@ struct ReviewQueueDetailsView: View {
             }
         }.padding(18).frame(width: 390, height: 220)
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
-            .modifier(PopoverInitialFocusReset())
     }
 }
