@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.208 /454** bounds allocations while saving the scan tree. A 1.1-million-node serialization used 2.26 MB of heap allocation per write, down from 90.41 MB. Paired signed-helper runs also measure full scan, unchanged incremental refresh, exact duplicates, review, Trash and restore. The round-trip format stays compatible. [Benchmarks and limits](qa/native-file-workload.md).
+
 Checkpoint **0.8.207 /453** connects completed Trash receipts to Removed files directly from the result. Build **0.8.206 /452** preserves the checked app removal draft while preparing Reset, limits duplicate savings estimates to the extra copies and describes the completed actions from their actual receipts. Live replay exercised a fresh scan, filtered app review and discard, exact keeper choice, the one-file Trash action and byte-for-byte restoration. [Workspace review and evidence](qa/native-decision-journeys.md).
 
 Checkpoint **0.8.205 /451** shows the original complete ebb mark and separately labelled example folder measurements on the native Storage surface. The toolbar scan label uses native control contrast. [Evidence and limits](qa/native-first-run-product.md#original-mark-and-example).

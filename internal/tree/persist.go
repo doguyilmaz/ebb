@@ -43,7 +43,7 @@ func (t *Tree) Save(w io.Writer) error {
 	}
 	for _, v := range []any{t.parent, t.first, t.next, t.nameOff, t.nameLen, t.depth, t.markers, t.kind, t.flags, t.alloc, t.unique,
 		t.logical, t.smallAlloc, t.files, t.smallCount, t.maxMtime, t.ownMtime} {
-		if err := put(v); err != nil {
+		if err := writeColumn(bw, v); err != nil {
 			return err
 		}
 	}
@@ -143,6 +143,49 @@ func Load(r io.Reader) (*Tree, error) {
 	return t, nil
 }
 
+func writeColumn(w *bufio.Writer, column any) error {
+	switch values := column.(type) {
+	case []uint16:
+		return encodeColumn(w, values)
+	case []uint32:
+		return encodeColumn(w, values)
+	case []uint64:
+		return encodeColumn(w, values)
+	case []int64:
+		return encodeColumn(w, values)
+	case []Kind:
+		return encodeColumn(w, values)
+	case []Flag:
+		return encodeColumn(w, values)
+	default:
+		return errors.New("unsupported tree column")
+	}
+}
+
+// Encode into the existing buffer. binary.Write otherwise allocates a
+// temporary byte slice as large as each complete column.
+func encodeColumn[T columnValue](w *bufio.Writer, values []T) error {
+	var zero T
+	width := binary.Size(zero)
+	for len(values) > 0 {
+		if w.Available() < width {
+			if err := w.Flush(); err != nil {
+				return err
+			}
+		}
+		count := min(len(values), w.Available()/width)
+		data := w.AvailableBuffer()[:count*width]
+		if _, err := binary.Encode(data, le, values[:count]); err != nil {
+			return err
+		}
+		if _, err := w.Write(data); err != nil {
+			return err
+		}
+		values = values[count:]
+	}
+	return nil
+}
+
 func readColumn(r *bufio.Reader, column any) error {
 	switch values := column.(type) {
 	case []uint16:
@@ -162,9 +205,13 @@ func readColumn(r *bufio.Reader, column any) error {
 	}
 }
 
+type columnValue interface {
+	~uint8 | uint16 | uint32 | uint64 | int64
+}
+
 // Decode directly from the reader's buffer rather than making a temporary
 // copy of each full column. Peek keeps the bytes valid through decoding.
-func decodeColumn[T ~uint8 | uint16 | uint32 | uint64 | int64](r *bufio.Reader, values []T) error {
+func decodeColumn[T columnValue](r *bufio.Reader, values []T) error {
 	var zero T
 	width := binary.Size(zero)
 	for len(values) > 0 {

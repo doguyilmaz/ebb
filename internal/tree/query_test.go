@@ -1,11 +1,40 @@
 package tree
 
 import (
+	"bufio"
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"slices"
 	"testing"
 )
+
+func TestWriteColumnMatchesLegacyEncodingAcrossBufferBoundaries(t *testing.T) {
+	columns := []any{
+		[]uint16{0, 0xffff, 2, 3, 4, 5, 6, 7, 8, 9, 10},
+		[]uint32{0, 0xffffffff, 2, 3, 4, 5},
+		[]uint64{0, 1 << 63, 0xffffffffffffffff},
+		[]int64{-1700000000, 1700000000, -1, 0},
+		[]Kind{KindDir, KindFile, KindSmall},
+		[]Flag{0, FlagProject, FlagClone | FlagShared},
+	}
+	var want, got bytes.Buffer
+	writer := bufio.NewWriterSize(&got, 17)
+	for _, column := range columns {
+		if err := binary.Write(&want, binary.LittleEndian, column); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeColumn(writer, column); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(want.Bytes(), got.Bytes()) {
+		t.Fatalf("tree column bytes changed: got %x, want %x", got.Bytes(), want.Bytes())
+	}
+}
 
 func filesTree() *Tree {
 	tr := New("/r")

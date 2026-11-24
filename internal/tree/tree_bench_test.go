@@ -1,9 +1,25 @@
 package tree
 
 import (
+	"io"
 	"strconv"
 	"testing"
 )
+
+func BenchmarkSave(b *testing.B) {
+	for _, dirs := range []int{5_000, 100_000} {
+		b.Run(strconv.Itoa(dirs*11), func(b *testing.B) {
+			tr := synthetic(dirs, 10)
+			tr.Finish()
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := tr.Save(io.Discard); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
 
 func synthetic(dirs, files int) *Tree {
 	tr := New("/r")
