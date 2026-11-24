@@ -125,9 +125,20 @@ min_target = "1MiB"
             check(code == 202, "stale selection admission failed unexpectedly")
             rejected = settled(base, token)
             check("selected scan location changed" in rejected["scan"].get("error", ""), "replacement not rejected")
+            check(rejected["scan"].get("errorCode") == "scan-location-changed" and rejected["scan"].get("root") == str(folder), "scan failure has no actionable location")
             check(rejected.get("last") == previous, "failed scan replaced saved results")
             check((moved / "keep.bin").read_bytes() == original and (folder / "replacement.bin").read_bytes() == replacement, "fixture contents changed")
             print("ok    replacement refused, previous result and both trees preserved")
+
+            code, selection = request(base, token, "POST", "/storage/selection", {"path": str(folder)})
+            check(code == 200 and selection.get("path") == str(folder) and selection["identity"] != identity, "fresh selection did not identify the current folder")
+            code, _ = request(base, token, "POST", "/storage/scans", {"root": str(folder), "expectedRootIdentity": selection["identity"], "full": True})
+            check(code == 202, "new selection was not accepted")
+            recovered = settled(base, token)
+            check(not recovered["scan"].get("errorCode") and not recovered["scan"].get("error"), "old scan failure survived a successful scan")
+            check(recovered["last"]["id"] != previous["id"] and recovered["last"]["rootIdentity"] == selection["identity"], "newly chosen folder was not published")
+            check((moved / "keep.bin").read_bytes() == original and (folder / "replacement.bin").read_bytes() == replacement, "recovery changed fixture contents")
+            print("ok    explicit fresh selection recovered and cleared the earlier error")
     finally:
         if process is not None and process.poll() is None:
             process.terminate()

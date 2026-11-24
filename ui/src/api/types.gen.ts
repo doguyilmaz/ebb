@@ -15,6 +15,7 @@ export interface ScanState {
   root?: string;
   progress: Progress | null;
   error?: string;
+  errorCode?: string;
 }
 
 export interface Meta {

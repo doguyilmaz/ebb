@@ -63,6 +63,32 @@ final class OverviewWindowLayoutTests: XCTestCase {
         XCTAssertNotNil(frames["Folder map unavailable"])
         XCTAssertNotNil(frames["Browse"])
     }
+
+    func testRecoveryDoesNotMoveSavedResultsOrAddAnOuterScroller() throws {
+        let size = CGSize(width: 1112, height: 704)
+        let store = try OverviewFixture.store()
+        func mount() -> (NSHostingView<some View>, NSWindow) {
+            AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()), size: size)
+        }
+        let (normal, normalWindow) = mount()
+        defer { normalWindow.contentView = nil }
+        store.liveScan.notice = .locationUnavailable("/Volumes/Travel Vault")
+        let (recovery, recoveryWindow) = mount()
+        defer { recoveryWindow.contentView = nil }
+        let anchors = ["SampleDisk", "Largest items", "Cleanup review", "More about this scan"]
+        let before = try RenderedViewText.frames(in: normal, labels: anchors)
+        let after = try RenderedViewText.frames(in: recovery, labels: anchors + ["Showing saved scan", "Choose a location"])
+        for anchor in anchors {
+            let original = try XCTUnwrap(before[anchor], anchor)
+            let final = try XCTUnwrap(after[anchor], anchor)
+            XCTAssertEqual(original.minX, final.minX, accuracy: 1, anchor)
+            XCTAssertEqual(original.minY, final.minY, accuracy: 1, anchor)
+        }
+        XCTAssertNotNil(after["Showing saved scan"])
+        XCTAssertNotNil(after["Choose a location"])
+        XCTAssertFalse(SourcesFixture.views(recovery).contains { $0 is NSScrollView })
+    }
+
     func testExpandedOptionalScanDetailsStillHaveAScroller() throws {
         let host = NSHostingView(rootView: OverviewView(store: try OverviewFixture.store(), showDetails: true).frame(width: 1112, height: 704))
         host.frame.size = CGSize(width: 1112, height: 704)

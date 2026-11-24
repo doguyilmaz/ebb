@@ -4,8 +4,11 @@ struct ScanDetailsView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var live: LiveScanState
     let root: String
+    let chooseLocation: () -> Void
 
-    init(store: EbbStore, root: String) { self.store = store; live = store.liveScan; self.root = root }
+    init(store: EbbStore, root: String, chooseLocation: @escaping () -> Void) {
+        self.store = store; live = store.liveScan; self.root = root; self.chooseLocation = chooseLocation
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -25,7 +28,15 @@ struct ScanDetailsView: View {
                 }
             } else if let notice = live.notice {
                 Text(notice.title).font(EbbTheme.heading)
+                if case .locationUnavailable(let path?) = notice, path != root {
+                    Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
+                }
                 Text(notice.detail).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                if notice.needsLocationChoice {
+                    Button("Choose a location…", action: chooseLocation)
+                        .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working)
+                }
             } else if live.stopped {
                 Text("Scan stopped").font(EbbTheme.heading)
                 Text(store.status?.last == nil ? "Start a new scan when you are ready." : "Your previous completed scan is still available. The interrupted scan did not replace it.").font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
@@ -38,9 +49,15 @@ struct ScanDetailsView: View {
                 Text("Scan this location to see what is taking up space. Nothing is removed by scanning.").font(.system(size: 14))
             }
             Divider()
-            Button("Check for changes") { Task { await store.scan(root: root, full: false) } }
-                .disabled(store.working || store.status?.last == nil)
-            Text("Checks folders reported as changed by macOS. Scan reads the whole location.").font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            let saved = store.status?.last
+            let needsFullScan = saved?.rootIdentity != nil
+            Button(needsFullScan ? "Scan saved location" : "Check for changes") {
+                guard let saved else { return }
+                Task { await store.scan(root: saved.root, full: needsFullScan) }
+            }.disabled(store.working || saved == nil)
+            Text(needsFullScan ? "Verifies the saved location and reads every accessible folder again."
+                : "Checks folders reported as changed by macOS. Scan reads the whole location.")
+                .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
         }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
     }
 }

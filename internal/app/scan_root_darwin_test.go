@@ -65,6 +65,9 @@ func TestBoundScanPreservesPublishedFilesWhenRootChangesBeforeAnalysis(t *testin
 	if !replaced || !errors.Is(err, walk.ErrScanRootChanged) || result != nil {
 		t.Fatalf("changed scan outcome: %+v %v", result, err)
 	}
+	if scan := a.ScanState(); scan.Running || scan.Root != root || scan.ErrorCode != "scan-location-changed" {
+		t.Fatalf("changed scan state: %+v", scan)
+	}
 	last, err := a.Last()
 	if err != nil || last.Meta.ID != previous.Meta.ID {
 		t.Fatalf("published scan changed: %v", err)
@@ -106,8 +109,8 @@ func TestBoundScanRefusesStaleRootBeforeBackgroundWorkCanPublish(t *testing.T) {
 	if err := <-done; !errors.Is(err, walk.ErrScanRootChanged) {
 		t.Fatal(err)
 	}
-	if a.ScanState().Running {
-		t.Fatal("failed bound scan still running")
+	if scan := a.ScanState(); scan.Running || scan.Root != root || scan.ErrorCode != "scan-location-changed" {
+		t.Fatalf("stale scan state: %+v", scan)
 	}
 	if _, err := a.Last(); err == nil {
 		t.Fatal("failed scan was published")

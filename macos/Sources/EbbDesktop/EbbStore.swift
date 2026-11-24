@@ -356,13 +356,15 @@ final class EbbStore: ObservableObject {
             guard self.client === client, !Task.isCancelled else { return }
             let current: Status = try await client.get("/status")
             guard self.client === client, !Task.isCancelled else { return }
-            await reconcile(current)
+            await reconcile(current, reportRepeatedScanFailure: true)
             guard self.client === client, !Task.isCancelled else { return }
             if readsAllFolders, !current.scan.running, current.last == previous, (current.scan.error ?? "").isEmpty {
                 error = "The engine did not confirm a new scan. Reconnect and try again."
             }
         } catch EbbClientError.http(let status, _, _) where requiresBinding && (status == 404 || status == 405) {
             if self.client === client, !Task.isCancelled { error = "Update the background service before scanning this location. Your previous results are still available." }
+        } catch EbbClientError.http(_, _, let code) where requiresBinding && (code == "scan-location-changed" || code == "scan-location-unavailable") {
+            if self.client === client, !Task.isCancelled { liveScan.notice = .locationUnavailable(location) }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
             if self.client === client, !Task.isCancelled { liveScan.notice = .operationBusy }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "engine-updating" {

@@ -1,9 +1,9 @@
 import EbbCore
 
 extension EbbStore {
-    func reconcile(_ current: Status) async {
+    func reconcile(_ current: Status, reportRepeatedScanFailure: Bool = false) async {
         let changed = status?.last != current.last
-        accept(current)
+        accept(current, reportRepeatedScanFailure: reportRepeatedScanFailure)
         if changed { await load(force: true) }
     }
 
@@ -29,11 +29,23 @@ extension EbbStore {
             liveOperations.duplicates = nil
             pages.loadedSections.remove(.duplicates)
         case "scan.done", "findings.changed", "plan.done", "history.changed":
-            if event.name == "scan.done" { progress = nil }
+            if event.name == "scan.done" {
+                progress = nil
+                if (try? event.decode(FailedScanEvent.self)) != nil, let client {
+                    let current: Status = try await client.get("/status")
+                    guard self.client === client, !Task.isCancelled else { return }
+                    await reconcile(current)
+                    return
+                }
+            }
             invalidateResults()
             await refresh()
         case "plans.changed": await refreshReviews()
         default: break
         }
     }
+}
+
+private struct FailedScanEvent: Decodable, Sendable {
+    let error: String
 }

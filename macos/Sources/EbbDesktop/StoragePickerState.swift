@@ -81,6 +81,9 @@ final class StoragePickerState: ObservableObject {
             } else if case EbbClientError.http(_, _, let code) = error, code == "scan-location-changed" {
                 selectedID = nil
                 actionMessage = "This location changed. Refresh and choose it again."
+            } else if case EbbClientError.http(_, _, let code) = error, code == "scan-location-unavailable" {
+                selectedID = nil
+                actionMessage = "This location is unavailable. Reconnect the disk or check folder access, then refresh."
             } else { actionMessage = "Couldn’t verify this location. Check access, then refresh and try again." }
         }
     }

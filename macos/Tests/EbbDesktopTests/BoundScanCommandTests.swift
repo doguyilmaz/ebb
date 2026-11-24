@@ -96,6 +96,57 @@ struct BoundScanCommandTests {
             }
         }
     }
+
+    @Test func unavailableFolderCaptureShowsWhereRecoveryIsNeeded() async throws {
+        try await fixture { store, _, token in
+            let previous = store.status?.last
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", status: 409, data: Data(#"{"error":"fixture unavailable","code":"scan-location-unavailable"}"#.utf8))
+            await store.scan(root: "/Volumes/Travel", bindChosenLocation: true)
+            #expect(store.liveScan.notice == .locationUnavailable("/Volumes/Travel"))
+            #expect(store.status?.last == previous && store.error == nil)
+            #expect(store.busyAction == nil && store.liveScan.command == .idle)
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/storage/selection"])
+        }
+    }
+
+    @Test func repeatedlyUnavailableBoundScanKeepsTheSavedResultAndSelection() async throws {
+        try await fixture { store, _, token in
+            let previous = try #require(store.status?.last)
+            let folder = "/Volumes/Travel"
+            let selection: Set<String> = ["/chosen/selected"]
+            store.selectedPaths = selection
+            let revision = store.resultsRevision
+            let failed = Status(version: "0.8.96", scan: ScanState(running: false, root: folder, error: "fixture unavailable", errorCode: "scan-location-changed"), last: previous, defaultRoot: "/chosen", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202, data: try JSONEncoder().encode(ScanState(running: true)))
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(failed))
+            for _ in 0..<2 {
+                await store.scan(root: folder, expectedRootIdentity: "travel-identity")
+                #expect(store.liveScan.notice == .locationUnavailable(folder))
+                #expect(store.status?.last == previous && store.resultsRevision == revision)
+                #expect(store.selectedPaths == selection && store.error == nil)
+                #expect(store.busyAction == nil && store.liveScan.command == .idle)
+            }
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/storage/scans", "/api/v1/status", "/api/v1/storage/scans", "/api/v1/status"])
+        }
+    }
+
+    @Test func failedCompletionEventKeepsTheSavedWorkspaceLoaded() async throws {
+        try await fixture { store, client, token in
+            let previous = try #require(store.status?.last)
+            let folder = "/Volumes/Travel"
+            let failed = Status(version: "0.8.96", scan: ScanState(running: false, root: folder, error: "fixture unavailable", errorCode: "scan-location-changed"), last: previous, defaultRoot: "/chosen", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(failed))
+            let revision = store.resultsRevision
+            try await store.receive(EbbEvent(name: "scan.done", data: Data(#"{"error":"fixture unavailable","stopped":false}"#.utf8)), from: client)
+            #expect(store.liveScan.notice == .locationUnavailable(folder))
+            #expect(store.status?.last == previous && store.resultsRevision == revision)
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/status"])
+        }
+    }
+
     @Test func acknowledgedBoundScanPublishesRunningStatusWithoutLosingSavedIdentity() async throws {
         try await fixture { store, _, token in
             let previous = try #require(store.status?.last)

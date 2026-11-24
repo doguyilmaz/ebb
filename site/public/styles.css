@@ -91,7 +91,7 @@ h3 { font-size: 18px; font-weight: 600; }
 .btn:active { transform: scale(0.97); }
 
 /* hero */
-.hero { padding-block: clamp(56px, 8vw, 96px) 0; display: flex; flex-direction: column; gap: clamp(48px, 7vw, 80px); }
+.hero { padding-block: clamp(56px, 8vw, 96px) 0; display: flex; flex-direction: column; gap: clamp(36px, 5vw, 56px); }
 .hero-text { max-width: 780px; display: flex; flex-direction: column; gap: 24px; }
 .hero-mark { display: none; }
 @media (min-width: 1024px) {
@@ -105,8 +105,7 @@ h3 { font-size: 18px; font-weight: 600; }
 
 /* a command with its copy button */
 .cmd { display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; padding: 6px 6px 6px 18px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-2); color: var(--text); font-family: var(--mono); font-size: 16px; }
-.cmd code { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-.cmd code::-webkit-scrollbar { display: none; }
+.cmd code { min-width: 0; overflow-wrap: anywhere; }
 .p { color: var(--tide); }
 .copy { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 7px; background: var(--surface-3); color: var(--text); cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms ease; }
 .copy:hover { background: var(--line-strong); }
@@ -150,10 +149,11 @@ h3 { font-size: 18px; font-weight: 600; }
 .shot figcaption { font-size: 14px; color: var(--text-3); }
 
 /* numbers */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--line); }
-.stats li { display: flex; flex-direction: column; gap: 6px; padding: 24px; background: var(--surface); }
-.stats b { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
-.stats span { font-size: 15px; color: var(--text-2); }
+.workflow { display: grid; gap: 20px clamp(20px, 3vw, 36px); }
+.workflow li { display: grid; align-content: start; gap: 6px; border-top: 1px solid var(--line-strong); padding-block-start: 16px; }
+.workflow b { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.workflow span { font-size: 15px; color: var(--text-2); }
+@media (min-width: 44rem) { .workflow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* cards */
 .card { display: flex; flex-direction: column; gap: 10px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }

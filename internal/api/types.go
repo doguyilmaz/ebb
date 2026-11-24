@@ -30,10 +30,11 @@ type Progress struct {
 }
 
 type ScanState struct {
-	Running  bool      `json:"running"`
-	Root     string    `json:"root,omitempty"`
-	Progress *Progress `json:"progress"`
-	Error    string    `json:"error,omitempty"`
+	Running   bool      `json:"running"`
+	Root      string    `json:"root,omitempty"`
+	Progress  *Progress `json:"progress"`
+	Error     string    `json:"error,omitempty"`
+	ErrorCode string    `json:"errorCode,omitempty"`
 }
 
 type Status struct {

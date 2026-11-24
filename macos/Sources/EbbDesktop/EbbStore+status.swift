@@ -1,7 +1,7 @@
 import EbbCore
 
 extension EbbStore {
-    func accept(_ newStatus: Status) {
+    func accept(_ newStatus: Status, reportRepeatedScanFailure: Bool = false) {
         let scanChanged = status?.last?.id != newStatus.last?.id
         let rootChanged = status?.last?.root != newStatus.last?.root
         if newStatus.scan.running || status?.last != newStatus.last { liveScan.notice = nil }
@@ -17,7 +17,16 @@ extension EbbStore {
             exploreState.detailTarget = nil
         }
         if !newStatus.scan.running { progress = nil }
-        if let message = newStatus.scan.error, !message.isEmpty, message != "context canceled", message != status?.scan.error { error = message }
+        let scan = newStatus.scan
+        let earlier = status?.scan
+        if !scan.running, let message = scan.error, !message.isEmpty, message != "context canceled",
+           reportRepeatedScanFailure || scan.error != earlier?.error || scan.errorCode != earlier?.errorCode || scan.root != earlier?.root {
+            if scan.errorCode == "scan-location-changed" {
+                liveScan.notice = .locationUnavailable(scan.root)
+            } else {
+                error = message
+            }
+        }
         if rootChanged {
             expandedChart = nil
             path = ""

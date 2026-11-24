@@ -1,3 +1,4 @@
+import Combine
 import EbbCore
 import SwiftUI
 
@@ -5,12 +6,16 @@ struct OverviewView: View {
     @ObservedObject var store: EbbStore
     @State private var showDetails: Bool
     @State private var presentedSnapshot: Meta?
+    @State private var locationUnavailable: Bool
+    @State private var scanCommandPending: Bool
     @State private var holdExpired = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: EbbStore, showDetails: Bool = false) {
         self.store = store
         _showDetails = State(initialValue: showDetails)
+        _locationUnavailable = State(initialValue: store.liveScan.notice?.needsLocationChoice == true)
+        _scanCommandPending = State(initialValue: store.liveScan.command.isPending)
         let readyOnMount = store.client == nil || store.isOverviewInitialReady || (!store.loading && !store.scanRunning && store.workspaceRefresh == nil)
         _presentedSnapshot = State(initialValue: readyOnMount ? store.status?.last : nil)
     }
@@ -38,6 +43,12 @@ struct OverviewView: View {
             }
         }
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: activeSnapshot?.id)
+        .onReceive(store.liveScan.$notice.map { $0?.needsLocationChoice == true }.removeDuplicates()) {
+            locationUnavailable = $0
+        }
+        .onReceive(store.liveScan.$command.map(\.isPending).removeDuplicates()) {
+            scanCommandPending = $0
+        }
         .onChange(of: store.status?.last) { latest in
             if latest == nil {
                 presentedSnapshot = nil
@@ -73,7 +84,8 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("Scan location").font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                    Text(showsSavedScan(snapshot) ? "Showing saved scan" : "Scan location")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.secondary)
                     Text(DiskFormat.locationName(snapshot.root)).font(EbbTheme.title)
                         .lineLimit(1).truncationMode(.middle).help(snapshot.root)
                 }
@@ -116,8 +128,26 @@ struct OverviewView: View {
             } label: {
                 Text("More about this scan").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                     .frame(height: StorageWorkspaceLayout.footerHeight)
-            }.tint(EbbTheme.tide).overlay(alignment: .topTrailing) { retryDetails }
+            }.tint(EbbTheme.tide).overlay(alignment: .topTrailing) {
+                HStack(spacing: 18) {
+                    retryDetails
+                    if locationUnavailable {
+                        Button {
+                            store.showStoragePicker = true
+                        } label: {
+                            Label("Choose a location…", systemImage: "folder")
+                                .font(.system(size: 13, weight: .medium))
+                        }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                            .disabled(store.working)
+                            .frame(height: StorageWorkspaceLayout.footerHeight)
+                    }
+                }
+            }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
+    }
+
+    private func showsSavedScan(_ snapshot: Meta) -> Bool {
+        locationUnavailable || store.scanRunning || scanCommandPending || store.status?.last?.id != snapshot.id
     }
 
     @ViewBuilder private var retryDetails: some View {

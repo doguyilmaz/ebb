@@ -29,7 +29,6 @@
 <symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
 <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-<symbol id="i-never" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
 </svg>
 <a class="skip" href="#main">Skip to content</a>
 
@@ -42,7 +41,7 @@
 <a href="#cli">CLI and agents</a>
 <a href="https://github.com/doguyilmaz/ebb">GitHub</a>
 </div>
-<a class="btn" href="https://ebb.apps.doguyilmaz.com">Open web window</a>
+<a class="btn" href="#start">Get ebb</a>
 </nav>
 </header>
 
@@ -53,19 +52,25 @@
 <div class="hero-text">
 <p class="eyebrow">Disk analyzer for macOS 12 or later</p>
 <h1>See where space goes. Decide what stays.</h1>
-<p class="lead">Scan your Mac or choose a folder. Explore what takes up room, then review the exact files before you remove anything.</p>
+<p class="lead">Find what filled your Mac. Start with a disk or folder, see the files taking up space, and review what you could remove.</p>
 <div class="row">
 <a class="btn" href="https://github.com/doguyilmaz/ebb/releases/latest">Download for Mac</a>
 <div class="cmd"><span class="p" aria-hidden="true">$</span><code>brew install doguyilmaz/tap/ebb</code><button class="copy" type="button" data-copy="brew install doguyilmaz/tap/ebb" aria-label="Copy the install command"><svg class="idle" width="16" height="16"><use href="#i-copy"/></svg><svg class="done" width="16" height="16"><use href="#i-check"/></svg></button></div>
 </div>
 <ul class="meta">
 <li>Apple silicon and Intel</li>
-<li>Signed and notarized</li>
-<li>MIT license</li>
+<li>Scan data stays on your Mac</li>
+<li>Scanning leaves files in place</li>
 </ul>
 </div>
 <img class="hero-mark" src="/img/ebb-spectrum-mark.png" alt="" width="512" height="512">
 </div>
+
+<ol class="workflow" aria-label="From scan to review">
+<li><b>Choose where to look</b><span>Scan your Mac or start with a folder you know.</span></li>
+<li><b>Find what filled up</b><span>Open the largest folders to see what’s inside.</span></li>
+<li><b>Review what can go</b><span>See each location and its planned change before you confirm.</span></li>
+</ol>
 
 <figure class="disk">
 <div class="disk-head">
@@ -73,7 +78,7 @@
 <p class="fig free"><b>5.1 GB</b><span>was free</span></p>
 <p class="fig clean"><b>98.3 GB</b><span>listed for review</span></p>
 </div>
-<figcaption class="note">One scan of a 494 GB MacBook used for app development</figcaption>
+<figcaption class="note">One scan of a 494 GB development Mac. The review estimate includes items that may need to stay.</figcaption>
 </div>
 <div class="bar" role="img" aria-label="Disk of 494.4 GB: macOS 42.8 GB, apps 54.3 GB, listed for review 98.3 GB, everything else 273.4 GB, not visible 20.5 GB, free 5.1 GB">
 <i class="seg macos"></i><i class="seg apps"></i><i class="seg clean">For review</i><i class="seg else">Everything else</i><i class="seg unseen"></i><i class="seg free"></i>
@@ -94,17 +99,12 @@
 <img src="/img/explore.webp" width="2400" height="1500" alt="ebb's Explore view: a sunburst of 436.2 GB in the home folder, with .bun, Library and Developer as the largest rings">
 <figcaption>The same scan in ebb’s web window. Click a ring to open its folder. Folder names are changed.</figcaption>
 </figure>
-<ul class="stats" aria-label="What to do after a scan">
-<li><b>Look inside</b><span>Open a folder to see what takes up space.</span></li>
-<li><b>Check again</b><span>Use the saved scan to see what changed.</span></li>
-<li><b>Choose what goes</b><span>Review the files and what will happen to them.</span></li>
-</ul>
 </section>
 
 <section id="finds" class="wrap section">
 <div class="intro">
-<h2>It knows what your tools leave behind.</h2>
-<p>Rules for package managers, Xcode, Android, browsers and apps say what a folder is, why it grew and whether it comes back on its own.</p>
+<h2>See what’s taking up room.</h2>
+<p>Recognized files come with an explanation. A cache can rebuild itself. A project archive may be the only copy you have.</p>
 </div>
 <ul class="grid">
 <li class="card">
@@ -142,8 +142,8 @@
 
 <section class="wrap section" aria-labelledby="tiers">
 <div class="intro">
-<h2 id="tiers">Every finding says how safe it is.</h2>
-<p>You see why it is there and what removing it costs before you pick it. When a tool has its own clean command, ebb runs that.</p>
+<h2 id="tiers">Know what changes before you act.</h2>
+<p>Each finding explains why it was flagged and what you should check. The review shows whether ebb will use the Trash, delete a file, or run a tool’s cleanup command.</p>
 </div>
 <div class="tierbar" role="img" aria-label="Of 98.3 GB, 75.4 GB rebuilds itself and 22.9 GB should be checked first"><i></i><i></i></div>
 <ul class="grid">
@@ -155,7 +155,7 @@
 <li class="card">
 <span class="badge warning"><svg width="14" height="14" aria-hidden="true"><use href="#i-alert"/></svg>Check first</span>
 <p class="tier-num">22.9 GB <span>in 10 findings</span></p>
-<p>Probably safe, but something may still use it. The finding says what to look at.</p>
+<p>Check what still uses these files before selecting them.</p>
 </li>
 <li class="card">
 <span class="badge serious"><svg width="14" height="14" aria-hidden="true"><use href="#i-lock"/></svg>Your data</span>
@@ -170,21 +170,18 @@
 
 <section id="safety" class="wrap section">
 <div class="intro">
-<h2>Cleanup starts with your approval.</h2>
+<h2>In the app, you approve the cleanup.</h2>
 <p>Review each location, its size and what ebb will do. The review shows protected items and explains what blocks a change.</p>
 </div>
 <div class="cols">
 <div class="never">
-<h3>It will never</h3>
+<h3>Built-in protections</h3>
 <ul>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-never"/></svg>Touch anything outside the folder it scanned</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-never"/></svg>Touch system folders, Keychains, iCloud or your protect list</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-never"/></svg>Remove anything that changed since the plan was made</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-never"/></svg>Uninstall an app while it is running</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-never"/></svg>Run as root</li>
-<li><svg width="18" height="18" aria-hidden="true"><use href="#i-never"/></svg>Send anything off your Mac: no account, no telemetry</li>
+<li><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg>Scan-based cleanup protects system paths, Keychains, iCloud and your protect list</li>
+<li><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg>Changed files and running apps block the corresponding action</li>
+<li><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg>Scans run locally, without an account or telemetry</li>
 </ul>
-<p>Your own files go to the Trash, so <code>ebb undo</code> can put them back.</p>
+<p>Items moved to the Trash can be restored. The review marks permanent deletion and tool commands separately.</p>
 </div>
 <figure class="shot plan">
 <img src="/img/plan.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The cleanup review: 49 items, 73.2 GB, each with its action and safety">
@@ -252,16 +249,16 @@
 </div>
 </section>
 
-<div class="wrap">
+<div class="wrap" id="start">
 <div class="cta">
 <div>
 <h2>Try it on your Mac.</h2>
-<p class="muted">Scanning only reads. You decide later if anything goes.</p>
+<p class="muted">Install ebb and scan a folder to see what it finds.</p>
 </div>
 <div>
 <div class="cmd"><span class="p" aria-hidden="true">$</span><code>brew install doguyilmaz/tap/ebb</code><button class="copy" type="button" data-copy="brew install doguyilmaz/tap/ebb" aria-label="Copy the install command"><svg class="idle" width="16" height="16"><use href="#i-copy"/></svg><svg class="done" width="16" height="16"><use href="#i-check"/></svg></button></div>
 <div class="cmd"><span class="p" aria-hidden="true">$</span><code>ebb open</code><button class="copy" type="button" data-copy="ebb open" aria-label="Copy ebb open"><svg class="idle" width="16" height="16"><use href="#i-copy"/></svg><svg class="done" width="16" height="16"><use href="#i-check"/></svg></button></div>
-<p class="faint small">Already running? <a href="https://ebb.apps.doguyilmaz.com">Open the window in Chrome, Edge or Firefox</a>.</p>
+<p class="faint small">If the local service is running, you can also <a href="https://ebb.apps.doguyilmaz.com">open the web window</a> in Chrome, Edge or Firefox.</p>
 </div>
 </div>
 </div>

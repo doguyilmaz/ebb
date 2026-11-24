@@ -77,7 +77,7 @@ type App struct {
 	watch    *watcher
 	watchCtx context.Context
 	scanRoot string
-	scanErr  string
+	scanErr  error
 	progress *api.Progress
 	cur      *ScanResult
 	// curGen counts every change of cur, so a read of the saved scan that

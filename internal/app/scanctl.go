@@ -26,7 +26,7 @@ func (a *App) begin(root string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	a.running, a.scanRoot, a.scanErr, a.progress = true, root, "", nil
+	a.running, a.scanRoot, a.scanErr, a.progress = true, root, nil, nil
 	return finish, nil
 }
 
@@ -35,7 +35,7 @@ func (a *App) end(err error) {
 	defer a.mu.Unlock()
 	a.running, a.stop = false, nil
 	if err != nil && !errors.Is(err, ErrScanStopped) {
-		a.scanErr = err.Error()
+		a.scanErr = err
 	}
 }
 
@@ -102,7 +102,14 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 func (a *App) ScanState() api.ScanState {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return api.ScanState{Running: a.running, Root: a.scanRoot, Progress: a.progress, Error: a.scanErr}
+	state := api.ScanState{Running: a.running, Root: a.scanRoot, Progress: a.progress}
+	if a.scanErr != nil {
+		state.Error = a.scanErr.Error()
+		if errors.Is(a.scanErr, walk.ErrScanRootChanged) {
+			state.ErrorCode = "scan-location-changed"
+		}
+	}
+	return state
 }
 
 // Elapsed since the last scan finished, for staleness checks.

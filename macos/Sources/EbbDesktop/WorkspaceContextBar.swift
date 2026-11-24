@@ -46,7 +46,12 @@ struct WorkspaceContextBar: View {
             }.frame(width: 390, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).help("Scan details and location")
             .accessibilityLabel(DiskFormat.locationName(root) + ". " + subtitle)
-            .popover(isPresented: $showingDetails, arrowEdge: .bottom) { ScanDetailsView(store: store, root: root) }
+            .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
+                ScanDetailsView(store: store, root: root) {
+                    showingDetails = false
+                    store.showStoragePicker = true
+                }
+            }
             .opacity(connected ? 1 : 0)
             .allowsHitTesting(connected)
             .accessibilityHidden(!connected)
