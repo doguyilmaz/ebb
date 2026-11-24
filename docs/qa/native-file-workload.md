@@ -37,3 +37,11 @@ All 30 Go packages, the affected tree/app/cleanup/duplicates race suites and the
 ## Idle sample
 
 After a completed exact search on build 455, 21 samples over 20.4 seconds measured the instrumented Swift debug window and the actual release helper. The window used 0.06 CPU seconds with a median 94.4 MB RSS. The helper used 0.01 CPU seconds with a median 12.9 MB RSS. This is an idle footprint for a small scanned fixture after comparison. Release UI memory, repeated navigation growth, peak memory during work and whole-app lifetime require additional measurements.
+
+## Atomic result save
+
+The previous save assembled the complete gzip output in RAM before writing the state file. Build 456 streams the gzip output through a 256 KiB buffer into the temporary file. Sync, mode, close and atomic rename remain in the state writer. A simulated serialization error leaves the previous result available and removes the incomplete temporary file. The complete result still loads using the same format.
+
+On a 540,001-node synthetic tree, five alternating local samples measured `App.saveLast` including gzip, filesystem writes, sync and metadata publication. Median Go heap allocation fell from 35.83 MB to 2.54 MB per save. Median wall time moved from 246.2 ms to 254.0 ms. An unbuffered streaming trial had substantially higher latency and was discarded. `go test ./internal/app -run '^$' -bench '^BenchmarkPersistScan$' -benchmem -benchtime=650ms -count=5` reproduces the stage benchmark.
+
+All 30 Go packages and the state/app/cleanup race suites passed. The signed 456 helper passed bound scan, replacement refusal, incremental versus full age matching, and isolated app reset, removal and restore. Next measurements cover an actual changed-folder refresh and heavier isolated file I/O alongside native frame timing.

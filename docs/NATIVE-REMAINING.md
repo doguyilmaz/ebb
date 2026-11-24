@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.210 /456** streams the compressed result through bounded memory into the atomic state file. The 540,000-node save benchmark used 2.54 MB of heap per save, down from 35.83 MB after build 454. Median write time was 254.0 ms, compared with 246.2 ms before. The interrupted-stream regression and signed scan, incremental and app operation probes passed. [Measurements and limits](qa/native-file-workload.md#atomic-result-save).
+
 Checkpoint **0.8.209 /455** brings the selected-item treatment from Browse into exact copy comparison. Aligned file identities replace unsupported preview placeholders. A saved image or PDF without a current stamp explains how to renew previews once for the pair. The live keeper switch held the comparison headers and list position. [Light and dark render, evidence and remaining work](qa/native-decision-journeys.md#paired-copy-presentation).
 
 Checkpoint **0.8.208 /454** bounds allocations while saving the scan tree. A 1.1-million-node serialization used 2.26 MB of heap allocation per write, down from 90.41 MB. Paired signed-helper runs also measure full scan, unchanged incremental refresh, exact duplicates, review, Trash and restore. The round-trip format stays compatible. [Benchmarks and limits](qa/native-file-workload.md).

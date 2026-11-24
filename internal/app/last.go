@@ -1,9 +1,10 @@
 package app
 
 import (
-	"bytes"
+	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -16,11 +17,13 @@ import (
 // saveLast writes r as the last scan and returns last.json as written, so
 // Last can tell a scan this process saved from one another ebb saved.
 func (a *App) saveLast(r *ScanResult) (os.FileInfo, error) {
-	var buf bytes.Buffer
-	if err := r.Tree.Save(&buf); err != nil {
-		return nil, err
-	}
-	if err := state.WriteAtomic(a.statePath("last.tree"), buf.Bytes(), 0o600); err != nil {
+	if err := state.WriteAtomicFrom(a.statePath("last.tree"), 0o600, func(w io.Writer) error {
+		compressed := bufio.NewWriterSize(w, 256<<10)
+		if err := r.Tree.Save(compressed); err != nil {
+			return err
+		}
+		return compressed.Flush()
+	}); err != nil {
 		return nil, err
 	}
 	if err := state.SaveJSON(a.statePath("last.json"), r); err != nil {
