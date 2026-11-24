@@ -12,11 +12,18 @@ struct FindingsView: View {
         let listed = state.visible(all, category: store.findingCategory)
         let groups = CleanupGroup.grouped(listed)
         let inspected = inspection(groups: groups, findings: listed)
+        let scope = store.cleanupReviewScope
+        let client = store.client
         VStack(spacing: 0) {
             HStack(spacing: 20) {
-                EbbPageHeading(title: "Clean up", subtitle: "Choose what to review. Your files stay in place until you confirm.")
+                EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !listed.isEmpty))
+                if !listed.isEmpty, let error = state.read.error {
+                    Button("Try again", action: reload).buttonStyle(EbbButtonStyle())
+                        .disabled(store.loading || store.client == nil).help(error)
+                }
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
+                    Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
+                        DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
                     Text("Shown in this view").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
@@ -36,8 +43,14 @@ struct FindingsView: View {
                 Menu {
                     Toggle("Show ignored", isOn: $state.showIgnored)
                     Divider()
-                    Button("Select all shown") { store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id)) }
-                    Button("Select all app-generated items") { store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id)) }
+                    Button("Select all shown") {
+                        guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+                        store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id))
+                    }.disabled(!store.canReviewCleanupFindings)
+                    Button("Select all app-generated items") {
+                        guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+                        store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id))
+                    }.disabled(!store.canReviewCleanupFindings)
                     Button("Clear cleanup selection") { store.selectedFindings.removeAll() }
                 } label: { Text("Options") }
                     .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
@@ -52,7 +65,10 @@ struct FindingsView: View {
                         Text("Size").fontWeight(.medium)
                     }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38)
                         .padding(.leading, 18).padding(.trailing, 38)
-                    CleanupOutline(groups: groups, highlightedKey: inspected?.key, selection: $store.selectedFindings, expanded: $state.expandedGroups,
+                    CleanupOutline(groups: groups, highlightedKey: inspected?.key, scope: scope, selection: $store.selectedFindings, expanded: $state.expandedGroups,
+                        canChangeSelection: {
+                            scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
+                        },
                         inspect: state.inspect, showLocations: { state.inspectorPage = .locations })
                     WorkspaceDivider()
                     CleanupSelectionFooter(store: store, visibleIDs: Set(listed.map(\.id)))
@@ -71,24 +87,63 @@ struct FindingsView: View {
                             }
                         }
                     }
-                } else if store.loading && !loadingGate.isVisible {
-                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if !store.loading && store.status?.last == nil {
-                    EmptyState(title: "No scan yet", message: "Scan this Mac or choose a folder to see cleanup items you can review.", symbol: "sparkles") {
-                        Button(store.scanRunning ? "Scanning…" : "Scan") {
-                            Task { await store.scan(full: true) }
-                        }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || store.client == nil)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    EmptyState(title: store.loading ? "Reading cleanup items…" : "No matching cleanup items", message: "Try another kind, safety group or search.", symbol: "magnifyingglass") { EmptyView() }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    emptyPanel(hasItems: !all.isEmpty)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
     }
+
+    private func subtitle(hasRows: Bool) -> String {
+        if hasRows, state.read.error != nil { return "Couldn’t refresh cleanup items. Showing the previous list." }
+        if hasRows, !store.cleanupFindingsAreCurrent { return "Showing the previous list while cleanup items refresh." }
+        return "Choose what to review. Your files stay in place until you confirm."
+    }
+
+    @ViewBuilder private func emptyPanel(hasItems: Bool) -> some View {
+        if store.loading {
+            if loadingGate.isVisible {
+                EmptyState(title: "Reading cleanup items…", message: "Ebb is loading findings from your scan.", symbol: "doc.text.magnifyingglass") { EmptyView() }
+            } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else if let error = state.read.error {
+            EmptyState(title: "Couldn’t read cleanup items", message: "Try loading the findings from this scan again.", symbol: "exclamationmark.circle") {
+                Button("Try again", action: reload).buttonStyle(EbbButtonStyle(tone: .primary))
+                    .disabled(store.client == nil).help(error)
+            }
+        } else if store.status == nil && !hasItems && store.client == nil {
+            EmptyState(title: "Cleanup is unavailable", message: "Connect to the background service to read your scans.", symbol: "externaldrive.badge.exclamationmark") {
+                Button("Connect") { Task { await store.connect() } }.buttonStyle(EbbButtonStyle(tone: .primary))
+            }
+        } else if store.status?.last == nil && !hasItems {
+            EmptyState(title: "No scan yet", message: "Scan this Mac or choose a folder to see cleanup items you can review.", symbol: "sparkles") {
+                Button(store.scanRunning ? "Scanning…" : "Scan") {
+                    Task { await store.scan(full: true) }
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || store.client == nil)
+            }
+        } else if !store.cleanupFindingsAreCurrent {
+            EmptyState(title: "Load cleanup items", message: "Read the findings from your latest scan.", symbol: "doc.text.magnifyingglass") {
+                Button("Load findings", action: reload).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil)
+            }
+        } else if hasItems {
+            EmptyState(title: "No matching cleanup items", message: "Clear the search and filters to see the full list.", symbol: "magnifyingglass") {
+                Button("Clear filters") {
+                    state.filter = ""
+                    state.safety = "all"
+                    store.findingCategory = nil
+                }.buttonStyle(EbbButtonStyle(tone: .primary))
+            }
+        } else {
+            EmptyState(title: "No cleanup items in this scan", message: "You can still browse the files and folders in this scan.", symbol: "checkmark.circle") {
+                Button("Browse this scan") { store.section = .explore }.buttonStyle(EbbButtonStyle(tone: .primary))
+            }
+        }
+    }
+
+    private func reload() { Task { await store.load(force: true) } }
 
     private func inspection(groups: [CleanupGroup], findings: [FindingView]) -> (key: String, content: CleanupOutlineContent)? {
         if let key = state.inspectedKey {

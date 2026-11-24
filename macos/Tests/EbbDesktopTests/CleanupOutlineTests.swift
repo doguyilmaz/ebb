@@ -66,6 +66,75 @@ struct CleanupOutlineTests {
         #expect((table.item(atRow: table.selectedRow) as? CleanupOutlineNode)?.key == inspected)
     }
 
+    @Test func nativeMenuKeepsTheActionNamedWhenItOpened() throws {
+        var selection: Set<String> = ["unrelated"]
+        let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: .constant([]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let finding = try #require(CleanupWorkspaceFixture.findings().first)
+        owner.update(CleanupGroup.grouped([finding]), highlightedKey: nil)
+        let include = try #require(owner.menu(row: 0))
+        #expect(include.items.first?.title == "Select for review")
+        selection.insert(finding.id)
+        include.performActionForItem(at: 0)
+        #expect(selection == ["unrelated", finding.id])
+        selection.insert(finding.id)
+        let keep = try #require(owner.menu(row: 0))
+        #expect(keep.items.first?.title == "Keep these items")
+        selection.remove(finding.id)
+        keep.performActionForItem(at: 0)
+        #expect(selection == ["unrelated"])
+    }
+
+    @Test func nativeMenuRetiresWhenTheCategoryContainsDifferentFindings() throws {
+        var selection: Set<String> = ["unrelated"]
+        let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: .constant([]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let findings = CleanupWorkspaceFixture.findings()
+        let previews = try #require(findings.first { $0.id == "cache-previews" })
+        let downloads = try #require(findings.first { $0.id == "cache-downloads" })
+        owner.update(CleanupGroup.grouped([previews]), highlightedKey: nil)
+        let stale = try #require(owner.menu(row: 0))
+        owner.update(CleanupGroup.grouped([downloads]), highlightedKey: nil)
+        stale.performActionForItem(at: 0)
+        #expect(selection == ["unrelated"])
+        selection = ["unrelated"]
+        let current = try #require(owner.menu(row: 0))
+        current.performActionForItem(at: 0)
+        #expect(selection == ["unrelated", downloads.id])
+    }
+
+    @Test func nativeMenuRetiresForAnotherScanOrFilterEvenWithTheSameRows() throws {
+        var selection: Set<String> = []
+        var interactive = true
+        let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: .constant([]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let finding = try #require(CleanupWorkspaceFixture.findings().first)
+        let groups = CleanupGroup.grouped([finding])
+        owner.canChangeSelection = { interactive }
+        owner.update(groups, highlightedKey: nil, scope: .init(revision: 4))
+        let first = try #require(owner.menu(row: 0))
+        owner.update(groups, highlightedKey: nil, scope: .init(revision: 5))
+        first.performActionForItem(at: 0)
+        let second = try #require(owner.menu(row: 0))
+        owner.update(groups, highlightedKey: nil, scope: .init(revision: 5, filter: "Studio"))
+        second.performActionForItem(at: 0)
+        let third = try #require(owner.menu(row: 0))
+        interactive = false
+        owner.update(groups, highlightedKey: nil, scope: .init(revision: 5, filter: "Studio"))
+        #expect(owner.menu(row: 0) == nil)
+        third.performActionForItem(at: 0)
+        interactive = true
+        owner.update(groups, highlightedKey: nil, scope: .init(revision: 5, filter: "Studio"))
+        third.performActionForItem(at: 0)
+        #expect(selection.isEmpty)
+        let current = try #require(owner.menu(row: 0))
+        current.performActionForItem(at: 0)
+        #expect(selection == [finding.id])
+    }
+
     @Test func tenThousandItemsStayVirtualAndMetadataRefreshKeepsScrollAndHighlight() throws {
         let findings = (0..<10000).map { FindingView(id: "cache-\($0)", ruleId: "cache", title: "Preview \($0)", category: "app-cache", safety: "regenerable", bytes: UInt64($0), alloc: UInt64($0), why: "Generated preview", impact: "Rebuilt by its app", actions: [.init(kind: "trash")]) }
         let owner = CleanupOutlineCoordinator(selection: .constant([]), expanded: .constant(["app-cache"]))

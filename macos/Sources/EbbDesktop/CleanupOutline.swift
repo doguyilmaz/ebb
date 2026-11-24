@@ -4,8 +4,10 @@ import SwiftUI
 struct CleanupOutline: NSViewRepresentable {
     let groups: [CleanupGroup]
     let highlightedKey: String?
+    let scope: CleanupReviewScope
     @Binding var selection: Set<String>
     @Binding var expanded: Set<String>
+    let canChangeSelection: () -> Bool
     let inspect: (String) -> Void
     let showLocations: () -> Void
 
@@ -54,8 +56,9 @@ struct CleanupOutline: NSViewRepresentable {
         let owner = context.coordinator
         guard !owner.isDetached else { return }
         owner.selection = $selection; owner.expanded = $expanded
+        owner.canChangeSelection = canChangeSelection
         owner.inspect = inspect; owner.showLocations = showLocations
-        owner.update(groups, highlightedKey: highlightedKey)
+        owner.update(groups, highlightedKey: highlightedKey, scope: scope)
     }
     static func dismantleNSView(_ scroll: NativeFileScrollView, coordinator: CleanupOutlineCoordinator) {
         coordinator.detach(); scroll.documentView = nil

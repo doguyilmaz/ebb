@@ -8,6 +8,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     var expanded: Binding<Set<String>>
     var inspect: (String) -> Void = { _ in }
     var showLocations: () -> Void = {}
+    var canChangeSelection: () -> Bool = { true }
     weak var table: CleanupOutlineView?
     weak var scroll: NativeFileScrollView?
     private var previous: [[EbbCore.FindingView]] = []
@@ -15,17 +16,24 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     private var nodes: [String: CleanupOutlineNode] = [:]
     private var updating = false
     private var highlightedKey: String?
+    private var reviewScope = CleanupReviewScope()
+    private var menuRevision = 0
+    private var wasInteractive = true
     private(set) var isDetached = false
 
     init(selection: Binding<Set<String>>, expanded: Binding<Set<String>>) { self.selection = selection; self.expanded = expanded }
 
-    func update(_ groups: [CleanupGroup], highlightedKey: String?) {
+    func update(_ groups: [CleanupGroup], highlightedKey: String?, scope: CleanupReviewScope = .init()) {
         guard !isDetached, let table else { return }
         updating = true
         defer { updating = false }
         self.highlightedKey = highlightedKey
         let input = groups.map(\.findings)
         let changed = previous != input
+        let interactive = canChangeSelection()
+        if changed || reviewScope != scope || wasInteractive != interactive { menuRevision += 1 }
+        wasInteractive = interactive
+        reviewScope = scope
         let offset = scroll?.retainedPosition ?? 0
         if changed {
             previous = input; roots = groups.map { CleanupOutlineNode(group: $0) }
@@ -89,6 +97,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     func outlineViewItemDidCollapse(_ notification: Notification) { changedExpansion(notification, expanded: false) }
     private func changedExpansion(_ notification: Notification, expanded value: Bool) {
         guard !updating, !isDetached, let node = notification.userInfo?["NSObject"] as? CleanupOutlineNode else { return }
+        if !value { menuRevision += 1 }
         if value { expanded.wrappedValue.insert(node.category) } else { expanded.wrappedValue.remove(node.category) }
         if !value, node.children.contains(where: { $0.key == highlightedKey }) {
             highlightedKey = node.key
@@ -99,10 +108,12 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
 
     private func configure(_ button: NSButton, node: CleanupOutlineNode) {
         let selected = node.eligibleIDs.intersection(selection.wrappedValue)
-        button.isEnabled = !node.eligibleIDs.isEmpty
+        let interactive = canChangeSelection()
+        button.isEnabled = !node.eligibleIDs.isEmpty && interactive
         button.state = selected.isEmpty ? .off : selected == node.eligibleIDs ? .on : .mixed
         button.setAccessibilityLabel("Select \(node.title) for review")
-        button.setAccessibilityHelp(node.eligibleIDs.isEmpty ? "Ignored items and guidance aren’t selected for removal." : nil)
+        button.setAccessibilityHelp(node.eligibleIDs.isEmpty ? "Ignored items and guidance aren’t selected for removal." :
+            interactive ? nil : "Load the current cleanup list before changing selections.")
     }
     private func refreshChecks() {
         guard let table else { return }
@@ -113,10 +124,8 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         }
     }
     func toggle(_ key: String) {
-        guard !isDetached, let node = nodes[key], !node.eligibleIDs.isEmpty else { return }
-        var next = selection.wrappedValue
-        if node.eligibleIDs.isSubset(of: next) { next.subtract(node.eligibleIDs) } else { next.formUnion(node.eligibleIDs) }
-        selection.wrappedValue = next; refreshChecks()
+        guard !isDetached, canChangeSelection(), let node = nodes[key], !node.eligibleIDs.isEmpty else { return }
+        changeSelection(node.eligibleIDs, keep: node.eligibleIDs.isSubset(of: selection.wrappedValue))
     }
     func toggleCurrent() { if let table, let key = (table.item(atRow: table.selectedRow) as? CleanupOutlineNode)?.key { toggle(key) } }
     @objc private func toggleCheck(_ sender: NSButton) { if let key = (sender.superview as? CleanupNameCell)?.key { toggle(key) } }
@@ -127,13 +136,36 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         else if table.isItemExpanded(node) { table.collapseItem(node) } else { table.expandItem(node) }
     }
     func menu(row: Int) -> NSMenu? {
-        guard !isDetached, let node = table?.item(atRow: row) as? CleanupOutlineNode, !node.eligibleIDs.isEmpty else { return nil }
+        guard !isDetached, canChangeSelection(), let node = table?.item(atRow: row) as? CleanupOutlineNode, !node.eligibleIDs.isEmpty else { return nil }
+        let keep = node.eligibleIDs.isSubset(of: selection.wrappedValue)
         let menu = NSMenu()
-        let item = NSMenuItem(title: node.eligibleIDs.isSubset(of: selection.wrappedValue) ? "Keep these items" : "Select for review", action: #selector(toggleMenu(_:)), keyEquivalent: "")
-        item.representedObject = node.key; item.target = self; menu.addItem(item)
+        let item = NSMenuItem(title: keep ? "Keep these items" : "Select for review", action: #selector(applyMenu(_:)), keyEquivalent: "")
+        item.representedObject = MenuCommand(revision: menuRevision, key: node.key, keep: keep)
+        item.target = self
+        menu.addItem(item)
         return menu
     }
-    @objc private func toggleMenu(_ item: NSMenuItem) { if let key = item.representedObject as? String { toggle(key) } }
+
+    private struct MenuCommand {
+        let revision: Int
+        let key: String
+        let keep: Bool
+    }
+
+    @objc private func applyMenu(_ item: NSMenuItem) {
+        guard !isDetached, canChangeSelection(), let command = item.representedObject as? MenuCommand,
+              command.revision == menuRevision, let node = nodes[command.key],
+              let table, table.row(forItem: node) >= 0 else { return }
+        changeSelection(node.eligibleIDs, keep: command.keep)
+    }
+
+    private func changeSelection(_ ids: Set<String>, keep: Bool) {
+        let previous = selection.wrappedValue
+        let next = keep ? previous.subtracting(ids) : previous.union(ids)
+        guard next != previous else { return }
+        selection.wrappedValue = next
+        refreshChecks()
+    }
 
     func detach() {
         guard !isDetached else { return }
@@ -151,5 +183,6 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         table?.delegate = nil; table?.dataSource = nil; table?.reloadData()
         table = nil; scroll = nil; roots = []; nodes = [:]; previous = []; highlightedKey = nil
         selection = .constant([]); expanded = .constant([]); inspect = { _ in }; showLocations = {}
+        canChangeSelection = { false }
     }
 }

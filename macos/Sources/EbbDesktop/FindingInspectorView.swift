@@ -16,6 +16,8 @@ struct FindingInspectorView: View {
     private var ignored: Bool { finding.ignored }
 
     var body: some View {
+        let scope = store.cleanupReviewScope
+        let client = store.client
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -53,8 +55,14 @@ struct FindingInspectorView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
                         let undo = ignored
-                        Task { ignoring = true; await store.ignore(finding, undo: undo); ignoring = false }
-                    }.buttonStyle(.borderless).disabled(ignoring || store.client == nil || store.working)
+                        Task {
+                            guard !Task.isCancelled, store.client === client, store.cleanupReviewScope == scope,
+                                  store.canReviewCleanupFindings else { return }
+                            ignoring = true
+                            await store.ignore(finding, undo: undo)
+                            ignoring = false
+                        }
+                    }.buttonStyle(.borderless).disabled(ignoring || !store.canReviewCleanupFindings || store.working)
                     if store.client == nil && finding.canReview {
                         Text("Connect to prepare a review.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                     }

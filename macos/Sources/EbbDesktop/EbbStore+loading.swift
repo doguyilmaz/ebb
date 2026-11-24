@@ -2,6 +2,31 @@ import EbbCore
 import Foundation
 
 extension EbbStore {
+    var cleanupReviewScope: CleanupReviewScope {
+        CleanupReviewScope(revision: resultsRevision, readID: findingsState.read.id, filter: findingsState.filter, safety: findingsState.safety,
+                           category: findingCategory, showIgnored: findingsState.showIgnored)
+    }
+
+    var cleanupFindingsAreCurrent: Bool {
+        status?.last == nil || (findingsState.read.revision == resultsRevision &&
+                                (!findingsState.showIgnored || findingsState.read.includesIgnored))
+    }
+
+    var canReviewCleanupFindings: Bool {
+        cleanupFindingsAreCurrent && findingsState.read.error == nil && client != nil
+    }
+
+    func acceptCleanupFindings(_ response: FindingsResponse, includesIgnored: Bool) {
+        findingsState.all = response.findings
+        findings = response.findings.filter { !$0.ignored }
+        reclaimable = response.reclaimable
+        if !selectedFindings.isEmpty {
+            let valid = selectedFindings.intersection(findings.lazy.filter(\.canReview).map(\.id))
+            if valid != selectedFindings { selectedFindings = valid }
+        }
+        findingsState.read = .init(revision: resultsRevision, includesIgnored: includesIgnored)
+    }
+
     var browsePath: String {
         if let slice, slice.root != nil { return slice.path }
         if !path.isEmpty { return path }
@@ -123,7 +148,8 @@ extension EbbStore {
             revealDisplayedSectionIfReady()
             return
         }
-        if !force && requested != .explore && pages.loadedSections.contains(requested) {
+        if !force && requested != .explore && pages.loadedSections.contains(requested) &&
+            (requested != .findings || canReviewCleanupFindings) {
             loading = false
             revealDisplayedSectionIfReady()
             return
@@ -149,6 +175,7 @@ extension EbbStore {
 
     private func fetchPage(_ requested: SidebarSection, path requestedPath: String, request: UUID, force: Bool) async {
         guard let client else { return }
+        let includeIgnoredFindings = requested == .findings && findingsState.showIgnored
         do {
             switch requested {
             case .overview:
@@ -168,13 +195,10 @@ extension EbbStore {
                 }
             case .findings:
                 guard status?.last != nil else { return }
-                let response: FindingsResponse = try await client.get(findingsState.showIgnored ? "/findings?ignored=1" : "/findings")
+                let response: FindingsResponse = try await client.get(includeIgnoredFindings ? "/findings?ignored=1" : "/findings")
                 try Task.checkCancellation()
-                guard pages.request == request else { return }
-                findingsState.all = response.findings
-                findings = response.findings.filter { !$0.ignored }
-                reclaimable = response.reclaimable
-                selectedFindings.formIntersection(Set(findings.map(\.id)))
+                guard pages.request == request, self.client === client, findingsState.showIgnored == includeIgnoredFindings else { return }
+                acceptCleanupFindings(response, includesIgnored: includeIgnoredFindings)
             case .apps:
                 if supportsDirectAppInspection && !appsState.showsDiskScan {
                     let catalogue = try await client.applicationCatalogue(paths: appsState.chosenPaths)
@@ -227,6 +251,10 @@ extension EbbStore {
                   requested != .settings || settingsReadRequest == request else { return }
             if requested == .explore {
                 exploreState.folderFailure = ExplorerFolderFailure(path: requestedPath, message: error.localizedDescription)
+            } else if requested == .findings {
+                guard findingsState.showIgnored == includeIgnoredFindings else { return }
+                findingsState.read.error = error.localizedDescription
+                pages.loadedSections.remove(.findings)
             } else {
                 self.error = error.localizedDescription
             }
@@ -251,6 +279,7 @@ extension EbbStore {
         exploreState.invalidateDirectory()
         exploreState.folderFailure = nil
         resultsRevision += 1
+        findingsState.read.error = nil
         pages.loadedSections.removeAll()
         overviewReads.removeAll()
         pages.folders.removeAll()

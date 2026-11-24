@@ -87,8 +87,7 @@ extension EbbStore {
         switch result {
         case .capacity(let disk): volume = disk
         case .findings(let response):
-            findings = response.findings
-            reclaimable = response.reclaimable
+            acceptCleanupFindings(response, includesIgnored: false)
         case .ages(let response): ages = response
         case .presets(let response): presets = response
         case .comparison(let diff): latestDiff = diff

@@ -1,10 +1,28 @@
 import Combine
 import EbbCore
+import Foundation
+
+struct CleanupReviewScope: Equatable {
+    var revision = 0
+    var readID: UUID?
+    var filter = ""
+    var safety = "all"
+    var category: String?
+    var showIgnored = false
+}
 
 @MainActor
 final class FindingsState: ObservableObject {
+    struct Read: Equatable {
+        var id = UUID()
+        var revision: Int?
+        var includesIgnored = false
+        var error: String?
+    }
+
     let locations = FindingLocationsState()
     @Published var all: [FindingView] = []
+    @Published var read = Read()
     @Published var filter = ""
     @Published var expandedGroups: Set<String> = []
     @Published var showIgnored = false

@@ -6,6 +6,41 @@ import Testing
 
 @MainActor
 struct CleanupWorkspaceLayoutTests {
+    @Test func emptyFindingsDistinguishAFilterAnEmptyScanAndAReadFailure() throws {
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-empty-states")
+        let status = Status(version: "0.8.16", scan: ScanState(running: false), last: Meta(id: "empty", time: "", root: "/scan"),
+                            defaultRoot: "/scan", fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            for fixture in ["empty-scan", "filtered", "failed", "retained"] {
+                let store = EbbStore()
+                store.status = status
+                store.connection = .ready(client)
+                let hasFindings = fixture == "filtered" || fixture == "retained"
+                store.acceptCleanupFindings(FindingsResponse(findings: hasFindings ? CleanupWorkspaceFixture.findings() : []), includesIgnored: true)
+                if fixture == "filtered" { store.findingsState.filter = "No such item" }
+                if fixture == "failed" || fixture == "retained" { store.findingsState.read.error = "Owned read failed" }
+                let labels: [String]
+                switch fixture {
+                case "empty-scan": labels = ["No cleanup items in this scan", "Browse this scan"]
+                case "filtered": labels = ["No matching cleanup items", "Clear filters"]
+                case "failed": labels = ["read cleanup items", "Try again"]
+                default: labels = ["Showing the previous list", "Try again", "Downloaded installers"]
+                }
+                let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).environment(\.colorScheme, scheme)
+                    .background(EbbTheme.paper), appearance: NSAppearance(named: name == "dark" ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { #expect(frames[label] != nil, "\(fixture) · \(name) · \(label)") }
+                let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+                #expect((outline.numberOfRows > 0) == (fixture == "retained"))
+                if fixture == "retained" {
+                    let checkbox = try #require(nativeViews(in: outline).compactMap { $0 as? CleanupNameCell }.first?.check)
+                    #expect(!checkbox.isEnabled)
+                }
+            }
+        }
+    }
+
     @Test func cleanupStatesRenderAtTheDeclaredWorkspaceMinimum() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for fixture in ["normal", "expanded", "long", "locations", "ignored", "empty", "personal", "manual", "selected", "busy", "disconnected"] {

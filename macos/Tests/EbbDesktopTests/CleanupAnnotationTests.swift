@@ -65,4 +65,44 @@ struct CleanupAnnotationTests {
             #expect(await ReviewFixtureTransport.shared.reads(oldToken) == ["findings"])
         }
     }
+
+    @Test func failedRefreshRetainsTheRowsAndChecksUntilAReadSucceeds() async throws {
+        try await fixture { store, _, token, _ in
+            await store.load(force: true)
+            let finding = try #require(store.findings.first)
+            let beforeFailure = store.cleanupReviewScope
+            store.selectedFindings = [finding.id]
+            #expect(store.canReviewCleanupFindings)
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/findings", status: 503, data: Data(#"{"error":"Cleanup fixture is unavailable"}"#.utf8))
+            await store.load(force: true)
+            #expect(store.error == nil)
+            #expect(store.findingsState.read.error?.contains("Cleanup fixture is unavailable") == true)
+            #expect(store.cleanupReviewScope == beforeFailure)
+            #expect(store.findings.contains(finding) && store.selectedFindings == [finding.id])
+            #expect(!store.canReviewCleanupFindings)
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/findings", data: try JSONEncoder().encode(FindingsResponse(findings: [finding])))
+            await store.load(force: true)
+            #expect(store.findingsState.read.error == nil)
+            #expect(store.findings == [finding] && store.selectedFindings == [finding.id])
+            #expect(store.cleanupReviewScope != beforeFailure)
+            #expect(store.canReviewCleanupFindings)
+        }
+    }
+
+    @Test func invalidationAndIgnoredScopeRequireCurrentFindingsBeforeReview() async throws {
+        try await fixture { store, _, token, _ in
+            await store.load(force: true)
+            #expect(store.canReviewCleanupFindings)
+            store.invalidateResults()
+            #expect(!store.findings.isEmpty && !store.canReviewCleanupFindings)
+            await store.load(force: true)
+            #expect(store.canReviewCleanupFindings)
+            store.findingsState.showIgnored = true
+            #expect(!store.canReviewCleanupFindings)
+            await store.load()
+            #expect(store.findingsState.read.includesIgnored)
+            #expect(store.canReviewCleanupFindings)
+            #expect(await ReviewFixtureTransport.shared.reads(token) == ["findings", "findings", "findings"])
+        }
+    }
 }
