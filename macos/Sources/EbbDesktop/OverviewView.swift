@@ -100,7 +100,7 @@ struct OverviewView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 WorkspaceDivider(axis: .vertical)
                 VStack(spacing: 0) {
-                    DashboardCleanupView(store: store)
+                    DashboardCleanupView(store: store, snapshot: snapshot)
                     WorkspaceDivider().frame(height: 40)
                     AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)

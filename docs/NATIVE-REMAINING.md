@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.287 /533** separates automatic cleanup suggestions from manual file review on Storage. Fresh light and dark runs on the same nearly full APFS image reached the exact file review from **Browse files** and returned with the draft intact. [Verification and limits](qa/native-first-use-manual-review-533.md).
+
 Checkpoint **0.8.286 /532** keeps the verified tree file when a change check finds no folders to reread. The check publishes fresh metadata and history. In two paired APFS fixtures, median time fell from 94 to 46 ms and from 99 to 57 ms. [Measurements and limits](qa/native-unchanged-scan-save-532.md).
 
 Checkpoint **0.8.285 /531** opens Apps file details inside the detail pane. The observed pointer-open focus ring is gone, the exact association and kept reason are accessible, and Escape restores keyboard input to the file list. [Verification and remaining keyboard checks](qa/native-app-file-evidence-531.md).
@@ -281,6 +283,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 1. UI and UX — open
 
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
+- [x] Build 533 gives Storage a manual browse route when automatic suggestions are empty or unavailable. Two fresh signed-helper sessions on the same nearly full APFS image verified the route in light and dark, including exact review scope and return. [Evidence](qa/native-first-use-manual-review-533.md).
 - [x] Build 486 connects the first Storage scan, Browse file details and the shared cleanup review. The detail shows how many items are selected and opens the review directly. Discard keeps the same folder, map mode and selection in the light Rings and dark Blocks runs. [Evidence](qa/native-first-use-review-486.md).
 - [x] The shared file review in build 482 uses the same panel as the opening and Browse workspaces. The app-data effect comes first, with exact item evidence and the recovery action still available. The mounted checks cover both appearances, long identities, mixed actions and a two-item review that fits without scrolling. [Evidence](qa/native-plan-review-482.md).
 - [x] Cleanup review 443 distinguishes the effects of mixed actions and labels completed item size. Mounted appearance checks and a live first scan through mixed review and back to the same selection pass. [Evidence](qa/native-cleanup-consequences.md).

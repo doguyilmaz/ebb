@@ -27,7 +27,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
                     XCTAssertFalse(map.frame.intersects(row.frame), "Legend rows cannot overlap the map")
                     XCTAssertGreaterThanOrEqual(row.bounds.width, 200)
                 }
-                let labels = ["Scan location", "SampleDisk", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup review", "estimated", "findings to review", "Review files", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
+                let labels = ["Scan location", "SampleDisk", "Largest items", "Disk details", "free on disk at last scan", "Low at scan", "Cleanup review", "estimated", "suggestions to review", "Review suggestions", "What is taking up space", "How old the data is", "Over 3 years", "More about this scan"]
                 let words = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels {
                     let rect = try XCTUnwrap(words[label], "Visible landing label: " + label)
@@ -61,10 +61,39 @@ final class OverviewWindowLayoutTests: XCTestCase {
         let store = try OverviewFixture.store(); store.overviewSlice = nil; store.ages = nil; store.findings = []; store.reclaimable = 0
         let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle()))
         defer { window.contentView = nil }
-        let labels = ["Folder map unavailable", "Browse", "No files available for review", "No allocated file data", "More about this scan"]
+        let labels = ["Folder map unavailable", "Browse files", "No suggestions", "No allocated file data", "More about this scan"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
         XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSProgressIndicator || $0 is NSScrollView })
+    }
+
+    func testCleanupSuggestionsAndManualBrowsingUseTheSameActionSlot() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for size in [CGSize(width: 1112, height: 704), CGSize(width: 1292, height: 864)] {
+                let store = try OverviewFixture.store()
+                func frames(for labels: [String]) throws -> [String: CGRect] {
+                    let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).environment(\.colorScheme, scheme), size: size)
+                    defer { window.contentView = nil }
+                    let frames = try RenderedViewText.frames(in: host, labels: labels)
+                    for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+                    XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })
+                    return frames
+                }
+                let heading = "Cleanup review"
+                let suggestions = try frames(for: [heading, "Review suggestions", "estimated"])
+                store.findings = []
+                store.reclaimable = 0
+                let manual = try frames(for: [heading, "Browse files", "No suggestions", "review individual files"])
+                store.overviewReads[.findings] = .failed("Fixture read error")
+                let failed = try frames(for: [heading, "Browse files", "Suggestions unavailable", "review individual files"])
+                let original = try XCTUnwrap(suggestions["Review suggestions"])
+                for result in [manual, failed] {
+                    let action = try XCTUnwrap(result["Browse files"])
+                    XCTAssertEqual(try XCTUnwrap(result[heading]).minX, try XCTUnwrap(suggestions[heading]).minX, accuracy: 1)
+                    XCTAssertEqual(action.minY, original.minY, accuracy: 1)
+                }
+            }
+        }
     }
     func testStorageDoesNotDisplayMapFromADifferentRoot() throws {
         let store = try OverviewFixture.store()
