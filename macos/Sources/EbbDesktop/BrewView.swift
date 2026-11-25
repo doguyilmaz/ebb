@@ -112,8 +112,13 @@ struct BrewView: View {
                      ?? "Catalog freshness unknown").lineLimit(1)
             }
             Spacer(minLength: 8)
-            if store.status?.sandboxed == false, state.installations.contains(where: { $0 != state.selectedInstallation }) {
-                installationPicker
+            if store.status?.sandboxed == false {
+                if state.installations.contains(where: { $0 != state.selectedInstallation }) {
+                    installationPicker
+                } else if let installation = state.selectedInstallation, state.inventory == nil {
+                    Label(installation.rawValue, systemImage: "externaldrive")
+                        .accessibilityLabel("Selected Homebrew installation \(installation.rawValue)")
+                }
             }
             if let inventory = state.inventory {
                 Button { showingInstallation = true } label: { Label("Installation info", systemImage: "info.circle") }

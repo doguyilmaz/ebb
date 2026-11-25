@@ -10,6 +10,8 @@ final class HomebrewInteractionFixture: ObservableObject {
     @Published private(set) var phaseLabel = "Read inventory to begin"
     @Published private(set) var waiting = false
     private var installation = BrewInstallation.appleSilicon
+    private let availableInstallations = ProcessInfo.processInfo.environment["EBB_QA_BREW_MISSING_INTEL"] == "1"
+        ? [BrewInstallation.appleSilicon] : BrewInstallation.allCases
     private var installedVersions: [BrewInstallation: String] = [.appleSilicon: "1.0.0", .intel: "1.4.0"]
     private var catalogRefreshedAt: [BrewInstallation: Date] = [:]
     private var continuation: CheckedContinuation<Void, Never>?
@@ -23,10 +25,11 @@ final class HomebrewInteractionFixture: ObservableObject {
         performWithProgress: { [weak self] review, progress in
             guard let self else { throw CancellationError() }
             return try await self.perform(review, progress: progress)
-        }, discover: { BrewInstallation.allCases }, choose: { [weak self] installation in
+        }, discover: { [weak self] in self?.availableInstallations ?? [] }, choose: { [weak self] installation in
             guard let self else { throw CancellationError() }
+            guard self.availableInstallations.contains(installation) else { throw BrewError.installationUnavailable(installation) }
             self.installation = installation
-        })
+        }, preferences: .standard)
 
     private func perform(_ review: BrewReview, progress: @escaping @Sendable (BrewExecutionPhase) async -> Void) async throws -> BrewInventory {
         guard review.executable == installation.executable else { throw BrewError.staleReview }

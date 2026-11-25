@@ -4,6 +4,8 @@ import Foundation
 
 @MainActor
 final class BrewState: ObservableObject {
+    static let installationPreferenceKey = "brew.preferredInstallation"
+
     @Published private(set) var inventory: BrewInventory?
     @Published private(set) var installations: [BrewInstallation] = []
     @Published private(set) var selectedInstallation: BrewInstallation?
@@ -33,6 +35,8 @@ final class BrewState: ObservableObject {
     private let readInventory: InventoryReader
     private let discoverInstallations: @MainActor () async -> [BrewInstallation]
     private let chooseInstallation: @MainActor (BrewInstallation) async throws -> Void
+    private let preferences: UserDefaults?
+    private var installationToRestore: BrewInstallation?
     private let prepareReview: ReviewPreparer
     private let prepareManagement: ManagementPreparer
     private let performReview: Performer
@@ -62,10 +66,10 @@ final class BrewState: ObservableObject {
         if !query.isEmpty { query = "" }
     }
 
-    convenience init(service: BrewService = BrewService()) {
+    convenience init(service: BrewService = BrewService(), preferences: UserDefaults = .standard) {
         self.init(read: { try await service.inventory() }, prepare: { try await service.prepare(package: $0) },
                   performWithProgress: { try await service.perform($0, progress: $1) }, manage: { try await service.prepare($0, for: $1) },
-                  discover: { await service.installations() }, choose: { try await service.selectInstallation($0) })
+                  discover: { await service.installations() }, choose: { try await service.selectInstallation($0) }, preferences: preferences)
     }
     convenience init(read: @escaping InventoryReader, prepare: @escaping ReviewPreparer, perform: @escaping @MainActor (BrewReview) async throws -> BrewInventory, manage: @escaping ManagementPreparer = { _, _ in throw BrewError.unsupportedManagement }) {
         self.init(read: read, prepare: prepare, performWithProgress: { value, _ in try await perform(value) }, manage: manage)
@@ -73,9 +77,14 @@ final class BrewState: ObservableObject {
     init(read: @escaping InventoryReader, prepare: @escaping ReviewPreparer, performWithProgress: @escaping Performer,
          manage: @escaping ManagementPreparer = { _, _ in throw BrewError.unsupportedManagement },
          discover: @escaping @MainActor () async -> [BrewInstallation] = { [] },
-         choose: @escaping @MainActor (BrewInstallation) async throws -> Void = { throw BrewError.installationUnavailable($0) }) {
+         choose: @escaping @MainActor (BrewInstallation) async throws -> Void = { throw BrewError.installationUnavailable($0) },
+         preferences: UserDefaults? = nil) {
         readInventory = read; prepareReview = prepare; performReview = performWithProgress; prepareManagement = manage
         discoverInstallations = discover; chooseInstallation = choose
+        self.preferences = preferences
+        let saved = preferences?.string(forKey: Self.installationPreferenceKey).flatMap(BrewInstallation.init(rawValue:))
+        installationToRestore = saved
+        selectedInstallation = saved
     }
     func acknowledgeResult() { hasUnreadResult = false }
     func loadInstallations() async {
@@ -85,13 +94,16 @@ final class BrewState: ObservableObject {
     func read() async {
         await run(.reading, verification: pendingVerification) {
             await self.loadInstallations()
-            return .inventory(try await self.readInventory())
+            try await self.restoreInstallationIfNeeded()
+            return .inventory(try await self.readSelectedInventory())
         }
     }
     func switchInstallation(_ installation: BrewInstallation) async {
         guard review == nil, installations.contains(installation), selectedInstallation != installation else { return }
         await run(.reading, verification: pendingVerification) {
             try await self.chooseInstallation(installation)
+            self.installationToRestore = nil
+            self.preferences?.set(installation.rawValue, forKey: Self.installationPreferenceKey)
             self.selectedInstallation = installation
             self.inventory = nil
             self.selectedID = nil
@@ -99,18 +111,24 @@ final class BrewState: ObservableObject {
             self.activePackageName = nil
             self.rebuild(resetPosition: true)
             try Task.checkCancellation()
-            let fresh = try await self.readInventory()
-            guard fresh.executable == installation.executable else { throw BrewError.staleReview }
-            return .inventory(fresh)
+            return .inventory(try await self.readSelectedInventory())
         }
     }
     func prepare(_ package: BrewPackage?) async {
         guard !inventoryNeedsRefresh else { return }
-        await run(.preparing, package: package) { .review(try await self.prepareReview(package)) }
+        await run(.preparing, package: package) {
+            try await self.restoreInstallationIfNeeded()
+            let value = try await self.prepareReview(package)
+            return .review(try self.checkedReview(value))
+        }
     }
     func prepare(_ operation: BrewPackageOperation, for package: BrewPackage) async {
         guard !inventoryNeedsRefresh else { return }
-        await run(.preparing, package: package) { .review(try await self.prepareManagement(operation, package)) }
+        await run(.preparing, package: package) {
+            try await self.restoreInstallationIfNeeded()
+            let value = try await self.prepareManagement(operation, package)
+            return .review(try self.checkedReview(value))
+        }
     }
     func perform(_ value: BrewReview) async {
         guard review == value, value.action.canPerform, !inventoryNeedsRefresh else { return }
@@ -126,6 +144,24 @@ final class BrewState: ObservableObject {
     func requestStop() { guard owned != nil else { return }; work = .stopping; owned?.cancel() }
     func cancelReview() { if work == .preparing { requestStop() }; review = nil }
     func stop() async { cancelReview(); requestStop(); await owned?.value }
+
+    private func restoreInstallationIfNeeded() async throws {
+        guard let installationToRestore else { return }
+        try await chooseInstallation(installationToRestore)
+        self.installationToRestore = nil
+        try Task.checkCancellation()
+    }
+
+    private func readSelectedInventory() async throws -> BrewInventory {
+        let value = try await readInventory()
+        if let selectedInstallation, value.executable != selectedInstallation.executable { throw BrewError.staleReview }
+        return value
+    }
+
+    private func checkedReview(_ value: BrewReview) throws -> BrewReview {
+        if let selectedInstallation, value.executable != selectedInstallation.executable { throw BrewError.staleReview }
+        return value
+    }
     private func receive(_ phase: BrewExecutionPhase, owner: UUID?) {
         guard let owner, self.owner == owner, work != .stopping else { return }
         self.phase = phase
@@ -219,6 +255,11 @@ final class BrewState: ObservableObject {
                         noticeDetail = "Read inventory again and check the package before another change."
                     case BrewError.applicationOpened(let name): notice = "Operation stopped · \(name) opened"
                     case BrewError.applicationRunning(let name): notice = "Close \(name) before changing its installation"
+                    case BrewError.installationUnavailable(let installation):
+                        notice = "\(installation.rawValue) is unavailable"
+                        noticeDetail = installations.contains { $0 != installation }
+                            ? "Choose another installation below, or make this one available and read again."
+                            : "Make this installation available, then read again."
                     default:
                         if work == .preparing { notice = "The Homebrew review couldn’t be prepared" }
                         else { notice = activePackageName.map { "\($0) · Homebrew needs attention" } ?? "Homebrew needs attention" }
