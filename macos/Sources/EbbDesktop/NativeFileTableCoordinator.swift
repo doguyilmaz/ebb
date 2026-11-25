@@ -68,7 +68,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let position = self.key == key ? (scroll?.retainedPosition ?? 0) : (state.tablePositions[key] ?? 0)
             menuRevision &+= 1
             rowPaths = Set(items.lazy.map(\.path))
-            protectedPaths = Set(items.lazy.filter(\.cloudProtected).map(\.path))
+            protectedPaths = Set(items.lazy.filter { $0.cleanupProtection != nil }.map(\.path))
             highlightedPaths = self.key == key ? highlightedPaths.intersection(rowPaths) : []
             updating = true
             source = items
@@ -121,18 +121,19 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                     : (parent as NSString).abbreviatingWithTildeInPath
             }
             cell.name.stringValue = item.name
-            cell.detail.stringValue = item.cloudProtected
-                ? (newDetail.isEmpty ? CloudCleanup.title : CloudCleanup.title + " · " + newDetail)
-                : newDetail
+            let protection = item.cleanupProtection
+            cell.detail.stringValue = protection.map { newDetail.isEmpty ? $0.title : $0.title + " · " + newDetail } ?? newDetail
             let image = Self.symbolImage(named: isDir ? "folder.fill" : fileSymbol(item.name), accessibilityDescription: isDir ? "Folder" : "File")
             if cell.symbol.image !== image { cell.symbol.image = image }
             let tint: NSColor = isDir ? EbbTheme.nativeTide : .secondaryLabelColor
             if cell.symbol.contentTintColor != tint { cell.symbol.contentTintColor = tint }
             cell.check.filePath = item.path
-            cell.check.toolTip = item.cloudProtected ? CloudCleanup.explanation : "Include in cleanup review"
-            cell.check.setAccessibilityLabel(item.cloudProtected ? "Remove \(item.name) from cleanup selection" : "Include \(item.name) in cleanup")
+            cell.check.toolTip = protection == nil ? "Include in cleanup review" : "Remove from cleanup selection"
+            cell.check.setAccessibilityLabel(protection == nil ? "Include \(item.name) in cleanup" : "Remove \(item.name) from cleanup selection")
+            cell.protectedMark.toolTip = protection?.explanation
+            cell.protectedMark.setAccessibilityLabel(protection?.title)
             updateCheck(cell, item: item)
-            cell.toolTip = item.cloudProtected ? item.path + "\n" + CloudCleanup.explanation : item.path
+            cell.toolTip = protection.map { item.path + "\n" + $0.explanation } ?? item.path
             if isNew || hadDetail != !cell.detail.stringValue.isEmpty { cell.needsLayout = true }
             return cell
         }
@@ -198,7 +199,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     private func updateCheck(_ cell: NativeFileCell, item: FileItem) {
         let selected = selection.wrappedValue.contains(item.path)
-        let showsProtection = item.cloudProtected && !selected
+        let showsProtection = item.cleanupProtection != nil && !selected
         cell.check.state = selected ? .on : .off
         cell.check.isHidden = showsProtection
         cell.check.isEnabled = isInteractive && !showsProtection
@@ -314,7 +315,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             let title = selected.count == 1 ? "Remove from cleanup" : "Remove \(selected.count) items from cleanup"
             addItem(title, .cleanup(selected, .remove))
         } else {
-            menu.addItem(NSMenuItem(title: CloudCleanup.title, action: nil, keyEquivalent: ""))
+            let reason = paths.count == 1 ? rows[row].cleanupProtection?.title : nil
+            menu.addItem(NSMenuItem(title: reason ?? "Kept by protection", action: nil, keyEquivalent: ""))
         }
         return menu
     }

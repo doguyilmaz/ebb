@@ -13,7 +13,9 @@ struct PathDetailView: View {
     var body: some View {
         PathDetailPanel(store: store, state: state, path: path, layout: target.layout,
             dismiss: { dismiss() }, retry: { revision += 1 }, review: prepareReview)
-            .task(id: PathDetailRequestID(path: path, client: store.client, revision: revision)) { await state.load(client: store.client, path: path) }
+            .task(id: PathDetailRequestID(path: path, client: store.client, revision: revision, resultsRevision: store.resultsRevision)) {
+                await state.load(client: store.client, path: path)
+            }
             .onDisappear { state.cancel() }
     }
 }

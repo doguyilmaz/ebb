@@ -96,8 +96,8 @@ extension DiskMapNSView {
         } else if part.node.kind < 3 {
             let include = !cleanupSelection.wrappedValue.contains(part.path)
             addItem("Details", action: #selector(showDetails(_:)), command: target)
-            if include && part.node.cloudProtected == true {
-                menu.addItem(NSMenuItem(title: CloudCleanup.title, action: nil, keyEquivalent: ""))
+            if include, let protection = part.node.cleanupProtection {
+                menu.addItem(NSMenuItem(title: protection.title, action: nil, keyEquivalent: ""))
             } else {
                 addItem(include ? "Add to cleanup" : "Remove from cleanup", action: #selector(changeCleanup(_:)),
                         command: CleanupCommand(target: target, include: include))
@@ -118,7 +118,7 @@ extension DiskMapNSView {
         setCleanupIncluded(command.include, part: part)
     }
     private func setCleanupIncluded(_ include: Bool, part: DiskChartPart) {
-        guard !include || part.node.cloudProtected != true else { return }
+        guard !include || part.node.cleanupProtection == nil else { return }
         let path = part.path
         var selection = cleanupSelection.wrappedValue
         guard include != selection.contains(path) else { return }

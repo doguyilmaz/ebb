@@ -38,6 +38,22 @@ final class PathDetailStateTests: XCTestCase {
         XCTAssertEqual(ages.path, "/scan/fresh")
     }
 
+    func testProtectionRefreshRetainsOwnedDetailsAndWaitsBeforeEnablingCleanup() async throws {
+        await DesktopTransport.shared.reset()
+        let state = PathDetailState(), owner = try client()
+        await state.load(client: owner, path: "/scan/slow")
+        let original = try XCTUnwrap(state.phase.details)
+        XCTAssertTrue(state.phase.isCurrent)
+        await DesktopTransport.shared.holdDetail("explain")
+        let refresh = Task { await state.load(client: owner, path: "/scan/slow") }
+        await DesktopTransport.shared.waitUntilHeld()
+        XCTAssertEqual(state.phase.details, original)
+        XCTAssertFalse(state.phase.isCurrent)
+        await DesktopTransport.shared.release()
+        await refresh.value
+        XCTAssertTrue(state.phase.isCurrent)
+    }
+
     func testAgeFailureIsVisibleAndRetryDoesNotReloadDetails() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.failAges(true)

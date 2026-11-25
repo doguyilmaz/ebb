@@ -303,7 +303,8 @@ func (s *Server) saveSettings(_ http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	local := s.master(r)
-	return settingsWriteResult(s.app.EditSettings(func(before api.Settings) (api.Settings, error) {
+	changed := false
+	saved, err := s.app.EditSettings(func(before api.Settings) (api.Settings, error) {
 		draft := before
 		draft.Protect = nil
 		if err := json.Unmarshal(body, &draft); err != nil {
@@ -315,8 +316,13 @@ func (s *Server) saveSettings(_ http.ResponseWriter, r *http.Request) (any, erro
 		if !local && slices.ContainsFunc(before.Protect, func(p string) bool { return !slices.Contains(draft.Protect, p) }) {
 			return api.Settings{}, coded(http.StatusForbidden, "local-only", "only ebb on this machine can remove a protection")
 		}
+		changed = !slices.Equal(draft.Protect, before.Protect)
 		return draft, nil
-	}))
+	})
+	if err == nil && changed {
+		s.Notify(api.EventProtectionChanged, nil)
+	}
+	return settingsWriteResult(saved, err)
 }
 
 func (s *Server) compareSettings(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -330,7 +336,11 @@ func (s *Server) compareSettings(_ http.ResponseWriter, r *http.Request) (any, e
 	if edit.Expected == nil || edit.Desired == nil {
 		return nil, badRequest("expected and desired settings are required")
 	}
-	return settingsWriteResult(s.app.SaveSettingsIfCurrent(*edit.Expected, *edit.Desired))
+	saved, err := s.app.SaveSettingsIfCurrent(*edit.Expected, *edit.Desired)
+	if err == nil && !slices.Equal(saved.Protect, edit.Expected.Protect) {
+		s.Notify(api.EventProtectionChanged, nil)
+	}
+	return settingsWriteResult(saved, err)
 }
 
 func settingsWriteResult(out api.Settings, err error) (any, error) {

@@ -11,6 +11,7 @@ struct ExploreFolderListRow: View {
     let hoverContext: UUID?
     @Binding var selected: Bool
     let open: () -> Void
+    private var protection: CleanupProtection? { node.cleanupProtection }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -38,11 +39,11 @@ struct ExploreFolderListRow: View {
                     }
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
             }.buttonStyle(.plain).help(node.isMapSummary ? "Chart summary · browse the real folder contents" : path)
-            if node.cloudProtected == true && !selected {
-                Image(systemName: CloudCleanup.symbol).foregroundStyle(EbbTheme.secondary).frame(width: 18, height: 18)
-                    .accessibilityLabel(CloudCleanup.title).help(CloudCleanup.explanation)
+            if let protection, !selected {
+                Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.secondary).frame(width: 18, height: 18)
+                    .accessibilityLabel(protection.title).help(protection.explanation)
             } else if !node.isMapSummary {
-                EbbCheckBox(title: (node.cloudProtected == true ? "Remove from cleanup selection: " : "Select ") + node.name, isOn: $selected).frame(width: 18)
+                EbbCheckBox(title: (protection != nil ? "Remove from cleanup selection: " : "Select ") + node.name, isOn: $selected).frame(width: 18)
             }
             else { Color.clear.frame(width: 18, height: 18).accessibilityHidden(true) }
         }.padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 64)

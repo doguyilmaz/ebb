@@ -6,8 +6,8 @@ import XCTest
 
 @MainActor
 final class NativeTableInteractionTests: XCTestCase {
-    private func item(_ name: String, kind: String = "file", cloudProtected: Bool = false) -> FileItem {
-        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1, cloudProtected: cloudProtected)
+    private func item(_ name: String, kind: String = "file", cloudProtected: Bool = false, ruleProtection: String? = nil) -> FileItem {
+        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1, cloudProtected: cloudProtected, ruleProtection: ruleProtection)
     }
 
     private func key(_ code: UInt16, repeat repeating: Bool = false, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
@@ -44,7 +44,7 @@ final class NativeTableInteractionTests: XCTestCase {
         XCTAssertFalse(cell.protectedMark.isHidden)
         XCTAssertTrue(cell.detail.stringValue.contains("Cloud location"))
         let protectedMenu = try XCTUnwrap(coordinator.menu(row: 0))
-        XCTAssertEqual(protectedMenu.items.last?.title, CloudCleanup.title)
+        XCTAssertEqual(protectedMenu.items.last?.title, CleanupProtection.cloud.title)
         XCTAssertNil(protectedMenu.items.last?.action)
 
         table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
@@ -83,6 +83,25 @@ final class NativeTableInteractionTests: XCTestCase {
         coordinator.update(items: [item("A")], key: "/scan/another")
         XCTAssertTrue(table.selectedRowIndexes.isEmpty)
         XCTAssertEqual(selected, ["/scan/A"])
+        withExtendedLifetime(container) {}
+    }
+
+    func testRuleProtectionUpdateRetiresAnOpenAddMenuAndKeepsOtherRowsSelectable() throws {
+        var selected: Set<String> = []
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(items: [item("A"), item("B")], key: "/scan")
+        let oldMenu = try XCTUnwrap(coordinator.menu(row: 0))
+        XCTAssertEqual(oldMenu.items.last?.title, "Add to cleanup")
+        coordinator.update(items: [item("A", ruleProtection: "rule"), item("B")], key: "/scan")
+        oldMenu.performActionForItem(at: oldMenu.items.count - 1)
+        XCTAssertTrue(selected.isEmpty)
+        let newMenu = try XCTUnwrap(coordinator.menu(row: 0))
+        XCTAssertEqual(newMenu.items.last?.title, CleanupProtection.folderRule.title)
+        table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertEqual(selected, ["/scan/B"])
         withExtendedLifetime(container) {}
     }
 

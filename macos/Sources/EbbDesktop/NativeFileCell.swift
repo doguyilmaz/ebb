@@ -1,4 +1,5 @@
 import AppKit
+import EbbCore
 
 final class NativeFileCell: NSTableCellView {
     let check = NativeFileActionButton(checkboxWithTitle: "", target: nil, action: nil)
@@ -10,9 +11,8 @@ final class NativeFileCell: NSTableCellView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         check.controlSize = .small
-        protectedMark.image = NSImage(systemSymbolName: CloudCleanup.symbol, accessibilityDescription: CloudCleanup.title)
+        protectedMark.image = NSImage(systemSymbolName: CleanupProtection.symbol, accessibilityDescription: nil)
         protectedMark.contentTintColor = .secondaryLabelColor
-        protectedMark.toolTip = CloudCleanup.explanation
         protectedMark.isHidden = true
         name.font = .systemFont(ofSize: 15, weight: .medium)
         name.lineBreakMode = .byTruncatingMiddle

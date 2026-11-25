@@ -5,6 +5,7 @@ struct PathFolderAnalysis: View {
     @ObservedObject var state: PathDetailState
     let client: EbbClient?
     let path: String
+    var resultsRevision = 0
     @State private var revision = 0
     private let plotHeight: CGFloat = 224
 
@@ -32,6 +33,8 @@ struct PathFolderAnalysis: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: plotHeight + 33, alignment: .topLeading)
-        .task(id: PathDetailRequestID(path: path, client: client, revision: revision)) { await state.loadAges(client: client, path: path) }
+        .task(id: PathDetailRequestID(path: path, client: client, revision: revision, resultsRevision: resultsRevision)) {
+            await state.loadAges(client: client, path: path)
+        }
     }
 }

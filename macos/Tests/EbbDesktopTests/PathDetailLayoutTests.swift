@@ -153,7 +153,7 @@ final class PathDetailLayoutTests: XCTestCase {
             XCTAssertNotNil(initial["Cloud location"])
             XCTAssertNotNil(initial["Show in Finder"])
             XCTAssertNil(initial["Add to cleanup"])
-            store.togglePath(item.path, cloudProtected: true)
+            store.togglePath(item.path, isProtected: true)
             XCTAssertTrue(store.selectedPaths.isEmpty)
 
             store.selectedPaths = [item.path, "/elsewhere/keep"]
@@ -163,9 +163,30 @@ final class PathDetailLayoutTests: XCTestCase {
             XCTAssertNotNil(selected["Remove from cleanup"])
             XCTAssertNil(selected["Add to cleanup"])
             XCTAssertNil(selected["Review 2 selected"])
-            store.togglePath(item.path, cloudProtected: true)
+            store.togglePath(item.path, isProtected: true)
             XCTAssertEqual(store.selectedPaths, ["/elsewhere/keep"])
             XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
+        }
+    }
+
+    func testFolderRuleExplanationAndActionsFitWithALongName() throws {
+        let name = String(repeating: "Arşiv-東京-Benachrichtigungen", count: 5)
+        let item = FileItem(path: "/SampleDisk/Projects/" + name, name: name, kind: "dir",
+            alloc: 7_340_032, bytes: 7_340_032, files: 1, modified: 1_794_613_234, ruleProtection: "contains-rule")
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let store = EbbStore(), state = PathDetailState()
+            state.phase = .loaded(PathExplanation(item: item))
+            store.selectedPaths.insert(item.path)
+            let panel = PathDetailPanel(store: store, state: state, path: item.path, dismiss: {}, retry: {})
+            let (host, window) = AppLibraryFixture.mount(panel, size: PathDetailLayout.standard.size, appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let labels = ["Contains protected items", "Removing this folder", "Show in Finder", "Browse folder", "Remove from cleanup", "Review 1 selected"]
+            let positions = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels.dropLast() {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(positions[label], label)))
+            }
+            XCTAssertNil(positions["Review 1 selected"])
+            XCTAssertEqual(host.fittingSize, PathDetailLayout.standard.size)
         }
     }
 

@@ -118,6 +118,7 @@ type Item struct {
 	Findings       []string `json:"findings,omitempty"`
 	Note           string   `json:"note,omitempty"`
 	CloudProtected bool     `json:"cloudProtected,omitempty"`
+	RuleProtection string   `json:"ruleProtection,omitempty"` // rule | contains-rule
 }
 
 type SmallFile struct {
@@ -309,6 +310,7 @@ const (
 	EventScanProgress         = "scan.progress"
 	EventScanDone             = "scan.done"
 	EventFindingsChanged      = "findings.changed"
+	EventProtectionChanged    = "protection.changed"
 	EventPlanProgress         = "plan.progress"
 	EventPlanDone             = "plan.done"
 	EventHistoryChanged       = "history.changed"
@@ -335,7 +337,7 @@ var Names = map[reflect.Type]string{
 	reflect.TypeFor[clean.Op]():      "Op",
 }
 
-var Events = []string{EventHello, EventSyncRequired, EventScanProgress, EventScanDone, EventFindingsChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone, EventAppInspectionChanged}
+var Events = []string{EventHello, EventSyncRequired, EventScanProgress, EventScanDone, EventFindingsChanged, EventProtectionChanged, EventPlanProgress, EventPlanDone, EventHistoryChanged, EventPlansChanged, EventDupesProgress, EventDupesDone, EventAppInspectionChanged}
 
 // DirectoryResponse combines scanned children with live small-file metadata.
 // Unreadable entries and newly created large files are reported, never silently

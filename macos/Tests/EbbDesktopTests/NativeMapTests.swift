@@ -90,8 +90,8 @@ final class NativeMapTests: XCTestCase {
         XCTAssertTrue(restored)
     }
 
-    func testChartSpaceHonorsCloudProtectionAcrossAllModes() throws {
-        let json = #"{"id":0,"name":"scan","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":1,"name":"Synced","kind":0,"alloc":60,"unique":60,"files":1,"cloudProtected":true},{"id":2,"name":"Local","kind":0,"alloc":40,"unique":40,"files":1}]}"#
+    func testChartSpaceHonorsCleanupProtectionAcrossAllModes() throws {
+        let json = #"{"id":0,"name":"scan","kind":0,"alloc":140,"unique":140,"files":3,"children":[{"id":1,"name":"Synced","kind":0,"alloc":60,"unique":60,"files":1,"cloudProtected":true},{"id":2,"name":"Local","kind":0,"alloc":40,"unique":40,"files":1},{"id":3,"name":"Parent","kind":0,"alloc":40,"unique":40,"files":1,"ruleProtection":"contains-rule"}]}"#
         let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
         let space = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
@@ -106,6 +106,9 @@ final class NativeMapTests: XCTestCase {
             XCTAssertTrue(view.handleKey(space))
             XCTAssertEqual(selection, ["/elsewhere/keep"])
             selection.insert("/scan/Synced")
+            XCTAssertTrue(view.handleKey(space))
+            XCTAssertEqual(selection, ["/elsewhere/keep"])
+            view.highlight(try XCTUnwrap(view.regions.firstIndex { $0.part.path == "/scan/Parent" }))
             XCTAssertTrue(view.handleKey(space))
             XCTAssertEqual(selection, ["/elsewhere/keep"])
             view.highlight(try XCTUnwrap(view.regions.firstIndex { $0.part.path == "/scan/Local" }))

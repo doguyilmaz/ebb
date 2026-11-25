@@ -13,6 +13,7 @@ type SliceNode struct {
 	Other          int          `json:"other,omitempty"`
 	Children       []*SliceNode `json:"children,omitempty"`
 	CloudProtected bool         `json:"cloudProtected,omitempty"`
+	RuleProtection string       `json:"ruleProtection,omitempty"` // rule | contains-rule
 }
 
 // Slice is a level-of-detail view for charts: at most maxNodes nodes, depth

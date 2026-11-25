@@ -12,6 +12,7 @@ struct PathDetailPanel: View {
     @State private var showsNote = false
 
     private var item: FileItem? { state.phase.details?.item }
+    private var protection: CleanupProtection? { item?.cleanupProtection }
     private var name: String { item?.name ?? DiskFormat.locationName(path) }
     private var selected: Bool { store.selectedPaths.contains(path) }
     private var subtitle: String {
@@ -59,6 +60,17 @@ struct PathDetailPanel: View {
     }
 
     @ViewBuilder private func contents(_ details: PathExplanation) -> some View {
+        if let protection {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(protection.title).font(EbbTheme.heading)
+                    Text(protection.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, 5)
+        }
         evidence(details.item)
         if details.item.kind == "dir" {
             if !details.biggest.isEmpty { largestItems(details.biggest) }
@@ -100,7 +112,7 @@ struct PathDetailPanel: View {
             HStack(alignment: .top, spacing: 0) {
                 detailsSummary(item, stacked: true)
                     .frame(width: summaryWidth, alignment: .leading)
-                PathFolderAnalysis(state: state, client: store.client, path: path)
+                PathFolderAnalysis(state: state, client: store.client, path: path, resultsRevision: store.resultsRevision)
                     .padding(16)
             }
             .overlay(alignment: .leading) {
@@ -131,7 +143,7 @@ struct PathDetailPanel: View {
             case .failed(let error):
                 message("Details could not be read", description: error)
                 Button("Retry", action: retry)
-            case .loaded:
+            case .loaded, .refreshing:
                 EmptyView()
             }
         }.padding(16).frame(maxWidth: .infinity, minHeight: 138)
@@ -162,29 +174,24 @@ struct PathDetailPanel: View {
                 Button("Browse folder") { dismiss(); Task { await store.openFolder(path) } }
             }
             Spacer(minLength: 16)
-            if item?.cloudProtected == true {
-                Label(CloudCleanup.title, systemImage: CloudCleanup.symbol)
-                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                    .help(CloudCleanup.explanation)
-            }
             if selected {
                 Button("Remove from cleanup") {
-                    store.togglePath(path, cloudProtected: item?.cloudProtected == true)
+                    store.togglePath(path, isProtected: protection != nil)
                 }.disabled(item == nil)
             }
-            if item?.cloudProtected != true {
+            if protection == nil {
                 if selected {
                     let count = store.selectedPaths.count + store.selectedFindings.count
                     Button(action: review) {
                         Text("Review \(count.formatted()) selected").frame(minWidth: 144)
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(item == nil || store.client == nil || store.status?.last == nil || store.working)
+                        .disabled(!state.phase.isCurrent || store.client == nil || store.status?.last == nil || store.working)
                         .help("See every selected item and its cleanup action before confirming.")
                 } else {
-                    Button { store.togglePath(path, cloudProtected: item?.cloudProtected == true) } label: {
+                    Button { store.togglePath(path, isProtected: protection != nil) } label: {
                         Text("Add to cleanup").frame(minWidth: 144)
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(item == nil)
+                        .disabled(!state.phase.isCurrent)
                 }
             }
         }.padding(.horizontal, 24).frame(height: 62)

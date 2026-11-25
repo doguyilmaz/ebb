@@ -12,7 +12,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/bmatcuk/doublestar/v4"
 	"github.com/doguyilmaz/ebb/internal/storage"
 )
 
@@ -156,25 +155,15 @@ func (g Guard) checkName(path string) error {
 			return errors.New("ebb's own settings and history")
 		}
 	}
-	for _, glob := range g.Protect {
-		pat := glob
-		if rest, ok := strings.CutPrefix(glob, "~/"); ok {
-			pat = filepath.Join(g.Home, rest)
+	for _, pattern := range g.Protect {
+		match := newProtectionPattern(g.Home, pattern).match(p)
+		if match.Pattern == "" {
+			continue
 		}
-		pat = lower(canonical(pat))
-		base, literal := staticBase(pat)
-		// A plain path protects everything inside it, as a person means it.
-		if ok, _ := doublestar.Match(pat, p); ok || literal && within(p, base) {
-			return fmt.Errorf("on your protect list (%s)", glob)
+		if match.Contains {
+			return fmt.Errorf("holds something on your protect list (%s)", match.Pattern)
 		}
-		// Keep literal backslash paths already saved without a glob suffix.
-		if literal && pat != base && pat != "" && !strings.ContainsAny(pat, "*?[{") && (within(p, pat) || within(pat, p)) {
-			return fmt.Errorf("on your protect list (%s)", glob)
-		}
-		// Removing a folder removes what is inside it, protected or not.
-		if base != "/" && within(base, p) {
-			return fmt.Errorf("holds something on your protect list (%s)", glob)
-		}
+		return fmt.Errorf("on your protect list (%s)", match.Pattern)
 	}
 	return nil
 }

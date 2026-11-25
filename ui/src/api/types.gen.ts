@@ -98,6 +98,7 @@ export interface SliceNode {
   other?: number;
   children?: SliceNode[] | null;
   cloudProtected?: boolean;
+  ruleProtection?: string;
 }
 
 export interface SliceResponse {
@@ -137,6 +138,7 @@ export interface Item {
   findings?: string[] | null;
   note?: string;
   cloudProtected?: boolean;
+  ruleProtection?: string;
 }
 
 export interface Target {
@@ -874,5 +876,5 @@ export interface DirectoryResponse {
   changed: number;
 }
 
-export const EVENTS = ["hello", "sync.required", "scan.progress", "scan.done", "findings.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done", "apps.inspection.changed"] as const;
+export const EVENTS = ["hello", "sync.required", "scan.progress", "scan.done", "findings.changed", "protection.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done", "apps.inspection.changed"] as const;
 export type EventName = (typeof EVENTS)[number];

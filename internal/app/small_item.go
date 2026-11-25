@@ -6,14 +6,13 @@ import (
 	"path/filepath"
 
 	"github.com/doguyilmaz/ebb/internal/api"
-	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 // smallItem resolves a file omitted from the compact tree, within a known
 // scanned parent. The descriptor-based visitor never follows a file symlink.
-func (a *App) smallItem(ctx context.Context, path string) (*ScanResult, api.Item, error) {
+func (a *App) smallItem(ctx context.Context, path string, protection browseProtection) (*ScanResult, api.Item, error) {
 	r, parent, err := a.Resolve(filepath.Dir(path))
 	if err != nil {
 		return nil, api.Item{}, err
@@ -39,7 +38,7 @@ func (a *App) smallItem(ctx context.Context, path string) (*ScanResult, api.Item
 		return found
 	})
 	if errors.Is(err, found) {
-		return r, projectCloudProtection(item, clean.KnownCloudLocations(a.Env.Home()), r.Tree, parent), nil
+		return r, protection.item(item, r.Tree, parent), nil
 	}
 	if err != nil {
 		return nil, api.Item{}, err

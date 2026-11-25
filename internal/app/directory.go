@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/doguyilmaz/ebb/internal/api"
-	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
@@ -71,10 +70,10 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	if err != nil {
 		return out, err
 	}
-	locations := clean.KnownCloudLocations(a.Env.Home())
+	protection := a.browseProtection()
 	out.Items = make([]api.Item, 0, kept.Len())
 	for _, candidate := range *kept {
-		out.Items = append(out.Items, projectCloudProtection(candidate.Item, locations, r.Tree, candidate.node))
+		out.Items = append(out.Items, protection.item(candidate.Item, r.Tree, candidate.node))
 	}
 	slices.SortFunc(out.Items, func(a, b api.Item) int {
 		if directoryBefore(a, b) {

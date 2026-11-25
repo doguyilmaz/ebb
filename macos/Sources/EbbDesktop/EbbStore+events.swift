@@ -41,6 +41,9 @@ extension EbbStore {
             invalidateResults()
             await refresh()
         case "plans.changed": await refreshReviews()
+        case "protection.changed":
+            invalidateResults()
+            await load(force: true)
         default: break
         }
     }

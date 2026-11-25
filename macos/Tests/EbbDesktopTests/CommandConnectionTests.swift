@@ -341,12 +341,28 @@ struct CommandConnectionTests {
             store.progress = Progress(files: 5)
             store.liveOperations.duplicates = DuplicateProgress(phase: "hashing", done: 5, total: 10)
             let revision = store.resultsRevision
-            for event in [EbbEvent(name: "scan.progress", data: Data(#"{"files":99}"#.utf8)), EbbEvent(name: "duplicates.progress", data: Data(#"{"phase":"hashing","done":99,"total":100}"#.utf8)), EbbEvent(name: "scan.done", data: Data()), EbbEvent(name: "plans.changed", data: Data())] {
+            for event in [EbbEvent(name: "scan.progress", data: Data(#"{"files":99}"#.utf8)), EbbEvent(name: "duplicates.progress", data: Data(#"{"phase":"hashing","done":99,"total":100}"#.utf8)), EbbEvent(name: "scan.done", data: Data()), EbbEvent(name: "plans.changed", data: Data()), EbbEvent(name: "protection.changed", data: Data())] {
                 try await store.receive(event, from: old)
             }
             #expect(store.progress?.files == 5 && store.liveOperations.duplicates?.done == 5)
             #expect(store.resultsRevision == revision)
             #expect(await ReviewFixtureTransport.shared.reads(newToken).isEmpty)
+        }
+    }
+
+    @Test func protectionEventRetiresTheBrowseCacheWithoutDroppingSelectedPaths() async throws {
+        try await fixture { store, _, _, _ in
+            store.pages.folderOrder = ["/old"]
+            store.pages.loadedSections.insert(.explore)
+            store.selectedPaths = ["/old/keep"]
+            let revision = store.resultsRevision
+            let owner = try #require(store.client)
+
+            try await store.receive(EbbEvent(name: "protection.changed", data: Data()), from: owner)
+
+            #expect(store.resultsRevision == revision + 1)
+            #expect(store.pages.folderOrder.isEmpty && !store.pages.loadedSections.contains(.explore))
+            #expect(store.selectedPaths == ["/old/keep"])
         }
     }
     @Test func cancelledCommandsDoNotPublishErrorsAndReleaseTheirOwnBusyState() async throws {

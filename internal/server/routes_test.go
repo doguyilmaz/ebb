@@ -230,6 +230,55 @@ func TestFolderProtectionSaveReportsCleanupConflict(t *testing.T) {
 	}
 }
 
+func TestProtectionChangePublishesOnlyAfterSavingRules(t *testing.T) {
+	c := newClient(t)
+	events := c.s.hub.subscribe()
+	defer c.s.hub.unsubscribe(events)
+	var original api.Settings
+	c.get("/api/v1/settings", &original)
+	if status, _ := c.post("/api/v1/settings", "", true, `{"threads":4}`); status != http.StatusOK {
+		t.Fatalf("ordinary settings update failed: %d", status)
+	}
+	if status, _ := c.post("/api/v1/settings", "", true, `{"protect":["~/Owned/**"]}`); status != http.StatusOK {
+		t.Fatalf("folder rule update failed: %d", status)
+	}
+	if status, _ := c.post("/api/v1/settings", "", true, `{"protect":["~/Owned/**"]}`); status != http.StatusOK {
+		t.Fatalf("idempotent update failed: %d", status)
+	}
+	select {
+	case e := <-events:
+		if e.name != api.EventProtectionChanged || string(e.data) != "{}" {
+			t.Fatalf("unexpected event: %+v", e)
+		}
+	default:
+		t.Fatal("no notification for saved protection")
+	}
+	select {
+	case e := <-events:
+		t.Fatalf("spurious notification: %+v", e)
+	default:
+	}
+	var current api.Settings
+	c.get("/api/v1/settings", &current)
+	proposed := current
+	proposed.Protect = []string{}
+	body, err := json.Marshal(map[string]api.Settings{"expected": current, "desired": proposed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := c.post("/api/v1/settings/compare", "", true, string(body)); status != http.StatusOK {
+		t.Fatalf("comparison update failed: %d", status)
+	}
+	select {
+	case e := <-events:
+		if e.name != api.EventProtectionChanged {
+			t.Fatalf("unexpected event: %+v", e)
+		}
+	default:
+		t.Fatal("no notification for removal of protection")
+	}
+}
+
 func TestStopScanRoute(t *testing.T) {
 	c, root := scanned(t)
 	auth := map[string]string{"Authorization": "Bearer secret"}

@@ -8,15 +8,20 @@ final class PathDetailState: ObservableObject {
     @Published var ages: PathAgePhase = .idle
     private var detailRequest = UUID()
     private var ageRequest = UUID()
+    private weak var detailOwner: EbbClient?
 
     func load(client: EbbClient?, path: String) async {
         guard !Task.isCancelled else { return }
         let request = UUID()
         detailRequest = request
-        ageRequest = UUID()
-        ages = .idle
+        let current = detailOwner === client && phase.details?.item.path == path ? phase.details : nil
+        detailOwner = client
+        if current == nil {
+            ageRequest = UUID()
+            ages = .idle
+        }
         guard let client else { phase = .unavailable; return }
-        phase = .loading
+        phase = current.map(PathDetailPhase.refreshing) ?? .loading
         do {
             let value: PathExplanation = try await client.get(DiskFormat.query("/explain", ["path": path]))
             try Task.checkCancellation()

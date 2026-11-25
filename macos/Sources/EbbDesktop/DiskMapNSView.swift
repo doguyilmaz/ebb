@@ -281,7 +281,8 @@ final class DiskMapNSView: NSView {
             element.setAccessibilityRole(enabled ? .button : .staticText)
             element.setAccessibilityEnabled(enabled)
             let value = DiskFormat.bytes(configuration?.unique == true ? region.part.node.unique : region.part.node.alloc)
-            element.setAccessibilityLabel("\(region.part.node.mapTitle), \(value)" + (summary && enabled ? ". Browse folder contents" : ""))
+            let hint = summary && enabled ? "Browse folder contents" : region.part.node.cleanupProtection?.title
+            element.setAccessibilityLabel("\(region.part.node.mapTitle), \(value)" + (hint.map { ". " + $0 } ?? ""))
             element.setAccessibilityParent(self)
             element.setAccessibilityFrameInParentSpace(accessibilityParentFrame(region.shapeBounds))
             return element

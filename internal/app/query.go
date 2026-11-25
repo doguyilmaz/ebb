@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
-	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/history"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -83,7 +82,7 @@ func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api
 	}
 	display := a.Links.Display(r.Tree.Path(id))
 	root := r.Tree.Slice(id, depth, minShare, maxNodes)
-	projectCloudSlice(root, display, clean.KnownCloudLocations(a.Env.Home()), r.Tree, r.Tree.FlagAbove(id, tree.FlagSyncRoot))
+	a.browseProtection().slice(root, display, r.Tree, r.Tree.FlagAbove(id, tree.FlagSyncRoot))
 	return api.SliceResponse{Path: display, Root: root}, nil
 }
 
@@ -117,17 +116,17 @@ func (a *App) Explain(path string) (api.Explain, error) {
 func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, error) {
 	r, id, err := a.Resolve(path)
 	var item api.Item
+	protection := a.browseProtection()
 	stored := err == nil
 	if errors.Is(err, ErrNotInScan) {
-		r, item, err = a.smallItem(ctx, path)
+		r, item, err = a.smallItem(ctx, path, protection)
 	}
 	if err != nil {
 		return api.Explain{}, err
 	}
 	notes := a.Notes()
-	locations := clean.KnownCloudLocations(a.Env.Home())
 	if stored {
-		item = projectCloudProtection(a.item(r, id, notes), locations, r.Tree, id)
+		item = protection.item(a.item(r, id, notes), r.Tree, id)
 	} else {
 		item.Note = notes["path:"+item.Path]
 	}
@@ -145,7 +144,7 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 		kids = r.Tree.Children(id)
 	}
 	for _, c := range kids[:min(10, len(kids))] {
-		out.Biggest = append(out.Biggest, projectCloudProtection(a.item(r, c, notes), locations, r.Tree, c))
+		out.Biggest = append(out.Biggest, protection.item(a.item(r, c, notes), r.Tree, c))
 	}
 	return out, nil
 }
@@ -162,10 +161,10 @@ func (a *App) Files(path string, minSize uint64, olderThanDays, limit int) (api.
 		return alloc >= minSize && (olderThanDays <= 0 || mtime < cutoff)
 	}
 	notes := a.Notes()
-	locations := clean.KnownCloudLocations(a.Env.Home())
+	protection := a.browseProtection()
 	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: []api.Item{}}
 	for _, f := range r.Tree.TopFunc(id, limit, keep) {
-		out.Items = append(out.Items, projectCloudProtection(a.item(r, f, notes), locations, r.Tree, f))
+		out.Items = append(out.Items, protection.item(a.item(r, f, notes), r.Tree, f))
 	}
 	return out, nil
 }
@@ -196,11 +195,11 @@ func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small
 	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: []api.Item{}}
 	stored := map[string]bool{}
 	notes := a.Notes()
-	locations := clean.KnownCloudLocations(a.Env.Home())
+	protection := a.browseProtection()
 	for _, c := range t.Children(id) {
 		stored[t.Node(c).Name] = true
 		if len(out.Items) < limit {
-			out.Items = append(out.Items, projectCloudProtection(a.item(r, c, notes), locations, t, c))
+			out.Items = append(out.Items, protection.item(a.item(r, c, notes), t, c))
 		}
 	}
 	if small && t.Node(id).Kind == tree.KindDir {
@@ -242,18 +241,21 @@ func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchRespon
 	if err != nil {
 		return api.SearchResponse{}, err
 	}
-	out := api.SearchResponse{Items: []api.Item{}, ScanID: r.Meta.ID}
 	ids, err := r.Tree.FindLargest(ctx, q, limit)
 	if err != nil {
 		return api.SearchResponse{}, err
 	}
+	out := api.SearchResponse{Items: make([]api.Item, 0, len(ids)), ScanID: r.Meta.ID}
+	if len(ids) == 0 {
+		return out, nil
+	}
 	notes := a.Notes()
-	locations := clean.KnownCloudLocations(a.Env.Home())
+	protection := a.browseProtection()
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return api.SearchResponse{}, err
 		}
-		out.Items = append(out.Items, projectCloudProtection(a.item(r, id, notes), locations, r.Tree, id))
+		out.Items = append(out.Items, protection.item(a.item(r, id, notes), r.Tree, id))
 	}
 	return out, nil
 }
@@ -301,7 +303,7 @@ func (a *App) Reveal(path string) error {
 	}
 	if errors.Is(err, ErrNotInScan) {
 		var item api.Item
-		_, item, err = a.smallItem(context.Background(), path)
+		_, item, err = a.smallItem(context.Background(), path, browseProtection{})
 		if err == nil {
 			real = a.Links.Real(item.Path)
 		}
