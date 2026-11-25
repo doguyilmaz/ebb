@@ -17,10 +17,11 @@ final class PaletteSearchState: ObservableObject {
     }
     @Published var selectedID: String?
     @Published private(set) var files: [FileItem] = []
-    @Published private(set) var disks: [MountedDisk] = []
+    @Published private(set) var disks: DiskShortcuts?
     @Published private(set) var searching = false
     @Published private(set) var error: String?
     private var request = UUID()
+    private var diskRequest = UUID()
 
     private func invalidateSearch() {
         request = UUID()
@@ -66,8 +67,12 @@ final class PaletteSearchState: ObservableObject {
     }
 
     func loadDisks(client: EbbClient?) async {
+        guard !Task.isCancelled else { return }
+        let current = UUID()
+        diskRequest = current
+        if disks?.owner !== client { disks = nil }
         guard let client else { return }
-        let result: [MountedDisk]? = try? await client.get("/volumes")
-        if !Task.isCancelled, let result { disks = result }
+        let result = try? await DiskShortcuts.load(from: client)
+        if !Task.isCancelled, diskRequest == current { disks = result }
     }
 }

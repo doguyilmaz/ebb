@@ -20,7 +20,7 @@ func mounts() []mount {
 	var out []mount
 	for _, st := range buf[:n] {
 		bs := uint64(st.Bsize)
-		out = append(out, mount{on: cstr(st.Mntonname[:]), fs: cstr(st.Fstypename[:]), capacity: st.Blocks * bs, free: st.Bavail * bs,
+		out = append(out, mount{on: cstr(st.Mntonname[:]), fs: cstr(st.Fstypename[:]), capacity: st.Blocks * bs, free: st.Bavail * bs, id: st.Fsid.Val,
 			rdonly: st.Flags&mntReadOnly != 0, local: st.Flags&mntLocal != 0, hide: st.Flags&mntDontBrowse != 0})
 	}
 	return out

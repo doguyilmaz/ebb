@@ -10,19 +10,21 @@ import (
 // Disk is a volume someone can scan: the startup disk (through its data
 // volume) or any disk the Finder shows.
 type Disk struct {
-	Name     string `json:"name"`
-	Path     string `json:"path"` // what to scan
-	Capacity uint64 `json:"capacity"`
-	Free     uint64 `json:"free"`
-	Boot     bool   `json:"boot"`
-	ReadOnly bool   `json:"readOnly"`
-	Network  bool   `json:"network"`
-	FS       string `json:"fs"`
+	Name     string   `json:"name"`
+	Path     string   `json:"path"` // what to scan
+	Capacity uint64   `json:"capacity"`
+	Free     uint64   `json:"free"`
+	Boot     bool     `json:"boot"`
+	ReadOnly bool     `json:"readOnly"`
+	Network  bool     `json:"network"`
+	FS       string   `json:"fs"`
+	MountID  [2]int32 `json:"-"`
 }
 
 type mount struct {
 	on, fs              string
 	capacity, free      uint64
+	id                  [2]int32
 	rdonly, local, hide bool
 }
 
@@ -30,7 +32,7 @@ type mount struct {
 func Disks() []Disk {
 	var out []Disk
 	for _, m := range mounts() {
-		d := Disk{Name: filepath.Base(m.on), Path: m.on, Capacity: m.capacity, Free: m.free, ReadOnly: m.rdonly, Network: !m.local, FS: m.fs}
+		d := Disk{Name: filepath.Base(m.on), Path: m.on, Capacity: m.capacity, Free: m.free, ReadOnly: m.rdonly, Network: !m.local, FS: m.fs, MountID: m.id}
 		switch {
 		case m.on == "/System/Volumes/Data":
 			d.Name, d.Boot = bootName(), true

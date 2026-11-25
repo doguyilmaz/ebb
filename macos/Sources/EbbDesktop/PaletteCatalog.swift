@@ -2,7 +2,7 @@ import EbbCore
 
 @MainActor
 enum PaletteCatalog {
-    static func commands(in store: EbbStore, disks: [MountedDisk], query: String) -> [PaletteCommand] {
+    static func commands(in store: EbbStore, disks: DiskShortcuts?, query: String) -> [PaletteCommand] {
         var result = WorkspaceQuickAction.allCases.map { action in
             PaletteCommand(id: "action:" + action.rawValue, title: action.title, symbol: action.symbol,
                 hint: action.searchHint, keywords: action.searchKeywords, destination: .task(action))
@@ -21,9 +21,13 @@ enum PaletteCatalog {
             PaletteCommand(id: "page:" + page.rawValue, title: page.rawValue, symbol: page.symbol,
                 keywords: page.searchKeywords, group: .pages, destination: .page(page))
         }
-        result += disks.filter { $0.path != store.status?.last?.root }.map { disk in
-            PaletteCommand(id: "disk:" + disk.path, title: "Scan " + disk.name, symbol: "externaldrive",
-                hint: DiskFormat.bytes(disk.free) + " free · " + disk.path, group: .disks, destination: .disk(disk.path))
+        if let disks, disks.owner === store.client {
+            result += disks.rows.map { disk in
+                let identity = disks.identity(for: disk)
+                let source = StoragePickerSource.disk(disk)
+                return PaletteCommand(id: "disk:" + disk.path + "\0" + (identity ?? ""), title: (identity == nil ? "Choose " : "Scan ") + disk.name,
+                    symbol: source.symbol, hint: source.summary + " · " + disk.path, group: .disks, destination: .disk(disk, disks))
+            }
         }
         return PaletteGroup.allCases.flatMap { group in
             result.enumerated().compactMap { index, command -> (Int, Int, PaletteCommand)? in

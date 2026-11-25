@@ -12,6 +12,10 @@ func (s *Server) storageLocations(_ http.ResponseWriter, r *http.Request) (any, 
 	return storage.Discover(r.Context(), s.app.Env.Home())
 }
 
+func (s *Server) storageDisks(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return storage.DiscoverDisks(r.Context())
+}
+
 func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var req struct {
 		Path                   string `json:"path"`

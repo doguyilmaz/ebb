@@ -10,7 +10,10 @@ struct ServiceSettingsView: View {
     @State private var web: WebAccess?
     @State private var ignored: [FindingView] = []
     @State private var ignoredLoaded = false
-    @State private var disks: [MountedDisk] = []
+    @State private var disks: DiskShortcuts?
+    @State private var diskRefresh = UUID()
+    @State private var diskRead: UUID?
+    @State private var diskReadFailed = false
     @State private var action: String?
     @State private var error: String?
     @State private var serviceError: String?
@@ -45,6 +48,8 @@ struct ServiceSettingsView: View {
     }
 
     var body: some View {
+        let diskShortcuts = disks?.owner === store.client ? disks : nil
+        let clientID = store.client.map(ObjectIdentifier.init)
         Group {
             if serviceOnly { serviceCard }
             else {
@@ -60,18 +65,26 @@ struct ServiceSettingsView: View {
                         ConnectionAccessCard(access: web, connected: store.client != nil, failed: error != nil, busy: action != nil) { origin in
                             Task { await deny(origin) }
                         }
-                        ConnectionDisksCard(disks: disks, loaded: web != nil, connected: store.client != nil, failed: error != nil, busy: store.working) { disk in
-                            Task { await store.scan(root: disk.path, bindChosenLocation: true) }
-                        }
+                        ConnectionDisksCard(disks: diskShortcuts?.rows ?? [], loaded: diskShortcuts != nil,
+                            connected: store.client != nil, failed: diskReadFailed, busy: store.working, refreshing: diskRead != nil,
+                            canScan: { diskShortcuts?.identity(for: $0) != nil },
+                            refresh: { diskRefresh = UUID() },
+                            scan: { disk in
+                                guard let diskShortcuts else { return }
+                                Task { await diskShortcuts.activate(disk, in: store) }
+                            })
                     }.frame(maxWidth: .infinity, alignment: .topLeading)
                 }.fixedSize(horizontal: false, vertical: true)
             }
-        }.font(EbbTheme.body).task(id: store.client.map(ObjectIdentifier.init)) {
+        }.font(EbbTheme.body).task(id: clientID) {
             reviewState.close()
-            web = nil; disks = []; ignored = []; ignoredLoaded = false
+            web = nil; ignored = []; ignoredLoaded = false
             if action == "web" { webRequest = nil; action = nil }
             await load()
         }
+            .task(id: DiskReadKey(client: clientID, refresh: diskRefresh)) {
+                if !serviceOnly { await loadDisks() }
+            }
             .onDisappear { reviewState.close() }
             .sheet(item: Binding(get: { reviewState.request }, set: { if $0 == nil { reviewState.close() } })) { request in
                 ServiceReviewView(store: store, state: reviewState, request: request) { review in
@@ -149,17 +162,38 @@ struct ServiceSettingsView: View {
             daemon = localService
             if action == nil, let change = localService.change { serviceChange = change }
             guard let client, !serviceOnly else { return }
-            async let access: WebAccess = client.get("/web")
-            async let mounted: [MountedDisk] = client.get("/volumes")
-            let result = try await (access, mounted)
+            let access: WebAccess = try await client.get("/web")
             try Task.checkCancellation()
             guard store.client === client else { return }
-            web = result.0; disks = result.1
+            web = access
             if store.status?.last != nil {
                 let found: FindingsResponse = try await client.get("/findings?ignored=1")
                 if !Task.isCancelled, store.client === client { ignored = found.findings.filter(\.ignored); ignoredLoaded = true }
             } else { ignored = []; ignoredLoaded = true }
         } catch { if !Task.isCancelled, store.client === client { self.error = error.localizedDescription } }
+    }
+
+    private func loadDisks() async {
+        guard !Task.isCancelled else { return }
+        let request = UUID()
+        diskRead = request
+        diskReadFailed = false
+        defer { if diskRead == request { diskRead = nil } }
+        if disks?.owner !== store.client { disks = nil }
+        guard let client = store.client else { return }
+        do {
+            let result = try await DiskShortcuts.load(from: client)
+            guard !Task.isCancelled, diskRead == request, store.client === client else { return }
+            disks = result
+        } catch {
+            guard !Task.isCancelled, diskRead == request, store.client === client else { return }
+            diskReadFailed = true
+        }
+    }
+
+    private struct DiskReadKey: Equatable {
+        let client: ObjectIdentifier?
+        let refresh: UUID
     }
 
     private func perform(_ name: String) {

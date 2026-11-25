@@ -24,7 +24,7 @@ struct EbbCommandPalette: View {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").foregroundStyle(EbbTheme.muted)
                     .frame(width: 20).accessibilityHidden(true)
-                PaletteSearchInput(text: $state.query, submit: chooseCurrent, move: move, cancel: close,
+                PaletteSearchInput(text: $state.query, submit: { chooseCurrent(in: choices) }, move: move, cancel: close,
                     placeholder: state.scope.placeholder)
                     .frame(height: 32)
                 Group {
@@ -41,7 +41,7 @@ struct EbbCommandPalette: View {
             Divider()
             ZStack {
                 PaletteResultsList(commands: choices, selectedID: state.selection(in: choices),
-                    select: { state.selectedID = $0 }, choose: choose, cancel: close)
+                    select: { state.selectedID = $0 }, choose: { choose($0, in: choices) }, cancel: close)
                 if choices.isEmpty {
                     VStack(spacing: 8) {
                         Text(emptyTitle)
@@ -70,7 +70,7 @@ struct EbbCommandPalette: View {
                 }.fixedSize()
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36)
         }.frame(width: 640).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
-            .task { await state.loadDisks(client: store.client) }
+            .task(id: store.client.map(ObjectIdentifier.init)) { await state.loadDisks(client: store.client) }
             .task(id: [state.query, state.scope.rawValue, retryID.uuidString]) { await state.search(client: store.client, hasScan: store.status?.last != nil) }
     }
 
@@ -99,7 +99,7 @@ struct EbbCommandPalette: View {
 
     private var footer: String {
         if state.scope == .tasks { return "Choose a task to review its options" }
-        if state.scope == .places { return "Open a page or scan a disk" }
+        if state.scope == .places { return "Open a page or choose a disk" }
         if state.error != nil { return "File search unavailable. Tasks are still available." }
         if store.status?.last == nil { return "Scan a folder to search its files" }
         if !state.files.isEmpty { return "\(state.files.count) file \(state.files.count == 1 ? "match" : "matches") shown · Last scan" }
@@ -122,9 +122,11 @@ struct EbbCommandPalette: View {
 
     private func move(_ direction: Int) { state.move(direction, in: commands) }
     private func close() { store.showCommands = false }
-    private func chooseCurrent() { if let id = state.selection(in: commands) { choose(id) } }
-    private func choose(_ id: String) {
-        guard let command = commands.first(where: { $0.id == id }) else { return }
+    private func chooseCurrent(in choices: [PaletteCommand]) {
+        if let id = state.selection(in: choices) { choose(id, in: choices) }
+    }
+    private func choose(_ id: String, in choices: [PaletteCommand]) {
+        guard let command = choices.first(where: { $0.id == id }) else { return }
         store.choosePaletteCommand(command.destination)
     }
 }

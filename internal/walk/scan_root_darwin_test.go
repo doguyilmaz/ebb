@@ -67,6 +67,27 @@ func TestBoundScanUsesNativeDirectoryAndVolumeIdentity(t *testing.T) {
 	}
 }
 
+func TestMountedScanRootRequiresTheListedFilesystem(t *testing.T) {
+	const path = "/System/Volumes/Data"
+	var fs syscall.Statfs_t
+	if err := syscall.Statfs(path, &fs); err != nil {
+		t.Skipf("no startup data volume: %v", err)
+	}
+	ctx := context.Background()
+	root, err := ObserveMountedScanRoot(ctx, path, fs.Fsid.Val)
+	if err != nil || root.Identity == "" || root.Capacity == 0 || root.FS == "" {
+		t.Fatalf("could not observe listed mount: %+v %v", root, err)
+	}
+	wrong := fs.Fsid.Val
+	wrong[0] ^= 1
+	if _, err := ObserveMountedScanRoot(ctx, path, wrong); !errors.Is(err, ErrScanRootChanged) {
+		t.Fatalf("accepted another filesystem at the listed path: %v", err)
+	}
+	if _, err := ObserveMountedScanRoot(ctx, filepath.Join(path, "Users"), fs.Fsid.Val); !errors.Is(err, ErrScanRootChanged) {
+		t.Fatalf("accepted a directory inside the listed filesystem: %v", err)
+	}
+}
+
 func TestBoundUpdateDoesNotEnterAnUnverifiedReplacement(t *testing.T) {
 	root, identity := boundRootFixture(t)
 	ctx := context.Background()

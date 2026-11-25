@@ -51,7 +51,7 @@ final class PaletteSearchTests: XCTestCase {
         XCTAssertEqual(count, 0)
         XCTAssertNil(state.error)
         XCTAssertFalse(state.searching)
-        XCTAssertEqual(PaletteCatalog.commands(in: EbbStore(), disks: [], query: state.query).first?.id, "action:apps")
+        XCTAssertEqual(PaletteCatalog.commands(in: EbbStore(), disks: nil, query: state.query).first?.id, "action:apps")
     }
 
     func testScopeChangeInvalidatesPendingFilesWithoutLosingTheQuery() async throws {

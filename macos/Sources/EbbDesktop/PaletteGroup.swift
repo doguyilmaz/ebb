@@ -1,6 +1,6 @@
 enum PaletteGroup: String, CaseIterable {
     case tasks = "Tasks"
     case pages = "Pages"
-    case disks = "Scan a disk"
+    case disks = "Disks"
     case files = "Scanned files"
 }

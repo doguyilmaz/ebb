@@ -7,6 +7,9 @@ struct ConnectionDisksCard: View {
     let connected: Bool
     let failed: Bool
     let busy: Bool
+    let refreshing: Bool
+    let canScan: (MountedDisk) -> Bool
+    let refresh: () -> Void
     let scan: (MountedDisk) -> Void
 
     var body: some View {
@@ -15,8 +18,16 @@ struct ConnectionDisksCard: View {
                 Image(systemName: "externaldrive").foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
                 Text("Available disks").font(EbbTheme.heading)
                 Spacer()
-                Text(loaded ? "\(disks.count) connected" : "—").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-            }
+                Text(failed && loaded ? "Refresh needed" : loaded ? "\(disks.count) connected" : "—")
+                    .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                Button(action: refresh) {
+                    ZStack {
+                        if refreshing { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                        else { Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)) }
+                    }.frame(width: 25, height: 22).contentShape(Rectangle())
+                }.buttonStyle(.borderless).disabled(!connected || refreshing)
+                    .accessibilityLabel("Refresh available disks").help("Refresh available disks")
+            }.frame(height: 22)
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if loaded {
@@ -29,7 +40,11 @@ struct ConnectionDisksCard: View {
                                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                                 }
                                 Spacer(minLength: 0)
-                                Button("Scan") { scan(disk) }.disabled(busy).fixedSize().accessibilityLabel("Scan \(disk.name)")
+                                let direct = canScan(disk)
+                                Button(direct ? "Scan" : "Choose…") { scan(disk) }
+                                    .disabled(busy || refreshing || failed).fixedSize()
+                                    .accessibilityLabel((direct ? "Scan " : "Choose ") + disk.name)
+                                    .help(direct ? "Scan this disk" : StoragePickerSource.disk(disk).explanation)
                             }
                         }
                     } else {
@@ -37,7 +52,7 @@ struct ConnectionDisksCard: View {
                             .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(height: 144)
+            }.frame(height: 140)
         }.frame(height: 218)
     }
 }

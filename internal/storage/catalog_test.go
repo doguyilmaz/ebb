@@ -71,16 +71,19 @@ func TestCatalogCapturesOnlyVerifiedLocalMounts(t *testing.T) {
 	r := reader{
 		now: time.Now,
 		disks: func() []volume.Disk {
-			return []volume.Disk{{Path: "/Volumes/Ready"}, {Path: "/Volumes/Offline", Network: true}, {Path: "/Volumes/Detached"}}
+			return []volume.Disk{{Path: "/Volumes/Ready", MountID: [2]int32{12, 17}}, {Path: "/Volumes/Offline", Network: true}, {Path: "/Volumes/Detached"}}
 		},
 		names:   func(context.Context, string, int) ([]string, bool, error) { return nil, false, os.ErrNotExist },
 		observe: func(context.Context, string) (walk.StorageFolder, error) { return walk.StorageFolder{}, os.ErrNotExist },
-		captureDisk: func(_ context.Context, path string) (string, error) {
+		captureDisk: func(_ context.Context, path string, mountID [2]int32) (walk.MountedScanRoot, error) {
 			captured = append(captured, path)
 			if path == "/Volumes/Ready" {
-				return "mac1:1:2:0:fixture", nil
+				if mountID != [2]int32{12, 17} {
+					t.Errorf("capture received wrong mount ID %v", mountID)
+				}
+				return walk.MountedScanRoot{Identity: "mac1:1:2:0:fixture", FS: "apfs", Capacity: 1024, Free: 512, ReadOnly: true}, nil
 			}
-			return "", walk.ErrScanRootChanged
+			return walk.MountedScanRoot{}, walk.ErrScanRootChanged
 		},
 	}
 	got, err := discover(context.Background(), "/home", r)
@@ -89,6 +92,9 @@ func TestCatalogCapturesOnlyVerifiedLocalMounts(t *testing.T) {
 	}
 	if got.Disks[0].ScanIdentity != "mac1:1:2:0:fixture" || got.Disks[1].ScanIdentity != "" || got.Disks[2].ScanIdentity != "" {
 		t.Fatalf("unverified mount gained an identity: %+v", got.Disks)
+	}
+	if disk := got.Disks[0]; disk.FS != "apfs" || disk.Capacity != 1024 || disk.Free != 512 || !disk.ReadOnly {
+		t.Fatalf("verified row did not use metadata from the opened mount: %+v", disk)
 	}
 }
 

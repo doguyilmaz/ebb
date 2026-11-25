@@ -85,7 +85,7 @@ final class PaletteLayoutTests: XCTestCase {
                 XCTAssertEqual(field.placeholderString, scope.placeholder)
                 XCTAssertEqual(scroll.convert(scroll.bounds, to: host.view), frame)
                 XCTAssertTrue(host.view.bounds.contains(frame))
-                let commands = PaletteCatalog.commands(in: store, disks: [], query: state.query).filter { scope.includes($0.group) }
+                let commands = PaletteCatalog.commands(in: store, disks: nil, query: state.query).filter { scope.includes($0.group) }
                 XCTAssertEqual(table.numberOfRows, PaletteResultRow.rows(commands).count)
             }
         }

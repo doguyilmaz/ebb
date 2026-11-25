@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"syscall"
 	"unsafe"
+
+	"golang.org/x/sys/unix"
 )
 
 func scanRootOpen(path string, metadata bool) (int, error) {
@@ -35,28 +37,29 @@ func scanRootIdentity(fd int) (string, uint64, error) {
 	return fmt.Sprintf("mac1:%x:%x:%x:%x", uint64(value.device), uint64(value.inode), uint32(value.generation), volume), uint64(value.device), nil
 }
 
-func captureScanRootIdentity(path string, mounted bool) (string, error) {
+func captureScanRoot(path string, mountID *[2]int32) (MountedScanRoot, error) {
+	var value MountedScanRoot
 	fd, err := scanRootOpen(path, true)
 	if err != nil {
-		return "", err
+		return value, err
 	}
 	defer syscall.Close(fd)
-	if mounted {
-		var fs syscall.Statfs_t
-		if err := syscall.Fstatfs(fd, &fs); err != nil {
-			return "", err
+	if mountID != nil {
+		var fs unix.Statfs_t
+		if err := unix.Fstatfs(fd, &fs); err != nil {
+			return value, err
 		}
-		if len(path) >= len(fs.Mntonname) || fs.Mntonname[len(path)] != 0 {
-			return "", ErrScanRootChanged
+		if fs.Fsid.Val != *mountID || unix.ByteSliceToString(fs.Mntonname[:]) != path ||
+			fs.Flags&unix.MNT_LOCAL == 0 || fs.Flags&unix.MNT_DONTBROWSE != 0 && path != "/System/Volumes/Data" {
+			return value, ErrScanRootChanged
 		}
-		for i := range len(path) {
-			if byte(fs.Mntonname[i]) != path[i] {
-				return "", ErrScanRootChanged
-			}
-		}
+		value.FS = unix.ByteSliceToString(fs.Fstypename[:])
+		value.Capacity = fs.Blocks * uint64(fs.Bsize)
+		value.Free = fs.Bavail * uint64(fs.Bsize)
+		value.ReadOnly = fs.Flags&unix.MNT_RDONLY != 0
 	}
-	identity, _, err := scanRootIdentity(fd)
-	return identity, err
+	value.Identity, _, err = scanRootIdentity(fd)
+	return value, err
 }
 
 func openBoundScanRoot(path, expected string) (*boundScanRoot, error) {

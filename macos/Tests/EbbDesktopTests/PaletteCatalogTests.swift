@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class PaletteCatalogTests: XCTestCase {
     func testScopesPartitionTheCatalogWithoutDroppingAnyDestination() {
-        let entries = PaletteCatalog.commands(in: EbbStore(), disks: [], query: "")
+        let entries = PaletteCatalog.commands(in: EbbStore(), disks: nil, query: "")
         let filtered = [PaletteScope.tasks, .files, .places].flatMap { scope in entries.filter { scope.includes($0.group) } }
         XCTAssertEqual(Set(filtered.map(\.id)), Set(entries.map(\.id)))
         XCTAssertEqual(filtered.count, entries.count)
@@ -15,7 +15,7 @@ final class PaletteCatalogTests: XCTestCase {
     }
 
     func testEveryExistingPageAndQuickTaskRemainsAvailable() {
-        let entries = PaletteCatalog.commands(in: EbbStore(), disks: [], query: "")
+        let entries = PaletteCatalog.commands(in: EbbStore(), disks: nil, query: "")
         for page in SidebarSection.allCases { XCTAssertTrue(entries.contains { $0.id == "page:" + page.rawValue }) }
         for task in WorkspaceQuickAction.allCases { XCTAssertTrue(entries.contains { $0.id == "action:" + task.rawValue }) }
         for id in ["changes", "full", "choose", "help"] { XCTAssertTrue(entries.contains { $0.id == id }) }
@@ -30,13 +30,13 @@ final class PaletteCatalogTests: XCTestCase {
             ("quick look", "action:maintenance"), ("permissions", "help"),
             ("déveloper", "action:developer"), ("restore", "page:Removed files"),
         ] {
-            XCTAssertEqual(PaletteCatalog.commands(in: store, disks: [], query: query).first?.id, expected, query)
+            XCTAssertEqual(PaletteCatalog.commands(in: store, disks: nil, query: query).first?.id, expected, query)
         }
     }
 
     func testUnrelatedOrUnimplementedTasksAndLiteralFileNamesAreNotInvented() {
         for query in ["dns", "fan control", "boost speed", "uninstall banana", "/scan/cleanup.log", "cleanup.log", "stall"] {
-            XCTAssertTrue(PaletteCatalog.commands(in: EbbStore(), disks: [], query: query).isEmpty, query)
+            XCTAssertTrue(PaletteCatalog.commands(in: EbbStore(), disks: nil, query: query).isEmpty, query)
         }
     }
 
@@ -49,7 +49,7 @@ final class PaletteCatalogTests: XCTestCase {
 
     func testSelectionMovesAcrossCommandsRatherThanGroupHeadersAndKeepsItsIdentity() {
         let state = PaletteSearchState()
-        let commands = PaletteCatalog.commands(in: EbbStore(), disks: [], query: "")
+        let commands = PaletteCatalog.commands(in: EbbStore(), disks: nil, query: "")
         state.move(1, in: commands)
         XCTAssertEqual(state.selection(in: commands), commands[1].id)
         XCTAssertEqual(state.selection(in: [commands[0], commands[2], commands[1]]), commands[1].id)
