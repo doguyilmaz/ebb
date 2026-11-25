@@ -20,6 +20,14 @@ struct BoundScanCommandTests {
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
 
+    private func notify(_ name: Notification.Name, mount: String, on center: NotificationCenter) async {
+        let key = NSWorkspace.volumeURLUserInfoKey
+        await Task.detached {
+            center.post(name: name, object: nil, userInfo: [key: URL(fileURLWithPath: mount)])
+        }.value
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
+
     @Test func boundScansAndRescansUseOnlyTheDedicatedRouteWithTheChosenIdentity() async throws {
         for (supplied, supportsChanges) in [(false, false), (true, false), (false, true), (true, true)] {
             try await fixture { store, _, token in
@@ -223,23 +231,16 @@ struct BoundScanCommandTests {
             store.accept(status(saved))
             let notifications = NotificationCenter()
             store.observeVolumeUnmounts(notifications)
-            func notify(_ name: Notification.Name, _ path: String) async {
-                let key = NSWorkspace.volumeURLUserInfoKey
-                await Task.detached {
-                    notifications.post(name: name, object: nil, userInfo: [key: URL(fileURLWithPath: path)])
-                }.value
-                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
-            }
-            await notify(NSWorkspace.didUnmountNotification, "/Volumes/Field")
+            await notify(NSWorkspace.didUnmountNotification, mount: "/Volumes/Field", on: notifications)
             #expect(!store.savedLocationNeedsChoice)
-            await notify(NSWorkspace.willUnmountNotification, "/Volumes/Field Disk")
+            await notify(NSWorkspace.willUnmountNotification, mount: "/Volumes/Field Disk", on: notifications)
             #expect(!store.savedLocationNeedsChoice)
 
-            await notify(NSWorkspace.didUnmountNotification, "/Volumes/Field Disk")
+            await notify(NSWorkspace.didUnmountNotification, mount: "/Volumes/Field Disk", on: notifications)
             #expect(store.savedLocationNeedsChoice)
             #expect(store.liveScan.displayedNotice == .locationUnavailable(root))
             #expect(store.status?.last == saved)
-            await notify(NSWorkspace.didMountNotification, "/Volumes/Field Disk")
+            await notify(NSWorkspace.didMountNotification, mount: "/Volumes/Field Disk", on: notifications)
             store.accept(status(saved))
             await store.scanCurrentLocation()
             #expect(store.showStoragePicker)
@@ -249,16 +250,97 @@ struct BoundScanCommandTests {
             #expect(await ReviewFixtureTransport.shared.requests(token).isEmpty)
 
             let replacement = Meta(id: "fresh", time: "", root: root, rootIdentity: "replacement-identity")
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"replacement-identity"}"#.utf8))
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
                 data: try JSONEncoder().encode(ScanState(running: true, root: root)))
             await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(status(replacement)))
             await store.scan(root: root, expectedRootIdentity: "replacement-identity")
+            await store.savedLocationCheck?.value
             #expect(store.client === client)
             #expect(store.status?.last == replacement)
             #expect(!store.savedLocationNeedsChoice && store.liveScan.displayedNotice == nil)
             let requests = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
-            #expect(requests.map(\.path) == ["/api/v1/storage/scans"])
+            #expect(requests.map(\.path) == ["/api/v1/storage/scans", "/api/v1/storage/selection"])
             #expect(try JSONDecoder().decode(ScanRequest.self, from: #require(requests.first).body).expectedRootIdentity == "replacement-identity")
+        }
+    }
+
+    @Test func delayedScanCompletionRetainsEjectForFirstAndExistingResults() async throws {
+        let mount = "/Volumes/Review Disk"
+        let root = mount + "/Projects"
+        for previousRoot in [nil, "/chosen", root] as [String?] {
+            try await fixture { store, _, token in
+                let initial = try #require(store.status)
+                let past = previousRoot.map { Meta(id: "before", time: "", root: $0, rootIdentity: "old-identity") }
+                let saved = Meta(id: "after", time: "", root: root, rootIdentity: "scan-identity")
+                func status(_ snapshot: Meta?) -> Status {
+                    Status(version: initial.version, scan: ScanState(running: false, root: snapshot?.root), last: snapshot,
+                           defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess, access: initial.access,
+                           askAvailable: false, sandboxed: true)
+                }
+                store.accept(status(past))
+                store.engineCapabilities.insert("bound-scan-root-v1")
+                let notifications = NotificationCenter()
+                store.observeVolumeUnmounts(notifications)
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
+                    data: try JSONEncoder().encode(ScanState(running: true, root: root)))
+                await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(status(saved)))
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                    data: Data(#"{"code":"scan-location-unavailable","error":"Fixture disk was ejected"}"#.utf8))
+                let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "status")
+                let scan = Task { await store.scan(root: root, expectedRootIdentity: "scan-identity") }
+                await gate.waitUntilHeld()
+                await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+                #expect(store.savedLocationNeedsChoice == (previousRoot == root))
+                await gate.release()
+                await scan.value
+                let check = try #require(store.savedLocationCheck)
+                await check.value
+                #expect(store.status?.last == saved)
+                #expect(store.liveScan.savedLocationIssue == .unmounted(root))
+                #expect(store.error == nil)
+                await store.scanCurrentLocation()
+                #expect(store.showStoragePicker)
+                let posts = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
+                #expect(posts.map(\.path) == ["/api/v1/storage/scans", "/api/v1/storage/selection"])
+            }
+        }
+    }
+
+    @Test func anEjectRetiresTheVerificationFromAnEarlierCompletion() async throws {
+        try await fixture { store, _, token in
+            let initial = try #require(store.status)
+            let mount = "/Volumes/Field Disk"
+            let root = mount + "/Projects"
+            func status(_ id: String) -> Status {
+                Status(version: initial.version, scan: ScanState(running: false, root: root),
+                       last: Meta(id: id, time: "", root: root, rootIdentity: "field-identity"), defaultRoot: initial.defaultRoot,
+                       fullDiskAccess: initial.fullDiskAccess, access: initial.access, askAvailable: false, sandboxed: true)
+            }
+            store.accept(status("original"))
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            let notifications = NotificationCenter()
+            store.observeVolumeUnmounts(notifications)
+            await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"field-identity"}"#.utf8))
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
+            store.accept(status("delayed"))
+            #expect(store.savedLocationNeedsChoice)
+            let check = try #require(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+            await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+            await gate.release()
+            await check.value
+            #expect(check.isCancelled)
+            #expect(store.liveScan.savedLocationIssue == .unmounted(root))
+
+            store.accept(status("verified"))
+            await store.savedLocationCheck?.value
+            #expect(!store.savedLocationNeedsChoice)
+            #expect(store.liveScan.savedLocationIssue == nil)
         }
     }
 

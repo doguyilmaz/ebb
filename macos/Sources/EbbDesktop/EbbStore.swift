@@ -11,6 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
+                unmountedScanVolumes.removeAll()
                 resetSavedLocationCheck()
                 exploreState.invalidateLargeFiles()
                 exploreState.invalidateDirectory()
@@ -152,6 +153,7 @@ final class EbbStore: ObservableObject {
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
     var volumeUnmounts: AnyCancellable?
+    var unmountedScanVolumes: Set<String> = []
     var savedLocationCheck: Task<Void, Never>?
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()

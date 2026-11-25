@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.263 /509** keeps the saved-location warning when a scan result arrives after ejecting its disk. A newer eject retires any in-flight verification. A real APFS eject during scan analysis also verified the engine’s existing protection of saved results. [Race and package checks](qa/native-scan-completion-eject-509.md).
+
 Checkpoint **0.8.262 /508** verifies the saved scan’s location after the app connects, without delaying the saved view. The signed app distinguishes an absent APFS source from a different image at the same path. [Startup and package checks](qa/native-saved-location-startup-508.md).
 
 Checkpoint **0.8.261 /507** reacts to macOS unmounts while a verified disk or one of its folders is displayed. Browse offers the saved map, Storage retains its results, and scan actions open the location chooser. The update moves notification handling to the main queue before reading its payload. [Verification and limits](qa/native-volume-unmount-507.md).
@@ -411,7 +413,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
 - [x] Build 508 checks a bound source after connection, while the saved view remains available. An absent source and a different APFS image mounted at the same path both reach recovery. A verified matching source keeps the normal scan action. [Evidence and limits](qa/native-saved-location-startup-508.md).
 - [x] Build 507 handles foreground APFS unmounts for a selected disk and a selected subfolder. Browse stops showing stale live rows while keeping the saved map available. A replacement at the same path requires a new selection. [Exact package checks and remaining scope](qa/native-volume-unmount-507.md).
-- [ ] Cover an unmount overlapping scan publication, physical media and provider or network disconnections that do not use the same mount event.
+- [x] Build 509 covers ejects during scan analysis and between completion and receipt. A rejected engine scan preserves saved files and an already completed result stays labeled as saved. A held identity reply cannot overrule a newer eject. [Evidence](qa/native-scan-completion-eject-509.md).
+- [ ] Cover physical media and provider or network disconnections that do not use the same mount event.
 - [x] Build 485 rejects live folder reads and ordinary review actions when a bound source has changed. Stored data remains readable. A partial multi-item operation keeps earlier receipts. [Verification and remaining physical-device scope](qa/native-detached-source-485.md).
 - [x] Build 483 uses shared catalog and guard definitions for conventional cloud locations. A bound MEGA fixture remains browsable, while cleanup keeps its files and still allows review of an adjacent local folder. The native chooser reports the protection using the new engine field. [Evidence and limits](qa/native-cloud-location-protection-483.md).
 - [x] Build 484 carries the cloud hint into Browse, the three chart modes and item details. It handles mixed selections and reads existing snapshots without rescanning. [Verification and limits](qa/native-cloud-browse-484.md).

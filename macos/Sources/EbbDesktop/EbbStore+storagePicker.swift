@@ -8,23 +8,22 @@ extension EbbStore {
         return liveScan.savedLocationIssue?.root == root || liveScan.notice == .locationUnavailable(root)
     }
 
-    func resetSavedLocationCheck() {
+    func resetSavedLocationCheck(keeping issue: SavedLocationIssue? = nil) {
         savedLocationCheck?.cancel()
         savedLocationCheck = nil
-        if liveScan.savedLocationIssue != nil { liveScan.savedLocationIssue = nil }
+        if liveScan.savedLocationIssue != issue { liveScan.savedLocationIssue = issue }
     }
 
-    func checkSavedLocation(on owner: EbbClient) {
+    func checkSavedLocation(on owner: EbbClient, recheckingUnmount: Bool = false) {
         guard engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
               let identity = saved.rootIdentity, !identity.isEmpty else { return }
         savedLocationCheck = Task { [weak self] in
-            let issue: SavedLocationIssue
+            let issue: SavedLocationIssue?
             do {
                 let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity)
                 let observed: StorageSelection = try await owner.post("/storage/selection", body: request, timeout: 12)
-                guard observed.path == saved.root, !observed.identity.isEmpty,
-                      observed.identity != identity else { return }
-                issue = .changed(saved.root)
+                guard observed.path == saved.root, !observed.identity.isEmpty else { return }
+                issue = observed.identity == identity ? nil : .changed(saved.root)
             } catch EbbClientError.http(409, _, let code) where code == "scan-location-changed" {
                 issue = .changed(saved.root)
             } catch EbbClientError.http(409, _, let code) where code == "scan-location-unavailable" {
@@ -34,9 +33,14 @@ extension EbbStore {
             }
             // A detached disk or a replacement snapshot may have arrived while
             // the service was checking the original snapshot's metadata.
-            guard !Task.isCancelled, let self, client === owner, status?.last == saved,
-                  liveScan.savedLocationIssue == nil else { return }
-            liveScan.savedLocationIssue = issue
+            guard !Task.isCancelled, let self, client === owner, status?.last == saved else { return }
+            if recheckingUnmount {
+                guard issue == nil, liveScan.savedLocationIssue == .unmounted(saved.root) else { return }
+                unmountedScanVolumes = unmountedScanVolumes.filter { !contains(saved.root, inVolume: $0) }
+                liveScan.savedLocationIssue = nil
+            } else if liveScan.savedLocationIssue == nil, let issue {
+                liveScan.savedLocationIssue = issue
+            }
         }
     }
 
@@ -50,10 +54,35 @@ extension EbbStore {
     }
 
     private func volumeUnmounted(at mount: String) {
-        guard client != nil, let saved = status?.last, saved.rootIdentity != nil,
-              mount.hasPrefix("/"), mount != "/", saved.root == mount || saved.root.hasPrefix(mount + "/"),
-              liveScan.savedLocationIssue != .unmounted(saved.root) else { return }
-        liveScan.savedLocationIssue = .unmounted(saved.root)
+        guard client != nil, mount.hasPrefix("/"), mount != "/",
+              scanRoots(in: status).contains(where: { contains($0, inVolume: mount) }) else { return }
+        unmountedScanVolumes.insert(mount)
+        if let saved = status?.last, saved.rootIdentity != nil, contains(saved.root, inVolume: mount) {
+            // An in-flight verification cannot overrule a newer unmount.
+            resetSavedLocationCheck(keeping: .unmounted(saved.root))
+        }
+    }
+
+    func savedUnmount(in status: Status) -> SavedLocationIssue? {
+        guard !unmountedScanVolumes.isEmpty else { return nil }
+        let roots = scanRoots(in: status)
+        unmountedScanVolumes = unmountedScanVolumes.filter { mount in roots.contains { contains($0, inVolume: mount) } }
+        guard let saved = status.last, saved.rootIdentity != nil,
+              unmountedScanVolumes.contains(where: { contains(saved.root, inVolume: $0) }) else { return nil }
+        return .unmounted(saved.root)
+    }
+
+    private func scanRoots(in status: Status?) -> [String] {
+        var roots: [String] = []
+        if let saved = status?.last, saved.rootIdentity != nil { roots.append(saved.root) }
+        if let scan = status?.scan, scan.running, let root = scan.root { roots.append(root) }
+        if case .starting(_, let root) = liveScan.command { roots.append(root) }
+        if let progress = liveScan.progress { roots.append(progress.path) }
+        return roots
+    }
+
+    private func contains(_ root: String, inVolume mount: String) -> Bool {
+        root == mount || root.hasPrefix(mount + "/")
     }
 
     func scanSavedLocation(full: Bool) async {

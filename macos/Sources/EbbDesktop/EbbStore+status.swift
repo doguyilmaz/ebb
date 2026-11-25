@@ -3,10 +3,12 @@ import EbbCore
 extension EbbStore {
     func accept(_ newStatus: Status, reportRepeatedScanFailure: Bool = false) {
         let scanChanged = status?.last?.id != newStatus.last?.id
+        let snapshotChanged = status?.last != newStatus.last
         let rootChanged = status?.last?.root != newStatus.last?.root
-        if newStatus.scan.running || status?.last != newStatus.last { liveScan.notice = nil }
-        if status?.last != newStatus.last {
-            resetSavedLocationCheck()
+        let unmount = savedUnmount(in: newStatus)
+        if newStatus.scan.running || snapshotChanged { liveScan.notice = nil }
+        if snapshotChanged {
+            resetSavedLocationCheck(keeping: unmount)
             liveScan.stopped = false
             liveScan.stopRequested = false
             if newStatus.last != nil { liveScan.firstScanLocation = nil }
@@ -14,7 +16,7 @@ extension EbbStore {
         if newStatus.scan.running && !liveScan.stopRequested { liveScan.stopped = false }
         if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
         if newStatus.scan.error == "context canceled" { liveScan.stopped = true }
-        if status?.last != newStatus.last { invalidateResults(); capacityState.invalidate() }
+        if snapshotChanged { invalidateResults(); capacityState.invalidate() }
         if scanChanged { latestDiff = nil }
         if scanChanged || rootChanged {
             findingsState.showsSelection = false
@@ -59,5 +61,8 @@ extension EbbStore {
         }
         if status != newStatus { status = newStatus }
         else { observationReadiness.setBusy(.scan, newStatus.scan.running) }
+        if snapshotChanged, unmount != nil, let client {
+            checkSavedLocation(on: client, recheckingUnmount: true)
+        }
     }
 }
