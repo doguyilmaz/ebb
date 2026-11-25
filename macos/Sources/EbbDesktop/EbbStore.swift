@@ -449,6 +449,9 @@ final class EbbStore: ObservableObject {
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil) async {
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry) else { return }
+        let usesSavedFiles = request.duplicates == nil && request.app == nil && request.appInspection == nil &&
+            (!request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
+        let savedScanID = status?.last?.id
         let refreshBrowseSelection = "A newer scan is available. Select your files again in Browse before reviewing cleanup."
         if let scanID = request.pathScanId {
             guard status?.last?.id == scanID else {
@@ -459,6 +462,10 @@ final class EbbStore: ObservableObject {
                 error = "File review needs the updated ebb engine. Restart older ebb apps or the background service, then reconnect."
                 return
             }
+        }
+        if usesSavedFiles, currentSavedLocationIssue != nil {
+            showStoragePicker = true
+            return
         }
         busyAction = "Preparing cleanup…"
         defer { if self.client === client { busyAction = nil } }
@@ -494,8 +501,10 @@ final class EbbStore: ObservableObject {
             let prepared: Plan = try await client.post("/plans", body: request)
             let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
             let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
-            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFolder, ownsAppReview(request, entry: appEntry) else {
-                if request.pathScanId != nil || request.folderSearch != nil || appEntry != nil || request.appInspection != nil {
+            let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
+            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFolder, locationAvailable,
+                  ownsAppReview(request, entry: appEntry) else {
+                if request.pathScanId != nil || request.folderSearch != nil || appEntry != nil || request.appInspection != nil || !locationAvailable {
                     // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
                     await Task {
@@ -525,7 +534,12 @@ final class EbbStore: ObservableObject {
             }
         } catch EbbClientError.http(_, let message, let code) where code == "scan-location-changed" {
             if self.client === client, !Task.isCancelled {
-                liveScan.notice = .locationUnavailable(status?.last?.root)
+                if savedScanID == status?.last?.id {
+                    liveScan.notice = .locationUnavailable(status?.last?.root)
+                    if usesSavedFiles, currentSavedLocationIssue == nil {
+                        checkSavedLocation(on: client)
+                    }
+                }
                 error = message
             }
         } catch {
@@ -637,6 +651,11 @@ final class EbbStore: ObservableObject {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
     }
 
+    func revealSavedPath(_ path: String) {
+        guard currentSavedLocationIssue == nil else { return }
+        reveal(path)
+    }
+
     func openPrivacySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
             NSWorkspace.shared.open(url)
@@ -698,7 +717,7 @@ final class EbbStore: ObservableObject {
 
     func togglePath(_ path: String, isProtected: Bool = false) {
         if selectedPaths.contains(path) { selectedPaths.remove(path) }
-        else if !isProtected { selectedPaths.insert(path) }
+        else if !isProtected, currentSavedLocationIssue == nil { selectedPaths.insert(path) }
     }
 
     var cleanupSelection: PlanRequest {

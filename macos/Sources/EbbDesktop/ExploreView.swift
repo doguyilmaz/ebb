@@ -37,11 +37,11 @@ struct ExploreView: View {
     private var path: String { store.browsePath }
     private var targetPath: String { store.browseTargetPath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
-    private var liveDirectoryIssue: SavedLocationIssue? {
-        guard supportsDirectory, let savedLocationIssue,
-              savedLocationIssue.root == store.status?.last?.root else { return nil }
+    private var sourceIssue: SavedLocationIssue? {
+        guard let savedLocationIssue, savedLocationIssue.root == store.status?.last?.root else { return nil }
         return savedLocationIssue
     }
+    private var liveDirectoryIssue: SavedLocationIssue? { supportsDirectory ? sourceIssue : nil }
     private var directoryQuery: DirectoryQuery? {
         guard mode == .list, liveDirectoryIssue == nil, store.expandedChart == nil, !targetPath.isEmpty,
               let last = store.status?.last, let client = store.client else { return nil }
@@ -76,20 +76,19 @@ struct ExploreView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if graphMode {
-                GeometryReader { geometry in
-                    let inspectorWidth = StorageWorkspaceLayout.inspectorWidth(in: geometry.size.width)
-                    VStack(spacing: 0) {
-                        chartWorkspace(inspectorWidth: inspectorWidth)
-                        chartFooter(inspectorWidth: inspectorWidth)
-                    }
-                }
-            } else {
+            GeometryReader { geometry in
+                let inspectorWidth = StorageWorkspaceLayout.inspectorWidth(in: geometry.size.width)
                 VStack(spacing: 0) {
-                    if mode == .files { largeFileFilters }
-                    fileList.frame(maxHeight: .infinity)
-                }.padding(.top, 5).modifier(StorageWorkspacePanel())
-                fileFooter
+                    if graphMode {
+                        chartWorkspace(inspectorWidth: inspectorWidth)
+                    } else {
+                        VStack(spacing: 0) {
+                            if mode == .files { largeFileFilters }
+                            fileList.frame(maxHeight: .infinity)
+                        }.padding(.top, 5).modifier(StorageWorkspacePanel())
+                    }
+                    workspaceFooter(inspectorWidth: inspectorWidth)
+                }
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
@@ -149,9 +148,12 @@ struct ExploreView: View {
         return VStack(alignment: .trailing, spacing: 4) {
             Text(bytes.map(DiskFormat.bytes) ?? "—").font(EbbTheme.number)
                 .accessibilityLabel(bytes.map(DiskFormat.bytes) ?? "Space unknown")
-            Text(count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" } ?? "—")
+            let fileCount = count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" }
+            let prefix = sourceIssue == nil ? "" : "Saved scan · "
+            Text(prefix + (fileCount ?? "—"))
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
-                .accessibilityLabel(count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" } ?? "File count unknown")
+                .accessibilityLabel(prefix + (fileCount ?? "File count unknown"))
+                .help(sourceIssue?.title ?? "Files in this scan")
         }.lineLimit(1).opacity(store.status?.last == nil ? 0 : 1).accessibilityHidden(store.status?.last == nil)
     }
 
@@ -167,28 +169,32 @@ struct ExploreView: View {
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider(axis: .vertical)
             let folder = path, revision = store.resultsRevision
-            ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime) { destination in
+            ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime,
+                              allowsLiveFileActions: sourceIssue == nil) { destination in
                 Task { if store.canUseBrowseChart(at: folder, revision: revision) { await store.openFolder(destination) } }
             }
                 .frame(width: inspectorWidth).disabled(store.browseChartIsStale)
         }.frame(maxHeight: .infinity).modifier(StorageWorkspacePanel())
     }
 
-    private func chartFooter(inspectorWidth: CGFloat) -> some View {
-        HStack(spacing: 0) {
-            ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime,
-                parent: store.browseParentPath, hover: state.mapHover, open: open)
-                .padding(.horizontal, 8)
-            HStack(spacing: 10) {
+    private func workspaceFooter(inspectorWidth: CGFloat) -> some View {
+        let reviewWidth: CGFloat = 224
+        return HStack(spacing: 0) {
+            if graphMode {
+                ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime,
+                    parent: store.browseParentPath, hover: state.mapHover, open: open)
+                    .padding(.trailing, 16)
                 Button { state.detailTarget = PathDetailTarget(path: path) } label: {
                     Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
                 }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
                     .disabled(root == nil || store.browseChartIsStale)
-                    .frame(width: 118, alignment: .leading)
-                Spacer(minLength: 0)
-                BrowseSelectionReview(store: store)
-            }.padding(.horizontal, 8).frame(width: inspectorWidth)
-        }.frame(height: StorageWorkspaceLayout.footerHeight)
+                    .frame(width: inspectorWidth - reviewWidth - 16, alignment: .leading)
+            } else {
+                fileFooterStatus
+            }
+            BrowseSelectionReview(store: store, needsLocation: sourceIssue != nil)
+                .frame(width: reviewWidth, alignment: .trailing)
+        }.padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }
 
     @ViewBuilder private var folderPlaceholder: some View {
@@ -213,13 +219,20 @@ struct ExploreView: View {
         let query = directoryQuery
         return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
             state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
-        }, reveal: store.reveal, isUpdating: !fileResultsReady,
-            showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query))
+        }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
+            showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query),
+            allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {
                 guard let query, let client = store.client else { return }
                 await state.loadDirectory(client: client, query: query)
+                if state.directory.sourceChanged(for: query), !Task.isCancelled, directoryQuery == query,
+                   store.section == .explore, store.client === client, store.currentSavedLocationIssue == nil {
+                    // A nested folder can be unavailable on its own. Verify the
+                    // saved root before restricting actions for the whole scan.
+                    store.checkSavedLocation(on: client)
+                }
                 guard state.directory.response(for: query) != nil else { return }
                 store.presentBrowseFolder(query.path, from: client, scanID: query.scanID)
             }
@@ -243,8 +256,10 @@ struct ExploreView: View {
                     .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
                 HStack(spacing: 12) {
                     Button("View saved map") { mode = .sunburst }
-                    Button("Choose location…") { store.showStoragePicker = true }
-                        .buttonStyle(EbbButtonStyle(tone: .primary))
+                    if liveDirectoryIssue == nil {
+                        Button("Choose location…") { store.showStoragePicker = true }
+                            .buttonStyle(EbbButtonStyle(tone: .primary))
+                    }
                 }
             }.padding(.horizontal, 20)
         } else if let error = directoryError {
@@ -305,8 +320,8 @@ struct ExploreView: View {
             }
     }
 
-    private var fileFooter: some View {
-        let showSelectionHint = fileResultsReady && !visible.isEmpty && store.selectedPaths.isEmpty && store.selectedFindings.isEmpty
+    private var fileFooterStatus: some View {
+        let showSelectionHint = sourceIssue == nil && fileResultsReady && !visible.isEmpty && store.selectedPaths.isEmpty && store.selectedFindings.isEmpty
         return HStack(spacing: 12) {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
@@ -314,9 +329,8 @@ struct ExploreView: View {
                 Label("Check files to include them", systemImage: "checkmark.square")
                     .help("Click a checkbox or press Space on a highlighted row. Return opens a folder or file details.")
             }
-            BrowseSelectionReview(store: store)
+            Spacer(minLength: 8).frame(maxWidth: 8)
         }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
-            .padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }
 
     @ViewBuilder private var directoryStatus: some View {

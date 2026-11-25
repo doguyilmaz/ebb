@@ -9,6 +9,7 @@ final class DiskMapNSView: NSView {
     var inspect: (String) -> Void = { _ in }
     var hover: (DiskChartPart?) -> Void = { _ in }
     var reveal: (String) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }
+    var allowsLiveFileActions: () -> Bool = { true }
     var escape: (() -> Void)?
     var showContents: ((String) -> Void)? {
         didSet {
@@ -329,5 +330,6 @@ final class DiskMapNSView: NSView {
         pathMorph = nil
         cleanupSelection = .constant([])
         open = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
+        allowsLiveFileActions = { false }
     }
 }

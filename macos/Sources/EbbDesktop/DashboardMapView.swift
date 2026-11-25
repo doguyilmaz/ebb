@@ -30,9 +30,9 @@ struct DashboardMapView: View {
             if store.overviewPhase(.map) == .ready, let slice = store.overviewSlice, slice.path == snapshot.root, let root = slice.root {
                 Group {
                     if expanded {
-                        SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: { store.expandedChart = nil }, showContents: showContents)
+                        SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: { store.expandedChart = nil }, showContents: showContents, allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
                     } else {
-                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, showContents: showContents)
+                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, showContents: showContents, allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if store.overviewPhase(.map) == .pending {

@@ -10,7 +10,7 @@ struct BrowseDetailReview {
 
     init?(store: EbbStore, path: String) {
         guard let client = store.client, let scanID = store.status?.last?.id,
-              store.selectedPaths.contains(path), !store.working else { return nil }
+              store.selectedPaths.contains(path), !store.working, store.currentSavedLocationIssue == nil else { return nil }
         self.client = client
         self.scanID = scanID
         selection = store.cleanupSelection

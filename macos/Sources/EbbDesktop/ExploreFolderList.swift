@@ -8,6 +8,7 @@ struct ExploreFolderList: View {
     let unique: Bool
     let age: Bool
     let now: Double
+    var allowsLiveFileActions = true
     let open: (String) -> Void
     var body: some View {
         let base = store.browsePath
@@ -49,7 +50,7 @@ struct ExploreFolderList: View {
                         ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
                             guard store.canUseBrowseChart(at: base, revision: revision) else { return }
                             store.togglePath(path, isProtected: node.cleanupProtection != nil)
-                        })) {
+                        }), allowsLiveFileActions: allowsLiveFileActions) {
                             guard store.canUseBrowseChart(at: base, revision: revision) else { return }
                             if node.isMapSummary {
                                 Task { if store.canUseBrowseChart(at: base, revision: revision) { await store.showFolderContents(base) } }

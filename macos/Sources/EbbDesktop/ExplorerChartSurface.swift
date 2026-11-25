@@ -27,7 +27,8 @@ struct ExplorerChartSurface: View {
                 NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: mode,
                     unique: unique, age: age, now: now, canGoUp: store.browseParentPath != nil, reduceMotion: reduceMotion,
                     interactionRevision: revision), open: open, cleanupSelection: cleanupSelection, inspect: inspect,
-                    escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
+                    escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover,
+                    allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).disabled(!admitsInput)
     }

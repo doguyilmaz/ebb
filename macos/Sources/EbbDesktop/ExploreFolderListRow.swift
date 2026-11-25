@@ -10,6 +10,7 @@ struct ExploreFolderListRow: View {
     let hoverState: DiskMapHoverState
     let hoverContext: UUID?
     @Binding var selected: Bool
+    var allowsLiveFileActions = true
     let open: () -> Void
     private var protection: CleanupProtection? { node.cleanupProtection }
 
@@ -44,6 +45,7 @@ struct ExploreFolderListRow: View {
                     .accessibilityLabel(protection.title).help(protection.explanation)
             } else if !node.isMapSummary {
                 EbbCheckBox(title: (protection != nil ? "Remove from cleanup selection: " : "Select ") + node.name, isOn: $selected).frame(width: 18)
+                    .disabled(!allowsLiveFileActions && !selected)
             }
             else { Color.clear.frame(width: 18, height: 18).accessibilityHidden(true) }
         }.padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 64)

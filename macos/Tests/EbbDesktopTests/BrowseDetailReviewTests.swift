@@ -91,6 +91,44 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testDisconnectSendsAnExistingDraftToTheLocationPicker() async throws {
+        try await fixture { store, token in
+            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            store.liveScan.savedLocationIssue = .unmounted(try XCTUnwrap(store.status?.last?.root))
+            XCTAssertNil(BrowseDetailReview(store: store, path: file))
+            await draft.open(in: store)
+
+            XCTAssertTrue(store.showStoragePicker)
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            XCTAssertTrue(requests.isEmpty)
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            store.togglePath(file)
+            store.togglePath(file)
+            XCTAssertEqual(store.selectedPaths, [other])
+        }
+    }
+
+    func testDisconnectRetiresAPreparedReviewForTheSavedScan() async throws {
+        try await fixture { store, token in
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let request = store.cleanupSelection
+            let issue = SavedLocationIssue.unmounted(try XCTUnwrap(store.status?.last?.root))
+            let preparing = Task { await store.plan(request) }
+            await gate.waitUntilHeld()
+            store.liveScan.savedLocationIssue = issue
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
     func testReviewDoesNotSendAnUncheckedDraftToAnOlderEngine() async throws {
         try await fixture { store, token in
             store.engineCapabilities.removeAll()

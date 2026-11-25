@@ -14,6 +14,7 @@ struct NativeFileTable: NSViewRepresentable {
     let reveal: (String) -> Void
     var isUpdating = false
     var showsRows = true
+    var allowsLiveFileActions: () -> Bool = { true }
 
     func makeCoordinator() -> NativeFileTableCoordinator { NativeFileTableCoordinator(state: state, selection: $selection) }
 
@@ -24,6 +25,7 @@ struct NativeFileTable: NSViewRepresentable {
     }
 
     func updateNSView(_ container: NativeFileTableContainer, context: Context) {
+        context.coordinator.allowsLiveFileActions = allowsLiveFileActions
         context.coordinator.setInteractive(context.environment.isEnabled && !isUpdating)
         container.scroll.isHidden = !showsRows || (isUpdating && context.coordinator.displayedContext != contextKey)
         context.coordinator.table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden = !showsFileCount

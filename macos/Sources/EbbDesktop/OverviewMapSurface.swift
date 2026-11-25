@@ -7,6 +7,7 @@ struct OverviewMapSurface: NSViewRepresentable {
     @Binding var cleanupSelection: Set<String>
     let inspect: (String) -> Void
     let showContents: (String) -> Void
+    var allowsLiveFileActions: () -> Bool = { true }
 
     func makeNSView(context: Context) -> OverviewMapNSView { OverviewMapNSView() }
     func updateNSView(_ view: OverviewMapNSView, context: Context) {
@@ -15,6 +16,7 @@ struct OverviewMapSurface: NSViewRepresentable {
         view.map.cleanupSelection = $cleanupSelection
         view.map.inspect = inspect
         view.map.showContents = showContents
+        view.map.allowsLiveFileActions = allowsLiveFileActions
         view.configure(configuration, enabled: context.environment.isEnabled)
     }
     static func dismantleNSView(_ view: OverviewMapNSView, coordinator: ()) { view.detach() }

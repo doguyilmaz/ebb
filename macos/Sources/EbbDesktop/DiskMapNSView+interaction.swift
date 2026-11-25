@@ -98,11 +98,11 @@ extension DiskMapNSView {
             addItem("Details", action: #selector(showDetails(_:)), command: target)
             if include, let protection = part.node.cleanupProtection {
                 menu.addItem(NSMenuItem(title: protection.title, action: nil, keyEquivalent: ""))
-            } else {
+            } else if !include || allowsLiveFileActions() {
                 addItem(include ? "Add to cleanup" : "Remove from cleanup", action: #selector(changeCleanup(_:)),
                         command: CleanupCommand(target: target, include: include))
             }
-            addItem("Show in Finder", action: #selector(revealItem(_:)), command: target)
+            if allowsLiveFileActions() { addItem("Show in Finder", action: #selector(revealItem(_:)), command: target) }
         }
         return menu.items.isEmpty ? nil : menu
     }
@@ -118,7 +118,7 @@ extension DiskMapNSView {
         setCleanupIncluded(command.include, part: part)
     }
     private func setCleanupIncluded(_ include: Bool, part: DiskChartPart) {
-        guard !include || part.node.cleanupProtection == nil else { return }
+        guard !include || (part.node.cleanupProtection == nil && allowsLiveFileActions()) else { return }
         let path = part.path
         var selection = cleanupSelection.wrappedValue
         guard include != selection.contains(path) else { return }
@@ -126,7 +126,8 @@ extension DiskMapNSView {
         cleanupSelection.wrappedValue = selection
     }
     @objc private func revealItem(_ item: NSMenuItem) {
-        if let action = item.representedObject as? DiskMapAction, let part = currentPart(action), part.node.kind < 3 { reveal(part.path) }
+        if allowsLiveFileActions(), let action = item.representedObject as? DiskMapAction,
+           let part = currentPart(action), part.node.kind < 3 { reveal(part.path) }
     }
     func handleKey(_ event: NSEvent) -> Bool {
         guard readyForInteraction else { return false }

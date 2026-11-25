@@ -76,6 +76,43 @@ struct DiskMapInteractionTests {
         }
     }
 
+    @Test func losingTheLiveLocationKeepsDetailsAndOnlyAllowsRemovingSelections() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = try makeView(mode: mode)
+            let path = "/SampleDisk/Shared.dat"
+            var live = true
+            var selected: Set<String> = []
+            var inspected: [String] = []
+            var revealed: [String] = []
+            view.allowsLiveFileActions = { live }
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
+            view.inspect = { inspected.append($0) }
+            view.reveal = { revealed.append($0) }
+            let earlier = try menu(for: path, in: view)
+            #expect(earlier.items.map(\.title) == ["Details", "Add to cleanup", "Show in Finder"])
+            let builds = view.geometryBuilds
+
+            live = false
+            earlier.performActionForItem(at: 1)
+            earlier.performActionForItem(at: 2)
+            #expect(selected.isEmpty)
+            #expect(revealed.isEmpty)
+            let saved = try menu(for: path, in: view)
+            #expect(saved.items.map(\.title) == ["Details"])
+            saved.performActionForItem(at: 0)
+            #expect(inspected == [path])
+
+            view.highlight(try #require(view.regions.firstIndex { $0.part.path == path }))
+            _ = view.handleKey(try key(49))
+            #expect(selected.isEmpty)
+            selected.insert(path)
+            #expect(try menu(for: path, in: view).items.map(\.title) == ["Details", "Remove from cleanup"])
+            _ = view.handleKey(try key(49))
+            #expect(selected.isEmpty)
+            #expect(view.geometryBuilds == builds)
+        }
+    }
+
     @Test func mapMenuKeepsTheDisplayedOperationWhenSelectionChanges() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = try makeView(mode: mode)

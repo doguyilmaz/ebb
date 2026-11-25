@@ -15,9 +15,10 @@ struct SunburstChart: View {
     var showContents: ((String) -> Void)? = nil
     var hoverLink: DiskMapHoverState? = nil
     var interactionRevision = 0
+    var allowsLiveFileActions: () -> Bool = { true }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .sunburst, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion, interactionRevision: interactionRevision), open: open, cleanupSelection: $cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, hoverLink: hoverLink)
+        NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: .sunburst, unique: unique, age: age, now: now, canGoUp: canGoUp, reduceMotion: reduceMotion, interactionRevision: interactionRevision), open: open, cleanupSelection: $cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, hoverLink: hoverLink, allowsLiveFileActions: allowsLiveFileActions)
     }
 }

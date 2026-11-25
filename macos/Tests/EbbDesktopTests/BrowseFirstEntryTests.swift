@@ -669,6 +669,49 @@ final class BrowseFirstEntryTests: XCTestCase {
         }
     }
 
+    func testConfirmedDisconnectKeepsTheMapAndReplacesTheReviewActionInPlace() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/SampleDisk"
+        let store = try fixture(path: root)
+        store.section = .explore
+        await store.load()
+        let suite = "ebb.browse-saved-map." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        func map() -> DiskMapNSView? { AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first }
+        await waitForLayout(in: host) { map()?.readyForInteraction == true }
+        let mounted = try XCTUnwrap(map())
+        let bounds = mounted.convert(mounted.bounds, to: host)
+        let builds = mounted.geometryBuilds
+        let labels = ["Review selection", "Choose location", "Saved scan"]
+        let selected = root + "/previous.mov"
+        store.selectedPaths = [selected]
+        host.layoutSubtreeIfNeeded()
+        let initial = try RenderedViewText.frames(in: host, labels: labels)
+        let review = try XCTUnwrap(initial["Review selection"])
+
+        store.liveScan.savedLocationIssue = .unmounted(root)
+        await waitForLayout(in: host) {
+            (try? RenderedViewText.frames(in: host, labels: ["Choose location"]))?["Choose location"] != nil
+        }
+        let saved = try RenderedViewText.frames(in: host, labels: labels)
+        let choose = try XCTUnwrap(saved["Choose location"])
+        XCTAssertNotNil(saved["Saved scan"])
+        XCTAssertNil(saved["Review selection"])
+        XCTAssertEqual(review.midX, choose.midX, accuracy: 3)
+        XCTAssertEqual(review.midY, choose.midY, accuracy: 2)
+        XCTAssertTrue(map() === mounted)
+        XCTAssertEqual(mounted.convert(mounted.bounds, to: host), bounds)
+        XCTAssertEqual(mounted.geometryBuilds, builds)
+        XCTAssertFalse(mounted.allowsLiveFileActions())
+        XCTAssertEqual(store.selectedPaths, [selected])
+        await store.stop()
+    }
+
     func testChangedDiskOffersTheSavedMapAndAChoiceWithoutMovingBrowse() async throws {
         await DesktopTransport.shared.reset()
         let root = "/scan"

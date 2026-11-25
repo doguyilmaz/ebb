@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.297 /543** keeps recorded Browse details and map navigation available after a source disconnects, with live file actions disabled and location recovery in the same slot. Two foreground APFS runs verified explicit recovery and preserved saved results. [Verification and limits](qa/native-saved-browse-actions-543.md).
+
 Checkpoint **0.8.294 /540** gives mixed cleanup reviews directly reachable sections for each outcome. The confirmation states its runnable count. Foreground QA verifies exact Trash, permanent and kept targets, detail return and discard. [Verification and limits](qa/native-review-action-navigation-540.md).
 
 Checkpoint **0.8.293 /539** puts the review action beside Browse results and identifies the checked paths and cleanup suggestions it will include. The live walk verifies exact targets, the kept outcome and return to the selected file. [Verification and limits](qa/native-browse-review-action-539.md).
@@ -502,6 +504,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 518 refuses overlapping cleanup and protection changes across local ebb processes. The native conflict and successful retry were verified with a signed fixture. [Evidence](qa/native-protected-folder-scan-517.md#build-518-coordination).
 - [x] Build 519 projects the same saved protection rules into Browse charts, file rows, search and details. The live fixture ties the status and selectable paths to the actual review. [Evidence](qa/native-browse-protection-519.md).
 - [x] Build 534 rejects Browse review drafts once a newer scan takes over the same location. The native client refreshes and requires a fresh selection. [Evidence and limits](qa/native-browse-review-scan-534.md).
+- [x] Build 543 keeps saved file details, map navigation and checked draft counts visible after an eject. Finder and new review actions stop, including commands from a retained native menu. The replacement at the same mount path requires explicit selection. [Evidence and limits](qa/native-saved-browse-actions-543.md).
 - [ ] Verify live provider transitions and automatic identification of unmarked custom roots. Build 516 exercises injected native observations against the real review flow. [Evidence](qa/native-review-sync-scope-516.md).
 - [x] Build 495 uses the displayed folder identity in a targeted capture and preserves the last location list on a failed refresh. A live folder replacement was refused and the previous scan stayed current. [Verification and limits](qa/native-storage-targeted-selection-495.md).
 - [x] Build 442 preserves the saved scan and offers a location chooser after a failed bound scan. Checked folder replacement and actual APFS disk-image detach and reattachment with the signed helper and owned files. [Evidence](qa/native-scan-location-recovery.md).

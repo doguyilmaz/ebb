@@ -26,9 +26,14 @@ extension EbbStore {
         return true
     }
 
+    var currentSavedLocationIssue: SavedLocationIssue? {
+        guard let issue = liveScan.savedLocationIssue, issue.root == status?.last?.root else { return nil }
+        return issue
+    }
+
     var savedLocationNeedsChoice: Bool {
         guard let root = status?.last?.root else { return false }
-        return liveScan.savedLocationIssue?.root == root || liveScan.notice == .locationUnavailable(root)
+        return currentSavedLocationIssue != nil || liveScan.notice == .locationUnavailable(root)
     }
 
     func resetSavedLocationCheck(keeping issue: SavedLocationIssue? = nil) {
@@ -40,6 +45,7 @@ extension EbbStore {
     func checkSavedLocation(on owner: EbbClient, recheckingUnmount: Bool = false) {
         guard engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
               let identity = saved.rootIdentity, !identity.isEmpty else { return }
+        savedLocationCheck?.cancel()
         savedLocationCheck = Task { [weak self] in
             let issue: SavedLocationIssue?
             do {

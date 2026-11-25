@@ -31,6 +31,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     var open: (String) -> Void = { _ in }
     var inspect: (String) -> Void = { _ in }
     var reveal: (String) -> Void = { _ in }
+    var allowsLiveFileActions: () -> Bool = { true }
     var basePath = "" {
         didSet {
             guard basePath != oldValue else { return }
@@ -152,7 +153,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 button.action = #selector(revealRow(_:))
             }
             button.filePath = item.path
-            button.isEnabled = isInteractive
+            button.isEnabled = isInteractive && allowsLiveFileActions()
             button.setAccessibilityLabel("Show \(item.name) in Finder")
             return button
         }
@@ -193,7 +194,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NativeFileCell {
                 updateCheck(cell, item: rows[row])
             }
-            (table.view(atColumn: table.numberOfColumns - 1, row: row, makeIfNecessary: false) as? NativeFileActionButton)?.isEnabled = isInteractive
+            (table.view(atColumn: table.numberOfColumns - 1, row: row, makeIfNecessary: false) as? NativeFileActionButton)?.isEnabled = isInteractive && allowsLiveFileActions()
         }
     }
 
@@ -202,7 +203,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let showsProtection = item.cleanupProtection != nil && !selected
         cell.check.state = selected ? .on : .off
         cell.check.isHidden = showsProtection
-        cell.check.isEnabled = isInteractive && !showsProtection
+        cell.check.isEnabled = isInteractive && !showsProtection && (selected || allowsLiveFileActions())
         cell.protectedMark.isHidden = !showsProtection
     }
 
@@ -250,7 +251,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         item.kind == "dir" ? open(item.path) : inspect(item.path)
     }
     @objc private func revealRow(_ sender: NativeFileActionButton) {
-        if isInteractive, rowPaths.contains(sender.filePath) { reveal(sender.filePath) }
+        if isInteractive, allowsLiveFileActions(), rowPaths.contains(sender.filePath) { reveal(sender.filePath) }
     }
     @objc private func toggleCheck(_ sender: NativeFileActionButton) {
         changeCleanup([sender.filePath], action: .toggle)
@@ -278,9 +279,10 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         let previous = selection.wrappedValue
         var picked = previous
         let addable = valid.subtracting(protectedPaths)
-        if action == .remove || (action == .toggle && addable.isSubset(of: previous)) {
+        let canAdd = allowsLiveFileActions()
+        if action == .remove || (action == .toggle && (!canAdd || addable.isSubset(of: previous))) {
             picked.subtract(valid)
-        } else {
+        } else if canAdd {
             picked.formUnion(addable)
         }
         guard picked != previous else { return }
@@ -303,12 +305,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             menu.addItem(item)
         }
         addItem("Details", .details(path))
-        addItem("Show in Finder", .reveal(path))
+        let canAdd = allowsLiveFileActions()
+        if canAdd { addItem("Show in Finder", .reveal(path)) }
         menu.addItem(.separator())
         let paths = highlightedPaths.intersection(rowPaths)
         let addable = paths.subtracting(protectedPaths)
         let selected = paths.intersection(selection.wrappedValue)
-        if !addable.isSubset(of: selected) {
+        if canAdd, !addable.isSubset(of: selected) {
             let title = addable.count == 1 ? "Add to cleanup" : "Add \(addable.count) items to cleanup"
             addItem(title, .cleanup(addable, .add))
         } else if !selected.isEmpty {
@@ -316,7 +319,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             addItem(title, .cleanup(selected, .remove))
         } else {
             let reason = paths.count == 1 ? rows[row].cleanupProtection?.title : nil
-            menu.addItem(NSMenuItem(title: reason ?? "Kept by protection", action: nil, keyEquivalent: ""))
+            menu.addItem(NSMenuItem(title: reason ?? (canAdd ? "Kept by protection" : "Saved scan"), action: nil, keyEquivalent: ""))
         }
         return menu
     }
@@ -326,7 +329,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
               command.revision == menuRevision else { return }
         switch command.action {
         case .details(let path): inspect(path)
-        case .reveal(let path): reveal(path)
+        case .reveal(let path): if allowsLiveFileActions() { reveal(path) }
         case .cleanup(let paths, let action): changeCleanup(paths, action: action)
         }
     }
@@ -342,6 +345,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         scroll?.didScroll = nil
         selection = .constant([])
         open = { _ in }; inspect = { _ in }; reveal = { _ in }
+        allowsLiveFileActions = { false }
         rows = []; rowPaths = []; protectedPaths = []; source = []; highlightedPaths = []
     }
 

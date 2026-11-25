@@ -10,12 +10,17 @@ struct PathDetailPanel: View {
     let retry: () -> Void
     var review: () -> Void = {}
     @State private var showsNote = false
+    @State private var savedLocationIssue: SavedLocationIssue?
 
     private var item: FileItem? { state.phase.details?.item }
     private var protection: CleanupProtection? { item?.cleanupProtection }
     private var name: String { item?.name ?? DiskFormat.locationName(path) }
     private var selected: Bool { store.selectedPaths.contains(path) }
+    private var showingSavedData: Bool {
+        store.currentSavedLocationIssue != nil || savedLocationIssue.map { $0.root == store.status?.last?.root } == true
+    }
     private var subtitle: String {
+        if showingSavedData { return "Saved scan · Location unavailable" }
         guard let details = state.phase.details else { return "Details" }
         let kind = details.item.kind == "dir" ? "Folder details" : "File details"
         let count = details.findings.count
@@ -41,6 +46,7 @@ struct PathDetailPanel: View {
         .frame(width: layout.size.width, height: layout.size.height)
         .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
         .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+        .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
     }
 
     private var header: some View {
@@ -158,8 +164,9 @@ struct PathDetailPanel: View {
                         Text(child.name).lineLimit(1).truncationMode(.middle).help(child.path)
                         Spacer(minLength: 0)
                         Text(DiskFormat.bytes(child.alloc)).monospacedDigit().foregroundStyle(EbbTheme.muted)
-                        Button { store.reveal(child.path) } label: { Image(systemName: "arrow.up.forward.square") }
+                        Button { store.revealSavedPath(child.path) } label: { Image(systemName: "arrow.up.forward.square") }
                             .buttonStyle(.borderless).accessibilityLabel("Show \(child.name) in Finder")
+                            .disabled(showingSavedData)
                     }
                 }
             }.padding(.top, 14)
@@ -168,8 +175,8 @@ struct PathDetailPanel: View {
 
     private var actions: some View {
         HStack(spacing: 12) {
-            Button { store.reveal(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
-                .disabled(item == nil)
+            Button { store.revealSavedPath(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
+                .disabled(item == nil || showingSavedData)
             if item?.kind == "dir" {
                 Button("Browse folder") { dismiss(); Task { await store.openFolder(path) } }
             }
@@ -185,13 +192,13 @@ struct PathDetailPanel: View {
                     Button(action: review) {
                         Text("Review \(count.formatted()) selected").frame(minWidth: 144)
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(!state.phase.isCurrent || store.client == nil || store.status?.last == nil || store.working)
+                        .disabled(showingSavedData || !state.phase.isCurrent || store.client == nil || store.status?.last == nil || store.working)
                         .help("See every selected item and its cleanup action before confirming.")
                 } else {
                     Button { store.togglePath(path, isProtected: protection != nil) } label: {
                         Text("Add to cleanup").frame(minWidth: 144)
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(!state.phase.isCurrent)
+                        .disabled(showingSavedData || !state.phase.isCurrent)
                 }
             }
         }.padding(.horizontal, 24).frame(height: 62)
