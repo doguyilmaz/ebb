@@ -24,19 +24,21 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             choices.comparisonExpanded = true
             let (host, window) = mount([file, second], choices: choices, width: 760, height: 454, dark: dark)
             defer { window.contentView = nil }
-            let initial = try RenderedViewText.frames(in: host, labels: ["Match 1 of 2", "Extra copy 1 of 11", "Review 11 extra copies", "12 identical copies"])
+            let reviewRegion = CGRect(x: 505, y: host.isFlipped ? 0 : 410, width: 255, height: 44)
+            let reviewLabel = "Review 11 extra copies"
+            let initial = try RenderedViewText.frames(in: host, labels: ["Match 1 of 2", "Extra copy 1 of 11", "12 identical copies"])
             let match = try XCTUnwrap(initial["Match 1 of 2"])
             let heading = try XCTUnwrap(initial["12 identical copies"])
-            let review = try XCTUnwrap(initial["Review 11 extra copies"])
+            let review = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [reviewLabel], region: reviewRegion)[reviewLabel])
             XCTAssertLessThan(heading.maxX, match.minX)
             XCTAssertLessThan(match.maxX, review.minX)
             XCTAssertNotNil(initial["Extra copy 1 of 11"])
             choices.focus(second, copy: second.copies[3].path)
             await Task.yield()
             host.layoutSubtreeIfNeeded()
-            let changed = try RenderedViewText.frames(in: host, labels: ["Match 2 of 2", "Extra copy 3 of 11", "Review 11 extra copies"])
+            let changed = try RenderedViewText.frames(in: host, labels: ["Match 2 of 2", "Extra copy 3 of 11"])
             XCTAssertEqual(try XCTUnwrap(changed["Match 2 of 2"]).midY, match.midY, accuracy: 1)
-            let updatedReview = try XCTUnwrap(changed["Review 11 extra copies"])
+            let updatedReview = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [reviewLabel], region: reviewRegion)[reviewLabel])
             XCTAssertEqual(updatedReview.minX, review.minX, accuracy: 1)
             XCTAssertEqual(updatedReview.midY, review.midY, accuracy: 1)
             XCTAssertNotNil(changed["Extra copy 3 of 11"])
@@ -74,11 +76,21 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             choices.stepComparison(in: match, forward: true, revision: choices.resultRevision)
             await Task.yield(); host.layoutSubtreeIfNeeded()
             let expanded = "Extra copy 3 of 11"
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                    to: URL(fileURLWithPath: directory).appendingPathComponent("duplicates-expanded-\(dark ? "dark" : "light").png"))
+            }
             let frames = try RenderedViewText.frames(in: host, labels: [expanded, "All copies", "Review 11 extra copies"])
             XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[expanded])))
             XCTAssertNotNil(frames["Review 11 extra copies"])
-            XCTAssertNil(frames["All copies"])
-            XCTAssertNil(AppLibraryFixture.views(host).first { $0 is DuplicateOutlineView })
+            XCTAssertNotNil(frames["All copies"])
+            let expandedTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            XCTAssertTrue(expandedTable === table)
+            XCTAssertEqual(expandedTable.numberOfRows, match.copies.count)
+            XCTAssertEqual(scroll.contentView.bounds.minY, readingPosition.y)
+            XCTAssertGreaterThanOrEqual(expandedTable.visibleRect.height, 3 * DuplicateFilesOutline.comparisonRowHeight)
             XCTAssertEqual(Set(AppLibraryFixture.views(host).compactMap { ($0 as? DuplicateCaptionView)?.path }),
                            Set([match.copies[0].path, match.copies[3].path]))
         }
@@ -158,7 +170,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
 
     private func mount(_ groups: [DuplicateGroup], choices: DuplicateChoices, width: CGFloat, height: CGFloat, dark: Bool = false) -> (NSHostingView<some View>, NSWindow) {
         let result = DuplicateResult(root: "/SampleDisk", time: "fixture", groups: groups, verification: "stable-files-v1")
-        let view = DuplicateComparisonWorkspace(result: result, matches: groups, choices: choices, reveal: { _ in })
+        let view = DuplicateComparisonWorkspace(result: result, matches: groups, choices: choices, reveal: { _ in }, canReview: true)
             .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper)
         let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: width, height: height))
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

@@ -16,15 +16,68 @@ final class DuplicateResultContinuityTests: XCTestCase {
         store.duplicateChoices.keep(group.copies[1].path, in: group)
         store.duplicateChoices.compared[group.id] = group.copies[0].path
         store.duplicateChoices.comparisonExpanded = true
+        let revision = store.duplicateChoices.resultRevision
+        store.duplicateChoices.include(false, group: group, revision: revision)
         store.duplicates = DuplicatesState(running: true, result: first)
         XCTAssertEqual(store.duplicateChoices.kept[group.id], group.copies[1].path)
         XCTAssertEqual(store.duplicateChoices.compared[group.id], group.copies[0].path)
+        XCTAssertEqual(store.duplicateChoices.skippedGroups, [group.id])
 
         store.duplicates = DuplicatesState(result: .init(root: first.root, time: "second", groups: [group]))
         XCTAssertTrue(store.duplicateChoices.kept.isEmpty)
         XCTAssertTrue(store.duplicateChoices.compared.isEmpty)
+        store.duplicateChoices.include(false, group: group, revision: revision)
+        XCTAssertTrue(store.duplicateChoices.skippedGroups.isEmpty)
         XCTAssertTrue(store.duplicateChoices.comparisonExpanded)
         XCTAssertEqual(store.duplicateChoices.selectedGroupID, group.id)
+    }
+
+    func testSkippingOneMatchKeepsTheComparisonAndAppliesToTheReviewFooterInBothViews() async throws {
+        let store = try OverviewFixture.store()
+        store.section = .duplicates
+        store.supportsVerifiedDuplicateRemoval = true
+        let north = DuplicateGroup(size: 4_000_000, copies: [
+            .init(path: "/SampleDisk/Delivery/Harbor North.dat", bytes: 4_000_000),
+            .init(path: "/SampleDisk/Archive/Harbor North.dat", bytes: 4_000_000)
+        ])
+        let south = DuplicateGroup(size: 2_000_000, copies: [
+            .init(path: "/SampleDisk/Delivery/Harbor South.dat", bytes: 2_000_000),
+            .init(path: "/SampleDisk/Archive/Harbor South.dat", bytes: 2_000_000)
+        ])
+        store.duplicates = .init(result: .init(root: "/SampleDisk", time: "shown", groups: [north, south], verification: "stable-files-v1"))
+        let choices = store.duplicateChoices
+        choices.compare(north.copies[1].path, in: north)
+        let suite = "ebb.duplicate-inclusion." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(true, forKey: "duplicates.comparison")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle())
+            .defaultAppStorage(defaults), size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
+        let bounds = viewport.convert(viewport.bounds, to: host)
+        let labels = ["Include match in review", "Review 1 included match", "1 of 2 included", "1 match will stay in place", "Skipped"]
+        XCTAssertNil(choices.selectedGroupID, "The visible default match has yet to be selected explicitly")
+        choices.include(false, group: north, revision: choices.resultRevision)
+        host.layoutSubtreeIfNeeded()
+        let compare = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(compare[label], label) }
+        XCTAssertEqual(viewport.convert(viewport.bounds, to: host), bounds)
+        XCTAssertEqual(choices.comparison(in: north)?.path, north.copies[1].path)
+
+        defaults.set(false, forKey: "duplicates.comparison")
+        await Task.yield()
+        host.layoutSubtreeIfNeeded()
+        let groups = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(groups[label], label) }
+        XCTAssertEqual(choices.selectedGroupID, north.id)
+        choices.filter = "South"
+        host.layoutSubtreeIfNeeded()
+        let filtered = try RenderedViewText.frames(in: host, labels: ["Review 1 visible match", "1 match will stay in place"])
+        XCTAssertNotNil(filtered["Review 1 visible match"])
+        XCTAssertNil(filtered["1 match will stay in place"])
+        XCTAssertEqual(choices.skippedGroups, [north.id])
+        await store.stop()
     }
 
     func testCompletedRefreshRetainsNativeMatchingListAndItsReadingPosition() async throws {

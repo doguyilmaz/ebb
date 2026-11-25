@@ -452,6 +452,7 @@ final class EbbStore: ObservableObject {
         let usesSavedFiles = request.duplicates == nil && request.app == nil && request.appInspection == nil &&
             (!request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
         let savedScanID = status?.last?.id
+        let duplicateRevision = duplicateChoices.resultRevision
         let refreshBrowseSelection = "A newer scan is available. Select your files again in Browse before reviewing cleanup."
         if let scanID = request.pathScanId {
             guard status?.last?.id == scanID else {
@@ -485,7 +486,7 @@ final class EbbStore: ObservableObject {
             }
             if let duplicateSelection = request.duplicates {
                 let health: Health = try await client.get("/health")
-                guard self.client === client, !Task.isCancelled else { return }
+                guard self.client === client, !Task.isCancelled, duplicateRevision == duplicateChoices.resultRevision else { return }
                 supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
                 let supported: Bool
                 if let id = request.folderSearch {
@@ -501,10 +502,12 @@ final class EbbStore: ObservableObject {
             let prepared: Plan = try await client.post("/plans", body: request)
             let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
             let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
+            let ownsDuplicates = request.duplicates == nil || duplicateRevision == duplicateChoices.resultRevision
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
-            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFolder, locationAvailable,
+            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFolder, ownsDuplicates, locationAvailable,
                   ownsAppReview(request, entry: appEntry) else {
-                if request.pathScanId != nil || request.folderSearch != nil || appEntry != nil || request.appInspection != nil || !locationAvailable {
+                if request.pathScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
+                    appEntry != nil || request.appInspection != nil || !locationAvailable {
                     // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
                     await Task {
@@ -522,9 +525,11 @@ final class EbbStore: ObservableObject {
             await refresh()
             if self.client === client, !Task.isCancelled { error = message }
         } catch EbbClientError.http(_, _, let code) where request.folderSearch != nil && ["folder-search-expired", "folder-duplicates-changed"].contains(code ?? "") {
-            if self.client === client, !Task.isCancelled { folderDuplicateSearch.invalidate(id: request.folderSearch); reviewPlan = nil }
+            if self.client === client, !Task.isCancelled, duplicateRevision == duplicateChoices.resultRevision {
+                folderDuplicateSearch.invalidate(id: request.folderSearch); reviewPlan = nil
+            }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "duplicates-changed" && request.duplicates != nil {
-            if self.client === client, !Task.isCancelled {
+            if self.client === client, !Task.isCancelled, duplicateRevision == duplicateChoices.resultRevision {
                 staleDuplicateResultTime = request.duplicates?.resultTime
                 reviewPlan = nil
             }

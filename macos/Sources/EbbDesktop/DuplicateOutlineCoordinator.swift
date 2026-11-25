@@ -13,6 +13,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var groups: [DuplicateGroup] = []
     private var root: String?
     private var matchingPaths: [String: String] = [:]
+    private var skippedGroups: Set<String> = []
     var showsGroups = true
     var startsCollapsed = false
     private var presentedGroups = true
@@ -45,8 +46,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func update(_ groups: [DuplicateGroup], root: String? = nil, matchingPaths: [String: String] = [:]) {
         let rootChanged = self.root != root
         let previousMatches = self.matchingPaths
+        let changedScope = skippedGroups.symmetricDifference(choices.skippedGroups)
         self.root = root
         self.matchingPaths = matchingPaths
+        skippedGroups = choices.skippedGroups
         if self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
             presentedRevision != choices.resultRevision {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
@@ -97,13 +100,14 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
             scroll?.needsLayout = true
             updating = false
-        } else if showsGroups, previousMatches != matchingPaths || rootChanged, let table {
+        } else if showsGroups, previousMatches != matchingPaths || rootChanged || !changedScope.isEmpty, let table {
             let visible = table.rows(in: table.visibleRect)
             if visible.location != NSNotFound {
                 let changed = IndexSet((visible.location..<visible.upperBound).filter { row in
                     guard let node = table.item(atRow: row) as? DuplicateOutlineNode,
                           case let .group(_, group) = node.content else { return false }
-                    return previousMatches[group.id] != matchingPaths[group.id] || (rootChanged && matchingPaths[group.id] != nil)
+                    return changedScope.contains(group.id) || previousMatches[group.id] != matchingPaths[group.id] ||
+                        (rootChanged && matchingPaths[group.id] != nil)
                 })
                 if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: [0]) }
             }
@@ -200,6 +204,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             cell.name.font = .systemFont(ofSize: 15, weight: .semibold)
             cell.location.stringValue = "\(group.copies.count.formatted()) identical copies · \(DiskFormat.bytes(group.size)) each"
             if let matched, let root { cell.location.stringValue += " · " + DiskFormat.parentLocation(matched, relativeTo: root) }
+            if skippedGroups.contains(group.id) { cell.location.stringValue = "Skipped · " + cell.location.stringValue }
             cell.location.setAccessibilityHelp(matched)
             cell.symbol.isHidden = true
             cell.toolTip = "Group \(index.formatted()) · " + cell.name.stringValue + "\n" + cell.location.stringValue

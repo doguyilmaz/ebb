@@ -32,10 +32,7 @@ struct PreparedDuplicateProjection: Sendable {
         }
         try checkCancellation()
         let groups = matches.map(\.group)
-        let hasExtras = groups.contains { group in
-            guard let first = group.copies.first else { return false }
-            return group.copies.dropFirst().contains { $0.path != first.path }
-        }
+        let hasExtras = groups.contains(where: DuplicateReviewScope.hasMultiplePaths)
         let matchingPaths = matches.reduce(into: [String: String]()) { paths, match in
             if let path = match.matchingPath { paths[match.group.id] = path }
         }

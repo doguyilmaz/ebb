@@ -25,6 +25,7 @@ struct ExactDuplicatesView: View {
         let presentation = projection.display(request, keeping: choices.kept)
         let current = presentation.projection
         let visible = current.groups
+        let scope = DuplicateReviewScope(current, skipping: choices.skippedGroups, keeping: choices.kept)
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
@@ -109,6 +110,7 @@ struct ExactDuplicatesView: View {
                 let result = request.result
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !presentation.updating && !store.working && review.canReview,
+                    canChangeReviewScope: !presentation.updating && !store.working,
                     updatingMatches: presentation.updating, matchingPaths: current.matchingPaths) { group in
                         requestReview(presentation.reviewRequest, groups: [group.id])
                     }
@@ -143,22 +145,31 @@ struct ExactDuplicatesView: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(presentation.updating ? "Updating matches…" :
-                        (resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(current.extraBytes)) estimated in extra copies")
-                        .font(.system(size: 13, weight: .semibold))
+                    let matches = resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" :
+                        "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")"
+                    let scopeCount = scope.skippedCount == 0 ? matches :
+                        "\(scope.groups.count.formatted()) of \(visible.count.formatted()) included"
+                    let estimate = "\(scopeCount) · \(DiskFormat.bytes(scope.extraBytes)) estimated in extra copies"
+                    Text(presentation.updating ? "Updating matches…" : estimate)
+                        .font(.system(size: 13, weight: .semibold)).lineLimit(1).help(estimate)
                     Text(presentation.updating ? "Review is available when the matches are ready." :
-                        (resultFiltered && review.canReview && current.hasExtras ? "Includes every extra copy in each visible match." : review.message))
+                        scopeNote(scope, filtered: resultFiltered, readiness: review))
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
+                if !comparison, !visible.isEmpty {
+                    DuplicateReviewToggle(choices: choices, group: visible.first { $0.id == choices.selectedGroupID },
+                        enabled: !presentation.updating && !store.working)
+                }
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
-                Button(reviewTitle(count: visible.count, filtered: resultFiltered, updating: presentation.updating)) {
+                Button(reviewTitle(count: scope.groups.count, filtered: resultFiltered, skipped: scope.skippedCount > 0,
+                                   updating: presentation.updating)) {
                     if let committed = presentation.reviewRequest {
-                        requestReview(committed, groups: Set(visible.map(\.id)))
+                        requestReview(committed, groups: Set(scope.groups.map(\.id)))
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
-                    .disabled(presentation.updating || !current.hasExtras || store.working || !review.canReview)
-                    .help(resultFiltered ? "Review all extra copies in each visible match, including copies whose paths differ from the filter." : "Review extra copies in all matches")
+                    .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
+                    .help("Review every extra copy in the included matches. Skipped matches stay in place.")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.task(id: request) {
@@ -168,14 +179,24 @@ struct ExactDuplicatesView: View {
         }
     }
 
-    private func reviewTitle(count: Int, filtered: Bool, updating: Bool) -> String {
+    private func scopeNote(_ scope: DuplicateReviewScope, filtered: Bool, readiness: DuplicateReviewReadiness) -> String {
+        guard readiness.canReview else { return readiness.message }
+        if scope.skippedCount > 0 {
+            let matches = scope.skippedCount == 1 ? "match will" : "matches will"
+            return "\(scope.skippedCount.formatted()) \(matches) stay in place."
+        }
+        return filtered && scope.hasExtras ? "Includes every extra copy in each visible match." : readiness.message
+    }
+
+    private func reviewTitle(count: Int, filtered: Bool, skipped: Bool, updating: Bool) -> String {
         guard count > 0, !updating else { return "Review matches" }
         let match = count == 1 ? "match" : "matches"
+        if skipped { return "Review \(count.formatted()) included \(match)" }
         return filtered ? "Review \(count.formatted()) visible \(match)" : "Review \(count.formatted()) \(match)"
     }
 
     private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>) {
-        guard let request, let shown = store.displayedDuplicates?.result, projectionRequest(shown) == request,
+        guard let request, !groups.isEmpty, let shown = store.displayedDuplicates?.result, projectionRequest(shown) == request,
               projection.isCurrent(request) else { return }
         let keepers = choices.kept
         Task { await store.reviewDuplicateMatches(request.result, groups: groups, keeping: keepers) }

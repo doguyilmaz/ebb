@@ -8,6 +8,7 @@ struct DuplicateComparisonWorkspace: View {
     @ObservedObject var choices: DuplicateChoices
     let reveal: (String) -> Void
     var canReview = false
+    var canChangeReviewScope = true
     var updatingMatches = false
     var matchingPaths: [String: String] = [:]
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
@@ -46,12 +47,12 @@ struct DuplicateComparisonWorkspace: View {
                 let copies = [keeper, other]
                 let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
                 let showLocations = enlarged && !hasPreview
+                let showsOutline = !enlarged || !hasPreview
                 let identityHeight: CGFloat = showLocations ? 158 : 99
-                let showsCopyBar = !enlarged || extraCount > 1
-                let fixedHeight = 2 * inset + 24 + spacing + identityHeight + (showsCopyBar ? spacing + 20 : 0) + (enlarged ? 0 : 8)
+                let fixedHeight = 2 * inset + 24 + spacing + identityHeight + spacing + 20 + (showsOutline ? 8 : 0)
                 let rowHeight = DuplicateFilesOutline.comparisonRowHeight
                 let readingHeight = min(3 * rowHeight, max(2 * rowHeight, geometry.size.height / 3))
-                let minimumRowsHeight = enlarged ? 0 : readingHeight + DuplicateFilesOutline.comparisonBottomInset
+                let minimumRowsHeight = showsOutline ? readingHeight + DuplicateFilesOutline.comparisonBottomInset : 0
                 let usablePreviewHeight = geometry.size.height - fixedHeight - spacing - minimumRowsHeight
                 let previewHeight: CGFloat = enlarged ? max(72, usablePreviewHeight) : min(320, max(72, usablePreviewHeight))
                 let availableRowsHeight = max(0, geometry.size.height - fixedHeight - (hasPreview ? spacing + previewHeight : 0))
@@ -74,7 +75,9 @@ struct DuplicateComparisonWorkspace: View {
                         }
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                         Button("Review \(extraCount.formatted()) \(extraCount == 1 ? "extra copy" : "extra copies")…") { reviewMatch(group) }
-                            .disabled(!canReview).help("Review all extra copies of this match, including copies outside the comparison.")
+                            .disabled(!canReview || choices.skippedGroups.contains(group.id))
+                            .help(choices.skippedGroups.contains(group.id) ? "Include this match first to review its extra copies."
+                                  : "Review all extra copies of this match, including copies outside the comparison.")
                         comparisonSizeButton
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 41) {
@@ -91,20 +94,19 @@ struct DuplicateComparisonWorkspace: View {
                     }.frame(width: contentWidth, height: identityHeight, alignment: .topLeading)
                         .overlay { WorkspaceDivider(axis: .vertical) }
                         .padding(.top, spacing)
-                    if showsCopyBar {
-                        HStack {
-                            if !enlarged {
-                                Text("All copies").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 12) {
+                        if showsOutline {
+                            Text("All copies").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        }
+                        Spacer()
+                        DuplicateReviewToggle(choices: choices, group: group, enabled: canChangeReviewScope)
+                        if extraCount > 1 {
+                            DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount) { forward in
+                                choices.stepComparison(in: group, forward: forward, revision: revision, matchingPath: matchingPath)
                             }
-                            Spacer()
-                            if extraCount > 1 {
-                                DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount) { forward in
-                                    choices.stepComparison(in: group, forward: forward, revision: revision, matchingPath: matchingPath)
-                                }
-                            }
-                        }.frame(width: contentWidth, height: 20).padding(.top, spacing)
-                    }
-                    if !enlarged {
+                        }
+                    }.frame(width: contentWidth, height: 20).padding(.top, spacing)
+                    if showsOutline {
                         DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
                             root: result.root, matchingPaths: matchingPaths)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
@@ -192,7 +194,7 @@ struct DuplicateComparisonWorkspace: View {
 
     private var resizeButton: some View {
         Button { choices.comparisonExpanded.toggle() } label: { Image(systemName: enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
-            .buttonStyle(.borderless).accessibilityLabel(enlarged ? "Show all copies" : "Enlarge comparison")
-            .help(enlarged ? "Show all copies · Esc" : "Enlarge comparison")
+            .buttonStyle(.borderless).accessibilityLabel(enlarged ? "Restore comparison layout" : "Enlarge comparison")
+            .help(enlarged ? "Restore comparison layout · Esc" : "Enlarge comparison")
     }
 }

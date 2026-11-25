@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 final class DuplicateChoices: ObservableObject {
     @Published var kept: [String: String] = [:]
+    @Published private(set) var skippedGroups: Set<String> = []
     @Published var selectedGroupID: String?
     @Published var compared: [String: String] = [:]
     @Published var filter = ""
@@ -34,6 +35,7 @@ final class DuplicateChoices: ObservableObject {
     func resetResultChoices(for result: DuplicateResult? = nil) {
         resultRevision &+= 1
         if !kept.isEmpty { kept.removeAll() }
+        if !skippedGroups.isEmpty { skippedGroups.removeAll() }
         if !compared.isEmpty { compared.removeAll() }
         comparisonScrollPositions.removeAll()
         if !collapsedGroups.isEmpty || !expandedGroups.isEmpty {
@@ -47,6 +49,14 @@ final class DuplicateChoices: ObservableObject {
     func focus(_ group: DuplicateGroup, copy: String? = nil) {
         if selectedGroupID != group.id { selectedGroupID = group.id }
         if let copy { compare(copy, in: group) }
+    }
+
+    func include(_ included: Bool, group: DuplicateGroup, revision: Int) {
+        let wasIncluded = !skippedGroups.contains(group.id)
+        guard resultRevision == revision, wasIncluded != included else { return }
+        if included { skippedGroups.remove(group.id) }
+        else { skippedGroups.insert(group.id) }
+        focus(group)
     }
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }

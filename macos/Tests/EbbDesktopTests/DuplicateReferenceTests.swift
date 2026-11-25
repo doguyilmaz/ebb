@@ -117,7 +117,10 @@ final class DuplicateReferenceTests: XCTestCase {
                 let expanded = try RenderedViewText.frames(in: host, labels: ["Reference file", "Kept copy", "Compare with"])
                 XCTAssertNil(expanded["Reference file"])
                 XCTAssertGreaterThan(try XCTUnwrap(expanded["Compare with"]).minX - XCTUnwrap(expanded["Kept copy"]).minX, width * 0.4)
-                XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.isEmpty)
+                let expandedCopies = AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
+                XCTAssertEqual(expandedCopies.count, 1)
+                XCTAssertTrue(expandedCopies.first === tables.first)
+                XCTAssertEqual(expandedCopies.first?.numberOfRows, 2)
             }
         }
     }

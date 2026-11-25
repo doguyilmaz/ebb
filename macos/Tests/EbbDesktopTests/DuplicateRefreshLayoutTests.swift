@@ -22,12 +22,17 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
                 let original = try captions(in: host)
                 let originalRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: original)
                 let originalTop = try RenderedHeadingPixels.topEdges(in: host, headings: original)
+                let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
+                let viewportFrame = viewport.convert(viewport.bounds, to: host)
                 for state in [DuplicatesState(running: true, result: result("before")),
                               DuplicatesState(result: result("after"))] {
                     store.duplicates = state
                     host.layoutSubtreeIfNeeded()
-                    XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.isEmpty,
-                                  "Refreshing must not collapse an enlarged comparison back to the copies table")
+                    let views = AppLibraryFixture.views(host)
+                    XCTAssertTrue(store.duplicateChoices.comparisonExpanded)
+                    XCTAssertFalse(views.contains { $0 is DuplicateMatchScrollView }, "The matches rail remains hidden")
+                    XCTAssertTrue(views.contains { $0 === viewport })
+                    XCTAssertEqual(viewport.convert(viewport.bounds, to: host), viewportFrame)
                     let current = try captions(in: host)
                     let currentRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: current)
                     let currentTop = try RenderedHeadingPixels.topEdges(in: host, headings: current)
@@ -39,8 +44,8 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
                 }
                 store.duplicateChoices.comparisonExpanded = false
                 host.layoutSubtreeIfNeeded()
-                XCTAssertFalse(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.isEmpty,
-                               "The user can still return to the copies table")
+                XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 is DuplicateMatchScrollView },
+                              "Restoring the comparison restores the matches rail")
                 await store.stop()
             }
         }
