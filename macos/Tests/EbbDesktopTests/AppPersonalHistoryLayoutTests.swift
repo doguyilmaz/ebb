@@ -70,18 +70,17 @@ final class AppPersonalHistoryLayoutTests: XCTestCase {
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
             try capture(host, "history-kept-\(name)"); window.contentView = nil
 
-            let details = NSHostingView(rootView: PlanItemDetails(item: item).background(EbbTheme.paper).environment(\.colorScheme, scheme))
+            let details = NSHostingView(rootView: PlanItemDetails(item: item) {}
+                .frame(width: 700, height: 330).environment(\.colorScheme, scheme))
             details.frame.size = details.fittingSize
             let detailWindow = NSWindow(contentRect: details.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
             detailWindow.appearance = NSAppearance(named: name == "light" ? .aqua : .darkAqua)
             detailWindow.contentView = details; details.layoutSubtreeIfNeeded()
-            XCTAssertEqual(details.bounds.width, 420, accuracy: 1)
-            XCTAssertLessThanOrEqual(details.bounds.height, 420)
+            XCTAssertEqual(details.bounds.width, 700, accuracy: 1)
+            XCTAssertEqual(details.bounds.height, 330, accuracy: 1)
             try capture(details, "history-review-\(name)")
-            // Vision returns separate observations for the two wrapped lines.
-            let effectLabels = ["Effect", "documents stay", "in place"]
-            let effectRegion = CGRect(x: 0, y: details.isFlipped ? 94 : details.bounds.height - 165, width: details.bounds.width, height: 71)
-            let visible = try RenderedViewText.frames(in: details, labels: effectLabels, region: effectRegion)
+            let effectLabels = ["Effect", "documents stay", "in place", "Copy location"]
+            let visible = try RenderedViewText.frames(in: details, labels: effectLabels)
             for label in effectLabels { XCTAssertTrue(details.bounds.contains(try XCTUnwrap(visible[label], label))) }
             detailWindow.contentView = nil
         }

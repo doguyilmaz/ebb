@@ -5,11 +5,44 @@ struct PlanItemPresentation {
     let item: PlanItem
 
     private var recorded: RecordedAppFilePresentation { .init(path: item.path, context: item.appContext) }
-    var title: String { recorded.title }
+    var title: String {
+        if item.path.hasPrefix("/"), !recorded.title.isEmpty { return recorded.title }
+        if let title = item.title, !title.isEmpty { return title }
+        return item.path.isEmpty ? "Cleanup item" : item.path
+    }
     var relationship: String? { recorded.relationship }
 
+    var displayLocation: String? {
+        guard !item.path.isEmpty, item.path != title else { return nil }
+        guard item.path.hasPrefix("/"), title == (item.path as NSString).lastPathComponent else { return item.path }
+        let parent = (item.path as NSString).deletingLastPathComponent as NSString
+        return parent.abbreviatingWithTildeInPath
+    }
+
+    var actionTitle: String {
+        if item.blocked != nil { return "Kept" }
+        switch item.action.kind {
+        case "trash": return "Move to Trash"
+        case "delete": return "Delete permanently"
+        case "command": return "Run cleanup tool"
+        case "empty-trash": return "Empty Trash permanently"
+        case "manual": return "Handle in its app"
+        default: return "Other action"
+        }
+    }
+
+    var actionEffect: String {
+        if item.blocked != nil { return "Left in place" }
+        switch item.action.kind {
+        case "trash": return "Restore from Trash"
+        case "delete", "command", "empty-trash": return "No Undo in ebb"
+        case "manual": return "Left in place"
+        default: return "Check the details"
+        }
+    }
+
     var detailFields: [(String, String)] {
-        var fields: [(String, String)] = []
+        var fields: [(String, String)] = [(item.path.hasPrefix("/") ? "Location" : "Target", item.path)]
         if let context = item.appContext {
             fields.append(("Application", context.name))
             if context.role == "data", context.relation == "recent-documents" {
@@ -22,8 +55,10 @@ struct PlanItemPresentation {
                 fields.append(("Connects to", program))
             }
         }
-        fields.append(("Location", item.path))
         if let reason = item.blocked { fields.append(("Kept because", reason)) }
+        if let hint = item.action.hint { fields.append(("Action guidance", hint)) }
+        fields.append(contentsOf: item.warnings.map { ("Warning", $0) })
+        if !item.command.isEmpty { fields.append(("Command", item.command.joined(separator: " "))) }
         return fields.filter { !$0.1.isEmpty }
     }
 }

@@ -5,6 +5,15 @@ struct PlanResultRow: View {
     let operation: EbbCore.Operation
     let reveal: (String) -> Void
 
+    nonisolated static func recovery(for operation: EbbCore.Operation) -> String? {
+        guard operation.result == "done" else { return nil }
+        switch operation.action {
+        case "trash": return OperationReceipt(operation: operation, restored: false).canRestore ? "See Removed files" : "See Trash in Finder"
+        case "delete", "empty-trash", "command": return "No Undo in ebb"
+        default: return nil
+        }
+    }
+
     private var outcome: String {
         switch (operation.result, operation.action) {
         case ("done", "trash"): "In the Trash"
@@ -36,10 +45,14 @@ struct PlanResultRow: View {
                     Button("Show in Trash") { reveal(trash) }.font(.system(size: 13))
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            Label(outcome, systemImage: operation.result == "done" ? "checkmark.circle" : operation.result == "refused" ? "lock" : "exclamationmark.circle")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(operation.result == "done" ? EbbTheme.green : operation.result == "refused" ? EbbTheme.secondary : EbbTheme.orange)
-                .frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: 5) {
+                Label(outcome, systemImage: operation.result == "done" ? "checkmark.circle" : operation.result == "refused" ? "lock" : "exclamationmark.circle")
+                    .font(EbbTheme.caption.weight(.semibold))
+                    .foregroundStyle(operation.result == "done" ? EbbTheme.green : operation.result == "refused" ? EbbTheme.secondary : EbbTheme.orange)
+                if let recovery = Self.recovery(for: operation) {
+                    Text(recovery).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }
+            }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
             Text(DiskFormat.bytes(operation.bytes)).font(.system(size: 14, weight: .medium)).monospacedDigit()
                 .frame(width: PlanReviewColumns.sizeWidth, alignment: .trailing)
         }.padding(.vertical, 14).overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }

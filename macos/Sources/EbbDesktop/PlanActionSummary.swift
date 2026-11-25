@@ -66,7 +66,7 @@ struct PlanActionSummary {
     var recoveryNote: String {
         switch kinds {
         case ["trash"]:
-            return "These files move to Trash. Restore them from Removed files if needed."
+            return "These files move to Trash. Check Removed files for restore options."
         case ["delete"]:
             return "These items will be permanently deleted and cannot be restored from Removed files."
         case ["empty-trash"]:

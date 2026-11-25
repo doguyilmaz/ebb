@@ -25,7 +25,7 @@ final class AppReviewPresentationTests: XCTestCase {
         let presentation = PlanItemPresentation(item: decoded)
         XCTAssertEqual(presentation.title, "App container · 01234567…CDEF")
         XCTAssertEqual(presentation.relationship, "Documents and settings")
-        XCTAssertEqual(presentation.detailFields.map(\.1), ["Harbor", "org.fixture.Harbor", container])
+        XCTAssertEqual(presentation.detailFields.map(\.1), [container, "Harbor", "org.fixture.Harbor"])
         let future = PlanItem(path: container, safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor", role: "data", relation: "future-rule"))
         XCTAssertEqual(PlanItemPresentation(item: future).title, "01234567-89AB-CDEF-0123-456789ABCDEF")
         XCTAssertNil(PlanItemPresentation(item: future).relationship)
@@ -37,7 +37,7 @@ final class AppReviewPresentationTests: XCTestCase {
         let presentation = PlanItemPresentation(item: item)
         XCTAssertEqual(presentation.title, "connection.json")
         XCTAssertEqual(presentation.relationship, "Google Chrome connection")
-        XCTAssertEqual(presentation.detailFields.map(\.1), ["Harbor", program, item.path])
+        XCTAssertEqual(presentation.detailFields.map(\.1), [item.path, "Harbor", program])
     }
 
     func testSourceLabelCannotClaimThatTheAppStaysWhenItemContextDisagrees() {
@@ -62,12 +62,14 @@ final class AppReviewPresentationTests: XCTestCase {
                 let name = String(repeating: "Harbor 東京 — workspace ", count: 16)
                 let context = AppReviewContext(name: name, role: "data", relation: relation, identifier: String(repeating: "org.fixture.", count: 30), browser: "Google Chrome", program: "/Applications/" + name + ".app/Contents/MacOS/Host")
                 let item = PlanItem(path: relation == "container-metadata" ? container : "/SampleDisk/Library/NativeMessagingHosts/" + name + ".json", bytes: 128, safety: "caution", action: .init(kind: "trash"), appContext: context)
-                let row = NSHostingView(rootView: PlanReviewItemRow(item: item, showsSafety: false, detailedPath: .constant(nil)).frame(width: 772).environment(\.colorScheme, scheme))
+                let row = NSHostingView(rootView: PlanReviewItemRow(item: item, showsSafety: false) { Button("Details") {} }
+                    .frame(width: 772).environment(\.colorScheme, scheme))
                 XCTAssertLessThanOrEqual(row.fittingSize.height, 140)
-                let details = NSHostingView(rootView: PlanItemDetails(item: item).background(EbbTheme.paper).environment(\.colorScheme, scheme))
+                let details = NSHostingView(rootView: PlanItemDetails(item: item) {}
+                    .frame(width: 520, height: 300).environment(\.colorScheme, scheme))
                 details.frame.size = details.fittingSize
-                XCTAssertEqual(details.bounds.width, 420, accuracy: 1)
-                XCTAssertLessThanOrEqual(details.bounds.height, 420)
+                XCTAssertEqual(details.bounds.width, 520, accuracy: 1)
+                XCTAssertEqual(details.bounds.height, 300, accuracy: 1)
                 let window = NSWindow(contentRect: details.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.contentView = details
                 window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
@@ -89,15 +91,16 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
-    func testShortDetailsFitTheirContentWithoutAReservedScrollArea() throws {
+    func testShortDetailsShowTheExactTargetAndRecoveryWithTheSameViewport() throws {
         let items = [
             PlanItem(path: "/SampleDisk/short.txt", safety: "caution", action: .init(kind: "trash")),
             PlanItem(path: container, safety: "caution", action: .init(kind: "trash"), appContext: .init(name: "Harbor Studio", role: "data", relation: "container-metadata", identifier: "org.fixture.Harbor")),
         ]
         for scheme in [ColorScheme.light, .dark] {
-            var heights: [CGFloat] = []
+            var viewportHeights: [CGFloat] = []
             for (index, item) in items.enumerated() {
-                let host = NSHostingView(rootView: PlanItemDetails(item: item).background(EbbTheme.paper).environment(\.colorScheme, scheme))
+                let host = NSHostingView(rootView: PlanItemDetails(item: item) {}
+                    .frame(width: 700, height: 330).environment(\.colorScheme, scheme))
                 host.frame.size = host.fittingSize
                 let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
                 window.contentView = host
@@ -106,17 +109,18 @@ final class AppReviewPresentationTests: XCTestCase {
                 host.layoutSubtreeIfNeeded()
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
                 let document = try XCTUnwrap(scroll.documentView)
-                XCTAssertEqual(document.bounds.height, scroll.contentView.bounds.height, accuracy: 1)
-                XCTAssertLessThan(scroll.contentView.bounds.height, index == 0 ? 60 : 210)
-                XCTAssertEqual(host.bounds.width, 420, accuracy: 1)
-                heights.append(host.bounds.height)
+                XCTAssertLessThanOrEqual(document.bounds.height, scroll.contentView.bounds.height + 1)
+                viewportHeights.append(scroll.contentView.bounds.height)
+                let labels = ["Back to items", "Copy location", "Restore from Trash", item.path]
+                let visible = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertNotNil(visible[label], label) }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("app-review-short-\(index)-\(scheme == .dark ? "dark" : "light").png"))
                 }
             }
-            XCTAssertGreaterThan(heights[1], heights[0] + 60)
+            XCTAssertEqual(viewportHeights[0], viewportHeights[1], accuracy: 1)
         }
     }
 
@@ -149,7 +153,7 @@ final class AppReviewPresentationTests: XCTestCase {
     func testReviewShowsTheActualActionAndRecoveryAboveTheSameFooter() throws {
         let size = CGSize(width: 820, height: 450)
         let fixtures = [
-            ("trash", "Move 1 item to Trash", "Restore them from Removed files"),
+            ("trash", "Move 1 item to Trash", "Check Removed files for restore options"),
             ("delete", "Permanently delete 1 item", "cannot be restored from Removed files"),
             ("empty-trash", "Empty Trash", "permanently deletes its contents"),
             ("command", "Run cleanup tools", "cannot undo their changes"),
@@ -182,8 +186,8 @@ final class AppReviewPresentationTests: XCTestCase {
 
     func testMixedReviewKeepsConsequencesAndAlignedFileColumnsVisible() throws {
         let items = [
-            PlanItem(path: "/Studio Archive/Downloads/Editing Studio.dmg", bytes: 1_200_000_000, safety: "caution", action: .init(kind: "trash")),
-            PlanItem(path: "/Studio Archive/Library/Caches/Proxy Render Cache", bytes: 42_000_000, safety: "regenerable", action: .init(kind: "delete")),
+            PlanItem(path: "/Studio Archive/Project North/Render Cache/Editing Studio.dmg", bytes: 1_200_000_000, safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio Archive/Project South/Render Cache/Editing Studio.dmg", bytes: 42_000_000, safety: "regenerable", action: .init(kind: "delete")),
             PlanItem(path: "/Studio Archive/Library/Caches/Photos Preview Tool", bytes: 800_000, safety: "regenerable", action: .init(kind: "command")),
             PlanItem(path: "/Studio Archive/Archives/Project Reference.pdf", bytes: 200, safety: "caution", action: .init(kind: "delete"), blocked: "This file changed after scanning."),
             PlanItem(path: "/Studio Archive/Library/Photos Library.photoslibrary", bytes: 100, safety: "system", action: .init(kind: "manual")),
@@ -203,13 +207,17 @@ final class AppReviewPresentationTests: XCTestCase {
             let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
             for y in tallyYs { XCTAssertEqual(y, tallyYs[0], accuracy: 2) }
             let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently", "Run reviewed actions"])
-            for (name, action) in [("Editing Studio.dmg", "Move to Trash"), ("Proxy Render Cache", "Delete permanently")] {
+            for (directory, action, effect) in [("Project North", "Move to Trash", "Restore from Trash"), ("Project South", "Delete permanently", "No Undo in ebb")] {
                 let action = try XCTUnwrap(rows[action], action)
                 let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
-                let titles = try RenderedViewText.frames(in: host, labels: [name], region: titleRegion)
-                let filename = try XCTUnwrap(titles[name], name)
+                let titles = try RenderedViewText.frames(in: host, labels: ["Editing Studio.dmg"], region: titleRegion)
+                let filename = try XCTUnwrap(titles["Editing Studio.dmg"], directory)
                 XCTAssertEqual(filename.midY, action.midY, accuracy: 3)
                 XCTAssertLessThan(filename.maxX, action.minX)
+                let detailY = host.isFlipped ? action.maxY : action.minY - 26
+                let detailsRegion = CGRect(x: 0, y: detailY, width: size.width, height: 26)
+                let details = try RenderedViewText.frames(in: host, labels: [directory, effect], region: detailsRegion)
+                XCTAssertLessThan(try XCTUnwrap(details[directory], directory).maxX, try XCTUnwrap(details[effect], effect).minX)
             }
             XCTAssertNotNil(rows["Run reviewed actions"])
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {

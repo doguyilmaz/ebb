@@ -7,6 +7,7 @@ struct PlanReviewView: View {
     let approveOnly: Bool
     private let actions: PlanActionSummary
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmed = false
     @State private var running = false
     @State private var discarding = false
@@ -14,7 +15,8 @@ struct PlanReviewView: View {
     @State private var invalidReview = false
     @State private var execution: PlanExecutionOutcome?
     @State private var error: String?
-    @State private var detailedPath: String?
+    @State private var detailIndex: Int?
+    @FocusState private var focusedDetailButton: Int?
     @State private var showingExecutionIssue = false
 
     init(store: EbbStore, plan: Plan, approveOnly: Bool) {
@@ -30,6 +32,7 @@ struct PlanReviewView: View {
     private var appReset: Bool { plan.source == "native-app-reset" }
     private var approvedElsewhere: Bool { approveOnly && plan.approved }
     private var busy: Bool { running || discarding }
+    private var readingDetails: Bool { detailIndex != nil }
     private var reviewHeight: CGFloat { min(640, 340 + CGFloat(max(1, plan.items.count)) * 110) }
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
@@ -63,27 +66,15 @@ struct PlanReviewView: View {
             }.padding(24)
 
             summary(result.map(PlanReviewTally.completed) ?? actions.tallies, result: result)
-            columnHeadings(showingResult: result != nil)
-
-            WorkspaceScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if let result {
-                        ForEach(result.ops) { operation in PlanResultRow(operation: operation, reveal: store.reveal) }
-                        ForEach(plan.items.prefix(max(0, plan.items.count - result.unprocessed)).filter { $0.action.kind == "manual" }, id: \.path) { item in
-                            PlanReviewItemRow(item: item, showsSafety: true, detailedPath: $detailedPath)
-                        }
-                        ForEach(plan.items.suffix(max(0, result.unprocessed)), id: \.path) { item in
-                            PlanReviewItemRow(item: item, showsSafety: false, unprocessed: true, detailedPath: $detailedPath)
-                        }
-                    } else if plan.items.isEmpty {
-                        Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
-                    } else {
-                        ForEach(plan.items.indices, id: \.self) { index in
-                            PlanReviewItemRow(item: plan.items[index], showsSafety: actions.uniformSafety == nil, detailedPath: $detailedPath)
-                        }
+            items
+                .opacity(readingDetails ? 0 : 1).disabled(readingDetails).accessibilityHidden(readingDetails)
+                .overlay {
+                    if let index = detailIndex {
+                        let unprocessed = result.map { index >= (plan.items.count - $0.unprocessed) } ?? false
+                        PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, onClose: closeDetails)
+                            .transition(.opacity)
                     }
-                }.padding(.horizontal, 24)
-            }.frame(maxHeight: .infinity)
+                }
 
             WorkspaceDivider()
             VStack(alignment: .leading, spacing: 12) {
@@ -115,8 +106,8 @@ struct PlanReviewView: View {
                 if plan.needsApproval {
                     HStack(spacing: 10) {
                         if !finished && !approvedElsewhere {
-                            EbbCheckBox(title: "I reviewed these items and understand what will be removed", isOn: $confirmed).disabled(busy)
-                            Text("I reviewed these items and understand what will be removed.").font(.system(size: 14)).lineLimit(2)
+                            Toggle("I reviewed these items and understand the proposed actions.", isOn: $confirmed)
+                                .toggleStyle(.checkbox).lineLimit(2).disabled(busy)
                         }
                         Spacer(minLength: 0)
                     }.frame(height: 36)
@@ -145,14 +136,56 @@ struct PlanReviewView: View {
                         }
                     }
                 }
-            }.padding(20).background(EbbTheme.panel)
+            }.padding(20).background(EbbTheme.panel).disabled(readingDetails)
         }.frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
-            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || detailedPath != nil || showingExecutionIssue)
+            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
             .onExitCommand {
                 if showingExecutionIssue { showingExecutionIssue = false }
-                else if detailedPath != nil { detailedPath = nil }
+                else if readingDetails { closeDetails() }
                 else if !busy { dismiss() }
             }
+    }
+
+    private var items: some View {
+        VStack(spacing: 0) {
+            columnHeadings(showingResult: result != nil)
+            WorkspaceScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if let result {
+                        ForEach(result.ops) { operation in PlanResultRow(operation: operation, reveal: store.reveal) }
+                        let processed = max(0, plan.items.count - result.unprocessed)
+                        ForEach(plan.items.indices.prefix(processed).filter { plan.items[$0].action.kind == "manual" }, id: \.self) { index in
+                            itemRow(index, showsSafety: true)
+                        }
+                        ForEach(plan.items.indices.dropFirst(processed), id: \.self) { index in
+                            itemRow(index, showsSafety: false, unprocessed: true)
+                        }
+                    } else if plan.items.isEmpty {
+                        Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+                    } else {
+                        ForEach(plan.items.indices, id: \.self) { index in
+                            itemRow(index, showsSafety: actions.uniformSafety == nil)
+                        }
+                    }
+                }.padding(.horizontal, 24)
+            }.frame(maxHeight: .infinity)
+        }
+    }
+
+    private func itemRow(_ index: Int, showsSafety: Bool, unprocessed: Bool = false) -> some View {
+        let item = plan.items[index]
+        return PlanReviewItemRow(item: item, showsSafety: showsSafety, showsEffect: actions.tallies.count > 1, unprocessed: unprocessed) {
+            Button("Details") { EbbMotion.disclose(reduceMotion: reduceMotion) { detailIndex = index } }
+                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).focused($focusedDetailButton, equals: index)
+                .accessibilityLabel("Details for " + PlanItemPresentation(item: item).title)
+                .accessibilityHint(item.path)
+        }
+    }
+
+    private func closeDetails() {
+        let index = detailIndex
+        EbbMotion.disclose(reduceMotion: reduceMotion) { detailIndex = nil }
+        focusedDetailButton = index
     }
 
     private func summary(_ tallies: [PlanReviewTally], result: PlanResult?) -> some View {
@@ -201,7 +234,7 @@ struct PlanReviewView: View {
     }
 
     private func run() async {
-        guard !busy, !finished else { return }
+        guard !busy, !finished, !readingDetails else { return }
         running = true
         error = nil
         defer { running = false }

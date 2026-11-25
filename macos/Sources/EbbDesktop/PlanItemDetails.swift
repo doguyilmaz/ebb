@@ -1,35 +1,49 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
 struct PlanItemDetails: View {
     let item: PlanItem
+    var unprocessed = false
+    let onClose: () -> Void
+    @FocusState private var backFocused: Bool
+
     var body: some View {
         let presentation = PlanItemPresentation(item: item)
-        let title = item.appContext == nil ? item.title ?? presentation.title : presentation.title
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold)).lineLimit(2).help(title)
-            // The hidden sizing copy keeps the initial layout content-sized on macOS 12 too.
-            // Only the overlaid scroll content is visible, selectable and accessible.
-            fields(presentation)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxHeight: 270, alignment: .top)
-                .hidden()
-                .overlay(alignment: .top) {
-                    WorkspaceScrollView {
-                        fields(presentation)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
+                Button(action: onClose) { Label("Back to items", systemImage: "chevron.left") }
+                    .focused($backFocused)
+                Text(presentation.title).font(EbbTheme.heading).lineLimit(1).truncationMode(.middle)
+                    .help(presentation.title).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if !item.path.isEmpty {
+                    Button(item.path.hasPrefix("/") ? "Copy location" : "Copy target") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(item.path, forType: .string)
                     }
                 }
-            EbbBadge(text: item.safety)
-        }.padding(20).frame(width: 420).foregroundStyle(EbbTheme.ink)
+            }.padding(.horizontal, 24).frame(height: 46)
+            WorkspaceDivider()
+            WorkspaceScrollView { fields(presentation).padding(24) }
+                .frame(maxHeight: .infinity)
+        }.foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+            .onAppear { backFocused = true }
     }
 
     private func fields(_ presentation: PlanItemPresentation) -> some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Text(unprocessed ? "Not processed" : presentation.actionTitle).font(EbbTheme.heading)
+                Text(unprocessed ? "Prepare a new review to include this item." : presentation.actionEffect)
+                    .foregroundStyle(EbbTheme.secondary)
+                EbbBadge(text: item.safety)
+            }.accessibilityElement(children: .combine)
             ForEach(Array(presentation.detailFields.enumerated()), id: \.offset) { _, field in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(field.0).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                    Text(field.1).font(.system(size: 14)).textSelection(.enabled)
+                    Text(field.0).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    Text(field.1).font(field.0 == "Command" ? .system(size: 14, design: .monospaced) : .system(size: 14))
+                        .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }

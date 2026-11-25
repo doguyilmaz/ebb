@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.212 /458** places the containing folder and recovery effect beside each item in a mixed cleanup. Exact locations and supporting evidence open in the same sheet, with the confirmation controls disabled while reading details. Two live replays verified returning to the same review and the signed helper exercised the two exact operations and restore on owned files. [Evidence and limits](qa/native-cleanup-consequences.md#inspect-a-file-before-confirming).
+
 Checkpoint **0.8.211 /457** puts kept files and check notes beside the app removal decision. A failed recheck retains the previous list and draft and requires a current check before preparing another review. Two live replays opened the kept evidence and returned to the same data-only draft. [Evidence and limits](qa/native-decision-journeys.md#app-review-evidence).
 
 Checkpoint **0.8.210 /456** streams the compressed result through bounded memory into the atomic state file. The 540,000-node save benchmark used 2.54 MB of heap per save, down from 35.83 MB after build 454. Median write time was 254.0 ms, compared with 246.2 ms before. The interrupted-stream regression and signed scan, incremental and app operation probes passed. [Measurements and limits](qa/native-file-workload.md#atomic-result-save).

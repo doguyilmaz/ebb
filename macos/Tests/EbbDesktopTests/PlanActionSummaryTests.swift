@@ -82,6 +82,10 @@ final class PlanActionSummaryTests: XCTestCase {
         let mixed = PlanResult(planId: "fixture", done: 2, ops: [deletion, trash(identity: "identity")])
         XCTAssertTrue(summary(mixed).contains("Removed files"))
         XCTAssertTrue(PlanActionSummary.hasRestorableItems(in: mixed))
+        XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[1]), "See Removed files")
+        XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[0]), "No Undo in ebb")
+        XCTAssertEqual(PlanResultRow.recovery(for: trash(identity: "identity", logError: "History unavailable")), "See Trash in Finder")
+        XCTAssertNil(PlanResultRow.recovery(for: trash(result: "refused")))
     }
 
     func testEachIrreversibleActionStatesItsEffectAtTheConfirmation() {
