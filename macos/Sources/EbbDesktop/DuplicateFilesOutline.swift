@@ -3,6 +3,9 @@ import EbbCore
 import SwiftUI
 
 struct DuplicateFilesOutline: NSViewRepresentable {
+    static let comparisonRowHeight: CGFloat = 60
+    static let comparisonBottomInset: CGFloat = 6
+
     let groups: [DuplicateGroup]
     let choices: DuplicateChoices
     let reveal: (String) -> Void

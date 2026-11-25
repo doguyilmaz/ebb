@@ -1,0 +1,55 @@
+import EbbCore
+import SwiftUI
+
+struct DuplicateComparisonCopy: View {
+    let copy: DuplicateCopy
+    let root: String
+    let kept: Bool
+    let showsFullLocation: Bool
+    let reveal: (String) -> Void
+    let keep: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: kept ? "checkmark.circle.fill" : "doc.on.doc")
+                        .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
+                        .frame(width: 14, height: 16, alignment: .leading)
+                        .accessibilityHidden(true)
+                    Text(kept ? "Kept copy" : "Compare with")
+                }.font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(EbbTheme.ink)
+                    .accessibilityElement(children: .combine)
+                Spacer(minLength: 4)
+                if !kept {
+                    Button("Keep this", action: keep).buttonStyle(.borderless)
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.tide)
+                        .help("Keep this copy instead. Nothing is removed until you review and confirm.")
+                        .accessibilityLabel("Keep previewed copy: \(copy.path)")
+                }
+                Button { reveal(copy.path) } label: { Image(systemName: "arrow.up.forward.square") }
+                    .buttonStyle(.borderless).help("Show in Finder")
+                    .accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
+            }.frame(height: 20)
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: DuplicateFileCategory.category(path: copy.path).symbol)
+                    .font(.system(size: 20))
+                    .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
+                    .frame(width: 24, height: 30)
+                    .accessibilityHidden(true)
+                DuplicatePreviewCaption(copy: copy, root: root, kept: kept).frame(height: 58)
+            }
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity)
+            .frame(height: 70)
+            .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 10))
+            if showsFullLocation {
+                Text(copy.path).font(.system(size: 12, design: .monospaced)).foregroundStyle(EbbTheme.secondary)
+                    .textSelection(.enabled).lineLimit(3).truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(copy.path).accessibilityLabel("Full path: \(copy.path)")
+            }
+        }.frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}

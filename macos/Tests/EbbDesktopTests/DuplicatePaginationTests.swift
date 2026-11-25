@@ -157,9 +157,8 @@ final class DuplicatePaginationTests: XCTestCase {
             for height in [100.0, 220.0, 480.0] {
                 let cache = DuplicatePreviewCache(), request = request()
                 cache.insert(try image(), detail: "Page 12 of 120", pageCount: 120, for: request.selectingPage(12))
-                let copy = DuplicateCopy(path: request.path, mtime: 1, bytes: 32, stamp: request.stamp)
-                let view = DuplicatePreviewCard(copy: copy, size: 32, resultTime: "result", kept: true, reveal: { _ in }, previewHeight: height, cache: cache)
-                let (host, window) = AppLibraryFixture.mount(view.font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: 320, height: height + 130))
+                let view = DuplicatePreviewCard(request: request, kept: true, previewHeight: height, cache: cache)
+                let (host, window) = AppLibraryFixture.mount(view.font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: 320, height: height))
                 defer { window.contentView = nil }; window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
                 if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -167,8 +166,8 @@ final class DuplicatePaginationTests: XCTestCase {
                 }
                 // Inspect the actual controls/footer, not the document's own graphics,
                 // which can redirect Vision's whole-image text segmentation.
-                let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 120 : 0, width: host.bounds.width, height: 120)
-                var labels = try RenderedViewText.frames(in: host, labels: ["Page", "of 120", "document.pdf"], region: footer)
+                let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 32 : 0, width: host.bounds.width, height: 32)
+                var labels = try RenderedViewText.frames(in: host, labels: ["Page", "of 120"], region: footer)
                 // Separate the total from the editable number: in the combined
                 // line Vision misreads visible "of" as "ot" in dark appearance.
                 if labels["of 120"] == nil {
@@ -176,9 +175,13 @@ final class DuplicatePaginationTests: XCTestCase {
                     labels.merge(try RenderedViewText.frames(in: host, labels: ["of 120"], region: totalRegion)) { _, new in new }
                 }
                 print("PDF_PAGE_LAYOUT height=\(height) dark=\(dark) labels=\(labels)")
-                for label in ["Page", "of 120", "document.pdf"] { XCTAssertNotNil(labels[label], label) }
-                let filename = try XCTUnwrap(labels["document.pdf"]), page = try XCTUnwrap(labels["Page"])
-                XCTAssertLessThan(page.maxY, filename.minY, "Pagination must stay inside the preview well")
+                let page = try XCTUnwrap(labels["Page"]), count = try XCTUnwrap(labels["of 120"])
+                let canvas = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }.first)
+                let image = canvas.convert(canvas.bounds, to: host)
+                for frame in [page, count] {
+                    XCTAssertTrue(footer.contains(frame))
+                    XCTAssertFalse(image.intersects(frame), "Pagination must have its own space inside the preview well")
+                }
             }
         }
     }

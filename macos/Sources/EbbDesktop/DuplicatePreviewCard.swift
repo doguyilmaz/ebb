@@ -3,72 +3,21 @@ import EbbRuntime
 import SwiftUI
 
 struct DuplicatePreviewCard: View {
-    let copy: DuplicateCopy
-    let size: UInt64
-    let resultTime: String
+    let request: DuplicatePreviewRequest
     let kept: Bool
-    let reveal: (String) -> Void
-    let root: String?
-    let keep: (() -> Void)?
-    var previewHeight: CGFloat = 100
+    let previewHeight: CGFloat
     @StateObject private var preview: DuplicatePreviewState
-    init(copy: DuplicateCopy, size: UInt64, resultTime: String, kept: Bool, reveal: @escaping (String) -> Void, previewHeight: CGFloat = 100, cache: DuplicatePreviewCache, root: String? = nil, keep: (() -> Void)? = nil) {
-        self.root = root; self.keep = keep
-        self.copy = copy; self.size = size; self.resultTime = resultTime; self.kept = kept; self.reveal = reveal; self.previewHeight = previewHeight
-        let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: size, modified: copy.mtime, resultTime: resultTime, stamp: copy.stamp)
+    init(request: DuplicatePreviewRequest, kept: Bool, previewHeight: CGFloat, cache: DuplicatePreviewCache) {
+        self.request = request
+        self.kept = kept
+        self.previewHeight = previewHeight
         _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request))
     }
-    private var request: DuplicatePreviewRequest { .init(path: copy.path, logicalBytes: size, modified: copy.mtime, resultTime: resultTime, stamp: copy.stamp) }
+    static func offersPreview(_ copy: DuplicateCopy) -> Bool {
+        copy.stamp != nil && DuplicatePreviewRequest.supports(path: copy.path)
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                HStack(spacing: 6) {
-                    Image(systemName: kept ? "checkmark.circle.fill" : "doc.on.doc").frame(width: 14, height: 16, alignment: .leading).accessibilityHidden(true)
-                        .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
-                    Text(kept ? "Kept copy" : "Compare with")
-                }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.ink)
-                    .accessibilityElement(children: .combine)
-                Spacer(minLength: 8)
-                if !kept, let keep {
-                    Button("Keep this", action: keep).buttonStyle(.borderless)
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.tide)
-                        .help("Keep this copy instead. Nothing is removed until you review and confirm.")
-                        .accessibilityLabel("Keep previewed copy: \(copy.path)")
-                }
-                Button { reveal(copy.path) } label: { Image(systemName: "arrow.up.forward.square") }
-                    .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
-            }.frame(height: 20)
-            if request.supported, request.stamp != nil {
-                previewSurface
-                caption
-            } else {
-                fileIdentity
-            }
-        }.frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading).onDisappear { preview.cancel() }
-    }
-
-    private var caption: some View {
-        DuplicatePreviewCaption(copy: copy, root: root, kept: kept).frame(height: 38)
-    }
-
-    private var fileIdentity: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: DuplicateFileCategory.category(path: copy.path).symbol)
-                .font(.system(size: 21, weight: .regular))
-                .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
-                .frame(width: 36, height: 38)
-                .accessibilityHidden(true)
-            DuplicatePreviewCaption(copy: copy, root: root, kept: kept, stacked: true).frame(height: 58)
-        }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity)
-        .frame(height: previewHeight + 47)
-        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(alignment: .leading) {
-            Capsule().fill(kept ? EbbTheme.tide : EbbTheme.line)
-                .frame(width: 3).padding(.vertical, 16).accessibilityHidden(true)
-        }
+        previewSurface.onDisappear { preview.cancel() }
     }
 
     private var previewSurface: some View {

@@ -17,24 +17,35 @@ struct DuplicateComparisonWorkspace: View {
         let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
         let contentWidth = max(0, detailWidth - 40)
         let previewWidth = max(0, (contentWidth - 41) / 2)
-        let compact = !enlarged && geometry.size.height < 520
-        let previewHeight = enlarged ? max(144, geometry.size.height - 154) : min(320, compact ? max(72, geometry.size.height - 384) : max(116, geometry.size.height - 398))
+        let inset: CGFloat = 16
+        let spacing: CGFloat = 10
         HStack(spacing: 0) {
             if result.referencePath == nil {
             VStack(alignment: .leading, spacing: 14) {
                 HStack { Text("Matching files").font(EbbTheme.heading); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
                 DuplicateResultControls(choices: choices)
                 DuplicateMatchList(groups: matches, choices: choices)
-            }.padding(.horizontal, 20).padding(.vertical, compact ? 16 : 20).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
+            }.padding(.horizontal, 20).padding(.vertical, inset).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
             Divider()
             }
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
                 let extraCount = group.copies.lazy.filter { $0.path != keeper.path }.count
-                VStack(alignment: .leading, spacing: compact ? 10 : 14) {
+                let copies = [keeper, other]
+                let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
+                let showLocations = enlarged && !hasPreview
+                let identityHeight: CGFloat = showLocations ? 158 : 99
+                let fixedHeight = 2 * inset + 24 + spacing + identityHeight + (enlarged ? 0 : spacing + 20 + 8)
+                let rowHeight = DuplicateFilesOutline.comparisonRowHeight
+                let readingHeight = min(3 * rowHeight, max(2 * rowHeight, geometry.size.height / 3))
+                let minimumRowsHeight = enlarged ? 0 : readingHeight + DuplicateFilesOutline.comparisonBottomInset
+                let usablePreviewHeight = geometry.size.height - fixedHeight - spacing - minimumRowsHeight
+                let previewHeight: CGFloat = enlarged ? max(72, usablePreviewHeight) : min(320, max(72, usablePreviewHeight))
+                let availableRowsHeight = max(0, geometry.size.height - fixedHeight - (hasPreview ? spacing + previewHeight : 0))
+                VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text("\(group.copies.count.formatted()) identical copies").font(EbbTheme.heading)
                         Spacer()
-                        if [keeper, other].contains(where: { $0.stamp == nil && DuplicatePreviewRequest.supports(path: $0.path) }) {
+                        if copies.contains(where: { $0.stamp == nil && DuplicatePreviewRequest.supports(path: $0.path) }) {
                             Text("Search again for previews").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
                         }
@@ -44,29 +55,43 @@ struct DuplicateComparisonWorkspace: View {
                         comparisonSizeButton
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 41) {
-                        ForEach([keeper, other]) { copy in
-                            let kept = copy.path == keeper.path
-                            let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: group.size, modified: copy.mtime,
-                                resultTime: result.time, stamp: copy.stamp)
-                            DuplicatePreviewCard(copy: copy, size: group.size, resultTime: result.time, kept: kept,
-                                reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root,
-                                keep: kept ? nil : {
+                        ForEach(copies) { copy in
+                            DuplicateComparisonCopy(copy: copy, root: result.root, kept: copy.path == keeper.path,
+                                showsFullLocation: showLocations, reveal: reveal) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group) }
-                                })
-                                .frame(width: previewWidth).id(request)
+                                }.frame(width: previewWidth)
                         }
-                    }.frame(width: contentWidth, height: previewHeight + 76)
-                        .overlay { WorkspaceDivider(axis: .vertical).allowsHitTesting(false).accessibilityHidden(true) }
+                    }.frame(width: contentWidth, height: identityHeight, alignment: .topLeading)
+                        .overlay { WorkspaceDivider(axis: .vertical) }
+                        .padding(.top, spacing)
                     if !enlarged {
-                    HStack {
-                        Text("All copies").font(.system(size: 14, weight: .semibold))
-                        Spacer()
-                        Text("Select an extra copy to compare.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                    }.frame(width: contentWidth)
-                    DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
-                        .frame(width: contentWidth).frame(maxHeight: .infinity)
+                        HStack {
+                            Text("All copies").font(.system(size: 14, weight: .semibold))
+                            Spacer()
+                            Text("Select an extra copy to compare.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                        }.frame(width: contentWidth, height: 20).padding(.top, spacing)
+                        DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
+                            .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
-                }.padding(.horizontal, 20).padding(.vertical, compact ? 16 : 20).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
+                    if hasPreview {
+                        HStack(alignment: .top, spacing: 41) {
+                            ForEach(copies) { copy in
+                                if DuplicatePreviewCard.offersPreview(copy) {
+                                    let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: group.size, modified: copy.mtime,
+                                        resultTime: result.time, stamp: copy.stamp)
+                                    DuplicatePreviewCard(request: request, kept: copy.path == keeper.path,
+                                        previewHeight: previewHeight, cache: choices.previews)
+                                        .frame(width: previewWidth).id(request)
+                                } else {
+                                    Text("Preview unavailable for this file")
+                                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                        .frame(width: previewWidth, height: previewHeight)
+                                }
+                            }
+                        }
+                        .padding(.top, spacing)
+                    }
+                }.padding(.horizontal, 20).padding(.vertical, inset).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
                 VStack(spacing: 12) {
                     Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))

@@ -55,9 +55,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 : "Select a copy to compare it. Press Space to keep the selected copy instead.")
             let nodes = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
             roots = showsGroups ? nodes : nodes.flatMap(\.children)
-            table?.rowHeight = showsGroups ? 66 : 60
+            table?.style = showsGroups ? .automatic : .plain
+            table?.rowHeight = showsGroups ? 66 : DuplicateFilesOutline.comparisonRowHeight
             scroll?.contentInsets.top = showsGroups ? 6 : 0
-            scroll?.contentInsets.bottom = showsGroups ? 12 : 6
+            scroll?.contentInsets.bottom = showsGroups ? 12 : DuplicateFilesOutline.comparisonBottomInset
             scroll?.restorePosition = 0
             table?.reloadData()
             for node in roots {

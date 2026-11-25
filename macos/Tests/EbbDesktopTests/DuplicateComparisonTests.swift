@@ -7,8 +7,13 @@ import XCTest
 
 @MainActor
 final class DuplicateComparisonTests: XCTestCase {
-    private func group(_ index: Int, count: Int = 3) -> DuplicateGroup {
-        .init(size: 4_000_000, copies: (0..<count).map { .init(path: "/SampleDisk/Creative projects/Archive \(index)-\($0)/Travel photograph — İstanbul 東京.png", mtime: 1_700_000_000, bytes: 4_000_000) })
+    private func group(_ index: Int, count: Int = 3, stamped: Bool = false) -> DuplicateGroup {
+        .init(size: 4_000_000, copies: (0..<count).map { copy in
+            let stamp = stamped ? DuplicateFileStamp(dev: 1, ino: UInt64(1 + index * count + copy), size: 4_000_000,
+                modified: 1_700_000_000, changed: 1, mode: 420, links: 1) : nil
+            return .init(path: "/SampleDisk/Creative projects/Archive \(index)-\(copy)/Travel photograph — İstanbul 東京.png",
+                mtime: 1_700_000_000, bytes: 4_000_000, stamp: stamp)
+        })
     }
     func testCopySelectionOnlyChangesComparisonAndKeepsCollapsedGroupPreferences() throws {
         let choices = DuplicateChoices(), group = group(1)
@@ -260,10 +265,23 @@ final class DuplicateComparisonTests: XCTestCase {
     }
     func testNativeComparisonLayoutsKeepBothCopiesReadableWithoutOuterScrolling() throws {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            var compactCopiesHeading: CGFloat?
+            var compactPreviewHeight: CGFloat?
             for size in [CGSize(width: 1112, height: 704), CGSize(width: 1292, height: 864)] {
                 let store = try OverviewFixture.store(); store.section = .duplicates
-                store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "2026-11-16T10:00:00Z", groups: (0..<30).map { group($0) }, minSize: 10_000_000, verification: "stable-files-v1"))
+                let groups = (0..<30).map { group($0, stamped: true) }
+                let timestamp = "2026-11-16T10:00:00Z"
+                store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: timestamp, groups: groups, minSize: 10_000_000, verification: "stable-files-v1"))
+                store.duplicateChoices.selectedGroupID = groups[0].id
+                let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 30, pixelsHigh: 30,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                    bytesPerRow: 0, bitsPerPixel: 0))
+                let image = NSImage(size: NSSize(width: 30, height: 30))
+                image.addRepresentation(bitmap)
+                for copy in groups[0].copies.prefix(2) {
+                    let key = DuplicatePreviewRequest(path: copy.path, logicalBytes: groups[0].size, modified: copy.mtime,
+                        resultTime: timestamp, stamp: copy.stamp)
+                    store.duplicateChoices.previews.insert(image, detail: "30 × 30", for: key)
+                }
                 let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: size)
                 defer { window.contentView = nil }; window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
                 var words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Compared"])
@@ -280,11 +298,13 @@ final class DuplicateComparisonTests: XCTestCase {
                 let row = outline.rect(ofRow: lastRequiredRow)
                 XCTAssertGreaterThan(row.height, 0)
                 XCTAssertGreaterThanOrEqual(outline.visibleRect.maxY, row.maxY, "The actual last required copy row must fit without scrolling")
-                let copiesHeading = try XCTUnwrap(words["All copies"]).minY
-                if let compactCopiesHeading {
-                    XCTAssertGreaterThanOrEqual(copiesHeading - compactCopiesHeading, 90, "A taller window must give the paired previews more room")
-                } else { compactCopiesHeading = copiesHeading }
                 let keptHeading = try XCTUnwrap(words["Kept copy"])
+                let media = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+                XCTAssertEqual(media.count, 2)
+                let previewHeight = try XCTUnwrap(media.map(\.bounds.height).min())
+                if let compactPreviewHeight {
+                    XCTAssertGreaterThanOrEqual(previewHeight - compactPreviewHeight, 90, "A taller window must give the paired media previews more room")
+                } else { compactPreviewHeight = previewHeight }
                 let comparedHeading = try XCTUnwrap(words["Compare with"])
                 // OCR can include part of the leading symbol in its glyph bounds.
                 // Use the two label midpoints to detect a displaced heading row.

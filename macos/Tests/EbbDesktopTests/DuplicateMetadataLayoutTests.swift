@@ -69,7 +69,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
     func testNarrowFileIdentityGivesEachVisibleCaptionItsFullTextWidth() {
         let caption = DuplicateCaptionView(frame: NSRect(x: 0, y: 0, width: 190, height: 58))
         let copy = DuplicateCopy(path: "/scan/Copies/Landscape.png", mtime: 1_700_000_000, bytes: 4_000_000)
-        caption.configure(copy: copy, root: "/scan", kept: false, stacked: true)
+        caption.configure(copy: copy, root: "/scan", kept: false)
         caption.layoutSubtreeIfNeeded()
         XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
         XCTAssertGreaterThanOrEqual(caption.modified.frame.width, DuplicateCaptionView.textWidth(caption.modified))
