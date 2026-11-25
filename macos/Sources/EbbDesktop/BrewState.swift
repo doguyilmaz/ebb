@@ -37,6 +37,10 @@ final class BrewState: ObservableObject {
     private(set) var activePackageName: String?
     private(set) var operationPackage: BrewPackage?
     private(set) var upgradeResult: BrewUpgradeResult?
+    private var pendingVerification: BrewPendingVerification?
+    private var recoveredConfirmation: Bool?
+    var isVerifyingResult: Bool { work == .reading && pendingVerification != nil }
+    var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
         guard let selectedID else { return listing.first }
@@ -64,9 +68,11 @@ final class BrewState: ObservableObject {
         readInventory = read; prepareReview = prepare; performReview = performWithProgress; prepareManagement = manage
     }
     func acknowledgeResult() { hasUnreadResult = false }
-    func read() async { await run(.reading) { .inventory(try await self.readInventory()) } }
+    func read() async {
+        await run(.reading, verification: pendingVerification) { .inventory(try await self.readInventory()) }
+    }
     func prepare(_ package: BrewPackage?) async {
-        guard package == nil || !inventoryNeedsRefresh else { return }
+        guard !inventoryNeedsRefresh else { return }
         await run(.preparing, package: package) { .review(try await self.prepareReview(package)) }
     }
     func prepare(_ operation: BrewPackageOperation, for package: BrewPackage) async {
@@ -74,7 +80,7 @@ final class BrewState: ObservableObject {
         await run(.preparing, package: package) { .review(try await self.prepareManagement(operation, package)) }
     }
     func perform(_ value: BrewReview) async {
-        guard review == value, value.action.canPerform, value.package == nil || !inventoryNeedsRefresh else { return }
+        guard review == value, value.action.canPerform, !inventoryNeedsRefresh else { return }
         if let package = value.package, selectedID == package.id { keepsInspection = true }
         review = nil
         await run(BrewWork(action: value.action), review: value) {
@@ -92,24 +98,39 @@ final class BrewState: ObservableObject {
         self.phase = phase
     }
     private func run(_ work: BrewWork, review reviewed: BrewReview? = nil, package: BrewPackage? = nil,
+                     verification: BrewPendingVerification? = nil,
                      operation: @escaping @MainActor () async throws -> BrewResponse) async {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
-        operationPackage = reviewed?.package ?? package
+        operationPackage = reviewed?.package ?? package ?? verification?.package
         activePackageName = operationPackage?.name
         upgradeResult = nil
+        recoveredConfirmation = nil
         self.work = work
         let task = Task { [weak self] in
             guard let self else { return }
+            var verifiedResult = false
             do {
                 let result = try await operation(); try Task.checkCancellation()
                 guard owner == id else { return }
                 switch result {
                 case .inventory(let value):
                     inventoryNeedsRefresh = false
+                    if let verification, value.executable != verification.executable {
+                        operationPackage = nil
+                        selectedID = nil
+                    }
                     inventory = value; rebuild(resetPosition: false)
-                    if case .upgrade(let package) = reviewed?.action {
+                    if let verification {
+                        let outcome = verification.check(value)
+                        notice = outcome.title
+                        noticeDetail = outcome.detail
+                        recoveredConfirmation = outcome.confirmed
+                        upgradeResult = outcome.upgrade
+                        pendingVerification = nil
+                        verifiedResult = true
+                    } else if case .upgrade(let package) = reviewed?.action {
                         let result = BrewUpgradeResult(reviewed: package, inventory: value)
                         upgradeResult = result
                         notice = result.title(for: package.name)
@@ -124,10 +145,26 @@ final class BrewState: ObservableObject {
                 guard owner == id else { return }
                 if work.reportsResult, phase == .applying || phase == .checkingInventory {
                     inventoryNeedsRefresh = true
+                    pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: phase == .checkingInventory)
                 }
                 if error is CancellationError {
-                    notice = work == .preparing ? "Review cancelled · no package change was started" : phase == .checkingInventory ? "Homebrew finished · inventory check stopped" : "Stopped · changes already made may remain. Read again before retrying."
-                    noticeDetail = work == .preparing ? "Review each change before it runs." : "Read the inventory again before another change."
+                    if work == .preparing {
+                        notice = "Review cancelled · no package change was started"
+                        noticeDetail = "Review each change before it runs."
+                    } else if work == .reading && verification == nil {
+                        notice = "Stopped reading Homebrew"
+                        noticeDetail = inventoryNeedsRefresh ? "Read the inventory again before another change." : "Read the inventory when you’re ready."
+                    } else if work == .reading || phase == .checkingInventory {
+                        notice = "Homebrew finished · inventory check stopped"
+                        if let verification, !verification.commandFinished { notice = "Stopped checking the reviewed result" }
+                        noticeDetail = "Read the inventory again before another change."
+                    } else if phase == .applying {
+                        notice = "Stopped · changes already made may remain. Read again before retrying."
+                        noticeDetail = "Read the inventory again before another change."
+                    } else {
+                        notice = activePackageName.map { "\($0) · stopped before changes" } ?? "Homebrew stopped before changes"
+                        noticeDetail = "The reviewed command didn’t start."
+                    }
                 }
                 else {
                     self.error = error.localizedDescription
@@ -136,10 +173,12 @@ final class BrewState: ObservableObject {
                     switch error {
                     case BrewError.followUpFailed:
                         inventoryNeedsRefresh = true
+                        pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: true) ?? pendingVerification
                         notice = activePackageName.map { "\($0) · inventory couldn’t be checked" } ?? "Homebrew finished · inventory couldn’t be checked"
                         noticeDetail = "The command completed. Read inventory again before another change."
                     case BrewError.outcomeUnconfirmed:
                         inventoryNeedsRefresh = true
+                        pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: true) ?? pendingVerification
                         notice = activePackageName.map { "\($0) · requested result not confirmed" } ?? "Homebrew finished · requested result not confirmed"
                         noticeDetail = "Read inventory again and check the package before another change."
                     case BrewError.applicationOpened(let name): notice = "Operation stopped · \(name) opened"
@@ -151,7 +190,7 @@ final class BrewState: ObservableObject {
                 }
             }
             guard owner == id else { return }
-            hasUnreadResult = work.reportsResult; owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
+            hasUnreadResult = work.reportsResult || verifiedResult; owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
         }
         owned = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }

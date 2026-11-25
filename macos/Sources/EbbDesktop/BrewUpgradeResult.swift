@@ -22,21 +22,23 @@ enum BrewUpgradeResult: Equatable {
         }
     }
 
-    func title(for name: String) -> String {
+    func title(for name: String, observationOnly: Bool = false) -> String {
         switch self {
-        case .confirmed: "\(name) updated"
+        case .confirmed: observationOnly ? "\(name) · reviewed version found" : "\(name) updated"
         case .unchanged: "\(name) · version unchanged"
         case .different: "\(name) · a different version was found"
         case .missing: "\(name) · installed version unavailable"
         }
     }
 
-    var detail: String {
+    var detail: String { detail(observationOnly: false) }
+
+    func detail(observationOnly: Bool) -> String {
         switch self {
         case .confirmed(let previous, let installed): "Installed version verified · \(previous) → \(installed)"
-        case .unchanged(let installed): "Homebrew finished. Version \(installed) is still installed."
+        case .unchanged(let installed): observationOnly ? "The inventory still shows version \(installed)." : "Homebrew finished. Version \(installed) is still installed."
         case .different(let installed, let reviewed): "Reviewed \(reviewed). Homebrew now reports \(installed)."
-        case .missing: "Homebrew finished. Read the inventory again to check this package."
+        case .missing: observationOnly ? "The current inventory doesn’t show an installed version." : "Homebrew finished. Read the inventory again to check this package."
         }
     }
 

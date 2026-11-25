@@ -39,8 +39,8 @@ struct BrewOperationStatus: View {
     }
     private var symbol: String {
         if state.error != nil { return "exclamationmark.circle" }
-        guard let result = state.upgradeResult else { return "shippingbox" }
-        return result.confirmed ? "checkmark.circle" : "info.circle"
+        guard let confirmed = state.resultConfirmed else { return "shippingbox" }
+        return confirmed ? "checkmark.circle" : "info.circle"
     }
-    private var tint: Color { state.error != nil || state.upgradeResult?.confirmed == false ? EbbTheme.orange : EbbTheme.tide }
+    private var tint: Color { state.error != nil || state.resultConfirmed == false ? EbbTheme.orange : EbbTheme.tide }
 }

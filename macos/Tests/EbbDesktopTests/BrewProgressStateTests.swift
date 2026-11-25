@@ -149,4 +149,77 @@ struct BrewProgressStateTests {
             #expect(state.error == nil && !state.hasUnreadResult && state.noticeDetail.contains("Inventory checked"))
         }
     }
+
+    @Test func anotherReadVerifiesTheReviewedVersionAfterAFailedFinalCheck() async throws {
+        let before = try BrewFixture.inventory(count: 2)
+        let after = try BrewFixture.inventory(count: 2, firstVersions: ["2.0.0"])
+        let package = try #require(before.packages.first { $0.canUpgrade && $0.kind == .formula })
+        let gate = ReviewResponseGate(endpoint: "read")
+        var reads = 0, commands = 0, preparations = 0
+        let state = BrewState(read: {
+            reads += 1
+            if reads == 1 { return before }
+            if reads == 2 { throw BrewError.invalidInventory }
+            await gate.pause("read")
+            return after
+        }, prepare: {
+            preparations += 1
+            return BrewReview(executable: before.executable, package: $0)
+        }, performWithProgress: { _, progress in
+            commands += 1
+            await progress(.checkingInventory)
+            throw BrewError.followUpFailed("The first result read failed.")
+        })
+        await state.read(); state.selectedID = package.id
+        await state.prepare(package); await state.perform(try #require(state.review))
+        await state.read()
+        #expect(state.inventoryNeedsRefresh && state.operationPackage == package)
+        await state.prepare(nil)
+        #expect(preparations == 1 && state.review == nil)
+        let reading = Task { await state.read() }
+        await gate.waitUntilHeld()
+        #expect(state.isVerifyingResult && state.statusTitle.contains(package.name))
+        #expect(state.inventory == before && state.operationPackage == package)
+        await gate.release(); await reading.value
+        #expect(commands == 1 && state.inventory == after && !state.inventoryNeedsRefresh)
+        #expect(state.notice == "\(package.name) updated" && state.resultConfirmed == true && state.hasUnreadResult)
+        #expect(state.selected?.id == package.id && state.selectedOutsideResults)
+    }
+
+    @Test func stoppingBeforeTheReviewedCommandDoesNotRequireAnInventoryRead() async throws {
+        let inventory = try BrewFixture.inventory()
+        let package = try #require(inventory.packages.first { $0.canUpgrade })
+        let gate = ReviewResponseGate(endpoint: "preflight")
+        var commands = 0
+        let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, performWithProgress: { _, progress in
+            await progress(.validating)
+            await gate.pause("preflight")
+            try Task.checkCancellation()
+            commands += 1
+            return inventory
+        })
+        await state.read(); await state.prepare(package); let review = try #require(state.review)
+        let work = Task { await state.perform(review) }
+        await gate.waitUntilHeld()
+        state.requestStop()
+        #expect(state.statusDetail.contains("before applying changes"))
+        await gate.release(); await work.value
+        #expect(commands == 0 && !state.inventoryNeedsRefresh && state.inventory == inventory)
+        #expect(state.notice == "\(package.name) · stopped before changes")
+        #expect(state.noticeDetail == "The reviewed command didn’t start.")
+        await state.prepare(package)
+        #expect(state.review?.package == package)
+    }
+
+    @Test func interruptionAndInstallationChangesCannotClaimAnUpgradeSucceeded() throws {
+        let before = try BrewFixture.inventory(count: 1)
+        let after = try BrewFixture.inventory(count: 1, firstVersions: ["2.0.0"])
+        let package = try #require(before.packages.first { $0.kind == .formula })
+        let review = BrewReview(executable: before.executable, package: package)
+        let verification = try #require(BrewPendingVerification(review: review, commandFinished: false))
+        #expect(verification.check(after).title == "\(package.name) · reviewed version found")
+        let other = BrewInventory(executable: "/another/bin/brew", packages: after.packages, readAt: after.readAt, catalogRefreshedAt: nil)
+        #expect(verification.check(other).title == "Homebrew installation changed")
+        #expect(!verification.check(other).confirmed && verification.check(other).upgrade == nil)
+    }
 }

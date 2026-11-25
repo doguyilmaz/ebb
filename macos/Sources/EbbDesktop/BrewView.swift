@@ -19,7 +19,8 @@ struct BrewView: View {
                 EbbPageHeading(title: "Homebrew", subtitle: "Review updates and manage what Homebrew installed.")
                 Button(state.inventory == nil ? "Read inventory" : "Read again") { Task { if allowed { await state.read() } } }.disabled(!allowed)
                     .buttonStyle(EbbButtonStyle(tone: state.inventoryNeedsRefresh ? .primary : .secondary))
-                Button("Refresh catalog…") { Task { if allowed { await state.prepare(nil) } } }.disabled(!allowed)
+                Button("Refresh catalog…") { Task { if allowed { await state.prepare(nil) } } }
+                    .disabled(!allowed || state.inventoryNeedsRefresh)
             }.padding(.horizontal, 24).frame(height: 78)
             VStack(spacing: 0) {
                 BrewOperationStatus(state: state, unavailable: unavailable, showPackage: {

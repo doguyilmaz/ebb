@@ -6,6 +6,24 @@ import Testing
 
 @MainActor
 struct BrewManagementStateTests {
+    @Test func freshInventoryVerifiesOnlyTheReviewedPackageManagementState() throws {
+        let inventory = try BrewFixture.inventory()
+        let package = try #require(inventory.packages.first { $0.canPin })
+        let missing = BrewInventory(executable: inventory.executable,
+            packages: inventory.packages.filter { $0.id != package.id }, readAt: inventory.readAt, catalogRefreshedAt: nil)
+        let cases: [(BrewReviewAction, Bool, Bool)] = [
+            (.pin(package), false, false),
+            (.unpin(package), true, false),
+            (.remove(package, .ready(preview: "Owned preview")), false, true)
+        ]
+        for (action, present, absent) in cases {
+            let review = BrewReview(executable: inventory.executable, action: action)
+            let verification = try #require(BrewPendingVerification(review: review, commandFinished: true))
+            #expect(verification.check(inventory).confirmed == present)
+            #expect(verification.check(missing).confirmed == absent)
+        }
+    }
+
     @Test func managementUsesItsOwnedWorkAndReportsTheNamedOutcome() async throws {
         let inventory = try BrewFixture.inventory(), package = try #require(inventory.packages.first { $0.canPin })
         let gate = ReviewResponseGate(endpoint: "perform")
