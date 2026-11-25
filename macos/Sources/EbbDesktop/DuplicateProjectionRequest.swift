@@ -27,16 +27,16 @@ struct PreparedDuplicateProjection: Sendable {
         } else {
             matches = try result.groups.enumerated().map { offset, group in
                 if offset.isMultiple(of: 128) { try checkCancellation() }
-                return .init(offset: offset, group: group, matchingPath: nil, extraBytes: group.extraBytes(keeping: keeping[group.id]))
+                return .init(offset: offset, group: group, filterHit: nil, extraBytes: group.extraBytes(keeping: keeping[group.id]))
             }
         }
         try checkCancellation()
         let groups = matches.map(\.group)
         let hasExtras = groups.contains(where: DuplicateReviewScope.hasMultiplePaths)
-        let matchingPaths = matches.reduce(into: [String: String]()) { paths, match in
-            if let path = match.matchingPath { paths[match.group.id] = path }
+        let filterHits = matches.reduce(into: [String: DuplicateFilterHit]()) { hits, match in
+            if let hit = match.filterHit { hits[match.group.id] = hit }
         }
-        projection = .init(groups: groups, matchingPaths: matchingPaths,
+        projection = .init(groups: groups, filterHits: filterHits,
             extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, hasExtras: hasExtras)
     }
 }

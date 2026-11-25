@@ -10,7 +10,8 @@ struct DuplicateComparisonWorkspace: View {
     var canReview = false
     var canChangeReviewScope = true
     var updatingMatches = false
-    var matchingPaths: [String: String] = [:]
+    var filterHits: [String: DuplicateFilterHit] = [:]
+    @ObservedObject var scanDetails = ScanDetailsPresentation()
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
     @State private var location: CopyLocation?
     private struct CopyLocation: Identifiable {
@@ -24,7 +25,7 @@ struct DuplicateComparisonWorkspace: View {
     var body: some View {
         let selectedIndex = matches.firstIndex { $0.id == choices.selectedGroupID } ?? 0
         let selected = matches.indices.contains(selectedIndex) ? matches[selectedIndex] : nil
-        let matchingPath = selected.flatMap { matchingPaths[$0.id] }
+        let filterHit = selected.flatMap { filterHits[$0.id] }
         let revision = choices.resultRevision
         GeometryReader { geometry in
         let detailWidth = max(0, geometry.size.width - (enlarged ? 0 : railWidth + 1))
@@ -40,7 +41,7 @@ struct DuplicateComparisonWorkspace: View {
                     .background(EbbTheme.paper.opacity(0.5))
                 Divider()
             }
-            if let group = selected, let pair = choices.comparisonPair(in: group, matchingPath: matchingPath) {
+            if let group = selected, let pair = choices.comparisonPair(in: group, filterHit: filterHit) {
                 let extraCount = pair.extraCount
                 let keeper = pair.kept
                 let other = pair.compared
@@ -88,7 +89,7 @@ struct DuplicateComparisonWorkspace: View {
                                 showsFullLocation: showLocations, reveal: reveal, showLocation: {
                                     if revision == choices.resultRevision { location = CopyLocation(path: copy.path, kept: kept) }
                                 }) {
-                                    if revision == choices.resultRevision { choices.keep(copy.path, in: group, matchingPath: matchingPath) }
+                                    if revision == choices.resultRevision { choices.keep(copy.path, in: group, filterHit: filterHit) }
                                 }.frame(width: previewWidth)
                         }
                     }.frame(width: contentWidth, height: identityHeight, alignment: .topLeading)
@@ -99,16 +100,22 @@ struct DuplicateComparisonWorkspace: View {
                             Text("All copies").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
                         }
                         Spacer()
+                        if let filterPath = filterHit?.comparisonPath(keeping: keeper.path), filterPath != other.path {
+                            Button("Compare filter match") { choices.followFilter(in: group, revision: revision) }
+                                .buttonStyle(.borderless).font(EbbTheme.caption).foregroundStyle(EbbTheme.tide)
+                                .fixedSize().disabled(updatingMatches).help(filterPath)
+                                .accessibilityIdentifier("duplicates.compare-filter-match")
+                        }
                         DuplicateReviewToggle(choices: choices, group: group, enabled: canChangeReviewScope)
                         if extraCount > 1 {
                             DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount) { forward in
-                                choices.stepComparison(in: group, forward: forward, revision: revision, matchingPath: matchingPath)
+                                choices.stepComparison(in: group, forward: forward, revision: revision, filterHit: filterHit)
                             }
                         }
                     }.frame(width: contentWidth, height: 20).padding(.top, spacing)
                     if showsOutline {
                         DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                            root: result.root, matchingPaths: matchingPaths)
+                            root: result.root, filterHits: filterHits)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
                     if hasPreview {
@@ -182,13 +189,13 @@ struct DuplicateComparisonWorkspace: View {
                     Text(matches.count.formatted()).foregroundStyle(EbbTheme.secondary)
                 }.frame(height: 24)
                 DuplicateResultControls(choices: choices)
-                DuplicateMatchList(groups: matches, choices: choices, matchingPaths: matchingPaths, root: result.root)
+                DuplicateMatchList(groups: matches, choices: choices, filterHits: filterHits, root: result.root)
             }
         }
     }
 
     @ViewBuilder private var comparisonSizeButton: some View {
-        if enlarged && location == nil { resizeButton.keyboardShortcut(.cancelAction) }
+        if enlarged && location == nil && !scanDetails.isShown { resizeButton.keyboardShortcut(.cancelAction) }
         else { resizeButton }
     }
 

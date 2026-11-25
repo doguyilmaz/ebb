@@ -87,6 +87,7 @@ final class EbbStore: ObservableObject {
     weak var reviewQueueOwner: NSWindow?
     @Published var settings: EbbCore.Settings?
     let liveScan = LiveScanState()
+    let scanDetailsPresentation = ScanDetailsPresentation()
     let liveOperations = LiveOperationState()
     var progress: EbbCore.Progress? {
         get { liveScan.progress }

@@ -5,7 +5,7 @@ import SwiftUI
 struct DuplicateMatchList: NSViewRepresentable {
     let groups: [DuplicateGroup]
     @ObservedObject var choices: DuplicateChoices
-    var matchingPaths: [String: String] = [:]
+    var filterHits: [String: DuplicateFilterHit] = [:]
     var root: String?
 
     func makeCoordinator() -> DuplicateMatchListCoordinator { DuplicateMatchListCoordinator(choices: choices) }
@@ -27,6 +27,6 @@ struct DuplicateMatchList: NSViewRepresentable {
         return scroll
     }
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        context.coordinator.update(groups, matchingPaths: matchingPaths, root: root)
+        context.coordinator.update(groups, filterHits: filterHits, root: root)
     }
 }

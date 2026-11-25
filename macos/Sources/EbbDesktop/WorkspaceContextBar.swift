@@ -4,12 +4,13 @@ struct WorkspaceContextBar: View {
     let store: EbbStore
     @StateObject private var model: WorkspaceContextModel
     @ObservedObject private var live: LiveScanState
-    @State private var showingDetails = false
+    @ObservedObject private var details: ScanDetailsPresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: EbbStore) {
         self.store = store
         live = store.liveScan
+        details = store.scanDetailsPresentation
         _model = StateObject(wrappedValue: WorkspaceContextModel(store: store))
     }
 
@@ -29,7 +30,29 @@ struct WorkspaceContextBar: View {
     }
 
     var body: some View {
-        Button { showingDetails.toggle() } label: {
+        detailTrigger
+            .popover(isPresented: $details.isShown, arrowEdge: .bottom) {
+                ScanDetailsView(store: store, root: root) {
+                    details.isShown = false
+                    store.showStoragePicker = true
+                }
+                .onExitCommand { details.isShown = false }
+            }
+            .opacity(connected ? 1 : 0)
+            .allowsHitTesting(connected)
+            .accessibilityHidden(!connected)
+            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: connected)
+            .onChange(of: connected) { if !$0 { details.isShown = false } }
+            .onDisappear { details.isShown = false }
+    }
+
+    @ViewBuilder private var detailTrigger: some View {
+        if details.isShown { detailButton.keyboardShortcut(.cancelAction) }
+        else { detailButton }
+    }
+
+    private var detailButton: some View {
+        Button { details.isShown.toggle() } label: {
             HStack(spacing: 11) {
                 ZStack {
                     if active { ProgressView().controlSize(.small).accessibilityHidden(true) }
@@ -46,16 +69,5 @@ struct WorkspaceContextBar: View {
             }.frame(width: 390, height: 44).contentShape(Rectangle())
         }.buttonStyle(.plain).help("Scan details and location")
             .accessibilityLabel(DiskFormat.locationName(root) + ". " + subtitle)
-            .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
-                ScanDetailsView(store: store, root: root) {
-                    showingDetails = false
-                    store.showStoragePicker = true
-                }
-            }
-            .opacity(connected ? 1 : 0)
-            .allowsHitTesting(connected)
-            .accessibilityHidden(!connected)
-            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: connected)
-            .onChange(of: connected) { if !$0 { showingDetails = false } }
     }
 }

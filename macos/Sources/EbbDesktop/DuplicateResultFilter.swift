@@ -4,7 +4,7 @@ import Foundation
 struct DuplicateResultMatch: Sendable {
     let offset: Int
     let group: DuplicateGroup
-    let matchingPath: String?
+    let filterHit: DuplicateFilterHit?
     var extraBytes: UInt64
 
     static func bySpace(_ lhs: Self, _ rhs: Self) -> Bool {
@@ -23,19 +23,16 @@ struct DuplicateResultFilter: Equatable, Sendable {
         let candidates = try result.groups.enumerated().compactMap { offset, group -> (match: DuplicateResultMatch, name: String)? in
             if offset.isMultiple(of: 128) { try checkCancellation() }
             guard category.includes(group) else { return nil }
-            let matchingPath: String?
+            let hit: DuplicateFilterHit?
             if query.isEmpty {
-                matchingPath = nil
+                hit = nil
             } else {
-                matchingPath = try group.copies.enumerated().first { copyIndex, copy in
-                    if copyIndex.isMultiple(of: 128) { try checkCancellation() }
-                    return copy.path.localizedCaseInsensitiveContains(query)
-                }?.element.path
-                guard matchingPath != nil else { return nil }
+                hit = try filterHit(in: group, checkCancellation: checkCancellation)
+                guard hit != nil else { return nil }
             }
-            let match = DuplicateResultMatch(offset: offset, group: group, matchingPath: matchingPath,
+            let match = DuplicateResultMatch(offset: offset, group: group, filterHit: hit,
                 extraBytes: group.extraBytes(keeping: choices[group.id]))
-            let path = matchingPath ?? group.copies.first?.path ?? ""
+            let path = hit?.first ?? group.copies.first?.path ?? ""
             let name = order == .name ? (path as NSString).lastPathComponent : ""
             return (match: match, name: name)
         }
@@ -55,5 +52,18 @@ struct DuplicateResultFilter: Equatable, Sendable {
             }
             return lhs.match.offset < rhs.match.offset
         }.map(\.match)
+    }
+
+    private func filterHit(in group: DuplicateGroup, checkCancellation: () throws -> Void) rethrows -> DuplicateFilterHit? {
+        // One copy can be kept. Two distinct hits suffice to choose a valid
+        // comparison after any keeper change without running the filter again.
+        var first: String?
+        for (index, copy) in group.copies.enumerated() {
+            if index.isMultiple(of: 128) { try checkCancellation() }
+            guard copy.path != first, copy.path.localizedCaseInsensitiveContains(query) else { continue }
+            if let first { return DuplicateFilterHit(first: first, second: copy.path) }
+            first = copy.path
+        }
+        return first.map { DuplicateFilterHit(first: $0, second: nil) }
     }
 }

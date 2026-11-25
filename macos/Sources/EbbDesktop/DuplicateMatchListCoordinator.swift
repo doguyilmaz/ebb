@@ -6,13 +6,13 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
     let choices: DuplicateChoices
     weak var table: NSTableView?
     private var groups: [DuplicateGroup] = []
-    private var matchingPaths: [String: String] = [:]
+    private var filterHits: [String: DuplicateFilterHit] = [:]
     private var root: String?
     private var keeps: [String: String] = [:]
     private var skippedGroups: Set<String> = []
     private var updating = false
     init(choices: DuplicateChoices) { self.choices = choices }
-    func update(_ groups: [DuplicateGroup], matchingPaths: [String: String] = [:], root: String? = nil) {
+    func update(_ groups: [DuplicateGroup], filterHits: [String: DuplicateFilterHit] = [:], root: String? = nil) {
         guard let table else { return }
         updating = true
         defer { updating = false }
@@ -25,25 +25,26 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
             let anchor = self.groups.indices.contains(top) ? self.groups[top].id : nil
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
             self.groups = groups
-            self.matchingPaths = matchingPaths
+            self.filterHits = filterHits
             keeps = choices.kept
             skippedGroups = skipped
             table.reloadData()
             if let anchor, let index = groups.firstIndex(where: { $0.id == anchor }) {
                 table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
             } else { table.scroll(.zero) }
-        } else if keeps != choices.kept || self.matchingPaths != matchingPaths || skippedGroups != skipped || rootChanged {
+        } else if keeps != choices.kept || self.filterHits != filterHits || skippedGroups != skipped || rootChanged {
             let updated = choices.kept
             let changedRows = IndexSet(groups.indices.filter { index in
                 let group = groups[index]
-                if self.matchingPaths[group.id] != matchingPaths[group.id] || (rootChanged && matchingPaths[group.id] != nil) { return true }
+                let hit = filterHits[group.id]?.first
+                if self.filterHits[group.id]?.first != hit || (rootChanged && hit != nil) { return true }
                 if skippedGroups.contains(group.id) != skipped.contains(group.id) { return true }
                 let previous = keeps[group.id], current = updated[group.id]
                 return previous != current && group.extraBytes(keeping: previous) != group.extraBytes(keeping: current)
             })
             keeps = updated
             skippedGroups = skipped
-            self.matchingPaths = matchingPaths
+            self.filterHits = filterHits
             if !changedRows.isEmpty {
                 table.reloadData(forRowIndexes: changedRows, columnIndexes: IndexSet(integer: 0))
             }
@@ -60,12 +61,13 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         let group = groups[row], id = NSUserInterfaceItemIdentifier("match")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? DuplicateMatchCell ?? DuplicateMatchCell()
         cell.identifier = id
-        let path = matchingPaths[group.id] ?? group.copies.first?.path ?? ""
+        let filterPath = filterHits[group.id]?.first
+        let path = filterPath ?? group.copies.first?.path ?? ""
         let url = URL(fileURLWithPath: path)
         let name = url.lastPathComponent
         cell.name.stringValue = name.isEmpty ? "Matching files" : name
         let parent = url.deletingLastPathComponent()
-        if matchingPaths[group.id] != nil, let root {
+        if filterPath != nil, let root {
             cell.folder.stringValue = DiskFormat.parentLocation(path, relativeTo: root)
         } else {
             cell.folder.stringValue = parent.lastPathComponent.isEmpty ? parent.path : parent.lastPathComponent

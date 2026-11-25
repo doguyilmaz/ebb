@@ -3,11 +3,11 @@ import EbbCore
 
 struct DuplicateResultProjection: Sendable {
     let groups: [DuplicateGroup]
-    let matchingPaths: [String: String]
+    let filterHits: [String: DuplicateFilterHit]
     let extraBytes: UInt64
     let hasExtras: Bool
 
-    static let empty = Self(groups: [], matchingPaths: [:], extraBytes: 0, hasExtras: false)
+    static let empty = Self(groups: [], filterHits: [:], extraBytes: 0, hasExtras: false)
 }
 
 struct DuplicateProjectionDisplay {
@@ -109,7 +109,7 @@ struct DuplicateProjectionDisplay {
         } else {
             groups = projection.groups
         }
-        projection = .init(groups: groups, matchingPaths: projection.matchingPaths,
+        projection = .init(groups: groups, filterHits: projection.filterHits,
             extraBytes: projection.extraBytes - previousBytes + adjustedBytes,
             hasExtras: projection.hasExtras)
     }

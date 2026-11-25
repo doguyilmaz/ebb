@@ -12,7 +12,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var roots: [DuplicateOutlineNode] = []
     private var groups: [DuplicateGroup] = []
     private var root: String?
-    private var matchingPaths: [String: String] = [:]
+    private var filterHits: [String: DuplicateFilterHit] = [:]
     private var skippedGroups: Set<String> = []
     var showsGroups = true
     var startsCollapsed = false
@@ -43,12 +43,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         }.store(in: &choiceObservations)
     }
 
-    func update(_ groups: [DuplicateGroup], root: String? = nil, matchingPaths: [String: String] = [:]) {
+    func update(_ groups: [DuplicateGroup], root: String? = nil, filterHits: [String: DuplicateFilterHit] = [:]) {
         let rootChanged = self.root != root
-        let previousMatches = self.matchingPaths
+        let previousHits = self.filterHits
         let changedScope = skippedGroups.symmetricDifference(choices.skippedGroups)
         self.root = root
-        self.matchingPaths = matchingPaths
+        self.filterHits = filterHits
         skippedGroups = choices.skippedGroups
         if self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
             presentedRevision != choices.resultRevision {
@@ -100,14 +100,14 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
             scroll?.needsLayout = true
             updating = false
-        } else if showsGroups, previousMatches != matchingPaths || rootChanged || !changedScope.isEmpty, let table {
+        } else if showsGroups, previousHits != filterHits || rootChanged || !changedScope.isEmpty, let table {
             let visible = table.rows(in: table.visibleRect)
             if visible.location != NSNotFound {
                 let changed = IndexSet((visible.location..<visible.upperBound).filter { row in
                     guard let node = table.item(atRow: row) as? DuplicateOutlineNode,
                           case let .group(_, group) = node.content else { return false }
-                    return changedScope.contains(group.id) || previousMatches[group.id] != matchingPaths[group.id] ||
-                        (rootChanged && matchingPaths[group.id] != nil)
+                    let hit = filterHits[group.id]?.first
+                    return changedScope.contains(group.id) || previousHits[group.id]?.first != hit || (rootChanged && hit != nil)
                 })
                 if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: [0]) }
             }
@@ -198,7 +198,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let id = NSUserInterfaceItemIdentifier("group")
             let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateFileNameCell ?? DuplicateFileNameCell()
             cell.identifier = id
-            let matched = matchingPaths[group.id]
+            let matched = filterHits[group.id]?.first
             let path = matched ?? group.copies.first?.path
             cell.name.stringValue = path.map { ($0 as NSString).lastPathComponent } ?? "Matching files"
             cell.name.font = .systemFont(ofSize: 15, weight: .semibold)
@@ -265,7 +265,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     func keep(_ node: DuplicateOutlineNode) {
         guard let (group, copy) = currentSelection(node), let copy else { return }
-        choices.keep(copy.path, in: group, matchingPath: matchingPaths[group.id])
+        choices.keep(copy.path, in: group, filterHit: filterHits[group.id])
     }
 
     func keepCurrent() {
@@ -322,7 +322,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func updateComparisonPath(comparing compared: [String: String]? = nil) {
         comparisonPath = presentedGroups ? nil : groups.first.flatMap { group in
-            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared, matchingPath: matchingPaths[group.id])?.path
+            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared, filterHit: filterHits[group.id])?.path
         }
     }
 

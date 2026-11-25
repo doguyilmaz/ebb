@@ -111,7 +111,8 @@ struct ExactDuplicatesView: View {
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !presentation.updating && !store.working && review.canReview,
                     canChangeReviewScope: !presentation.updating && !store.working,
-                    updatingMatches: presentation.updating, matchingPaths: current.matchingPaths) { group in
+                    updatingMatches: presentation.updating, filterHits: current.filterHits,
+                    scanDetails: store.scanDetailsPresentation) { group in
                         requestReview(presentation.reviewRequest, groups: [group.id])
                     }
                     // Keep the copies viewport alive when the matches sidebar
@@ -136,7 +137,7 @@ struct ExactDuplicatesView: View {
                     } else {
                         DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal,
                             startsCollapsed: request?.usesBackgroundFiltering == true, root: result?.root,
-                            openComparison: { comparison = true }, matchingPaths: current.matchingPaths)
+                            openComparison: { comparison = true }, filterHits: current.filterHits)
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -3,6 +3,11 @@ import EbbCore
 import Foundation
 
 @MainActor
+final class ScanDetailsPresentation: ObservableObject {
+    @Published var isShown = false
+}
+
+@MainActor
 final class WorkspaceContextModel: ObservableObject {
     @Published private(set) var connected: Bool
     @Published private(set) var status: Status?
