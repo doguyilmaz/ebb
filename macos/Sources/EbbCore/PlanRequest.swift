@@ -2,6 +2,7 @@ import Foundation
 
 public struct PlanRequest: Codable, Sendable, Equatable {
     public let findingIds: [String]
+    public let findingScanId: String?
     public let paths: [String]
     public let preset: String?
     public let app: String?
@@ -11,8 +12,9 @@ public struct PlanRequest: Codable, Sendable, Equatable {
     public let source: String?
     public let duplicates: DuplicateSelection?
 
-    public init(findingIds: [String] = [], paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, appInspection: String? = nil, folderSearch: String? = nil, source: String? = nil, duplicates: DuplicateSelection? = nil) {
+    public init(findingIds: [String] = [], findingScanId: String? = nil, paths: [String] = [], preset: String? = nil, app: String? = nil, appPaths: [String]? = nil, appInspection: String? = nil, folderSearch: String? = nil, source: String? = nil, duplicates: DuplicateSelection? = nil) {
         self.findingIds = findingIds
+        self.findingScanId = findingScanId
         self.paths = paths
         self.preset = preset
         self.app = app
@@ -23,11 +25,12 @@ public struct PlanRequest: Codable, Sendable, Equatable {
         self.duplicates = duplicates
     }
 
-    private enum CodingKeys: String, CodingKey { case findingIds, paths, preset, app, appPaths, appInspection, folderSearch, source, duplicates }
+    private enum CodingKeys: String, CodingKey { case findingIds, findingScanId, paths, preset, app, appPaths, appInspection, folderSearch, source, duplicates }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         if !findingIds.isEmpty { try c.encode(findingIds, forKey: .findingIds) }
+        try c.encodeIfPresent(findingScanId, forKey: .findingScanId)
         if !paths.isEmpty { try c.encode(paths, forKey: .paths) }
         try c.encodeIfPresent(preset, forKey: .preset)
         try c.encodeIfPresent(app, forKey: .app)
@@ -41,6 +44,7 @@ public struct PlanRequest: Codable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         findingIds = try decodeArray(String.self, from: c, forKey: .findingIds)
+        findingScanId = try c.decodeIfPresent(String.self, forKey: .findingScanId)
         paths = try decodeArray(String.self, from: c, forKey: .paths)
         preset = try c.decodeIfPresent(String.self, forKey: .preset)
         app = try c.decodeIfPresent(String.self, forKey: .app)

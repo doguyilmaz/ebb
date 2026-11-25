@@ -52,6 +52,7 @@ func (s reviewScanSource) verify(ctx context.Context, current *ScanResult) error
 }
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")
+var ErrFindingScanChanged = errors.New("A newer scan changed these cleanup items. Review the refreshed list and select the items again.")
 
 func (a *App) OpLog() *clean.OpLog { return clean.OpenOpLog(sys.StateDir(a.Env)) }
 
@@ -84,6 +85,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	r, err := a.last(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if len(req.FindingIDs) != 0 && req.FindingScanID != "" && req.FindingScanID != r.Meta.ID {
+		return nil, ErrFindingScanChanged
 	}
 	source := r.reviewSource()
 	if err := a.verifyCleanupSource(ctx, source, r, true); err != nil {

@@ -91,6 +91,12 @@ struct CleanupWorkspaceLayoutTests {
             #expect(store.findingsState.inspectorPage == .overview)
             #expect(store.selectedFindings == [build.id])
             #expect(outlineScroll.frame == before)
+            let footer = CGRect(x: 24, y: host.bounds.height - 93, width: 420, height: 80)
+            let after = try RenderedViewText.frames(in: host, labels: ["Includes permanent deletion", "Review selected"], region: footer)
+            let warning = try #require(after["Includes permanent deletion"])
+            let review = try #require(after["Review selected"])
+            #expect(footer.contains(warning))
+            #expect(warning.maxX < review.minX)
         }
     }
 

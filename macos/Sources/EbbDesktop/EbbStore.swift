@@ -495,6 +495,10 @@ final class EbbStore: ObservableObject {
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
+        } catch EbbClientError.http(_, let message, let code) where code == "finding-scan-changed" {
+            guard self.client === client, !Task.isCancelled else { return }
+            await refresh()
+            if self.client === client, !Task.isCancelled { error = message }
         } catch EbbClientError.http(_, _, let code) where request.folderSearch != nil && ["folder-search-expired", "folder-duplicates-changed"].contains(code ?? "") {
             if self.client === client, !Task.isCancelled { folderDuplicateSearch.invalidate(id: request.folderSearch); reviewPlan = nil }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "duplicates-changed" && request.duplicates != nil {
@@ -685,7 +689,8 @@ final class EbbStore: ObservableObject {
     }
 
     var cleanupSelection: PlanRequest {
-        .init(findingIds: selectedFindings.sorted(), paths: selectedPaths.sorted(), source: "ui")
+        .init(findingIds: selectedFindings.sorted(), findingScanId: selectedFindings.isEmpty ? nil : findingsState.read.scanID,
+              paths: selectedPaths.sorted(), source: "ui")
     }
 
     func reviewSelection() async {

@@ -3,14 +3,16 @@ import Foundation
 
 extension EbbStore {
     var cleanupReviewScope: CleanupReviewScope {
-        CleanupReviewScope(revision: resultsRevision, readID: findingsState.read.id, filter: findingsState.filter, safety: findingsState.safety,
+        CleanupReviewScope(revision: resultsRevision, readID: findingsState.read.id, scanID: findingsState.read.scanID, filter: findingsState.filter, safety: findingsState.safety,
                            category: findingCategory, showIgnored: findingsState.showIgnored,
                            selectedIDs: findingsState.showsSelection ? selectedFindings : nil)
     }
 
     var cleanupFindingsAreCurrent: Bool {
-        status?.last == nil || (findingsState.read.revision == resultsRevision &&
-                                (!findingsState.showIgnored || findingsState.read.includesIgnored))
+        let read = findingsState.read
+        if let scanID = read.scanID, scanID != status?.last?.id { return false }
+        return status?.last == nil || (read.revision == resultsRevision &&
+                                      (!findingsState.showIgnored || read.includesIgnored))
     }
 
     var canReviewCleanupFindings: Bool {
@@ -25,7 +27,7 @@ extension EbbStore {
             let valid = selectedFindings.intersection(findings.lazy.filter(\.canReview).map(\.id))
             if valid != selectedFindings { selectedFindings = valid }
         }
-        findingsState.read = .init(revision: resultsRevision, includesIgnored: includesIgnored)
+        findingsState.read = .init(revision: resultsRevision, scanID: response.scanId, includesIgnored: includesIgnored)
     }
 
     var browsePath: String {

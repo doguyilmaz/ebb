@@ -110,6 +110,81 @@ func TestSearchAndFindings(t *testing.T) {
 	}
 }
 
+func TestFindingReviewUsesTheDisplayedScan(t *testing.T) {
+	c := newClient(t)
+	root := c.app.Env.Home()
+	for i := range c.app.Rules.Rules {
+		rule := &c.app.Rules.Rules[i]
+		if rule.ID == "dotcache" {
+			rule.MinSize, rule.MinTarget = 1<<20, 1<<20
+		}
+	}
+	writeCache := func(name string) string {
+		t.Helper()
+		path := filepath.Join(root, ".cache", name)
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "fixture.bin"), make([]byte, 8<<20), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	read := func(count int) (string, api.FindingView) {
+		t.Helper()
+		latest, err := c.app.Scan(context.Background(), app.ScanOptions{Root: root, Full: true}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found api.FindingsResponse
+		if status, _ := c.get("/api/v1/findings", &found); status != http.StatusOK || found.ScanID != latest.Meta.ID || found.ScanID == "" {
+			t.Fatalf("findings have no matching scan ID: %d %s", status, found.ScanID)
+		}
+		for _, f := range found.Findings {
+			if f.RuleID == "dotcache" && len(f.Targets) == count {
+				return found.ScanID, f
+			}
+		}
+		t.Fatalf("expected %d recorded cache targets: %+v", count, found.Findings)
+		return "", api.FindingView{}
+	}
+	firstPath := writeCache("previous-cache")
+	previous, previousFinding := read(1)
+	secondPath := writeCache("new-cache")
+	current, currentFinding := read(2)
+	if previous == current || previousFinding.ID != currentFinding.ID {
+		t.Fatalf("fixture must repeat a finding ID on two different scans: %q %q %q %q", previous, current, previousFinding.ID, currentFinding.ID)
+	}
+	prepare := func(scanID string) (int, map[string]any) {
+		t.Helper()
+		request, err := json.Marshal(api.PlanRequest{FindingIDs: []string{previousFinding.ID}, FindingScanID: scanID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post("/api/v1/plans", "", true, string(request))
+	}
+	if status, response := prepare(previous); status != http.StatusConflict || response["code"] != "finding-scan-changed" {
+		t.Fatalf("stale finding scope: %d %+v", status, response)
+	}
+	var reviews api.ReviewsResponse
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 0 {
+		t.Fatalf("stale request registered a review: %d %s", status, body)
+	}
+	if status, response := prepare(current); status != http.StatusOK || response["id"] == nil {
+		t.Fatalf("current finding scope: %d %+v", status, response)
+	}
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 1 {
+		t.Fatalf("current review was not registered: %d %s", status, body)
+	}
+	paths := map[string]bool{}
+	for _, item := range reviews.Reviews[0].Plan.Items {
+		paths[item.Path] = true
+	}
+	if len(paths) != 2 || !paths[firstPath] || !paths[secondPath] {
+		t.Fatalf("review targets differ from the current finding: %+v", paths)
+	}
+}
+
 func TestScanConflictAndBackgroundScan(t *testing.T) {
 	c, root := scanned(t)
 	code, out := c.post("/api/v1/scans", "", true, `{"root":"`+root+`"}`)

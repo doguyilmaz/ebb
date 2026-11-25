@@ -5,6 +5,7 @@ import Foundation
 struct CleanupReviewScope: Equatable {
     var revision = 0
     var readID: UUID?
+    var scanID: String?
     var filter = ""
     var safety = "all"
     var category: String?
@@ -17,6 +18,7 @@ final class FindingsState: ObservableObject {
     struct Read: Equatable {
         var id = UUID()
         var revision: Int?
+        var scanID: String?
         var includesIgnored = false
         var error: String?
     }

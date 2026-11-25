@@ -31,8 +31,13 @@ struct CleanupSelectionFooter: View {
                         Text("Check items to review them together.").foregroundStyle(EbbTheme.muted)
                     }
                 }.font(.system(size: 12)).lineLimit(2)
+                if selected.contains(where: { FindingRemovalPresentation(finding: $0).permanent }) {
+                    Label("Includes permanent deletion", systemImage: "trash.slash")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope, title: "Review selected…")
+            CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope, title: "Review selected…",
+                                checkedIDs: store.selectedFindings)
                 .buttonStyle(EbbButtonStyle(tone: .primary))
         }.padding(.horizontal, 18).frame(height: CleanupWorkspaceMetrics.footerHeight)
     }

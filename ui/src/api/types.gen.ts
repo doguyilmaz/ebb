@@ -224,6 +224,7 @@ export interface FindingsResponse {
   findings: FindingView[] | null;
   reclaimable: number;
   notes: string[] | null;
+  scanId?: string;
 }
 
 export interface HistoryResponse {
@@ -772,6 +773,7 @@ export interface DuplicateSelection {
 
 export interface PlanRequest {
   findingIds?: string[] | null;
+  findingScanId?: string;
   paths?: string[] | null;
   preset?: string;
   app?: string;

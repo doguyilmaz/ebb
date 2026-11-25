@@ -73,6 +73,7 @@ func (p *Plan) ReleaseAppInspectionProofs() {
 
 type Request struct {
 	FindingIDs    []string            `json:"findingIds,omitempty"`
+	FindingScanID string              `json:"findingScanId,omitempty"` // scan that supplied the displayed findings
 	Paths         []string            `json:"paths,omitempty"`
 	Preset        string              `json:"preset,omitempty"`
 	App           string              `json:"app,omitempty"`

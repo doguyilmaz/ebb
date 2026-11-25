@@ -268,7 +268,7 @@ func (a *App) Findings(category string, minBytes uint64, withIgnored bool) (api.
 	if err != nil {
 		return api.FindingsResponse{}, err
 	}
-	out := api.FindingsResponse{Findings: []api.FindingView{}}
+	out := api.FindingsResponse{Findings: []api.FindingView{}, ScanID: r.Meta.ID}
 	notes, ig := a.Notes(), a.ignores()
 	protection := findingProtection{policy: a.browseProtection(), tree: r.Tree, links: a.Links}
 	for _, f := range a.findings(r) {
