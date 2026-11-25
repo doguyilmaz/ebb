@@ -11,7 +11,7 @@ struct DuplicateSearchControls: View {
     var body: some View {
         HStack(spacing: 18) {
             HStack(spacing: 8) {
-                Text("Search in").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                Text("Search in").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary).fixedSize()
                 HStack(spacing: 8) {
                     Button { Task { await store.chooseDuplicateFolder() } } label: {
                         Label(path.map(DiskFormat.locationName) ?? "Choose a folder…", systemImage: "folder")
@@ -20,27 +20,43 @@ struct DuplicateSearchControls: View {
                         .disabled(store.client == nil || !store.supportsFolderDuplicates && root == nil || store.working || choices.choosingFolder)
                     if store.status?.last != nil && (choices.independentFolder != nil || choices.scope(for: root) != nil) {
                         Button("Use disk scan") { Task { await store.useDiskScanForDuplicates() } }.buttonStyle(.borderless)
-                            .disabled(store.working)
+                            .fixedSize().disabled(store.working)
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Divider().frame(height: 24)
             DuplicateSearchTarget(store: store, choices: choices, minimum: $minimum)
-            HStack(spacing: 12) {
-            if store.folderDuplicateSearch.isBusy {
-                Button(store.folderDuplicateSearch.phase.isCancelling ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
-                    .disabled(store.folderDuplicateSearch.phase.isCancelling)
-            } else if store.busyAction == "Starting duplicate search…" {
-                Button("Starting…") {}.disabled(true)
-            } else if store.duplicateRunning {
-                Button(store.busyAction == "Stopping duplicate search…" ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
-                    .disabled(store.busyAction != nil)
-            } else {
-                Button(search.title) {
-                    if let command = search.primary { Task { await store.runDuplicateSearch(command) } }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || choices.choosingFolder || search.primary == nil)
-            }
-            }.frame(width: 140, height: 38, alignment: .trailing)
+            searchAction
         }.frame(height: 38).padding(.horizontal, 24).padding(.bottom, 12)
+    }
+
+    @ViewBuilder private var searchAction: some View {
+        if store.folderDuplicateSearch.isBusy {
+            let stopping = store.folderDuplicateSearch.phase.isCancelling
+            actionButton(stopping ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
+                .disabled(stopping)
+        } else if store.busyAction == "Starting duplicate search…" {
+            actionButton("Starting…") {}.disabled(true)
+        } else if store.duplicateRunning {
+            actionButton(store.busyAction == "Stopping duplicate search…" ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
+                .disabled(store.busyAction != nil)
+        } else {
+            actionButton(search.title, tone: .primary) {
+                if let command = search.primary { Task { await store.runDuplicateSearch(command) } }
+            }.disabled(store.working || choices.choosingFolder || search.primary == nil)
+                .help(search.primary.map { $0.selection.path + " · " + $0.selection.target.detail }
+                    ?? "Choose an available search location and target.")
+        }
+    }
+
+    private func actionButton(_ title: String, tone: EbbButtonStyle.Tone = .secondary, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                Text("Search with options").hidden().accessibilityHidden(true)
+                Text(title)
+            }.lineLimit(1).fixedSize(horizontal: true, vertical: false)
+        }.buttonStyle(EbbButtonStyle(tone: tone))
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel(title)
     }
 }

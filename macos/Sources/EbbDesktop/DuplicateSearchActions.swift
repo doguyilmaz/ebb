@@ -16,6 +16,13 @@ struct DuplicateSearchSelection: Equatable {
             if case .file(let path) = self { return path }
             return nil
         }
+
+        var detail: String {
+            switch self {
+            case .all(let bytes): "Files at least " + bytes.formatted() + " bytes"
+            case .file(let path): "Copies of " + path
+            }
+        }
     }
 
     let path: String

@@ -23,14 +23,14 @@ struct DuplicateSearchTarget: View {
                 Button { choices.clearReference() } label: { Image(systemName: "xmark.circle") }
                     .buttonStyle(.borderless).accessibilityLabel("Clear selected file").help("Search all duplicates instead")
             } else {
-                Text("At least").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
+                Text("At least").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary).fixedSize()
                 Picker("Minimum size", selection: $minimum) {
                     ForEach(DuplicateSearchSelection.minimumOptions, id: \.self) { size in
                         Text(size == 1 ? "1 MiB" : "\(size) MB").tag(size)
                     }
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 180)
             }
-        }.font(.system(size: 13)).frame(width: 365, alignment: .leading)
+        }.font(.system(size: 13)).frame(maxWidth: reference == nil ? nil : 365, alignment: .leading)
             .disabled(store.duplicateContextRoot == nil || store.working || choices.choosingFolder)
     }
 }

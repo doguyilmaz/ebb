@@ -112,26 +112,37 @@ final class DuplicateSearchActionsTests: XCTestCase {
         defaults.set(10, forKey: "duplicates.minimum")
         let store = try OverviewFixture.store()
         store.section = .duplicates
+        store.engineCapabilities = ["duplicate-reference-search-v1"]
+        let savedFolder = "/SampleDisk/Original delivery for the North Harbour projection and exhibition archive, winter edition"
+        let currentFolder = "/SampleDisk/Current working exports for the North Harbour projection and exhibition archive, summer edition"
+        store.duplicateChoices.scopeRoot = "/SampleDisk"
+        store.duplicateChoices.scopePath = currentFolder
         let group = DuplicateGroup(size: 4_000_000, copies: [
-            .init(path: "/SampleDisk/Photos/Originals/Landscape.png"),
-            .init(path: "/SampleDisk/Photos/Copies/Landscape.png")])
-        store.duplicates = .init(result: .init(root: "/SampleDisk/Photos", time: "2026-11-16T12:00:00Z",
-            groups: [group], minSize: 1 << 20))
-        for dark in [false, true] {
-            let (host, window) = AppLibraryFixture.mount(ExactDuplicatesView(store: store)
-                .defaultAppStorage(defaults).buttonStyle(EbbButtonStyle())
-                .environment(\.colorScheme, dark ? .dark : .light)
-                .background(EbbTheme.paper), size: .init(width: 1112, height: 638))
-            defer { window.contentView = nil }
-            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            host.layoutSubtreeIfNeeded()
-            let scope = try RenderedViewText.frames(in: host, labels: ["1 MiB minimum", "Repeat last search", "Search with options"])
-            let threshold = try XCTUnwrap(scope["1 MiB minimum"])
-            let repeatAction = try XCTUnwrap(scope["Repeat last search"])
-            let apply = try XCTUnwrap(scope["Search with options"])
-            XCTAssertTrue(host.bounds.contains(apply))
-            XCTAssertLessThan(threshold.maxX, repeatAction.minX)
-            XCTAssertEqual(threshold.midY, repeatAction.midY, accuracy: 3)
+            .init(path: savedFolder + "/Originals/Landscape.png"),
+            .init(path: savedFolder + "/Copies/Landscape.png")])
+        store.duplicates = .init(result: .init(root: savedFolder, time: "2026-11-16T12:00:00Z", groups: [group], minSize: 1 << 20))
+        for reference in [nil, currentFolder + "/Exhibition Projector Test and Calibration sequence from the final archive — session notes.pdf"] {
+            store.duplicateChoices.referenceRoot = "/SampleDisk"
+            store.duplicateChoices.referencePath = reference
+            XCTAssertTrue(store.duplicateSearchActions(minimum: 10).optionsDiffer)
+            XCTAssertNotNil(store.duplicateSearchActions(minimum: 10).current)
+            for (width, dark) in [(900.0, true), (1112.0, false)] {
+                let (host, window) = AppLibraryFixture.mount(ExactDuplicatesView(store: store)
+                    .defaultAppStorage(defaults).font(EbbTheme.body).buttonStyle(EbbButtonStyle())
+                    .environment(\.colorScheme, dark ? .dark : .light)
+                    .background(EbbTheme.paper), size: .init(width: width, height: 638))
+                defer { window.contentView = nil }
+                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                host.layoutSubtreeIfNeeded()
+                let labels = ["1 MiB minimum", "Repeat last search", "Search with options", "Last search", "Use disk scan", reference == nil ? "At least" : "One file"]
+                let scope = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(scope[label], label)), label) }
+                let threshold = try XCTUnwrap(scope["1 MiB minimum"])
+                let repeatAction = try XCTUnwrap(scope["Repeat last search"])
+                XCTAssertLessThan(threshold.maxX, repeatAction.minX)
+                XCTAssertEqual(threshold.midY, repeatAction.midY, accuracy: 3)
+                XCTAssertLessThan(try XCTUnwrap(scope["Use disk scan"]).maxX, try XCTUnwrap(scope["Search with options"]).minX)
+            }
         }
     }
 

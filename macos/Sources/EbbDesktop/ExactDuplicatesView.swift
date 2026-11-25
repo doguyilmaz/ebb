@@ -75,8 +75,13 @@ struct ExactDuplicatesView: View {
                 }
                 if let result {
                     let record = DuplicateSearchRecord(result)
-                    Text(record.title)
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: 5) {
+                        Text("Last search ·").fixedSize()
+                        Text(record.location).lineLimit(1).truncationMode(.middle)
+                        if let minimum = record.minimum { Text("· " + minimum).fixedSize() }
+                        Text("· " + record.completed).lineLimit(1)
+                    }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(record.title)
                         .help(record.detail)
                     if search.optionsDiffer, let repeatLast = search.repeatLast {
                         Button("Repeat last search") { Task { await store.runDuplicateSearch(repeatLast) } }
