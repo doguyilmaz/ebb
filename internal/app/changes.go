@@ -192,6 +192,9 @@ func (c *changes) add(evs []fsevents.Event) {
 		case fsevents.Lost(e.Flags):
 			c.dropped(e)
 			continue
+		case e.Flags&(fsevents.Mount|fsevents.Unmount) != 0:
+			c.lose("the filesystem mount layout changed")
+			continue
 		}
 		// What arrives between a drop and the restart goes into the set but
 		// does not move good: the stream is no longer whole.
@@ -454,6 +457,9 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, p
 	w := a.watch
 	a.mu.Unlock()
 	if w == nil || w.root != root {
+		if last.Meta.RootIdentity != "" {
+			return changeSet{}, nil, false
+		}
 		w = a.follow(ctx, root, last.Meta.EventID, last.Meta.FSEvents)
 		defer func() { w.stop(); <-w.ended }()
 	}

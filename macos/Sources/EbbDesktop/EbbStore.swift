@@ -206,6 +206,7 @@ final class EbbStore: ObservableObject {
     var working: Bool { scanRunning || duplicateRunning || cleaning || busyAction != nil || maintenanceState.isRunning || brewState.isRunning || appInspection.isBusy || backgroundItemsState.isRunning }
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
+    var supportsBoundChangeChecks: Bool { engineCapabilities.contains("bound-scan-update-v1") }
     var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning && !backgroundItemsState.isRunning }
 
     func connect() async {
@@ -336,7 +337,7 @@ final class EbbStore: ObservableObject {
         let previous = status?.last
         var identity = expectedRootIdentity ?? (previous?.root == location ? previous?.rootIdentity : nil)
         let requiresBinding = bindChosenLocation || identity != nil
-        let readsAllFolders = full || requiresBinding
+        let readsAllFolders = full || (requiresBinding && !supportsBoundChangeChecks)
         liveScan.notice = nil
         liveScan.stopped = false
         liveScan.stopRequested = false

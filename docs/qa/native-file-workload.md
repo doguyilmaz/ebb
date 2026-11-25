@@ -70,3 +70,18 @@ The previous save assembled the complete gzip output in RAM before writing the s
 On a 540,001-node synthetic tree, five alternating local samples measured `App.saveLast` including gzip, filesystem writes, sync and metadata publication. Median Go heap allocation fell from 35.83 MB to 2.54 MB per save. Median wall time moved from 246.2 ms to 254.0 ms. An unbuffered streaming trial had substantially higher latency and was discarded. `go test ./internal/app -run '^$' -bench '^BenchmarkPersistScan$' -benchmem -benchtime=650ms -count=5` reproduces the stage benchmark.
 
 All 30 Go packages and the state/app/cleanup race suites passed. The signed 456 helper passed bound scan, replacement refusal, incremental versus full age matching, and isolated app reset, removal and restore. Next measurements cover an actual changed-folder refresh and heavier isolated file I/O alongside native frame timing.
+
+## Selected folder refresh
+
+The signed 458 and 459 helpers each scanned a generated APFS tree containing 24,000 project folders under 100 parent folders. Each paired repetition rewrote one nonempty file in one project folder. Both helpers started a refresh through `/storage/scans` after their watchers reported the change. There was one warm-up per helper and five measured pairs, alternating order. The wall measurement ends after the new result is saved and visible through `/status`.
+
+| Stage | 458 full walk | 459 bound change check |
+| --- | ---: | ---: |
+| Median wall time | 741.87 ms | 44.47 ms |
+| Wall time range | 709.67–769.48 ms | 31.26–131.86 ms |
+| Median file walk | 706.14 ms | 0.29 ms |
+| Project folders read again | 24,000 | 1 |
+
+All paired results reported the same selected identity, folder count, file count and allocated size. The saved changed file’s path, size and timestamps matched, and the original generated content stayed intact. The independent Go regression compared every reachable node against a full scan. Setup and macOS event delivery before the request are outside the timing. The benchmark uses warm local metadata with one changed folder. Large changes, event loss, physical removable storage and provider-backed locations have different costs. The attached APFS image and offline tests verify fallback behavior separately.
+
+Reproduce with `python3 scripts/native-bound-refresh-benchmark.py BEFORE_HELPER AFTER_HELPER /tmp/ebb-bound-refresh.json`. The script creates only its own fixtures. The report contains each sample and the medians.

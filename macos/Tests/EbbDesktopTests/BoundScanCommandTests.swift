@@ -20,8 +20,9 @@ struct BoundScanCommandTests {
     }
 
     @Test func boundScansAndRescansUseOnlyTheDedicatedRouteWithTheChosenIdentity() async throws {
-        for supplied in [false, true] {
+        for (supplied, supportsChanges) in [(false, false), (true, false), (false, true), (true, true)] {
             try await fixture { store, _, token in
+                if supportsChanges { store.engineCapabilities.insert("bound-scan-update-v1") }
                 await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 409, data: Data(#"{"error":"fixture busy","code":"operation-busy"}"#.utf8))
                 await store.scan(full: false, expectedRootIdentity: supplied ? "chosen-identity" : nil)
                 let writes = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
@@ -29,7 +30,7 @@ struct BoundScanCommandTests {
                 let request = try #require(writes.first)
                 #expect(request.path == "/api/v1/storage/scans")
                 let body = try JSONDecoder().decode(ScanRequest.self, from: request.body)
-                #expect(body.root == "/chosen" && body.full)
+                #expect(body.root == "/chosen" && body.full == !supportsChanges)
                 #expect(body.expectedRootIdentity == (supplied ? "chosen-identity" : "saved-identity"))
                 #expect(store.busyAction == nil && store.error == nil)
             }

@@ -53,9 +53,6 @@ func (a *App) StopScan() bool {
 // StartScan runs a scan in the background. progress is called every 100 ms
 // and done once at the end.
 func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(*ScanResult, error)) error {
-	if opt.ExpectedRootIdentity != "" {
-		opt.Full = true
-	}
 	root := opt.Root
 	if root == "" {
 		root = a.DefaultRoot()
@@ -74,11 +71,6 @@ func (a *App) StartScan(opt ScanOptions, progress func(api.Progress), done func(
 	go func() {
 		defer finish()
 		defer cancel()
-		if !opt.Full && ctx.Err() == nil {
-			if _, err := a.refreshWorkSnapshot(); err != nil {
-				opt.Full = true
-			}
-		}
 		res, err := a.scan(ctx, opt, func(p walk.Progress) {
 			ap := api.Progress{Phase: p.Phase, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, Path: a.Links.Display(p.Path), ElapsedMs: p.Elapsed.Milliseconds()}
 			a.mu.Lock()

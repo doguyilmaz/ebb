@@ -25,13 +25,14 @@ type ScanOptions struct {
 }
 
 type ScanResult struct {
-	Meta         history.Meta      `json:"meta"`
-	Tree         *tree.Tree        `json:"-"`
-	Volume       volume.Breakdown  `json:"volume"`
-	Findings     []finding.Finding `json:"findings"`
-	Problems     []walk.Problem    `json:"problems,omitempty"`
-	ProblemCount int               `json:"problemCount"`
-	Errors       []string          `json:"errors,omitempty"` // checks that could not run
+	Meta             history.Meta      `json:"meta"`
+	Tree             *tree.Tree        `json:"-"`
+	Volume           volume.Breakdown  `json:"volume"`
+	Findings         []finding.Finding `json:"findings"`
+	Problems         []walk.Problem    `json:"problems,omitempty"`
+	ProblemCount     int               `json:"problemCount"`
+	Errors           []string          `json:"errors,omitempty"` // checks that could not run
+	boundRefreshSafe bool              // in-process baseline observed without file provider or mount boundaries
 }
 
 const keepProblems = 1000
@@ -39,9 +40,6 @@ const keepProblems = 1000
 // Scan walks root, accounts for the volume, runs every detector and saves
 // the result as the last scan and as a history snapshot.
 func (a *App) Scan(ctx context.Context, opt ScanOptions, progress func(walk.Progress)) (*ScanResult, error) {
-	if opt.ExpectedRootIdentity != "" {
-		opt.Full = true
-	}
 	root := opt.Root
 	if root == "" {
 		root = a.DefaultRoot()
@@ -51,11 +49,6 @@ func (a *App) Scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		return nil, err
 	}
 	defer finish()
-	if !opt.Full && ctx.Err() == nil {
-		if _, err := a.refreshWorkSnapshot(); err != nil {
-			opt.Full = true
-		}
-	}
 	res, err := a.scan(ctx, opt, progress)
 	a.end(err)
 	return res, err
@@ -74,12 +67,17 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if threads == 0 {
 		threads = a.Config().Scan.Threads
 	}
-	wopt := walk.Options{Root: root, Threads: threads, Gentle: opt.Gentle, ExpectedRootIdentity: opt.ExpectedRootIdentity}
-	// A selected identity is a constraint on a fresh descriptor-backed walk;
-	// it must never silently enter the unbound incremental path.
-	if opt.ExpectedRootIdentity != "" {
-		opt.Full = true
+	if !opt.Full && ctx.Err() == nil {
+		last, err := a.refreshWorkSnapshot()
+		if err != nil {
+			opt.Full = true
+		} else if opt.ExpectedRootIdentity == "" && last.Tree.RootPath() == root {
+			// A change check from another local client inherits the saved
+			// selection instead of silently losing its filesystem constraint.
+			opt.ExpectedRootIdentity = last.Meta.RootIdentity
+		}
 	}
+	wopt := walk.Options{Root: root, Threads: threads, Gentle: opt.Gentle, ExpectedRootIdentity: opt.ExpectedRootIdentity}
 	if !opt.Full {
 		if progress != nil {
 			progress(walk.Progress{Phase: "checking-changes", Path: root})
@@ -105,7 +103,8 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if progress != nil {
 		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 	}
-	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity)
+	cleanBoundBaseline := opt.ExpectedRootIdentity != "" && !res.HasStorageBoundaries && len(res.Problems) == 0
+	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity, cleanBoundBaseline)
 	if err != nil {
 		return nil, err
 	}
@@ -120,6 +119,21 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 	last, err := a.Last()
 	if err != nil || last.Tree.RootPath() != root {
 		return nil, false, nil
+	}
+	if opt.ExpectedRootIdentity != "" {
+		if err := revalidateScanRoot(ctx, root, opt.ExpectedRootIdentity); err != nil {
+			return nil, true, err
+		}
+		// The existing stream uses host-wide event IDs. Only use a live,
+		// same-device baseline on the system volume for a selected folder.
+		// Other volumes keep their independently bound full scan.
+		if last.Meta.RootIdentity != opt.ExpectedRootIdentity || !last.boundRefreshSafe ||
+			last.Meta.FSEvents == "" || fsevents.UUID(dataVolume) != last.Meta.FSEvents || fsevents.UUID(root) != last.Meta.FSEvents {
+			return nil, false, nil
+		}
+		if _, err := walk.ReadInspectionParent(ctx, root); err != nil {
+			return nil, false, nil
+		}
 	}
 	set, from, ok := a.changesSince(ctx, last, opt.Gentle, func(elapsed time.Duration) {
 		if progress != nil {
@@ -145,19 +159,22 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		if progress != nil {
 			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 		}
-		return a.conclude(ctx, root, working, problems, started, meta, "")
+		return a.conclude(ctx, root, working, problems, started, meta, opt.ExpectedRootIdentity, last.boundRefreshSafe)
 	}()
 	if err != nil {
 		// The published result stays intact. Retry the same changed paths on
 		// the next scan instead of reloading the full saved arena after failure.
 		from.putBack(set)
+		if errors.Is(err, walk.ErrBoundUpdateNeedsFull) {
+			return nil, false, nil
+		}
 	}
 	return out, true, err
 }
 
 // conclude turns a finished tree into a scan result: what the volume holds,
 // the findings, a history snapshot and the saved last scan.
-func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string) (*ScanResult, error) {
+func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool) (*ScanResult, error) {
 	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
@@ -185,7 +202,8 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	meta.Time, meta.Root, meta.Used, meta.Free, meta.Scanned = started, a.Links.Display(root), vol.Used, vol.Free, scanned
 	meta.RootIdentity = expectedRoot
 	meta.Dirs = t.DirectoryCount()
-	out := &ScanResult{Meta: meta, Tree: t, Volume: vol, Findings: findings, Problems: problems, ProblemCount: len(problems), Errors: errText}
+	out := &ScanResult{Meta: meta, Tree: t, Volume: vol, Findings: findings, Problems: problems, ProblemCount: len(problems), Errors: errText,
+		boundRefreshSafe: boundRefreshSafe}
 	if len(out.Problems) > keepProblems {
 		out.Problems = out.Problems[:keepProblems]
 	}

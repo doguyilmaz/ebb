@@ -7,10 +7,101 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
+
+func TestSelectedFolderUsesLiveJournalWithoutDroppingIdentity(t *testing.T) {
+	a, root := testApp(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	a.watchCtx = ctx
+	t.Cleanup(func() { <-a.BeginShutdown() })
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := walk.CaptureScanRootIdentity(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := a.Scan(ctx, ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previousFiles := first.Meta.Files
+	changed := filepath.Join(root, "docs", "analysis.bin")
+	if err := os.WriteFile(changed, bytes.Repeat([]byte{0x4d}, 3<<20), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "docs", "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	// The same-root check from a local CLI also inherits the bound identity.
+	updated, err := a.Scan(ctx, ScanOptions{Root: root, Gentle: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated.Meta.Incremental || updated.Meta.RootIdentity != identity || updated.Meta.Changed == 0 || updated.Meta.Files != previousFiles {
+		t.Fatalf("live selected-root refresh: %+v", updated.Meta)
+	}
+	if _, ok := first.Tree.Lookup(filepath.Join(first.Tree.RootPath(), "docs", "analysis.bin")); ok {
+		t.Fatal("previous result was mutated")
+	}
+	if id, ok := updated.Tree.Lookup(filepath.Join(updated.Tree.RootPath(), "docs", "analysis.bin")); !ok || updated.Tree.Node(id).Logical != 3<<20 {
+		t.Fatalf("incremental result did not publish the changed file from %s", updated.Tree.RootPath())
+	}
+	full, err := a.Scan(ctx, ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMatchingScanTrees(t, updated.Tree, full.Tree)
+	if full.Meta.Incremental {
+		t.Fatal("full request used incremental reading")
+	}
+}
+
+func TestSelectedFolderNeedsAFullWalkAfterReload(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity, err := walk.CaptureScanRootIdentity(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Scan(ctx, ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	<-a.BeginShutdown()
+	offline := filepath.Join(root, "offline")
+	if err := os.Mkdir(offline, 0700); err != nil {
+		t.Fatal(err)
+	}
+	changed := filepath.Join(offline, "render.dat")
+	if err := os.WriteFile(changed, bytes.Repeat([]byte{0x4d}, 3<<20), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := New(a.Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { <-fresh.BeginShutdown() })
+	result, err := fresh.Scan(ctx, ScanOptions{Root: root}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Meta.Incremental || result.Meta.RootIdentity != identity {
+		t.Fatalf("reloaded check must walk the same bound folder: %+v", result.Meta)
+	}
+	if id, ok := result.Tree.Lookup(filepath.Join(result.Tree.RootPath(), "offline", "render.dat")); !ok || result.Tree.Node(id).Logical != 3<<20 {
+		t.Fatalf("offline file missing from %s after full fallback", result.Tree.RootPath())
+	}
+}
 
 func TestBoundScanPreservesPublishedFilesWhenRootChangesBeforeAnalysis(t *testing.T) {
 	a, root := testApp(t)

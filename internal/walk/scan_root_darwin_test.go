@@ -59,8 +59,39 @@ func TestBoundScanUsesNativeDirectoryAndVolumeIdentity(t *testing.T) {
 	if _, err := Start(context.Background(), Options{Root: root, ExpectedRootIdentity: identity, Reader: "generic"}); !errors.Is(err, ErrScanRootBindingUnsupported) {
 		t.Fatalf("generic silently lost binding: %v", err)
 	}
-	if _, err := Update(context.Background(), result.Tree, nil, nil, Options{ExpectedRootIdentity: identity}); !errors.Is(err, ErrScanRootBindingUnsupported) {
-		t.Fatalf("update silently lost binding: %v", err)
+	if _, err := Update(context.Background(), result.Tree.Copy(), nil, nil, Options{ExpectedRootIdentity: identity, Reader: "generic"}); !errors.Is(err, ErrScanRootBindingUnsupported) {
+		t.Fatalf("generic update silently lost binding: %v", err)
+	}
+	if _, err := Update(context.Background(), result.Tree.Copy(), []string{root}, nil, Options{ExpectedRootIdentity: identity}); err != nil {
+		t.Fatalf("selected root could not be updated: %v", err)
+	}
+}
+
+func TestBoundUpdateDoesNotEnterAnUnverifiedReplacement(t *testing.T) {
+	root, identity := boundRootFixture(t)
+	ctx := context.Background()
+	initial, err := Scan(ctx, Options{Root: root, ExpectedRootIdentity: identity}, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := filepath.Join(root, "Child")
+	if err := os.Rename(child, child+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(child+"-old", child); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Update(ctx, initial.Tree.Copy(), []string{child}, nil, Options{ExpectedRootIdentity: identity}); !errors.Is(err, ErrBoundUpdateNeedsFull) {
+		t.Fatalf("unverified changed folder must be read in a new full scan: %v", err)
+	}
+	if err := os.Rename(root, root+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Update(ctx, initial.Tree.Copy(), nil, nil, Options{ExpectedRootIdentity: identity}); !errors.Is(err, ErrScanRootChanged) {
+		t.Fatalf("even an empty update must refuse root replacement: %v", err)
 	}
 }
 

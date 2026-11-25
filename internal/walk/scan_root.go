@@ -8,6 +8,7 @@ import (
 
 var ErrScanRootChanged = errors.New("the selected scan location changed or is no longer available; choose it again")
 var ErrScanRootBindingUnsupported = errors.New("this reader cannot bind a scan to the selected location")
+var ErrBoundUpdateNeedsFull = errors.New("a changed folder needs a full scan")
 
 // CaptureScanRootIdentity observes the actual directory and volume identity.
 // This is a read constraint, never provenance or permission for removal.
@@ -32,6 +33,11 @@ type boundScanRoot struct {
 }
 
 func (r *boundScanRoot) close() { syscall.Close(r.fd) }
+
+func (s *Session) bind(root *boundScanRoot) {
+	s.boundRoot = root
+	s.ctx, s.boundCancel = context.WithCancel(s.requestContext)
+}
 
 func (r *boundScanRoot) validate(ctx context.Context, path string) error {
 	current, err := CaptureScanRootIdentity(ctx, path)

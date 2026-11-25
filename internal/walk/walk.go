@@ -23,7 +23,7 @@ import (
 
 type Options struct {
 	Root                 string
-	ExpectedRootIdentity string // optional, captured by CaptureScanRootIdentity; full native scans only
+	ExpectedRootIdentity string // optional, captured by CaptureScanRootIdentity; native reader required
 	Threads              int    // 0 → min(8, NumCPU)
 	Gentle               bool   // throttled I/O for background scans
 	SmallThreshold       uint64 // 0 → 1 MiB
@@ -47,10 +47,11 @@ type Problem struct {
 }
 
 type Result struct {
-	Tree        *tree.Tree
-	Problems    []Problem
-	Elapsed     time.Duration
-	Dirs, Files uint64
+	Tree                 *tree.Tree
+	Problems             []Problem
+	Elapsed              time.Duration
+	Dirs, Files          uint64
+	HasStorageBoundaries bool // a mount, sync root or undownloaded item was observed
 }
 
 const (
@@ -191,18 +192,19 @@ type Session struct {
 	dirs, files, bytes, nproblems atomic.Uint64
 	current                       atomic.Pointer[string]
 
-	root, ioRoot string
-	selection    *pathSelection
-	removed      bool // a refresh took nodes out; the arena needs compacting
-	update       bool // an update sorts only the folders it touched
-	touched      []tree.ID
-	openFDs      atomic.Int64
-	fdBudget     int64
-	pending      int
-	initialDirs  uint64 // actual initial jobs, including zero for an unchanged update
-	problems     []Problem
-	done         chan struct{}
-	elapsed      time.Duration
+	root, ioRoot    string
+	selection       *pathSelection
+	removed         bool // a refresh took nodes out; the arena needs compacting
+	update          bool // an update sorts only the folders it touched
+	storageBoundary bool
+	touched         []tree.ID
+	openFDs         atomic.Int64
+	fdBudget        int64
+	pending         int
+	initialDirs     uint64 // actual initial jobs, including zero for an unchanged update
+	problems        []Problem
+	done            chan struct{}
+	elapsed         time.Duration
 }
 
 // Start validates the root and begins scanning in the background.
@@ -255,9 +257,8 @@ func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
 	}
 	s := newSession(ctx, opt, tree.New(root), root, ioRoot)
 	if bound != nil {
-		s.boundRoot = bound
+		s.bind(bound)
 		bound = nil
-		s.ctx, s.boundCancel = context.WithCancel(ctx)
 	}
 	s.selection = selection
 	if selection != nil {
@@ -409,6 +410,10 @@ func (s *Session) problem(path string, err error) {
 
 func (s *Session) apply(b *batch) {
 	if b.err != nil {
+		if s.boundRoot != nil && s.update && b.dir != s.t.Root() {
+			s.rejectBoundUpdate()
+			return
+		}
 		if s.boundRoot != nil && s.scanErr == nil && (b.dir == s.t.Root() || errors.Is(b.err, ErrScanRootChanged)) && s.requestContext.Err() == nil {
 			s.scanErr = fmt.Errorf("%w: %v", ErrScanRootChanged, b.err)
 			s.boundCancel()
@@ -494,8 +499,19 @@ func (s *Session) apply(b *batch) {
 				}
 			}
 			if e.err != 0 {
+				if s.boundRoot != nil && s.update {
+					s.rejectBoundUpdate()
+					return
+				}
 				s.problem(childPath(b.path, name), e.err)
 				continue
+			}
+			if s.boundRoot != nil && (e.mount || e.flags&sfDataless != 0 || e.ext&efIsSyncRoot != 0) {
+				s.storageBoundary = true
+				if s.update {
+					s.rejectBoundUpdate()
+					return
+				}
 			}
 			if e.kind == tree.KindDir {
 				if s.opt.inspectionPolicy.excludes(string(name)) || s.opt.inspectionPolicy != nil && s.opt.inspectionPolicy.SkipSyncedDirectories && e.ext&efIsSyncRoot != 0 {
@@ -611,6 +627,13 @@ func (s *Session) apply(b *batch) {
 	s.bytes.Add(bytes)
 }
 
+func (s *Session) rejectBoundUpdate() {
+	if s.scanErr == nil && s.requestContext.Err() == nil {
+		s.scanErr = ErrBoundUpdateNeedsFull
+		s.boundCancel()
+	}
+}
+
 // ownTrash: a disk's .Trashes cannot be listed, but the folder inside it
 // that holds this user's trashed items can, by name.
 func (s *Session) ownTrash(b *batch) bool {
@@ -677,7 +700,8 @@ func (s *Session) Wait() (*Result, error) {
 	if s.scanErr != nil {
 		return nil, s.scanErr
 	}
-	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + s.initialDirs, Files: s.files.Load()}
+	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + s.initialDirs,
+		Files: s.files.Load(), HasStorageBoundaries: s.storageBoundary}
 	return res, s.requestContext.Err()
 }
 

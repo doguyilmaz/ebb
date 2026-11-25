@@ -26,6 +26,8 @@ const (
 	IDsWrapped      = 0x00000008
 	HistoryDone     = 0x00000010 // the replay of past events is over; what follows is live
 	RootChanged     = 0x00000020
+	Mount           = 0x00000040
+	Unmount         = 0x00000080
 )
 
 // Lost reports whether events were dropped from the stream. Whether an incremental update can still be

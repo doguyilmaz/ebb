@@ -21,16 +21,17 @@ func Update(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt Opti
 
 // UpdateWith is Update reporting progress every interval, like Scan.
 func UpdateWith(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt Options, every time.Duration, fn func(Progress)) (*Result, error) {
-	if opt.ExpectedRootIdentity != "" {
-		return nil, ErrScanRootBindingUnsupported
-	}
 	if t.Node(t.Root()).Flags&(tree.FlagPartial|tree.FlagInspection) != 0 {
 		return nil, errors.New("partial inspections must be read again; incremental scan update is unavailable")
 	}
 	root := t.RootPath()
 	ioRoot := root
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		ioRoot = resolved
+	if opt.ExpectedRootIdentity == "" {
+		if resolved, err := filepath.EvalSymlinks(root); err == nil {
+			ioRoot = resolved
+		}
+	} else if opt.Reader != "" {
+		return nil, ErrScanRootBindingUnsupported
 	}
 	deep := map[tree.ID]bool{}
 	targets := map[tree.ID]string{}
@@ -59,6 +60,13 @@ func UpdateWith(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt 
 		jobs = append(jobs, job{path: ioRoot + rel, dir: id, refresh: true, deep: deep[id]})
 	}
 	s := newSession(ctx, opt, t, root, ioRoot)
+	if opt.ExpectedRootIdentity != "" {
+		bound, err := openBoundScanRoot(root, opt.ExpectedRootIdentity)
+		if err != nil {
+			return nil, err
+		}
+		s.bind(bound)
+	}
 	s.update = true
 	s.run(jobs)
 	res, err := s.follow(every, fn)

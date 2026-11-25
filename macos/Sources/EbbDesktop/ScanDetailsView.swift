@@ -50,13 +50,13 @@ struct ScanDetailsView: View {
             }
             Divider()
             let saved = store.status?.last
-            let needsFullScan = saved?.rootIdentity != nil
+            let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
             Button(needsFullScan ? "Scan saved location" : "Check for changes") {
                 guard let saved else { return }
                 Task { await store.scan(root: saved.root, full: needsFullScan) }
             }.disabled(store.working || saved == nil)
             Text(needsFullScan ? "Verifies the saved location and reads every accessible folder again."
-                : "Checks folders reported as changed by macOS. Scan reads the whole location.")
+                : "Checks folders reported as changed by macOS. Reads the whole location when needed.")
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
         }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
     }

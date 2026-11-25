@@ -106,7 +106,8 @@ min_target = "1MiB"
                 check(not status["scan"].get("error"), "bound scan failed")
                 last = status.get("last")
                 check(last and last.get("rootIdentity") == identity and last.get("root") == str(folder), "saved result lost selected identity")
-                check(not last.get("incremental"), "bound request silently used unbound incremental reading")
+                if previous is None or "bound-scan-update-v1" not in health.get("capabilities", []):
+                    check(not last.get("incremental"), "no trusted baseline for a bound incremental scan")
                 code, found = request(base, token, "GET", "/findings")
                 matches = [item for item in found.get("findings", []) if item.get("ruleId") == "qa.bound-home"]
                 check(code == 200 and len(matches) == 1, "canonical bound scan lost the aliased home's finding")
@@ -121,7 +122,7 @@ min_target = "1MiB"
             folder.mkdir()
             replacement = b"replacement must not become the selected result"
             (folder / "replacement.bin").write_bytes(replacement)
-            code, _ = request(base, token, "POST", "/storage/scans", {"root": str(folder), "expectedRootIdentity": identity, "full": True})
+            code, _ = request(base, token, "POST", "/storage/scans", {"root": str(folder), "expectedRootIdentity": identity, "full": False})
             check(code == 202, "stale selection admission failed unexpectedly")
             rejected = settled(base, token)
             check("selected scan location changed" in rejected["scan"].get("error", ""), "replacement not rejected")
