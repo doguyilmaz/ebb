@@ -26,7 +26,8 @@ struct LegacyHistoryTimeline: View {
                 ForEach(Array(ordered.enumerated()), id: \.element.id) { index, snapshot in
                     let selected = snapshot.id == from || snapshot.id == to
                     Button { pick(snapshot) } label: {
-                        Circle().fill(selected ? EbbTheme.ink : EbbTheme.tide).frame(width: selected ? 10 : 6, height: selected ? 10 : 6)
+                        Circle().fill(snapshot.id == from ? EbbTheme.ink : snapshot.id == to ? EbbTheme.tide : EbbTheme.tide.opacity(0.5))
+                            .frame(width: selected ? 10 : 6, height: selected ? 10 : 6)
                             .frame(width: 28, height: 28).contentShape(Rectangle())
                     }.buttonStyle(.plain).position(points[index])
                         .help("\(DiskFormat.date(snapshot.time)) · \(DiskFormat.bytes(snapshot.scanned)) · \(snapshot.root)")

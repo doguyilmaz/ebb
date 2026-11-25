@@ -24,15 +24,16 @@ import (
 )
 
 type Context struct {
-	Tree       *tree.Tree
-	Volume     volume.Breakdown
-	Env        sys.Env
-	Rules      *rules.Set
-	History    *history.Store // nil: no growth findings
-	Links      volume.Firmlinks
-	Now        time.Time
-	StaleAfter time.Duration
-	LargeFile  uint64
+	Tree         *tree.Tree
+	Volume       volume.Breakdown
+	Env          sys.Env
+	Rules        *rules.Set
+	History      *history.Store // nil: no growth findings
+	RootIdentity string
+	Links        volume.Firmlinks
+	Now          time.Time
+	StaleAfter   time.Duration
+	LargeFile    uint64
 	// Covered reports whether a display path lies inside a target of a
 	// pass-1 finding; set by Run before pass 2.
 	Covered func(path string) bool

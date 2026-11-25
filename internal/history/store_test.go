@@ -35,11 +35,11 @@ func TestSaveListLoad(t *testing.T) {
 	if err != nil || len(got.Dirs) != 1 || got.Dirs[0].Alloc != 5 {
 		t.Fatalf("load %+v %v", got, err)
 	}
-	prev, err := s.Previous("/r", t1.Add(30*time.Minute))
+	prev, err := s.Previous(Meta{Root: "/r", Time: t1.Add(30 * time.Minute)})
 	if err != nil || prev.Meta.ID != metas[1].ID {
 		t.Fatalf("previous %+v %v", prev, err)
 	}
-	if _, err := s.Previous("/other", t1.Add(2*time.Hour)); err == nil {
+	if _, err := s.Previous(Meta{Root: "/other", Time: t1.Add(2 * time.Hour)}); err == nil {
 		t.Fatal("other roots never count as previous")
 	}
 }

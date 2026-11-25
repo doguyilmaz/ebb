@@ -6,6 +6,7 @@ struct NativeHistoryChanges: NSViewRepresentable {
     let state: HistoryState
     let contextKey: String
     let root: String
+    var canOpen: (String) -> Bool = { _ in true }
     let open: (String) -> Void
     @Environment(\.isEnabled) private var isEnabled
 
@@ -15,6 +16,7 @@ struct NativeHistoryChanges: NSViewRepresentable {
         let coordinator = context.coordinator
         guard !coordinator.isDetached else { return }
         coordinator.open = open
+        coordinator.canOpen = canOpen
         coordinator.setInteractive(isEnabled)
         coordinator.update(rows: rows, key: contextKey, root: root)
     }

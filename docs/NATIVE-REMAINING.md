@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.223 /469** adds the shared workspace frame to History and separates records and growth findings for different filesystems at the same mount path. The selected pair shows its signed size difference and can be reversed directly. The changed-folder list opens Browse only for the current scan's source. Two mounted APFS fixtures verified the distinction and navigation. [Comparison and evidence](qa/native-history-workspace.md#compare-scans-from-the-same-source).
+
 Checkpoint **0.8.222 /468** carries the common workspace frame into Apps and gives the live and disk-scan profiles one decision footer. The Library identifies an open app outside the search, and a review stays bound to the selected library entry and live inspection. The foreground fixture retained a data-only draft through filter, kept files, discard and switching between apps. [Comparison and evidence](qa/native-decision-journeys.md#apps-workspace-and-review-ownership).
 
 Checkpoint **0.8.221 /467** carries the Storage/Browse frame into Clean up. The summary ring counts visible findings. The outline names each proposed action and the item inspector groups the action, consequence and reason. The primary button follows the inspected item or the checked queue. Two isolated foreground replays and the packaged-helper smoke passed. [Comparison and evidence](qa/native-cleanup-decision-context.md#review-status-and-proposed-action).

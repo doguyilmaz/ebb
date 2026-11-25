@@ -20,7 +20,8 @@ enum HistoryWorkspaceFixture {
         let store = EbbStore()
         store.history = variant == "no-history" ? [] : ["single", "expanded-single"].contains(variant) ? [to] : [to, from]
         let state = store.historyState
-        state.root = root; state.from = ["single", "expanded-single"].contains(variant) ? "" : from.id; state.to = to.id
+        state.source = .init(to); state.from = ["single", "expanded-single"].contains(variant) ? "" : from.id; state.to = to.id
+        state.comparisonKey = store.historyComparisonKey
         state.diff = diff(long: variant == "long")
         if variant == "loading" { state.diff = nil; state.loading = true }
         if variant == "error" { state.diff = nil; state.error = "The saved scan could not be read. Try the comparison again." }

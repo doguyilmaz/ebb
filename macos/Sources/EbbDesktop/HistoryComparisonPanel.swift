@@ -5,31 +5,26 @@ struct HistoryComparisonPanel: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: HistoryState
     let snapshots: [Meta]
-    private var rows: [Change] { state.diff.map { HistoryChangeListing.rows(in: $0, query: state.filter, filter: state.changeFilter) } ?? [] }
-    private var contextKey: String { "\(state.root)|\(state.from)|\(state.to)|\(state.filter)|\(state.changeFilter.rawValue)" }
-    private var status: String {
-        if state.loading { return "Comparing…" }
-        if state.error != nil { return "Comparison unavailable" }
-        if state.diff == nil { return store.client == nil ? "Not connected" : "Preparing comparison…" }
-        return "\(rows.count.formatted()) \(rows.count == 1 ? "folder change" : "folder changes")"
+    private var key: HistoryComparisonKey { store.historyComparisonKey }
+    private var contextKey: String { "\(key)|\(state.filter)|\(state.changeFilter.rawValue)" }
+    private var currentSource: Bool {
+        guard let source = state.source, let current = store.status?.last else { return false }
+        return source.contains(current)
     }
 
-    private var includeSeconds: Bool { DiskFormat.sharesMinute(snapshots.map(\.time)) }
-    private func snapshotLabel(_ snapshot: Meta) -> String { includeSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time) }
-
     var body: some View {
+        let activeKey = key
+        let diff = state.comparison(for: activeKey)
+        let rows = diff.map { HistoryChangeListing.rows(in: $0, query: state.filter, filter: state.changeFilter) } ?? []
+        let loading = state.comparisonKey == activeKey && state.loading
+        let error = state.comparisonKey == activeKey ? state.error : nil
+        let context = contextKey
+        let selected = state.focusedChange.flatMap { focus in focus.context == context && rows.contains { $0.path == focus.path } ? focus.path : nil }
+        let canBrowse = selected.map { canOpen($0, comparison: activeKey) } ?? false
+        let open: (String) -> Void = { path in openCurrentFolder(path, comparison: activeKey, context: context) }
         VStack(spacing: 0) {
-            HStack(spacing: 18) {
-                Text("Compare").font(EbbTheme.heading)
-                Picker("From", selection: $state.from) {
-                    ForEach(snapshots.filter { $0.id != state.to }) { Text(snapshotLabel($0)).tag($0.id) }
-                }.frame(maxWidth: 290)
-                Image(systemName: "arrow.right").foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
-                Picker("To", selection: $state.to) {
-                    ForEach(snapshots.filter { $0.id != state.from }) { Text(snapshotLabel($0)).tag($0.id) }
-                }.frame(maxWidth: 290)
-                Spacer(minLength: 0)
-            }.padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 14)
+            HistoryScanPairPicker(state: state, snapshots: snapshots)
+                .padding(.horizontal, 24).frame(height: 58)
             HStack(spacing: 16) {
                 Picker("Changes", selection: $state.changeFilter) {
                     ForEach(HistoryChangeFilter.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -37,17 +32,18 @@ struct HistoryComparisonPanel: View {
                 Spacer(minLength: 10)
                 EbbSearchField(prompt: "Find a changed folder", text: $state.filter).frame(width: 250)
             }.padding(.horizontal, 24).padding(.bottom, 12)
-            NativeHistoryChanges(rows: rows, state: state, contextKey: contextKey, root: state.root, open: { path in Task { await store.openFolder(path) } })
-                .disabled(state.loading || state.error != nil || state.diff == nil)
+            NativeHistoryChanges(rows: rows, state: state, contextKey: context, root: activeKey.source?.root ?? "",
+                canOpen: { canOpen($0, comparison: activeKey) }, open: open)
+                .disabled(loading || error != nil || diff == nil)
                 .overlay {
-                    if state.loading { ProgressView("Comparing saved scans…").controlSize(.small) }
-                    else if let error = state.error {
+                    if loading { ProgressView("Comparing saved scans…").controlSize(.small) }
+                    else if let error {
                         VStack(spacing: 10) {
                             Text("The scans could not be compared.").font(.system(size: 15, weight: .medium))
                             Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2).help(error)
                             Button("Try again") { state.comparisonAttempt += 1 }
                         }.padding(24).frame(maxWidth: 520)
-                    } else if state.diff == nil {
+                    } else if diff == nil {
                         if store.client == nil {
                             VStack(spacing: 10) {
                                 Text("Connect to compare saved scans.").font(.system(size: 15, weight: .medium))
@@ -59,12 +55,40 @@ struct HistoryComparisonPanel: View {
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
                     }
                 }
-            Divider().opacity(0.5)
+            WorkspaceDivider()
             HStack(spacing: 14) {
-                Text(status)
+                Text(status(count: rows.count, loading: loading, failed: error != nil, hasResult: diff != nil))
                 Spacer(minLength: 10)
-                Text("Saved scans · 10 MB+ changes").help("The engine reports the folders that explain changes in allocated space. Parent and child changes may overlap; these rows are not a sum of disk space. Open a folder to browse the current scan, which may differ from these saved scans.")
-            }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 36)
+                Text(currentSource ? "Changes of 10 MB or more" : store.status?.last == nil ? "Scan this source to browse its folders" : "Current scan is from another source")
+                    .lineLimit(1)
+                    .help(currentSource ? "Folder changes may overlap. Browse opens the current scan for this source." : "Copy location is available from a changed folder’s menu.")
+                Button {
+                    if let selected { open(selected) }
+                } label: { Label("Open in Browse", systemImage: "arrow.right") }
+                    .buttonStyle(.borderless).foregroundStyle(canBrowse ? EbbTheme.tide : EbbTheme.muted)
+                    .disabled(!canBrowse)
+            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 24).frame(height: 36)
+        }
+    }
+
+    private func status(count: Int, loading: Bool, failed: Bool, hasResult: Bool) -> String {
+        if loading { return "Comparing…" }
+        if failed { return "Comparison unavailable" }
+        if !hasResult { return store.client == nil ? "Not connected" : "Preparing comparison…" }
+        return "\(count.formatted()) \(count == 1 ? "folder change" : "folder changes")"
+    }
+
+    private func canOpen(_ path: String, comparison: HistoryComparisonKey) -> Bool {
+        comparison == key && state.comparison(for: comparison) != nil && currentSource &&
+            comparison.source?.containsFolder(path) == true && store.client != nil
+    }
+
+    private func openCurrentFolder(_ path: String, comparison: HistoryComparisonKey, context: String) {
+        guard context == contextKey, canOpen(path, comparison: comparison), let client = store.client, let scan = store.status?.last?.id else { return }
+        Task {
+            guard !Task.isCancelled, store.client === client, store.status?.last?.id == scan,
+                  context == contextKey, canOpen(path, comparison: comparison) else { return }
+            await store.openFolder(path)
         }
     }
 }

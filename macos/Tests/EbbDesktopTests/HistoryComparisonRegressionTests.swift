@@ -37,4 +37,26 @@ struct HistoryComparisonRegressionTests {
         #expect(state.error == nil)
         await second.release(.success(.init(to: Meta(id: "new", time: "2026-11-14T10:00:00Z", root: "/SampleDisk")))); await current.value
     }
+
+    @Test func comparisonRequiresTheActivePairAndMatchingRecordedSource() async {
+        let earlier = Meta(id: "earlier", time: "", root: "/Archive", rootIdentity: "volume-a")
+        let later = Meta(id: "later", time: "", root: earlier.root, rootIdentity: "volume-a")
+        let replaced = Meta(id: earlier.id, time: "", root: earlier.root, rootIdentity: "volume-b")
+        let state = HistoryState()
+        let key = HistoryComparisonKey(client: nil, source: .init(later), from: earlier.id, to: later.id, revision: 2, attempt: 0)
+        await state.loadComparison(for: key) { .init(from: replaced, to: later) }
+        #expect(state.diff == nil)
+        #expect(state.error != nil)
+        await state.loadComparison(for: key) { .init(from: earlier, to: later) }
+        #expect(state.comparison(for: key)?.from == earlier)
+        let obsolete = HistoryComparisonKey(client: nil, source: key.source, from: earlier.id, to: later.id, revision: 1, attempt: 0)
+        #expect(state.comparison(for: obsolete) == nil)
+        #expect(key.source?.containsFolder("/Archive/Clients") == true)
+        #expect(key.source?.containsFolder("/Archive/../Elsewhere") == false)
+        #expect(key.source?.containsFolder("/Archive2/Clients") == false)
+        let privatePath = HistoryScanSource(Meta(id: "temp", time: "", root: "/private/tmp/Studio History"))
+        #expect(privatePath.containsFolder("/private/tmp/Studio History/Projects/Design"))
+        #expect(!privatePath.containsFolder("/tmp/Studio History/Projects/Design"))
+        #expect(!privatePath.containsFolder("/private/tmp/Studio History/Projects//Design"))
+    }
 }

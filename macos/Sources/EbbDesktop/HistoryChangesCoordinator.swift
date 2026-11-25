@@ -8,6 +8,7 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
     weak var scroll: NativeFileScrollView?
     weak var header: HistoryChangesHeader?
     var open: (String) -> Void = { _ in }
+    var canOpen: (String) -> Bool = { _ in true }
     var copy: (String) -> Void = { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string) }
     private var rows: [Change] = []
     private var root = ""
@@ -42,6 +43,11 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
     }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func selectionShouldChange(in tableView: NSTableView) -> Bool { interactive && !isDetached }
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        guard !updating, interactive, !isDetached, let table else { return }
+        let focus = rows.indices.contains(table.selectedRow) ? HistoryChangeFocus(context: key, path: rows[table.selectedRow].path) : nil
+        if state.focusedChange != focus { state.focusedChange = focus }
+    }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard rows.indices.contains(row), let column = tableColumn else { return nil }
@@ -67,7 +73,7 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
         guard interactive, !isDetached, rows.indices.contains(row) else { return nil }
         return .init(generation: generation, path: rows[row].path)
     }
-    func activate(_ action: HistoryChangeAction) { if valid(action) { open(action.path) } }
+    func activate(_ action: HistoryChangeAction) { if valid(action), canOpen(action.path) { open(action.path) } }
     private func valid(_ action: HistoryChangeAction) -> Bool { !isDetached && interactive && generation == action.generation && rows.contains { $0.path == action.path } }
     @objc func openSelected() { if let row = table?.selectedRow, let action = action(row: row) { activate(action) } }
     func handleKey(_ event: NSEvent) -> Bool {
@@ -77,7 +83,9 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
     func menu(row: Int) -> NSMenu? {
         guard let action = action(row: row) else { return nil }
         let menu = NSMenu()
-        for (title, selector) in [("Open in current scan", #selector(openItem(_:))), ("Copy location", #selector(copyItem(_:)))] {
+        let copy = ("Copy location", #selector(copyItem(_:)))
+        let actions = canOpen(action.path) ? [("Open in current scan", #selector(openItem(_:))), copy] : [copy]
+        for (title, selector) in actions {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
             item.target = self; item.representedObject = action; menu.addItem(item)
         }
@@ -92,6 +100,6 @@ final class HistoryChangesCoordinator: NSObject, NSTableViewDataSource, NSTableV
         table?.delegate = nil; table?.dataSource = nil; table?.target = nil; table?.doubleAction = nil
         table?.contextMenuProvider = nil; table?.keyHandler = nil; table?.reloadData()
         scroll?.didScroll = nil; header?.table = nil
-        table = nil; scroll = nil; header = nil; rows = []; open = { _ in }; copy = { _ in }
+        table = nil; scroll = nil; header = nil; rows = []; open = { _ in }; copy = { _ in }; canOpen = { _ in false }
     }
 }

@@ -82,4 +82,26 @@ struct NativeHistoryChangesTests {
         coordinator.update(rows: [.init(path: "/new", delta: 1)], key: "new", root: "/")
         #expect(coordinator.numberOfRows(in: view.table) == 0)
     }
+
+    @Test func aDifferentCurrentSourceKeepsCopyButRefusesFolderNavigation() throws {
+        let state = HistoryState()
+        let coordinator = HistoryChangesCoordinator(state: state)
+        let view = HistoryChangesContainer(coordinator: coordinator)
+        let recorded = "/Volumes/Archive/Project"
+        var opened: [String] = [], copied: [String] = []
+        coordinator.open = { opened.append($0) }; coordinator.copy = { copied.append($0) }
+        coordinator.update(rows: [.init(path: recorded, before: 2, after: 4, delta: 2)], key: "pair", root: "/Volumes/Archive")
+        view.table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        #expect(state.focusedChange == .init(context: "pair", path: recorded))
+        coordinator.canOpen = { _ in false }
+        let menu = try #require(coordinator.menu(row: 0))
+        #expect(menu.items.map(\.title) == ["Copy location"])
+        coordinator.openSelected()
+        let item = try #require(menu.items.first)
+        let action = try #require(item.action)
+        _ = NSApp.sendAction(action, to: item.target, from: item)
+        #expect(opened.isEmpty)
+        #expect(copied == [recorded])
+        coordinator.detach()
+    }
 }

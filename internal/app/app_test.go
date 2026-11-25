@@ -16,6 +16,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/clean"
+	"github.com/doguyilmaz/ebb/internal/history"
 	"github.com/doguyilmaz/ebb/internal/sources"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -765,6 +766,31 @@ func TestDiffWithoutEarlierScan(t *testing.T) {
 	d, err := a.Diff("", "", 0)
 	if err != nil || d.From != nil || len(d.Changes) != 0 || d.To.Root == "" {
 		t.Fatalf("a single scan compares with nothing yet: %+v %v", d, err)
+	}
+}
+
+func TestImplicitDiffUsesThePreviousScanOfTheSameFilesystem(t *testing.T) {
+	a, root := testApp(t)
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	write := func(identity string, minutes int) string {
+		t.Helper()
+		snapshot := history.Snapshot{Meta: history.Meta{Root: root, RootIdentity: identity, Time: now.Add(time.Duration(minutes) * time.Minute)}}
+		if err := a.History.Save(&snapshot); err != nil {
+			t.Fatal(err)
+		}
+		return snapshot.Meta.ID
+	}
+	first := write("volume-a", 1)
+	other := write("volume-b", 2)
+	write("", 3)
+	later := write("volume-a", 4)
+	result, err := a.Diff("", later, 0)
+	if err != nil || result.From == nil || result.From.ID != first || result.To.ID != later {
+		t.Fatalf("wrong comparison for a reused mount path: %+v %v", result, err)
+	}
+	result, err = a.Diff("", other, 0)
+	if err != nil || result.From != nil || len(result.Changes) != 0 {
+		t.Fatalf("a new source must have no implicit comparison: %+v %v", result, err)
 	}
 }
 

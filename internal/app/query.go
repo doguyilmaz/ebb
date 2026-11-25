@@ -316,8 +316,8 @@ func (a *App) ChooseFolder(ctx context.Context, purpose string) (string, error) 
 	return a.Links.Display(p), nil
 }
 
-// Diff compares two snapshots; empty IDs mean the newest one and the scan of
-// the same folder before it.
+// Diff compares two snapshots; empty IDs mean the newest one and the previous
+// scan of the same source.
 func (a *App) Diff(fromID, toID string, minDelta uint64) (api.DiffResponse, error) {
 	metas, err := a.History.List()
 	if err != nil {
@@ -338,8 +338,10 @@ func (a *App) Diff(fromID, toID string, minDelta uint64) (api.DiffResponse, erro
 		if from, err = a.History.Load(fromID); err != nil {
 			return api.DiffResponse{}, ErrNotInScan
 		}
-	} else if from, err = a.History.Previous(to.Meta.Root, to.Meta.Time); err != nil {
-		return api.DiffResponse{To: to.Meta, Changes: []history.Change{}}, nil
+	} else {
+		if from, err = a.History.PreviousIn(metas, to.Meta); err != nil {
+			return api.DiffResponse{To: to.Meta, Changes: []history.Change{}}, nil
+		}
 	}
 	changes := history.Explaining(history.Diff(from, to, minDelta))
 	if changes == nil {

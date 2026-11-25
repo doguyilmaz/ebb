@@ -19,6 +19,9 @@ enum OverviewReadResult: Sendable {
             case .comparison:
                 let comparison: DiffResponse = try await client.get(DiskFormat.query("/history/diff", ["to": snapshotID]))
                 guard comparison.to.id == snapshotID else { throw EbbClientError.invalidResponse }
+                if let from = comparison.from, !HistoryScanSource(comparison.to).contains(from) {
+                    return .comparison(.init(to: comparison.to))
+                }
                 return .comparison(comparison)
             case .map:
                 let map: DiskSlice = try await client.get("/tree?depth=3&maxNodes=100&minShare=0")

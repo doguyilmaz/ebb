@@ -6,7 +6,7 @@ import Foundation
 final class HistoryState: ObservableObject {
     @Published var from = ""
     @Published var to = ""
-    @Published var root = ""
+    @Published var source: HistoryScanSource?
     @Published var diff: DiffResponse?
     @Published var loading = false
     @Published var error: String?
@@ -14,22 +14,34 @@ final class HistoryState: ObservableObject {
     @Published var changeFilter: HistoryChangeFilter = .all
     @Published var comparisonAttempt = 0
     var comparisonRequest = UUID()
+    var comparisonKey: HistoryComparisonKey?
     var changeContext = ""
     var changePosition: CGFloat = 0
+    @Published var focusedChange: HistoryChangeFocus?
 
-    func snapshots(in all: [Meta]) -> [Meta] { all.filter { $0.root == root } }
+    func snapshots(in all: [Meta]) -> [Meta] {
+        guard let source else { return [] }
+        return all.filter(source.contains)
+    }
 
-    func reconcile(in all: [Meta], preferredRoot: String?) {
-        if !all.contains(where: { $0.root == root }) {
-            root = preferredRoot.flatMap { preferred in all.contains(where: { $0.root == preferred }) ? preferred : nil } ?? all.first?.root ?? ""
+    func reconcile(in all: [Meta], preferred: Meta?) {
+        if source == nil || snapshots(in: all).isEmpty {
+            let exact = preferred.map(HistoryScanSource.init)
+            if let exact, all.contains(where: exact.contains) { source = exact }
+            else { source = (all.first { $0.root == preferred?.root } ?? all.first).map(HistoryScanSource.init) }
         }
         let matching = snapshots(in: all)
         if !matching.contains(where: { $0.id == to }) { to = matching.first?.id ?? "" }
         if !matching.contains(where: { $0.id == from && $0.id != to }) { from = matching.first(where: { $0.id != to })?.id ?? "" }
     }
     func pick(_ snapshot: Meta, in snapshots: [Meta]) {
-        guard snapshot.id != from && snapshot.id != to else { return }
-        let end = snapshots.first(where: { $0.id == to })?.time ?? ""
-        if snapshot.time > end { to = snapshot.id } else { from = snapshot.id }
+        guard source?.contains(snapshot) == true, snapshot.id != from && snapshot.id != to else { return }
+        let end = snapshots.first(where: { $0.id == to }).map { DiskFormat.timestamp($0.time) } ?? 0
+        if DiskFormat.timestamp(snapshot.time) > end { to = snapshot.id } else { from = snapshot.id }
     }
+}
+
+struct HistoryChangeFocus: Equatable {
+    let context: String
+    let path: String
 }

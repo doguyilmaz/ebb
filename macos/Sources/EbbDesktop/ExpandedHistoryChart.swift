@@ -7,25 +7,18 @@ struct ExpandedHistoryChart: View {
 
     init(store: EbbStore) { self.store = store; state = store.historyState }
     private var snapshots: [Meta] { state.snapshots(in: store.history) }
-    private var includeSeconds: Bool { DiskFormat.sharesMinute(snapshots.map(\.time)) }
-    private func snapshotLabel(_ snapshot: Meta) -> String { includeSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time) }
 
     var body: some View {
         GeometryReader { geometry in
             VStack(spacing: 20) {
-                HStack(spacing: 20) {
-                    if snapshots.count > 1 {
-                    Picker("From", selection: $state.from) {
-                        ForEach(snapshots.filter { $0.id != state.to }) { Text(snapshotLabel($0)).tag($0.id) }
-                    }.frame(maxWidth: 300)
-                    Picker("To", selection: $state.to) {
-                        ForEach(snapshots.filter { $0.id != state.from }) { Text(snapshotLabel($0)).tag($0.id) }
-                    }.frame(maxWidth: 300)
-                    } else if let snapshot = snapshots.first {
-                        Text(DiskFormat.date(snapshot.time)).font(.system(size: 14, weight: .medium))
+                if snapshots.count > 1 {
+                    HistoryScanPairPicker(state: state, snapshots: snapshots)
+                } else if let snapshot = snapshots.first {
+                    HStack {
+                        Text(DiskFormat.date(snapshot.time)).font(EbbTheme.body.weight(.medium))
+                        Spacer()
+                        Text("1 scan").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     }
-                    Spacer()
-                    Text("\(snapshots.count) \(snapshots.count == 1 ? "scan" : "scans")").font(.callout).foregroundStyle(EbbTheme.muted)
                 }
                 HistoryTimeline(snapshots: snapshots, from: state.from, to: state.to, pick: { state.pick($0, in: snapshots) }, height: max(150, geometry.size.height - 60))
             }

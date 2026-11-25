@@ -14,14 +14,14 @@ type growth struct{}
 func (growth) ID() string { return "growth" }
 func (growth) Pass() int  { return 2 }
 
-// Detect compares the tree with the previous snapshot of the same root and
+// Detect compares the tree with the previous snapshot of the same source and
 // names the deepest folders that grew by 1 GiB and 20 % or more.
 func (growth) Detect(_ context.Context, c *Context) ([]finding.Finding, error) {
 	if c.History == nil {
 		return nil, nil
 	}
 	root := c.Links.Display(c.Tree.RootPath())
-	prev, err := c.History.Previous(root, c.Now)
+	prev, err := c.History.Previous(history.Meta{Root: root, RootIdentity: c.RootIdentity, Time: c.Now})
 	if err != nil {
 		return nil, nil
 	}

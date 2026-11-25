@@ -177,14 +177,20 @@ func (s *Store) Load(id string) (*Snapshot, error) {
 	return &snap, nil
 }
 
-// Previous is the newest snapshot of root taken before t.
-func (s *Store) Previous(root string, t time.Time) (*Snapshot, error) {
+// Previous is the newest snapshot taken before the reference scan of the same source.
+func (s *Store) Previous(reference Meta) (*Snapshot, error) {
 	metas, err := s.List()
 	if err != nil {
 		return nil, err
 	}
+	return s.PreviousIn(metas, reference)
+}
+
+// PreviousIn uses an index already read by the caller. An empty identity
+// matches only other scans that did not record an identity.
+func (s *Store) PreviousIn(metas []Meta, reference Meta) (*Snapshot, error) {
 	for _, m := range metas {
-		if m.Root == root && m.Time.Before(t) {
+		if m.Root == reference.Root && m.RootIdentity == reference.RootIdentity && m.Time.Before(reference.Time) {
 			return s.Load(m.ID)
 		}
 	}

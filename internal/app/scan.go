@@ -188,7 +188,7 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	} else {
 		vol.Scanned = rootNode.Unique
 	}
-	findings, errs := a.inspectFindings(ctx, t, vol, started)
+	findings, errs := a.inspectFindings(ctx, t, vol, started, expectedRoot)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

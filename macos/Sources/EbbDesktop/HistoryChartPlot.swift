@@ -27,8 +27,9 @@ struct HistoryChartPlot: View {
                 .interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2)).foregroundStyle(EbbTheme.tide)
             PointMark(x: .value("Scan", date), y: .value("Visible", Double(snapshot.scanned)))
                 .symbolSize(snapshot.id == from || snapshot.id == to ? 55 : 18)
-                .foregroundStyle(snapshot.id == from || snapshot.id == to ? EbbTheme.tide : EbbTheme.tide.opacity(0.5))
-                .accessibilityLabel(showSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time)).accessibilityValue(DiskFormat.bytes(snapshot.scanned))
+                .foregroundStyle(snapshot.id == to ? EbbTheme.tide : snapshot.id == from ? EbbTheme.ink : EbbTheme.tide.opacity(0.5))
+                .accessibilityLabel(showSeconds ? DiskFormat.dateWithSeconds(snapshot.time) : DiskFormat.date(snapshot.time))
+                .accessibilityValue((snapshot.id == from ? "From, " : snapshot.id == to ? "To, " : "") + DiskFormat.bytes(snapshot.scanned))
         }
         .chartYScale(domain: 0...max(1, Double(snapshots.map(\.scanned).max() ?? 1)) * 1.15)
         .chartYAxis {

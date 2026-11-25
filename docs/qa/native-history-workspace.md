@@ -1,4 +1,28 @@
-# Native history comparison and restore ownership — 0.8.20 / 266
+# Native history comparison and restore ownership
+
+## Compare scans from the same source
+
+Build **0.8.223 /469** brings History into the shared Storage and Browse frame. The trend identifies the recorded path. The comparison shows the difference between the two saved scanned sizes beside its From and To pickers. Swap scans reverses the comparison. Individual folder changes remain in the native, searchable table.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Scan records were grouped by path | A recorded filesystem identity creates its own scan source | Two disks mounted at the same path can have different storage histories. |
+| Growth was visible in the trend and individual folder rows | The selected pair has its own signed scanned-size difference | The total is derived from the two scan sizes. Folder rows can overlap. |
+| Opening a row relied on a double-click, Enter or a context menu | Open in Browse is visible beside the list and is available when the current scan covers that source | The action opens the current folder. Copy location remains available for an older source. |
+
+Records without a stored filesystem identity remain comparable within their path group. The helper uses the same source lookup for automatic comparisons and growth findings. An explicit pair sent by other API callers keeps its existing contract. The native app checks the source and scan IDs in the response before showing rows. A regression reproduced a false +3.1 GB growth finding from a different source at the same path. The corrected case still reports growth when the two identities match.
+
+The minimum-width comparison uses the same mounted fixture and window dimensions. [Build 468 History](images/history468-light.png), [build 469 History](images/history469-light.png), [build 469 long paths in dark appearance](images/history469-long-dark.png).
+
+Foreground acceptance used an isolated native debug bundle with the exact helper from prepared build 469. Two saves of the first APFS image showed one changed folder and an 18,874,368-byte increase. Swap scans reversed the sign. Selecting the folder and pressing Open in Browse showed its exact path under `/private/tmp`. The live test caught Foundation shortening that path to `/tmp` during validation. The final check compares the recorded path components and rejects traversal segments.
+
+A second APFS image then replaced the first at the same mount path. The helper returned no implicit comparison across the two identities. History retained the first image's comparison, identified the current scan as another source and disabled Open in Browse. Both sources were visible in the picker. Selecting the second showed its single saved scan. The final package's helper and aligned source picker passed the archived-source replay. All three fixture files retained their SHA-256 hashes. Both test images were detached afterward.
+
+The full Swift run passed 860 XCTest and 269 Swift Testing functions, with seven optional XCTest skips. After the final picker alignment, 26 minimum-size layout states passed in light and dark. At 1112 × 704 points the matched loading, comparison, failure and filter states retained a 222-point list viewport. The list regression mounts 10,000 changes and checks native cell reuse and scroll position. Go tests passed in 30 packages, including race runs for app, detect, history and server. The final packaged helper passed the bound-scan smoke check.
+
+Both prepared apps passed strict signature checks. Build 468 retained its executable, helper and metadata fingerprints. The checkpoint's test bundle, disk images, build scratch and logs were removed after the checks. The four scratch directories contained 1.93 GB of allocated blocks. Whole-app frame timing remains open.
+
+## Earlier history comparison
 
 Implemented in the existing `feat/native-workspace` checkout on 2026-11-14. This is a focused native History redesign and asynchronous restore/comparison ownership pass within the continuing product audit. It does not complete the broader Removed files receipt redesign or reference-feature inventory.
 

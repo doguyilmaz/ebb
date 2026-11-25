@@ -28,6 +28,7 @@ final class HistoryChangesContainer: NSView {
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
         scroll.verticalScroller?.controlSize = .small
         scroll.documentView = table
+        ScrollBottomFadeView.install(in: scroll, color: EbbTheme.nativePanel, bottomPadding: 10)
         scroll.didScroll = { [weak coordinator] in coordinator?.didScroll($0) }
         header.table = table; coordinator.table = table; coordinator.scroll = scroll; coordinator.header = header
         addSubview(header); addSubview(scroll)
