@@ -49,7 +49,11 @@ struct PlanReviewView: View {
     private var approvedElsewhere: Bool { approveOnly && plan.approved }
     private var busy: Bool { running || discarding }
     private var readingDetails: Bool { details != nil }
-    private var reviewHeight: CGFloat { min(640, 340 + CGFloat(max(1, plan.items.count)) * 110) }
+    private var groupsActions: Bool { actions.tallies.count > 1 }
+    private var reviewHeight: CGFloat {
+        let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
+        return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings)
+    }
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
         if approvedElsewhere { return "Waiting for the client" }
@@ -67,6 +71,17 @@ struct PlanReviewView: View {
     }
 
     var body: some View {
+        ScrollViewReader { scroll in review(using: scroll) }
+            .frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
+            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
+            .onExitCommand {
+                if showingExecutionIssue { showingExecutionIssue = false }
+                else if readingDetails { closeDetails() }
+                else if !busy { dismiss() }
+            }
+    }
+
+    private func review(using scroll: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(EbbTheme.display).tracking(-0.65).accessibilityAddTraits(.isHeader)
@@ -94,7 +109,10 @@ struct PlanReviewView: View {
             .padding(.bottom, 10)
 
             PlanReviewSummary(tallies: result.map(PlanReviewTally.completed) ?? actions.tallies,
-                              bytes: result?.freed ?? plan.bytes, completed: result != nil)
+                              bytes: result?.freed ?? plan.bytes, completed: result != nil,
+                              jump: groupsActions && result == nil ? { action in
+                                  EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
+                              } : nil, jumpDisabled: busy || readingDetails)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
             VStack(spacing: 0) {
@@ -118,13 +136,7 @@ struct PlanReviewView: View {
                     EmptyView()
                 }
             }
-        }.frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
-            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
-            .onExitCommand {
-                if showingExecutionIssue { showingExecutionIssue = false }
-                else if readingDetails { closeDetails() }
-                else if !busy { dismiss() }
-            }
+        }
     }
 
     @ViewBuilder private var reviewFooter: some View {
@@ -245,6 +257,18 @@ struct PlanReviewView: View {
                         }
                     } else if plan.items.isEmpty {
                         Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+                    } else if groupsActions {
+                        ForEach(PlanReviewAction.allCases, id: \.self) { action in
+                            if let indices = actions.itemIndices[action] {
+                                Section {
+                                    ForEach(indices, id: \.self) { index in
+                                        itemRow(index, showsSafety: actions.uniformSafety == nil)
+                                    }
+                                } header: {
+                                    actionHeading(action).id(action)
+                                }
+                            }
+                        }
                     } else {
                         ForEach(plan.items.indices, id: \.self) { index in
                             itemRow(index, showsSafety: actions.uniformSafety == nil)
@@ -255,6 +279,15 @@ struct PlanReviewView: View {
                 .background(RetainedScrollVisibility(visible: !readingDetails).frame(width: 0, height: 0))
             }.frame(maxHeight: .infinity)
         }
+    }
+
+    private func actionHeading(_ action: PlanReviewAction) -> some View {
+        Text(action.title).font(EbbTheme.caption.weight(.semibold))
+            .foregroundStyle(action.tone == .caution ? EbbTheme.warning : EbbTheme.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .background(EbbTheme.raised)
     }
 
     private func itemRow(_ index: Int, showsSafety: Bool, unprocessed: Bool = false) -> some View {

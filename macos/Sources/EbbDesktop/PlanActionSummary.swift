@@ -8,6 +8,7 @@ struct PlanReviewTally: Equatable {
     let title: String
     let count: Int
     var tone: Tone = .action
+    var action: PlanReviewAction? = nil
 
     static func completed(_ result: PlanResult) -> [Self] {
         let trashed = result.ops.lazy.filter { $0.result == "done" && $0.action == "trash" }.count
@@ -24,6 +25,7 @@ struct PlanReviewTally: Equatable {
 struct PlanActionSummary {
     let runnableCount: Int
     let tallies: [PlanReviewTally]
+    let itemIndices: [PlanReviewAction: [Int]]
     let uniformSafety: String?
     private let kinds: Set<String>
 
@@ -31,28 +33,25 @@ struct PlanActionSummary {
     var needsCaution: Bool { runnableCount > 0 && !movesToTrash }
 
     init(plan: Plan) {
-        var counts: [String: Int] = [:]
-        for item in plan.items where item.blocked == nil && item.action.kind != "manual" {
-            counts[item.action.kind, default: 0] += 1
+        var kinds: Set<String> = []
+        var itemIndices: [PlanReviewAction: [Int]] = [:]
+        for (index, item) in plan.items.enumerated() {
+            let action = PlanReviewAction(item: item)
+            itemIndices[action, default: []].append(index)
+            if action != .kept { kinds.insert(item.action.kind) }
         }
-        let count = counts.values.reduce(0, +)
-        let trash = counts["trash", default: 0]
-        let permanent = counts["delete", default: 0] + counts["empty-trash", default: 0]
-        let tools = counts["command", default: 0]
-        runnableCount = count
-        kinds = Set(counts.keys)
+        self.itemIndices = itemIndices
+        self.kinds = kinds
+        runnableCount = plan.items.count - (itemIndices[.kept]?.count ?? 0)
         if let safety = plan.items.first?.safety, plan.items.allSatisfy({ $0.safety == safety }) {
             uniformSafety = safety
         } else {
             uniformSafety = nil
         }
-        tallies = [
-            PlanReviewTally(title: "To Trash", count: trash),
-            PlanReviewTally(title: "Permanent deletion", count: permanent, tone: .caution),
-            PlanReviewTally(title: "Cleanup tools", count: tools, tone: .caution),
-            PlanReviewTally(title: "Other actions", count: count - trash - permanent - tools, tone: .caution),
-            PlanReviewTally(title: "Kept", count: plan.items.count - count, tone: .kept)
-        ].filter { $0.count > 0 }
+        tallies = PlanReviewAction.allCases.compactMap { action in
+            guard let indices = itemIndices[action] else { return nil }
+            return PlanReviewTally(title: action.title, count: indices.count, tone: action.tone, action: action)
+        }
     }
 
     var actionTitle: String {
@@ -63,7 +62,7 @@ struct PlanActionSummary {
         case ["empty-trash"]: return "Empty Trash"
         case ["command"]: return "Run cleanup tools"
         case []: return "No actions to run"
-        default: return "Run reviewed actions"
+        default: return "Run \(runnableCount.formatted()) actions"
         }
     }
 

@@ -1,0 +1,36 @@
+import EbbCore
+
+enum PlanReviewAction: String, CaseIterable {
+    case trash, permanent, tool, other, kept
+
+    init(item: PlanItem) {
+        if item.blocked != nil || item.action.kind == "manual" {
+            self = .kept
+            return
+        }
+        switch item.action.kind {
+        case "trash": self = .trash
+        case "delete", "empty-trash": self = .permanent
+        case "command": self = .tool
+        default: self = .other
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .trash: "To Trash"
+        case .permanent: "Permanent deletion"
+        case .tool: "Cleanup tools"
+        case .other: "Other actions"
+        case .kept: "Kept"
+        }
+    }
+
+    var tone: PlanReviewTally.Tone {
+        switch self {
+        case .trash: .action
+        case .kept: .kept
+        default: .caution
+        }
+    }
+}

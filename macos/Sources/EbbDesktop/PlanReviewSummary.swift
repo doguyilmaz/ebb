@@ -4,6 +4,9 @@ struct PlanReviewSummary: View {
     let tallies: [PlanReviewTally]
     let bytes: UInt64
     let completed: Bool
+    var jump: ((PlanReviewAction) -> Void)?
+    var jumpDisabled = false
+    @FocusState private var focusedAction: PlanReviewAction?
 
     var body: some View {
         HStack(spacing: 18) {
@@ -14,16 +17,9 @@ struct PlanReviewSummary: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     composition
-                    HStack(alignment: .top, spacing: 16) {
+                    HStack(alignment: .top, spacing: 10) {
                         ForEach(tallies, id: \.title) { tally in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tally.count.formatted()).font(EbbTheme.heading).monospacedDigit()
-                                Text(tally.title).font(EbbTheme.caption)
-                                    .foregroundStyle(tally.tone == .caution ? EbbTheme.warning : EbbTheme.secondary)
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(tally.count.formatted()) \(tally.title)")
+                            tallyView(tally)
                         }
                     }
                 }
@@ -42,6 +38,42 @@ struct PlanReviewSummary: View {
         .padding(.horizontal, 16)
         .frame(height: 66)
         .modifier(StorageWorkspacePanel())
+    }
+
+    @ViewBuilder private func tallyView(_ tally: PlanReviewTally) -> some View {
+        let label = "\(tally.count.formatted()) \(tally.title)"
+        if let jump, let action = tally.action {
+            Button { jump(action) } label: {
+                tallyLabel(tally, navigates: true)
+                    .padding(.horizontal, 7).padding(.vertical, 3)
+            }
+            .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: focusedAction == action))
+            .focused($focusedAction, equals: action)
+            .disabled(jumpDisabled)
+            .accessibilityLabel(label)
+            .accessibilityHint("Show these items in the list below.")
+            .accessibilityIdentifier("review.action.\(action.rawValue)")
+        } else {
+            tallyLabel(tally, navigates: false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private func tallyLabel(_ tally: PlanReviewTally, navigates: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(tally.count.formatted()).font(EbbTheme.heading).monospacedDigit()
+                if navigates {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.tide)
+                        .accessibilityHidden(true)
+                }
+            }
+            Text(tally.title).font(EbbTheme.caption)
+                .foregroundStyle(tally.tone == .caution ? EbbTheme.warning : EbbTheme.secondary)
+        }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private var composition: some View {

@@ -14,12 +14,13 @@ final class PlanActionSummaryTests: XCTestCase {
         let summary = PlanActionSummary(plan: plan)
         XCTAssertEqual(summary.runnableCount, 5)
         XCTAssertEqual(summary.tallies, [
-            .init(title: "To Trash", count: 1),
-            .init(title: "Permanent deletion", count: 2, tone: .caution),
-            .init(title: "Cleanup tools", count: 1, tone: .caution),
-            .init(title: "Other actions", count: 1, tone: .caution),
-            .init(title: "Kept", count: 2, tone: .kept)
+            .init(title: "To Trash", count: 1, action: .trash),
+            .init(title: "Permanent deletion", count: 2, tone: .caution, action: .permanent),
+            .init(title: "Cleanup tools", count: 1, tone: .caution, action: .tool),
+            .init(title: "Other actions", count: 1, tone: .caution, action: .other),
+            .init(title: "Kept", count: 2, tone: .kept, action: .kept)
         ])
+        XCTAssertEqual(summary.itemIndices, [.trash: [0], .permanent: [1, 2], .tool: [4], .other: [6], .kept: [3, 5]])
     }
 
     func testResultCountsTrashOnlyWithACompletedTrashOperation() {
@@ -56,7 +57,7 @@ final class PlanActionSummaryTests: XCTestCase {
             XCTAssertFalse(mixed.movesToTrash)
             XCTAssertTrue(mixed.needsCaution)
             XCTAssertTrue(mixed.recoveryNote.contains("Other actions have no Undo"))
-            XCTAssertEqual(mixed.actionTitle, "Run reviewed actions")
+            XCTAssertEqual(mixed.actionTitle, "Run 2 actions")
         }
         let kept = summary([manual, blocked])
         XCTAssertFalse(kept.movesToTrash)

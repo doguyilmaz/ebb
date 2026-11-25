@@ -235,7 +235,7 @@ final class AppReviewPresentationTests: XCTestCase {
             for label in labels { XCTAssertNotNil(tops[label], label) }
             let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
             for y in tallyYs { XCTAssertEqual(y, tallyYs[0], accuracy: 2) }
-            let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently", "Run reviewed actions"])
+            let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently", "Run 4 actions"])
             for (directory, action, effect) in [("Project North", "Move to Trash", "Restore from Trash"), ("Project South", "Delete permanently", "No Undo in ebb")] {
                 let action = try XCTUnwrap(rows[action], action)
                 let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
@@ -248,7 +248,7 @@ final class AppReviewPresentationTests: XCTestCase {
                 let details = try RenderedViewText.frames(in: host, labels: [directory, effect], region: detailsRegion)
                 XCTAssertLessThan(try XCTUnwrap(details[directory], directory).maxX, try XCTUnwrap(details[effect], effect).minX)
             }
-            XCTAssertNotNil(rows["Run reviewed actions"])
+            XCTAssertNotNil(rows["Run 4 actions"])
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -268,7 +268,7 @@ final class AppReviewPresentationTests: XCTestCase {
                         items: items, bytes: 8192, needsApproval: true)
         for scheme in [ColorScheme.light, .dark] {
             let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
-            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 560),
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 616),
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let pairs = [(branches[0], "Move to Trash"), (branches[1], "Delete permanently")]
