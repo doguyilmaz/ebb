@@ -54,7 +54,8 @@ struct EbbWorkspaceView: View {
             }
             ReviewQueueButton(store: store).fixedSize()
             let selected = store.selectedPaths.count + store.selectedFindings.count
-            if selected > 0 {
+            let reviewsInBrowse = store.displayedSection == .explore && store.expandedChart == nil
+            if selected > 0 && !reviewsInBrowse {
                 Button("Review \(selected) selected") {
                     let request = store.cleanupSelection
                     Task { await store.plan(request) }

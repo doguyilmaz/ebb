@@ -179,10 +179,15 @@ struct ExploreView: View {
             ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime,
                 parent: store.browseParentPath, hover: state.mapHover, open: open)
                 .padding(.horizontal, 8)
-            Button { state.detailTarget = PathDetailTarget(path: path) } label: {
-                Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
-            }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
-                .disabled(root == nil || store.browseChartIsStale).padding(.horizontal, 8).frame(width: inspectorWidth, alignment: .trailing)
+            HStack(spacing: 10) {
+                Button { state.detailTarget = PathDetailTarget(path: path) } label: {
+                    Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
+                }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
+                    .disabled(root == nil || store.browseChartIsStale)
+                    .frame(width: 118, alignment: .leading)
+                Spacer(minLength: 0)
+                BrowseSelectionReview(store: store)
+            }.padding(.horizontal, 8).frame(width: inspectorWidth)
         }.frame(height: StorageWorkspaceLayout.footerHeight)
     }
 
@@ -301,12 +306,15 @@ struct ExploreView: View {
     }
 
     private var fileFooter: some View {
-        let showSelectionHint = fileResultsReady && !visible.isEmpty
+        let showSelectionHint = fileResultsReady && !visible.isEmpty && store.selectedPaths.isEmpty && store.selectedFindings.isEmpty
         return HStack(spacing: 12) {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
-            Text("Space to include in cleanup").help("Click or use arrow keys to highlight. Space adds or removes highlighted items from cleanup. Return opens a folder or file details.")
-                .opacity(showSelectionHint ? 1 : 0).accessibilityHidden(!showSelectionHint)
+            if showSelectionHint {
+                Label("Check files to include them", systemImage: "checkmark.square")
+                    .help("Click a checkbox or press Space on a highlighted row. Return opens a folder or file details.")
+            }
+            BrowseSelectionReview(store: store)
         }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1)
             .padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }

@@ -607,6 +607,68 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testBrowseKeepsTheReviewActionBesideTheResultsAndShowsItsScope() async throws {
+        let labels = ["Review selection", "Check files to include them", "2 from Browse", "1 suggestion", "Folder details", "Review 3 selected"]
+        for dark in [false, true] {
+            for width in [1112.0, 1292.0] {
+                await DesktopTransport.shared.reset()
+                let root = "/scan"
+                let store = try fixture(path: root)
+                store.section = .explore
+                await store.load()
+                let suite = "ebb.browse-review." + UUID().uuidString
+                let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+                defer { defaults.removePersistentDomain(forName: suite) }
+                defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+                let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store)
+                    .defaultAppStorage(defaults).environment(\.colorScheme, dark ? .dark : .light),
+                    size: CGSize(width: width, height: 704), appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+                let table = try XCTUnwrap(table(in: host))
+                let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)
+                let initial = try RenderedViewText.frames(in: host, labels: labels)
+                let actionBefore = try XCTUnwrap(initial["Review selection"])
+                XCTAssertNotNil(initial["Check files to include them"])
+                let bounds = table.convert(table.bounds, to: host)
+                let stage = "review-\(dark ? "dark" : "light")-\(Int(width))"
+                try render(host, stage: stage + "-empty")
+
+                cell.check.performClick(nil)
+                XCTAssertEqual(store.selectedPaths, [cell.check.filePath])
+                store.selectedPaths.insert(root + "/Earlier folder/Client delivery.zip")
+                store.selectedFindings.insert("cache")
+                host.layoutSubtreeIfNeeded()
+                let checked = try RenderedViewText.frames(in: host, labels: labels)
+                let action = try XCTUnwrap(checked["Review selection"])
+                XCTAssertNil(checked["Review 3 selected"], "Browse should have one review action")
+                XCTAssertNotNil(checked["2 from Browse"])
+                XCTAssertNotNil(checked["1 suggestion"])
+                XCTAssertEqual(actionBefore.midX, action.midX, accuracy: 3)
+                XCTAssertEqual(actionBefore.midY, action.midY, accuracy: 3)
+                XCTAssertTrue(host.bounds.contains(action))
+                XCTAssertTrue(table === self.table(in: host))
+                XCTAssertEqual(table.convert(table.bounds, to: host), bounds)
+                try render(host, stage: stage + "-list")
+
+                defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+                await waitForLayout(in: host) { self.table(in: host) == nil }
+                let chart = try RenderedViewText.frames(in: host, labels: labels)
+                let chartAction = try XCTUnwrap(chart["Review selection"])
+                let details = try XCTUnwrap(chart["Folder details"])
+                XCTAssertNotNil(chart["2 from Browse"])
+                XCTAssertNotNil(chart["1 suggestion"])
+                XCTAssertLessThan(details.maxX, chartAction.minX)
+                XCTAssertEqual(chartAction.midX, action.midX, accuracy: 3)
+                XCTAssertEqual(chartAction.midY, action.midY, accuracy: 3)
+                XCTAssertEqual(store.selectedPaths, [cell.check.filePath, root + "/Earlier folder/Client delivery.zip"])
+                XCTAssertEqual(store.selectedFindings, ["cache"])
+                try render(host, stage: stage + "-rings")
+                await store.stop()
+            }
+        }
+    }
+
     func testChangedDiskOffersTheSavedMapAndAChoiceWithoutMovingBrowse() async throws {
         await DesktopTransport.shared.reset()
         let root = "/scan"
@@ -848,6 +910,13 @@ final class BrowseFirstEntryTests: XCTestCase {
             let left = try XCTUnwrap(RenderedHeadingPixels.leadingEdges(in: host, headings: [title]).first)
             let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [title]).first)
             content["Contents"] = CGRect(origin: CGPoint(x: left, y: top), size: title.size)
+        }
+        if let details = content["Folder details"] {
+            // The color change from disabled to ready changes Vision's leading
+            // box by a few points. Compare the text's painted trailing edge.
+            let right = try XCTUnwrap(RenderedHeadingPixels.trailingEdges(in: host, headings: [details], minimumContrast: 0.12).first)
+            let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [details], minimumContrast: 0.12).first)
+            content["Folder details"] = CGRect(origin: CGPoint(x: right, y: top), size: details.size)
         }
         return header.merging(content) { first, _ in first }
     }
