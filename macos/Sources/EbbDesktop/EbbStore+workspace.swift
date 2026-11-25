@@ -39,6 +39,7 @@ extension EbbStore {
         defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
         if exploreState.filter != filter { exploreState.filter = filter }
         expandedChart = nil
+        exploreState.mapFocusRequest = nil
         if canUseBrowseChart(at: path, revision: resultsRevision), browseChartSlice?.path == path,
            pendingFolderPath == nil, exploreState.folderFailure == nil { return }
         await openFolder(path)

@@ -11,6 +11,9 @@ final class DiskMapNSView: NSView {
     var reveal: (String) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }
     var allowsLiveFileActions: () -> Bool = { true }
     var escape: (() -> Void)?
+    var keyboardFocusOnLayout: ((DiskMapNSView) -> Void)? {
+        didSet { if keyboardFocusOnLayout != nil { needsLayout = true } }
+    }
     var showContents: ((String) -> Void)? {
         didSet {
             if (oldValue == nil) != (showContents == nil) { accessibilityChanged = true; needsLayout = true }
@@ -104,6 +107,15 @@ final class DiskMapNSView: NSView {
             highlight(index, animated: false, controlsCursor: false)
         }
         updateCenterReadout()
+        if readyForInteraction, window != nil, let focus = keyboardFocusOnLayout {
+            keyboardFocusOnLayout = nil
+            focus(self)
+        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil && keyboardFocusOnLayout != nil { needsLayout = true }
     }
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
@@ -344,6 +356,7 @@ final class DiskMapNSView: NSView {
         regionLayers = []; layersByPath = [:]; regions = []; configuration = nil; renderedLayout = nil
         hierarchy = DiskMapHierarchy()
         hovered = nil; toolTip = nil; keyboardNavigation = nil
+        keyboardFocusOnLayout = nil
         hoverIndices.removeAll()
         pathMorph = nil
         cleanupSelection = .constant([])

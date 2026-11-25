@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.314 /560** transfers keyboard focus between the standard and expanded Browse maps. Escape restores the current folder and highlighted item in the original panel. The foreground walkthrough works in Rings, Blocks and Columns. [Verification](qa/native-browse-expansion-560.md).
+
 Checkpoint **0.8.313 /559** restores the departed folder in Browse's map, readout and Contents when going up with the keyboard. The footer keeps the destination in a reserved slot, and Blocks and Columns give parents a clearer branch tint. [Comparison and verification](qa/native-browse-parent-559.md).
 
 Checkpoint **0.8.312 /558** joins active and replaced change streams on exit and follows the current scan after a delayed startup read. The signed helper completed 24 alternating bound scans and cleared its marker directories at each of three exits. [Verification](qa/native-change-stream-shutdown-558.md).
@@ -352,6 +354,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Duplicates decision flow. Builds 452 and 455 keep the savings estimate off the kept file and give both locations, names and dates an aligned reading area. Repeated preview guidance moved to the shared heading. Live Compare and Groups preserved the keeper and stayed anchored in the isolated fixture. Continue with reference search, mixed preview availability, large galleries and dense PDF comparisons.
 - [x] Build 415 uses the Browse search appearance in the shared workspace search field. Apps, Homebrew and Clean up keep their field bounds in paired light and dark renders. Native typing, clear and focus behavior pass. [Evidence and renders](qa/native-workspace-search-and-browse.md).
 - [ ] Improve Blocks/Columns colors, hierarchy, side-list/chart relationships and pointer/trackpad response; preserve Rings, pane expansion and all features.
+- [x] Build 560 keeps keyboard focus and the live branch highlight through Browse map expansion and restoration. The original mounted map stays at the same bounds, and the keyboard walkthrough verifies all three drawing modes. [Verification](qa/native-browse-expansion-560.md).
 - [x] Build 559 keeps the Browse readout in place across parent availability and restores the exact departed branch without selecting it for cleanup. The isolated native fixture verifies the keyboard round trip in Rings, Blocks and Columns. [Comparison and verification](qa/native-browse-parent-559.md).
 - [x] Build 512 reclaims Columns' blank depth with the same 12 folders and 228 files used to reproduce it in signed 510 and 511. Resizing restores file tiles when they fit, and live drill-down, exact file access and keyboard return pass. [Evidence](qa/native-columns-visible-depth-512.md).
 - [x] Build 493 identifies the map-only Contents filter and gives it a direct handoff to the file list. Both layouts retain their exterior edges and the cleanup selection. [Evidence](qa/native-browse-contents-search-493.md).

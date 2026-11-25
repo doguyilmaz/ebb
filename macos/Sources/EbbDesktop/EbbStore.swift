@@ -28,6 +28,7 @@ final class EbbStore: ObservableObject {
         didSet {
             guard oldValue != section else { return }
             expandedChart = nil
+            if section != .explore { exploreState.mapFocusRequest = nil }
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
             if section != .apps { appsState.pendingURL = nil; appInspection.cancel() }
@@ -44,7 +45,18 @@ final class EbbStore: ObservableObject {
     func setDisplayedSection(_ target: SidebarSection) {
         if displayedSection != target { displayedSection = target }
     }
-    @Published var expandedChart: WorkspaceChart?
+    @Published var expandedChart: WorkspaceChart? {
+        willSet {
+            guard expandedChart != newValue else { return }
+            if section == .explore && (newValue == .explorer || expandedChart == .explorer && newValue == nil) {
+                // Capture the branch before publication retires the outgoing map's hover lease.
+                exploreState.mapFocusRequest = .init(expanded: newValue == .explorer, path: browsePath,
+                    revision: resultsRevision, highlight: exploreState.mapHover.current?.part.hoverItem)
+            } else {
+                exploreState.mapFocusRequest = nil
+            }
+        }
+    }
     @Published var status: Status?
     @Published var volume: StorageBreakdown?
     let capacityState = DiskCapacityState()

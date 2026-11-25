@@ -4,7 +4,16 @@ import Foundation
 
 @MainActor
 final class ExploreState: ObservableObject {
+    struct MapFocusRequest {
+        let id = UUID()
+        let expanded: Bool
+        let path: String
+        let revision: Int
+        let highlight: DiskMapHoverItem?
+    }
+
     let mapHover = DiskMapHoverState()
+    var mapFocusRequest: MapFocusRequest?
     var tableSortColumn = "size"
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
@@ -36,6 +45,7 @@ final class ExploreState: ObservableObject {
     }
 
     func reset() {
+        mapFocusRequest = nil
         mapHover.configure(nil)
         invalidateLargeFiles()
         invalidateDirectory()
