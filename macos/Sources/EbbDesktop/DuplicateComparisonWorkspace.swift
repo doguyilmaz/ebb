@@ -23,8 +23,8 @@ struct DuplicateComparisonWorkspace: View {
     private let railWidth: CGFloat = 300
 
     var body: some View {
-        let selectedIndex = matches.firstIndex { $0.id == choices.selectedGroupID } ?? 0
-        let selected = matches.indices.contains(selectedIndex) ? matches[selectedIndex] : nil
+        let selectedIndex = choices.visibleMatchIndex(in: matches)
+        let selected = selectedIndex.map { matches[$0] }
         let filterHit = selected.flatMap { filterHits[$0.id] }
         let revision = choices.resultRevision
         GeometryReader { geometry in
@@ -41,7 +41,7 @@ struct DuplicateComparisonWorkspace: View {
                     .background(EbbTheme.paper.opacity(0.5))
                 Divider()
             }
-            if let group = selected, let pair = choices.comparisonPair(in: group, filterHit: filterHit) {
+            if let selectedIndex, let group = selected, let pair = choices.comparisonPair(in: group, filterHit: filterHit) {
                 let extraCount = pair.extraCount
                 let keeper = pair.kept
                 let other = pair.compared

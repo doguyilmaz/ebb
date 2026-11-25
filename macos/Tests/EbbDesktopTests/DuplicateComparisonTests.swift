@@ -61,6 +61,70 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertTrue(choices.kept.isEmpty)
     }
 
+    func testGroupsHandoffSelectsTheImplicitFilteredMatchAndReturnOpensIt() throws {
+        let choices = DuplicateChoices(), hidden = group(1), visible = group(2)
+        choices.focus(hidden)
+        choices.compare(visible.copies[2].path, in: visible)
+        let revision = choices.resultRevision
+        choices.handoffToGroups([visible], revision: revision)
+
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let table = try XCTUnwrap(scroll.documentView as? DuplicateOutlineView)
+        var opened = 0
+        coordinator.openComparison = { opened += 1 }
+        coordinator.update([visible])
+        XCTAssertEqual(choices.selectedGroupID, visible.id)
+        XCTAssertEqual(table.selectedRow, 0)
+        XCTAssertEqual((table.item(atRow: 0) as? DuplicateOutlineNode)?.rowIdentity, .group(visible.id))
+        let press = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: 0, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        table.keyDown(with: press)
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(choices.comparison(in: visible)?.path, visible.copies[2].path)
+        XCTAssertTrue(choices.kept.isEmpty)
+
+        choices.handoffToGroups([], revision: revision)
+        XCTAssertEqual(choices.selectedGroupID, visible.id)
+        choices.resetResultChoices()
+        choices.handoffToGroups([hidden], revision: revision)
+        XCTAssertEqual(choices.selectedGroupID, visible.id)
+        XCTAssertNil(choices.takeGroupHandoff(), "A replaced result cannot transfer a pending selection")
+    }
+
+    func testGroupsHandoffRevealsAnOffscreenMatchAndKeepsAVisibleReadingPosition() throws {
+        let choices = DuplicateChoices()
+        let matches = (0..<140).map { group($0) }
+        let target = matches[80]
+        let revision = choices.resultRevision
+        choices.include(false, group: target, revision: revision)
+        choices.keep(target.copies[2].path, in: target)
+        choices.compare(target.copies[1].path, in: target)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 680, height: 280),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        defer { window.contentView = nil }
+        for savedPosition in [0.0, 5_200.0] {
+            let coordinator = DuplicateOutlineCoordinator(choices: choices)
+            coordinator.startsCollapsed = true
+            let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+            window.contentView = scroll
+            choices.scrollPosition = savedPosition
+            choices.handoffToGroups(matches, revision: revision)
+            coordinator.update(matches)
+            scroll.layoutSubtreeIfNeeded()
+
+            let table = try XCTUnwrap(scroll.documentView as? DuplicateOutlineView)
+            XCTAssertEqual(table.selectedRow, 80)
+            XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 80)))
+            XCTAssertEqual(table.numberOfRows, matches.count, "Reveal leaves collapsed groups collapsed")
+            if savedPosition > 0 { XCTAssertEqual(scroll.contentView.bounds.minY, savedPosition, accuracy: 1) }
+            XCTAssertEqual(choices.kept[target.id], target.copies[2].path)
+            XCTAssertEqual(choices.comparison(in: target)?.path, target.copies[1].path)
+            XCTAssertEqual(choices.skippedGroups, [target.id])
+            XCTAssertNil(choices.takeGroupHandoff())
+        }
+    }
+
     func testOldKeepMenuCannotReapplyAChoiceAfterTheResultChangesAtTheSamePaths() throws {
         let choices = DuplicateChoices(), match = group(1)
         let coordinator = DuplicateOutlineCoordinator(choices: choices)

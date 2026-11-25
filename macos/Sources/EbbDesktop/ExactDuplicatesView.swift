@@ -25,6 +25,7 @@ struct ExactDuplicatesView: View {
         let presentation = projection.display(request, keeping: choices.kept)
         let current = presentation.projection
         let visible = current.groups
+        let resultRevision = choices.resultRevision
         let scope = DuplicateReviewScope(current, skipping: choices.skippedGroups, keeping: choices.kept)
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
@@ -36,6 +37,9 @@ struct ExactDuplicatesView: View {
                 HStack(spacing: 2) {
                     ForEach([(true, "Compare"), (false, "Groups")], id: \.0) { value, label in
                         Button {
+                            if comparison && !value {
+                                choices.handoffToGroups(visible, revision: resultRevision)
+                            }
                             comparison = value
                         } label: {
                             Text(label)

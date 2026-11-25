@@ -2,6 +2,7 @@ import AppKit
 
 final class DuplicateOutlineScrollView: NSScrollView {
     var restorePosition: CGFloat?
+    var revealRow: Int?
     var didScroll: ((CGFloat) -> Void)?
 
     override func layout() {
@@ -20,11 +21,17 @@ final class DuplicateOutlineScrollView: NSScrollView {
             let width = max(name.minWidth, name.width + availableWidth - trailingEdge)
             if abs(name.width - width) > 0.5 { name.width = width }
         }
-        guard let position = restorePosition, contentSize.height > 0, documentView != nil else { return }
-        restorePosition = nil
-        let bounds = NSRect(origin: NSPoint(x: 0, y: position), size: contentView.bounds.size)
-        contentView.scroll(to: contentView.constrainBoundsRect(bounds).origin)
-        reflectScrolledClipView(contentView)
+        guard contentSize.height > 0, let table = documentView as? NSOutlineView else { return }
+        if let position = restorePosition {
+            restorePosition = nil
+            let bounds = NSRect(origin: NSPoint(x: 0, y: position), size: contentView.bounds.size)
+            contentView.scroll(to: contentView.constrainBoundsRect(bounds).origin)
+            reflectScrolledClipView(contentView)
+        }
+        if let row = revealRow {
+            revealRow = nil
+            if row < table.numberOfRows { table.scrollRowToVisible(row) }
+        }
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {

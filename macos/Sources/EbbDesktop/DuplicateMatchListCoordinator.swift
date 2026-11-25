@@ -49,7 +49,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
                 table.reloadData(forRowIndexes: changedRows, columnIndexes: IndexSet(integer: 0))
             }
         }
-        let selected = groups.firstIndex { $0.id == choices.selectedGroupID } ?? (groups.isEmpty ? nil : 0)
+        let selected = choices.visibleMatchIndex(in: groups)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
         if table.selectedRowIndexes != indexes { table.selectRowIndexes(indexes, byExtendingSelection: false) }
         if revealSelectedMatch, let selected { table.scrollRowToVisible(selected) }

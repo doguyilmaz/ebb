@@ -27,6 +27,7 @@ final class DuplicateChoices: ObservableObject {
     var expandedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
+    private var groupHandoff: String?
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
 
@@ -34,6 +35,7 @@ final class DuplicateChoices: ObservableObject {
 
     func resetResultChoices(for result: DuplicateResult? = nil) {
         resultRevision &+= 1
+        groupHandoff = nil
         if !kept.isEmpty { kept.removeAll() }
         if !skippedGroups.isEmpty { skippedGroups.removeAll() }
         if !compared.isEmpty { compared.removeAll() }
@@ -49,6 +51,24 @@ final class DuplicateChoices: ObservableObject {
     func focus(_ group: DuplicateGroup, copy: String? = nil) {
         if selectedGroupID != group.id { selectedGroupID = group.id }
         if let copy { compare(copy, in: group) }
+    }
+
+    func visibleMatchIndex(in matches: [DuplicateGroup]) -> Int? {
+        guard !matches.isEmpty else { return nil }
+        guard let selectedGroupID else { return 0 }
+        return matches.firstIndex { $0.id == selectedGroupID } ?? 0
+    }
+
+    func handoffToGroups(_ matches: [DuplicateGroup], revision: Int) {
+        guard revision == resultRevision, let index = visibleMatchIndex(in: matches) else { return }
+        let group = matches[index]
+        groupHandoff = group.id
+        focus(group)
+    }
+
+    func takeGroupHandoff() -> String? {
+        defer { groupHandoff = nil }
+        return groupHandoff
     }
 
     func include(_ included: Bool, group: DuplicateGroup, revision: Int) {

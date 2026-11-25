@@ -75,6 +75,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             scroll?.contentInsets.top = showsGroups ? 6 : 0
             scroll?.contentInsets.bottom = showsGroups ? 12 : DuplicateFilesOutline.comparisonBottomInset
             scroll?.restorePosition = 0
+            scroll?.revealRow = nil
             table?.reloadData()
             if showsGroups && (!startsCollapsed || !choices.expandedGroups.isEmpty) {
                 for node in roots {
@@ -85,16 +86,16 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 }
             }
             if showsGroups {
-                if let selection, let row = row(for: selection) {
-                    table?.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                } else if let id = choices.selectedGroupID, let row = row(for: .group(id)) {
-                    table?.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                }
+                let handoff = choices.takeGroupHandoff().map { $0 == choices.selectedGroupID } ?? false
+                let groupRow = choices.selectedGroupID.flatMap { row(for: .group($0)) }
+                let selectedRow = (handoff ? nil : selection.flatMap(row(for:))) ?? groupRow
+                table?.selectRowIndexes(selectedRow.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
                 if let anchor, let row = row(for: anchor.id), let table {
                     scroll?.restorePosition = table.rect(ofRow: row).minY + anchor.offset
                 } else if !mountedGroups {
                     scroll?.restorePosition = choices.scrollPosition
                 }
+                if handoff { scroll?.revealRow = selectedRow }
             } else {
                 scroll?.restorePosition = groups.first.flatMap { choices.comparisonScrollPositions[$0.id] } ?? 0
             }
