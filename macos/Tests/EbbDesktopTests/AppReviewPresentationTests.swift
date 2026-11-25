@@ -196,9 +196,9 @@ final class AppReviewPresentationTests: XCTestCase {
     func testReviewShowsTheActualActionAndRecoveryAboveTheSameFooter() throws {
         let size = CGSize(width: 820, height: 450)
         let fixtures = [
-            ("trash", "Move 1 item to Trash", "Check Removed files for restore options"),
+            ("trash", "Move 1 item to Trash", "Files in Trash still use disk space"),
             ("delete", "Permanently delete 1 item", "cannot be restored from Removed files"),
-            ("empty-trash", "Empty Trash", "permanently deletes its contents"),
+            ("empty-trash", "Empty Trash", "permanently deletes its existing contents"),
             ("command", "Run cleanup tools", "cannot undo their changes"),
         ]
         for scheme in [ColorScheme.light, .dark] {
@@ -256,6 +256,34 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testTrashReviewDistinguishesExistingContentsFromNewMoves() throws {
+        let items = [
+            PlanItem(path: "/Volumes/Studio/.Trashes/501", bytes: 32_000_000, safety: "caution",
+                     action: .init(kind: "empty-trash"), warnings: ["2 existing Trash items were checked."]),
+            PlanItem(path: "/Volumes/Studio/Library/Installer.dmg", bytes: 64_000_000, safety: "caution",
+                     action: .init(kind: "trash"))
+        ]
+        let plan = Plan(id: "trash-mixed", created: "", expires: "2100-01-01T00:00:00Z",
+                        source: "ui", items: items, bytes: 96_000_000, needsApproval: true)
+        let size = CGSize(width: 820, height: 616)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: size,
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+
+            let existing = "Existing Trash contents are permanently deleted first"
+            let newlyTrashed = "Newly trashed files are restorable and still use space"
+            let buttonText = "Run 2 actions"
+            let labels = try RenderedViewText.frames(in: host, labels: [existing, newlyTrashed, buttonText])
+            let button = try XCTUnwrap(labels[buttonText])
+            for consequence in [existing, newlyTrashed] {
+                let explanation = try XCTUnwrap(labels[consequence])
+                XCTAssertTrue(host.isFlipped ? explanation.maxY < button.minY : explanation.minY > button.maxY)
+            }
+        }
+    }
+
     func testMixedReviewKeepsConsequencesAndAlignedFileColumnsVisible() throws {
         let items = [
             PlanItem(path: "/Studio Archive/Project North/Render Cache/Editing Studio.dmg", bytes: 1_200_000_000, safety: "caution", action: .init(kind: "trash")),
@@ -278,7 +306,7 @@ final class AppReviewPresentationTests: XCTestCase {
             for label in labels { XCTAssertNotNil(tops[label], label) }
             let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
             for y in tallyYs { XCTAssertEqual(y, tallyYs[0], accuracy: 2) }
-            let consequences = ["1 item will be permanently deleted", "Items moved to Trash can be restored",
+            let consequences = ["1 item will be permanently deleted", "Newly trashed files are restorable and still use space",
                                 "ebb cannot undo permanent deletion", "Run 4 actions"]
             let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently"] + consequences)
             for (directory, action, effect) in [("Project North", "Move to Trash", "Restore from Trash"), ("Project South", "Delete permanently", "No Undo in ebb")] {

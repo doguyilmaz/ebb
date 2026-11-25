@@ -51,10 +51,11 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(recoverable.runnableCount, 1)
         XCTAssertTrue(recoverable.movesToTrash)
         XCTAssertEqual(recoverable.actionTitle, "Move 1 item to Trash")
+        XCTAssertTrue(recoverable.recoveryNote.contains("still use disk space"))
         XCTAssertFalse(recoverable.recoveryNote.contains("Permanent deletion"))
         for (kind, consequence) in [
             ("delete", "1 item will be permanently deleted."),
-            ("empty-trash", "Emptying Trash is permanent."),
+            ("empty-trash", "Existing Trash contents are permanently deleted first."),
             ("command", "Cleanup tools have no Undo in ebb."),
             ("unknown", "Other actions have no Undo in ebb.")
         ] {
@@ -62,7 +63,7 @@ final class PlanActionSummaryTests: XCTestCase {
             XCTAssertFalse(mixed.movesToTrash)
             XCTAssertTrue(mixed.needsCaution)
             XCTAssertTrue(mixed.recoveryNote.contains(consequence))
-            XCTAssertTrue(mixed.recoveryNote.contains("Items moved to Trash can be restored."))
+            XCTAssertTrue(mixed.recoveryNote.contains("Newly trashed files are restorable and still use space."))
             XCTAssertEqual(mixed.actionTitle, "Run 2 actions")
         }
         let kept = summary([manual, blocked])
@@ -97,6 +98,9 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[0]), "No Undo in ebb")
         XCTAssertEqual(PlanResultRow.recovery(for: trash(identity: "identity", logError: "History unavailable")), "See Trash in Finder")
         XCTAssertNil(PlanResultRow.recovery(for: trash(result: "refused")))
+        let partial = Operation(id: "empty", planId: "fixture", path: "/owned/.Trash", action: "empty-trash", time: "",
+                                result: "failed")
+        XCTAssertTrue(summary(.init(planId: "fixture", failed: 1, ops: [partial])).contains("could not be fully emptied"))
     }
 
     func testEachIrreversibleActionStatesItsEffectAtTheConfirmation() {

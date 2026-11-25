@@ -108,6 +108,80 @@ func TestExecuteNeedsApprovalForCaution(t *testing.T) {
 	}
 }
 
+func TestEmptyTrashRefreshesRecordedContentsAfterRefusalAndSuccess(t *testing.T) {
+	a, home := cleanApp(t)
+	ctx := context.Background()
+	trash := filepath.Join(home, ".Trash")
+	original := filepath.Join(trash, "folder", "original.bin")
+	added := filepath.Join(trash, "folder", "added.bin")
+	write(t, original, 12<<20)
+	before, err := a.Scan(ctx, ScanOptions{Root: home, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := clean.Request{FindingIDs: []string{"trash"}, FindingScanID: before.Meta.ID}
+	run := func(mutate func()) clean.Result {
+		t.Helper()
+		p, err := a.Plan(request)
+		if err != nil || len(p.Items) != 1 || p.Items[0].Blocked != "" {
+			t.Fatalf("unexpected Trash plan: %+v, %v", p, err)
+		}
+		if mutate != nil {
+			mutate()
+		}
+		if _, err := a.Approve(p.ID); err != nil {
+			t.Fatal(err)
+		}
+		res, err := a.Execute(ctx, p.ID, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	refused := run(func() { write(t, added, 3<<20) })
+	if refused.Refused != 1 || refused.Done != 0 {
+		t.Fatalf("changed Trash review should be refused: %+v", refused)
+	}
+	current, err := a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{original, added} {
+		if _, ok := current.Tree.Lookup(file); !ok {
+			t.Fatalf("current scan does not show kept item %q", file)
+		}
+		if _, err := os.Stat(file); err != nil {
+			t.Fatalf("kept item is missing: %v", err)
+		}
+	}
+	updated := false
+	for _, f := range current.Findings {
+		if f.ID == "trash" {
+			id, ok := current.Tree.Lookup(trash)
+			updated = ok && f.Bytes == current.Tree.Reclaimable(id) && f.Bytes >= 15<<20
+		}
+	}
+	if !updated {
+		t.Fatal("Trash finding does not reflect the remaining contents")
+	}
+	request.FindingScanID = current.Meta.ID
+	if completed := run(nil); completed.Done != 1 {
+		t.Fatalf("fresh review could not empty Trash: %+v", completed)
+	}
+	current, err = a.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := current.Tree.Lookup(original); ok {
+		t.Fatal("the refreshed scan still shows emptied contents")
+	}
+	for _, f := range current.Findings {
+		if f.ID == "trash" {
+			t.Fatal("the refreshed scan still suggests emptying an empty Trash")
+		}
+	}
+}
+
 // The window and `ebb approve` can both say yes to a plan an agent made, and
 // the agent can run it meanwhile.
 func TestApproveWhileThePlanRuns(t *testing.T) {

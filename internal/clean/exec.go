@@ -296,7 +296,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		}
 		return url, err
 	case "empty-trash":
-		return "", e.emptyTrash(real)
+		return "", e.emptyReviewedTrash(ctx, parent, name, fi, it)
 	case "command":
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()
@@ -334,29 +334,6 @@ func launchAgentTrashRefusal(serviceMayHaveStopped bool, err error) error {
 }
 
 // emptyTrash removes the Trash's contents, each entry checked by the guard.
-func (e *Executor) emptyTrash(dir string) error {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
-	des, err := os.ReadDir(dir)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, de := range des {
-		if err := e.Guard.Check(filepath.Join(dir, de.Name())); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		if err := root.RemoveAll(de.Name()); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	return errors.Join(errs...)
-}
-
 func same(fi os.FileInfo, it Item) bool {
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	return ok && int64(st.Dev) == it.Dev && st.Ino == it.Ino

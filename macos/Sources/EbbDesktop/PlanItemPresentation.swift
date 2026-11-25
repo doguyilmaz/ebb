@@ -35,7 +35,8 @@ struct PlanItemPresentation {
         if item.blocked != nil { return "Left in place" }
         switch item.action.kind {
         case "trash": return "Restore from Trash"
-        case "delete", "command", "empty-trash": return "No Undo in ebb"
+        case "delete", "command": return "No Undo in ebb"
+        case "empty-trash": return "Existing contents · No Undo"
         case "manual": return "Left in place"
         default: return "Check the details"
         }

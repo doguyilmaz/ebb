@@ -42,6 +42,7 @@ type Item struct {
 	duplicate                  *duplicateProof
 	folderDuplicate            *dupes.FolderSelection
 	fileVersion                *dupes.FileStamp
+	trashReview                *trashReview
 	application                *appProcessProof
 	installedLaunchAgentCheck  func(context.Context) (bool, error)
 	historicalLaunchAgentCheck func(context.Context) error
@@ -223,7 +224,7 @@ func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*
 		}
 		if it.Blocked == "" && it.Action.Kind != "manual" {
 			plan.Bytes += it.Bytes
-			if it.Safety.Rank() > finding.Regenerable.Rank() {
+			if it.Safety.Rank() > finding.Regenerable.Rank() || it.Action.Kind == "empty-trash" {
 				plan.NeedsApproval = true
 			}
 		}
@@ -516,10 +517,27 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 			it.Blocked = err.Error()
 			return
 		}
-		if why := p.scanned(real); why != "" {
-			it.Blocked = why
+	}
+	if why := p.scanned(real); why != "" {
+		it.Blocked = why
+		return
+	}
+	if it.Action.Kind == "empty-trash" {
+		review, err := prepareTrashReview(ctx, real, fi)
+		if err != nil {
+			it.Blocked = "The Trash contents could not be checked. Prepare a new review."
 			return
 		}
+		if review.topLevel == 0 {
+			it.Blocked = "This Trash is already empty."
+			return
+		}
+		it.trashReview = &review
+		notice := "1 existing Trash item was checked, including its contents if it is a folder."
+		if review.topLevel != 1 {
+			notice = fmt.Sprintf("%d existing Trash items were checked, including their folder contents.", review.topLevel)
+		}
+		it.Warnings = append(it.Warnings, notice)
 	}
 	for _, name := range it.Action.Quit {
 		if running(p.Env, name) {

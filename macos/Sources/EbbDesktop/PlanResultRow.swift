@@ -22,6 +22,7 @@ struct PlanResultRow: View {
         case ("done", "command"): "Tool completed"
         case ("done", _): "Completed"
         case ("refused", _): "Kept"
+        case ("failed", "empty-trash"): "Trash not fully emptied"
         default: operation.result.capitalized
         }
     }

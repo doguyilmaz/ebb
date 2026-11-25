@@ -341,20 +341,16 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	r = &updated
 	var gone []string
 	refresh := map[string]bool{}
+	trashRefresh := map[string]bool{}
 	for _, op := range res.Ops {
-		if op.Result != "done" {
-			continue
-		}
 		real := a.Links.Real(op.Path)
 		if op.Action == "empty-trash" {
-			if id, ok := r.Tree.Lookup(real); ok {
-				kids := r.Tree.Children(id)
-				r.Tree.Write(func(w *tree.Writer) {
-					for _, k := range kids {
-						w.Remove(k)
-					}
-				})
+			if id, ok := r.Tree.Lookup(real); ok && r.Tree.Node(id).Kind == tree.KindDir {
+				trashRefresh[real] = true
 			}
+			continue
+		}
+		if op.Result != "done" {
 			continue
 		}
 		if _, err := os.Lstat(real); err == nil {
@@ -367,12 +363,16 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 		}
 		gone = append(gone, op.Path)
 	}
-	if len(refresh) > 0 {
+	if len(refresh) > 0 || len(trashRefresh) > 0 {
 		dirs := make([]string, 0, len(refresh))
 		for dir := range refresh {
 			dirs = append(dirs, dir)
 		}
-		out, err := walk.Update(context.Background(), r.Tree, dirs, nil, walk.Options{Root: r.Tree.RootPath(), Threads: a.Config().Scan.Threads, ExpectedRootIdentity: source.identity})
+		subtrees := make([]string, 0, len(trashRefresh))
+		for dir := range trashRefresh {
+			subtrees = append(subtrees, dir)
+		}
+		out, err := walk.Update(context.Background(), r.Tree, dirs, subtrees, walk.Options{Root: r.Tree.RootPath(), Threads: a.Config().Scan.Threads, ExpectedRootIdentity: source.identity})
 		if err != nil {
 			return err
 		}
@@ -385,6 +385,9 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 		f.Targets = slices.DeleteFunc(slices.Clone(f.Targets), func(t finding.Target) bool {
 			return slices.ContainsFunc(gone, func(g string) bool { return within(t.Path, g) })
 		})
+		if len(trashRefresh) > 0 && len(f.Actions) > 0 && f.Actions[0].Kind == "empty-trash" {
+			f.Targets = refreshTrashTargets(r.Tree, f.Targets, a.Links.Real, trashRefresh)
+		}
 		if had && len(f.Targets) == 0 {
 			continue
 		}
@@ -419,6 +422,31 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 	a.cur, a.curFile, a.curGen = r, saved, a.curGen+1
 	a.mu.Unlock()
 	return nil
+}
+
+func refreshTrashTargets(t *tree.Tree, targets []finding.Target, real func(string) string, refreshed map[string]bool) []finding.Target {
+	kept := targets[:0]
+	for _, target := range targets {
+		path := real(target.Path)
+		if refreshed[path] {
+			id, ok := t.Lookup(path)
+			if !ok {
+				continue
+			}
+			node := t.Node(id)
+			if node.Kind != tree.KindDir {
+				continue
+			}
+			if node.Flags&(tree.FlagDenied|tree.FlagPartial) == 0 {
+				if len(t.Children(id)) == 0 {
+					continue
+				}
+				target.Bytes, target.Alloc = t.Reclaimable(id), node.Alloc
+			}
+		}
+		kept = append(kept, target)
+	}
+	return kept
 }
 
 func (a *App) Ops(limit int) ([]clean.Op, error) {

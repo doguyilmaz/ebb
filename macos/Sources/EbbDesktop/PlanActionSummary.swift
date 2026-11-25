@@ -75,11 +75,11 @@ struct PlanActionSummary {
     var recoveryNote: String {
         switch kinds {
         case ["trash"]:
-            return "These files move to Trash. Check Removed files for restore options."
+            return "Files in Trash still use disk space. Check Removed files for restore options."
         case ["delete"]:
             return "These items will be permanently deleted and cannot be restored from Removed files."
         case ["empty-trash"]:
-            return "Emptying Trash permanently deletes its contents."
+            return "Emptying Trash permanently deletes its existing contents."
         case ["command"]:
             return "Cleanup tools change files. Ebb cannot undo their changes."
         case []:
@@ -88,8 +88,10 @@ struct PlanActionSummary {
             var consequences: [String] = []
             if deleteCount == 1 { consequences.append("1 item will be permanently deleted.") }
             else if deleteCount > 1 { consequences.append("\(deleteCount.formatted()) items will be permanently deleted.") }
-            if kinds.contains("empty-trash") { consequences.append("Emptying Trash is permanent.") }
-            if kinds.contains("trash") { consequences.append("Items moved to Trash can be restored.") }
+            if kinds.contains("empty-trash") {
+                consequences.append(kinds.contains("trash") ? "Existing Trash contents are permanently deleted first." : "Emptying Trash is permanent.")
+            }
+            if kinds.contains("trash") { consequences.append("Newly trashed files are restorable and still use space.") }
             let remaining = kinds.subtracting(["delete", "empty-trash", "trash"])
             if remaining == ["command"] { consequences.append("Cleanup tools have no Undo in ebb.") }
             else if !remaining.isEmpty { consequences.append("Other actions have no Undo in ebb.") }
@@ -106,11 +108,14 @@ struct PlanActionSummary {
     }
 
     static func completionNote(for result: PlanResult) -> String {
+        if result.ops.contains(where: { $0.action == "empty-trash" && $0.result == "failed" }) {
+            return "Trash could not be fully emptied. Check what remains before preparing another review."
+        }
         if hasRestorableItems(in: result) {
             return "See Removed files for restore options. Emptying Trash frees the space used by the trashed items."
         }
         if result.ops.contains(where: { $0.result == "done" && $0.action == "trash" }) {
-            return "Items moved to Trash. Open Trash in Finder to see them."
+            return "These files still use disk space in Trash. Open Trash in Finder to see them."
         }
         if result.done == 0 { return "No changes were completed." }
         return "Completed actions are listed above. Permanent actions cannot be undone in ebb."

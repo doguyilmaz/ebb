@@ -97,7 +97,7 @@ func TestSandboxRejectsHomePrefixSibling(t *testing.T) {
 	}
 }
 
-func TestSandboxRejectsEmptyTrashLinkOutsideItsHome(t *testing.T) {
+func TestSandboxRejectsEmptyTrashLinkOutsideItsHomeAtReview(t *testing.T) {
 	env, home := sandboxEnv(t)
 	outside := t.TempDir()
 	target := filepath.Join(outside, "keep")
@@ -106,7 +106,16 @@ func TestSandboxRejectsEmptyTrashLinkOutsideItsHome(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
-	result := executeSandboxAction(t, env, link, "empty-trash")
+	f := findingFor(link, finding.Caution, finding.Action{Kind: "empty-trash"})
+	p, err := planner(env, f).Plan(Request{FindingIDs: []string{f.ID}})
+	if err != nil || len(p.Items) != 1 || p.Items[0].Blocked == "" {
+		t.Fatalf("a Trash link must be blocked at review: %+v, %v", p, err)
+	}
+	p.Approved = true
+	result, err := executor(env).Execute(context.Background(), p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.Refused != 1 || !exists(target) || !exists(link) {
 		t.Fatalf("emptying Trash must not follow a final link outside the sandbox: %+v", result)
 	}
