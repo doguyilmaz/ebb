@@ -339,10 +339,11 @@ struct PlanReviewView: View {
         let item = plan.items[index]
         let location = locations[index]
         let title = PlanItemPresentation(item: item).title
-        let detailsLabel = location.map { "Details for \(title), \($0)" } ?? "Details for " + title
+        let detailAction = item.trashContents.isEmpty ? "Details" : "Review contents"
+        let detailsLabel = location.map { "\(detailAction) for \(title), \($0)" } ?? "\(detailAction) for \(title)"
         return PlanReviewItemRow(item: item, showsSafety: showsSafety, showsEffect: actions.tallies.count > 1,
                                  unprocessed: unprocessed, shortLocation: location) {
-            Button("Details") { EbbMotion.disclose(reduceMotion: reduceMotion) { details = .item(index) } }
+            Button(detailAction) { EbbMotion.disclose(reduceMotion: reduceMotion) { details = .item(index) } }
                 .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).focused($focusedDetailButton, equals: index)
                 .accessibilityLabel(detailsLabel)
                 .accessibilityHint(item.path)

@@ -258,8 +258,9 @@ final class AppReviewPresentationTests: XCTestCase {
 
     func testTrashReviewDistinguishesExistingContentsFromNewMoves() throws {
         let items = [
-            PlanItem(path: "/Volumes/Studio/.Trashes/501", bytes: 32_000_000, safety: "caution",
-                     action: .init(kind: "empty-trash"), warnings: ["2 existing Trash items were checked."]),
+            PlanItem(path: "/Volumes/Studio/.Trashes/501", title: "Trash on Studio", bytes: 32_000_000, safety: "caution",
+                     action: .init(kind: "empty-trash"), warnings: ["2 existing Trash items were checked."],
+                     trashContents: [.init(name: "Draft project", folder: true), .init(name: "old notes.txt")]),
             PlanItem(path: "/Volumes/Studio/Library/Installer.dmg", bytes: 64_000_000, safety: "caution",
                      action: .init(kind: "trash"))
         ]
@@ -275,13 +276,49 @@ final class AppReviewPresentationTests: XCTestCase {
             let existing = "Existing Trash contents are permanently deleted first"
             let newlyTrashed = "Newly trashed files are restorable and still use space"
             let buttonText = "Run 2 actions"
-            let labels = try RenderedViewText.frames(in: host, labels: [existing, newlyTrashed, buttonText])
+            let labels = try RenderedViewText.frames(in: host,
+                labels: [existing, newlyTrashed, buttonText, "Trash on Studio", "Review contents"])
+            XCTAssertNotNil(labels["Trash on Studio"])
+            XCTAssertNotNil(labels["Review contents"])
             let button = try XCTUnwrap(labels[buttonText])
             for consequence in [existing, newlyTrashed] {
                 let explanation = try XCTUnwrap(labels[consequence])
                 XCTAssertTrue(host.isFlipped ? explanation.maxY < button.minY : explanation.minY > button.maxY)
             }
         }
+    }
+
+    func testTrashDetailsShowKeptAndPlannedBranches() throws {
+        let kept = "Personal Archive"
+        let reason = "Contains a protected document"
+        let planned = "Unused Studio Installer.dmg"
+        let location = "/Volumes/Studio/.Trashes/501"
+        let item = PlanItem(path: location, title: "Trash on Studio", safety: "caution", action: .init(kind: "empty-trash"),
+                            trashContents: [.init(name: kept, folder: true, keptReason: reason), .init(name: planned)])
+        XCTAssertEqual(PlanItemPresentation(item: item).detailFields.first?.1, location)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = PlanItemDetails(item: item, onClose: {}).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 430),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let file = scheme == .dark ? "trash-contents-dark.png" : "trash-contents-light.png"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+            }
+            let wanted = ["Back to items", "Trash on Studio", "Trashes/501", "Copy location", "Staying in Trash", kept, reason,
+                          "Planned permanent removal", planned]
+            let frames = try RenderedViewText.frames(in: host, labels: wanted)
+            for label in wanted { XCTAssertNotNil(frames[label], label) }
+        }
+        let filtered = PlanTrashContents(item: item, query: "installer")
+        let (host, window) = AppLibraryFixture.mount(filtered, size: CGSize(width: 640, height: 170))
+        defer { window.contentView = nil }
+        let frames = try RenderedViewText.frames(in: host, labels: [kept, planned])
+        XCTAssertNotNil(frames[planned])
+        XCTAssertNil(frames[kept])
     }
 
     func testMixedReviewKeepsConsequencesAndAlignedFileColumnsVisible() throws {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/volume"
 )
 
 func TestEmptyTrashRefusesChangedReview(t *testing.T) {
@@ -72,7 +73,7 @@ func TestEmptyTrashDoesNotRemoveAnUnreviewedEntryDuringRemoval(t *testing.T) {
 	late := filepath.Join(trash, "folder", "new.txt")
 	mkfile(t, late, 2)
 
-	if err := executor(env).removeReviewedTrashEntries(context.Background(), root, trash, trash, entries); err == nil {
+	if err := executor(env).removeReviewedTrashEntries(context.Background(), root, trash, trash, entries, nil); err == nil {
 		t.Fatal("the folder with a new item must be reported as remaining")
 	}
 	if _, err := os.Stat(reviewed); !os.IsNotExist(err) {
@@ -80,6 +81,40 @@ func TestEmptyTrashDoesNotRemoveAnUnreviewedEntryDuringRemoval(t *testing.T) {
 	}
 	if got, err := fs.ReadFile(root.FS(), "folder/new.txt"); err != nil || len(got) != 2 {
 		t.Fatalf("late entry was lost: %v, %v", got, err)
+	}
+}
+
+func TestEmptyTrashReviewNamesBranchesAndKeepsReviewedProtection(t *testing.T) {
+	env, home := sandboxEnv(t)
+	trash := filepath.Join(home, ".Trash")
+	kept := filepath.Join(trash, "Archive", "Protected.txt")
+	removed := filepath.Join(trash, "Draft.txt")
+	mkfile(t, kept, 9)
+	mkfile(t, removed, 5)
+	f := findingFor(trash, finding.Caution, finding.Action{Kind: "empty-trash"})
+	pl := planner(env, f)
+	pl.Protect = []string{"~/.Trash/*/Protected.txt"}
+	p, err := pl.Plan(Request{FindingIDs: []string{f.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := p.Items[0]
+	if len(item.TrashContents) != 2 || item.TrashContents[0].Name != "Archive" || !item.TrashContents[0].Folder ||
+		!strings.Contains(item.TrashContents[0].KeptReason, "Protected.txt") ||
+		item.TrashContents[1] != (TrashReviewEntry{Name: "Draft.txt"}) || item.Blocked != "" {
+		t.Fatalf("unexpected review scope: %+v", item)
+	}
+	p.Approved = true
+	// The protection configuration changed after review. The branch that
+	// appeared as kept in this plan must still stay in the Trash.
+	result, err := executor(env).Execute(context.Background(), p, nil)
+	if err != nil || result.Done != 0 || !exists(kept) || exists(removed) {
+		t.Fatalf("execution disagreed with the reviewed scope: %+v, %v", result, err)
+	}
+
+	p, err = pl.Plan(Request{FindingIDs: []string{f.ID}})
+	if err != nil || len(p.Items[0].TrashContents) != 1 || p.Items[0].Blocked == "" || p.Bytes != 0 {
+		t.Fatalf("fully protected Trash should have no runnable action: %+v, %v", p, err)
 	}
 }
 
@@ -126,5 +161,30 @@ func TestEmptyTrashReviewKeepsUnverifiedStorage(t *testing.T) {
 		if err != nil || len(p.Items) != 1 || p.Items[0].Blocked == "" || !exists(item) {
 			t.Fatalf("unverified Trash contents must be kept (flag %d): %+v, %v", flag, p, err)
 		}
+	}
+}
+
+func TestEmptyTrashReviewThroughDataVolumeUsesDisplayedGuardPath(t *testing.T) {
+	env, home := sandboxEnv(t)
+	displayHome, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trash := filepath.Join(displayHome, ".Trash")
+	mkfile(t, filepath.Join(trash, "Draft.txt"), 10)
+	links := volume.LoadFirmlinks("/usr/share/firmlinks", dataVolume)
+	realTrash := links.Real(trash)
+	displayed, displayErr := os.Lstat(trash)
+	physical, physicalErr := os.Lstat(realTrash)
+	if realTrash == trash || displayErr != nil || physicalErr != nil || !os.SameFile(displayed, physical) {
+		t.Skip("fixture does not have a native data-volume alias")
+	}
+	f := findingFor(trash, finding.Caution, finding.Action{Kind: "empty-trash"})
+	pl := planner(env, f)
+	pl.Roots = []string{displayHome}
+	pl.Links = links
+	p, err := pl.Plan(Request{FindingIDs: []string{f.ID}})
+	if err != nil || p.Items[0].Blocked != "" || len(p.Items[0].TrashContents) != 1 || p.Items[0].TrashContents[0].KeptReason != "" {
+		t.Fatalf("guard should use the displayed path of the data-volume Trash: %+v, %v", p, err)
 	}
 }

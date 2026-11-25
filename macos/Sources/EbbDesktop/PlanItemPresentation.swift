@@ -6,6 +6,7 @@ struct PlanItemPresentation {
 
     private var recorded: RecordedAppFilePresentation { .init(path: item.path, context: item.appContext) }
     var title: String {
+        if item.action.kind == "empty-trash" { return item.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Trash" }
         if item.path.hasPrefix("/"), !recorded.title.isEmpty { return recorded.title }
         if let title = item.title, !title.isEmpty { return title }
         return item.path.isEmpty ? "Cleanup item" : item.path

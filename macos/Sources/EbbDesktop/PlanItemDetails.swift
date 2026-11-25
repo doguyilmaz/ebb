@@ -7,6 +7,7 @@ struct PlanItemDetails: View {
     var unprocessed = false
     let onClose: () -> Void
     @FocusState private var backFocused: Bool
+    @State private var query = ""
 
     var body: some View {
         let presentation = PlanItemPresentation(item: item)
@@ -25,8 +26,21 @@ struct PlanItemDetails: View {
                 }
             }.padding(.horizontal, 24).frame(height: 46)
             WorkspaceDivider()
-            WorkspaceScrollView { fields(presentation).padding(24) }
-                .frame(maxHeight: .infinity)
+            if item.trashContents.count > 12 {
+                EbbSearchField(prompt: "Find an item in this Trash", text: $query)
+                    .frame(width: 250).padding(.horizontal, 24).padding(.top, 12)
+            }
+            ScrollViewReader { scroll in
+                WorkspaceScrollView {
+                    LazyVStack(alignment: .leading, spacing: 16) {
+                        fields(presentation).id("detail")
+                        if !item.trashContents.isEmpty {
+                            PlanTrashContents(item: item, query: query.trimmingCharacters(in: .whitespacesAndNewlines))
+                        }
+                    }.padding(24)
+                }
+                .onChange(of: query) { _ in scroll.scrollTo("detail", anchor: .top) }
+            }.frame(maxHeight: .infinity)
         }.foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .onAppear { backFocused = true }
     }

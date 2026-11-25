@@ -27,18 +27,19 @@ import (
 const planLifetime = 10 * time.Minute
 
 type Item struct {
-	Path                       string            `json:"path"`
-	Title                      string            `json:"title,omitempty"`
-	Dev                        int64             `json:"-"`
-	Ino                        uint64            `json:"-"`
-	Bytes                      uint64            `json:"bytes"`
-	Safety                     finding.Safety    `json:"safety"`
-	Action                     finding.Action    `json:"action"`
-	Command                    []string          `json:"command,omitempty"`
-	FindingID                  string            `json:"findingId,omitempty"`
-	Warnings                   []string          `json:"warnings,omitempty"`
-	Blocked                    string            `json:"blocked,omitempty"`
-	AppContext                 *AppReviewContext `json:"appContext,omitempty"`
+	Path                       string             `json:"path"`
+	Title                      string             `json:"title,omitempty"`
+	Dev                        int64              `json:"-"`
+	Ino                        uint64             `json:"-"`
+	Bytes                      uint64             `json:"bytes"`
+	Safety                     finding.Safety     `json:"safety"`
+	Action                     finding.Action     `json:"action"`
+	Command                    []string           `json:"command,omitempty"`
+	FindingID                  string             `json:"findingId,omitempty"`
+	Warnings                   []string           `json:"warnings,omitempty"`
+	Blocked                    string             `json:"blocked,omitempty"`
+	AppContext                 *AppReviewContext  `json:"appContext,omitempty"`
+	TrashContents              []TrashReviewEntry `json:"trashContents,omitempty"`
 	duplicate                  *duplicateProof
 	folderDuplicate            *dupes.FolderSelection
 	fileVersion                *dupes.FileStamp
@@ -523,7 +524,7 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 		return
 	}
 	if it.Action.Kind == "empty-trash" {
-		review, err := prepareTrashReview(ctx, real, fi)
+		review, contents, err := prepareTrashReview(ctx, it.Path, real, fi, g)
 		if err != nil {
 			it.Blocked = "The Trash contents could not be checked. Prepare a new review."
 			return
@@ -533,6 +534,10 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 			return
 		}
 		it.trashReview = &review
+		it.TrashContents = contents
+		if len(review.kept) == len(contents) {
+			it.Blocked = "All checked items in this Trash will stay in place."
+		}
 		notice := "1 existing Trash item was checked, including its contents if it is a folder."
 		if review.topLevel != 1 {
 			notice = fmt.Sprintf("%d existing Trash items were checked, including their folder contents.", review.topLevel)

@@ -468,6 +468,12 @@ export interface AppReviewContext {
   program?: string;
 }
 
+export interface TrashReviewEntry {
+  name: string;
+  folder: boolean;
+  keptReason?: string;
+}
+
 export interface PlanItem {
   path: string;
   title?: string;
@@ -479,6 +485,7 @@ export interface PlanItem {
   warnings?: string[] | null;
   blocked?: string;
   appContext?: AppReviewContext | null;
+  trashContents?: TrashReviewEntry[] | null;
 }
 
 export interface AppReviewLocation {

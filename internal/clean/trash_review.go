@@ -19,6 +19,15 @@ import (
 type trashReview struct {
 	digest   [sha256.Size]byte
 	topLevel int
+	kept     map[string]string
+}
+
+// TrashReviewEntry describes one recorded entry directly inside the Trash.
+// A folder stands for its whole checked subtree.
+type TrashReviewEntry struct {
+	Name       string `json:"name"`
+	Folder     bool   `json:"folder"`
+	KeptReason string `json:"keptReason,omitempty"`
 }
 
 type trashEntry struct {
@@ -26,28 +35,52 @@ type trashEntry struct {
 	info fs.FileInfo
 }
 
-func prepareTrashReview(ctx context.Context, path string, info fs.FileInfo) (trashReview, error) {
+func prepareTrashReview(ctx context.Context, displayDir, path string, info fs.FileInfo, guard Guard) (trashReview, []TrashReviewEntry, error) {
 	if !info.IsDir() {
-		return trashReview{}, errors.New("Trash must be a directory")
+		return trashReview{}, nil, errors.New("Trash must be a directory")
 	}
 	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
 	if err != nil {
-		return trashReview{}, err
+		return trashReview{}, nil, err
 	}
 	path = filepath.Join(parent, filepath.Base(path))
 	if err := checkTrashStorage(ctx, path); err != nil {
-		return trashReview{}, err
+		return trashReview{}, nil, err
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
-		return trashReview{}, err
+		return trashReview{}, nil, err
 	}
 	defer root.Close()
-	return inspectTrash(ctx, root, info, nil)
+	protection := trashProtectionCheck(guard, displayDir, path, reviewedTrashChildCheck(guard, displayDir))
+	var contents []TrashReviewEntry
+	review, err := inspectTrash(ctx, root, info, func(entry trashEntry) {
+		// WalkDir visits every branch before the next top-level entry.
+		if !strings.Contains(entry.name, "/") {
+			contents = append(contents, TrashReviewEntry{Name: entry.name, Folder: entry.info.IsDir()})
+		}
+		branch := &contents[len(contents)-1]
+		if branch.KeptReason == "" {
+			if err := protection(entry.name); err != nil {
+				branch.KeptReason = err.Error()
+			}
+		}
+	})
+	if err != nil {
+		return trashReview{}, nil, err
+	}
+	for _, entry := range contents {
+		if entry.KeptReason != "" {
+			if review.kept == nil {
+				review.kept = make(map[string]string)
+			}
+			review.kept[entry.Name] = entry.KeptReason
+		}
+	}
+	return review, contents, nil
 }
 
-// Keep only the fingerprint in the open plan. Execution can materialize the
-// matched entries without retaining a second inventory for each pending plan.
+// Only the digest and the top-level review scope are retained in a plan.
 func inspectTrash(ctx context.Context, root *os.Root, expected fs.FileInfo, collect func(trashEntry)) (trashReview, error) {
 	var review trashReview
 	start, err := root.Lstat(".")
@@ -136,15 +169,15 @@ func (e *Executor) emptyReviewedTrash(ctx context.Context, parent *os.Root, name
 		return ctx.Err()
 	}
 	reached, pathErr := os.Lstat(realDir)
-	if err != nil || current != *item.trashReview || pathErr != nil || !sameTrashVersion(reached, expected) {
+	if err != nil || current.digest != item.trashReview.digest || current.topLevel != item.trashReview.topLevel ||
+		pathErr != nil || !sameTrashVersion(reached, expected) {
 		return refuse("Trash contents changed after this review was prepared. Review the Trash again.")
 	}
-	return e.removeReviewedTrashEntries(ctx, root, item.Path, realDir, entries)
+	return e.removeReviewedTrashEntries(ctx, root, item.Path, realDir, entries, item.trashReview.kept)
 }
 
-func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root, displayDir, realDir string, entries []trashEntry) error {
-	rules := NewProtectionRules(e.Guard.Home, e.Guard.Protect)
-	resolvedRules := NewProtectionRules(e.Guard.resolved().Home, e.Guard.Protect)
+func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root, displayDir, realDir string, entries []trashEntry, kept map[string]string) error {
+	protection := trashProtectionCheck(e.Guard, displayDir, realDir, e.Guard.Check)
 	var errs []error
 	// WalkDir emits parent directories before their children. Process one
 	// top-level branch at a time, removing each child before its directory.
@@ -155,11 +188,11 @@ func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root
 		}
 		branch := entries[start:end]
 		start = end
-		if err := e.Guard.Check(filepath.Join(displayDir, branch[0].name)); err != nil {
-			errs = append(errs, err)
+		if reason := kept[branch[0].name]; reason != "" {
+			errs = append(errs, fmt.Errorf("kept %q as reviewed: %s", branch[0].name, reason))
 			continue
 		}
-		if err := checkTrashBranchProtection(branch, displayDir, realDir, rules, resolvedRules); err != nil {
+		if err := checkTrashBranchProtection(branch, protection); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -186,19 +219,75 @@ func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root
 	return errors.New("new items are still in Trash")
 }
 
-func checkTrashBranchProtection(branch []trashEntry, displayDir, realDir string, rules, resolvedRules ProtectionRules) error {
-	if len(rules) != 0 {
-		for _, entry := range branch {
-			match := rules.Match(filepath.Join(displayDir, entry.name))
-			if match.Pattern == "" {
-				match = resolvedRules.Match(filepath.Join(realDir, entry.name))
-			}
-			if match.Pattern != "" {
-				return fmt.Errorf("kept %q on the protect list (%s)", entry.name, match.Pattern)
-			}
+func checkTrashBranchProtection(branch []trashEntry, check func(string) error) error {
+	for _, entry := range branch {
+		if err := check(entry.name); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func trashProtectionCheck(guard Guard, displayDir, realDir string, topLevelCheck func(string) error) func(string) error {
+	rules := NewProtectionRules(guard.Home, guard.Protect)
+	resolvedRules := NewProtectionRules(guard.resolved().Home, guard.Protect)
+	return func(name string) error {
+		if !strings.Contains(name, "/") {
+			return topLevelCheck(filepath.Join(displayDir, name))
+		}
+		if len(rules) == 0 {
+			return nil
+		}
+		match := rules.Match(filepath.Join(displayDir, name))
+		if match.Pattern == "" {
+			match = resolvedRules.Match(filepath.Join(realDir, name))
+		}
+		if match.Pattern != "" {
+			return fmt.Errorf("kept %q on the protect list (%s)", name, match.Pattern)
+		}
+		return nil
+	}
+}
+
+// All reviewed children share a parent and the same checked storage. Reuse
+// ancestors and protected folder identities while preparing the review. The
+// executor runs Guard.Check again against the live directories.
+func reviewedTrashChildCheck(guard Guard, displayDir string) func(string) error {
+	// Use the same resolution as Guard.Check. The scan may address the same
+	// folder through the data-volume mount, whose ancestors differ.
+	realDir, err := filepath.EvalSymlinks(displayDir)
+	if err != nil {
+		return guard.Check
+	}
+	resolved := guard.resolved()
+	displayNames, resolvedNames := guard.nameRules(), resolved.nameRules()
+	identities := resolved.identityRules()
+	ancestors := make(map[string]fileID)
+	for dir := realDir; ; dir = filepath.Dir(dir) {
+		if id, ok := idOf(dir, true); ok {
+			ancestors[dir] = id
+		}
+		if dir == "/" {
+			break
+		}
+	}
+	lookup := func(path string, follow bool) (fileID, bool) {
+		if follow {
+			id, ok := ancestors[path]
+			return id, ok
+		}
+		return idOf(path, false)
+	}
+	return func(path string) error {
+		if err := displayNames.check(path); err != nil {
+			return err
+		}
+		resolvedPath := filepath.Join(realDir, filepath.Base(path))
+		if err := resolvedNames.check(resolvedPath); err != nil {
+			return err
+		}
+		return identities.check(resolvedPath, lookup)
+	}
 }
 
 func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) error {

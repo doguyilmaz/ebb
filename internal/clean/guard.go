@@ -141,38 +141,64 @@ func (g Guard) protectedLists() (subs, exact, tops []string) {
 }
 
 func (g Guard) checkName(path string) error {
-	lower := func(s string) string { return strings.ToLower(composed(s)) }
-	p := normalizedGuardPath(path)
-	if !slices.ContainsFunc(g.Roots, func(r string) bool { return within(p, lower(canonical(filepath.Clean(r)))) }) {
-		return errors.New("outside the scanned folders")
+	return g.nameRules().check(path)
+}
+
+type guardNameRules struct {
+	roots, subPaths, subs, exact, tops, keep []string
+	cloud                                    CloudLocations
+	protect                                  ProtectionRules
+}
+
+func (g Guard) nameRules() guardNameRules {
+	normalize := func(paths []string) []string {
+		result := make([]string, len(paths))
+		for i, path := range paths {
+			result[i] = strings.ToLower(composed(path))
+		}
+		return result
 	}
-	if KnownCloudLocations(g.Home).containsNormalized(p) {
-		return errProtectedCloud
+	roots := make([]string, len(g.Roots))
+	for i, root := range g.Roots {
+		roots[i] = normalizedGuardPath(filepath.Clean(root))
+	}
+	keep := make([]string, len(g.Keep))
+	for i, path := range g.Keep {
+		keep[i] = normalizedGuardPath(filepath.Clean(path))
 	}
 	subs, exact, tops := g.protectedLists()
-	for _, s := range subs {
-		if within(p, lower(s)) && !within(p, "/usr/local") {
-			return fmt.Errorf("protected system location (%s)", s)
+	return guardNameRules{
+		roots: roots, subPaths: subs, subs: normalize(subs), exact: normalize(exact), tops: normalize(tops), keep: keep,
+		cloud: KnownCloudLocations(g.Home), protect: NewProtectionRules(g.Home, g.Protect),
+	}
+}
+
+func (r guardNameRules) check(path string) error {
+	p := normalizedGuardPath(path)
+	if !slices.ContainsFunc(r.roots, func(root string) bool { return within(p, root) }) {
+		return errors.New("outside the scanned folders")
+	}
+	if r.cloud.containsNormalized(p) {
+		return errProtectedCloud
+	}
+	for i, s := range r.subs {
+		if within(p, s) && !within(p, "/usr/local") {
+			return fmt.Errorf("protected system location (%s)", r.subPaths[i])
 		}
 	}
-	if slices.ContainsFunc(exact, func(e string) bool { return lower(e) == p }) {
+	if slices.Contains(r.exact, p) {
 		return errors.New("protected folder")
 	}
 	parent := filepath.Dir(p)
-	if slices.ContainsFunc(tops, func(t string) bool { return lower(t) == parent }) && !isFile(path) {
+	if slices.Contains(r.tops, parent) && !isFile(path) {
 		return errors.New("top-level folder: remove what is inside it instead")
 	}
-	for _, k := range g.Keep {
-		k = lower(canonical(filepath.Clean(k)))
+	for _, k := range r.keep {
 		if within(p, k) || within(k, p) {
 			return errors.New("ebb's own settings and history")
 		}
 	}
-	for _, pattern := range g.Protect {
-		match := newProtectionPattern(g.Home, pattern).match(p)
-		if match.Pattern == "" {
-			continue
-		}
+	if match := r.protect.matchNormalized(p); match.Pattern != "" {
 		if match.Contains {
 			return fmt.Errorf("holds something on your protect list (%s)", match.Pattern)
 		}
@@ -242,15 +268,32 @@ func ids(paths []string) map[fileID]string {
 // checkIdentity matches the resolved path and its ancestors against the
 // protected folders by device and inode, which no spelling can evade.
 func (g Guard) checkIdentity(resolved string) error {
+	return g.identityRules().check(resolved, idOf)
+}
+
+type guardIdentityRules struct {
+	subIDs, exactIDs, topIDs, rootIDs, cloudIDs map[fileID]string
+	usrLocal                                    fileID
+	inRoot                                      bool
+}
+
+func (g Guard) identityRules() guardIdentityRules {
 	subs, exact, tops := g.protectedLists()
-	subIDs, exactIDs, topIDs, rootIDs := ids(subs), ids(exact), ids(tops), ids(g.Roots)
-	cloudIDs := ids(storage.CloudProtectionRoots(g.Home))
 	usrLocal, _ := idOf("/usr/local", true)
-	if id, ok := idOf(resolved, false); ok {
-		if _, hit := cloudIDs[id]; hit {
+	return guardIdentityRules{
+		subIDs: ids(subs), exactIDs: ids(exact), topIDs: ids(tops), rootIDs: ids(g.Roots),
+		cloudIDs: ids(storage.CloudProtectionRoots(g.Home)), usrLocal: usrLocal,
+		inRoot: slices.ContainsFunc(g.Roots, func(r string) bool { return canonical(filepath.Clean(r)) == "/" }),
+	}
+}
+
+func (r guardIdentityRules) check(resolved string, lookup func(string, bool) (fileID, bool)) error {
+	leaf, known := lookup(resolved, false)
+	if known {
+		if _, hit := r.cloudIDs[leaf]; hit {
 			return errProtectedCloud
 		}
-		if _, hit := exactIDs[id]; hit {
+		if _, hit := r.exactIDs[leaf]; hit {
 			return errors.New("protected folder")
 		}
 	}
@@ -259,35 +302,43 @@ func (g Guard) checkIdentity(resolved string) error {
 	// both volumes report one device. For it the name check on the resolved
 	// path, already done, is the whole answer; system locations have their
 	// own protections and the system volume is read-only.
-	inRoot := slices.ContainsFunc(g.Roots, func(r string) bool { return canonical(filepath.Clean(r)) == "/" })
-	if id, ok := idOf(resolved, false); ok {
+	inRoot := r.inRoot
+	if known {
 		// A scan never crosses into another disk, so neither does a cleanup:
 		// a mounted volume reports its own device (the system and data
 		// volumes of one Mac share theirs).
-		if !slices.ContainsFunc(g.Roots, func(r string) bool { rid, ok := idOf(r, true); return ok && rid.dev == id.dev }) {
+		deviceScanned := false
+		for id := range r.rootIDs {
+			if id.dev == leaf.dev {
+				deviceScanned = true
+				break
+			}
+		}
+		if !deviceScanned {
 			return errors.New("on another disk than the one scanned")
 		}
 		if !inRoot {
-			_, inRoot = rootIDs[id]
+			_, inRoot = r.rootIDs[leaf]
 		}
 	}
 	first := true
+	subIDs := r.subIDs
 	for dir := filepath.Dir(resolved); ; dir = filepath.Dir(dir) {
-		id, ok := idOf(dir, true)
+		id, ok := lookup(dir, true)
 		if ok {
-			if _, hit := cloudIDs[id]; hit {
+			if _, hit := r.cloudIDs[id]; hit {
 				return errProtectedCloud
 			}
-			if _, hit := topIDs[id]; hit && first && !isFile(resolved) {
+			if _, hit := r.topIDs[id]; hit && first && !isFile(resolved) {
 				return errors.New("top-level folder: remove what is inside it instead")
 			}
-			if id == usrLocal {
+			if id == r.usrLocal {
 				subIDs = nil
 			}
 			if s, hit := subIDs[id]; hit {
 				return fmt.Errorf("protected system location (%s)", s)
 			}
-			if _, hit := rootIDs[id]; hit {
+			if _, hit := r.rootIDs[id]; hit {
 				inRoot = true
 			}
 		}
@@ -296,7 +347,7 @@ func (g Guard) checkIdentity(resolved string) error {
 			break
 		}
 	}
-	if !inRoot && len(rootIDs) > 0 {
+	if !inRoot && len(r.rootIDs) > 0 {
 		return errors.New("outside the scanned folders")
 	}
 	return nil
