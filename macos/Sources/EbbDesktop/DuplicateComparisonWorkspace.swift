@@ -12,6 +12,7 @@ struct DuplicateComparisonWorkspace: View {
     private var enlarged: Bool { choices.comparisonExpanded }
     var body: some View {
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
+        let revision = choices.resultRevision
         GeometryReader { geometry in
         let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
         let contentWidth = max(0, detailWidth - 40)
@@ -49,7 +50,9 @@ struct DuplicateComparisonWorkspace: View {
                                 resultTime: result.time, stamp: copy.stamp)
                             DuplicatePreviewCard(copy: copy, size: group.size, resultTime: result.time, kept: kept,
                                 reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root,
-                                keep: kept ? nil : { choices.keep(copy.path, in: group) })
+                                keep: kept ? nil : {
+                                    if revision == choices.resultRevision { choices.keep(copy.path, in: group) }
+                                })
                                 .frame(width: previewWidth).id(request)
                         }
                     }.frame(width: contentWidth, height: previewHeight + 76)

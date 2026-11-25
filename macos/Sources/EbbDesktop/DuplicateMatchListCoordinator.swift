@@ -13,6 +13,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         guard let table else { return }
         updating = true
         defer { updating = false }
+        let revealSelectedMatch = self.groups.isEmpty && choices.selectedGroupID != nil
         if self.groups != groups || keeps != choices.kept {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
             let anchor = self.groups.indices.contains(top) ? self.groups[top].id : nil
@@ -25,6 +26,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         let selected = groups.firstIndex { $0.id == choices.selectedGroupID } ?? (groups.isEmpty ? nil : 0)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
         if table.selectedRowIndexes != indexes { table.selectRowIndexes(indexes, byExtendingSelection: false) }
+        if revealSelectedMatch, let selected { table.scrollRowToVisible(selected) }
     }
     func numberOfRows(in tableView: NSTableView) -> Int { groups.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }

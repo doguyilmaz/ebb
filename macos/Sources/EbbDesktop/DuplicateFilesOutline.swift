@@ -8,6 +8,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     let reveal: (String) -> Void
     var showsGroups = true
     var root: String?
+    var openComparison: (() -> Void)?
 
     func makeCoordinator() -> DuplicateOutlineCoordinator { DuplicateOutlineCoordinator(choices: choices) }
 
@@ -16,6 +17,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     func updateNSView(_ scroll: DuplicateOutlineScrollView, context: Context) {
         context.coordinator.reveal = reveal
         context.coordinator.showsGroups = showsGroups
+        context.coordinator.openComparison = openComparison
         context.coordinator.update(groups, root: root)
     }
 
@@ -49,6 +51,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         table.delegate = coordinator
         table.keepCurrent = { [weak coordinator] in coordinator?.keepCurrent() }
         table.copyCurrent = { [weak coordinator] in coordinator?.copyCurrent() }
+        table.compareCurrent = { [weak coordinator] in coordinator?.compareCurrent() ?? false }
         table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
         table.setAccessibilityLabel("Duplicate groups and copies")
         table.setAccessibilityHelp("Expand a group to compare its files. Select a file and press Space to keep it.")

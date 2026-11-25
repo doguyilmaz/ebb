@@ -25,15 +25,23 @@ final class DuplicateChoices: ObservableObject {
     var collapsedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
+    private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
 
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
 
-    func resetResultChoices() {
+    func resetResultChoices(for result: DuplicateResult? = nil) {
+        resultRevision &+= 1
         if !kept.isEmpty { kept.removeAll() }
         if !compared.isEmpty { compared.removeAll() }
         comparisonScrollPositions.removeAll()
+        if !collapsedGroups.isEmpty { collapsedGroups.formIntersection(result?.groups.map(\.id) ?? []) }
         previews.clear()
+    }
+
+    func focus(_ group: DuplicateGroup, copy: String? = nil) {
+        if selectedGroupID != group.id { selectedGroupID = group.id }
+        if let copy { compare(copy, in: group) }
     }
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }

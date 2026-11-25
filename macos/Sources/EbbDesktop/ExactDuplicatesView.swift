@@ -119,16 +119,22 @@ struct ExactDuplicatesView: View {
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {
                 VStack(spacing: 0) {
-                    if result?.referencePath == nil {
-                        DuplicateResultControls(choices: choices, horizontal: true).padding(18)
-                        Divider()
-                    }
+                    HStack(spacing: 14) {
+                        if result?.referencePath == nil { DuplicateResultControls(choices: choices, horizontal: true) }
+                        else { Spacer(minLength: 0) }
+                        Button("Compare selected match") { comparison = true }
+                            .buttonStyle(EbbButtonStyle(tone: .secondary))
+                            .disabled(!visible.contains { $0.id == choices.selectedGroupID })
+                            .help("Open the selected group and its copies in Compare. Press Return from a group or copy row.")
+                    }.padding(18)
+                    WorkspaceDivider()
                     if visible.isEmpty {
                         Text("No matches in this view. Try another type, name or location.")
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal, root: result?.root)
+                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal, root: result?.root,
+                            openComparison: { comparison = true })
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

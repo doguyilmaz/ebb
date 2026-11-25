@@ -22,7 +22,8 @@ final class DuplicateOutlineScrollView: NSScrollView {
         }
         guard let position = restorePosition, contentSize.height > 0, documentView != nil else { return }
         restorePosition = nil
-        contentView.scroll(to: NSPoint(x: 0, y: position))
+        let bounds = NSRect(origin: NSPoint(x: 0, y: position), size: contentView.bounds.size)
+        contentView.scroll(to: contentView.constrainBoundsRect(bounds).origin)
         reflectScrolledClipView(contentView)
     }
 

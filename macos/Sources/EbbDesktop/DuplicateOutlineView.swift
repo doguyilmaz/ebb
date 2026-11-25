@@ -3,14 +3,18 @@ import AppKit
 final class DuplicateOutlineView: NSOutlineView {
     var keepCurrent: (() -> Void)?
     var copyCurrent: (() -> Void)?
+    var compareCurrent: (() -> Bool)?
     var contextMenuProvider: ((Int) -> NSMenu?)?
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if event.charactersIgnoringModifiers == " ", modifiers.isEmpty {
+        let characters = event.charactersIgnoringModifiers
+        if characters == " ", modifiers.isEmpty {
             keepCurrent?()
-        } else if event.charactersIgnoringModifiers == "c", modifiers == .command {
+        } else if characters == "c", modifiers == .command {
             copyCurrent?()
+        } else if characters == "\r" || characters == "\u{3}", modifiers.isEmpty, compareCurrent?() == true {
+            return
         } else { super.keyDown(with: event) }
     }
 

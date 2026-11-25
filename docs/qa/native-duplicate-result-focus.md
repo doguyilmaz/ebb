@@ -43,8 +43,28 @@ The optimized 2,000-group projection medians were **4.34 ms** by extra space, **
 
 These are mounted native fixture renders. The deliberately unstamped fixture files offer no preview and the disconnected/legacy capability state disables review; this is not a capture of user files or proof of a live packaged interaction. The paired-preview loading/page behavior remains covered by the existing guarded preview tests.
 
-## Live verification remains pending
+## Earlier fixture coverage
 
-Native capture again failed on Finder with `Computer Use server error -10005: cgWindowNotFound`. Mounted AppKit/SwiftUI fixture tests and renders are not represented as packaged-app interaction. Replay type/search/reset, sort, one-match review, filtered review, keeper changes and Compare/Groups switching in the isolated app when native access returns. No real removal is needed for that replay.
+Native capture for the original fixture stopped at Finder with `Computer Use server error -10005: cgWindowNotFound`. The mounted AppKit and SwiftUI renders above document that earlier revision. Build 476's foreground comparison and review are recorded below. Live sort and filtered multi-match review still need separate replays.
 
 The prior Apps/helper, multi-page PDF, Storage and Browse live journeys remain pending. Overall premium composition/branding, reference coverage, duplicate similarity/arbitrary scope, cloud/external safety, physical responsiveness and leak assessment remain open.
+
+## Carry the selected group into Compare
+
+Build **0.8.230 /476** gives Groups a visible **Compare selected match** action. Return opens the same comparison from the native outline. Selecting a group sets the match. Selecting an extra copy also sets the comparison side. Space and Keep this remain explicit keeper actions.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Selecting a copy in Groups could leave Compare focused on an earlier match | The active group and selected extra copy travel together | The user can inspect the exact files they selected |
+| Filtering reloaded the outline at the top and forgot collapse choices for hidden matches | Surviving top rows retain their offset. Hidden groups retain their disclosure state within the result | Filtering keeps the reader's place and group organization |
+| A retained Keep menu used current path membership as its admission check | The native node and its result revision must both be current | A menu open on a previous result cannot write a keeper choice into the next result |
+
+The mounted outline verifies that the second match and its chosen extra file are handed off together while the keeper map stays empty. A same-path result replacement refuses a retained Keep menu both before and after the outline updates. The newly presented menu can set a keeper. A separate scrolled layout verifies that filtering retains the top-row offset and keeps the hidden disclosure preference when the group returns. Per-result keeper choices still reset when a new result arrives.
+
+Two 34-step foreground macOS replays passed in 12.5 and 12.4 seconds. The isolated QA app used the desktop sources from this build and the exact signed helper shipped in build 476. The replays started with Alpha open, filtered Groups to Beta, selected Originals, cleared the filter and opened Compare on Originals/Beta.png. After explicitly keeping Originals, the review listed exactly Archive/Beta.png and Copies/Beta.png. The replays discarded that review and separately used Return to open Copies/Beta.png from Groups. All six fixture hashes matched after both runs, and the engine reported zero pending plans.
+
+![Compare opens the selected Beta copy](native-duplicate-handoff-476.png)
+
+![The review lists the two extra Beta copies with their paths](native-duplicate-review-476.png)
+
+The full Swift run reported 880 XCTest cases with seven skips and zero failures, plus 277 passing Swift Testing cases. The bundled helper passed isolated native integration checks, including changed-keeper refusal and exact-byte Trash and restore. Both comparison app bundles passed strict signature verification. The replay timings cover the full scripted path and include the test harness. The reference preview's first-frame presentation and physical interaction performance still need measurements.

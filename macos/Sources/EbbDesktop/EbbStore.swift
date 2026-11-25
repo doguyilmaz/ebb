@@ -62,7 +62,7 @@ final class EbbStore: ObservableObject {
     @Published var duplicates: DuplicatesState? {
         didSet {
             if duplicateChoices.independentFolder == nil, oldValue?.result != duplicates?.result {
-                duplicateChoices.resetResultChoices()
+                duplicateChoices.resetResultChoices(for: duplicates?.result)
             }
         }
     }
@@ -187,7 +187,7 @@ final class EbbStore: ObservableObject {
             guard let self else { return }
             if phase.displayed?.id != self.folderDuplicateSearch.phase.displayed?.id,
                self.duplicateChoices.independentFolder != nil {
-                self.duplicateChoices.resetResultChoices()
+                self.duplicateChoices.resetResultChoices(for: phase.displayed?.result)
             }
             self.objectWillChange.send()
         }

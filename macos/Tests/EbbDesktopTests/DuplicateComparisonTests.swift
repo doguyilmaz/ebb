@@ -33,6 +33,85 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(table.accessibilityLabel(), "Duplicate groups and copies")
         XCTAssertTrue(table.accessibilityHelp()?.contains("Expand a group") == true)
     }
+
+    func testGroupsSelectionHandsOffTheExactMatchAndCopyWithoutChangingKeepers() throws {
+        let choices = DuplicateChoices(), first = group(1), second = group(2)
+        choices.selectedGroupID = first.id
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        var opened = 0
+        coordinator.openComparison = { opened += 1 }
+        coordinator.update([first, second])
+        let table = try XCTUnwrap(scroll.documentView as? DuplicateOutlineView)
+        let row = try XCTUnwrap((0..<table.numberOfRows).first { row in
+            (table.item(atRow: row) as? DuplicateOutlineNode)?.rowIdentity == .copy(group: second.id, path: second.copies[2].path)
+        })
+        table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        XCTAssertEqual(choices.selectedGroupID, second.id)
+        XCTAssertEqual(choices.comparison(in: second)?.path, second.copies[2].path)
+        XCTAssertTrue(choices.kept.isEmpty)
+        XCTAssertTrue(coordinator.compareCurrent())
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(choices.comparison(in: second)?.path, second.copies[2].path)
+        XCTAssertTrue(choices.kept.isEmpty)
+    }
+
+    func testOldKeepMenuCannotReapplyAChoiceAfterTheResultChangesAtTheSamePaths() throws {
+        let choices = DuplicateChoices(), match = group(1)
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        coordinator.update([match])
+        let table = try XCTUnwrap(scroll.documentView as? DuplicateOutlineView)
+        let oldCopy = try XCTUnwrap(table.item(atRow: 2) as? DuplicateOutlineNode)
+        let oldMenu = try XCTUnwrap(coordinator.menu(row: 2))
+
+        choices.resetResultChoices()
+        oldMenu.performActionForItem(at: 0)
+        XCTAssertTrue(choices.kept.isEmpty)
+        coordinator.update([match])
+        coordinator.keep(oldCopy)
+        oldMenu.performActionForItem(at: 0)
+        XCTAssertTrue(choices.kept.isEmpty)
+        let currentMenu = try XCTUnwrap(coordinator.menu(row: 2))
+        currentMenu.performActionForItem(at: 0)
+        XCTAssertEqual(choices.kept[match.id], match.copies[1].path)
+    }
+
+    func testGroupsFilteringRestoresTheTopRowAndPreservesHiddenCollapseChoices() throws {
+        let choices = DuplicateChoices()
+        let matches = (0..<12).map { group($0) }
+        choices.collapsedGroups = [matches[0].id]
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 680, height: 280), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        coordinator.update(matches)
+        scroll.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(scroll.documentView as? DuplicateOutlineView)
+        let identity = DuplicateOutlineNode.RowIdentity.group(matches[6].id)
+        func y() throws -> CGFloat {
+            let row = try XCTUnwrap((0..<table.numberOfRows).first { row in
+                (table.item(atRow: row) as? DuplicateOutlineNode)?.rowIdentity == identity
+            })
+            return table.rect(ofRow: row).minY
+        }
+        let position = try y() + 8
+        scroll.contentView.scroll(to: CGPoint(x: 0, y: position))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let offset = try table.visibleRect.minY - y()
+        XCTAssertLessThan(abs(offset), 64)
+
+        coordinator.update(Array(matches.dropFirst(2)))
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(try table.visibleRect.minY - y(), offset, accuracy: 1)
+        XCTAssertEqual(choices.collapsedGroups, [matches[0].id])
+
+        coordinator.update(matches)
+        scroll.layoutSubtreeIfNeeded()
+        let first = try XCTUnwrap(table.item(atRow: 0) as? DuplicateOutlineNode)
+        XCTAssertFalse(table.isItemExpanded(first))
+    }
     func testComparisonUsesAValidFallbackAfterTheSelectedCopyDisappears() {
         let choices = DuplicateChoices(), original = group(1)
         choices.compared[original.id] = original.copies[2].path
