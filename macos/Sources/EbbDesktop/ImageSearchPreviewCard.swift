@@ -30,11 +30,13 @@ struct ImageSearchPreviewCard: View {
                     DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: { preview.improveDetail() }).padding(8)
                 case .ready:
                     ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) page \(request.page)")
-                case .failed(let message):
+                case let .failed(message, retry):
                     VStack(spacing: 10) {
                         Image(systemName: "photo.badge.exclamationmark").font(.system(size: 26))
                         Text(message).font(.system(size: 13)).multilineTextAlignment(.center)
-                        Button("Try preview again") { preview.start(request) }.buttonStyle(.borderless)
+                        if retry != nil {
+                            Button("Try preview again") { preview.retryPreview() }.buttonStyle(.borderless)
+                        }
                     }.foregroundStyle(EbbTheme.secondary).padding(18)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)

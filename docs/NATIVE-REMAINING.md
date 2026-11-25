@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.231 /477** keeps the open PDF page through a temporary read failure and retries the exact requested page. A stale file retires the preview. A narrow Compare caption retains the full date and recoverable amount. Live PDF recovery and both packaged visual-search integrations passed. Key and visible comparison-window sampling narrows the older paint investigation, which still needs foreground display evidence. [Evidence and limits](qa/native-duplicate-preview-recovery.md).
+
 Checkpoint **0.8.230 /476** carries the selected match and copy from Groups into Compare. The native outline retains its position while filtering, and an old menu cannot choose a keeper for a new result. Two foreground replays verified the exact files shown in review and discarded the plan. All six fixture files retained their original hashes. [Comparison and evidence](qa/native-duplicate-result-focus.md#carry-the-selected-group-into-compare).
 
 Checkpoint **0.8.229 /475** restores the Browse Contents position per folder and offers Parent directly below all three charts. It corrects the reported chart region frames, adds compact Columns labels and carries branch color into nested file summaries. Two foreground replays opened the exact child, expanded, returned through both parents and restored the workspace. [Comparison and evidence](qa/native-browse-mode-continuity.md#keep-the-contents-position-and-open-the-intended-folder).

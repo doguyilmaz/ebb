@@ -17,4 +17,8 @@ actor DuplicatePreviewGate {
         else { pending?.resume(throwing: CancellationError()) }
         pending = nil
     }
+    func fail(with error: DuplicatePreviewError) {
+        pending?.resume(throwing: error)
+        pending = nil
+    }
 }

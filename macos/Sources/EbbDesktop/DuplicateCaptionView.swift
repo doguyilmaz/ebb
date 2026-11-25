@@ -74,14 +74,19 @@ final class DuplicateCaptionView: NSView {
     override func layout() {
         super.layout()
         let width = max(0, bounds.width)
-        let information = min(max(Self.textWidth(size), Self.textWidth(modified)), width * 0.45)
         if stacked {
+            let dateTextWidth = Self.textWidth(modified)
+            let sizeTextWidth = size.isHidden ? 0 : Self.textWidth(size)
+            let gap = size.isHidden ? 0 : min(12, max(6, width - dateTextWidth - sizeTextWidth))
+            let dateWidth = min(dateTextWidth, max(0, (width - gap) / 2))
+            let sizeWidth = min(sizeTextWidth, max(0, width - dateWidth - gap))
             name.place(x: 0, baseline: 44, width: width, height: 18)
             location.place(x: 0, baseline: 26, width: width, height: 16)
-            modified.place(x: 0, baseline: 6, width: max(0, width - information - 12), height: 16)
-            size.place(x: width - information, baseline: 6, width: information, height: 16)
+            modified.place(x: 0, baseline: 6, width: size.isHidden ? width : max(0, width - sizeWidth - gap), height: 16)
+            size.place(x: width - sizeWidth, baseline: 6, width: sizeWidth, height: 16)
             return
         }
+        let information = min(max(Self.textWidth(size), Self.textWidth(modified)), width * 0.45)
         let nameWidth = max(0, width - information - 12)
         name.place(x: 0, baseline: 24, width: nameWidth, height: 18)
         location.place(x: 0, baseline: 6, width: nameWidth, height: 16)

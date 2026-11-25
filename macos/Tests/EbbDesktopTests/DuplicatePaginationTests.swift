@@ -75,6 +75,83 @@ final class DuplicatePaginationTests: XCTestCase {
         XCTAssertNil(cache.preview(for: request.selectingPage(2)))
     }
 
+    func testUnavailableNextPageRetainsTheOpenPageAndItsInspection() async throws {
+        let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), first = try image()
+        let next = request.selectingPage(2)
+        cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
+        let state = DuplicatePreviewState(load: { received in
+            XCTAssertEqual(received, next)
+            return try await gate.load()
+        }, cache: cache, request: request)
+        let identity = state.contentID
+        let failed = expectation(description: "Next page read finished")
+        let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in failed.fulfill() }
+        state.showPage(2, for: request)
+        await gate.waitUntilStarted()
+        await gate.fail(with: .unavailable)
+        await fulfillment(of: [failed], timeout: 3)
+        subscription.cancel()
+        XCTAssertEqual(state.pageNumber, 1)
+        XCTAssertEqual(state.failedPage, next)
+        XCTAssertEqual(state.contentID, identity)
+        guard case let .ready(visible, _) = state.phase else { return XCTFail("A failed read blanked the open page") }
+        XCTAssertTrue(visible === first)
+
+        let completed = expectation(description: "Retry opened page 2")
+        let retrySubscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
+        state.retryPage()
+        await gate.waitUntilStarted()
+        await gate.release(.init(image: try pixels(image()), detail: "Page 2 of 3", pageCount: 3))
+        await fulfillment(of: [completed], timeout: 3)
+        retrySubscription.cancel()
+        XCTAssertEqual(state.pageNumber, 2)
+        XCTAssertNotEqual(state.contentID, identity)
+        XCTAssertNil(state.failedPage)
+        XCTAssertEqual(cache.preview(for: next)?.detail, "Page 2 of 3")
+    }
+
+    func testAChangedDocumentClearsTheOpenPageInsteadOfOfferingARetry() async throws {
+        let cache = DuplicatePreviewCache(), request = request()
+        cache.insert(try image(), detail: "Page 1 of 3", pageCount: 3, for: request)
+        let state = DuplicatePreviewState(load: { _ in throw DuplicatePreviewError.changed }, cache: cache, request: request)
+        let completed = expectation(description: "Changed file reported")
+        let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
+        state.showPage(2, for: request)
+        await fulfillment(of: [completed], timeout: 3)
+        subscription.cancel()
+        guard case .failed(_, retry: nil) = state.phase else { return XCTFail("A changed document must retire its preview") }
+        XCTAssertNil(cache.preview(for: request))
+        XCTAssertNil(state.failedPage)
+        state.retryPage()
+        state.retryPreview()
+        XCTAssertFalse(state.isLoading)
+    }
+
+    func testInitialUnavailablePreviewCanRetryTheSameRequest() async throws {
+        let gate = DuplicatePreviewGate(), request = request()
+        let state = DuplicatePreviewState(load: { received in
+            XCTAssertEqual(received, request)
+            return try await gate.load()
+        })
+        let failed = expectation(description: "Initial read failure shown")
+        let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in failed.fulfill() }
+        state.start(request)
+        await gate.waitUntilStarted()
+        await gate.fail(with: .unavailable)
+        await fulfillment(of: [failed], timeout: 3)
+        subscription.cancel()
+        guard case let .failed(_, retry) = state.phase else { return XCTFail("Initial failure should show a retry") }
+        XCTAssertEqual(retry, request)
+        let completed = expectation(description: "Retry opened page 1")
+        let retrySubscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
+        state.retryPreview()
+        await gate.waitUntilStarted()
+        await gate.release(.init(image: try pixels(image()), detail: "Page 1 of 3", pageCount: 3))
+        await fulfillment(of: [completed], timeout: 3)
+        retrySubscription.cancel()
+        guard case .ready = state.phase else { return XCTFail("Retry should reopen the preview") }
+    }
+
     func testLoadedPageControlsFitBothPairedPreviewSizesAndAppearances() throws {
         for dark in [false, true] {
             for height in [100.0, 220.0, 480.0] {

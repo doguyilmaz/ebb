@@ -45,12 +45,16 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                     for field in [caption.name, caption.location, caption.size, caption.modified] {
                         XCTAssertTrue(caption.bounds.contains(field.frame), "Metadata must stay within its own preview")
                     }
-                    XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
                     XCTAssertGreaterThanOrEqual(caption.modified.frame.width, DuplicateCaptionView.textWidth(caption.modified))
                     XCTAssertEqual(caption.name.frame.width, caption.bounds.width, accuracy: 0.5)
                     XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingHead)
                     XCTAssertEqual(caption.modified.frame.midY, caption.size.frame.midY, accuracy: 0.5)
-                    XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 12, caption.size.frame.minX + 0.5)
+                    if caption.size.isHidden {
+                        XCTAssertEqual(caption.modified.frame.width, caption.bounds.width, accuracy: 0.5)
+                    } else {
+                        XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
+                        XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 12, caption.size.frame.minX + 0.5)
+                    }
                     XCTAssertEqual(caption.toolTip, caption.path)
                 }
                 XCTAssertEqual(Set(captions.map(\.path)), Set(copies.map(\.path)))
@@ -60,6 +64,17 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testNarrowFileIdentityGivesEachVisibleCaptionItsFullTextWidth() {
+        let caption = DuplicateCaptionView(frame: NSRect(x: 0, y: 0, width: 190, height: 58))
+        let copy = DuplicateCopy(path: "/scan/Copies/Landscape.png", mtime: 1_700_000_000, bytes: 4_000_000)
+        caption.configure(copy: copy, root: "/scan", kept: false, stacked: true)
+        caption.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
+        XCTAssertGreaterThanOrEqual(caption.modified.frame.width, DuplicateCaptionView.textWidth(caption.modified))
+        XCTAssertEqual(caption.size.frame.maxX, caption.bounds.maxX)
+        XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 6, caption.size.frame.minX)
     }
     func testLocationPresentationKeepsFullIdentityAndRejectsSiblingPrefixes() {
         XCTAssertEqual(DuplicateCaptionView.location("/scan/Photos/Originals/a.png", relativeTo: "/scan"), "Photos › Originals")

@@ -92,6 +92,8 @@ struct DuplicatePreviewCard: View {
                                 ProgressView().controlSize(.small).padding(5)
                                     .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
                                     .accessibilityLabel(preview.isLoadingDetail ? "Reading more detail" : "Reading PDF page")
+                            } else if let page = preview.failedPage?.page {
+                                pageReadNotice(page)
                             } else if let failure = preview.detailFailure {
                                 Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }
                                     .buttonStyle(.borderless).foregroundStyle(EbbTheme.warning).padding(5)
@@ -103,8 +105,27 @@ struct DuplicatePreviewCard: View {
                     if (preview.pageCount ?? 0) > 1 { DuplicatePreviewPageControls(preview: preview, request: request, role: kept ? "Kept copy" : "Comparison copy") }
                     else { Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary).frame(height: 24) }
                 }.padding(8)
-            case let .failed(message): Text(message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center).padding(14)
+            case let .failed(message, retry):
+                VStack(spacing: 4) {
+                    Text(message).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
+                    if retry != nil {
+                        Button("Retry preview") { preview.retryPreview() }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    }
+                }.padding(8)
             }
         }.frame(height: previewHeight)
+    }
+
+    private func pageReadNotice(_ page: Int) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(EbbTheme.warning).accessibilityHidden(true)
+            Text("Page \(page) unavailable").lineLimit(1)
+            Button("Retry") { preview.retryPage() }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                .accessibilityLabel("Retry PDF page \(page) · " + (kept ? "Kept copy" : "Comparison copy"))
+        }
+        .font(EbbTheme.caption).foregroundStyle(EbbTheme.ink)
+        .padding(.horizontal, 7).padding(.vertical, 4)
+        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 5))
+        .help("Still showing page \(preview.pageNumber). Try reading page \(page) again.")
     }
 }

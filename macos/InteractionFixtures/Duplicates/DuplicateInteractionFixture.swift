@@ -9,9 +9,13 @@ final class DuplicateInteractionFixture: ObservableObject {
     @Published private(set) var reference = false
     @Published private(set) var recordStatus = "Layer export records existing contents; it does not request layout or display."
     let choices = DuplicateChoices()
-    weak var contentView: NSView?
+    weak var contentView: NSView? {
+        didSet { if contentView == nil { stopSampling() } }
+    }
     private var sequence = 0
     private var revision = 0
+    private var transition: [[String: Any]] = []
+    private var displayLink: CADisplayLink?
     private let directory = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-duplicate-composition-" + UUID().uuidString)
     private let groups: [DuplicateGroup] = ["Landscape.png", "Report.pdf", "Archive.zip"].map { name in
         DuplicateGroup(size: 4_000_000, copies: ["Originals", "Copies", "Archive"].map { folder in
@@ -24,10 +28,40 @@ final class DuplicateInteractionFixture: ObservableObject {
                         referencePath: reference ? groups[0].copies[0].path : nil)
     }
     func toggle() {
+        stopSampling()
+        transition = [windowSample()]
+        if #available(macOS 14.0, *), let window = contentView?.window, window.isKeyWindow {
+            let link = window.displayLink(target: self, selector: #selector(sampleDisplay(_:)))
+            displayLink = link
+            link.add(to: .main, forMode: .common)
+        }
         revision += 1
         reference.toggle()
         choices.kept.removeAll(); choices.compared.removeAll()
     }
+
+    @objc private func sampleDisplay(_ link: CADisplayLink) {
+        var sample = windowSample()
+        sample["displayTimestamp"] = link.timestamp
+        sample["nextDisplayTimestamp"] = link.targetTimestamp
+        transition.append(sample)
+        if transition.count >= 9 { stopSampling() }
+    }
+
+    private func stopSampling() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    private func windowSample() -> [String: Any] {
+        let window = contentView?.window
+        return [
+            "time": CACurrentMediaTime(), "applicationActive": NSApp.isActive,
+            "key": window?.isKeyWindow ?? false, "visible": window?.isVisible ?? false,
+            "occlusionVisible": window?.occlusionState.contains(.visible) ?? false
+        ]
+    }
+
     func activate() {
         NSApp.activate(ignoringOtherApps: true)
         contentView?.window?.makeKeyAndOrderFront(nil)
@@ -40,6 +74,7 @@ final class DuplicateInteractionFixture: ObservableObject {
             let prefix = directory.appendingPathComponent(String(sequence) + (reference ? "-reference" : "-broad"))
             let tree: [String: Any] = [
                 "layer": DuplicateLayerRecord.describe(layer),
+                "transition": transition,
                 "window": ["applicationActive": NSApp.isActive, "key": view.window?.isKeyWindow ?? false,
                            "visible": view.window?.isVisible ?? false,
                            "occlusionVisible": view.window?.occlusionState.contains(.visible) ?? false,

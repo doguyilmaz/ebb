@@ -10,6 +10,7 @@ final class DuplicatePreviewState: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var contentID = UUID()
     @Published private(set) var detailFailure: String?
+    @Published private(set) var failedPage: DuplicatePreviewRequest?
     private var task: Task<Void, Never>?
     private var generation = UUID()
     private var loadedRequest: DuplicatePreviewRequest?
@@ -30,7 +31,7 @@ final class DuplicatePreviewState: ObservableObject {
     }
 
     func improveDetail() {
-        guard !isLoading, !detailAttempted, let request = loadedRequest, request.resolution == .thumbnail,
+        guard !isLoading, failedPage == nil, !detailAttempted, let request = loadedRequest, request.resolution == .thumbnail,
               case .ready = phase else { return }
         detailAttempted = true
         start(request.selectingResolution(.inspection))
@@ -40,14 +41,32 @@ final class DuplicatePreviewState: ObservableObject {
 
     func showPage(_ number: Int, for request: DuplicatePreviewRequest) {
         guard !isLoading || isLoadingDetail, let pageCount, (1...pageCount).contains(number) else { return }
-        start(request.selectingPage(number).selectingResolution(.thumbnail))
+        read(request.selectingPage(number).selectingResolution(.thumbnail), keepingOpenPage: true)
     }
+
+    func retryPage() {
+        guard !isLoading, let failedPage else { return }
+        read(failedPage, keepingOpenPage: true)
+    }
+
+    func retryPreview() {
+        guard case .failed(_, let request?) = phase else { return }
+        start(request)
+    }
+
     func start(_ request: DuplicatePreviewRequest) {
+        read(request, keepingOpenPage: false)
+    }
+
+    private func read(_ request: DuplicatePreviewRequest, keepingOpenPage: Bool) {
         task?.cancel(); task = nil
         let generation = UUID(); self.generation = generation
         let upgrading = request.resolution == .inspection &&
             loadedRequest?.selectingResolution(.thumbnail) == request.selectingResolution(.thumbnail)
+        let paging = keepingOpenPage && request.isPDF &&
+            loadedRequest?.selectingPage(1).selectingResolution(.thumbnail) == request.selectingPage(1).selectingResolution(.thumbnail)
         detailFailure = nil
+        if failedPage != nil { failedPage = nil }
         if let restored = cache?.bestRequest(for: request), let cached = cache?.preview(for: restored) {
             accept(cached.image, detail: cached.detail, pageCount: cached.pageCount, request: restored)
             return
@@ -70,10 +89,14 @@ final class DuplicatePreviewState: ObservableObject {
                 switch error {
                 case DuplicatePreviewError.changed, DuplicatePreviewError.unverified:
                     cache?.discardFile(for: request)
-                    phase = .failed(error.localizedDescription); loadedRequest = nil
+                    phase = .failed(error.localizedDescription, retry: nil); loadedRequest = nil
+                case DuplicatePreviewError.unavailable where paging:
+                    failedPage = request
+                case DuplicatePreviewError.unsupported, DuplicatePreviewError.tooLarge, DuplicatePreviewError.invalidPage:
+                    phase = .failed(error.localizedDescription, retry: nil); loadedRequest = nil
                 default:
                     if upgrading { detailFailure = error.localizedDescription }
-                    else { phase = .failed(error.localizedDescription); loadedRequest = nil }
+                    else { phase = .failed(error.localizedDescription, retry: request); loadedRequest = nil }
                 }
                 isLoading = false; pendingRequest = nil; task = nil
             }
@@ -92,7 +115,8 @@ final class DuplicatePreviewState: ObservableObject {
     func cancel() -> Task<Void, Never>? {
         let retired = task; retired?.cancel(); task = nil; generation = UUID()
         phase = .idle; pageNumber = 1; pageCount = nil; isLoading = false
-        loadedRequest = nil; pendingRequest = nil; detailFailure = nil; detailAttempted = false; contentID = UUID()
+        loadedRequest = nil; pendingRequest = nil; detailFailure = nil; failedPage = nil
+        detailAttempted = false; contentID = UUID()
         return retired
     }
     deinit { task?.cancel() }
