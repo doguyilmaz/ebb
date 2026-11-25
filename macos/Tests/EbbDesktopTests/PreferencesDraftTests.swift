@@ -54,6 +54,28 @@ final class PreferencesDraftTests: XCTestCase {
         XCTAssertEqual(ProtectionRule(pattern: "/**").title, "This Mac")
     }
 
+    func testProtectionRowsShowEffectiveChangesBeforeSavedRules() {
+        let state = PreferencesState()
+        let saved = ["~/Documents/**", "~/Projects/**", "~/Projects/**", "~/Pictures/**"]
+        state.accept(Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: saved, backgroundScans: true, lowSpaceGb: 20))
+        state.removeProtection("~/Documents/**")
+        state.removeProtection("~/Projects/**")
+        state.addProtection("~/Music/**")
+        state.addProtection("~/Downloads/**")
+
+        let rows = ProtectionDraftRow.rows(saved: saved, draft: state.protectionPatterns)
+        XCTAssertEqual(rows.map(\.pattern), ["~/Downloads/**", "~/Music/**", "~/Documents/**", "~/Projects/**", "~/Pictures/**"])
+        XCTAssertEqual(rows.map(\.state), [.pendingAddition, .pendingAddition, .pendingRemoval, .saved, .saved])
+        XCTAssertEqual(state.draft?.protect, ["~/Projects/**", "~/Pictures/**", "~/Music/**", "~/Downloads/**"])
+        XCTAssertEqual(state.baseline?.protect, saved)
+
+        state.discardChanges()
+        let restored = ProtectionDraftRow.rows(saved: saved, draft: state.protectionPatterns)
+        XCTAssertEqual(restored.map(\.pattern), saved)
+        XCTAssertTrue(restored.allSatisfy { $0.state == .saved })
+        XCTAssertEqual(Set(restored.map(\.id)).count, saved.count)
+    }
+
     func testFolderPickerRulesRoundTripNamesAsLiteralPaths() throws {
         let folder = #"/owned/Studio [A]/{B}/Exports*?/S\T "#
         let pattern = try ProtectionRule.folderPattern(path: folder, supportsEscaping: true)

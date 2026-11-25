@@ -83,7 +83,12 @@ struct PreferencesView: View {
                 }.opacity(page == .connections ? 1 : 0).allowsHitTesting(page == .connections)
                     .accessibilityHidden(page != .connections).disabled(page != .connections)
             }
-            if page != .connections {
+            if page == .protection {
+                PreferencesProtectionPane(state: state, folderIssue: folderIssue) { Task { await chooseFolder(for: .protection) } }
+                    .disabled(!engineEditable).padding(.horizontal, 16).padding(.vertical, 12)
+                    .frame(maxWidth: 1200, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if page != .connections {
                 WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         switch page {
@@ -91,9 +96,7 @@ struct PreferencesView: View {
                             PreferencesGeneralPane(state: state, appearance: $appearance, showMenuBar: $showMenuBar, engineEditable: engineEditable) { page = .connections }
                         case .scanning:
                             PreferencesScanPane(state: state) { Task { await chooseFolder(for: .scanning) } }.disabled(!engineEditable)
-                        case .protection:
-                            PreferencesProtectionPane(state: state, folderIssue: folderIssue) { Task { await chooseFolder(for: .protection) } }.disabled(!engineEditable)
-                        case .connections: EmptyView()
+                        case .protection, .connections: EmptyView()
                         }
                     }.padding(.horizontal, 16).padding(.vertical, 12)
                         .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
@@ -148,6 +151,7 @@ struct PreferencesView: View {
         if state.dirty && store.client == nil { return "Reconnect to save your edits." }
         if state.dirty { return "Save all edits together." }
         if state.saved { return "Your scan and protection settings are up to date." }
+        if page == .protection { return "Save to apply folder rules." }
         return "Appearance and menu bar choices apply immediately."
     }
     private func showReview(_ visible: Bool) {

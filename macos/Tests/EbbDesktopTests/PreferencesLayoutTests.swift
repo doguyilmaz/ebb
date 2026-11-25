@@ -6,6 +6,51 @@ import XCTest
 
 @MainActor
 final class PreferencesLayoutTests: XCTestCase {
+    func testProtectionDistinguishesAnEmptySavedListFromRulesStillToLoad() throws {
+        for loaded in [false, true] {
+            let store = EbbStore()
+            if loaded {
+                let settings = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: [], backgroundScans: true, lowSpaceGb: 20)
+                store.settings = settings
+                store.preferencesState.accept(settings)
+            }
+            let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store, initialPage: .protection),
+                size: CGSize(width: 720, height: 740), appearance: NSAppearance(named: .aqua))
+            defer { window.contentView = nil }
+            let frames = try RenderedViewText.frames(in: host, labels: ["No folder rules", "loaded"])
+            XCTAssertEqual(frames["No folder rules"] != nil, loaded)
+            XCTAssertEqual(frames["loaded"] != nil, !loaded)
+        }
+    }
+
+    func testProtectionDraftShowsRecentAdditionAndSavedRemovalAboveTheLongList() throws {
+        let saved = ["~/Legacy Archive/**"] + (1...12).map { "~/Keep \($0)/**" }
+        for (appearance, scheme) in [(NSAppearance.Name.aqua, ColorScheme.light), (.darkAqua, .dark)] {
+            let store = EbbStore()
+            let settings = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: saved, backgroundScans: true, lowSpaceGb: 20)
+            store.settings = settings
+            store.preferencesState.accept(settings)
+            store.preferencesState.removeProtection(saved[0])
+            store.preferencesState.addProtection("~/Screenshots/**")
+            let panel = PreferencesView(store: store, initialPage: .protection).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 720, height: 740), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+
+            let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
+            XCTAssertEqual(scrolls.count, 1, "Protection has one rules scroller")
+            let scroll = try XCTUnwrap(scrolls.first)
+            XCTAssertGreaterThan(scroll.contentSize.height, 244, "Narrow Settings still shows at least four rule rows")
+            let labels = ["Add a folder", "Edit patterns", "Screenshots", "Pending addition", "Legacy Archive", "Pending removal", "Common folders", "Review changes"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
+            let addition = try XCTUnwrap(frames["Pending addition"])
+            let removal = try XCTUnwrap(frames["Pending removal"])
+            XCTAssertEqual(addition.midY, try XCTUnwrap(frames["Screenshots"]).midY, accuracy: 18)
+            XCTAssertEqual(removal.midY, try XCTUnwrap(frames["Legacy Archive"]).midY, accuracy: 18)
+            XCTAssertEqual(abs(addition.midY - removal.midY), 61, accuracy: 3)
+        }
+    }
+
     func testSettingsPagesFitBothWindowSizesAndKeepTheirControlsReadable() async throws {
         let suite = "ebb.preferences-layout.\(UUID())", preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { preferences.removePersistentDomain(forName: suite) }
@@ -31,7 +76,7 @@ final class PreferencesLayoutTests: XCTestCase {
                     switch page {
                     case .general: labels = ["Make it yours", "Space reminders", "Menu bar access", "GB available", "Save preferences"]
                     case .scanning: labels = ["Start here", "What stands out", "Scan behavior", "Old files", "Large files", "Parallel workers", "Keep scans fresh", "Save preferences"]
-                    case .protection: labels = ["Folders to keep", "Documents", "Pictures", "Save preferences"]
+                    case .protection: labels = ["Folders to keep", "Documents", "Pictures", "Save to apply folder rules", "Save preferences"]
                     case .connections: labels = ["Background service", "Save preferences"]
                     }
                     let frames = try RenderedViewText.frames(in: host, labels: labels)

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.252 /498** keeps draft additions and saved rules pending removal visible in Settings. The only visible rules scroller uses the panel height and leaves the editing and save actions in place. The live fixture preserves its saved rules on discard and applies exactly two changes on save. [Verification and limits](qa/native-protection-draft-498.md).
+
 Checkpoint **0.8.251 /497** uses four automatic readers for the Apple Silicon bulk scanner. Full-scan CPU use fell in all ten paired release measurements. Wall times varied by directory layout and run. [Measurements and limits](qa/native-file-workload.md#signed-builds-496-and-497).
 
 Checkpoint **0.8.250 /496** opens the selected app files from the removal footer and returns to the previous search and file scope. [Verification and limits](qa/native-app-hidden-selection-496.md).
