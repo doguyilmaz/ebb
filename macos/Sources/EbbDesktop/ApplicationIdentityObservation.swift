@@ -11,6 +11,9 @@ enum ApplicationIdentityObservation {
     var signature: ApplicationSignature? {
         switch self { case .notChecked: nil; case .checked(let report), .previous(let report): report.signature }
     }
+    var components: ApplicationEmbeddedComponents? {
+        switch self { case .notChecked: nil; case .checked(let report), .previous(let report): report.components }
+    }
     var isPrevious: Bool { if case .previous = self { true } else { false } }
     var wasChecked: Bool { if case .notChecked = self { false } else { true } }
 }

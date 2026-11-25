@@ -32,6 +32,7 @@ struct ApplicationIdentityDetails: View {
                     switch section {
                     case .details: details
                     case .groups: groups
+                    case .components: ApplicationComponentDetails(observation: observation)
                     case .architectures: ApplicationArchitectureDetails(app: app, previous: observation.isPrevious, state: architectureState ?? .init(), loads: loadsArchitectures)
                     }
                 }.font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14)
@@ -45,6 +46,7 @@ struct ApplicationIdentityDetails: View {
         switch section {
         case .architectures: "Main executable only. Helpers, plug-ins and macOS can add other requirements."
         case .groups: observation.isPrevious ? "Earlier check. Group files stay kept; other apps may share them." : "Group files stay kept because other apps can share them."
+        case .components: "Declared inside the app bundle. Registration and ownership of other files aren’t checked here."
         case .details: observation.isPrevious ? "Earlier check. Metadata only; integrity and notarization aren’t verified." : "Signing metadata only. App integrity and notarization aren’t verified."
         }
     }

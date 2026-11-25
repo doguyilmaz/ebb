@@ -378,6 +378,19 @@ export interface CatalogueIssue {
   message: string;
 }
 
+export interface EmbeddedComponent {
+  name: string;
+  bundleId: string;
+  path: string;
+  kind: string;
+}
+
+export interface EmbeddedComponents {
+  items: EmbeddedComponent[] | null;
+  complete: boolean;
+  issues?: CatalogueIssue[] | null;
+}
+
 export interface InspectionSummary {
   applicationMissing?: boolean;
   catalogueRevision?: string;
@@ -386,6 +399,7 @@ export interface InspectionSummary {
   locations: InspectedLocation[] | null;
   complete: boolean;
   issues?: CatalogueIssue[] | null;
+  components?: EmbeddedComponents | null;
 }
 
 export interface AppInspectionState {

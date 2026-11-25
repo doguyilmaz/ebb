@@ -182,7 +182,7 @@ func readBundleMetadata(ctx context.Context, path string, reserve func(int64) bo
 		return Bundle{}, err
 	}
 	id := values["CFBundleIdentifier"]
-	if len(id) == 0 || len(id) > 255 || strings.ContainsAny(id, "/\\\x00") || strings.ContainsFunc(id, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) || id == "." || id == ".." {
+	if !validBundleIdentifier(id) {
 		return Bundle{}, errors.New("application identifier is missing or invalid")
 	}
 	name := cmp.Or(values["CFBundleDisplayName"], values["CFBundleName"], strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
@@ -210,6 +210,11 @@ func readBundleMetadata(ctx context.Context, path string, reserve func(int64) bo
 	}
 	stamp := bundleStamp{resolved: resolved, directory: directory, infoPath: infoPath, infoDirectory: metadataDirectory, info: infoID, digest: sha256.Sum256(data)}
 	return Bundle{Name: name, BundleID: id, Version: version, Path: path, Executable: executable, Apple: strings.HasPrefix(strings.ToLower(id), "com.apple."), SystemProtected: systemProtectedBundle(path, resolved, opened), RootOwned: directory.owner == 0, RequiresAuthorization: authorization, MetadataRevision: metadataRevision(stamp), stamp: stamp}, nil
+}
+
+func validBundleIdentifier(id string) bool {
+	return len(id) > 0 && len(id) <= 255 && !strings.ContainsAny(id, "/\\\x00") &&
+		!strings.ContainsFunc(id, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) && id != "." && id != ".."
 }
 
 func readBundlePlist(file *os.File, observed os.FileInfo, reserve func(int64) bool) ([]byte, fileIdentity, error) {

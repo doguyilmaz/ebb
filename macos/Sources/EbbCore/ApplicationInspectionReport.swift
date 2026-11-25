@@ -8,14 +8,16 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
     public let issues: [ApplicationCatalogueIssue]
     public let catalogueRevision: String?
     public let applicationMissing: Bool
+    public let components: ApplicationEmbeddedComponents?
 
-    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil, catalogueRevision: String? = nil, applicationMissing: Bool = false) {
+    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil, catalogueRevision: String? = nil, applicationMissing: Bool = false, components: ApplicationEmbeddedComponents? = nil) {
         self.signature = signature; self.application = application; self.locations = locations; self.complete = complete; self.issues = issues
         self.catalogueRevision = catalogueRevision
         self.applicationMissing = applicationMissing
+        self.components = components
     }
 
-    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature, catalogueRevision, applicationMissing }
+    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature, catalogueRevision, applicationMissing, components }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         signature = try c.decodeIfPresent(ApplicationSignature.self, forKey: .signature)
@@ -25,5 +27,6 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
         issues = try decodeArray(ApplicationCatalogueIssue.self, from: c, forKey: .issues)
         catalogueRevision = try ApplicationRevisionDecoder.decode(from: c, key: .catalogueRevision)
         applicationMissing = try c.decodeIfPresent(Bool.self, forKey: .applicationMissing) ?? false
+        components = try c.decodeIfPresent(ApplicationEmbeddedComponents.self, forKey: .components)
     }
 }

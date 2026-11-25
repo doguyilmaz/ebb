@@ -1,5 +1,6 @@
 import Combine
 import EbbCore
+import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
@@ -8,7 +9,11 @@ final class ApplicationIdentityObservationTests: XCTestCase {
     private let old = ApplicationMetadata(name: "Studio before update", bundleId: "org.example.Studio", version: "1.0.0", path: "/owned/Studio.app", metadataRevision: "old-observation")
     private let current = ApplicationMetadata(name: "Studio after update", bundleId: "org.example.Studio", version: "1.0.0", path: "/owned/Studio.app", metadataRevision: "new-observation")
     private func report(_ app: ApplicationMetadata, revision: String) -> ApplicationInspectionReport {
-        ApplicationInspectionReport(application: app, locations: [], complete: true, signature: ApplicationSignature(state: "recorded", metadataChecked: true, identifier: "org.example.OldSigning", team: "OLDTEAM", groups: ["group.org.example.Old"]), catalogueRevision: revision)
+        let item = ApplicationEmbeddedComponents.Item(name: "Studio Login Helper", bundleId: "org.example.Login",
+            path: app.path + "/Contents/Library/LoginItems/Studio Login Helper.app", kind: "login-item")
+        return ApplicationInspectionReport(application: app, locations: [], complete: true,
+            signature: ApplicationSignature(state: "recorded", metadataChecked: true, identifier: "org.example.OldSigning", team: "OLDTEAM", groups: ["group.org.example.Old"]),
+            catalogueRevision: revision, components: .init(items: [item], complete: false))
     }
     private func ready(_ report: ApplicationInspectionReport) throws -> AppInspectionReady {
         try XCTUnwrap(AppInspectionReady(ApplicationInspection(id: UUID().uuidString, path: report.application.path, state: "ready", created: Date().ISO8601Format(), expires: Date().addingTimeInterval(300).ISO8601Format(), report: report)))
@@ -20,11 +25,28 @@ final class ApplicationIdentityObservationTests: XCTestCase {
             XCTAssertTrue(observation.isPrevious)
             XCTAssertEqual(observation.app, old)
             XCTAssertEqual(observation.signature?.team, "OLDTEAM")
+            XCTAssertEqual(observation.components, checked.report.components)
             XCTAssertEqual(observation.app.metadataRevision, "old-observation")
         }
         XCTAssertFalse(AppInspectionPhase.ready(checked).identity(for: old).isPrevious)
         let another = ApplicationMetadata(name: "Other", bundleId: "org.example.Other", path: "/owned/Other.app")
         XCTAssertNil(AppInspectionPhase.ready(checked).identity(for: another).signature)
+        XCTAssertNil(AppInspectionPhase.ready(checked).identity(for: another).components)
+    }
+
+    func testComponentsFitTheAppDetailsPanelAndShowIncompleteEvidence() throws {
+        for dark in [false, true] {
+            let observation = ApplicationIdentityObservation.previous(report(old, revision: "old"))
+            let view = ApplicationIdentityDetails(observation: observation, section: .components)
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 450, height: 390))
+            defer { window.contentView = nil }
+            let labels = ["Components", "Earlier check", "Studio Login Helper", "Login item", "Some components"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)))
+            }
+        }
     }
     func testMatchingCatalogueKeepsAFreshCheckAndOtherAppChangesExpireIt() async throws {
         let capture = report(current, revision: "catalogue-current"), state = AppInspectionState()
