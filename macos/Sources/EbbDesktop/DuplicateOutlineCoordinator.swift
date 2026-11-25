@@ -14,6 +14,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     var showsGroups = true
     private var presentedGroups = true
     private var keptPaths: [String: String] = [:]
+    private var comparisonPath: String?
     private var updating = false
     private var choiceObservation: AnyCancellable?
 
@@ -42,6 +43,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             updating = true
             self.groups = groups
             presentedGroups = showsGroups
+            updateComparisonPath()
             table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : "Copies of the selected file")
             table?.setAccessibilityHelp(showsGroups
                 ? "Expand a group to compare its files. Select a file and press Space to keep it."
@@ -86,8 +88,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
         guard !updating, let table, let node = table.item(atRow: table.selectedRow) as? DuplicateOutlineNode,
-              case let .copy(groupID, copy) = node.content else { return }
-        choices.compared[groupID] = copy.path
+              case let .copy(groupID, copy) = node.content,
+              let group = groups.first(where: { $0.id == groupID }) else { return }
+        choices.compare(copy.path, in: group)
+        refreshVisibleChoices()
     }
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
@@ -118,6 +122,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             name.toolTip = copy.path
             cell.toolTip = copy.path
             cell.metadataCell.configure(copy, kept: keptPaths[groupID] == copy.path)
+            cell.comparisonMarker.isHidden = copy.path != comparisonPath
             for button in [cell.keepCell.button, cell.finderCell.button] {
                 button.node = node
                 button.isBordered = false
@@ -197,6 +202,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     private func refreshVisibleChoices() {
+        updateComparisonPath()
         guard let table else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
@@ -205,6 +211,13 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                   let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
             configure(cell.keepCell.button, node: node)
             cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path)
+            cell.comparisonMarker.isHidden = copy.path != comparisonPath
+        }
+    }
+
+    private func updateComparisonPath() {
+        comparisonPath = presentedGroups ? nil : groups.first.flatMap { group in
+            choices.comparison(in: group, keeping: keptPaths[group.id])?.path
         }
     }
 

@@ -41,6 +41,16 @@ The 1112-point renders use long real-world path shapes and mixed-script names. T
 
 The 24-step live replay opened a saved scan, ran the exact search, changed the keeper and switched between Groups and Compare. The keeper, comparison and All copies labels had the same on-screen bounds before and after the keeper change. The 22 authored files matched their hash baselines. The focused Swift run executed 123 XCTest cases with one opt-in skip and 10 Swift Testing cases and had no failures. The live run uses the current debug UI and signed package helper.
 
+## Keeper switch and review scope
+
+Build **0.8.218 /464** keeps the previous keeper in view when the compared extra becomes the keeper. Focusing the already kept row leaves the companion in place. A Compared marker identifies the right-hand file in All copies independently of keyboard focus. The review button names the number of extras in the match, including those outside the pair. Compare and Groups use the same outlined panel as Browse.
+
+Before the fix, a three-copy regression chose a different companion and recreated both native image viewports. The mounted regression now checks both viewport identities, role changes, retained magnification and the Compared marker. Preview view identity includes the recorded file stamp and result, so a changed file receives a fresh view. The 1112- and 1292-point layouts verify the role marker, review scope, aligned metadata and actual visible copy rows in both appearances.
+
+The native fixture used Debug Swift UI and the signed 464 helper. On the generated SampleDisk, the retained zoom read 1.5× after Originals became the keeper and Copies moved to the other side. The helper returned one unapproved review with exactly Archive/Harbor.png and Copies/Harbor.png. Discard emptied the review queue. All five files matched their initial hashes and the saved disk scan ID was unchanged.
+
+The first replay assumed a fresh search even though the helper reopened a saved result. The recorded Search again flow passed all 33 actions and checks in three final runs. Two runs reported localized motion while waiting for the review sheet to settle. The exact review rows and discard checks passed in each run. Physical frame timing and the earlier broad/reference paint investigation remain open. The full Swift suite passed 852 XCTest and 267 Swift Testing cases, with seven opt-in skips. The 463 and 464 app signatures verified. Idle builds and fixtures released 1.40 GiB.
+
 ## App review evidence
 
 Build 457 gives kept locations and check notes a place beside the current selection, estimate and review action. The two evidence links open the corresponding view in the same pane. Returning preserves the selection and native file list. Two locations with the same group name show distinct parent folders and retain their individually inspectable full paths.

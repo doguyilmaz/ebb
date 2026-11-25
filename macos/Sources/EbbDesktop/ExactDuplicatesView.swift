@@ -132,7 +132,7 @@ struct ExactDuplicatesView: View {
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16))
+                .modifier(StorageWorkspacePanel())
                     .padding(.horizontal, 24).padding(.bottom, 14)
             }
             HStack(spacing: 16) {

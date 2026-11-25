@@ -7,10 +7,15 @@ final class DuplicateCopyRowCell: NSTableCellView {
     let metadataCell = DuplicateCopyMetadataCell()
     let keepCell = DuplicateActionCell()
     let finderCell = DuplicateActionCell()
+    let comparisonMarker = NSTextField(labelWithString: "Compared")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [nameCell, metadataCell, keepCell, finderCell] { addSubview(view) }
+        comparisonMarker.font = .systemFont(ofSize: 12, weight: .medium)
+        comparisonMarker.textColor = EbbTheme.nativeTide
+        comparisonMarker.isHidden = true
+        comparisonMarker.toolTip = "This extra copy appears beside the kept copy."
+        for view in [nameCell, metadataCell, keepCell, finderCell, comparisonMarker] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -25,8 +30,10 @@ final class DuplicateCopyRowCell: NSTableCellView {
         let nameWidth = max(0, width - metadataWidth - keepWidth - finderWidth - gap * 3)
         var x: CGFloat = 0
         for (view, width) in [(nameCell, nameWidth), (metadataCell, metadataWidth), (keepCell, keepWidth), (finderCell, finderWidth)] {
-            view.frame = CGRect(x: x, y: 0, width: width, height: bounds.height)
+            let bottomInset: CGFloat = view === keepCell ? min(16, bounds.height) : 0
+            view.frame = CGRect(x: x, y: bottomInset, width: width, height: bounds.height - bottomInset)
             x += width + gap
         }
+        comparisonMarker.frame = CGRect(x: keepCell.frame.minX + 4, y: 2, width: max(0, keepWidth - 8), height: 17)
     }
 }

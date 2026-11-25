@@ -41,12 +41,22 @@ final class DuplicateChoices: ObservableObject {
     func clearReference() { referencePath = nil; referenceRoot = nil }
     func keep(_ path: String, in group: DuplicateGroup) {
         guard group.copies.contains(where: { $0.path == path }) else { return }
+        let previousKeeper = group.copyToKeep(preferred: kept[group.id])?.path
+        if comparison(in: group)?.path == path {
+            compared[group.id] = previousKeeper
+        }
         selectedGroupID = group.id
         kept[group.id] = path
     }
 
-    func comparison(in group: DuplicateGroup) -> DuplicateCopy? {
-        let keeper = group.copyToKeep(preferred: kept[group.id])?.path
+    func compare(_ path: String, in group: DuplicateGroup) {
+        guard path != group.copyToKeep(preferred: kept[group.id])?.path,
+              group.copies.contains(where: { $0.path == path }), compared[group.id] != path else { return }
+        compared[group.id] = path
+    }
+
+    func comparison(in group: DuplicateGroup, keeping currentKeeper: String? = nil) -> DuplicateCopy? {
+        let keeper = currentKeeper ?? group.copyToKeep(preferred: kept[group.id])?.path
         return group.copies.first { $0.path == compared[group.id] && $0.path != keeper }
             ?? group.copies.first { $0.path != keeper }
     }

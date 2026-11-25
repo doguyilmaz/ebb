@@ -91,8 +91,8 @@ import XCTest
             let pane = try XCTUnwrap(outline.enclosingScrollView)
             let initial = pane.convert(pane.bounds, to: host)
             store.duplicateChoices.category = .images; host.layoutSubtreeIfNeeded()
-            let labels = try RenderedViewText.frames(in: host, labels: ["Kept copy", "Compare with", "All copies", "Review match", "Matching files", "2 identical copies"])
-            for label in ["Kept copy", "Compare with", "All copies", "Review match", "Matching files", "2 identical copies"] { XCTAssertNotNil(labels[label], label) }
+            let labels = try RenderedViewText.frames(in: host, labels: ["Kept copy", "Compare with", "All copies", "Review 1 extra copy", "Matching files", "2 identical copies"])
+            for label in ["Kept copy", "Compare with", "All copies", "Review 1 extra copy", "Matching files", "2 identical copies"] { XCTAssertNotNil(labels[label], label) }
             let topEdges = try RenderedHeadingPixels.topEdges(in: host, headings: ["Matching files", "2 identical copies"].map { try XCTUnwrap(labels[$0]) })
             XCTAssertEqual(topEdges[0], topEdges[1], accuracy: 1, "Adjacent pane titles share a rendered baseline")
             let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)

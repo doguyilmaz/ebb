@@ -39,6 +39,70 @@ final class DuplicateComparisonTests: XCTestCase {
         let refreshed = DuplicateGroup(size: original.size, copies: Array(original.copies.prefix(2)))
         XCTAssertEqual(choices.comparison(in: refreshed)?.path, refreshed.copies[1].path)
     }
+
+    func testKeepingTheComparedThirdCopyLeavesThePreviousKeeperInView() throws {
+        let choices = DuplicateChoices(), group = group(1)
+        let coordinator = DuplicateOutlineCoordinator(choices: choices); coordinator.showsGroups = false
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        coordinator.update([group])
+        let table = try XCTUnwrap(scroll.documentView as? DuplicateOutlineView)
+        choices.keep(group.copies[1].path, in: group)
+        table.selectRowIndexes([2], byExtendingSelection: false)
+        XCTAssertEqual(choices.comparison(in: group)?.path, group.copies[2].path)
+        table.selectRowIndexes([1], byExtendingSelection: false)
+        XCTAssertEqual(choices.comparison(in: group)?.path, group.copies[2].path, "Focusing the kept row must not replace its companion.")
+        table.selectRowIndexes([2], byExtendingSelection: false)
+        coordinator.keepCurrent()
+        XCTAssertEqual(choices.kept[group.id], group.copies[2].path)
+        XCTAssertEqual(choices.comparison(in: group)?.path, group.copies[1].path)
+        XCTAssertEqual(group.extraPaths(keeping: choices.kept[group.id]), [group.copies[0].path, group.copies[1].path])
+    }
+
+    func testSwappingKeepersPreservesTheMountedInspectedPairAndItsZoom() throws {
+        let base = group(1)
+        let copies = base.copies.enumerated().map { index, copy in
+            DuplicateCopy(path: copy.path, mtime: copy.mtime, bytes: copy.bytes,
+                          stamp: .init(dev: 1, ino: UInt64(index + 1), size: Int64(base.size), modified: 1, changed: 1, mode: 420, links: 1))
+        }
+        let group = DuplicateGroup(size: base.size, copies: copies)
+        let result = DuplicateResult(root: "/SampleDisk", time: "2026-11-25T10:00:00Z", groups: [group])
+        let choices = DuplicateChoices()
+        choices.kept[group.id] = copies[1].path
+        choices.compared[group.id] = copies[2].path
+        for copy in copies {
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 640, pixelsHigh: 480,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0))
+            let image = NSImage(size: .init(width: 640, height: 480)); image.addRepresentation(bitmap)
+            let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: group.size, modified: copy.mtime,
+                resultTime: result.time, stamp: copy.stamp).selectingResolution(.inspection)
+            choices.previews.insert(image, detail: "640 × 480", for: request)
+        }
+        let (host, window) = AppLibraryFixture.mount(DuplicateComparisonWorkspace(result: result, matches: [group], choices: choices, reveal: { _ in }),
+            size: CGSize(width: 1112, height: 700))
+        defer { window.contentView = nil }
+        func canvases() -> [DuplicateImageInspectionView] {
+            AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+        }
+        let selected = try XCTUnwrap(canvases().first { $0.scroll.accessibilityLabel() == "Image preview · Comparison copy" })
+        let priorKeeper = try XCTUnwrap(canvases().first { $0.scroll.accessibilityLabel() == "Image preview · Kept copy" })
+        selected.scroll.zoom(by: 2)
+        let magnification = selected.scroll.magnification
+        XCTAssertFalse(selected.scroll.isFitted)
+        choices.keep(copies[2].path, in: group)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(canvases().contains { $0 === selected })
+        XCTAssertTrue(canvases().contains { $0 === priorKeeper })
+        XCTAssertEqual(selected.scroll.accessibilityLabel(), "Image preview · Kept copy")
+        XCTAssertEqual(priorKeeper.scroll.accessibilityLabel(), "Image preview · Comparison copy")
+        XCTAssertEqual(selected.scroll.magnification, magnification, accuracy: 0.0001)
+        XCTAssertFalse(selected.scroll.isFitted)
+        let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        let compared = try XCTUnwrap(outline.view(atColumn: 0, row: 1, makeIfNecessary: false) as? DuplicateCopyRowCell)
+        let kept = try XCTUnwrap(outline.view(atColumn: 0, row: 2, makeIfNecessary: false) as? DuplicateCopyRowCell)
+        XCTAssertFalse(compared.comparisonMarker.isHidden)
+        XCTAssertTrue(kept.comparisonMarker.isHidden)
+    }
     func testScopedRequestUsesExactlyTheChosenLocation() async throws {
         await DesktopTransport.shared.reset()
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [DesktopURLProtocol.self]
@@ -123,12 +187,14 @@ final class DuplicateComparisonTests: XCTestCase {
                 store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "2026-11-16T10:00:00Z", groups: (0..<30).map { group($0) }, minSize: 10_000_000, verification: "stable-files-v1"))
                 let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: size)
                 defer { window.contentView = nil }; window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua); host.layoutSubtreeIfNeeded()
-                var words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies"])
+                var words = try RenderedViewText.frames(in: host, labels: ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Compared"])
                 // The disabled native button is visible but whole-window OCR can
                 // drop its last glyph. Recognize the unchanged label in its footer.
                 let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)
                 words.merge(try RenderedViewText.frames(in: host, labels: ["Review extra copies"], region: footer)) { _, new in new }
-                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Review extra copies"] { XCTAssertNotNil(words[label], label) }
+                let heading = CGRect(x: 335, y: 178, width: size.width - 359, height: 48)
+                words.merge(try RenderedViewText.frames(in: host, labels: ["Review 2 extra copies"], region: heading)) { _, new in new }
+                for label in ["Duplicates", "Matching files", "Kept copy", "Compare with", "All copies", "Compared", "Review 2 extra copies", "Review extra copies"] { XCTAssertNotNil(words[label], label) }
                 let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
                 XCTAssertGreaterThanOrEqual(outline.enclosingScrollView?.contentSize.height ?? 0, 120, "At least two copies must fit at the supported minimum size")
                 let lastRequiredRow = size.height > 704 ? 2 : 1

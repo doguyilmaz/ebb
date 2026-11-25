@@ -28,6 +28,7 @@ struct DuplicateComparisonWorkspace: View {
             Divider()
             }
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
+                let extraCount = group.copies.lazy.filter { $0.path != keeper.path }.count
                 VStack(alignment: .leading, spacing: compact ? 10 : 14) {
                     HStack {
                         Text("\(group.copies.count.formatted()) identical copies").font(EbbTheme.heading)
@@ -37,21 +38,27 @@ struct DuplicateComparisonWorkspace: View {
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
                         }
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                        Button("Review match…") { reviewMatch(group) }
-                            .disabled(!canReview).help("Review only the extra copies of this matching file")
-                            .accessibilityLabel("Review this match")
+                        Button("Review \(extraCount.formatted()) \(extraCount == 1 ? "extra copy" : "extra copies")…") { reviewMatch(group) }
+                            .disabled(!canReview).help("Review all extra copies of this match, including copies outside the comparison.")
                         comparisonSizeButton
                     }.frame(width: contentWidth, height: 24)
-                    HStack(alignment: .top, spacing: 20) {
-                        DuplicatePreviewCard(copy: keeper, size: group.size, resultTime: result.time, kept: true, reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root).frame(width: previewWidth).id(result.time + keeper.path)
-                        Divider()
-                        DuplicatePreviewCard(copy: other, size: group.size, resultTime: result.time, kept: false, reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root, keep: { choices.keep(other.path, in: group) }).frame(width: previewWidth).id(result.time + other.path)
+                    HStack(alignment: .top, spacing: 41) {
+                        ForEach([keeper, other]) { copy in
+                            let kept = copy.path == keeper.path
+                            let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: group.size, modified: copy.mtime,
+                                resultTime: result.time, stamp: copy.stamp)
+                            DuplicatePreviewCard(copy: copy, size: group.size, resultTime: result.time, kept: kept,
+                                reveal: reveal, previewHeight: previewHeight, cache: choices.previews, root: result.root,
+                                keep: kept ? nil : { choices.keep(copy.path, in: group) })
+                                .frame(width: previewWidth).id(request)
+                        }
                     }.frame(width: contentWidth, height: previewHeight + 76)
+                        .overlay { WorkspaceDivider(axis: .vertical).allowsHitTesting(false).accessibilityHidden(true) }
                     if !enlarged {
                     HStack {
                         Text("All copies").font(.system(size: 14, weight: .semibold))
                         Spacer()
-                        Text("Select a row to compare. Choose which copy to keep.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                        Text("Select an extra copy to compare.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                     }.frame(width: contentWidth)
                     DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
                         .frame(width: contentWidth).frame(maxHeight: .infinity)
@@ -66,7 +73,7 @@ struct DuplicateComparisonWorkspace: View {
                 }.foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
-            .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
+            .modifier(StorageWorkspacePanel())
         }.onExitCommand { choices.comparisonExpanded = false }
     }
 
