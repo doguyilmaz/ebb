@@ -1,18 +1,22 @@
 import EbbCore
 
 struct PlanReviewTally: Equatable {
+    enum Tone {
+        case action, kept, caution
+    }
+
     let title: String
     let count: Int
-    var drawsAttention = false
+    var tone: Tone = .action
 
     static func completed(_ result: PlanResult) -> [Self] {
         let trashed = result.ops.lazy.filter { $0.result == "done" && $0.action == "trash" }.count
         return [
             Self(title: "In Trash", count: trashed),
             Self(title: "Completed", count: max(0, result.done - trashed)),
-            Self(title: "Kept", count: result.refused + result.manual),
-            Self(title: "Failed", count: result.failed, drawsAttention: true),
-            Self(title: "Unprocessed", count: result.unprocessed, drawsAttention: true)
+            Self(title: "Kept", count: result.refused + result.manual, tone: .kept),
+            Self(title: "Failed", count: result.failed, tone: .caution),
+            Self(title: "Unprocessed", count: result.unprocessed, tone: .caution)
         ].filter { $0.count > 0 }
     }
 }
@@ -44,10 +48,10 @@ struct PlanActionSummary {
         }
         tallies = [
             PlanReviewTally(title: "To Trash", count: trash),
-            PlanReviewTally(title: "Permanent deletion", count: permanent, drawsAttention: true),
-            PlanReviewTally(title: "Cleanup tools", count: tools, drawsAttention: true),
-            PlanReviewTally(title: "Other actions", count: count - trash - permanent - tools, drawsAttention: true),
-            PlanReviewTally(title: "Kept", count: plan.items.count - count)
+            PlanReviewTally(title: "Permanent deletion", count: permanent, tone: .caution),
+            PlanReviewTally(title: "Cleanup tools", count: tools, tone: .caution),
+            PlanReviewTally(title: "Other actions", count: count - trash - permanent - tools, tone: .caution),
+            PlanReviewTally(title: "Kept", count: plan.items.count - count, tone: .kept)
         ].filter { $0.count > 0 }
     }
 

@@ -6,6 +6,7 @@ struct PlanReviewView: View {
     let plan: Plan
     let approveOnly: Bool
     private let actions: PlanActionSummary
+    private let retainedApplication: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmed = false
@@ -25,6 +26,7 @@ struct PlanReviewView: View {
         self.plan = plan
         self.approveOnly = approveOnly
         actions = PlanActionSummary(plan: plan)
+        retainedApplication = approveOnly ? nil : plan.retainedApplicationName
     }
 
     private var result: PlanResult? { execution?.result }
@@ -47,26 +49,38 @@ struct PlanReviewView: View {
             return "The result for each selected item is shown below."
         }
         if approvedElsewhere { return "This review is approved. The requesting client can run it until it expires." }
-        if !approveOnly, let name = plan.retainedApplicationName {
-            return "\(name) stays installed. Review only the selected data below."
-        }
         return approveOnly ? "Approval lets the requesting client run these actions. Every item is checked again first." : "Check the files and locations before anything changes."
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(EbbTheme.title).tracking(-0.4).accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Image(systemName: execution?.requiresAttention == true ? "exclamationmark.circle" : finished ? "checkmark.circle" : "checklist")
-                        .font(.system(size: 23)).foregroundStyle(execution?.requiresAttention == true ? EbbTheme.orange : EbbTheme.tide).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(EbbTheme.display).tracking(-0.65).accessibilityAddTraits(.isHeader)
+                Group {
+                    if !finished, let retainedApplication {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("The app stays installed. Review the selected data below.")
+                                .fontWeight(.medium)
+                            Text(retainedApplication).foregroundStyle(EbbTheme.secondary)
+                                .lineLimit(1).truncationMode(.middle).help(retainedApplication)
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+                    }
                 }
-                Text(subtitle)
-                    .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
-            }.padding(24)
+                .font(EbbTheme.body)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 38, alignment: .topLeading)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 19)
+            .padding(.bottom, 10)
 
-            summary(result.map(PlanReviewTally.completed) ?? actions.tallies, result: result)
+            PlanReviewSummary(tallies: result.map(PlanReviewTally.completed) ?? actions.tallies,
+                              bytes: result?.freed ?? plan.bytes, completed: result != nil)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
             items
                 .opacity(readingDetails ? 0 : 1).disabled(readingDetails).accessibilityHidden(readingDetails)
                 .overlay {
@@ -187,30 +201,6 @@ struct PlanReviewView: View {
         let index = detailIndex
         EbbMotion.disclose(reduceMotion: reduceMotion) { detailIndex = nil }
         focusedDetailButton = index
-    }
-
-    private func summary(_ tallies: [PlanReviewTally], result: PlanResult?) -> some View {
-        HStack(spacing: 18) {
-            if tallies.isEmpty {
-                Text(result == nil ? "No planned actions" : "No completed actions").foregroundStyle(EbbTheme.secondary)
-            }
-            ForEach(tallies, id: \.title) { tally in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tally.count.formatted()).font(EbbTheme.heading).monospacedDigit()
-                    Text(tally.title).font(EbbTheme.caption)
-                        .foregroundStyle(tally.drawsAttention ? EbbTheme.orange : EbbTheme.secondary)
-                }.accessibilityElement(children: .ignore).accessibilityLabel("\(tally.count.formatted()) \(tally.title)")
-            }
-            Spacer(minLength: 6)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(DiskFormat.bytes(result?.freed ?? plan.bytes)).font(EbbTheme.number).monospacedDigit()
-                Text(result == nil ? "Planned item size" : "Completed item size").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-            }.fixedSize().accessibilityElement(children: .combine)
-                .help(result == nil ? "Estimated size of the files in planned actions."
-                    : "Reported sizes for completed actions, including files moved to Trash.")
-        }.padding(.horizontal, 24).frame(height: 66)
-            .background(EbbTheme.panel)
-            .overlay(alignment: .bottom) { WorkspaceDivider() }
     }
 
     private func columnHeadings(showingResult: Bool) -> some View {

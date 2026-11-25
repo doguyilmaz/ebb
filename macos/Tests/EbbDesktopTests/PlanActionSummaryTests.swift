@@ -15,10 +15,10 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(summary.runnableCount, 5)
         XCTAssertEqual(summary.tallies, [
             .init(title: "To Trash", count: 1),
-            .init(title: "Permanent deletion", count: 2, drawsAttention: true),
-            .init(title: "Cleanup tools", count: 1, drawsAttention: true),
-            .init(title: "Other actions", count: 1, drawsAttention: true),
-            .init(title: "Kept", count: 2)
+            .init(title: "Permanent deletion", count: 2, tone: .caution),
+            .init(title: "Cleanup tools", count: 1, tone: .caution),
+            .init(title: "Other actions", count: 1, tone: .caution),
+            .init(title: "Kept", count: 2, tone: .kept)
         ])
     }
 
@@ -31,9 +31,9 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(PlanReviewTally.completed(result), [
             .init(title: "In Trash", count: 1),
             .init(title: "Completed", count: 1),
-            .init(title: "Kept", count: 2),
-            .init(title: "Failed", count: 1, drawsAttention: true),
-            .init(title: "Unprocessed", count: 1, drawsAttention: true)
+            .init(title: "Kept", count: 2, tone: .kept),
+            .init(title: "Failed", count: 1, tone: .caution),
+            .init(title: "Unprocessed", count: 1, tone: .caution)
         ])
         XCTAssertEqual(PlanReviewTally.completed(.init(planId: "legacy", done: 1)), [.init(title: "Completed", count: 1)])
         XCTAssertTrue(PlanReviewTally.completed(.init(planId: "empty")).isEmpty)

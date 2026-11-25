@@ -184,6 +184,35 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testLongAppNameCannotPushOutTheResetConsequence() throws {
+        let size = CGSize(width: 820, height: 450)
+        let name = "Atelier İstanbul — 音声編集・映像制作 Suite: Enterprise Shared Projects and Collaboration Studio"
+        let item = PlanItem(path: container, bytes: 8192, safety: "caution", action: .init(kind: "trash"),
+                            appContext: .init(name: name, role: "data", relation: "container-metadata"))
+        let plan = Plan(id: "app-reset", created: "", expires: "2100-01-01T00:00:00Z", source: "native-app-reset",
+                        items: [item], bytes: 8192)
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = scheme == .dark ? "dark" : "light"
+            let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                    to: URL(fileURLWithPath: directory).appendingPathComponent("app-reset-long-\(appearance).png")
+                )
+            }
+            let labels = ["stays installed", "Atelier", "Move 1 item to Trash", "File and location"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], "\(appearance): \(label)") }
+            let consequence = try XCTUnwrap(frames["stays installed"])
+            let app = try XCTUnwrap(frames["Atelier"])
+            let lineSpacing = host.isFlipped ? app.midY - consequence.midY : consequence.midY - app.midY
+            XCTAssertGreaterThan(lineSpacing, 10, "The reset effect should be above the app name")
+        }
+    }
+
     func testMixedReviewKeepsConsequencesAndAlignedFileColumnsVisible() throws {
         let items = [
             PlanItem(path: "/Studio Archive/Project North/Render Cache/Editing Studio.dmg", bytes: 1_200_000_000, safety: "caution", action: .init(kind: "trash")),
@@ -199,7 +228,7 @@ final class AppReviewPresentationTests: XCTestCase {
             let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
             let (host, window) = AppLibraryFixture.mount(view, size: size, appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let aboveList: CGFloat = 200
+            let aboveList: CGFloat = 214
             let header = CGRect(x: 0, y: host.isFlipped ? 0 : size.height - aboveList, width: size.width, height: aboveList)
             let labels = ["To Trash", "Permanent deletion", "Cleanup tools", "Other actions", "Kept", "Planned item size", "File and location"]
             let tops = try RenderedViewText.frames(in: host, labels: labels, region: header)
