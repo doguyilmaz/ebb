@@ -3,10 +3,10 @@ import EbbRuntime
 extension BrewState {
     var statusTitle: String {
         guard let work else { return notice }
-        if work == .stopping { return work.title }
+        if work == .stopping { return activePackageName.map { "Stopping Homebrew · \($0)…" } ?? work.title }
         switch phase {
-        case .validating: return "Checking the reviewed Homebrew change…"
-        case .checkingInventory: return "Homebrew finished · checking installed versions…"
+        case .validating: return activePackageName.map { "Checking \($0) before the change…" } ?? "Checking the reviewed Homebrew change…"
+        case .checkingInventory: return activePackageName.map { "Checking the result for \($0)…" } ?? "Homebrew finished · checking installed versions…"
         default: return work.title
         }
     }

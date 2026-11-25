@@ -5,6 +5,38 @@ import Testing
 
 @MainActor
 struct BrewProgressStateTests {
+    @Test func upgradeUsesTheReviewedPackageAndFreshlyObservedVersions() async throws {
+        let inventory = try BrewFixture.inventory(count: 1, firstVersions: ["0.9.0", "1.0.0"])
+        let package = try #require(inventory.packages.first { $0.kind == .formula })
+        let similarlyNamedCask = BrewPackage(token: package.token, name: package.name, kind: .cask, installed: ["2.0.0"], available: "2.0.0", outdated: false, pinned: false, disabled: false, selfUpdating: false, summary: "", dependencies: [])
+        let missing = BrewInventory(executable: inventory.executable, packages: [similarlyNamedCask], readAt: inventory.readAt, catalogRefreshedAt: nil)
+        let cases: [(BrewInventory, BrewUpgradeResult)] = [
+            (try BrewFixture.inventory(count: 1, firstVersions: ["1.0.0", "2.0.0"]), .confirmed(previous: "0.9.0, 1.0.0", installed: "2.0.0")),
+            (try BrewFixture.inventory(count: 1, firstVersions: ["1.0.0", "0.9.0"]), .unchanged(installed: "1.0.0, 0.9.0")),
+            (try BrewFixture.inventory(count: 1, firstVersions: ["2.1.0"]), .different(installed: "2.1.0", reviewed: "2.0.0")),
+            (missing, .missing)
+        ]
+        for (latest, expected) in cases {
+            let state = BrewState(read: {
+                MainActor.preconditionIsolated()
+                return inventory
+            }, prepare: {
+                MainActor.preconditionIsolated()
+                return BrewReview(executable: inventory.executable, package: $0)
+            }, perform: { _ in
+                MainActor.preconditionIsolated()
+                return latest
+            })
+            await state.read(); await state.prepare(package)
+            let review = try #require(state.review)
+            await state.perform(review)
+            #expect(state.inventory == latest && state.hasUnreadResult && state.error == nil)
+            #expect(state.upgradeResult == expected && state.notice == expected.title(for: package.name) && state.noticeDetail == expected.detail)
+            await state.read()
+            #expect(state.upgradeResult == nil && !state.hasUnreadResult)
+        }
+    }
+
     @Test func phaseFeedbackAndUnreadCompletionSurviveNavigationWithoutDiscardingInventory() async throws {
         let inventory = try BrewFixture.inventory()
         let gates = (0..<3).map { _ in ReviewResponseGate(endpoint: "phase") }

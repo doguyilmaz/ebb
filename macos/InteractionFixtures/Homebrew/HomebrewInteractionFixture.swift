@@ -35,8 +35,8 @@ final class HomebrewInteractionFixture: ObservableObject {
                     throw NSError(domain: "ebb-owned-interaction", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Owned command fixture failed. No actual package was changed."])
                 }
-                if review.package != nil { self.installedVersion = "2.0.0" }
-                else { self.catalogRefreshedAt = Date() }
+                if review.package == nil { self.catalogRefreshedAt = Date() }
+                else if result != "unchanged" { self.installedVersion = "2.0.0" }
             }
         }
         if result == "follow-up-failure" {

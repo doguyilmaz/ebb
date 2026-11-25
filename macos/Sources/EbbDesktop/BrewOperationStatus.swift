@@ -10,7 +10,7 @@ struct BrewOperationStatus: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 10).fill(tint.opacity(0.09))
                 if state.work != nil { ProgressView().controlSize(.small) }
-                else { Image(systemName: state.error == nil ? "shippingbox" : "exclamationmark.circle").foregroundStyle(tint) }
+                else { Image(systemName: symbol).foregroundStyle(tint) }
             }.frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 4) {
                 Text(available || state.work != nil ? state.statusTitle : "Connect to manage Homebrew on this Mac")
@@ -32,5 +32,10 @@ struct BrewOperationStatus: View {
             .background(tint.opacity(state.work == nil ? 0 : 0.035))
             .accessibilityElement(children: .contain)
     }
-    private var tint: Color { state.error == nil ? EbbTheme.tide : EbbTheme.orange }
+    private var symbol: String {
+        if state.error != nil { return "exclamationmark.circle" }
+        guard let result = state.upgradeResult else { return "shippingbox" }
+        return result.confirmed ? "checkmark.circle" : "info.circle"
+    }
+    private var tint: Color { state.error != nil || state.upgradeResult?.confirmed == false ? EbbTheme.orange : EbbTheme.tide }
 }

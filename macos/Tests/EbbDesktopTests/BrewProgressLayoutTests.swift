@@ -19,16 +19,18 @@ final class BrewProgressLayoutTests: XCTestCase {
                     throw BrewError.followUpFailed("Owned inventory read failed.")
                 })
                 let store = BrewFixture.store(state); await state.read()
+                let package = try XCTUnwrap(state.listing.first(where: \.canUpgrade))
+                state.selectedID = package.id
                 let (host, window) = AppLibraryFixture.mount(BrewView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: width, height: 704))
                 window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
                 let table = try XCTUnwrap(scroll.documentView as? NSTableView)
                 let frame = host.convert(scroll.bounds, from: scroll)
                 try capture(host, name: "brew-progress-idle-\(name)-\(Int(width))")
-                await state.prepare(nil); let review = try XCTUnwrap(state.review)
+                await state.prepare(package); let review = try XCTUnwrap(state.review)
                 let task = Task { await state.perform(review) }
                 do {
-                    for (index, label) in ["Checking the reviewed Homebrew change", "Refreshing Homebrew", "checking installed versions"].enumerated() {
+                    for (index, label) in ["Checking \(package.name) before the change", "Updating \(package.name)", "Checking the result for \(package.name)"].enumerated() {
                         await gates[index].waitUntilHeld(); host.layoutSubtreeIfNeeded()
                         XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
                         XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
@@ -40,7 +42,8 @@ final class BrewProgressLayoutTests: XCTestCase {
                     await task.value; host.layoutSubtreeIfNeeded()
                     XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
                     XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
-                    let labels = ["Homebrew finished", "Read inventory again", "Details"]
+                    XCTAssertTrue(state.statusTitle.hasPrefix(package.name))
+                    let labels = ["be checked", "Read inventory again", "Details"]
                     let visible = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(visible[label], "Failure feedback: \(label)") }
                     try capture(host, name: "brew-progress-follow-up-\(name)-\(Int(width))")

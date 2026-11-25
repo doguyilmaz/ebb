@@ -10,6 +10,7 @@ struct HomebrewInteractionControls: View {
             Text("TEST FIXTURE · No Homebrew commands run").font(.system(size: 12, weight: .semibold))
             Picker("Outcome", selection: $fixture.outcome) {
                 Text("Success").tag("success")
+                Text("Version stays the same").tag("unchanged")
                 Text("Command fails").tag("command-failure")
                 Text("Inventory check fails").tag("follow-up-failure")
             }.frame(width: 250).disabled(state.isRunning)

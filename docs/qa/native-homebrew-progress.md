@@ -2,6 +2,24 @@
 
 Prepared **0.8.111 /357**, source `1f99e55` on `feat/native-redesign`. This delivery addresses Homebrew feedback within workstreams 1 and 2; all seven parent workstreams remain open. [Source, package and verification record](native-homebrew-progress.json).
 
+## Verified package versions
+
+Build **0.8.216 /462** keeps the reviewed package name visible through preflight, execution, verification and failure. The fixed-height result strip distinguishes a verified target version, an unchanged installation, a different observed version and a missing version. A readable follow-up replaces the list in all four cases. A failed read keeps the earlier inventory and offers Read again.
+
+Verification matches the reviewed package kind and token. A cask with the same token as a formula cannot supply the formula’s result. Reordering installed versions leaves the result unchanged. When the upgrade retains an older keg and adds the reviewed version, the result identifies the version that was added.
+
+The first native fixture stopped on Read inventory. The macOS crash report traced it to Swift’s main-actor isolation check in the injected inventory reader. The UI now declares main-actor service callbacks, and BrewService continues to run process and inventory work on its own actor.
+
+The gated layout test checks the actual package labels and the same table instance and bounds through preflight, execution, verification and a failed final read, at 900 and 1112 points in both appearances. The state tests exercise all four outcomes, previous-inventory recovery, cancellation and result persistence across navigation. Native interaction uses a controlled fixture that does not execute Homebrew commands. Real formula and cask updates, alternate prefixes and subprocess timing remain open.
+
+The 50 focused XCTest cases and 27 Swift Testing cases passed. The recorded native flow passed twice with 39 executable checks and actions per pass. Each run starts with a fresh fixture, completes a no-change update, then verifies a 1.0.0 → 2.0.0 update in the strip and the installed package inspector. Build and boot the Homebrew fixture as described in the [live interaction setup](native-homebrew-live.md), then run the saved [macOS test](../../macos/InteractionFixtures/Homebrew/qa-homebrew-version-result.yaml).
+
+```sh
+argent e2e run macos/InteractionFixtures/Homebrew/qa-homebrew-version-result.yaml --device macos-app-com.doguyilmaz.ebb.brewinteraction.qa
+```
+
+The full Swift suite finished with zero failures across 855 XCTest entries, including seven opt-in skips, and 267 Swift Testing cases. The prepared bundle passed strict signature verification. Its bundled helper passed all 15 owned application-inspection checks. The inactive build, fixture and render directories released 1.52 GiB. Prepared apps remain in the comparison archive.
+
 ## Problem and change
 
 The existing Homebrew banner already showed a running operation. It did not distinguish the preflight, command execution and final inventory read. A successful command followed by a failed inventory read produced the generic “needs attention” message; its important distinction was only inside Details. Leaving the page also lost the status-bar route as soon as work finished.

@@ -1,0 +1,74 @@
+version: 1
+requires:
+  platform: macos
+steps:
+  - launch: { macos: com.doguyilmaz.ebb.brewinteraction.qa }
+  - await: { visible: { text: "Read inventory to begin", role: AXStaticText } }
+  - await: { idle: true }
+  - echo: Read the controlled inventory and verify the starting version.
+  - tap:
+      text: Read inventory
+  - await: { visible: { text: "1.0.0", role: AXStaticText } }
+  - echo: Choose the completed command that leaves the installed version unchanged.
+  - tap:
+      text: Outcome
+  - await: { visible: { text: "Version stays the same", role: AXMenuItem } }
+  - echo: Use a fixture update with unchanged inventory.
+  - tap: { text: "Version stays the same", role: AXMenuItem }
+  - echo: Open the package review before applying it.
+  - tap:
+      text: Review update…
+  - await: { visible: { text: "Update package", role: AXButton } }
+  - await: { idle: true }
+  - echo: Confirm the reviewed package; preflight should identify aurora-tools.
+  - tap:
+      text: Update package
+  - await: { visible: { text: "Checking aurora-tools before the change", role: AXStaticText } }
+  - echo: Let Homebrew start applying this reviewed update.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "Updating aurora-tools", role: AXStaticText } }
+  - echo: Complete the queued command and hold the final inventory read.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "Checking the result for aurora-tools", role: AXStaticText } }
+  - echo: Return the unchanged installed inventory.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "version unchanged", role: AXStaticText } }
+  - await: { visible: { text: "Version 1.0.0 is still installed", role: AXStaticText } }
+  - echo: Switch the fixture to a command that adds the reviewed version.
+  - tap:
+      text: Outcome
+  - await: { visible: { text: "Success", role: AXMenuItem } }
+  - echo: Select the confirmed upgrade outcome.
+  - tap: { text: "Success", role: AXMenuItem }
+  - echo: Review the same update and verify the confirmation sheet.
+  - tap:
+      text: Review update…
+  - await: { visible: { text: "Update package", role: AXButton } }
+  - await: { idle: true }
+  - echo: Run the reviewed update.
+  - tap:
+      text: Update package
+  - await: { visible: { text: "Checking aurora-tools before the change", role: AXStaticText } }
+  - echo: Continue to the update.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "Updating aurora-tools", role: AXStaticText } }
+  - echo: Continue to inventory verification.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "Checking the result for aurora-tools", role: AXStaticText } }
+  - echo: Read the freshly installed version.
+  - tap:
+      text: Next phase
+  - await: { visible: { text: "aurora-tools updated", role: AXStaticText } }
+  - await: { visible: { text: "Installed version verified", role: AXStaticText } }
+  - await: { visible: { text: "Show all installed", role: AXButton } }
+  - echo: Show installed packages and verify that the updated package contains
+      version 2.0.0.
+  - tap:
+      text: Show all installed
+  - await: { visible: { text: "Installed through Homebrew, 2.0.0", role: AXUnknown } }
+  - await: { idle: true }

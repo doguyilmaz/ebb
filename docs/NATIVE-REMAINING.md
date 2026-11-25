@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.216 /462** names the package before, during and after a Homebrew update. The result confirms the reviewed version when it appears in the selected package’s new installed inventory. An unchanged, different or missing version has its own result, while an unreadable final inventory keeps the last readable list. [Evidence and limits](qa/native-homebrew-progress.md#verified-package-versions).
+
 Checkpoint **0.8.214 /460** puts saved and draft values side by side inside Settings. The engine refuses a stale draft, and Update draft retains intentional edits alongside newer protection rules. The live native app reconciled separately written CLI and app protections without touching the fixture files. [Evidence and older-engine limits](qa/native-settings-review.md).
 
 Checkpoint **0.8.213 /459** can refresh a selected folder with the live macOS journal on the system data volume. It retains the selected identity and reads changed directories relative to its verified descriptor. The dedicated scan route still refuses replaced roots. An isolated APFS disk image verified full walks on the separate volume, preserved the saved result and history after detach, and recovered after explicit selection. [Protocol and verification](qa/native-bound-scan-root.md#live-refresh-for-a-selected-local-folder), [measurements](qa/native-file-workload.md#selected-folder-refresh).
