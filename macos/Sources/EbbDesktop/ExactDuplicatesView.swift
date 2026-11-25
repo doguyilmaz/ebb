@@ -151,7 +151,7 @@ struct ExactDuplicatesView: View {
                         requestReview(result, groups: Set(visible.map(\.id)))
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
-                    .help(resultFiltered ? "Review extra copies only in the filtered matches. Hidden matches stay untouched." : "Review extra copies in all matches")
+                    .help(resultFiltered ? "Review all extra copies in each visible match, including copies whose paths differ from the filter." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }

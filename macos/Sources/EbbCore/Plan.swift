@@ -9,8 +9,10 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
     public let bytes: UInt64
     public let needsApproval: Bool
     public let approved: Bool
+    public let duplicateKeepPaths: [String]
 
-    public init(id: String, created: String, expires: String, source: String, items: [PlanItem] = [], bytes: UInt64 = 0, needsApproval: Bool = false, approved: Bool = false) {
+    public init(id: String, created: String, expires: String, source: String, items: [PlanItem] = [], bytes: UInt64 = 0,
+                needsApproval: Bool = false, approved: Bool = false, duplicateKeepPaths: [String] = []) {
         self.id = id
         self.created = created
         self.expires = expires
@@ -19,9 +21,10 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
         self.bytes = bytes
         self.needsApproval = needsApproval
         self.approved = approved
+        self.duplicateKeepPaths = duplicateKeepPaths
     }
 
-    private enum CodingKeys: String, CodingKey { case id, created, expires, source, items, bytes, needsApproval, approved }
+    private enum CodingKeys: String, CodingKey { case id, created, expires, source, items, bytes, needsApproval, approved, duplicateKeepPaths }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -33,5 +36,6 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
         bytes = try c.decode(UInt64.self, forKey: .bytes)
         needsApproval = try c.decodeIfPresent(Bool.self, forKey: .needsApproval) ?? false
         approved = try c.decodeIfPresent(Bool.self, forKey: .approved) ?? false
+        duplicateKeepPaths = try decodeArray(String.self, from: c, forKey: .duplicateKeepPaths)
     }
 }

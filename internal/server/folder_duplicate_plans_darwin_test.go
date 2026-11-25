@@ -42,7 +42,9 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 		t.Fatal("paired result acquired review", code)
 	}
 	var plan clean.Plan
-	if code := appInspectionHTTP(t, c, "POST", "/api/v1/plans", "secret", request, &plan); code != 200 || len(plan.Items) != 1 || plan.Items[0].Path != extra || !plan.NeedsApproval {
+	if code := appInspectionHTTP(t, c, "POST", "/api/v1/plans", "secret", request, &plan); code != 200 ||
+		len(plan.Items) != 1 || plan.Items[0].Path != extra || !plan.NeedsApproval ||
+		!slices.Equal(plan.DuplicateKeepPaths, []string{keep}) {
 		t.Fatalf("review: %d %+v", code, plan)
 	}
 	if len(c.app.Pending()) != 0 {

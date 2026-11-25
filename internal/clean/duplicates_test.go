@@ -71,6 +71,9 @@ func TestDuplicatePlanDerivesOnlyExtraCopiesAndRequiresApproval(t *testing.T) {
 	if !plan.NeedsApproval || len(plan.Items) != 2 {
 		t.Fatalf("unexpected duplicate plan: %+v", plan)
 	}
+	if !slices.Equal(plan.DuplicateKeepPaths, []string{paths[1]}) {
+		t.Fatalf("retained copies in review: %v", plan.DuplicateKeepPaths)
+	}
 	for _, it := range plan.Items {
 		if it.Path == paths[1] || it.Action.Kind != "trash" || it.duplicate == nil {
 			t.Fatalf("not a guarded extra copy: %+v", it)

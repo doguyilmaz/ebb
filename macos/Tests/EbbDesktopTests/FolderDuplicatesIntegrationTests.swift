@@ -76,6 +76,8 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         let plan = try XCTUnwrap(store.reviewPlan)
         XCTAssertTrue(plan.needsApproval)
         XCTAssertEqual(Set(plan.items.map(\.path)), copies)
+        XCTAssertEqual(plan.duplicateKeepPaths.count, originals.count)
+        XCTAssertEqual(Set(plan.duplicateKeepPaths), originals)
         XCTAssertTrue(plan.items.allSatisfy { $0.blocked == nil || $0.blocked == "" })
         do {
             let _: PlanResult = try await client.post("/plans/\(plan.id)/execute")

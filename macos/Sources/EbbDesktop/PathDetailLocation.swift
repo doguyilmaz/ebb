@@ -4,6 +4,7 @@ import SwiftUI
 struct PathDetailLocation: View {
     let path: String
     var showsFullPath = false
+    var title = "Location"
     @State private var expanded = false
 
     var body: some View {
@@ -16,6 +17,7 @@ struct PathDetailLocation: View {
                 Button("Copy location") { copy(to: .general) }
                     .buttonStyle(.borderless).font(EbbTheme.caption).foregroundStyle(EbbTheme.tide)
                     .padding(.top, 3).help("Copy the full recorded path")
+                    .accessibilityHint(path)
             }
             if showsFullPath { fullPath }
             else if !expanded {
@@ -25,7 +27,9 @@ struct PathDetailLocation: View {
         }
     }
 
-    private var locationLabel: some View { Text("Location").font(EbbTheme.caption.weight(.semibold)) }
+    private var locationLabel: some View {
+        Text(title).font(EbbTheme.caption.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+    }
 
     private var fullPath: some View {
         Text(path).font(EbbTheme.mono).textSelection(.enabled)

@@ -480,6 +480,7 @@ export interface Plan {
   bytes: number;
   needsApproval: boolean;
   approved: boolean;
+  duplicateKeepPaths?: string[] | null;
 }
 
 export interface PendingPlans {

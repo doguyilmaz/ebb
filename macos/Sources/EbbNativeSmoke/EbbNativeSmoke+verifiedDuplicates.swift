@@ -33,7 +33,8 @@ extension EbbNativeSmoke {
         let keptURL = URL(fileURLWithPath: keep)
         let extraPaths = Set(group.copies.dropFirst().map(\.path))
         let plan: Plan = try await client.post("/plans", body: PlanRequest(source: "ui", duplicates: .init(resultTime: result.time, keepPaths: [keep])))
-        try check(plan.needsApproval && Set(plan.items.map(\.path)) == extraPaths, "Duplicate plan did not retain the chosen copy")
+        try check(plan.needsApproval && Set(plan.items.map(\.path)) == extraPaths && plan.duplicateKeepPaths == [keep],
+                  "Duplicate plan did not report the chosen keeper and its exact extra copies")
         let writer = try FileHandle(forWritingTo: keptURL)
         do { try writer.write(contentsOf: Data([9, 7, 5])); try writer.close() }
         catch { try? writer.close(); throw error }
