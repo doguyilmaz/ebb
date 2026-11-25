@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.308 /554** stores each pending scan name with its shared parent path and releases popped queue references. In the paired signed-helper wide-folder fixture, median peak footprint fell from 66.42 to 48.05 MiB with matching saved trees. [Measurements and verification](qa/native-wide-scan-memory-554.md).
+
 Checkpoint **0.8.307 /553** avoids repeated saved-tree walks during live Browse directory reads. In the bound 10,499-item fixture the full list median fell from 114.54 to 20.40 ms, with matching API responses. [Measurements and limits](qa/native-browse-directory-553.md).
 
 Checkpoint **0.8.306 /552** gives the native location cells enough width to draw protection reasons in full. [Foreground comparison](qa/native-cleanup-protected-locations-551.md#read-the-protection-reason-in-the-row).
@@ -419,6 +421,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 554 reduces peak helper memory during a full scan of 46,000 sibling folders. The paired measurements include two denser controls, process CPU and elapsed time. Bound and unbound saved trees match in the wide fixture. [Measurements and limits](qa/native-wide-scan-memory-554.md).
 - [x] Build 553 indexes recorded names once per Browse directory request and defers stored-row evidence until after ranking. The paired packaged helper checks cover ordinary and wide directories on both bound and unbound scans. [Measurements and limits](qa/native-browse-directory-553.md).
 - [x] Build 538 corrects erroneous refusals during unrelated ancestor-directory writes. The production reader changed from 3,051 refusals across 7,200 reads to zero. Actual replacement, permission changes and descriptor release retain their checks. [Evidence](qa/native-preview-ancestor-reads-538.md).
 - [x] Build 532 skips duplicate tree compression and writes for journal-only refreshes. Recovery cases exercise altered or unavailable tree state. The previous full-scan CPU profile still identifies native directory opens as the biggest sampled cost. [Measurements and remaining scope](qa/native-unchanged-scan-save-532.md).

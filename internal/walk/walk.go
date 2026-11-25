@@ -126,7 +126,8 @@ type reader interface {
 }
 
 type job struct {
-	path   string
+	path   string // complete path, or the shared parent path while a child is queued
+	child  string // subfolder name to append when a reader takes the job
 	dir    tree.ID
 	parent *dirFD // open parent directory, or nil to open by path
 	// refresh lists a folder already in the tree again; deep also lists
@@ -163,8 +164,12 @@ func (q *queue) pop() (job, bool) {
 	if len(q.jobs) == 0 {
 		return job{}, false
 	}
-	j := q.jobs[len(q.jobs)-1]
-	q.jobs = q.jobs[:len(q.jobs)-1]
+	end := len(q.jobs) - 1
+	j := q.jobs[end]
+	// The queue can peak at thousands of jobs after reading one wide folder.
+	// Release the popped slot's path and parent while the scan is still running.
+	q.jobs[end] = job{}
+	q.jobs = q.jobs[:end]
 	return j, true
 }
 
@@ -328,6 +333,9 @@ func (s *Session) work(r reader) {
 		j, ok := s.q.pop()
 		if !ok {
 			return
+		}
+		if j.child != "" {
+			j.path = childPath(j.path, []byte(j.child))
 		}
 		b := s.pool.Get().(*batch)
 		b.dir, b.path, b.entries, b.names, b.err, b.fd = j.dir, j.path, b.entries[:0], b.names[:0], nil, nil
@@ -684,7 +692,7 @@ func (s *Session) push(b *batch, name []byte, id tree.ID, refresh bool) {
 	if b.fd != nil {
 		b.fd.refs.Add(1)
 	}
-	s.q.push(job{path: childPath(b.path, name), dir: id, parent: b.fd, refresh: refresh, deep: refresh})
+	s.q.push(job{path: b.path, child: string(name), dir: id, parent: b.fd, refresh: refresh, deep: refresh})
 }
 
 func (s *Session) Tree() *tree.Tree { return s.t }

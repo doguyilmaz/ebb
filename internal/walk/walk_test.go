@@ -16,6 +16,27 @@ import (
 
 var generic = Options{Reader: "generic"}
 
+func TestQueueReleasesPoppedJobs(t *testing.T) {
+	q := newQueue()
+	parent := &dirFD{}
+	first := job{path: "/wide/first", parent: parent}
+	second := job{path: "/wide/second", parent: parent, refresh: true}
+	q.push(first)
+	q.push(second)
+	for _, want := range []job{second, first} {
+		if got, ok := q.pop(); !ok || got != want {
+			t.Fatalf("pop = %+v, %v; want %+v", got, ok, want)
+		}
+		if slot := q.jobs[:cap(q.jobs)][len(q.jobs)]; slot != (job{}) {
+			t.Fatalf("popped slot still retains %+v", slot)
+		}
+	}
+	q.close()
+	if _, ok := q.pop(); ok {
+		t.Fatal("closed empty queue returned another job")
+	}
+}
+
 func scan(t *testing.T, root string, opt Options) *Result {
 	t.Helper()
 	opt.Root = root
