@@ -159,7 +159,8 @@ type ChildrenResponse struct {
 }
 
 type SearchResponse struct {
-	Items []Item `json:"items"`
+	Items  []Item `json:"items"`
+	ScanID string `json:"scanId,omitempty"`
 }
 
 type FindingView struct {

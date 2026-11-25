@@ -20,12 +20,14 @@ final class PaletteSearchState: ObservableObject {
     @Published private(set) var disks: DiskShortcuts?
     @Published private(set) var searching = false
     @Published private(set) var error: String?
+    private var resultSource: SavedScanSource?
     private var request = UUID()
     private var diskRequest = UUID()
 
     private func invalidateSearch() {
         request = UUID()
         files = []
+        resultSource = nil
         selectedID = nil
         searching = scope.searchesFiles && query.trimmingCharacters(in: .whitespacesAndNewlines).count > 1
         error = nil
@@ -41,14 +43,21 @@ final class PaletteSearchState: ObservableObject {
         selectedID = commands[min(max(0, current + direction), commands.count - 1)].id
     }
 
-    func search(client: EbbClient?, hasScan: Bool) async {
+    func files(from source: SavedScanSource) -> [FileItem] {
+        resultSource == source ? files : []
+    }
+
+    func search(source: SavedScanSource) async {
+        guard !Task.isCancelled else { return }
         let current = UUID()
         request = current
+        if resultSource != source, selectedID?.hasPrefix("path:") == true { selectedID = nil }
         files = []
+        resultSource = nil
         error = nil
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard scope.searchesFiles, term.count > 1, hasScan else { searching = false; return }
-        guard let client else {
+        guard scope.searchesFiles, term.count > 1, let scan = source.scan else { searching = false; return }
+        guard let client = source.client else {
             searching = false
             error = "The background service is not connected."
             return
@@ -59,6 +68,11 @@ final class PaletteSearchState: ObservableObject {
             let result: SearchResponse = try await client.get(DiskFormat.query("/search", ["q": term, "limit": "30"]))
             try Task.checkCancellation()
             guard request == current else { return }
+            if let responseScan = result.scanId, responseScan != scan.id {
+                error = "The scan changed while searching. Try again for results from the current scan."
+                return
+            }
+            resultSource = source
             files = result.items
         } catch is CancellationError {
         } catch {

@@ -206,6 +206,7 @@ export interface ChildrenResponse {
 
 export interface SearchResponse {
   items: Item[] | null;
+  scanId?: string;
 }
 
 export interface FindingsResponse {

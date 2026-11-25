@@ -97,7 +97,7 @@ actor DesktopTransport {
             let state = request.httpMethod == "DELETE" ? FolderDuplicatesState(id: endpoint, path: folderDuplicateRequest.path, state: "cancelled") : FolderDuplicateFixtureClient.ready(folderDuplicateRequest)
             return try JSONEncoder().encode(state)
         }
-        let object: [String: Any]
+        var object: [String: Any]
         switch endpoint {
         case "duplicates":
             if request.httpMethod == "POST" { duplicateRequest = try JSONDecoder().decode(DuplicatesRequest.self, from: body(of: request)) }
@@ -151,7 +151,9 @@ actor DesktopTransport {
             let items: [[String: Any]] = path == emptyDirectoryPath ? [] :
                 [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]]
             object = ["path": path, "items": items, "total": items.count, "matched": items.count, "truncated": false, "unreadable": 0, "changed": 0]
-        case "search": object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
+        case "search":
+            object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
+            if term == "next-snapshot" { object["scanId"] = "later-scan" }
         case "tree": object = treeFailure ? ["code": "fixture-tree-failure", "error": "Fixture folder read failed"] : ["path": path, "root": ["id": 1, "name": path, "kind": 0, "alloc": 100, "unique": 100, "files": 1, "children": []]]
         case "history": object = ["snapshots": []]
         case "ops": object = ["ops": []]

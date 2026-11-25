@@ -12,18 +12,21 @@ struct EbbCommandPalette: View {
     }
 
     private var commands: [PaletteCommand] {
-        (PaletteCatalog.commands(in: store, disks: state.disks, query: state.query) + state.files.map { item in
+        let source = SavedScanSource(store: store)
+        return (PaletteCatalog.commands(in: store, disks: state.disks, query: state.query) + state.files(from: source).map { item in
             PaletteCommand(id: "path:" + item.path, title: item.name, symbol: item.kind == "dir" ? "folder" : "doc",
-                hint: item.path, group: .files, destination: .file(item))
+                hint: item.path, group: .files, destination: .file(item, source))
         }).filter { state.scope.includes($0.group) }
     }
 
     var body: some View {
         let choices = commands
+        let source = SavedScanSource(store: store)
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").foregroundStyle(EbbTheme.muted)
-                    .frame(width: 20).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(EbbTheme.tide)
+                    .frame(width: 30, height: 30).background(EbbTheme.selected, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityHidden(true)
                 PaletteSearchInput(text: $state.query, submit: { chooseCurrent(in: choices) }, move: move, cancel: close,
                     placeholder: state.scope.placeholder)
                     .frame(height: 32)
@@ -32,13 +35,18 @@ struct EbbCommandPalette: View {
                     else { Color.clear.accessibilityHidden(true) }
                 }.frame(width: 16, height: 18)
             }.padding(.horizontal, 18).padding(.vertical, 12)
-            HStack {
+            HStack(spacing: 14) {
                 Picker("Search scope", selection: $state.scope) {
                     ForEach(PaletteScope.allCases) { scope in Text(scope.rawValue).tag(scope) }
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 380)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 340)
                 Spacer(minLength: 0)
+                if state.scope.searchesFiles, let scan = source.scan {
+                    Label(URL(fileURLWithPath: scan.root).lastPathComponent, systemImage: "folder")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                        .help("Last scan folder: " + scan.root).accessibilityLabel("Search files from " + scan.root)
+                }
             }.padding(.horizontal, 18).frame(height: 42)
-            Divider()
+            WorkspaceDivider()
             ZStack {
                 PaletteResultsList(commands: choices, selectedID: state.selection(in: choices),
                     select: { state.selectedID = $0 }, choose: { choose($0, in: choices) }, cancel: close)
@@ -57,8 +65,8 @@ struct EbbCommandPalette: View {
                         }
                     }.padding(24)
                 }
-            }.frame(height: 420)
-            Divider()
+            }.frame(height: 420).background(EbbTheme.paper)
+            WorkspaceDivider()
             HStack(spacing: 10) {
                 Text(footer).lineLimit(1).truncationMode(.middle)
                     .help(state.error ?? (state.scope.searchesFiles ? "File results come from the last completed scan" : footer))
@@ -69,9 +77,18 @@ struct EbbCommandPalette: View {
                     keycapHint("esc", "close")
                 }.fixedSize()
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36)
-        }.frame(width: 640).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel)
+        }.frame(width: 640).foregroundStyle(EbbTheme.ink).modifier(StorageWorkspacePanel())
             .task(id: store.client.map(ObjectIdentifier.init)) { await state.loadDisks(client: store.client) }
-            .task(id: [state.query, state.scope.rawValue, retryID.uuidString]) { await state.search(client: store.client, hasScan: store.status?.last != nil) }
+            .task(id: SearchRequest(query: state.query, scope: state.scope, source: source, retry: retryID)) {
+                await state.search(source: source)
+            }
+    }
+
+    private struct SearchRequest: Equatable {
+        let query: String
+        let scope: PaletteScope
+        let source: SavedScanSource
+        let retry: UUID
     }
 
     private var emptyTitle: String {
@@ -102,7 +119,8 @@ struct EbbCommandPalette: View {
         if state.scope == .places { return "Open a page or choose a disk" }
         if state.error != nil { return "File search unavailable. Tasks are still available." }
         if store.status?.last == nil { return "Scan a folder to search its files" }
-        if !state.files.isEmpty { return "\(state.files.count) file \(state.files.count == 1 ? "match" : "matches") shown · Last scan" }
+        let matches = state.files(from: SavedScanSource(store: store)).count
+        if matches > 0 { return "\(matches) file \(matches == 1 ? "match" : "matches") from the last scan" }
         if state.scope == .files { return "Files from your last completed scan" }
         return "Tasks · Files from your last scan"
     }

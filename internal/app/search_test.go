@@ -26,6 +26,7 @@ func searchFixture(t testing.TB, count int) *App {
 		}
 	})
 	a.cur = &ScanResult{Tree: tr}
+	a.cur.Meta.ID = "fixture-scan"
 	if err := state.SaveJSON(a.statePath("last.json"), a.cur); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func TestSearchReturnsNonNullEmptyItemsAndPreservesNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := a.Search(context.Background(), "cache-0000000", 30)
-	if err != nil || len(got.Items) != 1 || got.Items[0].Note != "Keep this export" {
+	if err != nil || got.ScanID != "fixture-scan" || len(got.Items) != 1 || got.Items[0].Note != "Keep this export" {
 		t.Fatalf("file metadata lost: %+v, %v", got, err)
 	}
 	for _, query := range []struct {
@@ -71,7 +72,7 @@ func TestSearchReturnsNonNullEmptyItemsAndPreservesNotes(t *testing.T) {
 		limit   int
 	}{{"missing", 30}, {"cache", 0}} {
 		got, err := a.Search(context.Background(), query.pattern, query.limit)
-		if err != nil || got.Items == nil || len(got.Items) != 0 {
+		if err != nil || got.ScanID != "fixture-scan" || got.Items == nil || len(got.Items) != 0 {
 			t.Fatalf("empty result changed: %+v, %v", got, err)
 		}
 	}

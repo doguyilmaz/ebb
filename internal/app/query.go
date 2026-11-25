@@ -217,7 +217,7 @@ func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchRespon
 	if err != nil {
 		return api.SearchResponse{}, err
 	}
-	out := api.SearchResponse{Items: []api.Item{}}
+	out := api.SearchResponse{Items: []api.Item{}, ScanID: r.Meta.ID}
 	ids, err := r.Tree.FindLargest(ctx, q, limit)
 	if err != nil {
 		return api.SearchResponse{}, err

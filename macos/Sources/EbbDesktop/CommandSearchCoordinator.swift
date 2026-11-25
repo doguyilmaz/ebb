@@ -40,6 +40,7 @@ final class CommandSearchCoordinator: NSObject, NSWindowDelegate {
         if store.showCommands {
             if isClosing, let closing = panel {
                 isClosing = false
+                store.pendingPaletteDestination = nil
                 closing.delegate = nil
                 closing.parent?.removeChildWindow(closing)
                 closing.close()
@@ -75,7 +76,7 @@ final class CommandSearchCoordinator: NSObject, NSWindowDelegate {
             let host = NSHostingController(rootView: EbbCommandPalette(store: store))
             search.installContent(host, size: size)
             host.view.wantsLayer = true
-            host.view.layer?.cornerRadius = 14
+            host.view.layer?.cornerRadius = 18
             host.view.layer?.masksToBounds = true
             let screen = parent.screen?.visibleFrame ?? parent.frame
             search.setFrameOrigin(CommandSearchPanel.origin(size: size, parent: parent.frame, screen: screen))

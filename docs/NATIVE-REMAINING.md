@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.228 /474** ties Quick actions and Spotlight scan commands to the location they showed. First-run Check for changes opens the picker. A new scan retires old file rows while preserving the open query and focus. Two foreground replays and a live source change verified the workflow. [Comparison and evidence](qa/native-search-scopes.md#keep-searches-and-actions-tied-to-their-scan).
+
 Checkpoint **0.8.227 /473** brings Settings into the shared workspace. The four default layouts fit their tested viewports, and the Scanning panels share their top and bottom edges. Folder selection saves a rule for the verified filesystem path. Two foreground replays and a packaged-helper dry run checked the saved rule, the protected ancestor and the neighboring file. [Comparison and evidence](qa/native-settings-review.md#one-settings-workspace).
 
 Checkpoint **0.8.226 /472** brings System activity into the shared workspace. Each sample publishes one coherent update, current source status stays beside the graphs and resumed charts break the line across pauses. The bounded rankings retain the same ordering and reduce work for large process inventories. Two foreground replays verified pause, memory ranking, expansion, Escape and return. [Comparison and measurements](qa/native-system-activity.md#one-workspace-and-one-publication-per-reading).
