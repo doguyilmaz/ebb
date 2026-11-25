@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
@@ -198,13 +199,23 @@ func (s *Server) execute(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil && (res.PlanID == "" || errors.Is(err, clean.ErrNeedsApproval) || errors.Is(err, clean.ErrExpired)) {
 		return nil, planError(err)
 	}
-	s.Notify(api.EventPlanDone, res)
+	s.Notify(api.EventPlanDone, planDoneNotice(res))
 	s.Notify(api.EventFindingsChanged, nil)
 	s.Notify(api.EventPlansChanged, nil)
 	if err != nil {
 		return api.PlanExecutionFailure{Error: err.Error(), Code: "cleanup-incomplete", Result: res}, coded(http.StatusInternalServerError, "cleanup-incomplete", err.Error())
 	}
 	return res, planError(err)
+}
+
+// The response to Execute carries item detail. Keep the completion
+// notification the same size and shape as before Trash outcomes.
+func planDoneNotice(result clean.Result) clean.Result {
+	result.Ops = slices.Clone(result.Ops)
+	for i := range result.Ops {
+		result.Ops[i].TrashOutcome = nil
+	}
+	return result
 }
 
 func (s *Server) localPlanOwner(r *http.Request) error {

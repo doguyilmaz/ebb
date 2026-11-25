@@ -7,6 +7,7 @@ struct OperationReceiptInspector: View {
     @ObservedObject private var history: OperationHistoryState
     let receipt: OperationReceipt?
     @State private var showDetails = false
+    @State private var trashResult: EbbCore.Operation?
 
     init(store: EbbStore, receipt: OperationReceipt?) {
         self.store = store
@@ -37,7 +38,7 @@ struct OperationReceiptInspector: View {
                             }
                             Spacer(minLength: 4)
                             VStack(alignment: .trailing, spacing: 6) {
-                                Text("Size").foregroundStyle(EbbTheme.muted)
+                                Text(receipt.operation.trashOutcome == nil ? "Size" : "Reviewed size").foregroundStyle(EbbTheme.muted)
                                 Text(DiskFormat.bytes(receipt.operation.bytes)).monospacedDigit()
                             }
                         }.font(EbbTheme.caption)
@@ -54,6 +55,12 @@ struct OperationReceiptInspector: View {
             actions.frame(height: 56)
         }.frame(maxHeight: .infinity)
             .onChange(of: receipt?.id) { _ in showDetails = false }
+            .sheet(item: $trashResult) { operation in
+                if let outcome = operation.trashOutcome {
+                    TrashResultDetails(operation: operation, outcome: outcome, closeTitle: "Done") { trashResult = nil }
+                        .frame(width: 620, height: 460)
+                }
+            }
     }
 
     @ViewBuilder private func location(_ receipt: OperationReceipt) -> some View {
@@ -77,6 +84,11 @@ struct OperationReceiptInspector: View {
     private func outcome(_ receipt: OperationReceipt) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(explanation(receipt)).font(EbbTheme.body).fixedSize(horizontal: false, vertical: true)
+            if let outcome = receipt.operation.trashOutcome {
+                Text(TrashResultDetails.summary(outcome)).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                Button("View Trash results…") { trashResult = receipt.operation }
+                    .foregroundStyle(EbbTheme.tide)
+            }
             if let failure = history.restoreFailure, failure.operation == receipt.operation {
                 Label("Couldn’t put back", systemImage: "exclamationmark.circle").font(EbbTheme.body.weight(.semibold))
                     .foregroundStyle(EbbTheme.orange)
@@ -149,6 +161,9 @@ struct OperationReceiptInspector: View {
     }
     private func explanation(_ receipt: OperationReceipt) -> String {
         if receipt.operation.result == "refused" { return "The cleanup skipped this item." }
+        if receipt.operation.result == "failed", receipt.operation.trashOutcome?.didRemoveItems == true {
+            return "Some reviewed items were permanently removed. See the recorded results for details."
+        }
         if receipt.operation.result != "done" { return "The cleanup could not finish for this item." }
         if receipt.restored { return "Back at its original location." }
         if receipt.canRestore { return "Put this item back from the Trash. Existing files stay in place." }

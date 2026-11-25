@@ -14,6 +14,7 @@ final class AppReceiptPresentationTests: XCTestCase {
         let old = try JSONDecoder().decode(EbbCore.Operation.self, from: Data(json.utf8))
         let receipt = OperationReceipt(operation: old, restored: false)
         XCTAssertNil(old.appContext)
+        XCTAssertNil(old.trashOutcome)
         XCTAssertNil(receipt.appSummary)
         XCTAssertEqual(receipt.name, "01234567-89AB-CDEF-0123-456789ABCDEF")
         XCTAssertFalse(receipt.canRestore)
@@ -23,6 +24,43 @@ final class AppReceiptPresentationTests: XCTestCase {
         let wrongRole = RecordedAppFilePresentation(path: path, context: .init(name: "Harbor", role: "application", relation: "container-metadata"))
         XCTAssertEqual(wrongRole.title, receipt.name)
         XCTAssertNil(wrongRole.relationship)
+    }
+
+    func testTrashResultsRenderRecordedOutcomesAndHistoryCoverage() throws {
+        let entries: [TrashOutcomeEntry] = [
+            .init(name: "Draft.txt", state: "removed"),
+            .init(name: "Personal archive", folder: true, state: "kept", reason: "Contains a protected document"),
+            .init(name: "Old reference", folder: true, state: "incomplete", removedWithin: 1),
+            .init(name: "Last item", state: "unprocessed")
+        ]
+        let outcome = TrashOutcome(removed: 5, kept: 1, incomplete: 1, unprocessed: 1, entries: entries)
+        let operation = EbbCore.Operation(id: "empty", planId: "review", path: "/Volumes/Studio/.Trashes/501",
+            action: "empty-trash", time: "", bytes: 4096, result: "failed", trashOutcome: outcome)
+        XCTAssertEqual(try JSONDecoder().decode(EbbCore.Operation.self, from: JSONEncoder().encode(operation)), operation)
+        XCTAssertEqual(OperationReceipt(operation: operation, restored: false).name, "Trash on Studio")
+        XCTAssertEqual(OperationReceipt(operation: operation, restored: false).statusTitle, "Partially emptied")
+        let result = PlanResult(planId: "review", failed: 1, ops: [operation])
+        XCTAssertEqual(PlanReviewTally.completed(result).map(\.title), ["Partial"])
+        XCTAssertFalse(OperationReceipt(operation: operation, restored: false).canRestore)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = TrashResultDetails(operation: operation, outcome: outcome, onClose: {})
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 620, height: 460),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Trash results", "History shows 4 of 8 items", "Permanently deleted", "Draft.txt",
+                          "Personal archive", "Contains a protected document", "Old reference",
+                          "1 entry removed inside this folder", "Last item"]
+            let rendered = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(rendered[label], label) }
+            if let path = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let file = scheme == .dark ? "trash-results-dark.png" : "trash-results-light.png"
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: path).appendingPathComponent(file))
+            }
+        }
     }
 
     func testRecordedReceiptRoundTripsAndIsSearchableWithoutChangingRecovery() throws {

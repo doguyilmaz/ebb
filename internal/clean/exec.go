@@ -102,7 +102,9 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 		if keptForService[it.application] && it.installedLaunchAgentCheck == nil {
 			it.Blocked = "The selected background helper was kept. Review it again before removing the app or its data."
 		}
-		trashURL, err := e.runWithApplications(ctx, it, appSnapshot)
+		op.TrashOutcome = newTrashOutcome(it)
+		trashURL, err := e.runWithApplications(ctx, it, appSnapshot, op.TrashOutcome)
+		op.TrashOutcome.tally()
 		if it.installedLaunchAgentCheck != nil && it.application != nil && err != nil {
 			if keptForService == nil {
 				keptForService = make(map[*appProcessProof]bool)
@@ -147,10 +149,10 @@ func (r *refusal) Error() string { return r.msg }
 func refuse(format string, args ...any) error { return &refusal{fmt.Sprintf(format, args...)} }
 
 func (e *Executor) run(ctx context.Context, it Item) (string, error) {
-	return e.runWithApplications(ctx, it, nil)
+	return e.runWithApplications(ctx, it, nil, nil)
 }
 
-func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot *appProcessSnapshot) (string, error) {
+func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot *appProcessSnapshot, trashOutcome *TrashOutcome) (string, error) {
 	if it.Blocked != "" {
 		return "", refuse("%s", it.Blocked)
 	}
@@ -296,7 +298,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		}
 		return url, err
 	case "empty-trash":
-		return "", e.emptyReviewedTrash(ctx, parent, name, fi, it)
+		return "", e.emptyReviewedTrash(ctx, parent, name, fi, it, trashOutcome)
 	case "command":
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()

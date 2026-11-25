@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.320 /566** records the actual outcome of each reviewed top-level Trash item. The native result and history inspectors show deleted, kept, incomplete and unprocessed entries. [Verification](qa/native-trash-results-566.md).
+
 Checkpoint **0.8.319 /565** names the checked Trash contents in the native review, separates planned permanent removal from protected entries, and retains promised protections through execution. [Verification and measurements](qa/native-trash-contents-565.md).
 
 Checkpoint **0.8.318 /564** binds permanent Trash emptying to the contents checked when the review opens. Changed contents require a fresh review. Mixed confirmation distinguishes existing contents from recoverable new moves, and the saved scan refreshes the actual remaining Trash. [Verification and measurements](qa/native-trash-review-564.md).

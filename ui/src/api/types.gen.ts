@@ -814,6 +814,23 @@ export interface PlanEvent {
   err?: string;
 }
 
+export interface TrashOutcomeEntry {
+  name: string;
+  folder: boolean;
+  state: string;
+  reason?: string;
+  removedWithin?: number;
+}
+
+export interface TrashOutcome {
+  removed: number;
+  kept: number;
+  incomplete: number;
+  unprocessed: number;
+  removedWithin?: number;
+  entries: TrashOutcomeEntry[] | null;
+}
+
 export interface Op {
   id: string;
   planId: string;
@@ -827,6 +844,7 @@ export interface Op {
   trashIdentity?: string;
   logError?: string;
   appContext?: AppReviewContext | null;
+  trashOutcome?: TrashOutcome | null;
 }
 
 export interface PlanResult {

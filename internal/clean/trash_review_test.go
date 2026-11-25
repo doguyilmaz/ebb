@@ -43,6 +43,11 @@ func TestEmptyTrashRefusesChangedReview(t *testing.T) {
 				!strings.Contains(result.Ops[0].Error, "Trash contents changed") {
 				t.Fatalf("wanted a changed-review refusal, got %+v, %v", result, err)
 			}
+			outcome := result.Ops[0].TrashOutcome
+			if outcome == nil || outcome.Unprocessed != 1 || outcome.Removed != 0 ||
+				outcome.Entries[0].Name != "project" || outcome.Entries[0].State != trashUnprocessed {
+				t.Fatalf("changed review should leave its recorded entries unprocessed: %+v", outcome)
+			}
 			if got, err := os.ReadFile(changed); err != nil || string(got) != string(want) || !exists(original) {
 				t.Fatalf("reviewed or changed files were lost: %q, %v", got, err)
 			}
@@ -73,8 +78,13 @@ func TestEmptyTrashDoesNotRemoveAnUnreviewedEntryDuringRemoval(t *testing.T) {
 	late := filepath.Join(trash, "folder", "new.txt")
 	mkfile(t, late, 2)
 
-	if err := executor(env).removeReviewedTrashEntries(context.Background(), root, trash, trash, entries, nil); err == nil {
+	outcome := newTrashOutcome(Item{Action: finding.Action{Kind: "empty-trash"}, TrashContents: []TrashReviewEntry{{Name: "folder", Folder: true}}})
+	if err := executor(env).removeReviewedTrashEntries(context.Background(), root, trash, trash, entries, nil, outcome); err == nil {
 		t.Fatal("the folder with a new item must be reported as remaining")
+	}
+	outcome.tally()
+	if outcome.Incomplete != 1 || outcome.Entries[0].RemovedWithin != 1 || outcome.RemovedWithin != 1 || outcome.Removed != 0 {
+		t.Fatalf("the removed descendant and remaining folder should both be reported: %+v", outcome)
 	}
 	if _, err := os.Stat(reviewed); !os.IsNotExist(err) {
 		t.Fatalf("expected the reviewed file to be gone, got %v", err)
@@ -110,6 +120,15 @@ func TestEmptyTrashReviewNamesBranchesAndKeepsReviewedProtection(t *testing.T) {
 	result, err := executor(env).Execute(context.Background(), p, nil)
 	if err != nil || result.Done != 0 || !exists(kept) || exists(removed) {
 		t.Fatalf("execution disagreed with the reviewed scope: %+v, %v", result, err)
+	}
+	outcome := result.Ops[0].TrashOutcome
+	if outcome == nil || outcome.Kept != 1 || outcome.Removed != 1 ||
+		outcome.Entries[0].State != trashKept || outcome.Entries[1].State != trashRemoved {
+		t.Fatalf("incorrect receipt: %+v", outcome)
+	}
+	page, err := executor(env).Log.Page(context.Background(), "", 1)
+	if err != nil || len(page.Ops) != 1 || page.Ops[0].TrashOutcome == nil || page.Ops[0].TrashOutcome.Kept != 1 {
+		t.Fatalf("saved receipt lost its detail: %+v %v", page, err)
 	}
 
 	p, err = pl.Plan(Request{FindingIDs: []string{f.ID}})

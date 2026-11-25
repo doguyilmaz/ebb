@@ -12,11 +12,13 @@ struct PlanReviewTally: Equatable {
 
     static func completed(_ result: PlanResult) -> [Self] {
         let trashed = result.ops.lazy.filter { $0.result == "done" && $0.action == "trash" }.count
+        let partial = result.ops.lazy.filter { $0.result == "failed" && $0.trashOutcome?.didRemoveItems == true }.count
         return [
             Self(title: "In Trash", count: trashed),
             Self(title: "Completed", count: max(0, result.done - trashed)),
             Self(title: "Kept", count: result.refused + result.manual, tone: .kept),
-            Self(title: "Failed", count: result.failed, tone: .caution),
+            Self(title: "Partial", count: partial, tone: .caution),
+            Self(title: "Failed", count: max(0, result.failed - partial), tone: .caution),
             Self(title: "Unprocessed", count: result.unprocessed, tone: .caution)
         ].filter { $0.count > 0 }
     }
@@ -108,6 +110,9 @@ struct PlanActionSummary {
     }
 
     static func completionNote(for result: PlanResult) -> String {
+        if result.ops.contains(where: { $0.trashOutcome != nil && $0.result != "done" }) {
+            return "Open Trash results to see what was deleted and what still needs review."
+        }
         if result.ops.contains(where: { $0.action == "empty-trash" && $0.result == "failed" }) {
             return "Trash could not be fully emptied. Check what remains before preparing another review."
         }

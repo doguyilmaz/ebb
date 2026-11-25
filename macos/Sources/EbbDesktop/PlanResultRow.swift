@@ -4,6 +4,8 @@ import SwiftUI
 struct PlanResultRow: View {
     let operation: EbbCore.Operation
     let reveal: (String) -> Void
+    var trashResultsFocus: FocusState<String?>.Binding? = nil
+    var seeTrashResults: (() -> Void)? = nil
 
     nonisolated static func recovery(for operation: EbbCore.Operation) -> String? {
         guard operation.result == "done" else { return nil }
@@ -28,16 +30,27 @@ struct PlanResultRow: View {
     }
 
     var body: some View {
-        let presentation = RecordedAppFilePresentation(path: operation.path, context: operation.appContext)
+        let presentation = OperationReceipt(operation: operation, restored: false)
         HStack(alignment: .firstTextBaseline, spacing: PlanReviewColumns.gap) {
             VStack(alignment: .leading, spacing: 7) {
-                Text(presentation.title).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle)
-                    .help(presentation.title)
-                if let summary = presentation.summary {
+                Text(presentation.name).font(.system(size: 15, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                    .help(presentation.name)
+                if let summary = presentation.appSummary {
                     Text(summary).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(2).help(summary)
                 }
                 Text(operation.path).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                if let error = operation.error, !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.orange) }
+                if let error = operation.error, !error.isEmpty, seeTrashResults == nil {
+                    Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.orange)
+                }
+                if let outcome = operation.trashOutcome {
+                    Text(TrashResultDetails.summary(outcome)).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    if let seeTrashResults, let trashResultsFocus {
+                        Button("View Trash results", action: seeTrashResults)
+                            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                            .focused(trashResultsFocus, equals: operation.id)
+                            .accessibilityHint(operation.path)
+                    }
+                }
                 if operation.logError != nil {
                     Text(operation.trashUrl == nil ? "This action could not be saved to cleanup history." : "History could not be saved. Restore this item in Finder from its Trash location.")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.orange)
@@ -54,7 +67,8 @@ struct PlanResultRow: View {
                     Text(recovery).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 }
             }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
-            Text(DiskFormat.bytes(operation.bytes)).font(.system(size: 14, weight: .medium)).monospacedDigit()
+            Text(operation.trashOutcome != nil && operation.result != "done" ? "—" : DiskFormat.bytes(operation.bytes))
+                .font(.system(size: 14, weight: .medium)).monospacedDigit()
                 .frame(width: PlanReviewColumns.sizeWidth, alignment: .trailing)
         }.padding(.vertical, 14).overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
     }

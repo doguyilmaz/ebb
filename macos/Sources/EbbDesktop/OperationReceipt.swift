@@ -7,6 +7,11 @@ struct OperationReceipt: Identifiable, Equatable {
     var id: String { operation.id }
     var name: String {
         if operation.path.isEmpty { return actionTitle }
+        if operation.action == "empty-trash" {
+            let parts = operation.path.split(separator: "/")
+            if parts.count >= 3, parts[0] == "Volumes" { return "Trash on \(parts[1])" }
+            return "Trash"
+        }
         return operation.path == "/" || operation.path == "/System/Volumes/Data" ? "This Mac" : recorded.title
     }
     private var recorded: RecordedAppFilePresentation { .init(path: operation.path, context: operation.appContext) }
@@ -30,6 +35,7 @@ struct OperationReceipt: Identifiable, Equatable {
         }
     }
     var statusTitle: String {
+        if operation.result == "failed", operation.trashOutcome?.didRemoveItems == true { return "Partially emptied" }
         if operation.result == "failed" { return "Failed" }
         if operation.result == "refused" { return "Not removed" }
         if operation.result != "done" { return operation.result.capitalized }

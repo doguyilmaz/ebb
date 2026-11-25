@@ -150,7 +150,7 @@ func sameTrashVersion(a, b fs.FileInfo) bool {
 	return os.SameFile(a, b) && a.Mode() == b.Mode() && a.Size() == b.Size() && a.ModTime().Equal(b.ModTime())
 }
 
-func (e *Executor) emptyReviewedTrash(ctx context.Context, parent *os.Root, name string, expected fs.FileInfo, item Item) error {
+func (e *Executor) emptyReviewedTrash(ctx context.Context, parent *os.Root, name string, expected fs.FileInfo, item Item, outcome *TrashOutcome) error {
 	if item.trashReview == nil || !expected.IsDir() {
 		return refuse("Trash contents could not be checked. Prepare a new review.")
 	}
@@ -173,15 +173,18 @@ func (e *Executor) emptyReviewedTrash(ctx context.Context, parent *os.Root, name
 		pathErr != nil || !sameTrashVersion(reached, expected) {
 		return refuse("Trash contents changed after this review was prepared. Review the Trash again.")
 	}
-	return e.removeReviewedTrashEntries(ctx, root, item.Path, realDir, entries, item.trashReview.kept)
+	return e.removeReviewedTrashEntries(ctx, root, item.Path, realDir, entries, item.trashReview.kept, outcome)
 }
 
-func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root, displayDir, realDir string, entries []trashEntry, kept map[string]string) error {
+func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root, displayDir, realDir string, entries []trashEntry, kept map[string]string, outcome *TrashOutcome) error {
 	protection := trashProtectionCheck(e.Guard, displayDir, realDir, e.Guard.Check)
-	var errs []error
+	var firstError error
 	// WalkDir emits parent directories before their children. Process one
 	// top-level branch at a time, removing each child before its directory.
-	for start := 0; start < len(entries); {
+	for start, index := 0, 0; start < len(entries); index++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		end := start + 1
 		for end < len(entries) && strings.Contains(entries[end].name, "/") {
 			end++
@@ -189,22 +192,36 @@ func (e *Executor) removeReviewedTrashEntries(ctx context.Context, root *os.Root
 		branch := entries[start:end]
 		start = end
 		if reason := kept[branch[0].name]; reason != "" {
-			errs = append(errs, fmt.Errorf("kept %q as reviewed: %s", branch[0].name, reason))
+			if firstError == nil {
+				firstError = fmt.Errorf("kept %q as reviewed: %s", branch[0].name, reason)
+			}
+			outcome.set(index, trashKept, reason, 0)
 			continue
 		}
 		if err := checkTrashBranchProtection(branch, protection); err != nil {
-			errs = append(errs, err)
+			if firstError == nil {
+				firstError = err
+			}
+			outcome.set(index, trashKept, err.Error(), 0)
 			continue
 		}
-		if err := removeTrashBranch(ctx, root, branch); err != nil {
-			errs = append(errs, err)
-			if ctx.Err() != nil {
-				break
+		removed, err := removeTrashBranch(ctx, root, branch)
+		if err != nil {
+			if firstError == nil {
+				firstError = err
 			}
+			if removed > 0 || ctx.Err() == nil {
+				outcome.set(index, trashIncomplete, err.Error(), removed)
+			}
+			if ctx.Err() != nil {
+				return err
+			}
+			continue
 		}
+		outcome.set(index, trashRemoved, "", 0)
 	}
-	if err := errors.Join(errs...); err != nil {
-		return err
+	if firstError != nil {
+		return firstError
 	}
 	folder, err := root.Open(".")
 	if err != nil {
@@ -290,10 +307,10 @@ func reviewedTrashChildCheck(guard Guard, displayDir string) func(string) error 
 	}
 }
 
-func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) error {
+func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) (removed int, err error) {
 	for i := len(branch) - 1; i >= 0; i-- {
 		if err := ctx.Err(); err != nil {
-			return err
+			return removed, err
 		}
 		entry := branch[i]
 		info, err := root.Lstat(entry.name)
@@ -303,16 +320,17 @@ func removeTrashBranch(ctx context.Context, root *os.Root, branch []trashEntry) 
 			unchanged = os.SameFile(info, entry.info) && info.Mode() == entry.info.Mode()
 		}
 		if !unchanged {
-			return fmt.Errorf("kept %q because it changed", entry.name)
+			return removed, fmt.Errorf("kept %q because it changed", entry.name)
 		}
 		if stat, ok := info.Sys().(*syscall.Stat_t); !ok || offlineTrashEntry(stat) {
-			return fmt.Errorf("kept %q because its storage is unavailable", entry.name)
+			return removed, fmt.Errorf("kept %q because its storage is unavailable", entry.name)
 		}
 		// Remove one reviewed name at a time. An added descendant keeps its
 		// directory non-empty.
 		if err := root.Remove(entry.name); err != nil {
-			return err
+			return removed, err
 		}
+		removed++
 	}
-	return nil
+	return removed, nil
 }

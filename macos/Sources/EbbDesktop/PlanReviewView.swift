@@ -26,12 +26,14 @@ struct PlanReviewView: View {
     @State private var error: String?
     @State private var details: Details?
     @FocusState private var focusedDetailButton: Int?
+    @FocusState private var focusedTrashResult: String?
     @FocusState private var keptCopiesFocused: Bool
     @FocusState private var outsideAppReviewFocused: Bool
     @State private var showingExecutionIssue = false
 
     private enum Details {
         case item(Int)
+        case trashResult(EbbCore.Operation, TrashOutcome)
         case keptCopies
         case outsideAppReview
     }
@@ -168,6 +170,9 @@ struct PlanReviewView: View {
                     let unprocessed = result.map { index >= (plan.items.count - $0.unprocessed) } ?? false
                     PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, onClose: closeDetails)
                         .transition(.opacity)
+                case .trashResult(let operation, let outcome):
+                    TrashResultDetails(operation: operation, outcome: outcome, onClose: closeDetails)
+                        .transition(.opacity)
                 case .keptCopies:
                     PlanKeptLocationsView(paths: plan.duplicateKeepPaths, onClose: closeDetails)
                         .transition(.opacity)
@@ -292,7 +297,15 @@ struct PlanReviewView: View {
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if let result {
-                        ForEach(result.ops) { operation in PlanResultRow(operation: operation, reveal: store.reveal) }
+                        ForEach(result.ops) { operation in
+                            if let outcome = operation.trashOutcome {
+                                PlanResultRow(operation: operation, reveal: store.reveal, trashResultsFocus: $focusedTrashResult) {
+                                    EbbMotion.disclose(reduceMotion: reduceMotion) { details = .trashResult(operation, outcome) }
+                                }
+                            } else {
+                                PlanResultRow(operation: operation, reveal: store.reveal)
+                            }
+                        }
                         let processed = max(0, plan.items.count - result.unprocessed)
                         ForEach(plan.items.indices.prefix(processed).filter { plan.items[$0].action.kind == "manual" }, id: \.self) { index in
                             itemRow(index, showsSafety: true)
@@ -355,6 +368,7 @@ struct PlanReviewView: View {
         EbbMotion.disclose(reduceMotion: reduceMotion) { details = nil }
         switch previous {
         case .item(let index): focusedDetailButton = index
+        case .trashResult(let operation, _): focusedTrashResult = operation.id
         case .keptCopies: keptCopiesFocused = true
         case .outsideAppReview: outsideAppReviewFocused = true
         case nil: break

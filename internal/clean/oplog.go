@@ -30,7 +30,8 @@ type Op struct {
 	LogError string `json:"logError,omitempty"`
 	// Recorded presentation only. Execution and restore use filesystem proofs,
 	// never these app labels or relationships. Absent on older receipts.
-	AppContext *AppReviewContext `json:"appContext,omitempty"`
+	AppContext   *AppReviewContext `json:"appContext,omitempty"`
+	TrashOutcome *TrashOutcome     `json:"trashOutcome,omitempty"`
 }
 
 type OpLog struct {
@@ -51,12 +52,48 @@ func (l *OpLog) Append(op Op) error {
 		return err
 	}
 	defer f.Close()
-	b, err := json.Marshal(op)
+	b, err := encodeHistoryOp(op)
 	if err != nil {
 		return err
 	}
 	_, err = f.Write(append(b, '\n'))
 	return err
+}
+
+func encodeHistoryOp(op Op) ([]byte, error) {
+	const trashHistoryBudget = 128 << 10
+	b, err := json.Marshal(op)
+	if err != nil || len(b) <= trashHistoryBudget || op.TrashOutcome == nil {
+		return b, err
+	}
+	summary := *op.TrashOutcome
+	op.TrashOutcome = &summary
+	entries := summary.Entries
+	summary.Entries = make([]TrashOutcomeEntry, 0, min(len(entries), 512))
+	base, err := json.Marshal(op)
+	if err != nil {
+		return nil, err
+	}
+	size := len(base)
+	// Keep reasons for items that remain before spending space on the names
+	// of items that were fully deleted.
+	for _, deleted := range []bool{false, true} {
+		for _, entry := range entries {
+			if (entry.State == trashRemoved) != deleted {
+				continue
+			}
+			encoded, err := json.Marshal(entry)
+			if err != nil {
+				return nil, err
+			}
+			size += len(encoded) + 1
+			if size > trashHistoryBudget {
+				return json.Marshal(op)
+			}
+			summary.Entries = append(summary.Entries, entry)
+		}
+	}
+	return json.Marshal(op)
 }
 
 // List returns up to limit ops, newest first.
