@@ -8,18 +8,19 @@ struct FindingDetailView: View {
     let showLocations: (() -> Void)?
     let showProtectedLocations: (() -> Void)?
     let showReviewLocations: (() -> Void)?
+    let changeIgnore: (() async -> Void)?
     @State private var locationScope: FindingLocationsScope = .all
     @State private var ignoring = false
-    @State private var ignored: Bool
     @State private var showsNote = false
 
     init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil,
-         showProtectedLocations: (() -> Void)? = nil, showReviewLocations: (() -> Void)? = nil) {
+         showProtectedLocations: (() -> Void)? = nil, showReviewLocations: (() -> Void)? = nil,
+         changeIgnore: (() async -> Void)? = nil) {
         self.store = store; self.finding = finding; self.context = context
         self.showLocations = showLocations
         self.showProtectedLocations = showProtectedLocations
         self.showReviewLocations = showReviewLocations
-        _ignored = State(initialValue: finding.ignored)
+        self.changeIgnore = changeIgnore
     }
 
     var body: some View {
@@ -63,15 +64,18 @@ struct FindingDetailView: View {
             if context == .inline {
                 if showsNote || !(finding.userNote ?? "").isEmpty { NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "") }
                 HStack(spacing: 18) {
-                    Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
-                        let undo = ignored
-                        Task { ignoring = true; if await store.ignore(finding, undo: undo) { ignored = !undo }; ignoring = false }
-                    }.disabled(ignoring || store.client == nil || store.working)
+                    Button(ignoring ? "Updating…" : finding.ignored ? "Stop ignoring" : "Ignore this item") {
+                        guard !ignoring, let changeIgnore else { return }
+                        ignoring = true
+                        Task {
+                            await changeIgnore()
+                            ignoring = false
+                        }
+                    }.disabled(ignoring || changeIgnore == nil || store.working)
                     if !showsNote && (finding.userNote ?? "").isEmpty { Button("Add a note…") { showsNote = true } }
                 }.buttonStyle(.borderless).foregroundStyle(EbbTheme.muted)
             }
         }.font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
-            .onChange(of: finding.ignored) { ignored = $0 }
     }
 
     private func explanation(expanded: Bool) -> some View {

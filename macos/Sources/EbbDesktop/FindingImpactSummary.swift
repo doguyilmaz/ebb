@@ -12,7 +12,7 @@ struct FindingImpactSummary: View {
         VStack(alignment: .leading, spacing: 6) {
             if finding.ignored {
                 heading("Ignored in cleanup", symbol: "eye.slash")
-                Text("This item stays in place. Stop ignoring it to include it in cleanup again.")
+                Text("Stop ignoring to include this suggestion in Clean up again.")
                     .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
             } else if finding.isKept {
                 heading("Kept in place", symbol: CleanupProtection.symbol)

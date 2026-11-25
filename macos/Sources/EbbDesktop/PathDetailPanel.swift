@@ -21,6 +21,7 @@ struct PathDetailPanel: View {
     }
     private var subtitle: String {
         if showingSavedData { return "Saved scan · Location unavailable" }
+        if state.phase.refreshError != nil { return "Showing last details · Refresh failed" }
         guard let details = state.phase.details else { return "Details" }
         let kind = details.item.kind == "dir" ? "Folder details" : "File details"
         let count = details.findings.count
@@ -61,6 +62,9 @@ struct PathDetailPanel: View {
                 Text(subtitle)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }.frame(maxWidth: .infinity, alignment: .leading)
+            if let error = state.phase.refreshError {
+                Button("Retry details", action: retry).help(error).accessibilityHint(error)
+            }
             Button("Done", action: dismiss).keyboardShortcut(.cancelAction)
         }.padding(.horizontal, 24).frame(height: 94)
     }
@@ -87,7 +91,7 @@ struct PathDetailPanel: View {
                 Text("What ebb found").font(EbbTheme.heading)
                 ForEach(details.findings) { finding in
                     DisclosureGroup {
-                        FindingDetailView(store: store, finding: finding).padding(.top, 14)
+                        FindingDetailView(store: store, finding: finding, changeIgnore: changeIgnore(for: finding)).padding(.top, 14)
                     } label: {
                         HStack(spacing: 12) {
                             Text(finding.title).fontWeight(.medium).lineLimit(2).truncationMode(.middle)
@@ -109,6 +113,19 @@ struct PathDetailPanel: View {
         } else {
             Button { showsNote = true } label: { Label("Add a note", systemImage: "square.and.pencil") }
                 .buttonStyle(.borderless)
+        }
+    }
+
+    private func changeIgnore(for finding: FindingView) -> (() async -> Void)? {
+        guard state.phase.isCurrent, !showingSavedData, let client = store.client else { return nil }
+        let scanID = store.status?.last?.id
+        return {
+            guard self.store.client === client, self.store.status?.last?.id == scanID,
+                  !self.store.working, !self.showingSavedData, self.state.canEdit(finding, client: client, path: self.path) else { return }
+            await self.store.ignore(finding) { ignored in
+                guard self.store.status?.last?.id == scanID else { return }
+                self.state.applySavedIgnore(ignored, findingID: finding.id, client: client, path: self.path)
+            }
         }
     }
 
@@ -149,7 +166,7 @@ struct PathDetailPanel: View {
             case .failed(let error):
                 message("Details could not be read", description: error)
                 Button("Retry", action: retry)
-            case .loaded, .refreshing:
+            case .loaded, .refreshing, .refreshFailed:
                 EmptyView()
             }
         }.padding(16).frame(maxWidth: .infinity, minHeight: 138)
@@ -166,7 +183,7 @@ struct PathDetailPanel: View {
                         Text(DiskFormat.bytes(child.alloc)).monospacedDigit().foregroundStyle(EbbTheme.muted)
                         Button { store.revealSavedPath(child.path) } label: { Image(systemName: "arrow.up.forward.square") }
                             .buttonStyle(.borderless).accessibilityLabel("Show \(child.name) in Finder")
-                            .disabled(showingSavedData)
+                            .disabled(showingSavedData || state.phase.refreshError != nil)
                     }
                 }
             }.padding(.top, 14)
@@ -176,9 +193,10 @@ struct PathDetailPanel: View {
     private var actions: some View {
         HStack(spacing: 12) {
             Button { store.revealSavedPath(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
-                .disabled(item == nil || showingSavedData)
+                .disabled(item == nil || showingSavedData || state.phase.refreshError != nil)
             if item?.kind == "dir" {
                 Button("Browse folder") { dismiss(); Task { await store.openFolder(path) } }
+                    .disabled(state.phase.refreshError != nil)
             }
             Spacer(minLength: 16)
             if selected {

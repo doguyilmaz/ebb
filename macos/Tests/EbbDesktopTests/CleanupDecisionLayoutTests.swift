@@ -47,7 +47,7 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                     .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
                 size: .init(width: 524, height: 490), appearance: NSAppearance(named: .aqua))
             defer { window.contentView = nil }
-            let labels = ["This item stays in place", "Recorded size", "Delete permanently", "Suggested when included", "Stop ignoring", "Review this item"]
+            let labels = ["include this suggestion", "Recorded size", "Delete permanently", "Suggested when included", "Stop ignoring", "Review this item"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in [labels[0], labels[1], labels[4]] { XCTAssertNotNil(frames[label], label) }
             XCTAssertNil(frames[labels[5]])

@@ -29,7 +29,30 @@ final class PathDetailState: ObservableObject {
             phase = .loaded(value)
         } catch {
             guard detailRequest == request else { return }
-            phase = Task.isCancelled ? .idle : .failed(error.localizedDescription)
+            if Task.isCancelled { phase = .idle }
+            else if let current { phase = .refreshFailed(current, error.localizedDescription) }
+            else { phase = .failed(error.localizedDescription) }
+        }
+    }
+
+    func canEdit(_ finding: FindingView, client: EbbClient, path: String) -> Bool {
+        detailOwner === client && phase.isCurrent && phase.details?.item.path == path &&
+            phase.details?.findings.contains(finding) == true
+    }
+
+    func applySavedIgnore(_ ignored: Bool, findingID: String, client: EbbClient, path: String) {
+        guard detailOwner === client, let details = phase.details, details.item.path == path,
+              let index = details.findings.firstIndex(where: { $0.id == findingID }) else { return }
+        var findings = details.findings
+        findings[index] = findings[index].settingIgnored(ignored)
+        let updated = PathExplanation(item: details.item, findings: findings, biggest: details.biggest)
+        // The reload triggered by the saved annotation supersedes reads
+        // launched before the service acknowledged it.
+        detailRequest = UUID()
+        switch phase {
+        case .refreshing: phase = .refreshing(updated)
+        case .refreshFailed(_, let error): phase = .refreshFailed(updated, error)
+        default: phase = .loaded(updated)
         }
     }
 
@@ -49,5 +72,5 @@ final class PathDetailState: ObservableObject {
         }
     }
 
-    func cancel() { detailRequest = UUID(); ageRequest = UUID() }
+    func cancel() { detailRequest = UUID(); ageRequest = UUID(); detailOwner = nil }
 }

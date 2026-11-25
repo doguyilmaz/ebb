@@ -47,13 +47,15 @@ struct CleanupAnnotationTests {
         try await fixture { store, newer, oldToken, newToken in
             let finding = try #require(store.findings.first)
             let gate = await ReviewFixtureTransport.shared.hold(oldToken, endpoint: "ignores")
-            let task = Task { await store.ignore(finding) }
+            var saved: [Bool] = []
+            let task = Task { await store.ignore(finding, onSaved: { saved.append($0) }) }
             await gate.waitUntilHeld()
             store.connection = .ready(newer)
             store.selectedFindings = [finding.id, "new-selection"]
             let revision = store.resultsRevision
             await gate.release()
             #expect(await task.value == false)
+            #expect(saved.isEmpty)
             #expect(store.selectedFindings == [finding.id, "new-selection"])
             #expect(store.resultsRevision == revision)
             #expect(await ReviewFixtureTransport.shared.reads(newToken).isEmpty)
@@ -82,6 +84,23 @@ struct CleanupAnnotationTests {
             #expect(store.selectedFindings == ["installers"])
             #expect(await ReviewFixtureTransport.shared.writes(oldToken) == ["ignores"])
             #expect(await ReviewFixtureTransport.shared.reads(oldToken) == ["findings"])
+        }
+    }
+
+    @Test func ignoreAcknowledgementArrivesBeforeTheDependentReadCompletes() async throws {
+        try await fixture { store, _, token, _ in
+            let finding = try #require(store.findings.first)
+            let write = await ReviewFixtureTransport.shared.hold(token, endpoint: "ignores")
+            var saved: [Bool] = []
+            let edit = Task { await store.ignore(finding, onSaved: { saved.append($0) }) }
+            await write.waitUntilHeld()
+            #expect(saved.isEmpty)
+            let read = await ReviewFixtureTransport.shared.hold(token, endpoint: "findings")
+            await write.release()
+            await read.waitUntilHeld()
+            #expect(saved == [true])
+            await read.release()
+            #expect(await edit.value)
         }
     }
 

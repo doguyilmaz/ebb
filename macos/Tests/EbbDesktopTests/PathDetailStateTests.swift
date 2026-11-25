@@ -54,6 +54,77 @@ final class PathDetailStateTests: XCTestCase {
         XCTAssertTrue(state.phase.isCurrent)
     }
 
+    func testSavedIgnoreSupersedesAnOlderReadAndKeepsTheOpenDetails() async throws {
+        try await withFinding { state, owner, token, path in
+            let finding = try XCTUnwrap(state.phase.details?.findings.first)
+            XCTAssertTrue(state.canEdit(finding, client: owner, path: path))
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "explain")
+            let previousRead = Task { await state.load(client: owner, path: path) }
+            await gate.waitUntilHeld()
+            state.applySavedIgnore(true, findingID: finding.id, client: owner, path: path)
+            XCTAssertEqual(state.phase.details?.item.path, path)
+            XCTAssertEqual(state.phase.details?.findings.first?.ignored, true)
+            XCTAssertFalse(state.phase.isCurrent)
+            await gate.release()
+            await previousRead.value
+            XCTAssertEqual(state.phase.details?.findings.first?.ignored, true)
+            XCTAssertFalse(state.canEdit(finding, client: owner, path: path))
+        }
+    }
+
+    func testRefreshFailureRetainsTheSavedFindingAndRetryRestoresEditing() async throws {
+        try await withFinding { state, owner, token, path in
+            let finding = try XCTUnwrap(state.phase.details?.findings.first)
+            state.applySavedIgnore(true, findingID: finding.id, client: owner, path: path)
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/explain", status: 503,
+                data: Data(#"{"error":"Owned detail refresh failed"}"#.utf8))
+            await state.load(client: owner, path: path)
+            XCTAssertEqual(state.phase.details?.item.path, path)
+            XCTAssertEqual(state.phase.details?.findings.first?.ignored, true)
+            XCTAssertTrue(state.phase.refreshError?.contains("Owned detail refresh failed") == true)
+            let ignored = finding.settingIgnored(true)
+            XCTAssertFalse(state.canEdit(ignored, client: owner, path: path))
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/explain", data: try self.explanation(at: path, finding: ignored))
+            await state.load(client: owner, path: path)
+            XCTAssertTrue(state.canEdit(ignored, client: owner, path: path))
+            state.applySavedIgnore(false, findingID: finding.id, client: owner, path: path)
+            XCTAssertEqual(state.phase.details?.findings.first?.ignored, false)
+            state.cancel()
+            state.applySavedIgnore(true, findingID: finding.id, client: owner, path: path)
+            XCTAssertEqual(state.phase.details?.findings.first?.ignored, false)
+        }
+    }
+
+    private func withFinding(_ run: (PathDetailState, EbbClient, String, String) async throws -> Void) async throws {
+        let token = "path-finding-" + UUID().uuidString
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let owner = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47340/api/v1")!, token: token, session: session)
+        let path = "/scan/Archive.tmp"
+        let finding = FindingView(id: "archive", ruleId: "archive", title: "Archive scratch", category: "app-cache",
+            safety: "regenerable", bytes: 1024, alloc: 1024, why: "Owned fixture", impact: "The app can rebuild it",
+            actions: [.init(kind: "delete")])
+        let response = try explanation(at: path, finding: finding)
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/explain", data: response)
+        let state = PathDetailState()
+        await state.load(client: owner, path: path)
+        do { try await run(state, owner, token, path) }
+        catch { await transport.unregister(token); throw error }
+        await transport.unregister(token)
+    }
+
+    private func explanation(at path: String, finding: FindingView) throws -> Data {
+        let encoder = JSONEncoder()
+        let file = FileItem(path: path, name: "Archive.tmp", kind: "file", alloc: 1024, bytes: 1024, files: 1, modified: 0)
+        let item = try JSONSerialization.jsonObject(with: encoder.encode(file))
+        let entry = try JSONSerialization.jsonObject(with: encoder.encode(finding))
+        return try JSONSerialization.data(withJSONObject: ["item": item, "findings": [entry], "biggest": []])
+    }
+
     func testAgeFailureIsVisibleAndRetryDoesNotReloadDetails() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.failAges(true)

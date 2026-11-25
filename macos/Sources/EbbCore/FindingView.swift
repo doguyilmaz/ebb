@@ -16,8 +16,14 @@ public struct FindingView: Codable, Sendable, Equatable, Identifiable {
     public let actions: [FindingAction]
     public let notes: String?
     public let userNote: String?
-    public let ignored: Bool
+    public private(set) var ignored: Bool
     public let protection: FindingProtection?
+
+    public func settingIgnored(_ value: Bool) -> Self {
+        var finding = self
+        finding.ignored = value
+        return finding
+    }
 
     public init(id: String, ruleId: String, title: String, category: String, owner: String? = nil, safety: String, bytes: UInt64, alloc: UInt64, targets: [Target] = [], why: String, impact: String, evidence: [String] = [], actions: [FindingAction] = [], notes: String? = nil, userNote: String? = nil, ignored: Bool = false, protection: FindingProtection? = nil) {
         self.id = id
