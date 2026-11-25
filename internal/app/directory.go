@@ -27,12 +27,15 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	out := api.DirectoryResponse{Path: a.Links.Display(real), Items: []api.Item{}}
 	query = strings.ToLower(query)
 	kept := &directoryHeap{}
-	add := func(item api.Item, node tree.ID) {
+	matches := func(name string) bool {
 		out.Total++
-		if !strings.Contains(strings.ToLower(item.Name), query) {
-			return
+		if query != "" && !strings.Contains(strings.ToLower(name), query) {
+			return false
 		}
 		out.Matched++
+		return true
+	}
+	add := func(item api.Item, node tree.ID) {
 		candidate := directoryItem{Item: item, node: node}
 		if kept.Len() < limit {
 			heap.Push(kept, candidate)
@@ -42,11 +45,19 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 		}
 	}
 	notes := a.Notes()
-	for _, child := range r.Tree.Children(id) {
+	children := r.Tree.Children(id)
+	// Each live entry is a direct child of this directory. Index the saved
+	// names once instead of walking the tree for each live name.
+	stored := make(map[string]struct{}, len(children))
+	for _, child := range children {
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
-		add(a.item(r, child, notes), child)
+		n := r.Tree.Node(child)
+		stored[n.Name] = struct{}{}
+		if matches(n.Name) {
+			add(api.Item{Path: a.Links.Display(r.Tree.Path(child)), Alloc: n.Alloc}, child)
+		}
 	}
 	rel, err := filepath.Rel(r.Tree.RootPath(), real)
 	if err != nil {
@@ -57,14 +68,16 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 			out.Unreadable++
 			return nil
 		}
-		if _, stored := r.Tree.Lookup(filepath.Join(real, e.Name)); stored {
+		if _, seen := stored[e.Name]; seen {
 			return nil
 		}
 		if e.Kind != tree.KindFile || e.Alloc >= 1<<20 {
 			out.Changed++
 			return nil
 		}
-		add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}, id)
+		if matches(e.Name) {
+			add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}, tree.None)
+		}
 		return nil
 	})
 	if err != nil {
@@ -73,7 +86,17 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	protection := a.browseProtection()
 	out.Items = make([]api.Item, 0, kept.Len())
 	for _, candidate := range *kept {
-		out.Items = append(out.Items, protection.item(candidate.Item, r.Tree, candidate.node))
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		item, node := candidate.Item, candidate.node
+		if node == tree.None {
+			node = id
+		} else {
+			// Only rows selected for the response need findings and notes.
+			item = a.item(r, node, notes)
+		}
+		out.Items = append(out.Items, protection.item(item, r.Tree, node))
 	}
 	slices.SortFunc(out.Items, func(a, b api.Item) int {
 		if directoryBefore(a, b) {
