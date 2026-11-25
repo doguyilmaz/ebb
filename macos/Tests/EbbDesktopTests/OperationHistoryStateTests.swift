@@ -29,6 +29,35 @@ struct OperationHistoryStateTests {
             #expect(await ReviewFixtureTransport.shared.reads(token).contains("page:older + / ?&"))
         }
     }
+    @Test func aResultSelectsItsOwnReceiptAndReturningRestoresThePreviousHistoryView() async throws {
+        try await fixture { state, client, token in
+            let unrelated = OperationHistoryFixture.operation("old", result: "failed", planID: "older-review")
+            let first = OperationHistoryFixture.operation("reviewed")
+            let second = OperationHistoryFixture.operation("reviewed-failed", result: "failed")
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [unrelated])
+            await state.load(client: client, paged: false)
+            state.filter = .attention
+            state.query = "Archive-old"
+            state.selectedID = unrelated.id
+            let originalContext = state.contextKey
+            state.position = 61
+            state.positionContext = originalContext
+
+            state.showResult(.init(planId: first.planId, ops: [first, second]), client: client)
+            #expect(state.listing.isEmpty && state.selectedID == first.id)
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [second, unrelated, first])
+            await state.load(client: client, paged: false)
+            #expect(state.listing.map(\.id) == [second.id, first.id])
+            #expect(state.selection?.id == first.id)
+            let selected = try #require(state.selection)
+            #expect(state.canRestore(selected, client: client))
+
+            state.showAllHistory()
+            #expect(state.contextKey == originalContext && state.positionContext == originalContext && state.position == 61)
+            #expect(state.query == "Archive-old" && state.filter == .attention && state.selection?.id == unrelated.id)
+            #expect(!state.canRestore(selected, client: client))
+        }
+    }
     @Test func refreshReadsUntilThePreviouslyLoadedTailAndKeepsSelection() async throws {
         try await fixture { state, client, token in
             await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "old", source: "log"), "old": .init(ops: [OperationHistoryFixture.operation("a")], source: "log")])

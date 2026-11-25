@@ -7,53 +7,72 @@ struct ActivityView: View {
     init(store: EbbStore) { self.store = store; self.state = store.operationHistory }
     private var isWaiting: Bool { state.phase.loading || store.loading }
     var body: some View {
-        let rows = state.listing
+        let rows = store.client == nil ? [] : state.listing
         VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 24) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Removed files").font(EbbTheme.title)
-                    Text("A record of your cleanups. Select an item to see what happened or put it back.")
-                        .font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
+            HStack(spacing: 16) {
+                EbbPageHeading(title: "Removed files", subtitle: "See what changed and put files back from the Trash.")
+                if state.resultPlanID != nil {
+                    Label("This cleanup", systemImage: "clock.arrow.circlepath")
+                        .font(EbbTheme.body.weight(.medium)).foregroundStyle(EbbTheme.tide)
+                    Button("All history") { state.showAllHistory() }
                 }
-                Spacer(minLength: 0)
                 Button { refresh() } label: { Image(systemName: "arrow.clockwise") }.help("Refresh cleanup history").accessibilityLabel("Refresh cleanup history")
                     .disabled(state.phase.loading || store.client == nil)
-            }.padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 18)
-            HStack(spacing: 18) {
-                Picker("Receipts", selection: $state.filter) {
-                    ForEach(OperationHistoryFilter.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 420)
-                Spacer(minLength: 10)
-                EbbSearchField(prompt: "Search loaded history", text: $state.query).frame(width: 270)
-            }.padding(.horizontal, 24).padding(.bottom, 16)
-            Divider().opacity(0.5)
-            HStack(spacing: 0) {
-                NativeOperationHistory(rows: rows, state: state, contextKey: state.contextKey, reveal: { store.reveal($0) })
-                    .disabled(store.client == nil)
-                    .overlay {
-                        if state.operations.isEmpty && isWaiting {
-                            if loadingGate.isVisible { ProgressView("Reading cleanup history…").controlSize(.small) }
-                        }
-                        else if store.client == nil {
-                            VStack(spacing: 12) {
-                                Text("Connect to read cleanup history.").font(.system(size: 15, weight: .medium))
-                                Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.cleaning || store.busyAction != nil)
-                            }
-                        } else if state.operations.isEmpty {
-                            Text(state.phase.isFailure ? "Cleanup history couldn’t be read." : "Nothing cleaned yet. Your receipts will appear here.")
-                                .font(.system(size: 14)).foregroundStyle(EbbTheme.muted).multilineTextAlignment(.center).padding(30)
-                        } else if rows.isEmpty {
-                            Text("No loaded receipts match this filter.").font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
-                        }
+            }.padding(.horizontal, 24).frame(height: 78)
+            VStack(spacing: 0) {
+                filters
+                WorkspaceDivider()
+                GeometryReader { geometry in
+                    let width = StorageWorkspaceLayout.inspectorWidth(in: geometry.size.width)
+                    HStack(spacing: 0) {
+                        NativeOperationHistory(rows: rows, state: state, contextKey: state.contextKey, reveal: { store.reveal($0) })
+                            .disabled(store.client == nil)
+                            .overlay { listMessage(rows: rows) }
+                        WorkspaceDivider(axis: .vertical)
+                        OperationReceiptInspector(store: store, receipt: rows.first { $0.id == state.selectedID })
+                            .frame(width: width)
                     }
-                Rectangle().fill(EbbTheme.line).frame(width: 1)
-                OperationReceiptInspector(store: store, receipt: rows.first { $0.id == state.selectedID }, loading: state.phase.loading).frame(width: 350)
-            }.frame(maxHeight: .infinity)
-            Divider().opacity(0.5)
-            footer(shown: rows.count)
+                }
+                WorkspaceDivider()
+                footer(shown: rows.count)
+            }.modifier(StorageWorkspacePanel())
+                .padding(.horizontal, StorageWorkspaceLayout.inset)
+                .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }
         .onAppear { loadingGate.update(loading: isWaiting) }
         .onChange(of: isWaiting) { loadingGate.update(loading: $0) }
+    }
+
+    private var filters: some View {
+        HStack(spacing: 18) {
+            Picker("Receipts", selection: $state.filter) {
+                ForEach(OperationHistoryFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 420)
+            Spacer(minLength: 10)
+            EbbSearchField(prompt: "Search loaded history", text: $state.query).frame(width: 270)
+        }.padding(.horizontal, 24).frame(height: 53).disabled(store.client == nil)
+    }
+
+    @ViewBuilder private func listMessage(rows: [OperationReceipt]) -> some View {
+        if rows.isEmpty && isWaiting {
+            if loadingGate.isVisible { ProgressView("Reading cleanup history…").controlSize(.small) }
+        } else if store.client == nil {
+            EmptyState(title: "Cleanup history is offline", message: "Reconnect to see the recorded outcomes.", symbol: "externaldrive.badge.exclamationmark", background: .clear) {
+                Button("Reconnect") { Task { await store.reconnect() } }.disabled(!store.canReconnect)
+            }
+        } else if rows.isEmpty {
+            if state.phase.isFailure {
+                EmptyState(title: "Couldn’t read cleanup history", message: "Use Refresh to try again.", symbol: "exclamationmark.circle", background: .clear) { EmptyView() }
+            } else if state.filter != .all || !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                EmptyState(title: "No matching records", message: "Clear the filters to see the loaded records.", symbol: "magnifyingglass", background: .clear) {
+                    Button("Clear filters") { state.filter = .all; state.query = "" }
+                }
+            } else if state.resultPlanID != nil {
+                EmptyState(title: "No records from this cleanup loaded", message: "Refresh history or load older records if available.", symbol: "clock", background: .clear) { EmptyView() }
+            } else {
+                EmptyState(title: "Nothing cleaned yet", message: "Completed cleanups will appear here.", symbol: "trash", background: .clear) { EmptyView() }
+            }
+        }
     }
     private func refresh() { guard let client = store.client else { return }; Task { await state.load(client: client, paged: store.engineCapabilities.contains("operation-pages-v1")) } }
     private func footer(shown: Int) -> some View {
@@ -65,7 +84,7 @@ struct ActivityView: View {
                     Task { await state.load(client: client, paged: store.engineCapabilities.contains("operation-pages-v1"), older: !needsRefresh) }
                 }.disabled(store.client == nil)
             } else {
-                Text(state.phase == .loadingOlder ? "Reading older receipts…" : state.phase == .refreshing ? "Refreshing history…" : "\(shown.formatted()) shown · \(state.operations.count.formatted()) loaded")
+                Text(summary(shown: shown))
             }
             if state.phase.loading && loadingGate.isVisible {
                 ProgressView().controlSize(.mini).frame(width: 12, height: 12)
@@ -79,6 +98,14 @@ struct ActivityView: View {
                     Task { await state.load(client: client, paged: true, older: true) }
                 }.disabled(state.phase.loading || state.phase.needsRefresh || store.client == nil)
             } else if !state.operations.isEmpty { Text("End of loaded history") }
-        }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 44)
+        }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 24).frame(height: 44)
+    }
+
+    private func summary(shown: Int) -> String {
+        if store.client == nil { return "Not connected" }
+        if state.phase == .loadingOlder { return "Reading older records…" }
+        if state.phase == .refreshing { return "Refreshing history…" }
+        if state.resultPlanID != nil { return "\(shown.formatted()) \(shown == 1 ? "record" : "records") from this cleanup" }
+        return "\(shown.formatted()) shown · \(state.operations.count.formatted()) loaded"
     }
 }

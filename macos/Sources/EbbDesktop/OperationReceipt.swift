@@ -14,7 +14,7 @@ struct OperationReceipt: Identifiable, Equatable {
     var location: String { operation.path.isEmpty ? "" : (URL(fileURLWithPath: operation.path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
     var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
     var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }
-    var canRestore: Bool { operation.action == "trash" && operation.result == "done" && !restored && !hasReceiptWarning && !(operation.trashIdentity ?? "").isEmpty && !(operation.trashUrl ?? "").isEmpty }
+    var canRestore: Bool { operation.action == "trash" && operation.result == "done" && !restored && !hasReceiptWarning && !operation.path.isEmpty && !(operation.trashIdentity ?? "").isEmpty && !(operation.trashUrl ?? "").isEmpty }
     var trashLocation: String? {
         guard operation.action == "trash", operation.result == "done", !restored, let path = operation.trashUrl, !path.isEmpty else { return nil }
         return path

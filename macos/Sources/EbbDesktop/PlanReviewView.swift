@@ -14,6 +14,7 @@ struct PlanReviewView: View {
     @State private var finished = false
     @State private var invalidReview = false
     @State private var execution: PlanExecutionOutcome?
+    @State private var resultClient: EbbClient?
     @State private var error: String?
     @State private var detailIndex: Int?
     @FocusState private var focusedDetailButton: Int?
@@ -121,12 +122,12 @@ struct PlanReviewView: View {
                     }
                     Spacer()
                     Button(finished ? "Close" : "Review later") { dismiss() }.disabled(busy)
-                    if let result, PlanActionSummary.hasRestorableItems(in: result) {
+                    if let result, let resultClient, PlanActionSummary.hasRestorableItems(in: result) {
                         Button("Open Removed files") {
                             dismiss()
-                            store.section = .activity
+                            store.openRemovedFiles(for: result, from: resultClient)
                         }.buttonStyle(EbbButtonStyle(tone: .primary))
-                            .disabled(store.client == nil)
+                            .disabled(store.client !== resultClient)
                     }
                     if !finished && !approvedElsewhere {
                         if actions.movesToTrash && !approveOnly {
@@ -235,11 +236,13 @@ struct PlanReviewView: View {
 
     private func run() async {
         guard !busy, !finished, !readingDetails else { return }
+        let client = store.client
         running = true
         error = nil
         defer { running = false }
         do {
             execution = try await store.execute(plan, approveOnly: approveOnly)
+            resultClient = client
             finished = true
         } catch EbbClientError.http(_, let message, let code) {
             error = message

@@ -1,4 +1,24 @@
-# Native cleanup receipts and paged history — 0.8.22 / 268
+# Native cleanup receipts and paged history
+
+## Follow a cleanup to its records
+
+Build **0.8.224 /470** uses the same workspace outline and divider as Storage, Browse and History. The list keeps its native rows and paging. The inspector places the result, file name and original location before the technical record details. The location has its own copy action. Show in Trash and Put back stay at the bottom while the details scroll.
+
+| Before | After | Why |
+| --- | --- | --- |
+| A completed review opened the general history and could inherit an unrelated search | This cleanup shows the completed plan and selects one of its eligible records | The files from the result are immediately identifiable. All history returns to the earlier search, filter and reading position. |
+| Restore failure appeared in the general app alert | The original record shows the refusal and reason beside its location | A user can see which file stayed in the Trash and resolve the specific problem. |
+| The old Trash action could remain visible until the refresh observed the undo record | An acknowledged restore immediately changes the matching record and retires Put back | Network refresh time does not invite a second write. The service still validates the Trash identity and refuses an occupied destination. |
+
+[Build 469 in light appearance](images/removed469-light.png), [build 470 in light appearance](images/removed470-light.png), [a scoped cleanup](images/removed470-scoped-light.png) and [a long name and error in dark appearance](images/removed470-long-dark.png) use the same 1112-point fixture. The native list holds the same 685 × 471 point viewport across loading, empty, paging, failure, search and result scope. Exact paths, app context, recorded errors and the full record fields remain available.
+
+Two uninterrupted foreground replays passed 40 actions and checks each. From the general history with a search and filter set, the actual cleanup sheet reviewed two authored files, moved them to the isolated Trash, and took the user back to the records for that cleanup. Both original files were restored byte-for-byte. All history returned to the earlier query and selection, and the earlier item kept its original bytes in the isolated Trash. One replay reported localized motion during the review sheet's idle check. The dedicated item-label checks then established readiness.
+
+The final helper refused two additional live restore attempts. An occupied destination kept its existing bytes and the removed file stayed in Trash. A temporarily moved Trash item produced its own missing-file message on the selected record. Its original path remained absent and the parked bytes matched. The helper recorded no successful undo for either refusal.
+
+The full Swift suite passed 860 XCTest and 272 Swift Testing functions, with seven optional XCTest skips. Mounted coverage includes 36 light and dark states. An additional regression holds the restore response, checks that progress belongs to the selected receipt, and attempts to repeat the action before the history feed returns an undo record. The previous exact helper inspection/removal/restore smoke suite passed on 470. Signatures for 469 and 470 passed, and 469 retained its executable, helper and metadata fingerprints. Owned scratch trees representing 1.57 GB of allocated blocks were cleaned up. Physical frame timing and VoiceOver speech remain open.
+
+## Earlier native receipts and engine paging
 
 This pass replaces the Removed files document with a custom AppKit receipt list and a separate native inspector. It keeps every recorded operation type, original and Trash paths, sizes, timestamps, failures and history-receipt warnings. It does not introduce cleanup mutations or import reference-app code/assets.
 

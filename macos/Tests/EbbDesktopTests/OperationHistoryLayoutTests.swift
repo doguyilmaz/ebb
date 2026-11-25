@@ -9,10 +9,10 @@ struct OperationHistoryLayoutTests {
     @Test func receiptStatesKeepTheNativeTableAndReadableInspectorAtMinimumSize() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             var listFrame: CGRect?
-            for variant in ["normal", "restored", "legacy", "failed", "receipt", "deleted", "long", "busy", "no-matches", "empty", "loading", "disconnected", "paged", "older-loading", "page-error", "refreshing", "older-engine"] {
+            for variant in ["normal", "scoped", "restored", "legacy", "failed", "receipt", "deleted", "long", "busy", "no-matches", "empty", "loading", "disconnected", "paged", "older-loading", "page-error", "refreshing", "older-engine"] {
                 let store = OperationHistoryFixture.store(variant)
                 var token: String?, session: URLSession?, gate: ReviewResponseGate?, task: Task<Void, Never>?
-                if ["paged", "older-loading", "page-error", "refreshing", "older-engine"].contains(variant) {
+                if !["loading", "disconnected"].contains(variant) {
                     let key = "operation-layout-" + UUID().uuidString; token = key
                     await ReviewFixtureTransport.shared.register(key, reviews: [])
                     let seed = store.operations
@@ -20,9 +20,15 @@ struct OperationHistoryLayoutTests {
                     let transport = URLSession(configuration: config); session = transport
                     let client = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: key, session: transport)
                     store.connection = .ready(client)
-                    if variant == "older-engine" {
-                        await ReviewFixtureTransport.shared.setOperations(key, operations: (0..<500).map { OperationHistoryFixture.operation("\($0)") })
+                    if !["paged", "older-loading", "page-error", "refreshing"].contains(variant) {
+                        let data = variant == "older-engine" ? (0..<500).map { OperationHistoryFixture.operation("\($0)") } : seed
+                        let selection = store.operationHistory.selectedID
+                        await ReviewFixtureTransport.shared.setOperations(key, operations: data)
                         await store.operationHistory.load(client: client, paged: false)
+                        store.operationHistory.selectedID = selection ?? store.operationHistory.selectedID
+                        if variant == "scoped", let operation = seed.first(where: { $0.id == "b" }) {
+                            store.operationHistory.showResult(.init(planId: operation.planId, ops: [operation]), client: client)
+                        }
                     } else {
                         await ReviewFixtureTransport.shared.setOperationPages(key, pages: ["": .init(ops: seed, nextCursor: "old", source: "log"), "old": .init(source: "log")], failures: variant == "page-error" ? ["old": 409] : [:])
                         await store.operationHistory.load(client: client, paged: true)
@@ -44,9 +50,9 @@ struct OperationHistoryLayoutTests {
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 let native = try #require(OperationHistoryFixture.views(host).compactMap { $0 as? OperationHistoryContainer }.first)
                 let frame = host.convert(native.scroll.bounds, from: native.scroll)
-                #expect(frame.height >= 400 && frame.width >= 700)
+                #expect(frame.height >= 400 && frame.width >= 680)
                 if let listFrame { #expect(frame == listFrame) } else { listFrame = frame }
-                #expect(native.table.numberOfRows == store.operationHistory.listing.count)
+                #expect(native.table.numberOfRows == (store.client == nil ? 0 : store.operationHistory.listing.count))
                 if native.table.numberOfRows > 0, let cell = native.table.view(atColumn: 3, row: 0, makeIfNecessary: true) as? OperationDateCell {
                     cell.layoutSubtreeIfNeeded()
                     #expect(!cell.time.stringValue.isEmpty)

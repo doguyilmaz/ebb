@@ -4,6 +4,7 @@ struct EmptyState<Actions: View>: View {
     let title: String
     let message: String
     let symbol: String
+    var background: Color = EbbTheme.paper
     @ViewBuilder let actions: () -> Actions
 
     var body: some View {
@@ -15,6 +16,6 @@ struct EmptyState<Actions: View>: View {
                 .frame(minHeight: 34, alignment: .top)
             actions()
         }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+            .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(background).buttonStyle(EbbButtonStyle())
     }
 }

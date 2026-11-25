@@ -5,9 +5,9 @@ import Foundation
 
 @MainActor
 enum OperationHistoryFixture {
-    static func operation(_ id: String, action: String = "trash", result: String = "done", long: Bool = false, identity: String? = "fixture", logError: String? = nil) -> EbbCore.Operation {
+    static func operation(_ id: String, action: String = "trash", result: String = "done", long: Bool = false, identity: String? = "fixture", logError: String? = nil, planID: String = "review-123") -> EbbCore.Operation {
         let itemID = action == "undo" && id.hasPrefix("undo-") ? String(id.dropFirst(5)) : id
-        return .init(id: id, planId: "review-123", path: "/SampleDisk/Projects/" + (long ? String(repeating: "Müşteri arşivi 東京 — ", count: 12) : "Archive-\(itemID)") + ".data", action: action, time: "2026-11-14T12:00:00Z", bytes: 671_088_640, result: result, error: result == "done" ? nil : long ? String(repeating: "The file changed while this operation was being reviewed. ", count: 35) : "The file changed after review.", trashUrl: action == "trash" ? "/SampleDisk/.Trash/Archive-\(itemID).data" : nil, trashIdentity: action == "trash" ? identity : nil, logError: logError)
+        return .init(id: id, planId: planID, path: "/SampleDisk/Projects/" + (long ? String(repeating: "Müşteri arşivi 東京 — ", count: 12) : "Archive-\(itemID)") + ".data", action: action, time: "2026-11-14T12:00:00Z", bytes: 671_088_640, result: result, error: result == "done" ? nil : long ? String(repeating: "The file changed while this operation was being reviewed. ", count: 35) : "The file changed after review.", trashUrl: action == "trash" ? "/SampleDisk/.Trash/Archive-\(itemID).data" : nil, trashIdentity: action == "trash" ? identity : nil, logError: logError)
     }
     static func store(_ variant: String) -> EbbStore {
         let store = EbbStore(); store.section = .activity

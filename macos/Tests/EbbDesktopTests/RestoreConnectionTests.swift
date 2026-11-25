@@ -51,6 +51,43 @@ struct RestoreConnectionTests {
             #expect(store.error == nil && store.busyAction == nil)
         }
     }
+    @Test func acceptedRestoreRetiresTheExactReceiptBeforeHistoryReturnsIt() async throws {
+        try await fixture { store, _, token, _ in
+            let client = try #require(store.client)
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [operation])
+            await store.operationHistory.load(client: client, paged: false)
+            let original = try #require(store.operationHistory.selection)
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "undo")
+            let restore = Task { await store.restoreReceipt(original, from: client) }
+            await gate.waitUntilHeld()
+            #expect(store.operationHistory.restoring == original.operation)
+            await gate.release()
+            await restore.value
+            #expect(store.operationHistory.selection?.restored == true && store.operationHistory.restoring == nil)
+            #expect(!store.operationHistory.canRestore(original, client: client))
+            await store.restoreReceipt(original, from: client)
+            #expect(await ReviewFixtureTransport.shared.writes(token) == ["undo"])
+        }
+    }
+    @Test func aRestoreRefusalStaysOnTheReceiptAndAnOldSelectionCannotRetryIt() async throws {
+        try await fixture { store, newer, token, _ in
+            let client = try #require(store.client)
+            let other = OperationHistoryFixture.operation("other")
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [operation, other])
+            await store.operationHistory.load(client: client, paged: false)
+            let original = try #require(store.operationHistory.selection)
+            await ReviewFixtureTransport.shared.failWrites(token, message: "Destination already exists")
+            await store.restoreReceipt(original, from: client)
+            #expect(store.operationHistory.restoreFailure?.operation == original.operation)
+            #expect(store.operationHistory.restoreFailure?.message == "Destination already exists")
+            #expect(store.error == nil && store.operationHistory.selection?.canRestore == true)
+            store.operationHistory.selectedID = other.id
+            await store.restoreReceipt(original, from: client)
+            store.connection = .ready(newer)
+            await store.restoreReceipt(original, from: client)
+            #expect(await ReviewFixtureTransport.shared.writes(token) == ["undo"])
+        }
+    }
     @Test func anOldCompletionCannotClearANewerRestoreBusyState() async throws {
         try await fixture { store, newer, token, newToken in
             let oldGate = await ReviewFixtureTransport.shared.hold(token, endpoint: "undo")

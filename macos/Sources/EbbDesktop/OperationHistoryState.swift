@@ -4,7 +4,7 @@ import Foundation
 
 @MainActor
 final class OperationHistoryState: ObservableObject {
-    @Published var operations: [EbbCore.Operation] = []
+    @Published var operations: [EbbCore.Operation] = [] { didSet { updateReceipts() } }
     @Published var query = ""
     @Published var filter: OperationHistoryFilter = .all
     @Published var selectedID: String?
@@ -12,22 +12,114 @@ final class OperationHistoryState: ObservableObject {
     @Published private(set) var nextCursor: String?
     @Published private(set) var source = ""
     @Published private(set) var legacyLimited = false
+    @Published private(set) var resultPlanID: String?
+    @Published private(set) var restoring: EbbCore.Operation?
+    @Published private(set) var restoreFailure: (operation: EbbCore.Operation, message: String)?
     var position: CGFloat = 0
     var positionContext = ""
     private var request = UUID()
     private var session = UUID()
     private weak var owner: EbbClient?
+    private weak var resultClient: EbbClient?
+    private var fullHistory: (query: String, filter: OperationHistoryFilter, selectedID: String?, position: CGFloat, context: String)?
+    private var acknowledgedRestores: [String: EbbCore.Operation] = [:]
+    private var receipts: [OperationReceipt] = []
     private var task: Task<Void, Never>?
 
     var listing: [OperationReceipt] {
-        let restored = Set(operations.filter { $0.action == "undo" && $0.result == "done" && $0.id.hasPrefix("undo-") }.map { String($0.id.dropFirst(5)) })
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return operations.map { OperationReceipt(operation: $0, restored: ($0.action == "undo" && $0.result == "done") || restored.contains($0.id)) }.filter {
-            filter.includes($0) && (query.isEmpty || $0.operation.path.localizedStandardContains(query) || $0.name.localizedStandardContains(query) || $0.appSummary?.localizedStandardContains(query) == true || $0.actionTitle.localizedStandardContains(query))
+        if resultPlanID == nil, filter == .all, query.isEmpty { return receipts }
+        return receipts.filter {
+            (resultPlanID == nil || $0.operation.planId == resultPlanID) && filter.includes($0) &&
+                (query.isEmpty || $0.operation.path.localizedStandardContains(query) || $0.name.localizedStandardContains(query) ||
+                 $0.appSummary?.localizedStandardContains(query) == true || $0.actionTitle.localizedStandardContains(query))
         }
     }
     var selection: OperationReceipt? { listing.first { $0.id == selectedID } }
-    var contextKey: String { "\(session)|\(source)|\(query)|\(filter.rawValue)" }
+    var contextKey: String { "\(session)|\(source)|\(resultPlanID ?? "")|\(query)|\(filter.rawValue)" }
+
+    func showResult(_ result: PlanResult, client: EbbClient) {
+        guard let preferred = result.ops.first(where: {
+            $0.planId == result.planId && OperationReceipt(operation: $0, restored: false).canRestore
+        }), !result.planId.isEmpty else { return }
+        use(client)
+        if fullHistory == nil { fullHistory = (query, filter, selectedID, position, positionContext) }
+        resultClient = client
+        resultPlanID = result.planId
+        query = ""
+        filter = .all
+        selectedID = preferred.id
+    }
+
+    func showAllHistory() {
+        resultClient = nil
+        resultPlanID = nil
+        guard let fullHistory else { return }
+        self.fullHistory = nil
+        query = fullHistory.query
+        filter = fullHistory.filter
+        selectedID = fullHistory.selectedID ?? listing.first?.id
+        position = fullHistory.position
+        positionContext = fullHistory.context
+    }
+
+    func canRestore(_ receipt: OperationReceipt, client: EbbClient) -> Bool {
+        owner === client && (resultPlanID == nil || resultClient === client) && !phase.loading && !phase.needsRefresh &&
+            receipt.canRestore && selection == receipt
+    }
+
+    func beginRestore(_ operation: EbbCore.Operation) {
+        restoring = operation
+        restoreFailure = nil
+    }
+
+    func cancelRestore(_ operation: EbbCore.Operation, client: EbbClient) {
+        if owner === client, restoring == operation { restoring = nil }
+    }
+
+    func finishRestore(_ operation: EbbCore.Operation, client: EbbClient, result: Result<Void, Error>) {
+        guard owner === client, restoring == operation else { return }
+        restoring = nil
+        switch result {
+        case .success:
+            acknowledgedRestores[operation.id] = operation
+            updateReceipts()
+        case .failure(let error):
+            restoreFailure = (operation, error.localizedDescription)
+        }
+    }
+
+    private func updateReceipts() {
+        var undo: [String: EbbCore.Operation] = [:]
+        for operation in operations where operation.action == "undo" && operation.result == "done" && operation.id.hasPrefix("undo-") {
+            undo[String(operation.id.dropFirst(5))] = operation
+        }
+        receipts = operations.map { operation in
+            let reversal = undo[operation.id]
+            let matched = operation.action == "trash" && reversal?.path == operation.path &&
+                reversal?.planId == operation.planId && reversal?.bytes == operation.bytes
+            let restored = operation.action == "undo" && operation.result == "done" || matched || acknowledgedRestores[operation.id] == operation
+            return OperationReceipt(operation: operation, restored: restored)
+        }
+    }
+
+    private func use(_ client: EbbClient) {
+        guard owner !== client else { return }
+        cancel()
+        showAllHistory()
+        owner = client
+        session = UUID()
+        restoring = nil
+        restoreFailure = nil
+        acknowledgedRestores.removeAll()
+        operations = []
+        nextCursor = nil
+        source = ""
+        legacyLimited = false
+        selectedID = nil
+        position = 0
+        positionContext = ""
+    }
 
     func cancel() {
         task?.cancel(); task = nil; request = UUID()
@@ -36,8 +128,7 @@ final class OperationHistoryState: ObservableObject {
     func load(client: EbbClient, paged: Bool, older: Bool = false) async {
         if older { guard !phase.loading, !phase.needsRefresh, owner === client, nextCursor != nil else { return } }
         cancel()
-        if owner !== client { session = UUID(); operations = []; nextCursor = nil; source = ""; selectedID = nil; position = 0; positionContext = "" }
-        owner = client
+        use(client)
         let request = request
         phase = older ? .loadingOlder : .refreshing
         let task = Task<Void, Never> { [weak self] in
@@ -82,7 +173,7 @@ final class OperationHistoryState: ObservableObject {
                 } else { operations = receipts }
                 nextCursor = cursor.isEmpty ? nil : cursor; source = responseSource; legacyLimited = false
             }
-            if !operations.contains(where: { $0.id == selectedID }) { selectedID = operations.first?.id }
+            if !operations.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
             phase = .idle
         } catch {
             guard self.request == request, owner === client else { return }
