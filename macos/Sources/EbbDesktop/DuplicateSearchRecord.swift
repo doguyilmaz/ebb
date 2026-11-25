@@ -13,8 +13,8 @@ struct DuplicateSearchRecord {
             location = DiskFormat.locationName(reference) + " in " + folder
             target = "Copies of " + reference
         } else {
-            location = folder
-            target = result.minSize.map { "Files at least " + DiskFormat.bytes($0) } ?? "Minimum size not recorded"
+            location = result.minSize.map { folder + " · " + ($0 == 1 << 20 ? "1 MiB" : DiskFormat.bytes($0)) + " minimum" } ?? folder
+            target = result.minSize.map { "Files at least " + $0.formatted() + " bytes" } ?? "Minimum size not recorded"
         }
         title = "Last search · " + location + " · " + DiskFormat.date(result.time)
         detail = result.root + " · " + target

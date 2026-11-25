@@ -25,7 +25,9 @@ struct DuplicateSearchTarget: View {
             } else {
                 Text("At least").font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.secondary)
                 Picker("Minimum size", selection: $minimum) {
-                    ForEach([1, 10, 100], id: \.self) { size in Text("\(size) MB").tag(size) }
+                    ForEach(DuplicateSearchSelection.minimumOptions, id: \.self) { size in
+                        Text(size == 1 ? "1 MiB" : "\(size) MB").tag(size)
+                    }
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 180)
             }
         }.font(.system(size: 13)).frame(width: 365, alignment: .leading)

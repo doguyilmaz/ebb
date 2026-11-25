@@ -1,0 +1,73 @@
+import EbbCore
+
+struct DuplicateSearchSelection: Equatable {
+    static let minimumOptions = [1, 10, 100]
+
+    enum Target: Equatable {
+        case all(minimumBytes: UInt64)
+        case file(String)
+
+        var minimumBytes: UInt64 {
+            if case .all(let bytes) = self { return bytes }
+            return 0
+        }
+
+        var reference: String? {
+            if case .file(let path) = self { return path }
+            return nil
+        }
+    }
+
+    let path: String
+    let target: Target
+
+    init(path: String, minimum: Int, reference: String?) {
+        self.path = path
+        let size = Self.minimumOptions.contains(minimum) ? minimum : 10
+        self.target = reference.map(Target.file) ?? .all(minimumBytes: max(UInt64(size) * 1_000_000, 1 << 20))
+    }
+
+    init?(_ result: DuplicateResult) {
+        path = result.root
+        if let reference = result.referencePath {
+            target = .file(reference)
+        } else if let bytes = result.minSize, bytes >= 1 << 20 {
+            target = .all(minimumBytes: bytes)
+        } else {
+            return nil
+        }
+    }
+}
+
+enum DuplicateSearchSource: Equatable {
+    case disk(id: String, root: String, identity: String?)
+    case folder(String)
+
+    func contains(_ path: String) -> Bool {
+        switch self {
+        case .disk(_, let root, _): DuplicateSearchScope.contains(path, in: root)
+        case .folder(let folder): path == folder
+        }
+    }
+}
+
+struct DuplicateSearchCommand {
+    let selection: DuplicateSearchSelection
+    let source: DuplicateSearchSource
+    let client: EbbClient
+    var resultRevision: Int? = nil
+}
+
+struct DuplicateSearchActions {
+    let current: DuplicateSearchCommand?
+    let repeatLast: DuplicateSearchCommand?
+    let optionsDiffer: Bool
+
+    var title: String {
+        if optionsDiffer { return "Search with options" }
+        if repeatLast != nil { return "Search again" }
+        return current?.selection.target.reference != nil ? "Find copies" : "Find duplicates"
+    }
+
+    var primary: DuplicateSearchCommand? { optionsDiffer ? current : repeatLast ?? current }
+}

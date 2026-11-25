@@ -22,16 +22,10 @@ struct ExactDuplicatesView: View {
             return group.copies.contains { $0.path != keeper }
         }
     }
-    private func optionsChanged(since result: DuplicateResult) -> Bool {
-        let size = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
-        let path = store.duplicateSearchPath
-        let reference = choices.reference(for: store.duplicateContextRoot)
-        return path != result.root || reference != result.referencePath || reference == nil && result.minSize != max(size, 1 << 20)
-    }
-
     var body: some View {
         let display = store.displayedDuplicates
         let result = display?.result
+        let search = store.duplicateSearchActions(minimum: minimum)
         let discoveryProblems = choices.independentFolder == nil ? 0 : store.folderDuplicateSearch.phase.displayed?.inventory.problems ?? 0
         let outcome = DuplicateSearchOutcome(result: result, running: display?.running == true, error: display?.error, stopped: display?.stopped ?? false, discoveryProblems: discoveryProblems)
         let groups = result?.groups ?? []
@@ -42,7 +36,7 @@ struct ExactDuplicatesView: View {
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
             independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil)
         VStack(spacing: 0) {
-            DuplicateSearchControls(store: store, choices: choices, minimum: $minimum)
+            DuplicateSearchControls(store: store, choices: choices, minimum: $minimum, search: search)
             HStack(spacing: 14) {
                 HStack(spacing: 2) {
                     ForEach([(true, "Compare"), (false, "Groups")], id: \.0) { value, label in
@@ -90,6 +84,13 @@ struct ExactDuplicatesView: View {
                     Text(record.title)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
                         .help(record.detail)
+                    if search.optionsDiffer, let repeatLast = search.repeatLast {
+                        Button("Repeat last search") { Task { await store.runDuplicateSearch(repeatLast) } }
+                            .buttonStyle(.borderless).font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(EbbTheme.tide).fixedSize()
+                            .disabled(store.working || choices.choosingFolder)
+                            .help(record.detail)
+                    }
                     if result.skipped > 0 {
                         Text("\(result.skipped.formatted()) unchecked").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
                             .help("These files could not be read or changed during the search. Shown matches were still verified by content.")
@@ -97,9 +98,6 @@ struct ExactDuplicatesView: View {
                     if discoveryProblems > 0 {
                         Text("\(discoveryProblems.formatted()) read issues").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
                             .help("Some locations could not be read while finding files. Results cover only files that were checked.")
-                    }
-                    if optionsChanged(since: result) {
-                        Text("New options apply on search").font(.system(size: 12)).foregroundStyle(EbbTheme.orange).fixedSize()
                     }
                 } else if !store.supportsFolderDuplicates, store.status?.last == nil, display?.running != true {
                     Text("Scan a disk first, or reconnect to an updated ebb to choose a folder.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)

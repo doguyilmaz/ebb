@@ -5,6 +5,7 @@ struct DuplicateSearchControls: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var choices: DuplicateChoices
     @Binding var minimum: Int
+    let search: DuplicateSearchActions
     private var root: String? { store.duplicateContextRoot }
     private var path: String? { store.duplicateSearchPath }
     var body: some View {
@@ -35,11 +36,9 @@ struct DuplicateSearchControls: View {
                 Button(store.busyAction == "Stopping duplicate search…" ? "Stopping…" : "Stop search") { Task { await store.stopDuplicates() } }
                     .disabled(store.busyAction != nil)
             } else {
-                Button(choices.reference(for: root) != nil ? "Find copies" : store.displayedDuplicates?.result == nil ? "Find duplicates" : "Search again") {
-                    let requestedPath = path, bytes = UInt64([1, 10, 100].contains(minimum) ? minimum : 10) * 1_000_000
-                    let reference = choices.reference(for: root)
-                    Task { await store.findDuplicates(minSize: bytes, path: requestedPath, referencePath: reference) }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || root == nil || choices.reference(for: root) != nil && !store.duplicateReferenceSupported)
+                Button(search.title) {
+                    if let command = search.primary { Task { await store.runDuplicateSearch(command) } }
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || choices.choosingFolder || search.primary == nil)
             }
             }.frame(width: 140, height: 38, alignment: .trailing)
         }.frame(height: 38).padding(.horizontal, 24).padding(.bottom, 12)

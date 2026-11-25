@@ -13,6 +13,46 @@ extension EbbStore {
         duplicateChoices.independentFolder == nil ? supportsReferenceDuplicates : supportsFolderDuplicates
     }
 
+    private var duplicateSearchSource: DuplicateSearchSource? {
+        if let folder = duplicateChoices.independentFolder { return .folder(folder) }
+        return status?.last.map { .disk(id: $0.id, root: $0.root, identity: $0.rootIdentity) }
+    }
+
+    func duplicateSearchActions(minimum: Int) -> DuplicateSearchActions {
+        guard let path = duplicateSearchPath, let source = duplicateSearchSource, let client else {
+            return .init(current: nil, repeatLast: nil, optionsDiffer: false)
+        }
+        let result = displayedDuplicates?.result
+        let selection = DuplicateSearchSelection(path: path, minimum: minimum, reference: duplicateChoices.reference(for: duplicateContextRoot))
+        let recorded = result.flatMap(DuplicateSearchSelection.init)
+        let current = canSearch(selection, source: source) ? DuplicateSearchCommand(selection: selection, source: source, client: client) : nil
+        let repeatLast = recorded.flatMap { saved in
+            canSearch(saved, source: source) ? DuplicateSearchCommand(selection: saved, source: source, client: client,
+                resultRevision: duplicateChoices.resultRevision) : nil
+        }
+        return .init(current: current, repeatLast: repeatLast, optionsDiffer: result != nil && selection != recorded)
+    }
+
+    func runDuplicateSearch(_ command: DuplicateSearchCommand) async {
+        guard !Task.isCancelled, !working, section == .duplicates, !duplicateChoices.choosingFolder else { return }
+        guard client === command.client, duplicateSearchSource == command.source,
+              command.resultRevision.map({ $0 == duplicateChoices.resultRevision }) ?? true,
+              canSearch(command.selection, source: command.source) else {
+            error = "The search location or result changed. Check the current search options and try again."
+            return
+        }
+        let selection = command.selection
+        await findDuplicates(minSize: selection.target.minimumBytes, path: selection.path, referencePath: selection.target.reference)
+    }
+
+    private func canSearch(_ selection: DuplicateSearchSelection, source: DuplicateSearchSource) -> Bool {
+        if case .folder = source, !supportsFolderDuplicates { return false }
+        guard source.contains(selection.path) else { return false }
+        guard let reference = selection.target.reference else { return true }
+        guard let path = DuplicateSearchScope.pathInScan(reference, root: selection.path) else { return false }
+        return duplicateReferenceSupported && path != selection.path
+    }
+
     func useDiskScanForDuplicates() async {
         guard !working, let client, status?.last != nil else { return }
         await folderDuplicateSearch.stop()
