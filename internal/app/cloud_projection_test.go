@@ -4,9 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
@@ -100,6 +102,56 @@ func TestCloudProtectionProjectsFromAnExistingSnapshot(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertProtection([]api.Item{details.Item}, 1)
+		}
+	}
+}
+
+func TestSelectedSyncRootProtectsBrowseAndReviewAfterReload(t *testing.T) {
+	for _, synced := range []bool{true, false} {
+		home, err := filepath.EvalSymlinks(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		root := filepath.Join(home, "Custom workspace", "Selected")
+		folder := filepath.Join(root, "Delivered")
+		path := filepath.Join(folder, "Master.bin")
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("owned fixture"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		tr := tree.New(root)
+		tr.Write(func(w *tree.Writer) {
+			if synced {
+				w.SetFlags(tr.Root(), tree.FlagSyncRoot)
+			}
+			dir := w.AddDir(tr.Root(), []byte("Delivered"), 0, 0)
+			w.AddFile(dir, []byte("Master.bin"), tree.KindFile, 4096, 4096, 13, 1, 0)
+		})
+		tr.Finish()
+		env := &sys.Fake{HomeDir: home, GOOS: "darwin", Envs: map[string]string{sys.HomeEnv: home, sys.SandboxEnv: "1"}}
+		result := &ScanResult{Tree: tr}
+		result.Meta.ID = "selected-root"
+		if _, err := (&App{Env: env}).saveLast(result); err != nil {
+			t.Fatal(err)
+		}
+		a := &App{Env: env}
+		chart, err := a.Slice(root, 3, 0, 100)
+		if err != nil || chart.Root.CloudProtected != synced || chart.Root.Children[0].Children[0].CloudProtected != synced {
+			t.Fatalf("chart did not project the selected scope (synced=%v): %+v, %v", synced, chart, err)
+		}
+		matches, err := a.Search(context.Background(), "Master.bin", 10)
+		if err != nil || len(matches.Items) != 1 || matches.Items[0].CloudProtected != synced {
+			t.Fatalf("search did not project the selected scope (synced=%v): %+v, %v", synced, matches, err)
+		}
+		plan, err := a.Plan(clean.Request{Paths: []string{path}, Source: "ui"})
+		if err != nil || len(plan.Items) != 1 {
+			t.Fatalf("review: %+v, %v", plan, err)
+		}
+		why := plan.Items[0].Blocked
+		if synced && !strings.Contains(why, "cloud-synced") || !synced && why != "" {
+			t.Fatalf("review protection for synced=%v: %q", synced, why)
 		}
 	}
 }

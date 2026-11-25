@@ -256,11 +256,14 @@ func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
 		return nil, err
 	}
 	s := newSession(ctx, opt, tree.New(root), root, ioRoot)
+	s.selection = selection
+	if err := s.recordScanNamespace(); err != nil {
+		return nil, err
+	}
 	if bound != nil {
 		s.bind(bound)
 		bound = nil
 	}
-	s.selection = selection
 	if selection != nil {
 		flags := tree.FlagInspection
 		if !selection.complete(ioRoot) {

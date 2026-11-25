@@ -60,14 +60,24 @@ func UpdateWith(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt 
 		jobs = append(jobs, job{path: ioRoot + rel, dir: id, refresh: true, deep: deep[id]})
 	}
 	s := newSession(ctx, opt, t, root, ioRoot)
+	s.update = true
+	var bound *boundScanRoot
 	if opt.ExpectedRootIdentity != "" {
-		bound, err := openBoundScanRoot(root, opt.ExpectedRootIdentity)
+		var err error
+		bound, err = openBoundScanRoot(root, opt.ExpectedRootIdentity)
 		if err != nil {
 			return nil, err
 		}
+	}
+	if err := s.recordScanNamespace(); err != nil {
+		if bound != nil {
+			bound.close()
+		}
+		return nil, err
+	}
+	if bound != nil {
 		s.bind(bound)
 	}
-	s.update = true
 	s.run(jobs)
 	res, err := s.follow(every, fn)
 	if s.removed {
