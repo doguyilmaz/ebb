@@ -9,7 +9,6 @@ struct PathDetailPanel: View {
     let dismiss: () -> Void
     let retry: () -> Void
     var review: () -> Void = {}
-    @State private var showsLocation = false
     @State private var showsNote = false
 
     private var item: FileItem? { state.phase.details?.item }
@@ -25,23 +24,17 @@ struct PathDetailPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
             WorkspaceScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    switch state.phase {
-                    case .idle, .loading:
-                        ProgressView("Reading details…").frame(maxWidth: .infinity, minHeight: 180)
-                    case .unavailable:
-                        message("Connect to read details", description: "Close this window and reconnect to ebb, then try again.")
-                    case .failed(let error):
-                        message("Details could not be read", description: error)
-                        Button("Retry", action: retry)
-                    case .loaded(let details):
+                VStack(alignment: .leading, spacing: 16) {
+                    if let details = state.phase.details {
                         contents(details)
+                    } else {
+                        statusPanel
                     }
-                }.padding(24).frame(maxWidth: .infinity, alignment: .leading)
-            }.background(EbbTheme.panel)
-            Divider()
+                }.padding(.horizontal, 24).padding(.bottom, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            WorkspaceDivider()
             actions
         }
         .frame(width: layout.size.width, height: layout.size.height)
@@ -56,27 +49,19 @@ struct PathDetailPanel: View {
                 .frame(width: 50, height: 50)
                 .background(EbbTheme.tide.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 5) {
-                Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle).help(name)
+                Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: true).help(name).accessibilityAddTraits(.isHeader)
                 Text(subtitle)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
             }.frame(maxWidth: .infinity, alignment: .leading)
             Button("Done", action: dismiss).keyboardShortcut(.cancelAction)
-        }.frame(height: 66).padding(.horizontal, 24).padding(.vertical, 18)
+        }.padding(.horizontal, 24).frame(height: 94)
     }
 
     @ViewBuilder private func contents(_ details: PathExplanation) -> some View {
+        evidence(details.item)
         if details.item.kind == "dir" {
-            HStack(alignment: .top, spacing: 32) {
-                VStack(alignment: .leading, spacing: 22) {
-                    PathDetailSummary(item: details.item, stacked: true)
-                    location
-                }.frame(width: 220, alignment: .leading)
-                PathFolderAnalysis(state: state, client: store.client, path: path).frame(maxWidth: .infinity)
-            }
             if !details.biggest.isEmpty { largestItems(details.biggest) }
-        } else {
-            PathDetailSummary(item: details.item)
-            location
         }
         if !details.findings.isEmpty {
             Divider()
@@ -101,7 +86,6 @@ struct PathDetailPanel: View {
                 AskView(client: store.client, target: ["path": path]).padding(.top, 14)
             } label: { Label("Ask about this", systemImage: "sparkles") }
         }
-        Divider()
         if showsNote || !(details.item.note ?? "").isEmpty {
             NoteEditor(client: store.client, key: "path:\(path)", initial: details.item.note ?? "").id(path)
         } else {
@@ -110,17 +94,48 @@ struct PathDetailPanel: View {
         }
     }
 
-    private var location: some View {
-        DisclosureGroup(isExpanded: $showsLocation) {
-            Text(path).font(.system(size: 13, design: .monospaced)).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
-        } label: {
-            HStack(spacing: 16) {
-                Text("Location").fontWeight(.semibold)
-                Text(URL(fileURLWithPath: path).deletingLastPathComponent().path)
-                    .foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
+    @ViewBuilder private func evidence(_ item: FileItem) -> some View {
+        if item.kind == "dir" {
+            let summaryWidth: CGFloat = 230
+            HStack(alignment: .top, spacing: 0) {
+                detailsSummary(item, stacked: true)
+                    .frame(width: summaryWidth, alignment: .leading)
+                PathFolderAnalysis(state: state, client: store.client, path: path)
+                    .padding(16)
             }
+            .overlay(alignment: .leading) {
+                WorkspaceDivider(axis: .vertical).offset(x: summaryWidth)
+            }
+            .modifier(StorageWorkspacePanel())
+        } else {
+            detailsSummary(item, stacked: false)
+                .modifier(StorageWorkspacePanel())
         }
+    }
+
+    private func detailsSummary(_ item: FileItem, stacked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            PathDetailSummary(item: item, stacked: stacked)
+            WorkspaceDivider()
+            PathDetailLocation(path: path)
+        }.padding(16)
+    }
+
+    private var statusPanel: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            switch state.phase {
+            case .idle, .loading:
+                ProgressView("Reading details…").frame(maxWidth: .infinity)
+            case .unavailable:
+                message("Connect to read details", description: "Close this window and reconnect to ebb, then try again.")
+            case .failed(let error):
+                message("Details could not be read", description: error)
+                Button("Retry", action: retry)
+            case .loaded:
+                EmptyView()
+            }
+        }.padding(16).frame(maxWidth: .infinity, minHeight: 138)
+            .modifier(StorageWorkspacePanel())
     }
 
     private func largestItems(_ items: [FileItem]) -> some View {
@@ -172,7 +187,7 @@ struct PathDetailPanel: View {
                         .disabled(item == nil)
                 }
             }
-        }.padding(.horizontal, 24).frame(height: 70)
+        }.padding(.horizontal, 24).frame(height: 62)
     }
 
     private func message(_ title: String, description: String) -> some View {

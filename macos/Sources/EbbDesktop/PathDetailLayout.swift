@@ -5,5 +5,5 @@ import Foundation
 enum PathDetailLayout: Sendable, Equatable {
     case file, standard
 
-    var size: CGSize { CGSize(width: self == .file ? 660 : 740, height: self == .file ? 440 : 560) }
+    var size: CGSize { CGSize(width: self == .file ? 660 : 740, height: self == .file ? 408 : 560) }
 }

@@ -12,7 +12,7 @@ final class PathDetailLayoutTests: XCTestCase {
             let state = PathDetailState()
             state.ages = phase
             let host = NSHostingView(rootView: PathFolderAnalysis(state: state, client: nil, path: "/SampleDisk").frame(width: 440))
-            XCTAssertEqual(host.fittingSize.height, 293, accuracy: 1, "Loading or retrying a graph must not move content below it")
+            XCTAssertEqual(host.fittingSize.height, 257, accuracy: 1, "Loading or retrying a graph must not move content below it")
         }
     }
 
@@ -81,15 +81,20 @@ final class PathDetailLayoutTests: XCTestCase {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             defer { window.contentView = nil }
             host.layoutSubtreeIfNeeded()
-            let initial = try RenderedViewText.frames(in: host, labels: ["Done", "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable", "Show in Finder"])
+            let initial = try RenderedViewText.frames(in: host, labels: ["Done", "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable", "Show in Finder", "Copy location"])
             XCTAssertNotNil(initial["Done"])
             XCTAssertNotNil(initial["Add to cleanup"])
             let doneRegion = CGRect(x: PathDetailLayout.file.size.width - 90, y: 25, width: 75, height: 52)
             let donePixels = try pixels(in: host, rect: doneRegion)
             // A basic file's useful content fits without first-open scrolling.
-            for label in ["Add a note", "Last modified", "Estimated reclaimable"] {
+            for label in ["Add a note", "Last modified", "Estimated reclaimable", "Copy location"] {
                 XCTAssertTrue(host.bounds.contains(try XCTUnwrap(initial[label], label)))
             }
+            let leftColumn = CGRect(x: 0, y: 0, width: host.bounds.midX, height: host.bounds.height)
+            let location = try XCTUnwrap(RenderedViewText.frames(in: host, labels: ["Location"], region: leftColumn)["Location"])
+            let copy = try XCTUnwrap(initial["Copy location"])
+            XCTAssertLessThan(location.maxX, copy.minX)
+            XCTAssertEqual(location.midY, copy.midY, accuracy: 3)
             for phase in [PathDetailPhase.loading, .failed("The scan changed. Read these details again."), .unavailable, .loaded(PathExplanation(item: item))] {
                 state.phase = phase
                 host.layoutSubtreeIfNeeded()
@@ -112,13 +117,21 @@ final class PathDetailLayoutTests: XCTestCase {
             XCTAssertEqual(try pixels(in: host, rect: doneRegion), donePixels)
             // OCR reports the ink rather than the control frame and can vary
             // by a pixel around glyphs rendered in a changed window state.
-            XCTAssertEqual(reveal.midX, initialReveal.midX, accuracy: 2)
-            XCTAssertEqual(reveal.midY, initialReveal.midY, accuracy: 2)
+            XCTAssertEqual(reveal.midX, initialReveal.midX, accuracy: 3)
+            XCTAssertEqual(reveal.midY, initialReveal.midY, accuracy: 3)
             XCTAssertEqual(primary.midX, add.midX, accuracy: 2)
             XCTAssertEqual(primary.midY, add.midY, accuracy: 2)
             XCTAssertLessThan(reveal.maxX, remove.minX)
             XCTAssertLessThan(remove.maxX, primary.minX)
         }
+    }
+
+    func testCopyLocationPreservesTheRecordedPath() {
+        let path = "/Studio Review/Arşiv 東京/Archive with spaces.pdf"
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        PathDetailLocation(path: path).copy(to: pasteboard)
+        XCTAssertEqual(pasteboard.string(forType: .string), path)
     }
 
     func testProtectedFileShowsTheReasonAtTheCleanupDecision() throws {

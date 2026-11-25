@@ -6,16 +6,17 @@ struct PathFolderAnalysis: View {
     let client: EbbClient?
     let path: String
     @State private var revision = 0
+    private let plotHeight: CGFloat = 224
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Age of files").font(EbbTheme.heading)
             switch state.ages {
             case .idle, .loading:
-                ProgressView("Reading file ages…").frame(maxWidth: .infinity, minHeight: 260)
+                ProgressView("Reading file ages…").frame(maxWidth: .infinity, minHeight: plotHeight)
             case .loaded(let distribution):
                 if distribution.buckets.contains(where: { $0.bytes > 0 }) {
-                    AgeChartPlot(buckets: distribution.buckets)
+                    AgeChartPlot(buckets: distribution.buckets, overviewHeight: plotHeight)
                 } else {
                     Text("No allocated file data to compare in this scan.").foregroundStyle(EbbTheme.muted)
                 }
@@ -30,7 +31,7 @@ struct PathFolderAnalysis: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 293, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: plotHeight + 33, alignment: .topLeading)
         .task(id: PathDetailRequestID(path: path, client: client, revision: revision)) { await state.loadAges(client: client, path: path) }
     }
 }
