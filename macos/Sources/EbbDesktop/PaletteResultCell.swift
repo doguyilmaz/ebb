@@ -4,6 +4,7 @@ final class PaletteResultCell: NSTableCellView {
     let symbol = NSImageView()
     let name = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
+    let size = NSTextField(labelWithString: "")
     let shortcut = PaletteReturnKeycap()
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -15,12 +16,16 @@ final class PaletteResultCell: NSTableCellView {
         name.textColor = .labelColor
         detail.font = .systemFont(ofSize: 13)
         detail.textColor = .secondaryLabelColor
-        for field in [name, detail] { field.lineBreakMode = .byTruncatingMiddle; field.maximumNumberOfLines = 1 }
+        size.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        size.textColor = .secondaryLabelColor
+        size.alignment = .right
+        size.isHidden = true
+        for field in [name, detail, size] { field.lineBreakMode = .byTruncatingMiddle; field.maximumNumberOfLines = 1 }
         symbol.imageScaling = .scaleProportionallyDown
         symbol.contentTintColor = .secondaryLabelColor
         symbol.setAccessibilityElement(false)
         shortcut.setAccessibilityElement(false)
-        for view in [symbol, name, detail, shortcut] { addSubview(view) }
+        for view in [symbol, name, detail, size, shortcut] { addSubview(view) }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     override func setFrameSize(_ newSize: NSSize) {
@@ -32,7 +37,10 @@ final class PaletteResultCell: NSTableCellView {
         symbol.frame = CGRect(x: 14, y: 18, width: 20, height: 20)
         let width = max(0, bounds.width - 96)
         name.frame = CGRect(x: 47, y: detail.isHidden ? 18 : 31, width: width, height: 20)
-        detail.frame = CGRect(x: 47, y: 8, width: width, height: 18)
+        let sizeWidth = size.isHidden ? 0 : min(116, width / 3)
+        let locationWidth = size.isHidden ? width : max(0, width - sizeWidth - 12)
+        detail.frame = CGRect(x: 47, y: 8, width: locationWidth, height: 18)
+        size.frame = CGRect(x: 47 + width - sizeWidth, y: 8, width: sizeWidth, height: 18)
         shortcut.frame = CGRect(x: bounds.width - 36, y: 17, width: 24, height: 22)
     }
 }

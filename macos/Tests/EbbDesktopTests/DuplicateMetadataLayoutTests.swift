@@ -77,11 +77,11 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 6, caption.size.frame.minX)
     }
     func testLocationPresentationKeepsFullIdentityAndRejectsSiblingPrefixes() {
-        XCTAssertEqual(DuplicateCaptionView.location("/scan/Photos/Originals/a.png", relativeTo: "/scan"), "Photos › Originals")
-        XCTAssertEqual(DuplicateCaptionView.location("/scan/Photos/a.png", relativeTo: "/scan/"), "Photos")
-        XCTAssertEqual(DuplicateCaptionView.location("/scan/a.png", relativeTo: "/scan"), "scan")
-        XCTAssertEqual(DuplicateCaptionView.location("/scanner/Photos/a.png", relativeTo: "/scan"), "/scanner/Photos")
-        XCTAssertEqual(DuplicateCaptionView.location("/scan/Photos/a.png", relativeTo: nil), "/scan/Photos")
+        XCTAssertEqual(DiskFormat.parentLocation("/scan/Photos/Originals/a.png", relativeTo: "/scan"), "Photos › Originals")
+        XCTAssertEqual(DiskFormat.parentLocation("/scan/Photos/a.png", relativeTo: "/scan/"), "Photos")
+        XCTAssertEqual(DiskFormat.parentLocation("/scan/a.png", relativeTo: "/scan"), "scan")
+        XCTAssertEqual(DiskFormat.parentLocation("/scanner/Photos/a.png", relativeTo: "/scan"), "/scanner/Photos")
+        XCTAssertEqual(DiskFormat.parentLocation("/scan/Photos/a.png", relativeTo: nil), "/scan/Photos")
     }
 
     func testPreviewKeepPinsTheMatchWithoutChangingOtherKeepersOrReviewScope() {

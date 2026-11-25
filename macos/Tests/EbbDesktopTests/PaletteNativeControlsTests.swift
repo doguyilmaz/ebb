@@ -1,4 +1,5 @@
 import AppKit
+import EbbCore
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
@@ -55,19 +56,40 @@ final class PaletteNativeControlsTests: XCTestCase {
         XCTAssertEqual(chosen, [second.id])
     }
 
-    func testLongFileNamesKeepTheirFullLocationInTheNativeCell() throws {
+    func testSameNamedFilesShowDifferentLocationsAndRetainTheExactPaths() throws {
         let coordinator = PaletteResultsCoordinator()
         let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)
         scroll.frame = CGRect(x: 0, y: 0, width: 640, height: 420)
-        let title = String(repeating: "Quarterly board report — ", count: 12) + "FINAL.pdf"
-        let path = "/scan/Client work/Long project folder/" + title
-        let command = PaletteCommand(id: path, title: title, symbol: "doc", hint: path, group: .files, destination: .help)
-        coordinator.update([command], selectedID: command.id)
+        let root = "/scan"
+        let title = "Archive final — Müşteri 東京 — delivery manifest with reference photos March 2026.pdf"
+        let scan = Meta(id: "saved", time: "", root: root, scanned: 1, files: 2)
+        let source = SavedScanSource(client: nil, scan: scan)
+        let items = [2025, 2026].map { year in
+            FileItem(path: "\(root)/Projects/International Editorial and Campaign Deliveries/Client delivery \(year)/\(title)",
+                name: title, kind: "file", alloc: UInt64(year * 4096), bytes: 0, files: 1, modified: 1)
+        }
+        let commands = items.map { PaletteCommand.scannedFile($0, source: source) }
+        coordinator.update(commands, selectedID: commands[0].id)
         let table = try XCTUnwrap(coordinator.table)
-        let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: table.tableColumns.first, row: 1) as? PaletteResultCell)
-        XCTAssertEqual(cell.name.stringValue, title)
-        XCTAssertEqual(cell.detail.stringValue, path)
-        XCTAssertEqual(cell.toolTip, title + "\n" + path)
+        for (index, item) in items.enumerated() {
+            let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: table.tableColumns.first, row: index + 1) as? PaletteResultCell)
+            cell.setFrameSize(.init(width: 628, height: 56))
+            cell.layoutSubtreeIfNeeded()
+            XCTAssertEqual(cell.name.stringValue, title)
+            XCTAssertTrue(cell.detail.stringValue.hasSuffix("Client delivery \(2025 + index)"))
+            XCTAssertFalse(cell.detail.stringValue.contains(title))
+            XCTAssertFalse(cell.detail.stringValue.hasPrefix(root))
+            XCTAssertEqual(cell.toolTip, title + "\n" + item.path)
+            XCTAssertEqual(cell.accessibilityHelp(), item.path)
+            XCTAssertEqual(cell.size.stringValue, DiskFormat.bytes(item.alloc) + " on disk")
+            XCTAssertLessThan(cell.detail.frame.maxX, cell.size.frame.minX)
+            XCTAssertTrue(cell.bounds.contains(cell.name.frame))
+            XCTAssertTrue(cell.bounds.contains(cell.size.frame))
+        }
+        coordinator.update([PaletteCommand(id: "task", title: "Task", symbol: "doc", hint: "Task options", destination: .help)], selectedID: "task")
+        let task = try XCTUnwrap(coordinator.tableView(table, viewFor: table.tableColumns.first, row: 1) as? PaletteResultCell)
+        XCTAssertTrue(task.size.isHidden)
+        XCTAssertNil(task.accessibilityHelp())
     }
 
     func testCellKeepsItsTitleInsideTheRowAfterAnInitialResize() {

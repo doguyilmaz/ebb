@@ -142,6 +142,17 @@ enum DiskFormat {
         path.isEmpty || path == "/" || path == "/System/Volumes/Data" ? "This Mac" : URL(fileURLWithPath: path).lastPathComponent
     }
 
+    static func parentLocation(_ path: String, relativeTo root: String?) -> String {
+        let parent = (path as NSString).deletingLastPathComponent
+        guard let root, root.hasPrefix("/") else { return parent }
+        var normalizedRoot = root
+        while normalizedRoot.count > 1 && normalizedRoot.hasSuffix("/") { normalizedRoot.removeLast() }
+        if parent == normalizedRoot { return (parent as NSString).lastPathComponent.isEmpty ? "/" : (parent as NSString).lastPathComponent }
+        let prefix = normalizedRoot == "/" ? "/" : normalizedRoot + "/"
+        guard parent.hasPrefix(prefix) else { return parent }
+        return String(parent.dropFirst(prefix.count)).replacingOccurrences(of: "/", with: " › ")
+    }
+
     static func fileDate(_ value: Int64) -> String {
         value > 0 ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"
     }

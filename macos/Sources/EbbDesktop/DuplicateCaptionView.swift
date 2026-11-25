@@ -34,7 +34,7 @@ final class DuplicateCaptionView: NSView {
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
-        location.stringValue = Self.location(copy.path, relativeTo: root)
+        location.stringValue = DiskFormat.parentLocation(copy.path, relativeTo: root)
         size.stringValue = kept ? "" : DiskFormat.bytes(copy.bytes) + " recoverable"
         size.isHidden = kept
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
@@ -46,17 +46,6 @@ final class DuplicateCaptionView: NSView {
         location.setAccessibilityHelp(url.deletingLastPathComponent().path)
         modified.setAccessibilityLabel("Modified")
         needsLayout = true
-    }
-
-    static func location(_ path: String, relativeTo root: String?) -> String {
-        let parent = (path as NSString).deletingLastPathComponent
-        guard let root, root.hasPrefix("/"), !root.isEmpty else { return parent }
-        var normalizedRoot = root
-        while normalizedRoot.count > 1 && normalizedRoot.hasSuffix("/") { normalizedRoot.removeLast() }
-        if parent == normalizedRoot { return (parent as NSString).lastPathComponent.isEmpty ? "/" : (parent as NSString).lastPathComponent }
-        let prefix = normalizedRoot == "/" ? "/" : normalizedRoot + "/"
-        guard parent.hasPrefix(prefix) else { return parent }
-        return String(parent.dropFirst(prefix.count)).replacingOccurrences(of: "/", with: " › ")
     }
 
     static func textWidth(_ field: NSTextField) -> CGFloat {

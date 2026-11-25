@@ -14,8 +14,7 @@ struct EbbCommandPalette: View {
     private var commands: [PaletteCommand] {
         let source = SavedScanSource(store: store)
         return (PaletteCatalog.commands(in: store, disks: state.disks, query: state.query) + state.files(from: source).map { item in
-            PaletteCommand(id: "path:" + item.path, title: item.name, symbol: item.kind == "dir" ? "folder" : "doc",
-                hint: item.path, group: .files, destination: .file(item, source))
+            PaletteCommand.scannedFile(item, source: source)
         }).filter { state.scope.includes($0.group) }
     }
 

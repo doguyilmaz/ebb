@@ -87,7 +87,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 for row in visible.location..<visible.upperBound {
                     guard let node = table.item(atRow: row) as? DuplicateOutlineNode, case let .copy(_, copy) = node.content,
                           let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell else { continue }
-                    cell.nameCell.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
+                    cell.nameCell.location.stringValue = DiskFormat.parentLocation(copy.path, relativeTo: root)
                 }
             }
         }
@@ -171,7 +171,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let url = URL(fileURLWithPath: copy.path)
             let name = cell.nameCell
             name.name.stringValue = url.lastPathComponent
-            name.location.stringValue = DuplicateCaptionView.location(copy.path, relativeTo: root)
+            name.location.stringValue = DiskFormat.parentLocation(copy.path, relativeTo: root)
             name.location.setAccessibilityHelp(url.deletingLastPathComponent().path)
             name.symbol.image = NSImage(systemSymbolName: DuplicateFileCategory.category(path: copy.path).symbol, accessibilityDescription: nil)
             name.symbol.contentTintColor = .secondaryLabelColor

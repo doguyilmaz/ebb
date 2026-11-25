@@ -12,7 +12,7 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
     private var applying = false
     func update(_ commands: [PaletteCommand], selectedID: String?) {
         guard let table else { return }
-        let next = commands.flatMap { [$0.id, $0.title, $0.hint, $0.symbol, $0.group.rawValue] }
+        let next = commands.flatMap { [$0.id, $0.title, $0.hint, $0.symbol, $0.group.rawValue, $0.file.map { String($0.alloc) } ?? ""] }
         applying = true
         if signature != next {
             rows = PaletteResultRow.rows(commands)
@@ -52,9 +52,14 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             cell.name.stringValue = entry.title
             cell.detail.stringValue = entry.hint
             cell.detail.isHidden = entry.hint.isEmpty
+            let file = entry.file
+            cell.size.stringValue = file.map { DiskFormat.bytes($0.alloc) + " on disk" } ?? ""
+            cell.size.isHidden = file == nil
             cell.symbol.image = NSImage(systemSymbolName: entry.symbol, accessibilityDescription: nil)
             cell.shortcut.isHidden = entry.id != selectedID
-            cell.toolTip = entry.hint.isEmpty ? entry.title : entry.title + "\n" + entry.hint
+            let explanation = file?.path ?? entry.hint
+            cell.toolTip = explanation.isEmpty ? entry.title : entry.title + "\n" + explanation
+            cell.setAccessibilityHelp(file?.path)
             cell.needsLayout = true
             return cell
         }

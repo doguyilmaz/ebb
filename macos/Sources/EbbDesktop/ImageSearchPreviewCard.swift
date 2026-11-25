@@ -48,7 +48,7 @@ struct ImageSearchPreviewCard: View {
                 }
             VStack(alignment: .leading, spacing: 5) {
                 Text(URL(fileURLWithPath: request.path).lastPathComponent).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                Text(DuplicateCaptionView.location(request.path, relativeTo: root)).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                Text(DiskFormat.parentLocation(request.path, relativeTo: root)).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
                 HStack {
                     Text(DiskFormat.bytes(request.logicalBytes)).monospacedDigit()
                     Spacer(minLength: 8)
