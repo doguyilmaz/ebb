@@ -150,6 +150,39 @@ final class DuplicatePreviewTests: XCTestCase {
             guard case DuplicatePreviewError.changed = error else { return XCTFail("Expected changed identity, got \(error)") }
         }
     }
+    func testPreviewReadsSurviveChangesToUnrelatedEntriesInAnAncestor() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let artwork = root.appendingPathComponent("Artwork", isDirectory: true)
+        try FileManager.default.createDirectory(at: artwork, withIntermediateDirectories: false)
+        let file = artwork.appendingPathComponent("reference.png")
+        let contents = Data(repeating: 0x57, count: 256)
+        try contents.write(to: file)
+        let observed = try request(file)
+        let sibling = root.appendingPathComponent("other working file")
+        let (started, signal) = AsyncStream<Void>.makeStream()
+
+        try await withThrowingTaskGroup(of: Void.self) { tasks in
+            tasks.addTask {
+                defer { signal.finish() }
+                for index in 0..<12_000 {
+                    if Task.isCancelled { break }
+                    try Data().write(to: sibling)
+                    try FileManager.default.removeItem(at: sibling)
+                    if index == 0 { signal.yield(()) }
+                }
+            }
+            for await _ in started { break }
+            for _ in 0..<1_024 {
+                let bytes = try DuplicatePreviewReader.read(observed)
+                XCTAssertEqual(bytes, contents)
+            }
+            tasks.cancelAll()
+            try await tasks.waitForAll()
+        }
+        XCTAssertEqual(try request(file), observed)
+    }
+
     func testOlderResultWithoutIdentityCannotReadTheFile() throws {
         XCTAssertThrowsError(try DuplicatePreviewReader.read(.init(path: "/missing/image.png", logicalBytes: 3, modified: 1, resultTime: "old"))) { error in
             guard case DuplicatePreviewError.unverified = error else { return XCTFail("Expected unverified result") }

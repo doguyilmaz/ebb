@@ -42,9 +42,13 @@ final class ArchitecturePath {
         let flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | (directory ? O_DIRECTORY : 0)
         let file = openat(parent, name, flags)
         guard file >= 0 else { throw ApplicationArchitectureError.unavailable }
+        let stamp = BackgroundFileIdentity(info)
         var opened = stat()
-        guard fstat(file, &opened) == 0, BackgroundFileIdentity(opened) == BackgroundFileIdentity(info) else { close(file); throw ApplicationArchitectureError.changed }
-        edges.append((parent, name, file, BackgroundFileIdentity(opened)))
+        guard fstat(file, &opened) == 0, sameIdentity(BackgroundFileIdentity(opened), stamp) else {
+            close(file)
+            throw ApplicationArchitectureError.changed
+        }
+        edges.append((parent, name, file, stamp))
     }
     func validate() throws {
         try Task.checkCancellation()

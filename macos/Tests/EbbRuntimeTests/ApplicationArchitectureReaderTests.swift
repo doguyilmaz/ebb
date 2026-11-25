@@ -65,6 +65,22 @@ final class ApplicationArchitectureReaderTests: XCTestCase {
         _ = try MachOFixture.app(root)
         XCTAssertThrowsError(try directory.validate())
     }
+    func testDescriptorChainKeepsCheckingDirectoryPermissions() throws {
+        let root = try root()
+        let app = try MachOFixture.app(root)
+        let bundle = URL(fileURLWithPath: app.path)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: bundle.path)
+        let chain = try ArchitecturePath(path: bundle.path)
+
+        try Data().write(to: bundle.appendingPathComponent("unrelated"))
+        try chain.validate()
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o750], ofItemAtPath: bundle.path)
+        XCTAssertThrowsError(try chain.validate()) { error in
+            guard case ApplicationArchitectureError.changed = error else { return XCTFail("Expected a changed directory, got \(error)") }
+        }
+    }
+
     func testFailureAndSuccessDrainOwnedDescriptorsAndCancellationDoesNotPublishARead() async throws {
         let root = try root(), app = try MachOFixture.app(root), reader = ApplicationArchitectureReader()
         for _ in 0..<100 {

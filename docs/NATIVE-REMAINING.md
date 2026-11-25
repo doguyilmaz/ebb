@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.292 /538** keeps unchanged previews and app inspection readable during writes to neighboring files. The comparison accepts unchanged directory identity and still rejects target replacement. [Verification and limits](qa/native-preview-ancestor-reads-538.md).
+
 Checkpoint **0.8.291 /537** brings helper references into the Apps detail pane. The draft stays in place and opened configurations are matched against the current background inventory. [Verification and limits](qa/native-app-helper-pane-537.md).
 
 Checkpoint **0.8.289 /535** shows the copy that matched a Duplicates filter in the list and comparison. The enlarged view steps between matches in place. The local native fixture verified that a review prepared from the second match carries its exact keeper and Trash target. [Verification and limits](qa/native-duplicate-match-navigation-535.md).
@@ -391,7 +393,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
-- [ ] Fix spurious native preview and identity-read refusals during unrelated ancestor-directory writes. An owned test measured 828 refusals in 2,400 unchanged-target reads. A separately compiled candidate reusing the existing directory identity check recorded zero. The product change and replacement regression remain open. [Evidence](qa/native-app-helper-pane-537.md#separate-read-only-file-observation).
+- [x] Build 538 corrects erroneous refusals during unrelated ancestor-directory writes. The production reader changed from 3,051 refusals across 7,200 reads to zero. Actual replacement, permission changes and descriptor release retain their checks. [Evidence](qa/native-preview-ancestor-reads-538.md).
 - [x] Build 532 skips duplicate tree compression and writes for journal-only refreshes. Recovery cases exercise altered or unavailable tree state. The previous full-scan CPU profile still identifies native directory opens as the biggest sampled cost. [Measurements and remaining scope](qa/native-unchanged-scan-save-532.md).
 - [x] Build 497 reduces the CPU cost of automatic Apple Silicon bulk scans. Ten paired signed-helper runs and ownership-bound scan probes verify the default, file counts and reviewed Trash/Undo. [Measurements and limits](qa/native-file-workload.md#signed-builds-496-and-497).
 - [x] Storage saved-scan first frame and independent reads in 398. The held and 503 age responses no longer block healthy sections. The chart is usable while ages are pending. Retry and same-root scan replacement have dedicated regression coverage. [Measured ordering, package evidence and limits](qa/native-storage-first-frame.md).
