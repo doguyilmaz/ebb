@@ -10,6 +10,7 @@ struct ExplorerChartSurface: View {
     let age: Bool
     let revision: Int
     var escape: (() -> Void)? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var now: Double { DiskFormat.timestamp(store.status?.last?.time) }
     private var atRoot: Bool { base == store.status?.last?.root }
     private var admitsInput: Bool { revision == store.resultsRevision && !store.browseChartIsStale }
@@ -23,16 +24,11 @@ struct ExplorerChartSurface: View {
         Group {
             if (unique ? root.unique : root.alloc) == 0 {
                 EmptyState(title: root.files == 0 ? "No file data to draw" : (unique ? "No unique space to draw" : "No allocated space to draw"), message: root.files == 0 ? "This folder and its subfolders have no file data in this scan." : "This folder contains \(root.files.formatted()) \(root.files == 1 ? "file" : "files") with no \(unique ? "unique" : "allocated") bytes in this view.", symbol: "folder") { EmptyView() }
-            } else {
-                switch mode {
-                case .sunburst:
-                    SunburstChart(root: root, base: base, unique: unique, age: age, now: now, canGoUp: !atRoot, open: open, cleanupSelection: cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover, interactionRevision: revision)
-                case .treemap:
-                    DiskTreemapView(root: root, base: base, unique: unique, age: age, now: now, open: open, cleanupSelection: cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover, interactionRevision: revision)
-                case .icicle:
-                    IcicleChart(root: root, base: base, unique: unique, age: age, now: now, open: open, cleanupSelection: cleanupSelection, inspect: inspect, escape: escape, showContents: showContents, canGoUp: !atRoot, hoverLink: store.exploreState.mapHover, interactionRevision: revision)
-                default: EmptyView()
-                }
+            } else if mode != .list && mode != .files {
+                NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: mode,
+                    unique: unique, age: age, now: now, canGoUp: !atRoot, reduceMotion: reduceMotion,
+                    interactionRevision: revision), open: open, cleanupSelection: cleanupSelection, inspect: inspect,
+                    escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).disabled(!admitsInput)
     }

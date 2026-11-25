@@ -252,12 +252,23 @@ final class BrowseFirstEntryTests: XCTestCase {
             let (host, window) = AppLibraryFixture.mount(view, size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let savedEdges = try panelEdges(in: host)
-            for mode in [ExplorerMode.treemap, .icicle] {
+            let map = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+            let mapBounds = map.convert(map.bounds, to: host)
+            let contents = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.last)
+            let contentsBounds = contents.convert(contents.bounds, to: host)
+            for mode in [ExplorerMode.treemap, .icicle, .sunburst] {
+                let retiredGeneration = map.generation
                 defaults.set(mode.rawValue, forKey: "explore.mode")
                 await waitForLayout(in: host) {
                     AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first?.configuration?.mode == mode
                 }
-                XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first?.configuration?.mode, mode)
+                let current = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+                XCTAssertEqual(current.configuration?.mode, mode)
+                XCTAssertTrue(current === map, "Changing chart modes should keep the native view.")
+                XCTAssertNotEqual(current.generation, retiredGeneration, "An action from the old chart must be retired.")
+                XCTAssertEqual(current.convert(current.bounds, to: host), mapBounds)
+                XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === contents })
+                XCTAssertEqual(contents.convert(contents.bounds, to: host), contentsBounds)
                 XCTAssertEqual(try panelEdges(in: host), savedEdges)
             }
             defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")

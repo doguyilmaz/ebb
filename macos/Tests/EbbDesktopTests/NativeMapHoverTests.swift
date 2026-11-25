@@ -74,6 +74,47 @@ final class NativeMapHoverTests: XCTestCase {
         XCTAssertEqual(map.geometryBuilds, 1)
         map.detach(); XCTAssertTrue(original.isHidden); XCTAssertEqual(original.value.stringValue, "")
     }
+
+    func testRingsReadoutKeepsItsNameAndValueAnchoredWhenHoverChanges() throws {
+        let configuration = try DiskMapRefinementFixture.configuration()
+        let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        map.configure(configuration); map.layoutSubtreeIfNeeded()
+        let center = map.centerReadout
+        let title = center.convert(center.title.frame, to: map)
+        let value = center.convert(center.value.frame, to: map)
+        let child = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Work/report.bin" })
+        map.highlight(child, animated: false, controlsCursor: false)
+        XCTAssertEqual(center.title.stringValue, "report.bin")
+        XCTAssertFalse(center.detail.isHidden)
+        XCTAssertEqual(center.convert(center.title.frame, to: map), title)
+        XCTAssertEqual(center.convert(center.value.frame, to: map), value)
+        map.highlight(nil, animated: false, controlsCursor: false)
+        XCTAssertTrue(center.detail.isHidden)
+        XCTAssertEqual(center.convert(center.title.frame, to: map), title)
+        XCTAssertEqual(center.convert(center.value.frame, to: map), value)
+    }
+
+    func testHighlightOnlyChangesOpacityForTheCurrentBranchAndItsAncestors() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let configuration = try DenseDiskMapFixture.configuration(mode: mode)
+            let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            map.configure(configuration); map.layoutSubtreeIfNeeded()
+            let paths = ["/SampleDisk/Workspace-1", "/SampleDisk/Workspace-10", "/SampleDisk/Workspace-11"]
+            var targets = try paths.map { path in try XCTUnwrap(map.regions.firstIndex { $0.part.path == path }) }
+            targets.append(try XCTUnwrap(map.regions.lastIndex { $0.part.depth > 1 }))
+            for index in targets.map(Optional.some) + [nil] {
+                map.highlight(index, controlsCursor: false)
+                for (layerIndex, layer) in map.regionLayers.enumerated() {
+                    let path = map.regions[layerIndex].part.path
+                    let related = index.map { index in
+                        let focus = map.regions[index].part.path
+                        return path == focus || path.hasPrefix(focus + "/") || focus.hasPrefix(path + "/")
+                    } ?? true
+                    XCTAssertEqual(layer.opacity, related ? 1 : 0.4, "\(mode) \(path)")
+                }
+            }
+        }
+    }
     func testUndrawnUniqueRowsDoNotHighlightAnotherSectorAndSummariesRemainVisualOnly() throws {
         let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root), state = DiskMapHoverState()
         state.configure(slice)

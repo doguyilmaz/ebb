@@ -26,17 +26,14 @@ extension DiskMapNSView {
             for shape in regionLayers { shape.removeAnimation(forKey: "opacity") }
         }
         guard hovered != index else { return }
+        let previous = hierarchy.related(to: hovered)
+        let current = hierarchy.related(to: index)
         hovered = index
         CATransaction.begin()
         CATransaction.setDisableActions(!animated || configuration?.reduceMotion == true)
         CATransaction.setAnimationDuration(0.12)
-        for (i, shape) in regionLayers.enumerated() {
-            let related = part.map { focus in
-                let path = regions[i].part.path
-                return path == focus.path || path.hasPrefix(focus.path + "/") || focus.path.hasPrefix(path + "/")
-            } ?? true
-            shape.opacity = related ? 1 : 0.4
-        }
+        for index in previous.subtracting(current) { regionLayers[index].opacity = 0.4 }
+        for index in current.subtracting(previous) { regionLayers[index].opacity = 1 }
         CATransaction.commit()
         updateCenterReadout()
         hover(part)

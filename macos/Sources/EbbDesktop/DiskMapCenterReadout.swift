@@ -44,7 +44,8 @@ final class DiskMapCenterReadout: NSView {
         detail.stringValue = (Double(bytes) / Double(max(1, total))).formatted(.percent.precision(.fractionLength(0))) + " of this folder"
         parentArrow.isHidden = showsDetail || !configuration.canGoUp || hole < 48
         let width = hole * 1.7
-        let height: CGFloat = (title.isHidden ? 0 : 24) + 44 + (showsDetail ? 22 : parentArrow.isHidden ? 0 : 19)
+        let hasAuxiliaryRow = hole > 65 || (configuration.canGoUp && hole >= 48)
+        let height: CGFloat = (title.isHidden ? 0 : 24) + 44 + (hasAuxiliaryRow ? 22 : 0)
         frame = CGRect(x: size.width / 2 - width / 2, y: size.height / 2 - height / 2, width: width, height: height)
         var y: CGFloat = 0
         if !title.isHidden { title.frame = CGRect(x: 0, y: y, width: width, height: 18); y += 24 }
