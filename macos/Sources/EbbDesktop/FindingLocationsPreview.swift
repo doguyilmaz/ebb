@@ -23,6 +23,10 @@ struct FindingLocationsPreview: View {
                     Text(target.cleanupLocationName).font(.system(size: 14, weight: .medium))
                         .lineLimit(1).truncationMode(.middle).help(target.path)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if let protection = target.cleanupProtection {
+                        Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.secondary)
+                            .help(protection.title + "\n" + protection.explanation).accessibilityLabel(protection.title)
+                    }
                     Text(DiskFormat.bytes(target.bytes)).font(.system(size: 13, weight: .medium))
                         .monospacedDigit().foregroundStyle(EbbTheme.secondary).fixedSize()
                     Button { reveal(target.path) } label: { Image(systemName: "arrow.up.forward.square") }

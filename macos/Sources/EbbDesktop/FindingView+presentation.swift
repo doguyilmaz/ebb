@@ -8,9 +8,13 @@ extension FindingView {
     var cleanupSafetyTitle: String {
         ["regenerable": "App-generated", "caution": "Review first", "user-data": "Personal files", "userdata": "Personal files", "system": "Managed by macOS"][safety] ?? safety
     }
-    var canReview: Bool { !ignored && safety != "system" && actions.first != nil && actions.first?.kind != "manual" }
+    var keptLocations: Int { min(targets.count, max(0, protection?.keptLocations ?? 0)) }
+    var isKept: Bool { keptLocations > 0 && keptLocations == targets.count }
+    var reviewBytes: UInt64 { isKept ? 0 : min(bytes, protection?.reviewBytes ?? bytes) }
+    var canReview: Bool { !ignored && !isKept && safety != "system" && actions.first != nil && actions.first?.kind != "manual" }
     var cleanupActionTitle: String {
         if ignored { return "Ignored" }
+        if isKept { return "Kept in place" }
         if !canReview { return "Guidance only" }
         return FindingRemovalPresentation(finding: self).rowTitle
     }

@@ -37,10 +37,11 @@ type Action struct {
 }
 
 type Target struct {
-	Path    string   `json:"path"`
-	Bytes   uint64   `json:"bytes"`
-	Alloc   uint64   `json:"alloc"`
-	Command []string `json:"command,omitempty"`
+	Path       string   `json:"path"`
+	Bytes      uint64   `json:"bytes"`
+	Alloc      uint64   `json:"alloc"`
+	Command    []string `json:"command,omitempty"`
+	Protection string   `json:"protection,omitempty"` // populated only in the read projection
 }
 
 type Finding struct {

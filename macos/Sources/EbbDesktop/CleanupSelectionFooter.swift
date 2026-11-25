@@ -14,7 +14,7 @@ struct CleanupSelectionFooter: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    Text(selected.isEmpty ? "Nothing selected" : "\(selected.count) selected · \(DiskFormat.bytes(selected.reduce(0) { $0 + $1.bytes }))")
+                    Text(selected.isEmpty ? "Nothing selected" : "\(selected.count) selected · \(DiskFormat.bytes(selected.reduce(0) { $0 + $1.reviewBytes }))")
                         .font(.system(size: 14, weight: .semibold)).monospacedDigit().lineLimit(1)
                     if !store.selectedFindings.isEmpty {
                         Button("Clear") { store.selectedFindings.removeAll() }

@@ -135,3 +135,17 @@ func (t *Tree) FlagBelow(id ID, f Flag) bool {
 	}
 	return false
 }
+
+// FolderPathsWithFlag returns the paths of attached folders carrying flag.
+func (t *Tree) FolderPathsWithFlag(flag Flag) []string {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	var paths []string
+	for index, flags := range t.flags {
+		id := ID(index)
+		if flags&flag != 0 && t.kind[id] == KindDir && t.attached(id) {
+			paths = append(paths, t.path(id))
+		}
+	}
+	return paths
+}

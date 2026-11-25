@@ -50,7 +50,13 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             cell.name.textColor = .labelColor
             cell.location.stringValue = target.path
             cell.location.textColor = .secondaryLabelColor
-            cell.toolTip = target.path
+            let protection = target.cleanupProtection
+            cell.protection.stringValue = protection?.reason ?? ""
+            cell.protection.isHidden = protection == nil
+            cell.protection.setAccessibilityLabel(protection?.title)
+            cell.protection.toolTip = protection?.explanation
+            cell.toolTip = protection.map { target.path + "\n" + $0.explanation } ?? target.path
+            cell.needsLayout = true
             return cell
         }
         if id.rawValue == "finder" {
@@ -76,6 +82,10 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         if (targets[row].path as NSString).isAbsolutePath {
             let item = NSMenuItem(title: "Show in Finder", action: #selector(revealLocation(_:)), keyEquivalent: "")
             item.representedObject = targets[row].path; item.target = self; menu.addItem(item)
+        }
+        if let protection = targets[row].cleanupProtection {
+            menu.addItem(.separator())
+            menu.addItem(NSMenuItem(title: protection.title, action: nil, keyEquivalent: ""))
         }
         return menu
     }

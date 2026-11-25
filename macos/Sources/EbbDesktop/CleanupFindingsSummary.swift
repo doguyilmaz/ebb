@@ -32,6 +32,10 @@ struct CleanupFindingsSummary: View {
                         row(showsSelection ? "Checked for review" : "Available to review", detail: counts.actions,
                             count: counts.reviewable, tint: showsSelection && counts.permanent > 0 ? EbbTheme.warning : EbbTheme.tide)
                         if !showsSelection {
+                            if counts.kept > 0 {
+                                WorkspaceDivider()
+                                row("Kept in place", detail: "Protected locations stay on disk.", count: counts.kept, tint: EbbTheme.secondary)
+                            }
                             WorkspaceDivider()
                             row("Guidance only", detail: "Open a finding for its suggested steps.",
                                 count: counts.guidance, tint: EbbTheme.palette[0])
@@ -57,12 +61,14 @@ struct CleanupFindingsSummary: View {
         let total = Double(max(1, findings.count))
         let review = Double(counts.reviewable) / total
         let guidance = Double(counts.reviewable + counts.guidance) / total
+        let kept = Double(counts.reviewable + counts.guidance + counts.kept) / total
         let unit = showsSelection ? (findings.count == 1 ? "item" : "items") : (findings.count == 1 ? "finding" : "findings")
         return ZStack {
             Circle().strokeBorder(EbbTheme.line.opacity(0.55), lineWidth: 12)
             segment(from: 0, to: review, color: EbbTheme.tide)
             segment(from: review, to: guidance, color: EbbTheme.palette[0])
-            segment(from: guidance, to: 1, color: EbbTheme.muted)
+            segment(from: guidance, to: kept, color: EbbTheme.secondary)
+            segment(from: kept, to: 1, color: EbbTheme.muted)
             VStack(spacing: 2) {
                 Text(findings.count.formatted()).font(EbbTheme.display).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
                 Text(unit).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
@@ -97,6 +103,8 @@ struct CleanupFindingsSummary: View {
         var tools = 0
         var other = 0
         var guidance = 0
+        var kept = 0
+        var keptWithinReview = 0
         var ignored = 0
         var reviewable: Int { trash + permanent + tools + other }
 
@@ -106,14 +114,17 @@ struct CleanupFindingsSummary: View {
             if permanent > 0 { text.append("\(permanent.formatted()) permanent \(permanent == 1 ? "deletion" : "deletions")") }
             if tools > 0 { text.append("\(tools.formatted()) with an app tool") }
             if other > 0 { text.append("\(other.formatted()) explained in review") }
+            if keptWithinReview > 0 { text.append("\(keptWithinReview.formatted()) \(keptWithinReview == 1 ? "location kept" : "locations kept")") }
             return text.isEmpty ? "No cleanup actions in this view." : text.joined(separator: " · ")
         }
 
         init(_ findings: [FindingView]) {
             for finding in findings {
                 if finding.ignored { ignored += 1 }
+                else if finding.isKept { kept += 1 }
                 else if !finding.canReview { guidance += 1 }
                 else {
+                    keptWithinReview += finding.keptLocations
                     switch FindingRemovalPresentation(finding: finding) {
                     case .trash: trash += 1
                     case .permanentDeletion: permanent += 1

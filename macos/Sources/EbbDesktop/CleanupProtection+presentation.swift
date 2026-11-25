@@ -4,17 +4,23 @@ extension CleanupProtection {
     static let symbol = "lock"
 
     var title: String {
+        self == .unknown ? "Kept by protection" : "Kept · " + reason
+    }
+
+    var reason: String {
         switch self {
-        case .cloud: "Kept · Cloud location"
-        case .folderRule: "Kept · Folder rule"
-        case .containsRule: "Kept · Contains protected items"
-        case .unknown: "Kept by protection"
+        case .cloud: "Cloud location"
+        case .containsCloud: "Contains synced items"
+        case .folderRule: "Folder rule"
+        case .containsRule: "Contains protected items"
+        case .unknown: "Protected"
         }
     }
 
     var explanation: String {
         switch self {
         case .cloud: "Cleanup keeps files in this cloud location."
+        case .containsCloud: "Removing this folder would also remove synced files."
         case .folderRule: "A rule in Settings → Protection keeps this item in place."
         case .containsRule: "Removing this folder would also remove an item you’ve chosen to keep."
         case .unknown: "Cleanup keeps this item in place."

@@ -131,12 +131,13 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 		item.Note = notes["path:"+item.Path]
 	}
 	out := api.Explain{Item: item, Findings: []api.FindingView{}, Biggest: []api.Item{}}
+	findingPolicy := findingProtection{policy: protection, tree: r.Tree, links: a.Links}
 	display := out.Item.Path
 	ig := a.ignores()
 	for _, f := range a.findings(r) {
 		if slices.ContainsFunc(f.Targets, func(tg finding.Target) bool { return within(tg.Path, display) || within(display, tg.Path) }) {
 			f.UserNote = notes["finding:"+f.ID]
-			out.Findings = append(out.Findings, api.FindingView{Finding: f, Ignored: ignored(ig, f)})
+			out.Findings = append(out.Findings, findingPolicy.project(api.FindingView{Finding: f, Ignored: ignored(ig, f)}))
 		}
 	}
 	var kids []tree.ID
@@ -269,6 +270,7 @@ func (a *App) Findings(category string, minBytes uint64, withIgnored bool) (api.
 	}
 	out := api.FindingsResponse{Findings: []api.FindingView{}}
 	notes, ig := a.Notes(), a.ignores()
+	protection := findingProtection{policy: a.browseProtection(), tree: r.Tree, links: a.Links}
 	for _, f := range a.findings(r) {
 		if (category != "" && f.Category != category) || f.Bytes < minBytes {
 			continue
@@ -278,9 +280,14 @@ func (a *App) Findings(category string, minBytes uint64, withIgnored bool) (api.
 		if v.Ignored && !withIgnored {
 			continue
 		}
+		v = protection.project(v)
 		out.Findings = append(out.Findings, v)
 		if f.Actionable() && !v.Ignored {
-			out.Reclaimable += f.Bytes
+			if v.Protection != nil {
+				out.Reclaimable += v.Protection.ReviewBytes
+			} else {
+				out.Reclaimable += f.Bytes
+			}
 		}
 	}
 	return out, nil

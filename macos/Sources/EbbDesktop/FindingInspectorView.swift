@@ -33,8 +33,9 @@ struct FindingInspectorView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(DiskFormat.bytes(finding.bytes)).font(EbbTheme.number)
-                    Text("Estimated size").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    Text(DiskFormat.bytes(finding.canReview ? finding.reviewBytes : finding.bytes)).font(EbbTheme.number)
+                    Text(finding.isKept ? "Recorded size" : finding.keptLocations > 0 ? "Size for review" : "Estimated size")
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
             HStack {
@@ -85,7 +86,7 @@ struct FindingInspectorView: View {
                     CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope, title: "Review this item…")
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
                 } else {
-                    Text(ignored ? "Ignored" : "Guidance only").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
+                    Text(finding.cleanupActionTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                         .frame(width: 142, height: 30)
                 }
             }.frame(height: CleanupWorkspaceMetrics.footerHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)

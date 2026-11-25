@@ -146,6 +146,7 @@ export interface Target {
   bytes: number;
   alloc: number;
   command?: string[] | null;
+  protection?: string;
 }
 
 export interface Action {
@@ -156,6 +157,11 @@ export interface Action {
   hint?: string;
   quit?: string[] | null;
   unload?: boolean;
+}
+
+export interface FindingProtection {
+  keptLocations: number;
+  reviewBytes: number;
 }
 
 export interface FindingView {
@@ -175,6 +181,7 @@ export interface FindingView {
   notes?: string;
   userNote?: string;
   ignored?: boolean;
+  protection?: FindingProtection | null;
 }
 
 export interface Explain {

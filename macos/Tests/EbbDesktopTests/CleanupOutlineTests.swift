@@ -6,6 +6,32 @@ import Testing
 
 @MainActor
 struct CleanupOutlineTests {
+    @Test func protectedRowsStayInspectableAndSelectedModeShowsOnlyReviewBytes() throws {
+        var selection: Set<String> = []
+        let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let owner = CleanupOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }), expanded: .constant(["app-cache"]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let table = try #require(owner.table)
+        owner.update(CleanupGroup.grouped([mixed, kept]), highlightedKey: "finding:kept")
+        let node = try #require(table.item(atRow: table.selectedRow) as? CleanupOutlineNode)
+        #expect(node.title == kept.title && node.eligibleIDs.isEmpty)
+        let nameColumn = try #require(table.tableColumns.first)
+        let cell = try #require(owner.outlineView(table, viewFor: nameColumn, item: node) as? CleanupNameCell)
+        #expect(cell.check.isHidden && !cell.symbol.isHidden)
+        #expect(cell.detail.stringValue == "Kept in place")
+        owner.toggle(node.key)
+        #expect(selection.isEmpty)
+        owner.toggle("category:app-cache")
+        #expect(selection == [mixed.id])
+        owner.update(CleanupGroup.grouped([mixed]), highlightedKey: "finding:mixed", scope: .init(selectedIDs: selection))
+        let selected = try #require(table.item(atRow: 0) as? CleanupOutlineNode)
+        let sizeColumn = try #require(table.tableColumns.last)
+        let size = try #require(owner.outlineView(table, viewFor: sizeColumn, item: selected) as? NativeFileValueCell)
+        #expect(size.value.stringValue == DiskFormat.bytes(mixed.targets[1].bytes))
+        #expect(selected.detail == "Trash · 1 kept")
+    }
+
     @Test func categorySummaryStaysConciseWhileTheItemRetainsItsFullTitle() throws {
         let finding = try #require(CleanupWorkspaceFixture.findings(long: true).first)
         let category = CleanupOutlineNode(group: CleanupGroup(category: finding.category, findings: [finding]))

@@ -29,7 +29,7 @@ func LoadFirmlinks(path, dataRoot string) Firmlinks {
 
 func (f Firmlinks) match(rel string) bool {
 	for _, t := range f.targets {
-		if rel == t || strings.HasPrefix(rel, t+"/") {
+		if rest, ok := strings.CutPrefix(rel, t); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
 			return true
 		}
 	}

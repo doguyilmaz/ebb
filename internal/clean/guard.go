@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/storage"
 )
@@ -49,7 +50,11 @@ func isFile(path string) bool {
 }
 
 func within(p, root string) bool {
-	return p == root || root == "/" || strings.HasPrefix(p, strings.TrimSuffix(root, "/")+"/")
+	if p == root || root == "/" {
+		return true
+	}
+	rest, ok := strings.CutPrefix(p, strings.TrimSuffix(root, "/"))
+	return ok && strings.HasPrefix(rest, "/")
 }
 
 // Check returns why path must not be removed, or nil. APFS ignores case and
@@ -114,7 +119,15 @@ func (c CloudLocations) containsNormalized(path string) bool {
 	return slices.ContainsFunc(c.roots, func(root string) bool { return within(path, root) })
 }
 
-func normalizedGuardPath(path string) string { return strings.ToLower(composed(canonical(path))) }
+func normalizedGuardPath(path string) string {
+	path = canonical(path)
+	for i := 0; i < len(path); i++ {
+		if path[i] >= utf8.RuneSelf {
+			return strings.ToLower(composed(path))
+		}
+	}
+	return strings.ToLower(path)
+}
 
 func (g Guard) protectedLists() (subs, exact, tops []string) {
 	home := g.Home

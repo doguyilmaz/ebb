@@ -24,8 +24,8 @@ struct FindingsView: View {
                 }
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
-                        DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
-                    Text("Estimated size shown").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                        DiskFormat.bytes(listed.reduce(0) { $0 + (state.showsSelection ? $1.reviewBytes : $1.bytes) })).font(EbbTheme.number)
+                    Text(state.showsSelection ? "Estimated size for review" : "Estimated size shown").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
@@ -45,7 +45,7 @@ struct FindingsView: View {
                         Text(state.showsSelection ? items : "\(groups.count) \(groups.count == 1 ? "category" : "categories") · " + items)
                         Spacer()
                         if state.showIgnored && !state.showsSelection { Text("Includes ignored") }
-                        Text("Size").fontWeight(.medium)
+                        Text(state.showsSelection ? "Review size" : "Size").fontWeight(.medium)
                     }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38)
                         .padding(.leading, 18).padding(.trailing, 38)
                     CleanupOutline(groups: groups, highlightedKey: inspected?.key, scope: scope, selection: $store.selectedFindings, expanded: $state.expandedGroups,

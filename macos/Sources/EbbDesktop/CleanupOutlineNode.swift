@@ -30,11 +30,18 @@ final class CleanupOutlineNode {
             let count = "\(group.findings.count.formatted()) items"
             return eligibleIDs.count < group.findings.count ? "\(count) · \(eligibleIDs.count.formatted()) to review" : count
         case .finding(let finding):
+            if finding.canReview && finding.keptLocations > 0 { return "\(finding.cleanupActionTitle) · \(finding.keptLocations.formatted()) kept" }
             return finding.canReview ? "\(finding.cleanupActionTitle) · \(finding.cleanupSafetyTitle)" : finding.cleanupActionTitle
         }
     }
     var bytes: UInt64 {
         switch content { case .category(let group): group.bytes; case .finding(let finding): finding.bytes }
+    }
+    var reviewBytes: UInt64 {
+        switch content { case .category(let group): group.findings.reduce(0) { $0 + $1.reviewBytes }; case .finding(let finding): finding.reviewBytes }
+    }
+    var isKept: Bool {
+        switch content { case .category(let group): group.findings.allSatisfy(\.isKept); case .finding(let finding): finding.isKept }
     }
     var category: String {
         switch content { case .category(let group): group.category; case .finding(let finding): finding.category }

@@ -5,6 +5,25 @@ import Testing
 
 @MainActor
 struct CleanupAnnotationTests {
+    @Test func protectionChangeRetiresOnlyTheFullyProtectedSelection() async throws {
+        try await fixture { store, _, token, _ in
+            let (mixed, protected) = CleanupWorkspaceFixture.protectedFindings()
+            store.selectedFindings = [mixed.id, protected.id]
+            let selectionScope = store.cleanupReviewScope
+            let client = try #require(store.client)
+            let response = FindingsResponse(findings: [mixed, protected])
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/findings", data: try JSONEncoder().encode(response))
+
+            try await store.receive(EbbEvent(name: "protection.changed", data: Data()), from: client)
+
+            #expect(store.findings == [mixed, protected])
+            #expect(store.selectedFindings == [mixed.id])
+            #expect(store.cleanupReviewScope != selectionScope)
+            #expect(CleanupReviewSelection(store.findings).findingIDs == [mixed.id])
+            #expect(mixed.reviewBytes == mixed.targets[1].bytes && protected.reviewBytes == 0)
+        }
+    }
+
     private func fixture(_ body: (EbbStore, EbbClient, String, String) async throws -> Void) async throws {
         let oldToken = "annotation-old-" + UUID().uuidString
         let newToken = "annotation-new-" + UUID().uuidString

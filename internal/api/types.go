@@ -167,7 +167,13 @@ type SearchResponse struct {
 
 type FindingView struct {
 	finding.Finding
-	Ignored bool `json:"ignored,omitempty"`
+	Ignored    bool               `json:"ignored,omitempty"`
+	Protection *FindingProtection `json:"protection,omitempty"`
+}
+
+type FindingProtection struct {
+	KeptLocations int    `json:"keptLocations"`
+	ReviewBytes   uint64 `json:"reviewBytes"`
 }
 
 type (

@@ -82,15 +82,16 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             cell.name.textColor = .labelColor
             let category = !node.children.isEmpty
             cell.name.font = .systemFont(ofSize: category ? 15 : 14, weight: category ? .semibold : .medium)
-            if reviewScope.selectedIDs != nil, case .finding(let finding) = node.content {
+            if reviewScope.selectedIDs != nil, case .finding(let finding) = node.content, finding.keptLocations == 0 {
                 cell.detail.stringValue = finding.cleanupActionTitle
             } else {
                 cell.detail.stringValue = node.detail
             }
             cell.detail.textColor = .secondaryLabelColor
-            cell.symbol.isHidden = !category
-            cell.symbol.image = category ? NSImage(systemSymbolName: EbbCategory.symbol(node.category), accessibilityDescription: nil) : nil
-            cell.symbol.contentTintColor = EbbTheme.nativeTide
+            let symbol = category ? EbbCategory.symbol(node.category) : node.isKept ? CleanupProtection.symbol : nil
+            cell.symbol.isHidden = symbol == nil
+            cell.symbol.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+            cell.symbol.contentTintColor = node.isKept ? .secondaryLabelColor : EbbTheme.nativeTide
             cell.needsLayout = true
             cell.toolTip = node.title + "\n" + node.detail
             configure(cell.check, node: node)
@@ -99,7 +100,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         }
         let cell = outlineView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
-        cell.value.stringValue = DiskFormat.bytes(node.bytes)
+        cell.value.stringValue = DiskFormat.bytes(reviewScope.selectedIDs == nil ? node.bytes : node.reviewBytes)
         cell.value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .medium)
         cell.value.alignment = .right; cell.value.textColor = .labelColor
         return cell
@@ -126,10 +127,11 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     private func configure(_ button: NSButton, node: CleanupOutlineNode) {
         let selected = node.eligibleIDs.intersection(selection.wrappedValue)
         let interactive = canChangeSelection()
+        button.isHidden = node.isKept
         button.isEnabled = !node.eligibleIDs.isEmpty && interactive
         button.state = selected.isEmpty ? .off : selected == node.eligibleIDs ? .on : .mixed
         button.setAccessibilityLabel("Select \(node.title) for review")
-        button.setAccessibilityHelp(node.eligibleIDs.isEmpty ? "Ignored items and guidance aren’t selected for removal." :
+        button.setAccessibilityHelp(node.eligibleIDs.isEmpty ? "This row contains items kept out of cleanup or guidance." :
             interactive ? nil : "Load the current cleanup list before changing selections.")
     }
     private func refreshChecks() {

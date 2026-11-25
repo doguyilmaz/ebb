@@ -4,6 +4,21 @@ import Foundation
 
 @MainActor
 enum CleanupWorkspaceFixture {
+    static func protectedFindings() -> (mixed: FindingView, kept: FindingView) {
+        let protected = Target(path: "/scan/Studio [A]/" + String(repeating: "Arşiv-東京-", count: 9) + "Previews",
+            bytes: 64 * 1_048_576, alloc: 64 * 1_048_576, protection: "rule")
+        let eligible = Target(path: "/scan/Studio A/Previews", bytes: 8 * 1_048_576, alloc: 8 * 1_048_576)
+        let mixed = FindingView(id: "mixed", ruleId: "cache", title: "Studio previews", category: "app-cache", safety: "regenerable",
+            bytes: protected.bytes + eligible.bytes, alloc: protected.alloc + eligible.alloc, targets: [protected, eligible],
+            why: "Generated previews.", impact: "The app can rebuild them.", actions: [.init(kind: "trash")],
+            protection: .init(keptLocations: 1, reviewBytes: eligible.bytes))
+        let kept = FindingView(id: "kept", ruleId: "cache", title: "Protected project cache", category: "app-cache", safety: "regenerable",
+            bytes: protected.bytes, alloc: protected.alloc, targets: [protected],
+            why: "Generated previews.", impact: "The app can rebuild them.", actions: [.init(kind: "delete")],
+            protection: .init(keptLocations: 1, reviewBytes: 0))
+        return (mixed, kept)
+    }
+
     static func findings(targetCount: Int = 80, long: Bool = false) -> [FindingView] {
         let targets = (0..<targetCount).map { Target(path: "/Users/sample/Library/Caches/com.example.ArchiveStudio/Preview-\($0)/thumbnail.data", bytes: UInt64($0 + 1) * 4096, alloc: UInt64($0 + 1) * 4096) }
         return [

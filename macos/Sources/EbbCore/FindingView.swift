@@ -17,8 +17,9 @@ public struct FindingView: Codable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let userNote: String?
     public let ignored: Bool
+    public let protection: FindingProtection?
 
-    public init(id: String, ruleId: String, title: String, category: String, owner: String? = nil, safety: String, bytes: UInt64, alloc: UInt64, targets: [Target] = [], why: String, impact: String, evidence: [String] = [], actions: [FindingAction] = [], notes: String? = nil, userNote: String? = nil, ignored: Bool = false) {
+    public init(id: String, ruleId: String, title: String, category: String, owner: String? = nil, safety: String, bytes: UInt64, alloc: UInt64, targets: [Target] = [], why: String, impact: String, evidence: [String] = [], actions: [FindingAction] = [], notes: String? = nil, userNote: String? = nil, ignored: Bool = false, protection: FindingProtection? = nil) {
         self.id = id
         self.ruleId = ruleId
         self.title = title
@@ -35,9 +36,10 @@ public struct FindingView: Codable, Sendable, Equatable, Identifiable {
         self.notes = notes
         self.userNote = userNote
         self.ignored = ignored
+        self.protection = protection
     }
 
-    private enum CodingKeys: String, CodingKey { case id, ruleId, title, category, owner, safety, bytes, alloc, targets, why, impact, evidence, actions, notes, userNote, ignored }
+    private enum CodingKeys: String, CodingKey { case id, ruleId, title, category, owner, safety, bytes, alloc, targets, why, impact, evidence, actions, notes, userNote, ignored, protection }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -57,5 +59,6 @@ public struct FindingView: Codable, Sendable, Equatable, Identifiable {
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         userNote = try c.decodeIfPresent(String.self, forKey: .userNote)
         ignored = try c.decodeIfPresent(Bool.self, forKey: .ignored) ?? false
+        protection = try c.decodeIfPresent(FindingProtection.self, forKey: .protection)
     }
 }

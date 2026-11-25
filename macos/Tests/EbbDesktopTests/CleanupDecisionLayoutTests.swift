@@ -6,6 +6,31 @@ import XCTest
 
 @MainActor
 final class CleanupDecisionLayoutTests: XCTestCase {
+    func testProtectedDecisionFitsAndKeepsTheAvailableActionDistinct() throws {
+        let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            for finding in [mixed, kept] {
+                let (host, window) = AppLibraryFixture.mount(
+                    FindingInspectorView(store: EbbStore(), finding: finding, page: .constant(.overview), locationsState: .init())
+                        .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+                    size: .init(width: 524, height: 490), appearance: NSAppearance(named: appearance))
+                defer { window.contentView = nil }
+                let labels = ["protected location stays in place", "Move to Trash", "Delete permanently", "Review this item", "Kept in place"]
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                let explanation = try XCTUnwrap(frames[labels[0]])
+                XCTAssertTrue(host.bounds.contains(explanation))
+                XCTAssertNil(frames[labels[2]])
+                if finding.isKept {
+                    XCTAssertNotNil(frames[labels[4]])
+                    XCTAssertNil(frames[labels[3]])
+                } else {
+                    XCTAssertNotNil(frames[labels[1]])
+                    XCTAssertNotNil(frames[labels[3]])
+                }
+            }
+        }
+    }
+
     func testLongExplanationLeavesTheActionAndRecordedLocationVisible() throws {
         let explanation = String(repeating: "Generated previews help Archive Studio open projects faster. ", count: 25)
         let impact = String(repeating: "The application will regenerate these previews when you open an existing project. ", count: 25)
