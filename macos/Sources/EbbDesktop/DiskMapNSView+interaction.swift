@@ -96,8 +96,12 @@ extension DiskMapNSView {
         } else if part.node.kind < 3 {
             let include = !cleanupSelection.wrappedValue.contains(part.path)
             addItem("Details", action: #selector(showDetails(_:)), command: target)
-            addItem(include ? "Add to cleanup" : "Remove from cleanup", action: #selector(changeCleanup(_:)),
-                    command: CleanupCommand(target: target, include: include))
+            if include && part.node.cloudProtected == true {
+                menu.addItem(NSMenuItem(title: CloudCleanup.title, action: nil, keyEquivalent: ""))
+            } else {
+                addItem(include ? "Add to cleanup" : "Remove from cleanup", action: #selector(changeCleanup(_:)),
+                        command: CleanupCommand(target: target, include: include))
+            }
             addItem("Show in Finder", action: #selector(revealItem(_:)), command: target)
         }
         return menu.items.isEmpty ? nil : menu
@@ -111,9 +115,11 @@ extension DiskMapNSView {
     @objc private func changeCleanup(_ item: NSMenuItem) {
         guard let command = item.representedObject as? CleanupCommand, let part = currentPart(command.target),
               part.node.kind < 3 else { return }
-        setCleanupIncluded(command.include, path: part.path)
+        setCleanupIncluded(command.include, part: part)
     }
-    private func setCleanupIncluded(_ include: Bool, path: String) {
+    private func setCleanupIncluded(_ include: Bool, part: DiskChartPart) {
+        guard !include || part.node.cloudProtected != true else { return }
+        let path = part.path
         var selection = cleanupSelection.wrappedValue
         guard include != selection.contains(path) else { return }
         if include { selection.insert(path) } else { selection.remove(path) }
@@ -135,8 +141,8 @@ extension DiskMapNSView {
             guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   let hovered, regions.indices.contains(hovered), regions[hovered].part.node.kind < 3 else { return false }
             if !event.isARepeat {
-                let path = regions[hovered].part.path
-                setCleanupIncluded(!cleanupSelection.wrappedValue.contains(path), path: path)
+                let part = regions[hovered].part
+                setCleanupIncluded(!cleanupSelection.wrappedValue.contains(part.path), part: part)
             }
         case 53: if let escape { escape() } else { highlight(nil, animated: false) }
         default: return false

@@ -108,15 +108,16 @@ type ChooseResponse struct {
 }
 
 type Item struct {
-	Path     string   `json:"path"`
-	Name     string   `json:"name"`
-	Kind     string   `json:"kind"` // dir | file | link | other
-	Alloc    uint64   `json:"alloc"`
-	Bytes    uint64   `json:"bytes"` // reclaimable
-	Files    uint32   `json:"files"`
-	Modified int64    `json:"modified"` // unix seconds, newest in subtree
-	Findings []string `json:"findings,omitempty"`
-	Note     string   `json:"note,omitempty"`
+	Path           string   `json:"path"`
+	Name           string   `json:"name"`
+	Kind           string   `json:"kind"` // dir | file | link | other
+	Alloc          uint64   `json:"alloc"`
+	Bytes          uint64   `json:"bytes"` // reclaimable
+	Files          uint32   `json:"files"`
+	Modified       int64    `json:"modified"` // unix seconds, newest in subtree
+	Findings       []string `json:"findings,omitempty"`
+	Note           string   `json:"note,omitempty"`
+	CloudProtected bool     `json:"cloudProtected,omitempty"`
 }
 
 type SmallFile struct {

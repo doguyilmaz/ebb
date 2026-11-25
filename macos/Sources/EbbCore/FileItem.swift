@@ -10,10 +10,11 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
     public let modified: Int64
     public let findings: [String]
     public let note: String?
+    public let cloudProtected: Bool
 
     public var id: String { path }
 
-    public init(path: String, name: String, kind: String, alloc: UInt64, bytes: UInt64, files: Int, modified: Int64, findings: [String] = [], note: String? = nil) {
+    public init(path: String, name: String, kind: String, alloc: UInt64, bytes: UInt64, files: Int, modified: Int64, findings: [String] = [], note: String? = nil, cloudProtected: Bool = false) {
         self.path = path
         self.name = name
         self.kind = kind
@@ -23,9 +24,10 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
         self.modified = modified
         self.findings = findings
         self.note = note
+        self.cloudProtected = cloudProtected
     }
 
-    private enum CodingKeys: String, CodingKey { case path, name, kind, alloc, bytes, files, modified, findings, note }
+    private enum CodingKeys: String, CodingKey { case path, name, kind, alloc, bytes, files, modified, findings, note, cloudProtected }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -38,5 +40,6 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
         modified = try c.decode(Int64.self, forKey: .modified)
         findings = try decodeArray(String.self, from: c, forKey: .findings)
         note = try c.decodeIfPresent(String.self, forKey: .note)
+        cloudProtected = try c.decodeIfPresent(Bool.self, forKey: .cloudProtected) ?? false
     }
 }

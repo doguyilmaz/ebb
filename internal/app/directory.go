@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
@@ -27,16 +28,17 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	out := api.DirectoryResponse{Path: a.Links.Display(real), Items: []api.Item{}}
 	query = strings.ToLower(query)
 	kept := &directoryHeap{}
-	add := func(item api.Item) {
+	add := func(item api.Item, node tree.ID) {
 		out.Total++
 		if !strings.Contains(strings.ToLower(item.Name), query) {
 			return
 		}
 		out.Matched++
+		candidate := directoryItem{Item: item, node: node}
 		if kept.Len() < limit {
-			heap.Push(kept, item)
-		} else if directoryBefore(item, (*kept)[0]) {
-			(*kept)[0] = item
+			heap.Push(kept, candidate)
+		} else if directoryBefore(item, (*kept)[0].Item) {
+			(*kept)[0] = candidate
 			heap.Fix(kept, 0)
 		}
 	}
@@ -45,7 +47,7 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 		if err := ctx.Err(); err != nil {
 			return out, err
 		}
-		add(a.item(r, child, notes))
+		add(a.item(r, child, notes), child)
 	}
 	rel, err := filepath.Rel(r.Tree.RootPath(), real)
 	if err != nil {
@@ -63,13 +65,17 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 			out.Changed++
 			return nil
 		}
-		add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified})
+		add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}, id)
 		return nil
 	})
 	if err != nil {
 		return out, err
 	}
-	out.Items = []api.Item(*kept)
+	locations := clean.KnownCloudLocations(a.Env.Home())
+	out.Items = make([]api.Item, 0, kept.Len())
+	for _, candidate := range *kept {
+		out.Items = append(out.Items, projectCloudProtection(candidate.Item, locations, r.Tree, candidate.node))
+	}
 	slices.SortFunc(out.Items, func(a, b api.Item) int {
 		if directoryBefore(a, b) {
 			return -1
@@ -90,12 +96,17 @@ func directoryBefore(a, b api.Item) bool {
 	return a.Path < b.Path
 }
 
-type directoryHeap []api.Item
+type directoryItem struct {
+	api.Item
+	node tree.ID
+}
+
+type directoryHeap []directoryItem
 
 func (h directoryHeap) Len() int           { return len(h) }
-func (h directoryHeap) Less(i, j int) bool { return directoryBefore(h[j], h[i]) }
+func (h directoryHeap) Less(i, j int) bool { return directoryBefore(h[j].Item, h[i].Item) }
 func (h directoryHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
-func (h *directoryHeap) Push(x any)        { *h = append(*h, x.(api.Item)) }
+func (h *directoryHeap) Push(x any)        { *h = append(*h, x.(directoryItem)) }
 func (h *directoryHeap) Pop() any {
 	old := *h
 	last := old[len(old)-1]

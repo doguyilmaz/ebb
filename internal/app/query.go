@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/history"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -79,7 +80,10 @@ func (a *App) Slice(path string, depth int, minShare float64, maxNodes int) (api
 	if err != nil {
 		return api.SliceResponse{}, err
 	}
-	return api.SliceResponse{Path: a.Links.Display(r.Tree.Path(id)), Root: r.Tree.Slice(id, depth, minShare, maxNodes)}, nil
+	display := a.Links.Display(r.Tree.Path(id))
+	root := r.Tree.Slice(id, depth, minShare, maxNodes)
+	projectCloudSlice(root, display, clean.KnownCloudLocations(a.Env.Home()), r.Tree, r.Tree.FlagAbove(id, tree.FlagSyncRoot))
+	return api.SliceResponse{Path: display, Root: root}, nil
 }
 
 var ageBuckets = []api.AgeBucket{{Label: "Past week", Days: 7}, {Label: "Past month", Days: 30}, {Label: "Past 3 months", Days: 91},
@@ -120,8 +124,9 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 		return api.Explain{}, err
 	}
 	notes := a.Notes()
+	locations := clean.KnownCloudLocations(a.Env.Home())
 	if stored {
-		item = a.item(r, id, notes)
+		item = projectCloudProtection(a.item(r, id, notes), locations, r.Tree, id)
 	} else {
 		item.Note = notes["path:"+item.Path]
 	}
@@ -139,7 +144,7 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 		kids = r.Tree.Children(id)
 	}
 	for _, c := range kids[:min(10, len(kids))] {
-		out.Biggest = append(out.Biggest, a.item(r, c, notes))
+		out.Biggest = append(out.Biggest, projectCloudProtection(a.item(r, c, notes), locations, r.Tree, c))
 	}
 	return out, nil
 }
@@ -156,9 +161,10 @@ func (a *App) Files(path string, minSize uint64, olderThanDays, limit int) (api.
 		return alloc >= minSize && (olderThanDays <= 0 || mtime < cutoff)
 	}
 	notes := a.Notes()
+	locations := clean.KnownCloudLocations(a.Env.Home())
 	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: []api.Item{}}
 	for _, f := range r.Tree.TopFunc(id, limit, keep) {
-		out.Items = append(out.Items, a.item(r, f, notes))
+		out.Items = append(out.Items, projectCloudProtection(a.item(r, f, notes), locations, r.Tree, f))
 	}
 	return out, nil
 }
@@ -185,10 +191,11 @@ func (a *App) Children(path string, limit int, small bool) (api.ChildrenResponse
 	out := api.ChildrenResponse{Path: a.Links.Display(t.Path(id)), Items: []api.Item{}}
 	stored := map[string]bool{}
 	notes := a.Notes()
+	locations := clean.KnownCloudLocations(a.Env.Home())
 	for _, c := range t.Children(id) {
 		stored[t.Node(c).Name] = true
 		if len(out.Items) < limit {
-			out.Items = append(out.Items, a.item(r, c, notes))
+			out.Items = append(out.Items, projectCloudProtection(a.item(r, c, notes), locations, t, c))
 		}
 	}
 	if small && t.Node(id).Kind == tree.KindDir {
@@ -220,11 +227,12 @@ func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchRespon
 		return api.SearchResponse{}, err
 	}
 	notes := a.Notes()
+	locations := clean.KnownCloudLocations(a.Env.Home())
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return api.SearchResponse{}, err
 		}
-		out.Items = append(out.Items, a.item(r, id, notes))
+		out.Items = append(out.Items, projectCloudProtection(a.item(r, id, notes), locations, r.Tree, id))
 	}
 	return out, nil
 }

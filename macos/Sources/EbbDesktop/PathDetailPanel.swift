@@ -146,11 +146,18 @@ struct PathDetailPanel: View {
                 Button("Browse folder") { dismiss(); Task { await store.openFolder(path) } }
             }
             Spacer(minLength: 16)
-            Button { store.togglePath(path) } label: {
-                Text(selected ? "Remove from cleanup" : "Add to cleanup").frame(width: 144)
-            }.buttonStyle(EbbButtonStyle(tone: selected ? .secondary : .primary))
-                .disabled(item == nil)
-                .help("Choose items here, then review the cleanup before anything is removed.")
+            if item?.cloudProtected == true {
+                Label(CloudCleanup.title, systemImage: CloudCleanup.symbol)
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                    .help(CloudCleanup.explanation)
+            }
+            if item?.cloudProtected != true || selected {
+                Button { store.togglePath(path, cloudProtected: item?.cloudProtected == true) } label: {
+                    Text(selected ? "Remove from cleanup" : "Add to cleanup").frame(width: 144)
+                }.buttonStyle(EbbButtonStyle(tone: selected ? .secondary : .primary))
+                    .disabled(item == nil)
+                    .help("Choose items here, then review the cleanup before anything is removed.")
+            }
         }.padding(.horizontal, 24).frame(height: 70)
     }
 

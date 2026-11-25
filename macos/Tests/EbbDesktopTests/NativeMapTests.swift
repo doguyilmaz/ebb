@@ -1,5 +1,6 @@
 import AppKit
 import EbbCore
+import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
@@ -87,6 +88,30 @@ final class NativeMapTests: XCTestCase {
         let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 53))
         view.keyDown(with: event)
         XCTAssertTrue(restored)
+    }
+
+    func testChartSpaceHonorsCloudProtectionAcrossAllModes() throws {
+        let json = #"{"id":0,"name":"scan","kind":0,"alloc":100,"unique":100,"files":2,"children":[{"id":1,"name":"Synced","kind":0,"alloc":60,"unique":60,"files":1,"cloudProtected":true},{"id":2,"name":"Local","kind":0,"alloc":40,"unique":40,"files":1}]}"#
+        let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
+        let space = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+            isARepeat: false, keyCode: 49))
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            var selection: Set<String> = ["/elsewhere/keep"]
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            view.cleanupSelection = Binding(get: { selection }, set: { selection = $0 })
+            view.configure(DiskMapConfiguration(root: root, base: "/scan", mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true))
+            view.layoutSubtreeIfNeeded()
+            view.highlight(try XCTUnwrap(view.regions.firstIndex { $0.part.path == "/scan/Synced" }))
+            XCTAssertTrue(view.handleKey(space))
+            XCTAssertEqual(selection, ["/elsewhere/keep"])
+            selection.insert("/scan/Synced")
+            XCTAssertTrue(view.handleKey(space))
+            XCTAssertEqual(selection, ["/elsewhere/keep"])
+            view.highlight(try XCTUnwrap(view.regions.firstIndex { $0.part.path == "/scan/Local" }))
+            XCTAssertTrue(view.handleKey(space))
+            XCTAssertEqual(selection, ["/elsewhere/keep", "/scan/Local"])
+        }
     }
 
     func testFolderDrillDownReusesNativeLayersInsteadOfCrossfadingTheWholeView() throws {

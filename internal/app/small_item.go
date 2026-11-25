@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
@@ -38,7 +39,7 @@ func (a *App) smallItem(ctx context.Context, path string) (*ScanResult, api.Item
 		return found
 	})
 	if errors.Is(err, found) {
-		return r, item, nil
+		return r, projectCloudProtection(item, clean.KnownCloudLocations(a.Env.Home()), r.Tree, parent), nil
 	}
 	if err != nil {
 		return nil, api.Item{}, err

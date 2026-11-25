@@ -109,6 +109,38 @@ final class PathDetailLayoutTests: XCTestCase {
             XCTAssertEqual(try RenderedViewPixels.firstInkRow(in: host, topRect: buttonRegion, contrast: 0.025), top)
         }
     }
+
+    func testProtectedFileShowsTheReasonAtTheCleanupDecision() throws {
+        let name = "Arşiv 東京 — Final delivery 2026-11-25 (approved).zip"
+        let item = FileItem(path: "/SampleDisk/MEGA/Projects/" + name, name: name, kind: "file",
+            alloc: 7_340_032, bytes: 7_340_032, files: 1, modified: 1_794_613_234, cloudProtected: true)
+        for (scheme, appearance) in [(ColorScheme.light, NSAppearance.Name.aqua), (.dark, .darkAqua)] {
+            let store = EbbStore(), state = PathDetailState()
+            state.phase = .loaded(PathExplanation(item: item))
+            let panel = PathDetailPanel(store: store, state: state, path: item.path, layout: .file, dismiss: {}, retry: {})
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(panel, size: PathDetailLayout.file.size, appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let labels = ["Cloud location", "Add to cleanup", "Show in Finder", "Remove from cleanup"]
+            let initial = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(initial["Cloud location"])
+            XCTAssertNotNil(initial["Show in Finder"])
+            XCTAssertNil(initial["Add to cleanup"])
+            store.togglePath(item.path, cloudProtected: true)
+            XCTAssertTrue(store.selectedPaths.isEmpty)
+
+            store.selectedPaths = [item.path, "/elsewhere/keep"]
+            host.layoutSubtreeIfNeeded()
+            let selected = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(selected["Cloud location"])
+            XCTAssertNotNil(selected["Remove from cleanup"])
+            XCTAssertNil(selected["Add to cleanup"])
+            store.togglePath(item.path, cloudProtected: true)
+            XCTAssertEqual(store.selectedPaths, ["/elsewhere/keep"])
+            XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
+        }
+    }
+
     private func pixels(in host: NSView, rect: CGRect) throws -> Data {
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)

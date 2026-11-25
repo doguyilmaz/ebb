@@ -10,4 +10,5 @@ public struct DiskNode: Decodable, Sendable, Equatable, Identifiable {
     public let modified: Int64?
     public let other: Int?
     public let children: [DiskNode]?
+    public let cloudProtected: Bool?
 }

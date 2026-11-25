@@ -39,7 +39,7 @@ struct ExploreFolderList: View {
                         let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : EbbTheme.palette[entry.paletteIndex % EbbTheme.palette.count]
                         ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
                             guard store.canUseBrowseChart(at: base, revision: revision) else { return }
-                            store.togglePath(path)
+                            store.togglePath(path, cloudProtected: node.cloudProtected == true)
                         })) {
                             guard store.canUseBrowseChart(at: base, revision: revision) else { return }
                             if node.isMapSummary {

@@ -6,8 +6,8 @@ import XCTest
 
 @MainActor
 final class NativeTableInteractionTests: XCTestCase {
-    private func item(_ name: String, kind: String = "file") -> FileItem {
-        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1)
+    private func item(_ name: String, kind: String = "file", cloudProtected: Bool = false) -> FileItem {
+        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1, cloudProtected: cloudProtected)
     }
 
     private func key(_ code: UInt16, repeat repeating: Bool = false, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
@@ -29,6 +29,37 @@ final class NativeTableInteractionTests: XCTestCase {
         XCTAssertTrue(coordinator.handleKey(try key(49)))
         XCTAssertEqual(selected, ["/elsewhere/keep"])
         XCTAssertFalse(coordinator.handleKey(try key(49, modifiers: .command)))
+        withExtendedLifetime(container) {}
+    }
+
+    func testMixedCloudSelectionOnlyAddsEligibleRowsAndCanRemoveAnOldSelection() throws {
+        var selected: Set<String> = ["/elsewhere/keep"]
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(items: [item("A", cloudProtected: true), item("B")], key: "/scan")
+        let column = try XCTUnwrap(table.tableColumns.first)
+        let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: column, row: 0) as? NativeFileCell)
+        XCTAssertTrue(cell.check.isHidden)
+        XCTAssertFalse(cell.protectedMark.isHidden)
+        XCTAssertTrue(cell.detail.stringValue.contains("Cloud location"))
+        let protectedMenu = try XCTUnwrap(coordinator.menu(row: 0))
+        XCTAssertEqual(protectedMenu.items.last?.title, CloudCleanup.title)
+        XCTAssertNil(protectedMenu.items.last?.action)
+
+        table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertEqual(selected, ["/elsewhere/keep", "/scan/B"])
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        let mixed = try XCTUnwrap(coordinator.menu(row: 1))
+        XCTAssertEqual(mixed.items.last?.title, "Add to cleanup")
+        mixed.performActionForItem(at: mixed.items.count - 1)
+        XCTAssertEqual(selected, ["/elsewhere/keep", "/scan/B"])
+        selected.insert("/scan/A")
+        let remove = try XCTUnwrap(coordinator.menu(row: 0))
+        XCTAssertEqual(remove.items.last?.title, "Remove 2 items from cleanup")
+        remove.performActionForItem(at: remove.items.count - 1)
+        XCTAssertEqual(selected, ["/elsewhere/keep"])
         withExtendedLifetime(container) {}
     }
 

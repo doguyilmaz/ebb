@@ -3,15 +3,16 @@ package tree
 import "fmt"
 
 type SliceNode struct {
-	ID       ID           `json:"id"`
-	Name     string       `json:"name"`
-	Kind     Kind         `json:"kind"`
-	Alloc    uint64       `json:"alloc"`
-	Unique   uint64       `json:"unique"`
-	Files    uint32       `json:"files"`
-	Modified int64        `json:"modified,omitempty"` // unix seconds, newest in subtree
-	Other    int          `json:"other,omitempty"`
-	Children []*SliceNode `json:"children,omitempty"`
+	ID             ID           `json:"id"`
+	Name           string       `json:"name"`
+	Kind           Kind         `json:"kind"`
+	Alloc          uint64       `json:"alloc"`
+	Unique         uint64       `json:"unique"`
+	Files          uint32       `json:"files"`
+	Modified       int64        `json:"modified,omitempty"` // unix seconds, newest in subtree
+	Other          int          `json:"other,omitempty"`
+	Children       []*SliceNode `json:"children,omitempty"`
+	CloudProtected bool         `json:"cloudProtected,omitempty"`
 }
 
 // Slice is a level-of-detail view for charts: at most maxNodes nodes, depth

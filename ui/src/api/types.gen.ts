@@ -97,6 +97,7 @@ export interface SliceNode {
   modified?: number;
   other?: number;
   children?: SliceNode[] | null;
+  cloudProtected?: boolean;
 }
 
 export interface SliceResponse {
@@ -135,6 +136,7 @@ export interface Item {
   modified: number;
   findings?: string[] | null;
   note?: string;
+  cloudProtected?: boolean;
 }
 
 export interface Target {

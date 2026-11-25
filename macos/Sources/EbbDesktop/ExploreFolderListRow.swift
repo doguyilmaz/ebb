@@ -38,7 +38,12 @@ struct ExploreFolderListRow: View {
                     }
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
             }.buttonStyle(.plain).help(node.isMapSummary ? "Chart summary · browse the real folder contents" : path)
-            if !node.isMapSummary { EbbCheckBox(title: "Select " + node.name, isOn: $selected).frame(width: 18) }
+            if node.cloudProtected == true && !selected {
+                Image(systemName: CloudCleanup.symbol).foregroundStyle(EbbTheme.secondary).frame(width: 18, height: 18)
+                    .accessibilityLabel(CloudCleanup.title).help(CloudCleanup.explanation)
+            } else if !node.isMapSummary {
+                EbbCheckBox(title: (node.cloudProtected == true ? "Remove from cleanup selection: " : "Select ") + node.name, isOn: $selected).frame(width: 18)
+            }
             else { Color.clear.frame(width: 18, height: 18).accessibilityHidden(true) }
         }.padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 64)
             .background { DiskMapRowHighlight(item: DiskMapHoverItem(node: node, path: path), state: hoverState, context: hoverContext, selected: selected && !node.isMapSummary, color: color) }

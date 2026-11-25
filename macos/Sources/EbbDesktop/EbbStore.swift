@@ -647,8 +647,9 @@ final class EbbStore: ObservableObject {
         await connect()
     }
 
-    func togglePath(_ path: String) {
-        if selectedPaths.contains(path) { selectedPaths.remove(path) } else { selectedPaths.insert(path) }
+    func togglePath(_ path: String, cloudProtected: Bool = false) {
+        if selectedPaths.contains(path) { selectedPaths.remove(path) }
+        else if !cloudProtected { selectedPaths.insert(path) }
     }
 
     func reviewSelection() async {

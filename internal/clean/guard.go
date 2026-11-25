@@ -95,6 +95,28 @@ func (g Guard) resolved() Guard {
 
 var errProtectedCloud = errors.New("protected cloud location: removing synced files can also remove them from other devices")
 
+// CloudLocations matches known cloud folder names without touching the disk.
+// Guard also checks resolved paths and filesystem identity before cleanup.
+type CloudLocations struct{ roots []string }
+
+func KnownCloudLocations(home string) CloudLocations {
+	roots := storage.CloudProtectionRoots(home)
+	for i, root := range roots {
+		roots[i] = normalizedGuardPath(root)
+	}
+	return CloudLocations{roots: roots}
+}
+
+func (c CloudLocations) Contains(path string) bool {
+	return c.containsNormalized(normalizedGuardPath(path))
+}
+
+func (c CloudLocations) containsNormalized(path string) bool {
+	return slices.ContainsFunc(c.roots, func(root string) bool { return within(path, root) })
+}
+
+func normalizedGuardPath(path string) string { return strings.ToLower(composed(canonical(path))) }
+
 func (g Guard) protectedLists() (subs, exact, tops []string) {
 	home := g.Home
 	subs = append(slices.Clone(subtrees), home+"/Library/Keychains")
@@ -108,14 +130,12 @@ func (g Guard) protectedLists() (subs, exact, tops []string) {
 
 func (g Guard) checkName(path string) error {
 	lower := func(s string) string { return strings.ToLower(composed(s)) }
-	p := lower(canonical(path))
+	p := normalizedGuardPath(path)
 	if !slices.ContainsFunc(g.Roots, func(r string) bool { return within(p, lower(canonical(filepath.Clean(r)))) }) {
 		return errors.New("outside the scanned folders")
 	}
-	for _, root := range storage.CloudProtectionRoots(g.Home) {
-		if within(p, lower(canonical(root))) {
-			return errProtectedCloud
-		}
+	if KnownCloudLocations(g.Home).containsNormalized(p) {
+		return errProtectedCloud
 	}
 	subs, exact, tops := g.protectedLists()
 	for _, s := range subs {
