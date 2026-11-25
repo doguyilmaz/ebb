@@ -30,12 +30,12 @@ struct RemovedAppDetail: View {
             showEvidence(nil)
             evidenceFocus = page
         }) {
-            fileWorkspace
+            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: current && phase.ready != nil && !store.working && store.client != nil, files: fileWorkspace)
         }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
     }
 
-    private var fileWorkspace: some View {
+    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void) -> some View {
         VStack(spacing: 0) {
             header
             Divider()
@@ -46,7 +46,9 @@ struct RemovedAppDetail: View {
                 Divider().opacity(0.5)
             }
             if let displayed = phase.displayed {
-                AppFilesOutline(inventory: displayed.inventory, selection: $inspection.selected, reveal: store.reveal, selectionEnabled: current && phase.ready != nil && !store.working && store.client != nil)
+                AppFilesOutline(inventory: displayed.inventory, selection: $inspection.selected, reveal: store.reveal,
+                                selectionEnabled: current && phase.ready != nil && !store.working && store.client != nil,
+                                covered: covered, inspect: inspect)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())

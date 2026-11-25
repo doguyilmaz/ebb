@@ -6,9 +6,12 @@ struct AppFilesFilteredView: View {
     let filter: AppFileFilter
     let reveal: (String) -> Void
     var selectionEnabled = true
+    var covered = false
+    var inspect: (AppFileEvidenceRoute) -> Void = { _ in }
 
     var body: some View {
-        AppFilesOutline(inventory: inventory, selection: $selection, reveal: reveal, selectionEnabled: selectionEnabled, filter: filter)
+        AppFilesOutline(inventory: inventory, selection: $selection, reveal: reveal, selectionEnabled: selectionEnabled,
+                        filter: filter, covered: covered, inspect: inspect)
             .overlay {
                 if filter.visiblePaths(in: inventory, selection: selection).isEmpty {
                     VStack(spacing: 8) {

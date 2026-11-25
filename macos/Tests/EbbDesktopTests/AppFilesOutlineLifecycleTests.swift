@@ -45,6 +45,7 @@ final class AppFilesOutlineLifecycleTests: XCTestCase {
         XCTAssertNil(table.delegate)
         XCTAssertNil(table.toggleCurrent)
         XCTAssertNil(table.copyCurrent)
+        XCTAssertNil(table.inspectCurrent)
         XCTAssertNil(table.contextMenuProvider)
     }
 

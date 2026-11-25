@@ -7,6 +7,8 @@ struct AppFilesOutline: NSViewRepresentable {
     let reveal: (String) -> Void
     var selectionEnabled = true
     var filter = AppFileFilter()
+    var covered = false
+    var inspect: (AppFileEvidenceRoute) -> Void = { _ in }
 
     func makeCoordinator() -> AppFilesOutlineCoordinator { AppFilesOutlineCoordinator(selection: $selection) }
 
@@ -38,6 +40,7 @@ struct AppFilesOutline: NSViewRepresentable {
         table.delegate = coordinator
         table.toggleCurrent = { [weak coordinator] in coordinator?.toggleCurrent() }
         table.copyCurrent = { [weak coordinator] in coordinator?.copyCurrent() }
+        table.inspectCurrent = { [weak coordinator] in coordinator?.inspectCurrent() }
         table.contextMenuProvider = { [weak coordinator] row in coordinator?.menu(row: row) }
         table.setAccessibilityLabel("Application and related files")
         let scroll = NativeFileScrollView()
@@ -58,8 +61,11 @@ struct AppFilesOutline: NSViewRepresentable {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.selection = $selection
         context.coordinator.reveal = reveal
+        context.coordinator.inspect = inspect
         context.coordinator.selectionEnabled = selectionEnabled && context.environment.isEnabled
+        scroll.isHidden = covered
         context.coordinator.update(inventory, filter: filter)
+        if !covered { context.coordinator.restoreListFocusIfNeeded() }
     }
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: AppFilesOutlineCoordinator) {

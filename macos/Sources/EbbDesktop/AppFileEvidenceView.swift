@@ -5,6 +5,7 @@ struct AppFileEvidenceView: View {
     let node: AppFileNode
     var isCurrent = true
     var embedded = false
+    var showsCopyAction = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -13,6 +14,7 @@ struct AppFileEvidenceView: View {
                     .font(.system(size: 22)).foregroundStyle(node.keptReason == nil ? EbbTheme.tide : EbbTheme.secondary)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(node.title).font(EbbTheme.heading).lineLimit(2).truncationMode(.middle).help(node.title)
+                        .accessibilityAddTraits(.isHeader)
                     Text(node.keptReason != nil ? "Kept on your Mac" : isCurrent ? "Available for review" : "Read-only results")
                         .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
                 }
@@ -21,20 +23,20 @@ struct AppFileEvidenceView: View {
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let reason = node.keptReason { AppFileKeptReason(text: reason) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(node.evidence.title).font(EbbTheme.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        Text(node.evidence.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let effect = node.evidence.effect {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("If removed").font(EbbTheme.caption.weight(.semibold))
+                            Text("If removed").font(EbbTheme.caption.weight(.semibold)).accessibilityAddTraits(.isHeader)
                             Text(effect).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     if node.keptReason == nil, let note = node.evidence.selectionNote {
                         Text(note).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(node.evidence.title).font(EbbTheme.body.weight(.semibold))
-                        Text(node.evidence.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let label = node.evidence.serviceLabel {
@@ -83,9 +85,11 @@ struct AppFileEvidenceView: View {
             HStack {
                 Text("Location").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                Button { copyLocation(to: .general) } label: {
-                    Text("Copy location").foregroundStyle(EbbTheme.tide)
-                }.buttonStyle(.borderless).help("Copy the full recorded path")
+                if showsCopyAction {
+                    Button { copyLocation(to: .general) } label: {
+                        Text("Copy location").foregroundStyle(EbbTheme.tide)
+                    }.buttonStyle(.borderless).help("Copy the full recorded path")
+                }
             }.font(EbbTheme.caption)
             Text(path).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).textSelection(.enabled)
                 .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true).help(path)

@@ -36,19 +36,20 @@ struct LiveInstalledAppDetail: View {
             showEvidence(nil)
             evidenceFocus = page
         }) {
-            fileWorkspace
+            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working, files: fileWorkspace)
         }.onChange(of: app.path) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
     }
 
-    private var fileWorkspace: some View {
+    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void) -> some View {
         VStack(spacing: 0) {
             header
             WorkspaceDivider()
             AppFileFilterBar(filter: $fileNavigation.filter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
             WorkspaceDivider()
             if let displayed = phase.displayed {
-                AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileNavigation.filter, reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working)
+                AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileNavigation.filter,
+                                     reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working, covered: covered, inspect: inspect)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())

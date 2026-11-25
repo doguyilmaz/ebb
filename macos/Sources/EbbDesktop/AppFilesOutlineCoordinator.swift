@@ -14,11 +14,11 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     var selection: Binding<Set<String>>
     var reveal: (String) -> Void = { _ in }
+    var inspect: (AppFileEvidenceRoute) -> Void = { _ in }
     var selectionEnabled = true {
         didSet {
             if oldValue && !selectionEnabled {
                 selectionRevision &+= 1
-                closeEvidence()
             }
         }
     }
@@ -30,7 +30,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     private var rememberedExpansion: [String: Bool] = [:]
     private var nodesByKey: [String: AppFileNode] = [:]
     private var selectionRevision = 0
-    private let evidencePopover = NSPopover()
+    private weak var returnFocusNode: AppFileNode?
     private(set) var isDetached = false
 
     init(selection: Binding<Set<String>>) { self.selection = selection }
@@ -41,7 +41,6 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         let filterChanged = currentFilter != filter
         if filterChanged || filteredSelection != nextSelection || !sourceRoots.elementsEqual(inventory.roots, by: { $0 === $1 }) {
             selectionRevision &+= 1
-            closeEvidence()
             let scroll = table?.enclosingScrollView as? NativeFileScrollView
             let position = scroll?.retainedPosition ?? 0
             let rowHeight = max(1, (table?.rowHeight ?? 58) + (table?.intercellSpacing.height ?? 0))
@@ -114,7 +113,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.button.image = NSImage(systemSymbolName: details ? "info.circle" : "arrow.up.forward.square", accessibilityDescription: nil)
             cell.button.action = details ? #selector(showEvidence(_:)) : #selector(revealFile(_:))
             cell.button.setAccessibilityLabel(details ? "Why \(node.title) is listed" : "Show \(node.title) in Finder")
-            cell.button.toolTip = details ? "Why this file is listed" : "Show in Finder"
+            cell.button.toolTip = details ? "Why this file is listed (⌘I)" : "Show in Finder"
             return cell
         }
         let cell = outlineView.makeView(withIdentifier: id, owner: self) as? NSTableCellView ?? NSTableCellView()
@@ -255,25 +254,34 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
 
     @objc private func showEvidence(_ sender: NSButton) {
         guard let node = (sender.superview as? AppFileRevealCell)?.node, isCurrent(node), sender.window?.isVisible == true else { return }
-        closeEvidence()
-        evidencePopover.behavior = .transient
-        evidencePopover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        evidencePopover.contentViewController = NSHostingController(rootView: AppFileEvidenceView(node: node, isCurrent: selectionEnabled))
-        evidencePopover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minX)
+        presentEvidence(node, fromKeyboard: NSApp.currentEvent?.type == .keyDown)
+    }
+
+    func inspectCurrent() {
+        guard let table, let node = table.item(atRow: table.selectedRow) as? AppFileNode, isCurrent(node) else { return }
+        presentEvidence(node, fromKeyboard: true)
+    }
+
+    private func presentEvidence(_ node: AppFileNode, fromKeyboard: Bool) {
+        guard node.path != nil, table?.enclosingScrollView?.isHidden == false else { return }
+        inspect(.init(node: node, fromKeyboard: fromKeyboard, restoreListFocus: { [weak self, weak node] in
+            self?.returnFocusNode = node
+        }))
+    }
+
+    func restoreListFocusIfNeeded() {
+        guard let node = returnFocusNode else { return }
+        returnFocusNode = nil
+        guard isCurrent(node), let table, let window = table.window else { return }
+        window.makeFirstResponder(table)
     }
 
     private func isCurrent(_ node: AppFileNode) -> Bool { !isDetached && nodesByKey[node.key] === node }
 
-    private func closeEvidence() {
-        evidencePopover.animates = false
-        evidencePopover.performClose(nil)
-        evidencePopover.contentViewController = nil
-    }
-
     func dismantle() {
         guard !isDetached else { return }
         isDetached = true
-        closeEvidence()
+        returnFocusNode = nil
         if let table {
             let visible = table.rows(in: table.visibleRect)
             if visible.location != NSNotFound {
@@ -288,6 +296,7 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             if let outline = table as? AppFilesOutlineView {
                 outline.toggleCurrent = nil
                 outline.copyCurrent = nil
+                outline.inspectCurrent = nil
                 outline.contextMenuProvider = nil
             }
             table.dataSource = nil
@@ -302,5 +311,6 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         nodesByKey = [:]
         selection = .constant([])
         reveal = { _ in }
+        inspect = { _ in }
     }
 }

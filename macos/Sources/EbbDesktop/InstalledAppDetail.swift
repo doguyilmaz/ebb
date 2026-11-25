@@ -21,6 +21,11 @@ struct InstalledAppDetail: View {
     private var selected: Set<String> { removal.selected.intersection(removal.inventory.removablePaths) }
 
     var body: some View {
+        AppFileEvidenceWorkspace(inventory: removal.inventory, isCurrent: !store.working, files: fileWorkspace)
+            .onChange(of: app) { removal.update($0) }
+    }
+
+    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void) -> some View {
         VStack(spacing: 0) {
             AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version) {
                 VStack(alignment: .trailing, spacing: 5) {
@@ -51,7 +56,8 @@ struct InstalledAppDetail: View {
             WorkspaceDivider()
             AppFileFilterBar(filter: $fileNavigation.filter, selection: $removal.selected, inventory: removal.inventory, canSelect: !app.apple && !store.working)
             WorkspaceDivider()
-            AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileNavigation.filter, reveal: store.reveal, selectionEnabled: !store.working)
+            AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileNavigation.filter,
+                                 reveal: store.reveal, selectionEnabled: !store.working, covered: covered, inspect: inspect)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if app.leftovers.isEmpty {
                 Text("No related files were found in this scan.")
@@ -64,7 +70,6 @@ struct InstalledAppDetail: View {
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }
-        .onChange(of: app) { removal.update($0) }
     }
 
     private func prepareReview(paths: Set<String>, source: String) {

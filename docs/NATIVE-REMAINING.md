@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.285 /531** opens Apps file details inside the detail pane. The observed pointer-open focus ring is gone, the exact association and kept reason are accessible, and Escape restores keyboard input to the file list. [Verification and remaining keyboard checks](qa/native-app-file-evidence-531.md).
+
 Checkpoint **0.8.283 /529** aligns Apps file-group selection with the data shortcuts and identifies locations that need an individual choice. The signed release fixture verified distinct routine and UUID-container reviews, then discarded both. [Verification and limits](qa/native-app-group-selection-529.md).
 
 Checkpoint **0.8.282 /528** keeps Clean up review preparation bound to the scan that supplied the findings. The selection bar flags permanent deletion before review, including checked items outside the filter. [Verification and limits](qa/native-cleanup-scan-scope-528.md).
@@ -362,7 +364,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Audit every page in first-open/loading/empty/error/result/refresh states at supported sizes and both appearances. No jump, slide, bounce, overflow or focus-ring artifacts; deliberate motion must preserve geometry.
 - [x] November 24 review follow-up: removed the shared reset that cleared a chosen popover responder and selection. Both notification orders pass against a native field editor. Narrow installed, live and Left behind profiles show both title lines above the version and actions in both appearances. The 610 × 540 profile retains four complete file rows. [Evidence](qa/native-popover-focus-and-app-identity.md).
 - [ ] Complete foreground popover acceptance with system Reduce Motion, VoiceOver and Full Keyboard Access. Verify the heading rotor and text-size behavior across the shared page and popover type scale.
-- [ ] Build 529 showed a focus ring on **Copy location** immediately after a pointer opened Apps file evidence. Check initial pointer focus, keyboard reachability and evidence text exposure in the actual popover. [Observed case](qa/native-app-group-selection-529.md#verification).
+- [x] Build 531 addresses the initial **Copy location** focus ring from build 529 by moving Apps file evidence into the right pane. A pointer open leaves Copy location unfocused. The live accessibility tree exposes the association and kept reason and hides the covered outline. Escape restores its focus. [Evidence and remaining Tab check](qa/native-app-file-evidence-531.md).
 - [x] 336 Settings: same-host saving/error/retry transitions measured and corrected; eleven related test functions passed across validation runs, live save/restoration verified. General Settings redesign remains open.
 - [x] 337 source `57d15dd`: measured and corrected scan-location resizing, history refresh-label movement and empty-to-service-card insertion. Connections now has bounded two-column content; twenty focused functions passed. [Evidence](qa/native-connections-layout.md). Prepared package and live Connections, scan-path reset and history refresh verified.
 - [ ] Continue the first-open/loading/empty/error matrix in remaining secondary tools. Connections now reserves a compact ignored-findings summary and uses existing status/Details/Retry space for read failures. Six focused test functions passed, including same-host summary transitions and all Settings pages at both test sizes/appearances. [Evidence and fixed overflow](qa/native-settings-findings-stability.md). An additional held-response 503 test verifies the real connection-error path without geometry change or writes; an 80-long-title review test verifies bounded scrolling through the last action in both appearances. Build 339 verifies native mouse hide/show and Escape dismissal. A follow-up Tab → Space route restored the suggestion successfully. Source-tested compact opening height remains stable after clearing the last suggestion; it is packaged in 340, with live placement still pending; this specific journey has not yet been repeated after capture recovered in360.
@@ -392,6 +394,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Saved-scan search with cold OS caches and shared groups, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 531 gives such evidence a full pane shared by the live library, disk-scan library and Left behind. The mounted case proves that replacing the inspection retires old evidence and preserves the draft, highlighted row and scroll position. [Evidence](qa/native-app-file-evidence-531.md).
 
 - [x] Build 529 aligns file categories and data shortcuts. Scoped group actions preserve individual selections. The **Selected** view can clear its visible chosen files. Two live review plans verified the exact bundle and container targets. [Evidence](qa/native-app-group-selection-529.md).
 
