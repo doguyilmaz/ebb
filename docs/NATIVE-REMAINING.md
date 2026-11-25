@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.234 /480** reduces warm compound-pattern search time on a million-entry scan. The broad bracket-pattern median falls from 418 to 56 ms. Differential fuzzing and 33 exact HTTP comparisons cover matching and ranked responses. [Paired measurements and verification](qa/native-glob-search-480.md).
+
 Checkpoint **0.8.233 /479** makes file-only Compare identities compact, exposes both paths in expanded view and anchors the native copies list above the optional media previews. Live file and photo transitions kept the list origin, and a seven-path review excluded the exact kept file and was discarded. [Comparison and evidence](qa/native-duplicate-file-comparison.md).
 
 Checkpoint **0.8.232 /478** distinguishes repeating a saved exact-copy search from applying current options. A saved result exposes its scope and threshold and can repeat the exact bytes or reference file in the current source. The live run verified both requests, the resulting exact pairs and four unchanged files. [Comparison and evidence](qa/native-duplicate-search-options.md).
@@ -284,10 +286,11 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Scan completion metadata in 430. Independent APFS, snapshot and capacity reads overlap. Alternating local APFS measurements retain result equality and show a lower end-to-end median on both real-metadata fixtures. The blocked-query control, cold caches and other filesystems keep their own validation scope. [Evidence](qa/native-scan-volume-timing.md).
 - [x] Release 457 short idle baseline. Three fresh saved-scan opens and a separate 50-action navigation run measured the native UI and helper separately. Larger inventories, foreground frame timing and lifetime allocations remain open. [Measurements and limits](qa/native-file-workload.md#release-idle-after-opening-a-saved-scan).
 - [x] Build 459 refreshes a changed directory inside an eligible selected local folder without a full walk. Compared paired results over 24,000 generated project folders and checked every reachable node against a complete scan in the journal regression. [Measurements and limits](qa/native-file-workload.md#selected-folder-refresh).
+- [x] Build 480 measures warm compound globs over one million stored names. Required literal bytes and a fixed ASCII suffix reduce repeated matching work. Fuzzing and exact packaged HTTP comparisons preserve matching and ranking. [Paired measurements and raw samples](qa/native-glob-search-480.md).
 
 - [ ] Cold launch/scan, large inventories, fast page changes, chart interaction and search latency: reproducible measurements and budgets. Builds359–360 add dense-map synchronous hover/label/navigation measurements; no speedup or live FPS claim. An unhelpful conditional-opacity experiment was reverted. [Scope and raw results](qa/native-chart-hover-handoff.md).
 - [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
-- [ ] Cold-load/complex-glob search, large live libraries and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
+- [ ] Cold search loading, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 
 ## 4. Apps, removal and reference parity — open
 

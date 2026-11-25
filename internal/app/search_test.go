@@ -84,6 +84,9 @@ func BenchmarkSearchMillion(b *testing.B) {
 	a.cur.Tree.Reclaimable(a.cur.Tree.Root())
 	for _, query := range []struct{ name, value string }{
 		{"common", "cache"}, {"rare", "cache-0999999"}, {"missing", "not-present"}, {"glob", "*.bin"},
+		{"glob-prefix", "cache-07[0-9]*.bin"},
+		{"glob-suffix-miss", "cache-[0-9]*.heic"},
+		{"glob-broad", "*[1-3]??.bin"},
 	} {
 		b.Run(query.name, func(b *testing.B) {
 			b.ReportAllocs()

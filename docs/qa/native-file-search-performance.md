@@ -40,3 +40,5 @@ Live native QA used the existing isolated 318-file sample scan. `TRIP` found bot
 The shared cold `Last` load and acquisition of a held tree lock are not newly interruptible. Traversal checks provide cooperative cancellation, not a wall-clock deadline. Complex glob latency, real-disk cold loads, extensive findings/shared-block metadata and UI frame timing are not benchmarked here. Per-call allocation reductions do not prove absence of memory leaks.
 
 The installed `0.1.6` service was preserved. These fixes are verified in the new packaged/owned helper; an ordinary candidate attached to the old service retains that service's implementation. Atomic service handoff remains tracked, along with the wider product goal, in [the coverage ledger](../NATIVE-COVERAGE.md).
+
+Build 480 measures and improves warm compound pattern queries. [Paired results and correctness checks](native-glob-search-480.md).

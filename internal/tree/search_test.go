@@ -12,12 +12,13 @@ import (
 func TestFindLargestMatchesFullSortAcrossNamesAndLimits(t *testing.T) {
 	tr := synthetic(200, 10)
 	tr.Write(func(w *Writer) {
-		for i, name := range []string{"Álbum.bin", "İstanbul", "Σignal", "ſignal", "Kelvin", "UPPER.BIN", "é.bin", "É.bin", string([]byte{'x', 0xff, '.', 'b', 'i', 'n'})} {
+		for i, name := range []string{"Álbum.bin", "İstanbul", "Σignal", "ſignal", "Kelvin", "UPPER.BIN", "é.bin", "É.bin", "東京.bin", "[log]?01.bin", "tag-62.final.bin", string([]byte{'x', 0xff, '.', 'b', 'i', 'n'})} {
 			w.AddFile(tr.Root(), []byte(name), KindFile, uint64(i+1), 0, 0, 1, 0)
 		}
 	})
 	tr.Finish()
-	for _, pattern := range []string{"", "file", "FILE", "dir", "*.bin", "*.BIN", "file*", "f*0", "*0", "*", "**", "*/*", "?ignal", "[", "é", "İ", "k", "s", "σ", "\ufffd", "missing"} {
+	for _, pattern := range []string{"", "file", "FILE", "dir", "*.bin", "*.BIN", "file*", "f*0", "*0", "*", "**", "*/*", "?ignal", "[", "é", "İ", "k", "s", "σ", "\ufffd", "missing",
+		"tag-[6-9]?*.bin", "*[^A-Z]??.bin", "*??.bin", "**[Éé].bin", "*東?.bin", "\\[log]\\?[0-9][0-9].bin"} {
 		all := tr.Find(pattern, tr.Len())
 		slices.SortFunc(all, func(a, b ID) int {
 			if c := cmp.Compare(tr.Node(b).Alloc, tr.Node(a).Alloc); c != 0 {

@@ -22,6 +22,18 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 	if limit <= 0 {
 		return nil, nil
 	}
+	glob := strings.ContainsAny(pattern, "*?[")
+	var matcher searchGlob
+	var needle []byte
+	if glob {
+		var valid bool
+		matcher, valid = compileSearchGlob(pattern)
+		if !valid {
+			return nil, ctx.Err()
+		}
+	} else {
+		needle = []byte(strings.ToLower(pattern))
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	limit = min(limit, len(t.parent)-1)
@@ -29,9 +41,6 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 		return nil, nil
 	}
 	h := &searchHeap{t: t, ids: make([]ID, 0, min(limit, 64))}
-	glob := strings.ContainsAny(pattern, "*?[")
-	prefix, suffix, simpleStar := simpleSearchStar(pattern)
-	needle := []byte(strings.ToLower(pattern))
 	var folded []byte
 	visited := 0
 	for id := ID(t.first[0]); id != None; id = t.nextSearchNode(id) {
@@ -44,11 +53,7 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 		name := t.name(id)
 		var match bool
 		if glob {
-			if simpleStar {
-				match = len(name) >= len(prefix)+len(suffix) && bytes.HasPrefix(name, prefix) && bytes.HasSuffix(name, suffix) && !bytes.ContainsRune(name, '/')
-			} else {
-				match, _ = path.Match(pattern, string(name))
-			}
+			match = matcher.matches(name)
 		} else {
 			folded = appendLowerName(folded[:0], name)
 			match = bytes.Contains(folded, needle)
@@ -76,6 +81,88 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 		return nil, err
 	}
 	return h.ids, nil
+}
+
+type searchGlob struct {
+	pattern string
+	prefix  []byte
+	suffix  []byte
+	star    bool
+	tail    string
+	width   int
+}
+
+func compileSearchGlob(pattern string) (searchGlob, bool) {
+	if prefix, suffix, ok := simpleSearchStar(pattern); ok {
+		return searchGlob{prefix: prefix, suffix: suffix, star: true}, true
+	}
+	if _, err := path.Match(pattern, ""); err != nil {
+		return searchGlob{}, false
+	}
+	// Stop at syntax even when a metacharacter in the middle is escaped.
+	// The bytes outside these boundaries must be literal in every match.
+	first := strings.IndexAny(pattern, "*?[\\")
+	last := strings.LastIndexAny(pattern, "*?[]\\")
+	matcher := searchGlob{pattern: pattern, prefix: []byte(pattern[:first]), suffix: []byte(pattern[last+1:])}
+	if pattern[0] == '*' {
+		matcher.tail = strings.TrimLeft(pattern, "*")
+		matcher.width = fixedASCIITailWidth(matcher.tail)
+	}
+	return matcher, true
+}
+
+func (g searchGlob) matches(name []byte) bool {
+	if len(name) < len(g.prefix)+len(g.suffix) || !bytes.HasPrefix(name, g.prefix) || !bytes.HasSuffix(name, g.suffix) {
+		return false
+	}
+	if g.star {
+		return bytes.IndexByte(name, '/') < 0
+	}
+	if g.width > 0 {
+		start := len(name) - g.width
+		if start < 0 {
+			return false
+		}
+		// Every token consumes one byte in an ASCII suffix. A star can
+		// start inside a multibyte rune, so leave other suffixes to Go.
+		if isSearchASCII(name[start:]) {
+			if bytes.IndexByte(name[:start], '/') >= 0 {
+				return false
+			}
+			matched, _ := path.Match(g.tail, string(name[start:]))
+			return matched
+		}
+	}
+	matched, _ := path.Match(g.pattern, string(name))
+	return matched
+}
+
+// The input has already passed path.Match syntax validation. With no escapes
+// or inner stars, count a class, question mark, or ASCII literal as one token.
+func fixedASCIITailWidth(tail string) int {
+	if strings.ContainsAny(tail, "*\\") {
+		return 0
+	}
+	width := 0
+	for i := 0; i < len(tail); i++ {
+		switch {
+		case tail[i] == '[':
+			i += 1 + strings.IndexByte(tail[i+1:], ']')
+		case tail[i] >= utf8.RuneSelf:
+			return 0
+		}
+		width++
+	}
+	return width
+}
+
+func isSearchASCII(name []byte) bool {
+	for _, c := range name {
+		if c >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }
 
 // A single star between literal bytes needs no repeated glob parsing.
