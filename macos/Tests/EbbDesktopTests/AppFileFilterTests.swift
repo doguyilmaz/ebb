@@ -31,6 +31,42 @@ final class AppFileFilterTests: XCTestCase {
         XCTAssertEqual(inventory.bytes(in: selected), 30)
     }
 
+    func testHiddenSelectionNavigationPreservesTheDraftAndRestoresTheOriginalFilter() throws {
+        let inventory = inventory()
+        let filter = AppFileFilter(query: "  ByHost  ", scope: .all)
+        var navigation = AppFileFilterNavigation()
+        navigation.filter = filter
+        let selection: Set<String> = [first, second]
+        let coordinator = AppFilesOutlineCoordinator(selection: .constant(selection))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        func visiblePaths() -> Set<String> {
+            Set((0..<table.numberOfRows).compactMap { (table.item(atRow: $0) as? AppFileNode)?.path })
+        }
+        func link() -> String? {
+            navigation.selectionLink(hiddenCount: navigation.filter.hiddenSelectionCount(in: inventory, selection: selection))
+        }
+
+        coordinator.update(inventory, filter: navigation.filter)
+        XCTAssertEqual(visiblePaths(), [second])
+        XCTAssertEqual(link(), "Show 1 hidden")
+        navigation.toggleSelectionView()
+        coordinator.update(inventory, filter: navigation.filter)
+        XCTAssertEqual(visiblePaths(), selection)
+        XCTAssertEqual(coordinator.selection.wrappedValue, selection)
+        XCTAssertEqual(link(), "Back to filter")
+        navigation.toggleSelectionView()
+        coordinator.update(inventory, filter: navigation.filter)
+        XCTAssertEqual(navigation.filter, filter)
+        XCTAssertEqual(visiblePaths(), [second])
+        XCTAssertEqual(coordinator.selection.wrappedValue, selection)
+
+        navigation.toggleSelectionView()
+        navigation.filter.query = "Other search"
+        XCTAssertNil(navigation.selectionLink(hiddenCount: 0), "Manual edits replace the previous navigation state")
+    }
+
     func testFilteredCategoryToggleTouchesOnlyItsVisibleEligibleFiles() throws {
         let inventory = inventory()
         var selection: Set<String> = [first]

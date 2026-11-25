@@ -81,6 +81,29 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         }
     }
 
+    func testSelectionLinksAndKeptEvidenceFitTheNarrowDecisionBar() throws {
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            for link in ["Show 29 hidden", "Back to filter"] {
+                let view = AppRemovalDecisionBar(title: "Quit this app before reviewing removal", blocked: true,
+                    includesApp: false, selectedCount: 32, bytes: 4_290_967_296,
+                    selectionLink: link, previous: true, reviewEnabled: false, review: {}) {
+                        Button("Quit app") {}.controlSize(.large)
+                    } evidence: {
+                        Text("14 kept · Check notes").font(EbbTheme.caption)
+                    }
+                let (host, window) = AppLibraryFixture.mount(view.buttonStyle(EbbButtonStyle()),
+                    size: CGSize(width: 610, height: AppWorkspaceMetrics.footerHeight), appearance: NSAppearance(named: appearance))
+                defer { window.contentView = nil }
+                let labels = [link, "32 selected", "Previous selection", "14 kept", "Quit app", "Review app data"]
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
+                let selectionLink = try XCTUnwrap(frames[link])
+                XCTAssertFalse(selectionLink.intersects(try XCTUnwrap(frames["Quit app"])))
+                XCTAssertFalse(selectionLink.intersects(try XCTUnwrap(frames["Review app data"])))
+            }
+        }
+    }
+
     private func render(_ host: NSView, name: String, appearance: String) throws {
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)

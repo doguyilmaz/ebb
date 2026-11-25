@@ -10,7 +10,8 @@ struct InstalledAppRemovalFooter: View {
     let supportsRemoval: Bool
     let canReconnect: Bool
     let engineVersion: String
-    var hiddenSelectedCount = 0
+    var selectionLink: String? = nil
+    var toggleSelection: () -> Void = {}
     var checkingActivity = false
     let review: () -> Void
     let quit: () -> Void
@@ -19,7 +20,8 @@ struct InstalledAppRemovalFooter: View {
 
     var body: some View {
         AppRemovalDecisionBar(title: hint, blocked: app.apple || !supportsRemoval || checkingActivity || running,
-            includesApp: selected.contains(app.path), selectedCount: selected.count, bytes: bytes, hiddenCount: hiddenSelectedCount,
+            includesApp: selected.contains(app.path), selectedCount: selected.count, bytes: bytes,
+            selectionLink: selectionLink, toggleSelection: toggleSelection,
             reviewEnabled: !selected.isEmpty && !working && !checkingActivity && !running && !app.apple && supportsRemoval, review: review) {
             if !app.apple, !supportsRemoval {
                 Button("Reconnect", action: reconnect).controlSize(.large).disabled(!canReconnect)

@@ -9,7 +9,7 @@ struct LiveInstalledAppDetail: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var evidencePage: AppInspectionEvidencePage?
     @State private var showsIdentity = false
-    @State private var fileFilter = AppFileFilter()
+    @State private var fileNavigation = AppFileFilterNavigation()
     @FocusState private var evidenceFocus: AppInspectionEvidencePage?
 
     init(store: EbbStore, activity: AppActivity, app: ApplicationMetadata) {
@@ -45,10 +45,10 @@ struct LiveInstalledAppDetail: View {
         VStack(spacing: 0) {
             header
             WorkspaceDivider()
-            AppFileFilterBar(filter: $fileFilter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
+            AppFileFilterBar(filter: $fileNavigation.filter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
             WorkspaceDivider()
             if let displayed = phase.displayed {
-                AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileFilter, reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working)
+                AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileNavigation.filter, reveal: store.reveal, selectionEnabled: phase.ready != nil && !store.working)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 AppInspectionPlaceholder(title: placeholderTitle, message: placeholderMessage, showsDetails: { if case .failed = phase { true } else { false } }())
@@ -118,9 +118,10 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var footer: some View {
-        let hidden = phase.displayed.map { fileFilter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
+        let hidden = phase.displayed.map { fileNavigation.filter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
         return AppRemovalDecisionBar(title: selectionIntent, blocked: activity.isChecking || running || phase.ready == nil,
-            includesApp: selection.contains(app.path), selectedCount: selection.count, bytes: selectedBytes, hiddenCount: hidden,
+            includesApp: selection.contains(app.path), selectedCount: selection.count, bytes: selectedBytes,
+            selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() },
             previous: phase.ready == nil && phase.displayed != nil,
             reviewEnabled: !selection.isEmpty && !activity.isChecking && !running && !store.working && phase.ready != nil && store.client != nil,
             review: { if let ready = phase.ready { review(ready, paths: selection) } }) {

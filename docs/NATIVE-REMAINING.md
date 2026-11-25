@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.250 /496** opens the selected app files from the removal footer and returns to the previous search and file scope. [Verification and limits](qa/native-app-hidden-selection-496.md).
+
 Checkpoint **0.8.249 /495** binds a listed cloud folder with one targeted identity check. A failed list refresh retains the visible rows and scroll position while scan admission waits for fresh data. [Verification and limits](qa/native-storage-targeted-selection-495.md).
 
 Checkpoint **0.8.248 /494** keeps the distinguishing folder in Compare when two copies share their final folders. Each copy opens its exact recorded path from the regular and enlarged comparison. [Verification and limits](qa/native-duplicate-location-494.md).
@@ -319,6 +321,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Saved-scan search with cold OS caches and shared groups, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 496 opens all checked files from a filtered list and returns to the exact prior query and scope. The live app-data review retained both checked paths through the filter and discard. [Evidence](qa/native-app-hidden-selection-496.md).
 
 - [x] Build 420 keeps the meaning of Keep and Select for removal stable across group selection changes. Filtering and suspending selection retire older menu commands. Protected rows keep their read-only location actions. All three owned packaged-helper probes pass for installed review, absence and native observation. [Evidence](qa/native-app-file-menu-scope.md).
 

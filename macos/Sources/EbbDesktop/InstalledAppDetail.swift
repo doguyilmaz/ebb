@@ -6,7 +6,7 @@ struct InstalledAppDetail: View {
     @ObservedObject var activity: AppActivity
     let app: InstalledApp
     @StateObject private var removal: AppRemovalState
-    @State private var fileFilter = AppFileFilter()
+    @State private var fileNavigation = AppFileFilterNavigation()
 
     init(store: EbbStore, activity: AppActivity, app: InstalledApp) {
         self.store = store
@@ -49,16 +49,18 @@ struct InstalledAppDetail: View {
                 }
             }
             WorkspaceDivider()
-            AppFileFilterBar(filter: $fileFilter, selection: $removal.selected, inventory: removal.inventory, canSelect: !app.apple && !store.working)
+            AppFileFilterBar(filter: $fileNavigation.filter, selection: $removal.selected, inventory: removal.inventory, canSelect: !app.apple && !store.working)
             WorkspaceDivider()
-            AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileFilter, reveal: store.reveal, selectionEnabled: !store.working)
+            AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileNavigation.filter, reveal: store.reveal, selectionEnabled: !store.working)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             if app.leftovers.isEmpty {
                 Text("No related files were found in this scan.")
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 22).padding(.bottom, 12)
             }
             WorkspaceDivider()
-            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown", hiddenSelectedCount: fileFilter.hiddenSelectionCount(in: removal.inventory, selection: selected), checkingActivity: activity.isChecking, review: {
+            let hidden = fileNavigation.filter.hiddenSelectionCount(in: removal.inventory, selection: selected)
+            InstalledAppRemovalFooter(app: app, selected: selected, bytes: removal.inventory.bytes(in: selected), running: running, working: store.working, supportsRemoval: store.supportsAppRemovalSelection, canReconnect: store.canReconnect, engineVersion: store.status?.version ?? "unknown",
+                selectionLink: fileNavigation.selectionLink(hiddenCount: hidden), toggleSelection: { fileNavigation.toggleSelectionView() }, checkingActivity: activity.isChecking, review: {
                 prepareReview(paths: selected, source: selected.contains(app.path) ? "native-apps" : "native-app-reset")
             }, quit: { activity.requestQuit(path: app.path) }, reconnect: { Task { await store.reconnect() } })
         }

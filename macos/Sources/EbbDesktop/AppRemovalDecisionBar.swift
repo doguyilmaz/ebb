@@ -6,7 +6,8 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
     let includesApp: Bool
     let selectedCount: Int
     let bytes: UInt64
-    let hiddenCount: Int
+    var selectionLink: String? = nil
+    var toggleSelection: () -> Void = {}
     var previous = false
     let reviewEnabled: Bool
     let review: () -> Void
@@ -15,9 +16,7 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
 
     private var scope: String {
         guard selectedCount > 0 else { return "Nothing selected" }
-        let selected = "\(selectedCount.formatted()) selected · \(DiskFormat.bytes(bytes))"
-        let hidden = hiddenCount > 0 ? " · \(hiddenCount.formatted()) outside this view" : ""
-        return (previous ? "Previous selection · " : "") + selected + hidden
+        return "\(selectedCount.formatted()) selected · \(DiskFormat.bytes(bytes))"
     }
 
     var body: some View {
@@ -29,9 +28,23 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(EbbTheme.heading).lineLimit(2)
                     .foregroundStyle(blocked ? EbbTheme.secondary : EbbTheme.ink)
-                Text(scope).font(EbbTheme.caption).monospacedDigit().lineLimit(2)
-                    .foregroundStyle(EbbTheme.secondary).help(scope)
-                evidence()
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(scope).font(EbbTheme.caption).monospacedDigit().lineLimit(2)
+                        .foregroundStyle(EbbTheme.secondary).help(scope)
+                    if let selectionLink {
+                        Button(selectionLink, action: toggleSelection).buttonStyle(.borderless)
+                            .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.tide).fixedSize()
+                            .help("Switch between all selected files and the previous filter")
+                    }
+                }
+                if previous, selectedCount > 0 {
+                    HStack(spacing: 10) {
+                        Text("Previous selection").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        evidence()
+                    }
+                } else {
+                    evidence()
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             extras()
             Button(includesApp || selectedCount == 0 ? "Review removal…" : "Review app data…", action: review)
