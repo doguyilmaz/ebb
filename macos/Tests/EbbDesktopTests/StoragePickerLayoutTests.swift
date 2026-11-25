@@ -8,9 +8,11 @@ import XCTest
 final class StoragePickerLayoutTests: XCTestCase {
     func testLongLocationListReachesItsLastRowWithoutMovingActions() throws {
         let catalog = try StoragePickerFixture.catalog(count: 80)
-        let view = StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(nil), checking: false,
-            actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
-        let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 740, height: 548))
+        func panel(_ phase: StoragePickerPhase) -> StoragePickerPanel {
+            StoragePickerPanel(phase: phase, selectedID: .constant(nil), checking: false,
+                actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+        }
+        let (host, window) = AppLibraryFixture.mount(panel(.ready(catalog, legacy: false)), size: CGSize(width: 740, height: 548))
         defer { window.contentView = nil }
         let before = try RenderedViewText.frames(in: host, labels: ["Cancel"])
         let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
@@ -23,6 +25,16 @@ final class StoragePickerLayoutTests: XCTestCase {
         let last = try XCTUnwrap(after["Cloud folder 79"])
         XCTAssertTrue(scroll.convert(scroll.bounds, to: host).contains(last))
         XCTAssertEqual(try XCTUnwrap(after["Cancel"]).minY, try XCTUnwrap(before["Cancel"]).minY, accuracy: 2)
+
+        let offset = scroll.contentView.bounds.minY
+        host.rootView = AnyView(panel(.retained(catalog, refreshError: "Location read failed.")).frame(width: 740, height: 548))
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
+        XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
+        let retained = try RenderedViewText.frames(in: host, labels: ["Cloud folder 79", "Cancel", "Showing the last location list"])
+        XCTAssertNotNil(retained["Cloud folder 79"])
+        XCTAssertNotNil(retained["Showing the last location list"])
+        XCTAssertEqual(try XCTUnwrap(retained["Cancel"]).minY, try XCTUnwrap(before["Cancel"]).minY, accuracy: 2)
     }
 
     func testLoadingEmptyFailureAndLongSelectionsKeepPanelAndFooterFixed() throws {
@@ -43,6 +55,7 @@ final class StoragePickerLayoutTests: XCTestCase {
                 ("empty", .ready(empty, legacy: false), nil, false),
                 ("failed", .failed(String(repeating: "A detailed network error. ", count: 20)), nil, false),
                 ("loaded", .ready(catalog, legacy: false), "folder:" + catalog.folders[0].path, false),
+                ("retained", .retained(catalog, refreshError: "The location refresh timed out."), "folder:" + catalog.folders[0].path, false),
                 ("checking", .ready(catalog, legacy: false), "disk:" + catalog.disks[0].path, true),
                 ("placeholder", .ready(try StoragePickerFixture.catalog(state: "placeholder"), legacy: false), "folder:" + catalog.folders[0].path, false),
                 ("offline", .disconnected, nil, false)

@@ -23,9 +23,9 @@ final class StoragePickerState: ObservableObject {
         let current = UUID(); request = current
         selectionRequest = UUID()
         let previous = sourceClient === client ? selected : nil
+        let previousCatalog = sourceClient === client ? phase.catalog : nil
         if sourceClient !== client { phase = .loading; selectedID = nil }
-        else if case .ready = phase { /* Keep rows, detail and scroll position while refreshing. */ }
-        else { phase = .loading }
+        else if previousCatalog == nil { phase = .loading }
         sourceClient = client
         actionMessage = nil; checking = false; refreshing = true; prepared = nil
         defer { if request == current { refreshing = false } }
@@ -41,48 +41,34 @@ final class StoragePickerState: ObservableObject {
             } else if !loaded.sources.contains(where: { $0.id == selectedID }) { selectedID = nil }
         } catch {
             guard !Task.isCancelled, request == current else { return }
-            selectedID = nil; phase = .failed(error.localizedDescription)
+            if let previousCatalog { phase = .retained(previousCatalog, refreshError: error.localizedDescription) }
+            else { selectedID = nil; phase = .failed(error.localizedDescription) }
         }
     }
 
     // Run when a row is selected. A choice owns a descriptor/volume identity
     // before the user starts scanning; it is never replaced at scan admission.
     func inspectSelection(client: EbbClient?) async {
-        guard !checking, !refreshing, let selected, selected.canScan, let client, sourceClient === client else { return }
+        guard phase.canVerifySelection, !checking, !refreshing, let selected, selected.canScan, let client, sourceClient === client else { return }
         let current = UUID(); selectionRequest = current
         checking = true; actionMessage = nil; prepared = nil
         defer { if selectionRequest == current { checking = false } }
         do {
-            let fresh: StoragePickerSource
-            if selected.rootIdentity != nil {
-                fresh = selected
-            } else {
-                let loaded = try await read(client)
-                try Task.checkCancellation()
-                guard selectionRequest == current else { return }
-                phase = loaded
-                guard let match = loaded.sources.first(where: { $0.id == selected.id }), selected.matchesCurrent(match) else {
-                    selectedID = nil
-                    actionMessage = "This location changed. Select it again after checking the details."
-                    return
-                }
-                fresh = match
-            }
-            let request = StorageSelectionRequest(path: fresh.path, expectedObjectIdentity: fresh.objectIdentity,
-                expectedRootIdentity: fresh.rootIdentity)
+            let request = StorageSelectionRequest(path: selected.path, expectedObjectIdentity: selected.objectIdentity,
+                expectedRootIdentity: selected.rootIdentity)
             let captured: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
             try Task.checkCancellation()
             guard selectionRequest == current else { return }
-            guard captured.path == fresh.path, !captured.identity.isEmpty, captured.identity.count <= 160 else {
+            guard captured.path == selected.path, !captured.identity.isEmpty, captured.identity.utf8.count <= 160 else {
                 actionMessage = "This location couldn’t be verified. Refresh and choose it again."
                 return
             }
-            if let expected = fresh.rootIdentity, captured.identity != expected {
+            if let expected = selected.rootIdentity, captured.identity != expected {
                 selectedID = nil
                 actionMessage = "This disk changed. Refresh and choose it again."
                 return
             }
-            if let expected = fresh.objectIdentity, captured.objectIdentity != expected {
+            if let expected = selected.objectIdentity, captured.objectIdentity != expected {
                 actionMessage = "This location couldn’t be verified. Update the background service, then refresh."
                 return
             }
@@ -102,7 +88,8 @@ final class StoragePickerState: ObservableObject {
     }
 
     func preparedSelection(client: EbbClient?) -> StorageSelection? {
-        guard !checking, !refreshing, let client, sourceClient === client, let selected, let prepared, selected.path == prepared.path else { return nil }
+        guard phase.canVerifySelection, !checking, !refreshing, let client, sourceClient === client,
+              let selected, let prepared, selected.path == prepared.path else { return nil }
         return prepared
     }
 

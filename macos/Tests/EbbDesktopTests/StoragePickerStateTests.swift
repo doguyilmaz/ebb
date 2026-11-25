@@ -24,7 +24,7 @@ final class StoragePickerStateTests: XCTestCase {
         return (try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session), session)
     }
 
-    func testSelectionCapturesIdentityAndDoesNotStartScan() async throws {
+    func testFolderSelectionCapturesOnlyTheListedIdentityAndDoesNotReadTheCatalogAgain() async throws {
         let token = "ebb.storage.\(UUID())"
         await ReviewFixtureTransport.shared.register(token, reviews: [])
         await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
@@ -37,16 +37,23 @@ final class StoragePickerStateTests: XCTestCase {
         await state.inspectSelection(client: client)
         XCTAssertEqual(state.preparedSelection(client: client)?.path, folder.path)
         XCTAssertNil(state.preparedSelection(client: nil))
-        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(identity: "replacement"))
+        let displayed = state.phase
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", status: 503, data: Data(#"{"error":"Unrelated listed location failed"}"#.utf8))
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", status: 409, data: Data(#"{"code":"scan-location-changed","error":"Folder replaced"}"#.utf8))
         await state.inspectSelection(client: client)
         let rejected = state.preparedSelection(client: client)
         XCTAssertNil(rejected); XCTAssertNil(state.selectedID); XCTAssertNotNil(state.actionMessage); XCTAssertFalse(state.checking)
+        XCTAssertEqual(state.phase, displayed)
+        let requests = await ReviewFixtureTransport.shared.requests(token)
+        XCTAssertEqual(requests.filter { $0.method == "GET" }.count, 1)
+        let captures = requests.filter { $0.method == "POST" }
+        XCTAssertEqual(captures.count, 2)
+        for capture in captures {
+            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: capture.body) as? [String: String])
+            XCTAssertEqual(body, ["path": folder.path, "expectedObjectIdentity": folder.objectIdentity!])
+        }
         let writes = await ReviewFixtureTransport.shared.writes(token)
-        XCTAssertEqual(writes, ["selection"])
-        let captures = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
-        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(captures.first).body) as? [String: String])
-        XCTAssertEqual(body["path"], folder.path)
-        XCTAssertEqual(body["expectedObjectIdentity"], folder.objectIdentity)
+        XCTAssertEqual(writes, ["selection", "selection"])
         await ReviewFixtureTransport.shared.unregister(token)
     }
 
@@ -106,7 +113,7 @@ final class StoragePickerStateTests: XCTestCase {
         await gate.release(); await pending.value
         XCTAssertEqual(state.phase, current)
         state.selectedID = state.phase.sources.last?.id
-        let selectionGate = await ReviewFixtureTransport.shared.hold(newToken, endpoint: "locations")
+        let selectionGate = await ReviewFixtureTransport.shared.hold(newToken, endpoint: "selection")
         let selection = Task { await state.inspectSelection(client: new) }
         await selectionGate.waitUntilHeld()
         state.invalidate()
@@ -133,6 +140,42 @@ final class StoragePickerStateTests: XCTestCase {
         await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(identity: "replaced"))
         await gate.release(); await refresh.value
         XCTAssertNil(state.selectedID); XCTAssertNotNil(state.actionMessage); XCTAssertFalse(state.refreshing)
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testFailedRefreshRetainsRowsButRequiresFreshCatalogAndCapture() async throws {
+        let token = "ebb.storage-refresh-failure.\(UUID())"
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let catalog = try StoragePickerFixture.data()
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: catalog)
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        let captured = try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": "owned", "objectIdentity": folder.objectIdentity!])
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
+        await state.inspectSelection(client: client)
+        XCTAssertNotNil(state.preparedSelection(client: client))
+
+        let rows = state.phase.sources
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", status: 503, data: Data(#"{"error":"Refresh temporarily unavailable"}"#.utf8))
+        await state.load(client: client)
+        guard case .retained(_, let error) = state.phase else { return XCTFail("Expected the previous list") }
+        XCTAssertTrue(error.contains("Refresh temporarily unavailable"))
+        XCTAssertEqual(state.phase.sources, rows)
+        XCTAssertEqual(state.selected, folder)
+        XCTAssertNil(state.preparedSelection(client: client))
+        await state.inspectSelection(client: client)
+        let attempts = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(attempts, ["selection"])
+
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: catalog)
+        await state.load(client: client)
+        XCTAssertEqual(state.selected, folder)
+        XCTAssertNil(state.preparedSelection(client: client))
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.preparedSelection(client: client)?.identity, "owned")
         await ReviewFixtureTransport.shared.unregister(token)
     }
     func testFailedCaptureNeverReusesAnEarlierPreparedIdentityOrDowngrades() async throws {

@@ -39,13 +39,19 @@ struct StorageDiscoveryDetails: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else if case .failed(let message) = phase {
-                WorkspaceScrollView {
-                    Text(message).font(.system(size: 13)).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 6)
-                }.frame(maxHeight: .infinity)
+                errorDetail(message)
+            } else if case .retained(_, let message) = phase {
+                errorDetail(message)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+    }
+
+    private func errorDetail(_ message: String) -> some View {
+        WorkspaceScrollView {
+            Text(message).font(.system(size: 13)).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 6)
+        }.frame(maxHeight: .infinity)
     }
 
     private func title(for reason: String) -> String {

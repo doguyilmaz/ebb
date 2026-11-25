@@ -52,7 +52,8 @@ struct StoragePickerPanel: View {
                 }.keyboardShortcut(.cancelAction)
                 Button(checking ? "Checking…" : "Scan location", action: scan)
                     .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                    .disabled(showingDetails || checking || refreshing || busy || !selectionReady || selected?.canScan != true).frame(width: 126)
+                    .disabled(showingDetails || checking || refreshing || busy || !phase.canVerifySelection || !selectionReady || selected?.canScan != true)
+                    .frame(width: 126)
             }.frame(height: 32)
         }.padding(24).frame(width: 740, height: 548)
             .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
@@ -65,7 +66,7 @@ struct StoragePickerPanel: View {
         HStack(alignment: .top, spacing: 24) {
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    if case .ready(let catalog, _) = phase {
+                    if let catalog = phase.catalog {
                         if !catalog.disks.isEmpty {
                             groupTitle("Disks")
                             ForEach(catalog.disks) { disk in row(.disk(disk)) }
