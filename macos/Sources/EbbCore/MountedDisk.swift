@@ -8,4 +8,5 @@ public struct MountedDisk: Decodable, Sendable, Equatable, Identifiable {
     public let readOnly: Bool
     public let network: Bool
     public let fs: String
+    public let scanIdentity: String?
 }

@@ -21,7 +21,7 @@ struct StoragePickerPanel: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Choose a scan location").font(EbbTheme.title)
-                    Text("Your Mac, a connected disk, or a folder you choose.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                    Text("This Mac, connected disks, and cloud folders.").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer()
                 Button(action: refresh) { Image(systemName: "arrow.clockwise").frame(width: 20, height: 20) }

@@ -98,3 +98,39 @@ func TestStorageSelectionBindsCatalogObservationWithoutStartingScan(t *testing.T
 		}
 	}
 }
+
+func TestStorageSelectionRefusesRootReplacedAfterCatalog(t *testing.T) {
+	c, root := scanned(t)
+	t.Cleanup(func() { <-c.app.BeginShutdown() })
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, err := c.app.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]string{"path": root})
+	code, selected := c.post("/api/v1/storage/selection", "", true, string(body))
+	identity, ok := selected["identity"].(string)
+	if code != 200 || !ok || identity == "" {
+		t.Fatalf("initial root capture: %d %+v", code, selected)
+	}
+	body, _ = json.Marshal(map[string]string{"path": root, "expectedRootIdentity": identity})
+	if code, current := c.post("/api/v1/storage/selection", "", true, string(body)); code != 200 || current["identity"] != identity {
+		t.Fatalf("matching root capture: %d %+v", code, current)
+	}
+	if err := os.Rename(root, root+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if code, changed := c.post("/api/v1/storage/selection", "", true, string(body)); code != 409 || changed["code"] != "scan-location-changed" {
+		t.Fatalf("the listed root was silently replaced: %d %+v", code, changed)
+	}
+	last, err := c.app.Last()
+	if err != nil || last.Meta.ID != previous.Meta.ID || c.app.ScanState().Running {
+		t.Fatalf("metadata selection changed the saved scan: %v", err)
+	}
+}

@@ -204,4 +204,50 @@ final class StoragePickerStateTests: XCTestCase {
         await ReviewFixtureTransport.shared.unregister(token)
     }
 
+    func testDiskIntakeMatchesTheListedRootWithoutReadingTheCatalogAgain() async throws {
+        let token = "ebb.storage-disk-intake.\(UUID())"
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        await state.load(client: client)
+        let disk = try XCTUnwrap(state.phase.sources.first { $0.path == "/Volumes/Studio Archive" })
+        let listedIdentity = try XCTUnwrap(disk.rootIdentity)
+        state.selectedID = disk.id
+        for current in [listedIdentity, "mac1:1:2:0:replacement"] {
+            let capture = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": current, "objectIdentity": "1:2"])
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", data: capture)
+            await state.inspectSelection(client: client)
+            XCTAssertEqual(state.preparedSelection(client: client)?.identity, current == listedIdentity ? listedIdentity : nil)
+        }
+        XCTAssertNil(state.selectedID)
+        XCTAssertTrue(state.actionMessage?.contains("Refresh") == true)
+        let requests = await ReviewFixtureTransport.shared.requests(token)
+        XCTAssertEqual(requests.filter { $0.method == "GET" }.count, 1)
+        let captures = requests.filter { $0.method == "POST" }
+        XCTAssertEqual(captures.count, 2)
+        for request in captures {
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.body) as? [String: String])
+            XCTAssertEqual(body, ["path": disk.path, "expectedRootIdentity": listedIdentity])
+        }
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testDiskWithoutAnIdentityOffersExplicitFolderChoiceWithoutCapturing() async throws {
+        let token = "ebb.storage-unverified-disk.\(UUID())"
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(diskIdentity: nil))
+        let state = StoragePickerState(); await state.load(client: client)
+        let disk = try XCTUnwrap(state.phase.sources.first)
+        state.selectedID = disk.id
+        XCTAssertFalse(disk.canScan)
+        XCTAssertTrue(disk.explanation.contains("Choose folder"))
+        await state.inspectSelection(client: client)
+        let writes = await ReviewFixtureTransport.shared.writes(token)
+        XCTAssertEqual(writes, [])
+        XCTAssertNil(state.preparedSelection(client: client))
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
 }

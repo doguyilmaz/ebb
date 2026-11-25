@@ -35,12 +35,26 @@ func scanRootIdentity(fd int) (string, uint64, error) {
 	return fmt.Sprintf("mac1:%x:%x:%x:%x", uint64(value.device), uint64(value.inode), uint32(value.generation), volume), uint64(value.device), nil
 }
 
-func captureScanRootIdentity(path string) (string, error) {
+func captureScanRootIdentity(path string, mounted bool) (string, error) {
 	fd, err := scanRootOpen(path, true)
 	if err != nil {
 		return "", err
 	}
 	defer syscall.Close(fd)
+	if mounted {
+		var fs syscall.Statfs_t
+		if err := syscall.Fstatfs(fd, &fs); err != nil {
+			return "", err
+		}
+		if len(path) >= len(fs.Mntonname) || fs.Mntonname[len(path)] != 0 {
+			return "", ErrScanRootChanged
+		}
+		for i := range len(path) {
+			if byte(fs.Mntonname[i]) != path[i] {
+				return "", ErrScanRootChanged
+			}
+		}
+	}
 	identity, _, err := scanRootIdentity(fd)
 	return identity, err
 }

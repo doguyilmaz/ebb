@@ -66,6 +66,32 @@ func TestCatalogSeparatesConventionsNativeFlagsAndUnknowns(t *testing.T) {
 	}
 }
 
+func TestCatalogCapturesOnlyVerifiedLocalMounts(t *testing.T) {
+	var captured []string
+	r := reader{
+		now: time.Now,
+		disks: func() []volume.Disk {
+			return []volume.Disk{{Path: "/Volumes/Ready"}, {Path: "/Volumes/Offline", Network: true}, {Path: "/Volumes/Detached"}}
+		},
+		names:   func(context.Context, string, int) ([]string, bool, error) { return nil, false, os.ErrNotExist },
+		observe: func(context.Context, string) (walk.StorageFolder, error) { return walk.StorageFolder{}, os.ErrNotExist },
+		captureDisk: func(_ context.Context, path string) (string, error) {
+			captured = append(captured, path)
+			if path == "/Volumes/Ready" {
+				return "mac1:1:2:0:fixture", nil
+			}
+			return "", walk.ErrScanRootChanged
+		},
+	}
+	got, err := discover(context.Background(), "/home", r)
+	if err != nil || len(got.Disks) != 3 || !reflect.DeepEqual(captured, []string{"/Volumes/Ready", "/Volumes/Detached"}) {
+		t.Fatalf("mount observations: %+v %+v %v", got.Disks, captured, err)
+	}
+	if got.Disks[0].ScanIdentity != "mac1:1:2:0:fixture" || got.Disks[1].ScanIdentity != "" || got.Disks[2].ScanIdentity != "" {
+		t.Fatalf("unverified mount gained an identity: %+v", got.Disks)
+	}
+}
+
 func TestCatalogBoundsDiscoveryAndRejectsEscapingNames(t *testing.T) {
 	names := []string{"../outside", "/absolute", ".", "..", "", "nul\x00name", string([]byte{0xff})}
 	for i := 0; i < 1000; i++ {

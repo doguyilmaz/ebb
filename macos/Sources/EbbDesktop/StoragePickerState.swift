@@ -53,20 +53,33 @@ final class StoragePickerState: ObservableObject {
         checking = true; actionMessage = nil; prepared = nil
         defer { if selectionRequest == current { checking = false } }
         do {
-            let loaded = try await read(client)
-            try Task.checkCancellation()
-            guard selectionRequest == current else { return }
-            phase = loaded
-            guard let fresh = loaded.sources.first(where: { $0.id == selected.id }), selected.matchesCurrent(fresh) else {
-                selectedID = nil
-                actionMessage = "This location changed. Select it again after checking the details."
-                return
+            let fresh: StoragePickerSource
+            if selected.rootIdentity != nil {
+                fresh = selected
+            } else {
+                let loaded = try await read(client)
+                try Task.checkCancellation()
+                guard selectionRequest == current else { return }
+                phase = loaded
+                guard let match = loaded.sources.first(where: { $0.id == selected.id }), selected.matchesCurrent(match) else {
+                    selectedID = nil
+                    actionMessage = "This location changed. Select it again after checking the details."
+                    return
+                }
+                fresh = match
             }
-            let captured: StorageSelection = try await client.post("/storage/selection", body: StorageSelectionRequest(path: fresh.path, expectedObjectIdentity: fresh.objectIdentity), timeout: 12)
+            let request = StorageSelectionRequest(path: fresh.path, expectedObjectIdentity: fresh.objectIdentity,
+                expectedRootIdentity: fresh.rootIdentity)
+            let captured: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
             try Task.checkCancellation()
             guard selectionRequest == current else { return }
             guard captured.path == fresh.path, !captured.identity.isEmpty, captured.identity.count <= 160 else {
                 actionMessage = "This location couldn’t be verified. Refresh and choose it again."
+                return
+            }
+            if let expected = fresh.rootIdentity, captured.identity != expected {
+                selectedID = nil
+                actionMessage = "This disk changed. Refresh and choose it again."
                 return
             }
             if let expected = fresh.objectIdentity, captured.objectIdentity != expected {

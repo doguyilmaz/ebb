@@ -21,11 +21,16 @@ import (
 const discoveryLimit = 64
 
 type Catalog struct {
-	CheckedAt time.Time     `json:"checkedAt"`
-	Disks     []volume.Disk `json:"disks"`
-	Folders   []Folder      `json:"folders"`
-	Issues    []Issue       `json:"issues"`
-	Truncated bool          `json:"truncated"`
+	CheckedAt time.Time `json:"checkedAt"`
+	Disks     []Disk    `json:"disks"`
+	Folders   []Folder  `json:"folders"`
+	Issues    []Issue   `json:"issues"`
+	Truncated bool      `json:"truncated"`
+}
+
+type Disk struct {
+	volume.Disk
+	ScanIdentity string `json:"scanIdentity,omitempty"`
 }
 
 type Folder struct {
@@ -50,10 +55,11 @@ type Issue struct {
 }
 
 type reader struct {
-	observe func(context.Context, string) (walk.StorageFolder, error)
-	names   func(context.Context, string, int) ([]string, bool, error)
-	disks   func() []volume.Disk
-	now     func() time.Time
+	observe     func(context.Context, string) (walk.StorageFolder, error)
+	names       func(context.Context, string, int) ([]string, bool, error)
+	disks       func() []volume.Disk
+	now         func() time.Time
+	captureDisk func(context.Context, string) (string, error)
 }
 
 // Discover inspects fixed conventional paths and at most 64 immediate names in
@@ -61,7 +67,8 @@ type reader struct {
 // contents or infer that a conventionally named folder belongs to an app.
 // Custom roots remain an explicit chooser task, not a recursive home search.
 func Discover(ctx context.Context, home string) (Catalog, error) {
-	return discover(ctx, home, reader{walk.ObserveStorageFolder, walk.StorageFolderNames, volume.Disks, time.Now})
+	return discover(ctx, home, reader{observe: walk.ObserveStorageFolder, names: walk.StorageFolderNames,
+		disks: volume.Disks, now: time.Now, captureDisk: walk.CaptureMountedScanRootIdentity})
 }
 
 func discover(ctx context.Context, home string, r reader) (Catalog, error) {
@@ -71,9 +78,22 @@ func discover(ctx context.Context, home string, r reader) (Catalog, error) {
 	if !filepath.IsAbs(home) || filepath.Clean(home) != home || len(home) > 3072 || !utf8.ValidString(home) || strings.ContainsRune(home, 0) {
 		return Catalog{}, os.ErrInvalid
 	}
-	out := Catalog{CheckedAt: r.now().UTC(), Disks: r.disks(), Folders: []Folder{}, Issues: []Issue{}}
-	if out.Disks == nil {
-		out.Disks = []volume.Disk{}
+	disks := r.disks()
+	out := Catalog{CheckedAt: r.now().UTC(), Disks: make([]Disk, 0, len(disks)), Folders: []Folder{}, Issues: []Issue{}}
+	for _, disk := range disks {
+		entry := Disk{Disk: disk}
+		// The mount list comes from nonblocking metadata. Leave network
+		// volumes for explicit folder selection, which can prompt for access.
+		if !disk.Network && r.captureDisk != nil {
+			identity, err := r.captureDisk(ctx, disk.Path)
+			if ctx.Err() != nil {
+				return Catalog{}, ctx.Err()
+			}
+			if err == nil {
+				entry.ScanIdentity = identity
+			}
+		}
+		out.Disks = append(out.Disks, entry)
 	}
 	add := func(path, name, origin string) error {
 		if err := ctx.Err(); err != nil {

@@ -34,7 +34,7 @@ enum StoragePickerSource: Equatable, Identifiable {
     }
     var canScan: Bool {
         switch self {
-        case .disk: return true
+        case .disk: return rootIdentity != nil
         case .folder(let value): return value.state == "observed" && value.observation?.identity.isEmpty == false
         }
     }
@@ -42,10 +42,17 @@ enum StoragePickerSource: Equatable, Identifiable {
         guard case .folder(let value) = self else { return nil }
         return value.observation?.identity
     }
+    var rootIdentity: String? {
+        guard case .disk(let value) = self, let identity = value.scanIdentity,
+              !identity.isEmpty, identity.utf8.count <= 160 else { return nil }
+        return identity
+    }
     var explanation: String {
         switch self {
         case .disk(let value):
-            return value.network ? "Keep this volume connected while scanning. Network access can take longer." : "See how space is used on this disk. Scanning does not remove files."
+            if value.network { return "Use Choose folder to select this network disk in Finder. Keep it connected while scanning." }
+            if rootIdentity == nil { return "This disk couldn’t be verified from the list. Reconnect it and refresh, or select it using Choose folder." }
+            return "Keep this disk connected while scanning. A scan reads its contents to show what takes up space."
         case .folder(let value):
             if value.state == "placeholder" { return "Download this folder in Finder first, then refresh this list. ebb does not download files to populate this list." }
             if !canScan { return "Open the location in Finder to check access, or choose a folder yourself. Refresh after resolving access." }
@@ -62,9 +69,7 @@ enum StoragePickerSource: Equatable, Identifiable {
         case (.folder(let before), .folder(let after)):
             return before.path == after.path && before.observation == after.observation && other.canScan
         case (.disk(let before), .disk(let after)):
-            // Free space changes normally; this checks mount-list continuity,
-            // not a durable volume UUID or permission for cleanup.
-            return before.path == after.path && before.fs == after.fs && before.boot == after.boot && before.readOnly == after.readOnly && before.network == after.network && before.name == after.name
+            return before.path == after.path && before.scanIdentity == after.scanIdentity
         default: return false
         }
     }

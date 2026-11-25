@@ -16,6 +16,7 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 	var req struct {
 		Path                   string `json:"path"`
 		ExpectedObjectIdentity string `json:"expectedObjectIdentity,omitempty"`
+		ExpectedRootIdentity   string `json:"expectedRootIdentity,omitempty"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
@@ -24,11 +25,12 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 	if err != nil {
 		return nil, coded(http.StatusConflict, "scan-location-unavailable", "this location could not be bound for scanning; check its availability and choose it again")
 	}
-	// Bind a catalog folder observation to the same descriptor observation,
-	// rather than recapturing a replacement between catalog refresh and intake.
+	// Match the catalog observation before passing the captured identity on to
+	// scan admission. The identity is from the same descriptor in both checks.
 	parts := strings.Split(identity, ":")
-	if req.ExpectedObjectIdentity != "" && (len(parts) != 5 || parts[0] != "mac1" || parts[1]+":"+parts[2] != req.ExpectedObjectIdentity) {
-		return nil, coded(http.StatusConflict, "scan-location-changed", "this folder changed after it was listed; refresh and choose it again")
+	if (req.ExpectedRootIdentity != "" && req.ExpectedRootIdentity != identity) ||
+		(req.ExpectedObjectIdentity != "" && (len(parts) != 5 || parts[0] != "mac1" || parts[1]+":"+parts[2] != req.ExpectedObjectIdentity)) {
+		return nil, coded(http.StatusConflict, "scan-location-changed", "this location changed after it was listed; refresh and choose it again")
 	}
 	return struct {
 		Path           string `json:"path"`

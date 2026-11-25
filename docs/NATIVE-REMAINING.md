@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.219 /465** binds local disk rows in the location chooser to the filesystem identity observed in the catalog. A replacement at the same path requires a refreshed list and explicit reselection. The live APFS image swap preserved the saved scan and verified recovery. Connections and Spotlight disk shortcuts still have their earlier intake path. [Evidence and remaining scope](qa/native-bound-source-picker.md#mounted-disk-choice).
+
 Checkpoint **0.8.218 /464** keeps both inspected copies in the comparison when they swap roles. Zoom stays with the file, and the copies list marks the displayed extra. The match review shows its exact extra-copy count before opening. [Evidence and limits](qa/native-decision-journeys.md#keeper-switch-and-review-scope).
 
 Checkpoint **0.8.217 /463** changes Rings, Blocks and Columns in the same native map, keeping the Contents viewport in place and retiring actions from the previous chart. Rings anchors its center text while hover details change. Branch highlighting writes only the opacity changes and uses the hierarchy prepared with the geometry. [Regression and component timing evidence](qa/native-browse-mode-continuity.md).
