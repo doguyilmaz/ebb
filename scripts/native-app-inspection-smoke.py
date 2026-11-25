@@ -220,6 +220,12 @@ def run_owned(engine, scratch, owner):
             def review(identifier, paths):
                 code, plan = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(path) for path in paths], "source": "native-app-smoke"})
                 check(code == 200 and plan["needsApproval"], "owned private review was not created with explicit approval")
+                scope = plan.get("appReview", {})
+                check(scope.get("path") == str(app) and scope.get("name") == "Ebb Inspection Fixture" and scope.get("applicationMissing") is False, "review lost its installed-app identity")
+                outside = {location["path"]: location["reason"] for location in scope.get("outside", [])}
+                check(not {str(path) for path in paths} & outside.keys(), "a selected path was described as outside the review")
+                check((str(app) in outside) == (app not in paths), "the review misidentified whether it included the app")
+                check(all(outside.get(str(file.parent)) for file in group_files), "review lost the reasons for keeping shared files")
                 check(all(not item.get("blocked") for item in plan["items"]), "owned private review contains a blocked item")
                 for item in plan["items"]:
                     context = item.get("appContext", {})
@@ -231,7 +237,7 @@ def run_owned(engine, scratch, owner):
                     if item["path"] in {str(file) for file in history_lists}:
                         check(context.get("relation") == "recent-documents", "review lost its personal-history relationship")
                 code, saved = request(base, token, "GET", "/plans/" + plan["id"])
-                check(code == 200 and saved["items"] == plan["items"], "saved review changed its recorded item context")
+                check(code == 200 and saved["items"] == plan["items"] and saved.get("appReview") == scope, "saved review changed its recorded item context or scope")
                 code, _ = request(base, token, "POST", "/plans/" + plan["id"] + "/approve")
                 check(code == 200, "owned private review could not be approved")
                 return plan

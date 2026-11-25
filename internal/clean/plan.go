@@ -57,7 +57,8 @@ type Plan struct {
 	NeedsApproval bool      `json:"needsApproval"`
 	Approved      bool      `json:"approved"`
 	// DuplicateKeepPaths comes from the same verified groups as Items.
-	DuplicateKeepPaths []string `json:"duplicateKeepPaths,omitempty"`
+	DuplicateKeepPaths []string        `json:"duplicateKeepPaths,omitempty"`
+	AppReview          *AppReviewScope `json:"appReview,omitempty"`
 }
 
 // ReleaseAppInspectionProofs releases the private app and service checks

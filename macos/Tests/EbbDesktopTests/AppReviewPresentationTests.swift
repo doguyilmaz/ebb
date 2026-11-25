@@ -150,6 +150,49 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testAppReviewShowsItsOutcomeAndOutsideLocationsInBothAppearances() throws {
+        let name = "Northwind Studio 編集・記録 " + String(repeating: "Extended Production Workspace ", count: 7)
+        let app = "/SampleDisk/Apps/Harbor Studio.app"
+        let kept = AppReviewLocation(path: "/SampleDisk/Library/Groups/Studio Shared", reason: "Shared with another app.")
+        let scope = AppReviewScope(name: name, path: app, applicationMissing: false, complete: false, outside: [kept])
+        let data = PlanItem(path: container, bytes: 8192, safety: "caution", action: .init(kind: "trash"),
+                            appContext: .init(name: name, role: "data", relation: "container-metadata"))
+        let bundle = PlanItem(path: app, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        let protected = PlanItem(path: app, safety: "caution", action: .init(kind: "trash"), blocked: "This app is protected.")
+        for scheme in [ColorScheme.light, .dark] {
+            for (item, outcome) in [(data, "The app stays installed"), (bundle, "The app moves to Trash"), (protected, "The app stays installed")] {
+                let size = CGSize(width: 820, height: 474)
+                let plan = Plan(id: "scoped", created: "", expires: "2100-01-01T00:00:00Z", source: "native-apps",
+                                items: [item], bytes: item.bytes, needsApproval: true, appReview: scope)
+                let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+                let (host, window) = AppLibraryFixture.mount(view, size: size,
+                    appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let labels = [outcome, "Partial check", "1 outside this review", "File and location"]
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertNotNil(frames[label], label) }
+                let outside = try XCTUnwrap(frames["1 outside this review"])
+                XCTAssertLessThan(outside.maxX, size.width - 20)
+                XCTAssertLessThan(try XCTUnwrap(frames[outcome]).maxX, outside.minX)
+                let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+                XCTAssertLessThanOrEqual(try XCTUnwrap(scroll.documentView).bounds.height, scroll.contentView.bounds.height + 1)
+                if item == data, let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
+                        .appendingPathComponent("app-review-outside-\(scheme == .dark ? "dark" : "light").png"))
+                }
+            }
+        }
+
+        let panel = PlanKeptLocationsView(paths: [kept.path], onClose: {}, title: "Outside this review", reasons: [kept.path: kept.reason])
+        let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 820, height: 270))
+        defer { window.contentView = nil }
+        let labels = ["Back to items", "Outside this review", "Copy location", kept.path, kept.reason]
+        let frames = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(frames[label], label) }
+    }
+
     func testReviewShowsTheActualActionAndRecoveryAboveTheSameFooter() throws {
         let size = CGSize(width: 820, height: 450)
         let fixtures = [

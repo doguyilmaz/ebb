@@ -481,6 +481,19 @@ export interface PlanItem {
   appContext?: AppReviewContext | null;
 }
 
+export interface AppReviewLocation {
+  path: string;
+  reason: string;
+}
+
+export interface AppReviewScope {
+  name: string;
+  path: string;
+  applicationMissing: boolean;
+  complete: boolean;
+  outside?: AppReviewLocation[] | null;
+}
+
 export interface Plan {
   id: string;
   created: string;
@@ -491,6 +504,7 @@ export interface Plan {
   needsApproval: boolean;
   approved: boolean;
   duplicateKeepPaths?: string[] | null;
+  appReview?: AppReviewScope | null;
 }
 
 export interface PendingPlans {

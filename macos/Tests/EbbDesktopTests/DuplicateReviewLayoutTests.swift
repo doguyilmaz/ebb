@@ -44,7 +44,7 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             XCTAssertLessThan(control.maxX, 820 - 12)
 
             let title = "Copies staying in place"
-            let details = PlanKeptCopiesView(paths: paths) {}
+            let details = PlanKeptLocationsView(paths: paths, onClose: {})
                 .font(EbbTheme.body).environment(\.colorScheme, scheme)
             let (listHost, listWindow) = AppLibraryFixture.mount(details, size: CGSize(width: 820, height: 230))
             defer { listWindow.contentView = nil }

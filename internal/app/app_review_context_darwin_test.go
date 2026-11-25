@@ -40,6 +40,16 @@ func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *t
 	if len(plan.Items) != 2 {
 		t.Fatalf("unexpected review targets: %+v", plan.Items)
 	}
+	if plan.AppReview == nil || plan.AppReview.Path != application || plan.AppReview.ApplicationMissing {
+		t.Fatalf("missing installed-app scope: %+v", plan.AppReview)
+	}
+	outside := map[string]string{}
+	for _, location := range plan.AppReview.Outside {
+		outside[location.Path] = location.Reason
+	}
+	if outside[application] == "" || outside[preferences] == "" || outside[container] != "" || outside[registration] != "" {
+		t.Fatalf("unexpected locations outside selection: %v", outside)
+	}
 	for _, item := range plan.Items {
 		context := item.AppContext
 		if context == nil || context.Name != "Notely" || context.Role != "data" {
@@ -63,7 +73,7 @@ func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *t
 		t.Fatal(err)
 	}
 	encoded, err := json.Marshal(saved)
-	if err != nil || !strings.Contains(string(encoded), `"appContext"`) || strings.Contains(string(encoded), "must-not-be-carried-into-review") {
+	if err != nil || !strings.Contains(string(encoded), `"appContext"`) || !strings.Contains(string(encoded), `"appReview"`) || strings.Contains(string(encoded), "must-not-be-carried-into-review") {
 		t.Fatalf("review serialization: %s %v", encoded, err)
 	}
 	// Presentation fields cannot replace the private identity proof, even if a
@@ -72,6 +82,7 @@ func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *t
 		plan.Items[index].AppContext.Identifier = "com.example.Other"
 		plan.Items[index].AppContext.Program = preferences
 	}
+	plan.AppReview.Outside = append(plan.AppReview.Outside, clean.AppReviewLocation{Path: container, Reason: "untrusted display metadata"})
 	changed := strings.ReplaceAll(string(metadataBytes), "com.example.Notely", "com.example.Other")
 	if err := os.WriteFile(metadata, []byte(changed), 0600); err != nil {
 		t.Fatal(err)

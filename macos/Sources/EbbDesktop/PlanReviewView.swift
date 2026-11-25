@@ -27,11 +27,13 @@ struct PlanReviewView: View {
     @State private var details: Details?
     @FocusState private var focusedDetailButton: Int?
     @FocusState private var keptCopiesFocused: Bool
+    @FocusState private var outsideAppReviewFocused: Bool
     @State private var showingExecutionIssue = false
 
     private enum Details {
         case item(Int)
         case keptCopies
+        case outsideAppReview
     }
 
     init(store: EbbStore, plan: Plan, approveOnly: Bool) {
@@ -55,6 +57,10 @@ struct PlanReviewView: View {
     private var busy: Bool { running || discarding }
     private var reviewExpired: Bool { deadlineReached || (expiration ?? .distantPast) <= Date() }
     private var readingDetails: Bool { details != nil }
+    private var readingOutsideAppReview: Bool {
+        if case .outsideAppReview = details { return true }
+        return false
+    }
     private var canConfirm: Bool {
         !busy && !finished && !approvedElsewhere && !readingDetails && !store.cleaning && !invalidReview &&
             !sourceChanged && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
@@ -62,7 +68,8 @@ struct PlanReviewView: View {
     private var groupsActions: Bool { actions.tallies.count > 1 }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
-        return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings)
+        let appEvidence: CGFloat = plan.appReview != nil && plan.items.count == 1 && !approveOnly ? 24 : 0
+        return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings + appEvidence)
     }
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
@@ -83,6 +90,15 @@ struct PlanReviewView: View {
     var body: some View {
         ScrollViewReader { scroll in review(using: scroll) }
             .frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
+            .opacity(readingOutsideAppReview ? 0 : 1).allowsHitTesting(!readingOutsideAppReview)
+            .accessibilityHidden(readingOutsideAppReview)
+            .overlay {
+                if readingOutsideAppReview, let scope = plan.appReview {
+                    PlanKeptLocationsView(paths: scope.outside.map(\.path), onClose: closeDetails,
+                        title: "Outside this review", reasons: Dictionary(scope.outside.map { ($0.path, $0.reason) }, uniquingKeysWith: { first, _ in first }))
+                        .transition(.opacity)
+                }
+            }
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
             .task(id: expirationCheck) { await observeExpiration() }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
@@ -103,7 +119,13 @@ struct PlanReviewView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(EbbTheme.display).tracking(-0.65).accessibilityAddTraits(.isHeader)
                 Group {
-                    if !finished, let retainedApplication {
+                    if !finished, !approveOnly, let scope = plan.appReview {
+                        PlanAppReviewHeader(scope: scope,
+                            applicationItem: plan.items.first(where: { $0.path == scope.path }),
+                            unavailable: busy || readingDetails, focus: $outsideAppReviewFocused) {
+                            EbbMotion.disclose(reduceMotion: reduceMotion) { details = .outsideAppReview }
+                        }.accessibilityHidden(readingDetails)
+                    } else if !finished, let retainedApplication {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("The app stays installed. Review the selected data below.")
                                 .fontWeight(.medium)
@@ -147,9 +169,9 @@ struct PlanReviewView: View {
                     PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, onClose: closeDetails)
                         .transition(.opacity)
                 case .keptCopies:
-                    PlanKeptCopiesView(paths: plan.duplicateKeepPaths, onClose: closeDetails)
+                    PlanKeptLocationsView(paths: plan.duplicateKeepPaths, onClose: closeDetails)
                         .transition(.opacity)
-                case nil:
+                case .outsideAppReview, nil:
                     EmptyView()
                 }
             }
@@ -333,6 +355,7 @@ struct PlanReviewView: View {
         switch previous {
         case .item(let index): focusedDetailButton = index
         case .keptCopies: keptCopiesFocused = true
+        case .outsideAppReview: outsideAppReviewFocused = true
         case nil: break
         }
     }

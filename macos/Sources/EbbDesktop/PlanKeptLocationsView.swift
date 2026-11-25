@@ -1,8 +1,10 @@
 import SwiftUI
 
-struct PlanKeptCopiesView: View {
+struct PlanKeptLocationsView: View {
     let paths: [String]
     let onClose: () -> Void
+    var title = "Copies staying in place"
+    var reasons: [String: String] = [:]
     @FocusState private var backFocused: Bool
 
     var body: some View {
@@ -14,8 +16,8 @@ struct PlanKeptCopiesView: View {
                         .padding(.horizontal, 7).frame(height: 26)
                 }
                 .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: backFocused))
-                .focused($backFocused)
-                Text("Copies staying in place").font(EbbTheme.heading)
+                .focused($backFocused).modifier(QuietFocusStyle())
+                Text(title).font(EbbTheme.heading)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
             }.padding(.horizontal, 24).frame(height: 46)
@@ -24,11 +26,17 @@ struct PlanKeptCopiesView: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(paths, id: \.self) { path in
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(EbbTheme.tide)
+                            Image(systemName: reasons[path] == nil ? "checkmark.circle.fill" : "minus.circle")
+                                .foregroundStyle(reasons[path] == nil ? EbbTheme.tide : EbbTheme.secondary)
                                 .padding(.top, 2)
                                 .accessibilityHidden(true)
-                            PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent)
+                            VStack(alignment: .leading, spacing: 6) {
+                                PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent)
+                                if let reason = reasons[path] {
+                                    Text(reason).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
                         .padding(.vertical, 12)
                         .overlay(alignment: .bottom) { WorkspaceDivider() }

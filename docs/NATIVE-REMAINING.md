@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.310 /556** shows the app's outcome and the exact recorded locations outside a live removal review. The full-pane list keeps the review frame fixed and Escape returns to the original action. [Native screenshots and verification](qa/native-app-review-scope-556.md).
+
 Checkpoint **0.8.308 /554** stores each pending scan name with its shared parent path and releases popped queue references. In the paired signed-helper wide-folder fixture, median peak footprint fell from 66.42 to 48.05 MiB with matching saved trees. [Measurements and verification](qa/native-wide-scan-memory-554.md).
 
 Checkpoint **0.8.307 /553** avoids repeated saved-tree walks during live Browse directory reads. In the bound 10,499-item fixture the full list median fell from 114.54 to 20.40 ms, with matching API responses. [Measurements and limits](qa/native-browse-directory-553.md).
@@ -436,9 +438,12 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 - [ ] Cold launch/scan, large inventories, fast page changes, chart interaction and search latency: reproducible measurements and budgets. Builds359–360 add dense-map synchronous hover/label/navigation measurements; no speedup or live FPS claim. An unhelpful conditional-opacity experiment was reverted. [Scope and raw results](qa/native-chart-hover-handoff.md).
 - [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
+- [ ] Verify FSEvents lifecycle drainage after scan replacement. During 556 verification, the serial Go suite observed a leftover fence directory at selected-root test teardown. The active `Watch` loop joins its current stream on cancellation, while replacing a stream cancels the previous one without joining it. `BeginShutdown` only waits for admitted operations. Reproduce with a held watcher and verify that retired streams finish cleanup before the owner releases the state directory. [Run results](qa/native-app-review-scope-556.md#scope-and-verification).
 - [ ] Saved-scan search with cold OS caches and shared groups, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 556 keeps the live inspection scope beside the final removal decision. The native fixture verifies complete excluded paths and reasons, confirmation isolation and focus return. [Verification](qa/native-app-review-scope-556.md).
 
 - [x] Build 537 opens helper evidence inside the live, saved and Left behind app panes. The dedicated Background helpers handoff opens the exact current configuration. [Verification and limits](qa/native-app-helper-pane-537.md).
 
