@@ -58,10 +58,12 @@ struct CleanupWorkspaceLayoutTests {
             let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
             let area = CGRect(x: 435, y: 112, width: 670, height: 582)
             let labels = ["Cleanup summary", "Available to review", "Guidance only", "Ignored", "Delete permanently", "Review this item"]
-            let initial = try RenderedViewText.frames(in: host, labels: labels, region: area)
+            let actionLabels = ["3 to Trash", "1 permanent deletion"]
+            let initial = try RenderedViewText.frames(in: host, labels: labels + actionLabels, region: area)
             #expect(outline.selectedRow == -1)
             #expect(store.selectedFindings.isEmpty)
             for label in labels.prefix(4) { #expect(initial[label] != nil, "\(label) · \(appearance)") }
+            for label in actionLabels { #expect(initial[label] != nil, "\(label) · \(appearance)") }
             #expect(initial["Delete permanently"] == nil)
             #expect(initial["Review this item"] == nil)
             let outlineScroll = try #require(outline.enclosingScrollView)

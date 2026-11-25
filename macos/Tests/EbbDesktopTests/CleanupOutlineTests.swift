@@ -9,12 +9,19 @@ struct CleanupOutlineTests {
     @Test func categorySummaryStaysConciseWhileTheItemRetainsItsFullTitle() throws {
         let finding = try #require(CleanupWorkspaceFixture.findings(long: true).first)
         let category = CleanupOutlineNode(group: CleanupGroup(category: finding.category, findings: [finding]))
-        #expect(category.detail == "1 item · App-generated")
+        #expect(category.detail == "1 item · Trash")
         #expect(category.children.first?.title == finding.title)
+        #expect(category.children.first?.detail == "Trash · App-generated")
         let ignored = try #require(CleanupWorkspaceFixture.findings().first { $0.ignored })
         #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).detail == "1 item · Ignored")
         let manual = try #require(CleanupWorkspaceFixture.findings().first { $0.id == "system" })
         #expect(CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual])).detail == "1 item · Guidance only")
+        let system = FindingView(id: "system-delete", ruleId: "system", title: "System cache", category: manual.category,
+            safety: "system", bytes: 4096, alloc: 4096, why: "Managed by macOS", impact: "Use system controls", actions: [.init(kind: "delete")])
+        let managed = CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual, system]))
+        #expect(managed.eligibleIDs.isEmpty)
+        #expect(managed.detail == "2 items · 0 to review")
+        #expect(managed.children.allSatisfy { $0.detail == "Guidance only" })
     }
 
     @Test func inspectionAndCheckboxSelectionAreIndependentAndCategoryChecksSkipKeptItems() throws {

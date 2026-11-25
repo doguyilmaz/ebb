@@ -1,5 +1,26 @@
 # Cleanup decision context
 
+## Review status and proposed action
+
+Build **0.8.221 /467** carries the Storage and Browse frame into Clean up. On entry the ring counts the findings in the filtered view. Its legend shows which findings can be reviewed, the kinds of actions they suggest and which findings only give guidance or were ignored. The size above the workspace is the estimated size shown by the current filter. The final review determines the affected files and actual action.
+
+| Before | After | Why |
+| --- | --- | --- |
+| A full-width split with a count list beside the outline | One inset workspace with a ring that counts findings and a matching status legend | Clean up shares the Storage and Browse layout and shows which findings can be reviewed. |
+| Safety labels in the outline and the proposed action inside the inspector | Short action labels in the outline and a shared surface for the action, consequence and reason in the inspector | Trash, permanent deletion, a tool and guidance can be distinguished while browsing the list. |
+| The bulk button was the only primary action | The inspected item's review is primary when the queue is empty. The checked-items review is primary when there is a queue. | Opening an item and checking it remain two distinct actions. |
+| Partial lines met the fixed review footer at full contrast | The long inspector shows the same bottom fade as Browse when content continues | The scroll boundary is visible while the footer keeps its position. |
+
+The minimum-width mounted comparison uses the same fixture and dimensions. [Build 466 summary](images/cleanup466-summary-light.png), [build 467 summary](images/cleanup467-summary-light.png), [build 467 long item in dark appearance](images/cleanup467-decision-dark.png).
+
+Mounted checks cover 11 workspace states in both appearances, the proposed Trash and permanent action counts, long names and notes, locations and aligned review footers. A regression checks that a system-managed finding is guidance even if an older result carries a delete action. The full Swift suite passed 858 XCTest and 267 Swift Testing cases with seven optional skips. The final focused pass included 84 XCTest and 61 Swift Testing cases with two optional skips.
+
+The isolated foreground app used the 467 Swift sources and the exact signed helper. Two replays passed with 38 verified steps each. Storage opened Clean up with zero checks. The summary counted one proposed Trash action, six proposed permanent deletions and one guidance finding. Opening the installer showed its recorded target and prepared a one-item Trash review with an unchecked acknowledgment and disabled confirmation. Discard returned to the same item. The cache showed permanent deletion, the manual personal archive offered guidance, and returning to the summary kept the selection empty. The helper reported zero pending reviews and zero operations after replay. All 20 original inputs matched their SHA-256 hashes.
+
+The exact packaged helper also passed `scripts/native-smoke.sh` in a separate owned home, including real fixture Trash and Undo. The build 467 app passed strict signature verification. Build 466's app, helper and version metadata matched their original hashes. The isolated app closed and 1.68 GiB of owned temporary output was removed. Frame pacing, actual VoiceOver speech and the rest of the product redesign remain open.
+
+## Earlier decision preview
+
 Candidate: `0.8.82` /328 on `feat/native-redesign`, final source `7d8e78d` (main implementation `8818e6d`). Release/signature verification and all 35 focused tests passed. Final packaged-app live replay is pending: the user explicitly prioritized project disk cleanup before that replay. This is not completion of the overall redesign.
 
 ## Observed problem

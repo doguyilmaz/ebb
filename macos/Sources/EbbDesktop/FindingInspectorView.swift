@@ -25,7 +25,7 @@ struct FindingInspectorView: View {
             HStack(alignment: .center, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(finding.title).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
-                        .fixedSize(horizontal: false, vertical: true).help(finding.title)
+                        .fixedSize(horizontal: false, vertical: true).help(finding.title).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 8) {
                         EbbBadge(text: finding.safety)
                         if ignored { Text("Ignored").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
@@ -54,6 +54,8 @@ struct FindingInspectorView: View {
                 WorkspaceScrollView {
                     FindingDetailView(store: store, finding: finding, context: page == .details ? .details : .inspector,
                         showLocations: { page = .locations }).padding(CleanupWorkspaceMetrics.inspectorInset)
+                        .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel,
+                            bottomPadding: CleanupWorkspaceMetrics.inspectorInset).frame(width: 0, height: 0))
                 }.id(page)
             }
             WorkspaceDivider()
@@ -79,12 +81,13 @@ struct FindingInspectorView: View {
                         NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "").padding(22).frame(width: 420)
                     }
                 if finding.canReview {
-                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), title: "Review this item…").disabled(ignoring)
+                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), title: "Review this item…")
+                        .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
                 } else {
                     Text(ignored ? "Ignored" : "Guidance only").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                         .frame(width: 142, height: 30)
                 }
             }.frame(height: CleanupWorkspaceMetrics.footerHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(EbbTheme.panel.opacity(0.55))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

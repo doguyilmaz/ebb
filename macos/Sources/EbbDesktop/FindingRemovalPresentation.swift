@@ -2,10 +2,8 @@ import EbbCore
 
 /// A scan-time explanation, never an execution plan. Review resolves current
 /// availability, protection and command fallbacks before any change is offered.
-struct FindingRemovalPresentation {
-    let title: String
-    let symbol: String
-    let permanent: Bool
+enum FindingRemovalPresentation {
+    case trash, permanentDeletion, tool, manual, unspecified, unrecognized
 
     init(finding: FindingView) {
         let kind = finding.actions.first.map { action in
@@ -13,12 +11,45 @@ struct FindingRemovalPresentation {
                 ["user-data", "userdata"].contains(finding.safety) ? "trash" : action.kind
         }
         switch kind {
-        case "trash": (title, symbol, permanent) = ("Move to Trash", "trash", false)
-        case "delete", "empty-trash": (title, symbol, permanent) = ("Delete permanently", "trash.slash", true)
-        case "command": (title, symbol, permanent) = ("Use the app’s cleanup tool", "wrench.adjustable", false)
-        case "manual": (title, symbol, permanent) = ("Handle in the owning app", "info.circle", false)
-        case nil: (title, symbol, permanent) = ("After removal", "info.circle", false)
-        default: (title, symbol, permanent) = ("Check the removal review", "doc.text.magnifyingglass", false)
+        case "trash": self = .trash
+        case "delete", "empty-trash": self = .permanentDeletion
+        case "command": self = .tool
+        case "manual": self = .manual
+        case nil: self = .unspecified
+        default: self = .unrecognized
+        }
+    }
+
+    var permanent: Bool { self == .permanentDeletion }
+
+    var title: String {
+        switch self {
+        case .trash: "Move to Trash"
+        case .permanentDeletion: "Delete permanently"
+        case .tool: "Use the app’s cleanup tool"
+        case .manual: "Handle in the owning app"
+        case .unspecified: "After removal"
+        case .unrecognized: "Check the removal review"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .trash: "trash"
+        case .permanentDeletion: "trash.slash"
+        case .tool: "wrench.adjustable"
+        case .manual, .unspecified: "info.circle"
+        case .unrecognized: "doc.text.magnifyingglass"
+        }
+    }
+
+    var rowTitle: String {
+        switch self {
+        case .trash: "Trash"
+        case .permanentDeletion: "Delete permanently"
+        case .tool: "App tool"
+        case .manual, .unspecified: "Guidance only"
+        case .unrecognized: "See action in review"
         }
     }
 }

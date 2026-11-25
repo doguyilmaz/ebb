@@ -26,10 +26,11 @@ final class CleanupOutlineNode {
     var detail: String {
         switch content {
         case .category(let group):
-            if group.findings.count == 1, let finding = group.findings.first {
-                finding.ignored ? "1 item · Ignored" : !finding.canReview ? "1 item · Guidance only" : "1 item · \(finding.cleanupSafetyTitle)"
-            } else { "\(group.findings.count) items" }
-        case .finding(let finding): finding.ignored ? "Ignored" : !finding.canReview ? "Guidance only" : finding.cleanupSafetyTitle
+            if group.findings.count == 1, let finding = group.findings.first { return "1 item · " + finding.cleanupActionTitle }
+            let count = "\(group.findings.count.formatted()) items"
+            return eligibleIDs.count < group.findings.count ? "\(count) · \(eligibleIDs.count.formatted()) to review" : count
+        case .finding(let finding):
+            return finding.canReview ? "\(finding.cleanupActionTitle) · \(finding.cleanupSafetyTitle)" : finding.cleanupActionTitle
         }
     }
     var bytes: UInt64 {

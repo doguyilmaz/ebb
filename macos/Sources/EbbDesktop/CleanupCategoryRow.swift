@@ -14,9 +14,11 @@ struct CleanupCategoryRow: View {
                         Text(finding.title).font(.system(size: 15, weight: .medium)).foregroundStyle(EbbTheme.ink)
                             .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 8) {
-                            if finding.ignored { Text("Ignored").foregroundStyle(EbbTheme.muted) }
-                            else if !finding.canReview { Text("Guidance only").foregroundStyle(EbbTheme.muted) }
-                            else { Text(finding.cleanupSafetyTitle).foregroundStyle(finding.safetyColor) }
+                            Text(finding.cleanupActionTitle)
+                                .foregroundStyle(finding.canReview && FindingRemovalPresentation(finding: finding).permanent ? EbbTheme.warning : EbbTheme.secondary)
+                            if finding.canReview {
+                                Text(finding.cleanupSafetyTitle).foregroundStyle(finding.safetyColor)
+                            }
                             if !finding.targets.isEmpty {
                                 Text("\(finding.targets.count.formatted()) \(finding.targets.count == 1 ? "location" : "locations")")
                                     .foregroundStyle(EbbTheme.muted)

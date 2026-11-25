@@ -21,8 +21,18 @@ struct FindingDetailView: View {
             if context == .details {
                 fullDetails
             } else {
-                FindingImpactSummary(finding: finding)
-                explanation(expanded: false)
+                if context == .inspector {
+                    VStack(alignment: .leading, spacing: 12) {
+                        FindingImpactSummary(finding: finding)
+                        WorkspaceDivider()
+                        explanation(expanded: false)
+                    }.padding(16)
+                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(EbbTheme.line, lineWidth: 0.5).allowsHitTesting(false) }
+                } else {
+                    FindingImpactSummary(finding: finding)
+                    explanation(expanded: false)
+                }
                 if finding.alloc > finding.bytes {
                     Label("\(DiskFormat.bytes(finding.alloc - finding.bytes)) shared with other copies stays on disk", systemImage: "square.on.square")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)

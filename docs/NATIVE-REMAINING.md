@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.221 /467** carries the Storage/Browse frame into Clean up. The summary ring counts visible findings. The outline names each proposed action and the item inspector groups the action, consequence and reason. The primary button follows the inspected item or the checked queue. Two isolated foreground replays and the packaged-helper smoke passed. [Comparison and evidence](qa/native-cleanup-decision-context.md#review-status-and-proposed-action).
+
 Checkpoint **0.8.220 /466** extends the mounted-disk binding to Spotlight and Connections. An outdated row cannot scan a replacement at the same path. Connections can refresh its disk list independently and keep its position. Legacy, network and unverified disks open the location chooser. [Evidence and remaining scope](qa/native-bound-source-picker.md#spotlight-and-connections).
 
 Checkpoint **0.8.219 /465** binds local disk rows in the location chooser to the filesystem identity observed in the catalog. A replacement at the same path requires a refreshed list and explicit reselection. The live APFS image swap preserved the saved scan and verified recovery. [Evidence and remaining scope](qa/native-bound-source-picker.md#mounted-disk-choice).

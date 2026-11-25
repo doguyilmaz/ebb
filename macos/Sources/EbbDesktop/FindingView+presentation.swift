@@ -8,7 +8,12 @@ extension FindingView {
     var cleanupSafetyTitle: String {
         ["regenerable": "App-generated", "caution": "Review first", "user-data": "Personal files", "userdata": "Personal files", "system": "Managed by macOS"][safety] ?? safety
     }
-    var canReview: Bool { !ignored && actions.first != nil && actions.first?.kind != "manual" }
+    var canReview: Bool { !ignored && safety != "system" && actions.first != nil && actions.first?.kind != "manual" }
+    var cleanupActionTitle: String {
+        if ignored { return "Ignored" }
+        if !canReview { return "Guidance only" }
+        return FindingRemovalPresentation(finding: self).rowTitle
+    }
     var safetyColor: Color {
         switch safety {
         case "regenerable": EbbTheme.tide

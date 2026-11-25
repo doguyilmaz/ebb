@@ -5,12 +5,12 @@ struct CleanupFindingsSummary: View {
     let findings: [FindingView]
 
     var body: some View {
-        let counts = countFindings()
+        let counts = Counts(findings)
         let inset = CleanupWorkspaceMetrics.inspectorInset
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
-                Text("Open a row to see why it was found.")
+                Text("Open a row to see why it was found and what would change.")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -18,27 +18,26 @@ struct CleanupFindingsSummary: View {
                    maxHeight: CleanupWorkspaceMetrics.inspectorHeadingHeight, alignment: .leading)
             .padding(.horizontal, inset)
 
-            Text("Findings in this view").font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.secondary)
+            Text("Review status").font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.secondary)
                 .frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
                 .padding(.horizontal, inset)
                 .accessibilityAddTraits(.isHeader)
             WorkspaceDivider()
 
             WorkspaceScrollView {
-                VStack(spacing: 0) {
-                    if counts.reviewable > 0 {
-                        row("Available to review", detail: "Findings that have a cleanup action.",
-                            symbol: "checklist", count: counts.reviewable, tint: EbbTheme.tide)
+                HStack(spacing: 28) {
+                    ring(counts)
+                    VStack(spacing: 0) {
+                        row("Available to review", detail: counts.actions, count: counts.reviewable, tint: EbbTheme.tide)
+                        WorkspaceDivider()
+                        row("Guidance only", detail: "Open a finding for its suggested steps.",
+                            count: counts.guidance, tint: EbbTheme.palette[0])
+                        if counts.ignored > 0 {
+                            WorkspaceDivider()
+                            row("Ignored", detail: "Kept out of cleanup.", count: counts.ignored, tint: EbbTheme.muted)
+                        }
                     }
-                    if counts.guidance > 0 {
-                        row("Guidance only", detail: "Read the suggested steps for these findings.",
-                            symbol: "info.circle", count: counts.guidance, tint: EbbTheme.secondary)
-                    }
-                    if counts.ignored > 0 {
-                        row("Ignored", detail: "Items you chose to keep out of cleanup.",
-                            symbol: "eye.slash", count: counts.ignored, tint: EbbTheme.secondary)
-                    }
-                }.padding(.horizontal, inset)
+                }.padding(.horizontal, inset).padding(.vertical, 22)
             }
             WorkspaceDivider()
             Label("A review lists the affected files and each proposed change.", systemImage: "lock.shield")
@@ -48,32 +47,76 @@ struct CleanupFindingsSummary: View {
                 .padding(.horizontal, inset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(EbbTheme.panel.opacity(0.55))
     }
 
-    private func row(_ title: String, detail: String, symbol: String, count: Int, tint: Color) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(tint).frame(width: 26).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(title).font(EbbTheme.heading)
-                    Text(detail).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                Text(count.formatted()).font(EbbTheme.title).monospacedDigit()
-            }.padding(.vertical, 15).accessibilityElement(children: .combine)
-            WorkspaceDivider()
+    private func ring(_ counts: Counts) -> some View {
+        let total = Double(max(1, findings.count))
+        let review = Double(counts.reviewable) / total
+        let guidance = Double(counts.reviewable + counts.guidance) / total
+        return ZStack {
+            Circle().strokeBorder(EbbTheme.line.opacity(0.55), lineWidth: 12)
+            segment(from: 0, to: review, color: EbbTheme.tide)
+            segment(from: review, to: guidance, color: EbbTheme.palette[0])
+            segment(from: guidance, to: 1, color: EbbTheme.muted)
+            VStack(spacing: 2) {
+                Text(findings.count.formatted()).font(EbbTheme.display).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
+                Text(findings.count == 1 ? "finding" : "findings").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+            }.padding(20)
+        }.frame(width: 144, height: 144)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(findings.count.formatted()) \(findings.count == 1 ? "finding" : "findings") shown")
+    }
+
+    @ViewBuilder private func segment(from start: Double, to end: Double, color: Color) -> some View {
+        if end > start {
+            Circle().trim(from: start, to: end)
+                .stroke(color, lineWidth: 12).rotationEffect(.degrees(-90)).padding(6)
         }
     }
 
-    private func countFindings() -> (reviewable: Int, guidance: Int, ignored: Int) {
-        var counts = (reviewable: 0, guidance: 0, ignored: 0)
-        for finding in findings {
-            if finding.ignored { counts.ignored += 1 }
-            else if finding.canReview { counts.reviewable += 1 }
-            else { counts.guidance += 1 }
+    private func row(_ title: String, detail: String, count: Int, tint: Color) -> some View {
+        HStack(spacing: 12) {
+            Circle().fill(tint).frame(width: 8, height: 8).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(EbbTheme.heading)
+                Text(detail).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Text(count.formatted()).font(EbbTheme.title).monospacedDigit()
+        }.padding(.vertical, 14).accessibilityElement(children: .combine)
+    }
+
+    private struct Counts {
+        var trash = 0
+        var permanent = 0
+        var tools = 0
+        var other = 0
+        var guidance = 0
+        var ignored = 0
+        var reviewable: Int { trash + permanent + tools + other }
+
+        var actions: String {
+            var text: [String] = []
+            if trash > 0 { text.append("\(trash.formatted()) to Trash") }
+            if permanent > 0 { text.append("\(permanent.formatted()) permanent \(permanent == 1 ? "deletion" : "deletions")") }
+            if tools > 0 { text.append("\(tools.formatted()) with an app tool") }
+            if other > 0 { text.append("\(other.formatted()) explained in review") }
+            return text.isEmpty ? "No cleanup actions in this view." : text.joined(separator: " · ")
         }
-        return counts
+
+        init(_ findings: [FindingView]) {
+            for finding in findings {
+                if finding.ignored { ignored += 1 }
+                else if !finding.canReview { guidance += 1 }
+                else {
+                    switch FindingRemovalPresentation(finding: finding) {
+                    case .trash: trash += 1
+                    case .permanentDeletion: permanent += 1
+                    case .tool: tools += 1
+                    default: other += 1
+                    }
+                }
+            }
+        }
     }
 }

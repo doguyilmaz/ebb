@@ -12,8 +12,9 @@ struct CleanupCategoryInspector: View {
                 Image(systemName: EbbCategory.symbol(group.category)).font(.system(size: 25)).foregroundStyle(EbbTheme.tide)
                     .frame(width: 44, height: 44).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(EbbCategory.title(group.category)).font(EbbTheme.title)
-                    Text("\(group.findings.count) items").font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                    Text(EbbCategory.title(group.category)).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("\(group.findings.count.formatted()) items").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(DiskFormat.bytes(group.bytes)).font(EbbTheme.number)
@@ -34,6 +35,7 @@ struct CleanupCategoryInspector: View {
                         CleanupCategoryRow(finding: finding) { inspect("finding:" + finding.id) }
                     }
                 }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
+                    .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel).frame(width: 0, height: 0))
             }
             WorkspaceDivider()
             HStack(spacing: 16) {
@@ -44,9 +46,12 @@ struct CleanupCategoryInspector: View {
                 if group.eligibleIDs.isEmpty {
                     Text("No items to review").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                 } else {
-                    CleanupReviewButton(store: store, selection: CleanupReviewSelection(group.findings), title: "Review all \(group.eligibleIDs.count) items…")
+                    let count = group.eligibleIDs.count
+                    CleanupReviewButton(store: store, selection: CleanupReviewSelection(group.findings),
+                        title: count == 1 ? "Review 1 item…" : "Review all \(count.formatted()) items…")
+                        .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary))
                 }
             }.frame(height: CleanupWorkspaceMetrics.footerHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(EbbTheme.panel.opacity(0.55))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

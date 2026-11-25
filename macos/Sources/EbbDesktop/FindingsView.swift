@@ -24,7 +24,7 @@ struct FindingsView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
                         DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
-                    Text("Shown in this view").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    Text("Estimated size shown").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
@@ -55,7 +55,6 @@ struct FindingsView: View {
                 } label: { Text("Options") }
                     .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
-            WorkspaceDivider()
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     HStack {
@@ -96,6 +95,9 @@ struct FindingsView: View {
                     emptyPanel(hasItems: !all.isEmpty)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(StorageWorkspacePanel())
+                .padding(.horizontal, StorageWorkspaceLayout.inset)
+                .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
