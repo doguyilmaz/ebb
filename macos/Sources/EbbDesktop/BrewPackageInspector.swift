@@ -50,7 +50,8 @@ struct BrewPackageInspector: View {
             WorkspaceDivider()
             HStack(spacing: 12) {
                 Text(footerTitle).font(EbbTheme.caption)
-                    .foregroundStyle(needsRead ? EbbTheme.warning : EbbTheme.secondary).lineLimit(2)
+                    .foregroundStyle(needsRead || waitingUpdate != nil ? EbbTheme.warning : EbbTheme.secondary)
+                    .lineLimit(2).help(footerTitle)
                 Spacer(minLength: 12)
                 Menu("Manage…") {
                     if package.pinned == true { Button("Allow Homebrew updates…") { manage(.unpin) }.disabled(!package.canUnpin) }
@@ -66,9 +67,11 @@ struct BrewPackageInspector: View {
     }
 
     private var canChange: Bool { enabled && installed && !needsRead }
+    private var waitingUpdate: BrewUpgradeBlock? { package.reportsUpdate ? package.upgradeBlock : nil }
     private var footerTitle: String {
         if !installed { return "Absent from the latest inventory" }
         if needsRead { return "Read inventory again to review a change" }
+        if let waitingUpdate { return waitingUpdate.guidance }
         return "Changes are reviewed first"
     }
 }

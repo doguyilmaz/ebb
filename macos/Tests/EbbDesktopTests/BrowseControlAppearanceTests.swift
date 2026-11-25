@@ -12,7 +12,7 @@ final class BrowseControlAppearanceTests: XCTestCase {
             ("apps", "Find an app", AnyView(InstalledAppsLibraryPane(store: store, state: store.appsState,
                 activity: AppActivity(runningPaths: []), freshness: AppLibraryFreshnessState(), exporting: false,
                 export: { _, _, _ in }))),
-            ("homebrew", "Find a Homebrew package", AnyView(BrewView(store: store))),
+            ("homebrew", "Find a package", AnyView(BrewView(store: store))),
             ("cleanup", "Find cleanup items", AnyView(FindingsView(store: store)))
         ]
         for (name, prompt, workspace) in workspaces {

@@ -6,7 +6,10 @@ import Foundation
 final class BrewState: ObservableObject {
     static let installationPreferenceKey = "brew.preferredInstallation"
 
-    @Published private(set) var inventory: BrewInventory?
+    @Published private(set) var inventory: BrewInventory? {
+        didSet { updateCounts = inventory.map { BrewUpdateCounts($0.packages) } }
+    }
+    private(set) var updateCounts: BrewUpdateCounts?
     @Published private(set) var installations: [BrewInstallation] = []
     @Published private(set) var selectedInstallation: BrewInstallation?
     @Published private(set) var work: BrewWork?
@@ -18,7 +21,14 @@ final class BrewState: ObservableObject {
     @Published private(set) var inventoryNeedsRefresh = false
     @Published var review: BrewReview?
     @Published var query = "" { didSet { if query != oldValue { rebuild(resetPosition: true) } } }
-    @Published var filter: BrewFilter = .updates { didSet { if filter != oldValue { rebuild(resetPosition: true) } } }
+    @Published var filter: BrewFilter = .updates {
+        didSet {
+            guard filter != oldValue else { return }
+            if filter != .updates { updateScope = .all }
+            rebuild(resetPosition: true)
+        }
+    }
+    @Published private(set) var updateScope: BrewUpdateScope = .all
     @Published private(set) var listing: [BrewPackage] = []
     @Published private var inspectedID: String?
     private var keepsInspection = false
@@ -64,6 +74,13 @@ final class BrewState: ObservableObject {
     func revealSelection() {
         if filter != .all { filter = .all }
         if !query.isEmpty { query = "" }
+    }
+
+    func showUpdates(_ scope: BrewUpdateScope) {
+        guard filter != .updates || updateScope != scope else { return }
+        updateScope = scope
+        if filter == .updates { rebuild(resetPosition: true) }
+        else { filter = .updates }
     }
 
     convenience init(service: BrewService = BrewService(), preferences: UserDefaults = .standard) {
@@ -276,7 +293,8 @@ final class BrewState: ObservableObject {
         if resetPosition { listContext = UUID(); position = 0 }
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
         listing = (inventory?.packages ?? []).filter { package in
-            filter.includes(package) && (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
+            filter.includes(package) && (filter != .updates || updateScope.includes(package)) &&
+                (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
         }
         if keepsInspection, let selectedID, installedPackage(selectedID) != nil || operationPackage?.id == selectedID { return }
         keepsInspection = false

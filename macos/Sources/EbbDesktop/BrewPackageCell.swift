@@ -20,12 +20,14 @@ final class BrewPackageCell: NSTableCellView {
         name.stringValue = package.name
         let current = package.cask?.bundleVersion ?? package.installed.joined(separator: ", ")
         version.stringValue = current + (package.outdated == true ? package.available.map { " → " + $0 } ?? "" : "")
-        status.stringValue = package.status
+        let updateBlock = package.reportsUpdate ? package.upgradeBlock : nil
+        status.stringValue = updateBlock?.title ?? package.status
         symbol.image = NSImage(systemSymbolName: package.kind == .formula ? "terminal" : "app.dashed", accessibilityDescription: nil)
         symbol.contentTintColor = EbbTheme.nativeTide
         if let path = package.cask?.applicationPaths.first { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: package.name) }
         else { symbol.isHidden = false; appIcon.isHidden = true; appIcon.clear() }
-        status.textColor = package.outdated == true && !package.selfUpdating ? EbbTheme.nativeOrange : .secondaryLabelColor
+        status.textColor = updateBlock != nil ? EbbTheme.nativeOrange
+            : package.canUpgrade ? EbbTheme.nativeTide : .secondaryLabelColor
         toolTip = package.name + " · " + package.token + " · " + version.stringValue + " · " + status.stringValue
         setAccessibilityLabel(toolTip)
     }

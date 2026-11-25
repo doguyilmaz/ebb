@@ -48,24 +48,27 @@ struct BrewView: View {
 
     private var packageList: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
-                EbbSearchField(prompt: "Find a Homebrew package", text: $state.query)
-                HStack {
-                    Text("\(state.listing.count.formatted()) shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                    Spacer(minLength: 8)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    EbbSearchField(prompt: "Find a package", text: $state.query)
                     Picker("Show Homebrew packages", selection: $state.filter) {
                         ForEach(BrewFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.labelsHidden().frame(width: 186)
+                    }.labelsHidden().frame(width: 132)
                 }
-            }.padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 12)
+                BrewUpdateScopeBar(counts: state.updateCounts, selection: state.filter == .updates ? state.updateScope : nil,
+                                   earlierInventory: state.isRunning || state.inventoryNeedsRefresh, select: state.showUpdates)
+            }.padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 10)
             WorkspaceDivider()
             BrewPackageList(state: state, insetWorkspace: true, revealRequest: listRevealRequest)
                 .overlay {
                     if state.listing.isEmpty, state.inventory != nil {
-                        EmptyState(title: state.filter == .updates && state.query.isEmpty ? "No updates in this list" : "No matching packages",
-                                   message: state.query.isEmpty ? "Choose All installed to see the rest of the inventory." : "Try another name, version or package type.",
+                        EmptyState(title: emptyListTitle,
+                                   message: emptyListMessage,
                                    symbol: "shippingbox", background: .clear) {
-                            if !state.selectedOutsideResults && (state.filter != .all || !state.query.isEmpty) {
+                            if state.query.isEmpty && state.filter == .updates && state.updateScope != .all,
+                               (state.updateCounts?.reported ?? 0) > 0 {
+                                Button("Show reported updates") { state.showUpdates(.all) }
+                            } else if !state.selectedOutsideResults && (state.filter != .all || !state.query.isEmpty) {
                                 Button("Show all installed") { state.revealSelection() }
                             }
                         }
@@ -81,11 +84,30 @@ struct BrewView: View {
                         listRevealRequest = UUID()
                     }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                 } else {
-                    Text("\((state.inventory?.packages.count ?? 0).formatted()) installed")
+                    if let inventory = state.inventory {
+                        Text("\(state.listing.count.formatted()) shown · \(inventory.packages.count.formatted()) installed")
+                    }
                     Spacer(minLength: 0)
                 }
             }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 18).frame(height: 42)
         }
+    }
+
+    private var emptyListTitle: String {
+        guard state.filter == .updates, state.query.isEmpty else { return "No matching packages" }
+        switch state.updateScope {
+        case .all: return "No updates reported"
+        case .reviewable: return "No reviewable updates"
+        case .needsAttention: return "No updates need attention"
+        }
+    }
+
+    private var emptyListMessage: String {
+        if !state.query.isEmpty { return "Try another name, version or package type." }
+        if state.filter == .updates && state.updateScope != .all && (state.updateCounts?.reported ?? 0) > 0 {
+            return "Other updates are available under Reported."
+        }
+        return "Choose All installed to see the rest of the inventory."
     }
 
     @ViewBuilder private var inspector: some View {

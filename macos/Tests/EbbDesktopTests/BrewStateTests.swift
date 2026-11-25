@@ -6,6 +6,34 @@ import Testing
 
 @MainActor
 struct BrewStateTests {
+    @Test func updateScopesKeepBlockedPackagesAndTheOpenPackageReachable() async throws {
+        let inventory = try BrewFixture.inventory(count: 5000)
+        let state = BrewFixture.state(inventory)
+        #expect(state.updateCounts == nil)
+        await state.read()
+        let reported = inventory.updates
+        let blocked = reported.filter { !$0.canUpgrade }
+        #expect(state.updateCounts?[.all] == reported.count)
+        #expect(state.updateCounts?[.reviewable] == reported.count - blocked.count)
+        #expect(state.updateCounts?[.needsAttention] == blocked.count)
+        let pinned = try #require(blocked.first { $0.pinned == true })
+        #expect(pinned.upgradeBlock == .pinned)
+        #expect(blocked.contains { $0.upgradeBlock == .disabled })
+        #expect(blocked.contains { $0.kind == .cask })
+        state.selectedID = pinned.id
+        state.query = "tool-0003"
+        state.showUpdates(.reviewable)
+        #expect(state.listing.isEmpty && state.selected?.id == pinned.id && state.selectedOutsideResults)
+        state.showUpdates(.needsAttention)
+        #expect(state.listing.map(\.id) == [pinned.id] && state.query == "tool-0003")
+        state.query = ""
+        #expect(state.listing == blocked)
+        state.revealSelection()
+        #expect(state.filter == .all && state.listing.count == inventory.packages.count && state.selected?.id == pinned.id)
+        state.filter = .updates
+        #expect(state.updateScope == .all && state.listing == reported)
+    }
+
     @Test func searchFiltersAndSelectionKeepAllInstalledPackagesReachable() async throws {
         let inventory = try BrewFixture.inventory(count: 2000), state = BrewFixture.state(try BrewFixture.inventory(count: 2000))
         await state.read(); #expect(state.listing.count == inventory.updates.count)

@@ -11,7 +11,7 @@ struct BrewLayoutTests {
         for width in [900.0, 1112.0] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 var listFrame: CGRect?
-                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "stopping", "failed", "casks", "two-installations", "demo"] {
+                for variant in ["initial", "updates", "reviewable", "needs-attention", "long", "empty", "preparing", "running", "stopping", "failed", "casks", "two-installations", "demo"] {
                     let inventory = try BrewFixture.inventory(count: variant == "empty" ? 0 : 60, long: variant == "long", refreshed: variant == "updates")
                     let gate = ReviewResponseGate(endpoint: "perform")
                     let state = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("perform") }; return BrewReview(executable: inventory.executable, package: package) }, performWithProgress: { _, _ in
@@ -22,6 +22,8 @@ struct BrewLayoutTests {
                     let store = BrewFixture.store(state, demo: variant == "demo")
                     if variant != "initial" { await state.read() }
                     if variant == "casks" { state.filter = .casks }
+                    if variant == "reviewable" { state.showUpdates(.reviewable) }
+                    if variant == "needs-attention" { state.showUpdates(.needsAttention) }
                     var work: Task<Void, Never>?
                     if variant == "preparing" { work = Task { await state.prepare(nil) }; await gate.waitUntilHeld() }
                     if ["running", "stopping", "failed"].contains(variant) {
@@ -39,6 +41,13 @@ struct BrewLayoutTests {
                         if let listFrame { #expect(frame == listFrame) } else { listFrame = frame }
                         #expect(frame.height >= 350 && table.numberOfRows == state.listing.count)
                         #expect(SourcesFixture.views(table).compactMap { $0 as? BrewPackageCell }.count < 15)
+                        if variant == "needs-attention" && width == 900 {
+                            let titles = ["Reported", "Reviewable", "Needs attention"]
+                            let spaceAboveList = CGRect(x: frame.minX, y: host.isFlipped ? frame.minY - 60 : frame.maxY,
+                                                        width: frame.width, height: 60)
+                            let labels = try RenderedViewText.frames(in: host, labels: titles, region: spaceAboveList)
+                            for title in titles { #expect(labels[title] != nil, "Incomplete Homebrew scope label: \(title)") }
+                        }
                         print("BREW_LAYOUT \(variant) \(name) \(width) list=\(frame) rows=\(table.numberOfRows)")
                         try render(host, name: "brew-\(variant)-\(name)-\(Int(width))")
                     } catch { window.contentView = nil; state.requestStop(); await gate.release(); await work?.value; throw error }

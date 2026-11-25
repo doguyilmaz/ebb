@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.321 /567** adds reported, reviewable and needs-attention scopes to the Homebrew list. The existing package review policy supplies the exact reason an update is held, and the count changes after verifying the next inventory. [Verification](qa/native-homebrew-update-scopes-567.md).
+
 Checkpoint **0.8.320 /566** records the actual outcome of each reviewed top-level Trash item. The native result and history inspectors show deleted, kept, incomplete and unprocessed entries. [Verification](qa/native-trash-results-566.md).
 
 Checkpoint **0.8.319 /565** names the checked Trash contents in the native review, separates planned permanent removal from protected entries, and retains promised protections through execution. [Verification and measurements](qa/native-trash-contents-565.md).
@@ -388,6 +390,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 491 retains the reviewed package after interrupted or unreadable outcomes. Read again verifies the specific version, pin state or absence in the current inventory. A stop during preflight identifies that the reviewed command never started. [Evidence](qa/native-homebrew-recovery-491.md).
 - [x] Build 492 keeps inventory, review, result verification and catalog freshness tied to the selected standard Homebrew prefix. The live injected update changes one prefix while the other retains its version. [Evidence](qa/native-homebrew-installations-492.md).
 - [x] Build 510 retains a validated, explicitly chosen standard Homebrew installation across process launches. Missing installations keep their path visible and require an explicit switch. [Evidence](qa/native-homebrew-preference-510.md).
+- [x] Build 567 shows reported and reviewable updates separately and explains blocked updates beside the package action. Mounted checks cover minimum window width, both appearances and stable geometry. The live fixture verifies that the selected package remains open across scopes and that counts change after the verified read. [Evidence](qa/native-homebrew-update-scopes-567.md).
 - [ ] Broader Homebrew screen-design acceptance, large inventories/casks/management live journeys, real dual-installation package operations, custom prefixes and measured progress/cancellation/frame pacing remain open.
 - [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
 - [ ] November 17 opening feedback: larger, distinctive ebb loading animation using the liked logo/rings; no artificial launch delay or window/layout jump. Source `54a4771` /374 implements a fixed crescent and counter-rotating original bands; component/lifecycle and scoped live launch checks pass ([evidence](qa/native-opening-motion.md)). Actual system Reduce Motion toggle and instrumented frame pacing remain open; offer alternative directions if visual confidence is insufficient.
