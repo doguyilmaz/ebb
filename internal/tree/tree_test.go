@@ -85,12 +85,17 @@ func TestHardlinkCountedOnce(t *testing.T) {
 
 func TestReclaimableHardlinkOutside(t *testing.T) {
 	tr := New("/r")
-	var x ID
+	var x, y ID
 	tr.Write(func(w *Writer) {
 		x = w.AddDir(tr.Root(), []byte("x"), 1, 0)
-		y := w.AddDir(tr.Root(), []byte("y"), 1, 0)
-		w.Link(42, 2, 4<<20, x)
+		y = w.AddDir(tr.Root(), []byte("y"), 1, 0)
 		w.AddFile(x, []byte("f"), KindFile, 4<<20, 4<<20, 4<<20, 1, 0)
+	})
+	if got := tr.Reclaimable(x); got != 4<<20 || tr.kept != nil {
+		t.Fatalf("unshared tree returned %d bytes with a %d-entry shared block table", got, len(tr.kept))
+	}
+	tr.Write(func(w *Writer) {
+		w.Link(42, 2, 4<<20, x)
 		w.Link(42, 2, 4<<20, y)
 		w.AddFile(y, []byte("f"), KindFile, 0, 0, 4<<20, 1, FlagShared)
 	})

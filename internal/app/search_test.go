@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"testing/synctest"
 
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
@@ -58,6 +59,94 @@ func TestSearchCancellationPrecedesSavedScanIO(t *testing.T) {
 	}
 }
 
+func TestCanceledColdSearchDoesNotWaitForSharedRead(t *testing.T) {
+	for _, role := range []string{"initiator", "waiter"} {
+		t.Run(role, func(t *testing.T) {
+			a := searchFixture(t, 3)
+			if _, err := a.saveLast(a.cur); err != nil {
+				t.Fatal(err)
+			}
+			fresh := &App{Env: a.Env}
+			synctest.Test(t, func(t *testing.T) {
+				loads, reading, release := holdReads(t)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				active := make(chan error, 1)
+				startActive := func() {
+					go func() {
+						got, err := fresh.Search(context.Background(), "cache", 1)
+						if err == nil && (got.ScanID != "fixture-scan" || len(got.Items) != 1) {
+							err = fmt.Errorf("active search returned %+v", got)
+						}
+						active <- err
+					}()
+				}
+				if role == "waiter" {
+					startActive()
+					<-reading
+				}
+				abandoned := make(chan error, 1)
+				go func() {
+					got, err := fresh.Search(ctx, "cache", 1)
+					if got.ScanID != "" || len(got.Items) != 0 {
+						err = fmt.Errorf("abandoned search returned %+v", got)
+					}
+					abandoned <- err
+				}()
+				if role == "initiator" {
+					<-reading
+					startActive()
+				}
+				synctest.Wait()
+				cancel()
+				synctest.Wait()
+				select {
+				case err := <-abandoned:
+					if !errors.Is(err, context.Canceled) {
+						t.Errorf("abandoned query: %v", err)
+					}
+				default:
+					t.Error("abandoned query remained blocked behind the saved scan read")
+				}
+				if role == "initiator" {
+					drained := fresh.BeginShutdown()
+					synctest.Wait()
+					select {
+					case <-drained:
+						t.Error("shutdown did not wait for the shared load")
+					default:
+					}
+				}
+				close(release)
+				if err := <-active; err != nil {
+					t.Error(err)
+				}
+				<-fresh.BeginShutdown()
+				if loads.Load() != 1 {
+					t.Errorf("opened the same saved scan %d times", loads.Load())
+				}
+			})
+		})
+	}
+}
+
+func TestColdSearchReadPanicReleasesTheSharedLoad(t *testing.T) {
+	a := searchFixture(t, 3)
+	fresh := &App{Env: a.Env}
+	read := readLast
+	t.Cleanup(func() { readLast = read })
+	readLast = func(*App) (*ScanResult, error) { panic("fixture reader failed") }
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if got, err := fresh.Search(ctx, "cache", 1); !errors.Is(err, ErrNeverScanned) || len(got.Items) != 0 {
+		t.Fatalf("failed cold read returned %+v, %v", got, err)
+	}
+	<-fresh.BeginShutdown()
+	if fresh.loading != nil {
+		t.Fatal("a failed reader left the shared load registered")
+	}
+}
+
 func TestSearchReturnsNonNullEmptyItemsAndPreservesNotes(t *testing.T) {
 	a := searchFixture(t, 3)
 	if err := a.SetNote("path:/scan/cache-0000000.bin", "Keep this export"); err != nil {
@@ -96,5 +185,23 @@ func BenchmarkSearchMillion(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func BenchmarkColdSearchMillion(b *testing.B) {
+	a := searchFixture(b, 1_000_000)
+	if _, err := a.saveLast(a.cur); err != nil {
+		b.Fatal(err)
+	}
+	a.cur = nil
+	b.ReportAllocs()
+	for b.Loop() {
+		fresh := &App{Env: a.Env}
+		ctx, cancel := context.WithCancel(context.Background())
+		got, err := fresh.Search(ctx, "cache-0999999", 30)
+		cancel()
+		if err != nil || got.ScanID != "fixture-scan" || len(got.Items) != 1 {
+			b.Fatalf("cold search returned %+v, %v", got, err)
+		}
 	}
 }

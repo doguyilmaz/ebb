@@ -1,0 +1,66 @@
+{
+  "fixture": "One million generated file nodes, one saved tree, fresh App for every search",
+  "machine": "Apple M2 Pro, macOS arm64, Go 1.26.11",
+  "sampleOrder": [
+    "480 then 481",
+    "481 then 480",
+    "480 then 481",
+    "481 then 480",
+    "480 then 481"
+  ],
+  "benchtime": "500ms",
+  "build480": [
+    {
+      "ns": 309452750,
+      "bytes": 107318828,
+      "allocations": 34103
+    },
+    {
+      "ns": 331126500,
+      "bytes": 107318820,
+      "allocations": 34102
+    },
+    {
+      "ns": 298318625,
+      "bytes": 107318828,
+      "allocations": 34103
+    },
+    {
+      "ns": 294405479,
+      "bytes": 107318820,
+      "allocations": 34102
+    },
+    {
+      "ns": 337284084,
+      "bytes": 107318828,
+      "allocations": 34103
+    }
+  ],
+  "build481": [
+    {
+      "ns": 295697333,
+      "bytes": 99442992,
+      "allocations": 34107
+    },
+    {
+      "ns": 294858021,
+      "bytes": 99442692,
+      "allocations": 34105
+    },
+    {
+      "ns": 295351146,
+      "bytes": 99445536,
+      "allocations": 34109
+    },
+    {
+      "ns": 295032625,
+      "bytes": 99442756,
+      "allocations": 34105
+    },
+    {
+      "ns": 329982480,
+      "bytes": 99442748,
+      "allocations": 34105
+    }
+  ]
+}

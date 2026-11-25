@@ -210,10 +210,7 @@ func (a *App) Children(path string, limit int, small bool) (api.ChildrenResponse
 }
 
 func (a *App) Search(ctx context.Context, q string, limit int) (api.SearchResponse, error) {
-	if err := ctx.Err(); err != nil {
-		return api.SearchResponse{}, err
-	}
-	r, err := a.Last()
+	r, err := a.last(ctx)
 	if err != nil {
 		return api.SearchResponse{}, err
 	}

@@ -404,6 +404,9 @@ func (t *Tree) isAncestor(a, b ID) bool {
 func (t *Tree) Reclaimable(id ID) uint64 {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
+	if len(t.links) == 0 && len(t.clones) == 0 {
+		return t.unique[id]
+	}
 	t.keptMu.Lock()
 	if t.kept == nil {
 		t.kept = t.computeKept()

@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -67,7 +68,14 @@ type lastLoad struct {
 // than the one it came from. Not while this process scans or cleans: that
 // sets a result of its own, newer than what is on disk, and a cleanup edits
 // the one in memory.
-func (a *App) Last() (r *ScanResult, err error) {
+func (a *App) Last() (*ScanResult, error) {
+	return a.last(context.Background())
+}
+
+func (a *App) last(ctx context.Context) (*ScanResult, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	a.mu.Lock()
 	// Looked at under the lock, so it is never older than a save this
 	// process made and recorded meanwhile.
@@ -86,16 +94,54 @@ func (a *App) Last() (r *ScanResult, err error) {
 	}
 	if l := a.loading; l != nil {
 		a.mu.Unlock()
-		<-l.done
-		return l.r, l.err
+		return l.wait(ctx)
+	}
+	async := ctx.Done() != nil
+	if async && a.shutdown != nil {
+		a.mu.Unlock()
+		return nil, ErrShuttingDown
 	}
 	// The error is what waiters get if the read panics.
 	l := &lastLoad{done: make(chan struct{}), err: ErrNeverScanned}
 	a.loading = l
 	gen := a.curGen
+	if async {
+		// The App owns the shared load. A canceled search stops waiting,
+		// and other readers can still use the one admitted disk read.
+		a.operations.Add(1)
+	}
 	a.mu.Unlock()
-	reloaded := false
+	if async {
+		go func() {
+			defer a.operations.Done()
+			defer func() {
+				if failure := recover(); failure != nil {
+					log.Printf("ebb: saved scan load failed: %v", failure)
+				}
+			}()
+			a.readAndPublishLast(l, cur, saved, gen)
+		}()
+		return l.wait(ctx)
+	}
+	a.readAndPublishLast(l, cur, saved, gen)
+	return l.r, l.err
+}
+
+func (l *lastLoad) wait(ctx context.Context) (*ScanResult, error) {
+	select {
+	case <-l.done:
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return l.r, l.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (a *App) readAndPublishLast(l *lastLoad, cur *ScanResult, saved os.FileInfo, gen uint64) {
 	defer func() {
+		reloaded := false
 		a.mu.Lock()
 		a.loading = nil
 		switch {
@@ -120,7 +166,6 @@ func (a *App) Last() (r *ScanResult, err error) {
 			l.r, l.err = cur, nil
 		}
 		a.mu.Unlock()
-		r, err = l.r, l.err
 		close(l.done)
 		if reloaded {
 			// Follow changes from where the new scan left off, as a server
@@ -135,7 +180,6 @@ func (a *App) Last() (r *ScanResult, err error) {
 		}
 	}()
 	l.r, l.err = readLast(a)
-	return l.r, l.err
 }
 
 // readLast reads the saved scan from the state folder. A variable so a test
@@ -153,7 +197,8 @@ var readLast = func(a *App) (*ScanResult, error) {
 		return nil, ErrNeverScanned
 	}
 	defer f.Close()
-	if r.Tree, err = tree.Load(f); err != nil {
+	// Batch reads of the compressed snapshot before gzip decodes it.
+	if r.Tree, err = tree.Load(bufio.NewReaderSize(f, 128<<10)); err != nil {
 		return nil, fmt.Errorf("%w (the saved scan could not be read: %v)", ErrNeverScanned, err)
 	}
 	return &r, nil
