@@ -14,7 +14,7 @@ final class DiskMapLinkedLayoutTests: XCTestCase {
             for unique in [false, true] {
                 defaults.set(unique, forKey: "explore.unique")
                 for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-                    let store = try OverviewFixture.store(); store.path = "/SampleDisk"; store.slice = try DiskMapHoverTestFixture.slice()
+                    let store = try OverviewFixture.store(); store.section = .explore; store.path = "/SampleDisk"; store.slice = try DiskMapHoverTestFixture.slice()
                     store.selectedPaths = ["/SampleDisk/Work"]
                     let host = NSHostingView(rootView: ExploreView(store: store).frame(width: 1112, height: 704).defaultAppStorage(defaults).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame.size = CGSize(width: 1112, height: 704)

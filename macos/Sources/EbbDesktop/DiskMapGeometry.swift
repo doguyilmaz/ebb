@@ -24,7 +24,8 @@ enum DiskMapGeometry {
                 let rect = CGRect(x: CGFloat(part.depth - 1) * width, y: y, width: width, height: height).insetBy(dx: 1.5, dy: 1.5)
                 guard rect.width > 1, rect.height > 1 else { return nil }
                 let isBranch = part.depth < 4 && (part.node.children ?? []).contains { configuration.unique ? $0.unique > 0 : $0.alloc > 0 }
-                return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: rect.insetBy(dx: 10, dy: 8), showsSize: rect.height > 50, isBranch: isBranch)
+                let labelInset: CGFloat = rect.height < 36 ? 2 : 8
+                return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: rect.insetBy(dx: 10, dy: labelInset), showsSize: rect.height > 50, isBranch: isBranch)
             }
         }
         let outer = max(1, min(size.width, size.height) / 2 - 18)

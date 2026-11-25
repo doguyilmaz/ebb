@@ -26,6 +26,10 @@ import XCTest
         try FileManager.default.createDirectory(atPath: paths.last!, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: root) }
         XCTAssertEqual(FolderBreadcrumb.trail(path: paths.last!, root: root).map(\.path), paths)
+        XCTAssertEqual(FolderBreadcrumb.parent(path: paths.last!, root: root), paths[1])
+        XCTAssertEqual(FolderBreadcrumb.parent(path: paths[1], root: root), root)
+        XCTAssertNil(FolderBreadcrumb.parent(path: root, root: root))
+        XCTAssertNil(FolderBreadcrumb.parent(path: root + "-neighbor/Originals", root: root))
         XCTAssertEqual(FolderBreadcrumb.trail(path: root, root: root).map(\.path), [root])
         XCTAssertTrue(FolderBreadcrumb.trail(path: root + "/Originals", root: String(root.dropFirst("/private".count))).isEmpty,
             "The client must not invent filesystem alias equivalence for service navigation")

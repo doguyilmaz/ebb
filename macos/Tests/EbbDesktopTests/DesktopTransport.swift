@@ -26,17 +26,19 @@ actor DesktopTransport {
     private var heldOverviewEndpoint: String?
     private var ageFailure = false
     private var treeFailure = false
+    private var treeResponsePath: String?
     private var failedFilesPath: String?
     private var filesResponsePath: String?
     private var emptyDirectoryPath: String?
     private var failedListingPath: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingResponsePath = nil }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingResponsePath = nil }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
     func failTree(_ value: Bool) { treeFailure = value }
+    func reportTree(at path: String?) { treeResponsePath = path }
     func failFiles(at path: String?) { failedFilesPath = path }
     func reportFiles(at path: String?) { filesResponsePath = path }
     func emptyDirectory(at path: String?) { emptyDirectoryPath = path }
@@ -159,7 +161,7 @@ actor DesktopTransport {
         case "ops": object = ["ops": []]
         default: throw URLError(.badURL)
         }
-        let reportedPath = endpoint == "files" ? filesResponsePath :
+        let reportedPath = endpoint == "tree" ? treeResponsePath : endpoint == "files" ? filesResponsePath :
             ["children", "directory"].contains(endpoint) ? listingResponsePath : nil
         if let reportedPath {
             return try JSONSerialization.data(withJSONObject: object.merging(["path": reportedPath]) { _, reported in reported })

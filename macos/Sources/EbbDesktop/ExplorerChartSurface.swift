@@ -12,8 +12,7 @@ struct ExplorerChartSurface: View {
     var escape: (() -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var now: Double { DiskFormat.timestamp(store.status?.last?.time) }
-    private var atRoot: Bool { base == store.status?.last?.root }
-    private var admitsInput: Bool { revision == store.resultsRevision && !store.browseChartIsStale }
+    private var admitsInput: Bool { store.canUseBrowseChart(at: base, revision: revision) }
     private var cleanupSelection: Binding<Set<String>> {
         Binding(get: { store.selectedPaths }, set: { paths in
             if admitsInput { store.selectedPaths = paths }
@@ -26,7 +25,7 @@ struct ExplorerChartSurface: View {
                 EmptyState(title: root.files == 0 ? "No file data to draw" : (unique ? "No unique space to draw" : "No allocated space to draw"), message: root.files == 0 ? "This folder and its subfolders have no file data in this scan." : "This folder contains \(root.files.formatted()) \(root.files == 1 ? "file" : "files") with no \(unique ? "unique" : "allocated") bytes in this view.", symbol: "folder") { EmptyView() }
             } else if mode != .list && mode != .files {
                 NativeDiskMap(configuration: DiskMapConfiguration(root: root, base: base, mode: mode,
-                    unique: unique, age: age, now: now, canGoUp: !atRoot, reduceMotion: reduceMotion,
+                    unique: unique, age: age, now: now, canGoUp: store.browseParentPath != nil, reduceMotion: reduceMotion,
                     interactionRevision: revision), open: open, cleanupSelection: cleanupSelection, inspect: inspect,
                     escape: escape, showContents: showContents, hoverLink: store.exploreState.mapHover)
             }

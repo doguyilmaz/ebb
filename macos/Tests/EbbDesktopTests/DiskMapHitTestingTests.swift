@@ -1,10 +1,67 @@
 import AppKit
+import EbbCore
 import QuartzCore
 import XCTest
 @testable import EbbDesktop
 
 @MainActor
 final class DiskMapHitTestingTests: XCTestCase {
+    func testAccessibilityFramesFollowTheVisibleChartAndMoveWithTheWindow() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let window = NSWindow(contentRect: NSRect(x: 100, y: 200, width: 800, height: 600),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            let view = DiskMapNSView(frame: window.contentLayoutRect)
+            window.contentView = view
+            defer { window.contentView = nil }
+            view.configure(try DenseDiskMapFixture.configuration(mode: mode)); view.layoutSubtreeIfNeeded()
+            let elements = try XCTUnwrap(view.accessibilityChildren()).compactMap { $0 as? DiskMapAccessibilityElement }
+            XCTAssertEqual(elements.count, view.regions.count)
+            func verifyPositions() {
+                for (element, region) in zip(elements, view.regions) {
+                    let expected = window.convertToScreen(view.convert(region.shape.boundingBoxOfPath, to: nil))
+                    let actual = element.accessibilityFrame()
+                    XCTAssertEqual(actual.minX, expected.minX, accuracy: 0.5)
+                    XCTAssertEqual(actual.minY, expected.minY, accuracy: 0.5, "\(mode) \(region.part.node.mapTitle)")
+                    XCTAssertEqual(actual.width, expected.width, accuracy: 0.5)
+                    XCTAssertEqual(actual.height, expected.height, accuracy: 0.5)
+                }
+            }
+            verifyPositions()
+            window.setFrameOrigin(NSPoint(x: 147, y: 222))
+            verifyPositions()
+        }
+    }
+
+    func testDenseColumnsKeepCompactNamesAndTintTheirFolderSummaries() throws {
+        let children = (0..<20).map { index -> [String: Any] in
+            ["id": index + 1, "name": "Draft \(index)", "kind": 0, "alloc": 131072, "unique": 131072, "files": 1,
+             "children": [["id": 0, "name": "1 small file", "kind": 4, "alloc": 131072, "unique": 131072, "files": 1]]]
+        }
+        let data = try JSONSerialization.data(withJSONObject: ["id": 0, "name": "Archive", "kind": 0,
+            "alloc": 2621440, "unique": 2621440, "files": 20, "children": children])
+        let root = try JSONDecoder().decode(DiskNode.self, from: data)
+        for mode in [ExplorerMode.icicle, .treemap] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 900, height: 540))
+            view.configure(.init(root: root, base: "/Archive", mode: mode, unique: false, age: false,
+                                 now: 0, canGoUp: false, reduceMotion: true))
+            view.layoutSubtreeIfNeeded()
+            let summaries = view.regions.indices.filter { view.regions[$0].part.node.isMapSummary }
+            let first = try XCTUnwrap(view.regionLayers[try XCTUnwrap(summaries.first)].fillColor)
+            let second = try XCTUnwrap(view.regionLayers[try XCTUnwrap(summaries.dropFirst().first)].fillColor)
+            XCTAssertNotEqual(first, second, "Different branches keep distinct summary colors")
+            if mode == .icicle {
+                XCTAssertEqual(summaries.count, 20)
+                let parent = try XCTUnwrap(view.regions.firstIndex { $0.part.node.name == "Draft 0" })
+                let text = view.regionLayers[parent].nameText
+                XCTAssertFalse(text.isHidden)
+                XCTAssertEqual(text.string as? String, "Draft 0")
+                XCTAssertEqual(text.fontSize, 12)
+                XCTAssertTrue(view.regions[parent].labelRect.contains(text.frame))
+            }
+            view.detach()
+        }
+    }
+
     func testDenseHitQueriesMatchTheOriginalFrontToBackPathSearch() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))

@@ -19,7 +19,7 @@ final class DiskMapCaptionTests: XCTestCase {
             defaults.set(mode.rawValue, forKey: "explore.mode")
             for dark in [false, true] {
                 for width in [1112.0, 1292.0] {
-                    let store = try OverviewFixture.store(slice: slice); store.path = slice.path; store.slice = slice
+                    let store = try OverviewFixture.store(slice: slice); store.section = .explore; store.path = slice.path; store.slice = slice
                     let host = NSHostingView(rootView: ExploreView(store: store).frame(width: width, height: 704)
                         .defaultAppStorage(defaults).buttonStyle(EbbButtonStyle())
                         .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper))

@@ -6,6 +6,71 @@ import XCTest
 
 @MainActor
 final class ExploreFolderListLayoutTests: XCTestCase {
+    func testContentsRemembersEachFolderViewportAndStartsNewFoldersAtTheTop() async throws {
+        let store = try OverviewFixture.store()
+        let parent = "/SampleDisk", child = "/SampleDisk/Work"
+        func folder(_ path: String) throws -> DiskSlice {
+            let entries = (0..<28).map { ["id": $0 + 1, "name": "File \($0 + 1).bin", "kind": 1, "alloc": 1000, "unique": 1000, "files": 1] as [String: Any] }
+            let node: [String: Any] = ["id": 0, "name": path, "kind": 0, "alloc": 28000, "unique": 28000, "files": 28, "children": entries]
+            return try JSONDecoder().decode(DiskSlice.self, from: JSONSerialization.data(withJSONObject: ["path": path, "root": node]))
+        }
+        let parentTree = try folder(parent), childTree = try folder(child)
+        store.slice = parentTree
+        store.selectedPaths = [parent + "/File 1.bin"]
+        let (host, window) = AppLibraryFixture.mount(ScrollHarness(store: store), size: CGSize(width: 410, height: 490))
+        defer { window.contentView = nil }
+
+        func settle() async {
+            host.layoutSubtreeIfNeeded()
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            host.layoutSubtreeIfNeeded()
+        }
+        func scroll() throws -> NSScrollView {
+            try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+        }
+        await settle()
+        let contents = try scroll()
+        let clip = contents.contentView
+        XCTAssertGreaterThan(try XCTUnwrap(contents.documentView).bounds.height, clip.bounds.height + 420)
+        clip.scroll(to: CGPoint(x: 0, y: 370)); contents.reflectScrolledClipView(clip)
+        XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1)
+
+        store.slice = childTree
+        await settle()
+        XCTAssertTrue(try scroll() === contents, "Reuse the same viewport across folder navigation")
+        XCTAssertEqual(clip.bounds.minY, 0, accuracy: 1, "A new folder starts at its first row")
+        clip.scroll(to: CGPoint(x: 0, y: 185)); contents.reflectScrolledClipView(clip)
+
+        store.slice = parentTree
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1, "Returning to a folder restores its viewport")
+        XCTAssertEqual(store.selectedPaths, [parent + "/File 1.bin"])
+
+        store.slice = childTree
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 185, accuracy: 1, "Sibling viewports are independent")
+
+        store.expandedChart = .explorer
+        await settle()
+        XCTAssertFalse(SourcesFixture.views(host).contains { $0 === contents })
+        store.expandedChart = nil
+        await settle()
+        let restored = try scroll()
+        XCTAssertEqual(restored.contentView.bounds.minY, 185, accuracy: 1, "An unmounted Contents pane remembers the current folder")
+    }
+
+    private struct ScrollHarness: View {
+        @ObservedObject var store: EbbStore
+        var body: some View {
+            if store.expandedChart == nil {
+                ExploreFolderList(store: store, state: store.exploreState, root: store.slice?.root, unique: false, age: false,
+                    now: 1_800_000_000, open: { _ in })
+            } else {
+                Color.clear
+            }
+        }
+    }
+
     func testChartSideListKeepsNamesValuesSelectionAndSummariesInBothAppearances() throws {
         let root = try DiskMapRefinementFixture.configuration().root
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {

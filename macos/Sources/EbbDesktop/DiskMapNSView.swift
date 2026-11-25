@@ -194,8 +194,14 @@ final class DiskMapNSView: NSView {
     private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
         let part = region.part
         // Shape fills must be opaque: label contrast is calculated against this color.
-        guard part.node.kind < 3 else { return EbbTheme.nativePalette[7].blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? EbbTheme.nativePanel }
-        let base = configuration.age ? EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now) : EbbTheme.nativePalette[part.colorIndex % EbbTheme.nativePalette.count]
+        let branch = EbbTheme.nativePalette[part.colorIndex % EbbTheme.nativePalette.count]
+        guard part.node.kind < 3 else {
+            if configuration.mode != .sunburst, !configuration.age, part.depth > 1, part.node.isMapSummary {
+                return branch.blended(withFraction: 0.62, of: EbbTheme.nativePanel) ?? branch
+            }
+            return EbbTheme.nativePalette[7].blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? EbbTheme.nativePanel
+        }
+        let base = configuration.age ? EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now) : branch
         if configuration.mode != .sunburst && !configuration.age {
             // Quiet parent surfaces explain containment; terminal areas carry the branch color.
             // Age mode retains its continuous scale instead of encoding hierarchy in its tint.
@@ -206,25 +212,26 @@ final class DiskMapNSView: NSView {
     }
     private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, scale: CGFloat, configuration: DiskMapConfiguration) {
         let rect = region.labelRect
-        let visible = rect.width > 60 && rect.height >= 19
+        let compact = configuration.mode == .icicle && rect.height < 24
+        let visible = rect.width > 60 && rect.height >= (compact ? 16 : 19)
         shape.nameText.isHidden = !visible
         shape.sizeText.isHidden = true
         guard visible else { return }
         let ink = DiskMapInk.color(on: color(region, configuration: configuration))
         let rectangular = configuration.mode != .sunburst
-        let fontSize: CGFloat = rectangular ? 14 : 13
+        let fontSize: CGFloat = compact ? 12 : rectangular ? 14 : 13
         let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
         let wraps = rectangular && rect.width >= 140 && rect.height >= 70
         let measured = wraps ? (region.part.node.mapTitle as NSString).boundingRect(
             with: CGSize(width: rect.width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
         ).height : 20
-        let nameHeight = min(40, max(20, ceil(measured)))
+        let nameHeight: CGFloat = compact ? min(18, rect.height) : min(40, max(20, ceil(measured)))
         let label = shape.nameText
         label.string = region.part.node.mapTitle; label.font = font; label.fontSize = fontSize
         label.isWrapped = wraps
         label.foregroundColor = ink.cgColor; label.contentsScale = scale; label.setAffineTransform(.identity)
-        label.frame = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: nameHeight)
+        label.frame = CGRect(x: rect.minX, y: compact ? rect.midY - nameHeight / 2 : rect.minY, width: rect.width, height: nameHeight)
         label.alignmentMode = configuration.mode == .sunburst ? .center : .left
         if configuration.mode == .sunburst { label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation)) }
         let value = shape.sizeText
@@ -265,7 +272,8 @@ final class DiskMapNSView: NSView {
             element.setAccessibilityEnabled(enabled)
             let value = DiskFormat.bytes(configuration?.unique == true ? region.part.node.unique : region.part.node.alloc)
             element.setAccessibilityLabel("\(region.part.node.mapTitle), \(value)" + (summary && enabled ? ". Browse folder contents" : ""))
-            element.setAccessibilityParent(self); element.setAccessibilityFrameInParentSpace(region.shape.boundingBoxOfPath)
+            element.setAccessibilityParent(self)
+            element.setAccessibilityFrameInParentSpace(accessibilityParentFrame(region.shape.boundingBoxOfPath))
             return element
         }
         if let configuration, configuration.mode == .sunburst, configuration.canGoUp {
@@ -275,12 +283,18 @@ final class DiskMapNSView: NSView {
             element.setAccessibilityLabel("Parent folder")
             element.setAccessibilityParent(self)
             let radius = max(1, min(bounds.width, bounds.height) / 2 - 18) * 0.34
-            element.setAccessibilityFrameInParentSpace(CGRect(x: bounds.midX - radius, y: bounds.midY - radius, width: radius * 2, height: radius * 2))
+            element.setAccessibilityFrameInParentSpace(accessibilityParentFrame(CGRect(x: bounds.midX - radius, y: bounds.midY - radius, width: radius * 2, height: radius * 2)))
             accessibleRegions.append(element)
         }
         var children: [Any] = accessibleRegions
         if configuration?.mode == .sunburst { children.append(centerReadout) }
         setAccessibilityChildren(children)
+    }
+
+    private func accessibilityParentFrame(_ rect: CGRect) -> CGRect {
+        // AppKit's accessibility parent frame has its origin at the bottom left.
+        // The chart draws in top-left coordinates.
+        CGRect(x: rect.minX - bounds.minX, y: bounds.maxY - rect.maxY, width: rect.width, height: rect.height)
     }
     private func removeAnimations() {
         pathMorph = nil

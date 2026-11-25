@@ -63,9 +63,6 @@ struct ExploreView: View {
         return items.filter { $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
-    private var canGoUp: Bool {
-        !atRoot && (!store.path.isEmpty || root != nil)
-    }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
 
     var body: some View {
@@ -96,8 +93,8 @@ struct ExploreView: View {
     private var header: some View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
-                Button { open(URL(fileURLWithPath: path).deletingLastPathComponent().path) } label: { Label("Up", systemImage: "arrow.up") }
-                    .disabled(!canGoUp)
+                Button { if let parent = store.browseParentPath { open(parent) } } label: { Label("Up", systemImage: "arrow.up") }
+                    .disabled(store.browseParentPath == nil)
                     .accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
                     .keyboardShortcut(.upArrow, modifiers: .command)
                 VStack(alignment: .leading, spacing: 5) {
@@ -150,20 +147,24 @@ struct ExploreView: View {
                 }
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider(axis: .vertical)
-            ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime, open: open)
+            let folder = path, revision = store.resultsRevision
+            ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime) { destination in
+                Task { if store.canUseBrowseChart(at: folder, revision: revision) { await store.openFolder(destination) } }
+            }
                 .frame(width: inspectorWidth).disabled(store.browseChartIsStale)
         }.frame(maxHeight: .infinity).modifier(StorageWorkspacePanel())
     }
 
     private func chartFooter(inspectorWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
-            ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime, canGoUp: !atRoot, hover: state.mapHover)
+            ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age, now: scanTime,
+                parent: store.browseParentPath, hover: state.mapHover, open: open)
                 .padding(.horizontal, 8)
             Button { state.detailTarget = PathDetailTarget(path: path) } label: {
                 Label("Folder details", systemImage: "info.circle").font(.system(size: 13, weight: .medium))
             }.buttonStyle(.borderless).foregroundStyle(root == nil ? EbbTheme.muted : EbbTheme.tide)
-                .disabled(root == nil).padding(.horizontal, 8).frame(width: inspectorWidth, alignment: .trailing)
-        }.frame(height: StorageWorkspaceLayout.footerHeight).disabled(store.browseChartIsStale)
+                .disabled(root == nil || store.browseChartIsStale).padding(.horizontal, 8).frame(width: inspectorWidth, alignment: .trailing)
+        }.frame(height: StorageWorkspaceLayout.footerHeight)
     }
 
     @ViewBuilder private var folderPlaceholder: some View {

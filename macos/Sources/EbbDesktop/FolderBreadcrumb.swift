@@ -5,6 +5,10 @@ struct FolderBreadcrumb: Identifiable, Equatable {
     let path: String
     var id: String { path }
 
+    @MainActor static func parent(path: String, root: String) -> String? {
+        trail(path: path, root: root).dropLast().last?.path
+    }
+
     @MainActor static func trail(path: String, root: String) -> [Self] {
         guard let rootPath = lexicalPath(root), let current = lexicalPath(path) else { return [] }
         let prefix = rootPath == "/" ? "/" : rootPath + "/"

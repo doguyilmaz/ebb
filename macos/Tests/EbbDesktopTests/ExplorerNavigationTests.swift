@@ -100,6 +100,31 @@ final class ExplorerNavigationTests: XCTestCase {
         let recoveredRequests = await DesktopTransport.shared.count("tree")
         XCTAssertEqual(recoveredRequests, 4)
     }
+
+    func testChartActionsAndResponsesStayWithTheirFolderInTheSameScan() async throws {
+        await DesktopTransport.shared.reset()
+        let store = try store(), original = "/scan/Originals", child = "/scan/Originals/Print"
+        await store.openFolder(original)
+        let revision = store.resultsRevision
+        XCTAssertTrue(store.canUseBrowseChart(at: original, revision: revision))
+
+        await DesktopTransport.shared.reportTree(at: "/scan/Unrelated")
+        await store.openFolder(child)
+        XCTAssertEqual(store.browsePath, original)
+        XCTAssertEqual(store.exploreState.folderFailure?.path, child)
+        XCTAssertNil(store.pages.folders["/scan/Unrelated"])
+
+        await DesktopTransport.shared.reportTree(at: nil)
+        await store.openFolder(child)
+        XCTAssertEqual(store.resultsRevision, revision)
+        XCTAssertFalse(store.canUseBrowseChart(at: original, revision: revision))
+        XCTAssertTrue(store.canUseBrowseChart(at: child, revision: revision))
+        XCTAssertEqual(store.browseParentPath, original)
+        XCTAssertNil(store.exploreState.folderFailure)
+        store.section = .overview
+        XCTAssertFalse(store.canUseBrowseChart(at: child, revision: revision))
+        await store.stop()
+    }
     func testFullDirectoryBrowsingStillReadsSmallFilesIndependentlyOfTheGraph() async throws {
         await DesktopTransport.shared.reset()
         let store = try store(); await store.openFolder("/scan/first")

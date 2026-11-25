@@ -156,7 +156,8 @@ struct DiskMapInteractionTests {
             AnyView(DashboardMapView(store: store, snapshot: snapshot)),
             AnyView(DashboardMapView(store: store, snapshot: snapshot, expanded: true))
         ] + browse
-        for workspaceMap in workspaceMaps {
+        for (index, workspaceMap) in workspaceMaps.enumerated() {
+            store.section = index < 2 ? .overview : .explore
             let (host, window) = AppLibraryFixture.mount(workspaceMap)
             defer { window.contentView = nil }
             let map = try #require(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)

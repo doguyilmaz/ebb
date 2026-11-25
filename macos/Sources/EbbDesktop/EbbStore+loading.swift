@@ -37,6 +37,15 @@ extension EbbStore {
         pendingFolderPath ?? exploreState.folderFailure?.path ?? browsePath
     }
 
+    var browseParentPath: String? {
+        guard let root = status?.last?.root else { return nil }
+        return FolderBreadcrumb.parent(path: browsePath, root: root)
+    }
+
+    func canUseBrowseChart(at path: String, revision: Int) -> Bool {
+        section == .explore && browsePath == path && resultsRevision == revision && !browseChartIsStale
+    }
+
     var browseChartSlice: DiskSlice? {
         if let slice, slice.root != nil { return slice }
         // The Storage map is a shallower view of the same saved scan.
@@ -187,7 +196,7 @@ extension EbbStore {
                 let chartQuery = DiskFormat.query("/tree", ["path": requestedPath, "depth": "4", "maxNodes": "250", "minShare": "0"])
                 let tree: DiskSlice = try await client.get(chartQuery)
                 try Task.checkCancellation()
-                guard tree.root != nil else { throw EbbClientError.invalidResponse }
+                guard tree.root != nil, tree.path == requestedPath else { throw EbbClientError.invalidResponse }
                 if pages.request == request && section == requested && self.client === client {
                     cacheFolder(tree)
                     path = tree.path

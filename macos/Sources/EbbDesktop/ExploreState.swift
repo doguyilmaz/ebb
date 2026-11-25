@@ -8,6 +8,8 @@ final class ExploreState: ObservableObject {
     var tableSortColumn = "size"
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
+    private var contentsPositions: [String: CGFloat] = [:]
+    private var contentsPositionOrder: [String] = []
     @Published var filter = ""
     @Published var folderOrder: ExploreFolderOrder = .largest
     @Published var largeFiles: LargeFilesPhase = .idle
@@ -21,12 +23,26 @@ final class ExploreState: ObservableObject {
     @Published var detailTarget: PathDetailTarget?
     @Published var folderFailure: ExplorerFolderFailure?
 
+    func contentsPosition(for path: String) -> CGFloat { contentsPositions[path] ?? 0 }
+
+    func rememberContentsPosition(_ position: CGFloat, at path: String) {
+        guard !path.isEmpty, position.isFinite else { return }
+        contentsPositions[path] = max(0, position)
+        if contentsPositionOrder.last != path {
+            contentsPositionOrder.removeAll { $0 == path }
+            contentsPositionOrder.append(path)
+            if contentsPositionOrder.count > 24 { contentsPositions.removeValue(forKey: contentsPositionOrder.removeFirst()) }
+        }
+    }
+
     func reset() {
         mapHover.configure(nil)
         invalidateLargeFiles()
         invalidateDirectory()
         directoryLimit = 2000
         tablePositions.removeAll()
+        contentsPositions.removeAll()
+        contentsPositionOrder.removeAll()
         filter = ""
         detailTarget = nil
         folderFailure = nil

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.229 /475** restores the Browse Contents position per folder and offers Parent directly below all three charts. It corrects the reported chart region frames, adds compact Columns labels and carries branch color into nested file summaries. Two foreground replays opened the exact child, expanded, returned through both parents and restored the workspace. [Comparison and evidence](qa/native-browse-mode-continuity.md#keep-the-contents-position-and-open-the-intended-folder).
+
 Checkpoint **0.8.228 /474** ties Quick actions and Spotlight scan commands to the location they showed. First-run Check for changes opens the picker. A new scan retires old file rows while preserving the open query and focus. Two foreground replays and a live source change verified the workflow. [Comparison and evidence](qa/native-search-scopes.md#keep-searches-and-actions-tied-to-their-scan).
 
 Checkpoint **0.8.227 /473** brings Settings into the shared workspace. The four default layouts fit their tested viewports, and the Scanning panels share their top and bottom edges. Folder selection saves a rule for the verified filesystem path. Two foreground replays and a packaged-helper dry run checked the saved rule, the protected ancestor and the neighboring file. [Comparison and evidence](qa/native-settings-review.md#one-settings-workspace).

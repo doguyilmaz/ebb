@@ -69,8 +69,8 @@ extension DiskMapNSView {
         else if part.node.isMapSummary { showContents?(part.owningFolder) }
     }
     func goUp(generation token: UUID, keyboard: Bool) {
-        guard readyForInteraction, generation == token, let configuration, configuration.canGoUp else { return }
-        let parent = URL(fileURLWithPath: configuration.base).deletingLastPathComponent().path
+        guard readyForInteraction, generation == token, let configuration, configuration.canGoUp,
+              let parent = FolderBreadcrumb.parent(path: configuration.base, root: "/") else { return }
         keyboardDestination = keyboard ? parent : nil
         open(parent)
     }
