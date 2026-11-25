@@ -9,7 +9,8 @@ struct PreferencesView: View {
     @AppStorage("showMenuBar") private var showMenuBar = true
     @State private var page: PreferencesPage
     @State private var hasVisitedConnections: Bool
-    @State private var showingSaveError = false
+    @State private var reviewingChanges = false
+    @FocusState private var reviewButtonFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let service: ServiceSettingsService
 
@@ -76,10 +77,23 @@ struct PreferencesView: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: page)
+                .opacity(reviewingChanges ? 0 : 1)
+                .disabled(reviewingChanges).accessibilityHidden(reviewingChanges)
+                .overlay {
+                    if reviewingChanges {
+                        PreferencesReviewPane(state: state) { showReview(false) }
+                            .transition(.opacity)
+                    }
+                }
             footer
         }.font(.system(size: 14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(.bordered).controlSize(.large)
             .onAppear { read() }.onChange(of: store.settings) { _ in read() }
-            .onChange(of: page) { if $0 == .connections { hasVisitedConnections = true } }
+            .onChange(of: page) {
+                if $0 == .connections { hasVisitedConnections = true }
+                if reviewingChanges { showReview(false) }
+            }
+            .onChange(of: state.dirty) { if !$0 { reviewingChanges = false } }
+            .onExitCommand { if reviewingChanges { showReview(false) } }
             .task { if store.settings == nil { await store.loadSettings() } }
     }
 
@@ -87,32 +101,34 @@ struct PreferencesView: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
+                    Text(state.saving ? "Saving scan preferences…" : state.validationSummary != nil ? "Check highlighted values" : state.newerSettings != nil ? "Saved preferences changed" : state.saveError != nil ? "Save needs attention" : state.dirty ? "Unsaved scan preferences" : state.saved ? "Preferences saved" : "Your preferences")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(state.saveError != nil || state.validationSummary != nil ? EbbTheme.orange : EbbTheme.ink)
+                        .foregroundStyle(state.saveError != nil || state.validationSummary != nil || state.newerSettings != nil ? EbbTheme.orange : EbbTheme.ink)
                     if state.saving { ProgressView().controlSize(.small) }
                 }.frame(height: 18, alignment: .leading)
-                Text(state.validationSummary ?? (state.dirty ? "Changes across all categories are saved together." : "Appearance and menu bar choices apply immediately."))
+                Text(state.validationSummary ?? (state.newerSettings != nil ? "Review the draft with the latest saved values." : state.dirty ? "Save all edits together." : "Appearance and menu bar choices apply immediately."))
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 30, alignment: .topLeading)
             }.frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
-                if state.validationSummary != nil || state.saveError != nil {
-                    Button(state.validationSummary != nil ? "Show" : "Details") {
-                        if let invalidPage = state.firstInvalidPage { page = invalidPage }
-                        else { showingSaveError = true }
-                    }.buttonStyle(.borderless)
-                        .accessibilityLabel(state.validationSummary != nil ? "Show invalid preference" : "Save error details")
-                        .popover(isPresented: $showingSaveError) {
-                            WorkspaceScrollView { Text(state.saveError ?? "").font(.system(size: 14)).textSelection(.enabled).padding(18) }.frame(width: 390, height: 210)
-                        }
+                if let invalidPage = state.firstInvalidPage {
+                    Button("Show") { reviewingChanges = false; page = invalidPage }.buttonStyle(.borderless)
+                        .accessibilityLabel("Show invalid preference")
+                } else if state.dirty && !reviewingChanges {
+                    Button("Review changes") { showReview(true) }.buttonStyle(.borderless)
+                        .foregroundStyle(EbbTheme.tide).focused($reviewButtonFocused)
                 }
-            }.frame(width: 48, height: 28).fixedSize()
+            }.frame(width: 110, height: 28).fixedSize()
             Button("Discard changes") { state.discardChanges() }.fixedSize().disabled(!state.dirty || state.saving)
             Button("Save preferences") { Task { await state.save(using: store) } }
-                .buttonStyle(.borderedProminent).tint(EbbTheme.tideFill).fixedSize().disabled(!state.dirty || state.draft == nil || state.saving || store.client == nil)
+                .buttonStyle(.borderedProminent).tint(EbbTheme.tideFill).fixedSize()
+                .disabled(!state.dirty || state.draft == nil || state.saving || state.newerSettings != nil || store.client == nil)
         }.padding(.horizontal, 24).frame(height: 76).background(EbbTheme.panel)
             .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
+    }
+    private func showReview(_ visible: Bool) {
+        EbbMotion.disclose(reduceMotion: reduceMotion) { reviewingChanges = visible }
+        if !visible { reviewButtonFocused = true }
     }
     private func read() { if let settings = store.settings { state.accept(settings) } }
     private func chooseFolder() async -> String? {

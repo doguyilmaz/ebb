@@ -606,6 +606,46 @@ func TestConcurrentConfigChangesAllKept(t *testing.T) {
 	}
 }
 
+func TestIndependentAppsShareTheSettingsWriteLease(t *testing.T) {
+	a, _ := testApp(t)
+	second, err := New(a.Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := second.Settings()
+	entered, release, finished := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		_, err := a.EditSettings(func(draft api.Settings) (api.Settings, error) {
+			close(entered)
+			<-release
+			draft.Protect = append(draft.Protect, "~/Protected/**")
+			return draft, nil
+		})
+		finished <- err
+	}()
+	select {
+	case <-entered:
+	case err := <-finished:
+		t.Fatalf("could not acquire the first lease: %v", err)
+	}
+	draft := original
+	draft.Threads = 8
+	_, concurrentErr := second.SaveSettingsIfCurrent(original, draft)
+	close(release)
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(concurrentErr, state.ErrLeaseBusy) {
+		t.Fatalf("concurrent write: %v", concurrentErr)
+	}
+	if _, err := second.SaveSettingsIfCurrent(original, draft); !errors.Is(err, ErrSettingsChanged) {
+		t.Fatalf("stale retry: %v", err)
+	}
+	if got := second.Settings(); got.Threads != original.Threads || len(got.Protect) != 1 || got.Protect[0] != "~/Protected/**" {
+		t.Fatalf("saved preferences changed unexpectedly: %+v", got)
+	}
+}
+
 func TestNormalizeOrigin(t *testing.T) {
 	for in, want := range map[string]string{"https://EBB.apps.doguyilmaz.com/": "https://ebb.apps.doguyilmaz.com", "http://localhost:3000": "http://localhost:3000"} {
 		if got, ok := NormalizeOrigin(in); !ok || got != want {

@@ -4,6 +4,19 @@ import XCTest
 
 @MainActor
 final class PreferencesDraftTests: XCTestCase {
+    func testFractionalReminderFromSavedPreferencesIsPreservedUntilEdited() {
+        let state = PreferencesState()
+        state.accept(Settings(root: "", threads: 0, staleDays: 30, largeFile: "1GiB", backgroundScans: true, lowSpaceGb: 12.5))
+        XCTAssertEqual(state.lowSpace, "12.5")
+        XCTAssertFalse(state.dirty)
+        XCTAssertNil(state.lowSpaceIssue)
+        state.root = "/owned/Edited"
+        XCTAssertEqual(state.draft?.lowSpaceGb, 12.5)
+        state.lowSpace = "12.7"
+        XCTAssertNil(state.draft)
+        XCTAssertNotNil(state.lowSpaceIssue)
+    }
+
     func testDiscardRestoresEveryEnginePreferenceWithoutWritingOrLiftingProtections() {
         let state = PreferencesState()
         let baseline = Settings(root: "/owned/Original", threads: 4, staleDays: 30, largeFile: "2GB", protect: ["~/Documents/**"], backgroundScans: false, lowSpaceGb: 10)

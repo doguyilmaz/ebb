@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.214 /460** puts saved and draft values side by side inside Settings. The engine refuses a stale draft, and Update draft retains intentional edits alongside newer protection rules. The live native app reconciled separately written CLI and app protections without touching the fixture files. [Evidence and older-engine limits](qa/native-settings-review.md).
+
 Checkpoint **0.8.213 /459** can refresh a selected folder with the live macOS journal on the system data volume. It retains the selected identity and reads changed directories relative to its verified descriptor. The dedicated scan route still refuses replaced roots. An isolated APFS disk image verified full walks on the separate volume, preserved the saved result and history after detach, and recovered after explicit selection. [Protocol and verification](qa/native-bound-scan-root.md#live-refresh-for-a-selected-local-folder), [measurements](qa/native-file-workload.md#selected-folder-refresh).
 
 Checkpoint **0.8.212 /458** places the containing folder and recovery effect beside each item in a mixed cleanup. Exact locations and supporting evidence open in the same sheet, with the confirmation controls disabled while reading details. Two live replays verified returning to the same review and the signed helper exercised the two exact operations and restore on owned files. [Evidence and limits](qa/native-cleanup-consequences.md#inspect-a-file-before-confirming).
@@ -219,6 +221,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 421 stabilizes the Low-space reminder slot and aligns the Settings input surfaces with Browse. Mounted geometry, dark corner pixels, keyboard focus, native label and help, draft validation and packaged settings checks pass. Foreground VoiceOver acceptance remains open. [Evidence](qa/native-low-space-editor.md).
 
 - [x] Settings numeric draft correctness, `fc392de` /387: actual native text-change regression fails before/passes after; invalid/range/overflow input persists, refresh preserves it, and no save request is sent until corrected. Exact corrected POST body and stable fields/footer, paired panel edges and no default outer scroll pass in 19 focused functions. [Evidence](qa/native-settings-numeric-input.md). Live Show/category/input/VoiceOver and broader Settings design remain open.
+- [x] Settings review in 460 shows exact values and protection rule changes, and verifies stale-save recovery on the native workspace. Broader Settings layout and foreground VoiceOver acceptance remain open. [Evidence](qa/native-settings-review.md).
 
 - [x] Source `26ddc93`, prepared373: grouped accessibility excludes the retained Library subtree on other Apps tabs while preserving the same native table/viewport. 21 tests and live tab traversal pass. [Evidence](qa/native-app-page-accessibility.md). Broader accessibility and frame-time acceptance remain open.
 

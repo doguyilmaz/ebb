@@ -549,17 +549,30 @@ final class EbbStore: ObservableObject {
     }
 
     @discardableResult
-    func saveSettings(_ settings: EbbCore.Settings) async -> Bool {
+    func saveSettings(_ settings: EbbCore.Settings, matching baseline: EbbCore.Settings? = nil) async -> Bool {
         guard !Task.isCancelled, let client else { return false }
         let request = UUID(); settingsSaveRequest = request
         settingsReadRequest = UUID()
         do {
-            let saved: EbbCore.Settings = try await client.post("/settings", body: settings)
+            let saved: EbbCore.Settings
+            if let baseline, engineCapabilities.contains("settings-compare-v1") {
+                struct SettingsComparison: Encodable {
+                    let expected: EbbCore.Settings
+                    let desired: EbbCore.Settings
+                }
+                saved = try await client.post("/settings/compare", body: SettingsComparison(expected: baseline, desired: settings))
+            } else {
+                saved = try await client.post("/settings", body: settings)
+            }
             guard self.client === client, settingsSaveRequest == request, !Task.isCancelled else { return false }
             settingsReadRequest = UUID()
             self.settings = saved
             preferencesState.accept(saved)
             return true
+        } catch EbbClientError.http(_, _, let code) where code == "settings-changed" {
+            guard self.client === client, settingsSaveRequest == request, !Task.isCancelled else { return false }
+            await loadSettings()
+            return false
         } catch {
             if self.client === client, settingsSaveRequest == request, !Task.isCancelled { self.error = error.localizedDescription }
             return false

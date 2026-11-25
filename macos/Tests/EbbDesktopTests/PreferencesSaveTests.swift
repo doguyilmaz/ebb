@@ -5,6 +5,57 @@ import XCTest
 
 @MainActor
 final class PreferencesSaveTests: XCTestCase {
+    func testStaleSaveKeepsDraftAndRebasesWithoutLiftingNewerProtection() async throws {
+        let token = "ebb.preferences-conflict.\(UUID())"
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore(), state = store.preferencesState
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+        store.engineCapabilities.insert("settings-compare-v1")
+        let original = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GiB", protect: ["~/Documents/**"], backgroundScans: true, lowSpaceGb: 20)
+        let current = Settings(root: "", threads: 8, staleDays: 90, largeFile: "1GiB", protect: ["~/Documents/**", "~/Projects/**"], backgroundScans: true, lowSpaceGb: 20)
+        store.settings = original
+        state.accept(original)
+        state.root = "/owned/Edited"
+        state.addProtection("~/Pictures/**")
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/settings/compare", status: 409,
+            data: Data(#"{"error":"Saved preferences changed","code":"settings-changed"}"#.utf8))
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/settings", data: try JSONEncoder().encode(current))
+
+        await state.save(using: store)
+        XCTAssertEqual(state.root, "/owned/Edited")
+        XCTAssertEqual(state.newerSettings, current)
+        XCTAssertEqual(state.protectionPatterns, ["~/Documents/**", "~/Pictures/**"])
+        XCTAssertTrue(state.dirty)
+        XCTAssertFalse(state.saved)
+        await state.save(using: store)
+        let conflictRequests = await ReviewFixtureTransport.shared.requests(token)
+        XCTAssertEqual(conflictRequests.map(\.path), ["/api/v1/settings/compare", "/api/v1/settings"])
+
+        state.updateDraftFromSaved()
+        XCTAssertEqual(state.baseline, current)
+        XCTAssertNil(state.newerSettings)
+        let desired = try XCTUnwrap(state.draft)
+        XCTAssertEqual(desired.root, "/owned/Edited")
+        XCTAssertEqual(desired.threads, 8)
+        XCTAssertEqual(desired.protect, ["~/Documents/**", "~/Projects/**", "~/Pictures/**"])
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/settings/compare", data: try JSONEncoder().encode(desired))
+        await state.save(using: store)
+        let requests = await ReviewFixtureTransport.shared.requests(token)
+        XCTAssertEqual(requests.map(\.path), ["/api/v1/settings/compare", "/api/v1/settings", "/api/v1/settings/compare"])
+        let sent = try XCTUnwrap(requests.last)
+        let comparison = try JSONDecoder().decode([String: Settings].self, from: sent.body)
+        XCTAssertEqual(comparison["expected"], current)
+        XCTAssertEqual(comparison["desired"], desired)
+        XCTAssertTrue(state.saved)
+        XCTAssertFalse(state.dirty)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
     func testFailedSaveKeepsDraftAndSuccessfulRetryAcceptsOnlyTheServerResult() async throws {
         let token = "ebb.preferences-save.\(UUID())"
         await ReviewFixtureTransport.shared.register(token, reviews: [])

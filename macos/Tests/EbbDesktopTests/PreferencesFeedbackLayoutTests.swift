@@ -6,6 +6,37 @@ import XCTest
 
 @MainActor
 final class PreferencesFeedbackLayoutTests: XCTestCase {
+    func testReviewPaneShowsTheOldValueDraftAndRuleEffectInBothAppearances() throws {
+        for dark in [false, true] {
+            let state = PreferencesState()
+            let original = Settings(root: "/owned/Old Project/Müşteri A/東京", threads: 0, staleDays: 90, largeFile: "1GiB",
+                                    protect: ["~/Documents/**"], backgroundScans: true, lowSpaceGb: 20)
+            state.accept(original)
+            state.root = "/owned/Müşteri B/Project Archive"
+            state.removeProtection("~/Documents/**")
+            state.addProtection("~/Pictures/**")
+            state.accept(Settings(root: original.root, threads: 5, staleDays: 90, largeFile: "1GiB",
+                                  protect: ["~/Documents/**", "~/Projects/**"], backgroundScans: true, lowSpaceGb: 20))
+            let (host, window) = AppLibraryFixture.mount(PreferencesReviewPane(state: state, close: {})
+                .environment(\.colorScheme, dark ? .dark : .light).foregroundStyle(EbbTheme.ink),
+                size: CGSize(width: 720, height: 410), appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let comparison = PreferenceChange.between(original, try XCTUnwrap(state.draft))
+            XCTAssertEqual(comparison.first?.saved, original.root)
+            XCTAssertEqual(comparison.first?.draft, state.root)
+            let labels = ["Back to settings", "Review changes", "Update draft", "Previously saved", "Draft", "Old Project", "Project Archive", "Rule removed", "Add protection rule"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            XCTAssertLessThan(try XCTUnwrap(frames["Old Project"]).maxX, try XCTUnwrap(frames["Project Archive"]).minX)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: directory).appendingPathComponent("preferences-conflict-\(dark ? "dark" : "light").png"))
+            }
+        }
+    }
+
     func testMountedSaveTransitionsKeepFeedbackAndDiscardButtonStationary() throws {
         for width in [CGFloat(720), 1112] {
             for dark in [false, true] {
@@ -18,8 +49,8 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
                 let region = CGRect(x: 0, y: 664, width: width, height: 76)
-                let initial = try RenderedViewText.frames(in: host, labels: ["Discard changes", "Changes across all categories"], region: region)
-                let labels = ["Discard changes", "Changes across all categories"]
+                let labels = ["Discard changes", "Save all edits together"]
+                let initial = try RenderedViewText.frames(in: host, labels: labels, region: region)
                 let boxes = try labels.map { try XCTUnwrap(initial[$0]) }
                 // Disabled AppKit labels are intentionally lower contrast.
                 // OCR locates the words; painted pixels establish movement.

@@ -5,7 +5,7 @@ extension PreferencesState {
         isUnloaded(staleDays) || Self.wholeNumber(staleDays, in: 1...3650) != nil ? nil : "Enter 1–3650 whole days."
     }
     var lowSpaceIssue: String? {
-        isUnloaded(lowSpace) || Self.wholeNumber(lowSpace, in: 0...100_000) != nil ? nil : "Enter 0–100000 GB, using whole numbers."
+        isUnloaded(lowSpace) || draftLowSpace != nil ? nil : "Enter 0–100000 GB, using whole numbers."
     }
     var workersIssue: String? {
         (0...64).contains(threads) ? nil : "Choose automatic or 1–64 workers."

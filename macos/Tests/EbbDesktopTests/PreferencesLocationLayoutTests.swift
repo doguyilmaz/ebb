@@ -19,6 +19,8 @@ final class PreferencesLocationLayoutTests: XCTestCase {
             let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
             let label = "Choose folder"
             let chooser = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [label])[label])
+            let chooserLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: [chooser])[0]
+            let chooserTop = try RenderedHeadingPixels.topEdges(in: host, headings: [chooser])[0]
             for root in ["/", "/SampleDisk/Creative projects/İstanbul 東京", ""] {
                 editor.insertText(root, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
                 host.layoutSubtreeIfNeeded()
@@ -26,8 +28,8 @@ final class PreferencesLocationLayoutTests: XCTestCase {
                 XCTAssertEqual(field.convert(field.bounds, to: host), initial, "The first typed character must not shrink the editor or move its chooser")
                 XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === field })
                 let currentChooser = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [label])[label])
-                XCTAssertEqual(currentChooser.minX, chooser.minX, accuracy: 1)
-                XCTAssertEqual(currentChooser.minY, chooser.minY, accuracy: 1)
+                XCTAssertEqual(try RenderedHeadingPixels.leadingEdges(in: host, headings: [currentChooser])[0], chooserLeft, accuracy: 1)
+                XCTAssertEqual(try RenderedHeadingPixels.topEdges(in: host, headings: [currentChooser])[0], chooserTop, accuracy: 1)
             }
             state.root = "/SampleDisk/Folder picker result"
             host.layoutSubtreeIfNeeded()

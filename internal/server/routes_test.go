@@ -163,6 +163,40 @@ func TestSettingsRoundTripAndValidation(t *testing.T) {
 	}
 }
 
+func TestSettingsComparePreservesNewerProtection(t *testing.T) {
+	c := newClient(t)
+	var original api.Settings
+	c.get("/api/v1/settings", &original)
+	desired := original
+	desired.Threads = 4
+	if status, _ := c.post("/api/v1/settings", "", true, `{"protect":["~/Owned/**"]}`); status != 200 {
+		t.Fatalf("protection save: %d", status)
+	}
+	save := func(expected, proposed api.Settings) (int, map[string]any) {
+		body, err := json.Marshal(map[string]api.Settings{"expected": expected, "desired": proposed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post("/api/v1/settings/compare", "", true, string(body))
+	}
+	if status, out := save(original, desired); status != 409 || out["code"] != "settings-changed" {
+		t.Fatalf("stale draft accepted: %d %v", status, out)
+	}
+	var current api.Settings
+	c.get("/api/v1/settings", &current)
+	if current.Threads != original.Threads || len(current.Protect) != 1 || current.Protect[0] != "~/Owned/**" {
+		t.Fatalf("stale save altered preferences: %+v", current)
+	}
+	desired.Protect = current.Protect
+	if status, out := save(current, desired); status != 200 || out["threads"] != float64(4) {
+		t.Fatalf("rebased draft failed: %d %v", status, out)
+	}
+	c.get("/api/v1/settings", &current)
+	if current.Threads != 4 || len(current.Protect) != 1 || current.Protect[0] != "~/Owned/**" {
+		t.Fatalf("rebased save lost protection: %+v", current)
+	}
+}
+
 func TestStopScanRoute(t *testing.T) {
 	c, root := scanned(t)
 	auth := map[string]string{"Authorization": "Bearer secret"}

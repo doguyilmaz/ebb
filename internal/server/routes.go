@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/history"
 	"github.com/doguyilmaz/ebb/internal/report"
+	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/volume"
 )
@@ -102,6 +104,7 @@ func (s *Server) dataRoutes() {
 	s.api("GET /api/v1/history/diff", s.diff)
 	s.api("GET /api/v1/settings", func(http.ResponseWriter, *http.Request) (any, error) { return s.app.Settings(), nil })
 	s.api("POST /api/v1/settings", s.saveSettings)
+	s.local("POST /api/v1/settings/compare", s.compareSettings)
 }
 
 // pathError maps the facade's path errors to HTTP.
@@ -291,23 +294,53 @@ func (s *Server) diff(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) saveSettings(_ http.ResponseWriter, r *http.Request) (any, error) {
-	before := s.app.Settings()
-	st := before
-	st.Protect = nil
-	if err := decode(r, &st); err != nil {
+	var body json.RawMessage
+	if err := decode(r, &body); err != nil {
 		return nil, err
 	}
-	if st.Protect == nil {
-		st.Protect = before.Protect
+	local := s.master(r)
+	return settingsWriteResult(s.app.EditSettings(func(before api.Settings) (api.Settings, error) {
+		draft := before
+		draft.Protect = nil
+		if err := json.Unmarshal(body, &draft); err != nil {
+			return api.Settings{}, badRequest("invalid JSON body: " + err.Error())
+		}
+		if draft.Protect == nil {
+			draft.Protect = before.Protect
+		}
+		if !local && slices.ContainsFunc(before.Protect, func(p string) bool { return !slices.Contains(draft.Protect, p) }) {
+			return api.Settings{}, coded(http.StatusForbidden, "local-only", "only ebb on this machine can remove a protection")
+		}
+		return draft, nil
+	}))
+}
+
+func (s *Server) compareSettings(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var edit struct {
+		Expected *api.Settings `json:"expected"`
+		Desired  *api.Settings `json:"desired"`
 	}
-	// A paired page may add protections but only this machine may lift one,
-	// so a compromised page cannot unprotect a folder and then clean it.
-	if !s.master(r) && slices.ContainsFunc(before.Protect, func(p string) bool { return !slices.Contains(st.Protect, p) }) {
-		return nil, coded(http.StatusForbidden, "local-only", "only ebb on this machine can remove a protection")
+	if err := decode(r, &edit); err != nil {
+		return nil, err
 	}
-	out, err := s.app.SaveSettings(st)
-	if err != nil {
+	if edit.Expected == nil || edit.Desired == nil {
+		return nil, badRequest("expected and desired settings are required")
+	}
+	return settingsWriteResult(s.app.SaveSettingsIfCurrent(*edit.Expected, *edit.Desired))
+}
+
+func settingsWriteResult(out api.Settings, err error) (any, error) {
+	var httpErr *httpError
+	switch {
+	case err == nil:
+		return out, nil
+	case errors.Is(err, app.ErrSettingsChanged):
+		return nil, coded(http.StatusConflict, "settings-changed", err.Error())
+	case errors.Is(err, state.ErrLeaseBusy):
+		return nil, coded(http.StatusConflict, "settings-busy", "another process is saving preferences; try again")
+	case errors.As(err, &httpErr):
+		return nil, httpErr
+	default:
 		return nil, badRequest(err.Error())
 	}
-	return out, nil
 }

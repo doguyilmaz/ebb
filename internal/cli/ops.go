@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/remote"
@@ -178,15 +179,16 @@ func newProtectCmd(g *globals) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			s := a.Settings()
-			if add {
-				if !slices.Contains(s.Protect, args[0]) {
-					s.Protect = append(s.Protect, args[0])
+			updated, err := a.EditSettings(func(s api.Settings) (api.Settings, error) {
+				if add {
+					if !slices.Contains(s.Protect, args[0]) {
+						s.Protect = append(s.Protect, args[0])
+					}
+				} else {
+					s.Protect = slices.DeleteFunc(s.Protect, func(p string) bool { return p == args[0] })
 				}
-			} else {
-				s.Protect = slices.DeleteFunc(s.Protect, func(p string) bool { return p == args[0] })
-			}
-			updated, err := a.SaveSettings(s)
+				return s, nil
+			})
 			if err != nil {
 				return err
 			}

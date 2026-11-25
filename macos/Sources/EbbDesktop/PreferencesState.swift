@@ -13,6 +13,7 @@ final class PreferencesState: ObservableObject {
     @Published var saving = false
     @Published var saved = false
     @Published var saveError: String?
+    @Published private(set) var newerSettings: EbbCore.Settings?
     private(set) var baseline: EbbCore.Settings?
 
     var protectionPatterns: [String] {
@@ -21,9 +22,9 @@ final class PreferencesState: ObservableObject {
 
     var draft: EbbCore.Settings? {
         guard let days = Self.wholeNumber(staleDays, in: 1...3650),
-              let space = Self.wholeNumber(lowSpace, in: 0...100_000), (0...64).contains(threads) else { return nil }
+              let space = draftLowSpace, (0...64).contains(threads) else { return nil }
         return EbbCore.Settings(root: root, threads: threads, staleDays: days, largeFile: largeFile,
-            protect: protectionPatterns, backgroundScans: background, lowSpaceGb: Double(space))
+            protect: protectionPatterns, backgroundScans: background, lowSpaceGb: space)
     }
     var dirty: Bool { baseline != nil && baseline != draft }
 
@@ -39,19 +40,53 @@ final class PreferencesState: ObservableObject {
     }
 
     func discardChanges() {
-        guard !saving, let baseline else { return }
-        accept(baseline, force: true); saveError = nil; saved = false
+        guard !saving, let current = newerSettings ?? baseline else { return }
+        accept(current, force: true); saveError = nil; saved = false
     }
 
     func accept(_ settings: EbbCore.Settings, force: Bool = false) {
-        guard force || !dirty else { return }
+        guard force || !dirty else {
+            let incoming = baseline == settings ? nil : settings
+            if newerSettings != incoming { newerSettings = incoming }
+            return
+        }
         root = settings.root
         threads = settings.threads
         staleDays = String(settings.staleDays)
         largeFile = settings.largeFile
         protect = settings.protect.joined(separator: "\n")
         background = settings.backgroundScans
-        lowSpace = String(Int(settings.lowSpaceGb))
+        lowSpace = Self.lowSpaceText(settings.lowSpaceGb)
         baseline = settings
+        newerSettings = nil
+    }
+
+    func updateDraftFromSaved() {
+        guard !saving, let baseline, let latest = newerSettings else { return }
+        let added = protectionPatterns.filter { !baseline.protect.contains($0) }
+        let removed = Set(baseline.protect).subtracting(protectionPatterns)
+        if root == baseline.root { root = latest.root }
+        if threads == baseline.threads { threads = latest.threads }
+        if Self.wholeNumber(staleDays, in: 1...3650) == baseline.staleDays { staleDays = String(latest.staleDays) }
+        if largeFile == baseline.largeFile { largeFile = latest.largeFile }
+        if background == baseline.backgroundScans { background = latest.backgroundScans }
+        if draftLowSpace == baseline.lowSpaceGb { lowSpace = Self.lowSpaceText(latest.lowSpaceGb) }
+        if latest.protect != baseline.protect {
+            let current = latest.protect.filter { !removed.contains($0) }
+            protect = (current + added.filter { !current.contains($0) }).joined(separator: "\n")
+        }
+        self.baseline = latest
+        newerSettings = nil
+        saveError = nil
+        saved = false
+    }
+
+    var draftLowSpace: Double? {
+        if let value = baseline?.lowSpaceGb, lowSpace == Self.lowSpaceText(value) { return value }
+        return Self.wholeNumber(lowSpace, in: 0...100_000).map(Double.init)
+    }
+
+    static func lowSpaceText(_ value: Double) -> String {
+        Int(exactly: value).map(String.init) ?? String(value)
     }
 }
