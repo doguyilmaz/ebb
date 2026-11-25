@@ -76,11 +76,18 @@ func openRelatedObject(ctx context.Context, path string, directory bool) (*os.Fi
 }
 
 func readRelatedMetadata(ctx context.Context, path string, remaining *int64) ([]byte, walk.InspectionLocation, error) {
+	return readRelatedMetadataOnDevice(ctx, path, remaining, nil)
+}
+
+func readRelatedMetadataOnDevice(ctx context.Context, path string, remaining *int64, device *uint64) ([]byte, walk.InspectionLocation, error) {
 	f, proof, err := openRelatedObject(ctx, path, false)
 	if err != nil {
 		return nil, proof, err
 	}
 	defer f.Close()
+	if device != nil && proof.Device() != *device {
+		return nil, proof, errors.New("related metadata is on a different volume")
+	}
 	before, err := f.Stat()
 	if err != nil {
 		return nil, proof, err

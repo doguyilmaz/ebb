@@ -382,6 +382,14 @@ func (i *Inspection) RetainedBytes() uint64 {
 	for _, location := range i.report.Locations {
 		bytes += uint64(512 + len(location.Path) + len(location.Reason))
 	}
+	if components := i.report.Components; components != nil {
+		for _, item := range components.Items {
+			bytes += uint64(128 + len(item.Name) + len(item.BundleID) + len(item.Path) + len(item.Kind) + len(item.ParentPath))
+		}
+		for _, issue := range components.Issues {
+			bytes += uint64(64 + len(issue.Path) + len(issue.Message))
+		}
+	}
 	for _, proof := range i.proofs {
 		bytes += proof.RetainedBytes() + 128
 	}

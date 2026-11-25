@@ -14,6 +14,7 @@ func TestInspectionReportsEmbeddedComponentsWithoutExpandingItsSelection(t *test
 	applications := filepath.Join(home, "Applications")
 	app := catalogueBundle(t, applications, "Studio.app", "org.example.Studio")
 	login := catalogueBundle(t, filepath.Join(app, "Contents/Library/LoginItems"), "Studio Helper.app", "org.example.Companion")
+	nested := catalogueBundle(t, filepath.Join(login, "Contents/PlugIns"), "HelperShare.appex", "org.example.HelperShare")
 	xpc := catalogueBundle(t, filepath.Join(app, "Contents/XPCServices"), "Render.xpc", "org.example.Render")
 	plugin := catalogueBundle(t, filepath.Join(app, "Contents/PlugIns"), "Share.appex", "org.example.Share")
 	catalogueBundle(t, filepath.Join(app, "Contents/Resources"), "Example.app", "org.example.Example")
@@ -28,16 +29,17 @@ func TestInspectionReportsEmbeddedComponentsWithoutExpandingItsSelection(t *test
 		t.Fatal(err)
 	}
 	report := inspection.Summary().Components
-	if report == nil || !report.Complete || len(report.Items) != 3 {
+	if report == nil || !report.Complete || len(report.Items) != 4 {
 		t.Fatalf("embedded declarations: %+v", report)
 	}
-	expected := map[string]string{login: "login-item", xpc: "xpc-service", plugin: "extension"}
+	expected := map[string]string{login: "login-item", xpc: "xpc-service", plugin: "extension", nested: "extension"}
+	parents := map[string]string{nested: login}
 	for _, item := range report.Items {
-		if expected[item.Path] != item.Kind || item.Name != "Café 東京" || item.BundleID == "" {
+		if expected[item.Path] != item.Kind || item.Name != "Café 東京" || item.BundleID == "" || item.ParentPath != parents[item.Path] {
 			t.Fatalf("incorrect declaration: %+v", item)
 		}
 	}
-	for _, path := range []string{login, xpc, plugin, external} {
+	for _, path := range []string{login, xpc, plugin, nested, external} {
 		if _, _, err := inspection.Selection([]string{path}); err == nil {
 			t.Fatalf("component evidence acquired removal authority: %s", path)
 		}
@@ -45,6 +47,44 @@ func TestInspectionReportsEmbeddedComponentsWithoutExpandingItsSelection(t *test
 	report.Items[0].Name = "Changed copy"
 	if inspection.Summary().Components.Items[0].Name != "Café 東京" {
 		t.Fatal("returned declaration mutated the inspection")
+	}
+}
+
+func TestEmbeddedComponentsReportNestedDepthLimitAndRetainParents(t *testing.T) {
+	ctx := context.Background()
+	app := catalogueBundle(t, t.TempDir(), "Studio.app", "org.example.Studio")
+	parent := app
+	for depth := 1; depth <= embeddedDepthLimit+1; depth++ {
+		parent = catalogueBundle(t, filepath.Join(parent, "Contents/XPCServices"), "Render.xpc", fmt.Sprintf("org.example.Render%d", depth))
+	}
+	bundle, err := ReadBundle(ctx, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := observeEmbeddedComponents(ctx, bundle)
+	if report == nil || report.Complete || len(report.Items) != embeddedDepthLimit ||
+		len(report.Issues) != 1 || report.Issues[0].Path != filepath.Dir(parent) {
+		t.Fatalf("component depth evidence: %+v", report)
+	}
+	for index := 1; index < len(report.Items); index++ {
+		if report.Items[index].ParentPath != report.Items[index-1].Path {
+			t.Fatalf("nested component has the wrong parent: %+v", report.Items[index])
+		}
+	}
+}
+
+func TestEmbeddedComponentMetadataChecksDeviceBeforeReading(t *testing.T) {
+	ctx := context.Background()
+	app := catalogueBundle(t, t.TempDir(), "Studio.app", "org.example.Studio")
+	bundle, err := ReadBundle(ctx, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device := bundle.stamp.directory.device + 1
+	budget := int64(4096)
+	path := filepath.Join(bundle.stamp.resolved, "Contents", "Info.plist")
+	if _, _, err := readRelatedMetadataOnDevice(ctx, path, &budget, &device); err == nil || budget != 4096 {
+		t.Fatalf("a different-volume metadata read acquired bytes: %v, remaining %d", err, budget)
 	}
 }
 

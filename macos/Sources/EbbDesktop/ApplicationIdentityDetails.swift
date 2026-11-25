@@ -24,11 +24,8 @@ struct ApplicationIdentityDetails: View {
                 ForEach(ApplicationIdentitySection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
             WorkspaceScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(app.name).font(.system(size: 15, weight: .medium)).lineLimit(2).help(app.name)
-                        if let version = app.version { Text("Version " + version).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle).help(version).textSelection(.enabled) }
-                    }
+                VStack(alignment: .leading, spacing: section == .components ? 12 : 18) {
+                    appHeading
                     switch section {
                     case .details: details
                     case .groups: groups
@@ -42,6 +39,29 @@ struct ApplicationIdentityDetails: View {
                 .frame(height: 34, alignment: .topLeading)
         }.padding(22).frame(width: 450, height: 390).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
     }
+    @ViewBuilder private var appHeading: some View {
+        let name = Text(app.name).font(.system(size: 15, weight: .medium)).truncationMode(.middle).help(app.name)
+        if section == .components {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                name.lineLimit(1).layoutPriority(1)
+                Spacer(minLength: 0)
+                version
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                name.lineLimit(2)
+                version
+            }
+        }
+    }
+
+    @ViewBuilder private var version: some View {
+        if let version = app.version {
+            Text("Version " + version).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                .lineLimit(1).truncationMode(.middle).help(version).textSelection(.enabled)
+        }
+    }
+
     private var footer: String {
         switch section {
         case .architectures: "Main executable only. Helpers, plug-ins and macOS can add other requirements."

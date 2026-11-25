@@ -4,14 +4,16 @@ public struct ApplicationEmbeddedComponents: Codable, Sendable, Equatable {
         public let bundleId: String
         public let path: String
         public let kind: String
+        public let parentPath: String?
 
         public var id: String { path }
 
-        public init(name: String, bundleId: String, path: String, kind: String) {
+        public init(name: String, bundleId: String, path: String, kind: String, parentPath: String? = nil) {
             self.name = name
             self.bundleId = bundleId
             self.path = path
             self.kind = kind
+            self.parentPath = parentPath
         }
     }
 
@@ -33,8 +35,11 @@ public struct ApplicationEmbeddedComponents: Codable, Sendable, Equatable {
         complete = try c.decode(Bool.self, forKey: .complete)
         issues = try decodeArray(ApplicationCatalogueIssue.self, from: c, forKey: .issues)
         guard items.count <= 128, issues.count <= 160,
-              items.allSatisfy({ $0.name.utf8.count <= 1024 && $0.bundleId.utf8.count <= 255 &&
-                  $0.path.hasPrefix("/") && $0.path.utf8.count <= 4096 && $0.kind.utf8.count <= 32 }),
+              items.allSatisfy({ item in
+                  item.name.utf8.count <= 1024 && item.bundleId.utf8.count <= 255 &&
+                  item.path.hasPrefix("/") && item.path.utf8.count <= 4096 && item.kind.utf8.count <= 32 &&
+                  (item.parentPath.map { $0.hasPrefix("/") && $0.utf8.count <= 4096 && item.path.hasPrefix($0 + "/") } ?? true)
+              }),
               issues.allSatisfy({ $0.path.utf8.count <= 4096 && $0.message.utf8.count <= 1024 }) else {
             throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "Component metadata exceeds its report limits"))
         }

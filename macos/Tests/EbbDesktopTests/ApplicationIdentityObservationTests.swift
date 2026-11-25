@@ -11,9 +11,11 @@ final class ApplicationIdentityObservationTests: XCTestCase {
     private func report(_ app: ApplicationMetadata, revision: String) -> ApplicationInspectionReport {
         let item = ApplicationEmbeddedComponents.Item(name: "Studio Login Helper", bundleId: "org.example.Login",
             path: app.path + "/Contents/Library/LoginItems/Studio Login Helper.app", kind: "login-item")
+        let child = ApplicationEmbeddedComponents.Item(name: "Nested Renderer", bundleId: "org.example.Renderer",
+            path: item.path + "/Contents/XPCServices/Renderer.xpc", kind: "xpc-service", parentPath: item.path)
         return ApplicationInspectionReport(application: app, locations: [], complete: true,
             signature: ApplicationSignature(state: "recorded", metadataChecked: true, identifier: "org.example.OldSigning", team: "OLDTEAM", groups: ["group.org.example.Old"]),
-            catalogueRevision: revision, components: .init(items: [item], complete: false))
+            catalogueRevision: revision, components: .init(items: [item, child], complete: false))
     }
     private func ready(_ report: ApplicationInspectionReport) throws -> AppInspectionReady {
         try XCTUnwrap(AppInspectionReady(ApplicationInspection(id: UUID().uuidString, path: report.application.path, state: "ready", created: Date().ISO8601Format(), expires: Date().addingTimeInterval(300).ISO8601Format(), report: report)))
@@ -41,7 +43,13 @@ final class ApplicationIdentityObservationTests: XCTestCase {
                 .environment(\.colorScheme, dark ? .dark : .light)
             let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 450, height: 390))
             defer { window.contentView = nil }
-            let labels = ["Components", "Earlier check", "Studio Login Helper", "Login item", "Some components"]
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"],
+               let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let url = URL(fileURLWithPath: directory).appendingPathComponent("nested-components-\(dark ? "dark" : "light").png")
+                try bitmap.representation(using: .png, properties: [:])?.write(to: url)
+            }
+            let labels = ["Components", "Earlier check", "Nested Renderer", "Inside Studio Login Helper", "Some components"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels {
                 XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)))

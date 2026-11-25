@@ -383,6 +383,7 @@ export interface EmbeddedComponent {
   bundleId: string;
   path: string;
   kind: string;
+  parentPath?: string;
 }
 
 export interface EmbeddedComponents {
