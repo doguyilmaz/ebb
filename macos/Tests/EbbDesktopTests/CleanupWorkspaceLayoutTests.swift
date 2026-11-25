@@ -96,7 +96,7 @@ struct CleanupWorkspaceLayoutTests {
 
     @Test func cleanupStatesRenderAtTheDeclaredWorkspaceMinimum() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            for fixture in ["normal", "expanded", "long", "locations", "ignored", "empty", "personal", "manual", "selected", "busy", "disconnected"] {
+            for fixture in ["normal", "expanded", "long", "locations", "ignored", "empty", "personal", "manual", "selected", "checked", "busy", "disconnected"] {
                 let store = CleanupWorkspaceFixture.store(long: fixture == "long", ignored: fixture == "ignored")
                 let configuration = URLSessionConfiguration.ephemeral
                 configuration.protocolClasses = [ReviewURLProtocol.self]
@@ -116,9 +116,10 @@ struct CleanupWorkspaceLayoutTests {
                     store.findingsState.inspectedKey = "finding:cache-previews"
                     store.findingsState.inspectorPage = .locations
                 }
-                if fixture == "selected" {
+                if fixture == "selected" || fixture == "checked" {
                     store.selectedFindings = ["cache-previews", "installers"]
                     store.findingsState.filter = "Archive"
+                    store.findingsState.showsSelection = fixture == "checked"
                 }
                 if fixture == "locations" || fixture == "selected" {
                     let finding = try #require(store.findings.first { $0.id == "cache-previews" })
@@ -150,12 +151,20 @@ struct CleanupWorkspaceLayoutTests {
                     print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
                 }
                 if fixture == "selected" {
-                    let labels = try RenderedViewText.frames(in: host, labels: ["Review selected", "Review this item", "selected outside this filter", "Clear"])
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Review selected", "Review this item", "outside filter", "Show selected", "Clear"])
                     let selectedAction = try #require(labels["Review selected"])
                     let itemAction = try #require(labels["Review this item"])
                     #expect(abs(selectedAction.midY - itemAction.midY) <= 2, "Related review actions must share the same visual baseline")
-                    #expect(labels["selected outside this filter"] != nil)
+                    #expect(labels["outside filter"] != nil)
+                    #expect(labels["Show selected"] != nil)
                     #expect(labels["Clear"] != nil)
+                }
+                if fixture == "checked" {
+                    #expect(master.numberOfRows == 2)
+                    let labels = ["Selected for review", "Archive Studio previews", "Downloaded installers", "Back to filters", "Review selected", "Review selection", "Proposed actions"]
+                    let frames = try RenderedViewText.frames(in: host, labels: labels + ["Guidance only"])
+                    for label in labels { #expect(frames[label] != nil, "\(label) · \(appearance)") }
+                    #expect(frames["Guidance only"] == nil)
                 }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))

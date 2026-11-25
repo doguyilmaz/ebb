@@ -17,6 +17,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     private var updating = false
     private var highlightedKey: String?
     private var reviewScope = CleanupReviewScope()
+    private var filteredPosition: CGFloat = 0
     private var menuRevision = 0
     private var wasInteractive = true
     private(set) var isDetached = false
@@ -29,19 +30,31 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         defer { updating = false }
         self.highlightedKey = highlightedKey
         let input = groups.map(\.findings)
-        let changed = previous != input
+        let showsSelection = scope.selectedIDs != nil
+        let changedMode = (reviewScope.selectedIDs != nil) != showsSelection
+        let changed = previous != input || changedMode
         let interactive = canChangeSelection()
         if changed || reviewScope != scope || wasInteractive != interactive { menuRevision += 1 }
         wasInteractive = interactive
         reviewScope = scope
-        let offset = scroll?.retainedPosition ?? 0
+        var offset = scroll?.retainedPosition ?? 0
+        if changedMode {
+            if showsSelection {
+                filteredPosition = offset
+                offset = 0
+            } else {
+                offset = filteredPosition
+            }
+        }
         if changed {
-            previous = input; roots = groups.map { CleanupOutlineNode(group: $0) }
+            previous = input
+            roots = showsSelection ? input.flatMap { $0.map(CleanupOutlineNode.init(finding:)) } :
+                groups.map(CleanupOutlineNode.init(group:))
             nodes = [:]
             for root in roots { nodes[root.key] = root; for child in root.children { nodes[child.key] = child } }
             table.reloadData()
         }
-        for root in roots {
+        for root in roots where !root.children.isEmpty {
             let wanted = expanded.wrappedValue.contains(root.category)
             if wanted != table.isItemExpanded(root) {
                 if wanted { table.expandItem(root) } else { table.collapseItem(root) }
@@ -69,7 +82,11 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             cell.name.textColor = .labelColor
             let category = !node.children.isEmpty
             cell.name.font = .systemFont(ofSize: category ? 15 : 14, weight: category ? .semibold : .medium)
-            cell.detail.stringValue = node.detail
+            if reviewScope.selectedIDs != nil, case .finding(let finding) = node.content {
+                cell.detail.stringValue = finding.cleanupActionTitle
+            } else {
+                cell.detail.stringValue = node.detail
+            }
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.isHidden = !category
             cell.symbol.image = category ? NSImage(systemSymbolName: EbbCategory.symbol(node.category), accessibilityDescription: nil) : nil

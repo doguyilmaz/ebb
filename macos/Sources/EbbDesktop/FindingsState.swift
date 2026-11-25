@@ -9,6 +9,7 @@ struct CleanupReviewScope: Equatable {
     var safety = "all"
     var category: String?
     var showIgnored = false
+    var selectedIDs: Set<String>?
 }
 
 @MainActor
@@ -26,6 +27,7 @@ final class FindingsState: ObservableObject {
     @Published var filter = ""
     @Published var expandedGroups: Set<String> = []
     @Published var showIgnored = false
+    @Published var showsSelection = false
     @Published var safety = "all"
     @Published var inspectedKey: String?
     @Published var inspectorPage: FindingInspectorPage = .overview
@@ -41,5 +43,10 @@ final class FindingsState: ObservableObject {
             EbbCategory.matches($0.category, filter: category) &&
             (filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter))
         }
+    }
+
+    func selectedItems(_ findings: [FindingView], ids: Set<String>) -> [FindingView] {
+        guard !ids.isEmpty else { return [] }
+        return findings.filter { ids.contains($0.id) && $0.canReview }
     }
 }

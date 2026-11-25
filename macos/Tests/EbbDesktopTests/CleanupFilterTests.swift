@@ -37,4 +37,29 @@ struct CleanupFilterTests {
         #expect(store.selectedPaths == ["/Users/sample/Documents/keep.txt"])
         #expect(store.selectedFindings == ["installers"])
     }
+
+    @Test func checkedViewUsesTheReviewableSetAcrossFiltersWithoutChangingEither() {
+        let store = CleanupWorkspaceFixture.store(ignored: true)
+        let state = store.findingsState
+        state.filter = "Archive"
+        state.safety = "regenerable"
+        store.findingCategory = "app-cache"
+        store.selectedFindings = ["cache-previews", "installers", "cache-ignored", "system", "missing"]
+        let filtered = state.visible(state.all, category: store.findingCategory)
+        let initialScope = store.cleanupReviewScope
+
+        state.showsSelection = true
+        let checked = state.selectedItems(state.all, ids: store.selectedFindings)
+        #expect(Set(checked.map(\.id)) == ["cache-previews", "installers"])
+        #expect(CleanupReviewSelection(checked).request.findingIds == ["cache-previews", "installers"])
+        let checkedScope = store.cleanupReviewScope
+        #expect(checkedScope != initialScope)
+        store.selectedFindings.remove("installers")
+        #expect(store.cleanupReviewScope != checkedScope)
+
+        state.showsSelection = false
+        #expect(store.cleanupReviewScope == initialScope)
+        #expect(state.visible(state.all, category: store.findingCategory) == filtered)
+        #expect(store.selectedFindings == ["cache-previews", "cache-ignored", "system", "missing"])
+    }
 }

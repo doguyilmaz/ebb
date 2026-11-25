@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.254 /500** gives Clean up a flat view of the exact checked findings across filters. Back to filters restores the original query and scroll position. Both modes prepared the same two-target review from the panel and preserved the selection after discard. [Verification and limits](qa/native-cleanup-selected-500.md).
+
 Checkpoint **0.8.253 /499** opens the first scan location chooser from Quick Actions. Spotlight ranks local result sections by their strongest match and follows that order for Up, Down and Return. Live 498 and 499 runs verify that an exact Apps query reaches the page before App updates. [Verification and limits](qa/native-search-entry-499.md).
 
 Checkpoint **0.8.252 /498** keeps draft additions and saved rules pending removal visible in Settings. The only visible rules scroller uses the panel height and leaves the editing and save actions in place. The live fixture preserves its saved rules on discard and applies exactly two changes on save. [Verification and limits](qa/native-protection-draft-498.md).

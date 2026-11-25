@@ -25,6 +25,7 @@ extension EbbStore {
     }
 
     func showCleanup(category: String? = nil) {
+        findingsState.showsSelection = false
         findingCategory = category
         findingsState.safety = "all"
         findingsState.filter = ""

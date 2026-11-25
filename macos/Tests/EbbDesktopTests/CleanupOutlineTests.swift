@@ -166,6 +166,17 @@ struct CleanupOutlineTests {
         #expect(abs(scroll.contentView.bounds.minY - origin) < 0.5)
         #expect((table.item(atRow: table.selectedRow) as? CleanupOutlineNode)?.key == "finding:cache-9999")
         print("CLEANUP_OUTLINE_SCALE items=10000 rows=\(table.numberOfRows) mountedNameCells=\(cells(in: table).count) loadAndRefreshMs=\((ProcessInfo.processInfo.systemUptime-start)*1000)")
+        let selected = [findings[2], findings[9999]]
+        owner.update(CleanupGroup.grouped(selected), highlightedKey: "finding:cache-9999",
+            scope: .init(selectedIDs: Set(selected.map(\.id))))
+        scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
+        #expect(table.numberOfRows == 2)
+        #expect((0..<table.numberOfRows).compactMap { (table.item(atRow: $0) as? CleanupOutlineNode)?.key } == ["finding:cache-2", "finding:cache-9999"])
+        #expect(scroll.contentView.bounds.minY < 20)
+        owner.update(CleanupGroup.grouped(changed), highlightedKey: "finding:cache-9999")
+        scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
+        #expect(abs(scroll.contentView.bounds.minY - origin) < 0.5)
+        #expect(table.numberOfRows == 10002)
     }
 
     @Test func teardownDisconnectsRetainedControlsAndReleasesBindingOwners() {

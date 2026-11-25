@@ -9,7 +9,8 @@ struct FindingsView: View {
 
     var body: some View {
         let all = state.showIgnored ? state.all : store.findings
-        let listed = state.visible(all, category: store.findingCategory)
+        let selected = state.selectedItems(store.findings, ids: store.selectedFindings)
+        let listed = state.showsSelection ? selected : state.visible(all, category: store.findingCategory)
         let groups = CleanupGroup.grouped(listed)
         let inspected = inspection(groups: groups, findings: listed)
         let scope = store.cleanupReviewScope
@@ -28,39 +29,22 @@ struct FindingsView: View {
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
-                NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 24)
-                Spacer(minLength: 0)
-                EbbSearchField(prompt: "Find cleanup items", text: $state.filter).frame(width: 220)
-                Menu {
-                    Button("All kinds") { store.findingCategory = nil }
-                    ForEach(Array(Set(all.map(\.category))).sorted(), id: \.self) { category in
-                        Button(EbbCategory.title(category)) { store.findingCategory = category }
-                    }
-                } label: {
-                    Text(store.findingCategory.map(EbbCategory.title) ?? "All kinds").lineLimit(1).truncationMode(.tail).frame(width: 120, alignment: .leading)
-                }.menuStyle(.borderlessButton).frame(width: 136)
-                    .help(store.findingCategory.map(EbbCategory.title) ?? "Filter by cleanup kind")
-                Menu {
-                    Toggle("Show ignored", isOn: $state.showIgnored)
-                    Divider()
-                    Button("Select all shown") {
-                        guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
-                        store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id))
-                    }.disabled(!store.canReviewCleanupFindings)
-                    Button("Select all app-generated items") {
-                        guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
-                        store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id))
-                    }.disabled(!store.canReviewCleanupFindings)
-                    Button("Clear cleanup selection") { store.selectedFindings.removeAll() }
-                } label: { Text("Options") }
-                    .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
+                if state.showsSelection {
+                    Label("Selected for review", systemImage: "checkmark.square")
+                        .font(EbbTheme.heading).foregroundStyle(EbbTheme.tide).accessibilityAddTraits(.isHeader)
+                    Text("Checked items across all filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    Spacer(minLength: 0)
+                } else {
+                    filters(all: all, listed: listed, scope: scope)
+                }
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("\(groups.count) \(groups.count == 1 ? "category" : "categories") · \(listed.count) \(listed.count == 1 ? "item" : "items")")
+                        let items = "\(listed.count) \(listed.count == 1 ? "item" : "items")"
+                        Text(state.showsSelection ? items : "\(groups.count) \(groups.count == 1 ? "category" : "categories") · " + items)
                         Spacer()
-                        if state.showIgnored { Text("Includes ignored") }
+                        if state.showIgnored && !state.showsSelection { Text("Includes ignored") }
                         Text("Size").fontWeight(.medium)
                     }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38)
                         .padding(.leading, 18).padding(.trailing, 38)
@@ -70,7 +54,8 @@ struct FindingsView: View {
                         },
                         inspect: state.inspect, showLocations: { state.inspectorPage = .locations })
                     WorkspaceDivider()
-                    CleanupSelectionFooter(store: store, visibleIDs: Set(listed.map(\.id)))
+                    CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: Set(listed.map(\.id)),
+                        showsSelection: state.showsSelection, toggleSelectionView: { state.showsSelection.toggle() })
                 }.frame(width: 420)
                 WorkspaceDivider(axis: .vertical)
                 if let inspected {
@@ -78,19 +63,19 @@ struct FindingsView: View {
                     switch inspected.content {
                     case .finding(let finding):
                         FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
-                            locationsState: state.locations, showSummary: showSummary).id(finding.id)
+                            locationsState: state.locations, scope: scope, showSummary: showSummary).id(finding.id)
                     case .category(let group):
                         if group.findings.count == 1, let finding = group.findings.first {
                             FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
-                                locationsState: state.locations, showSummary: showSummary).id(finding.id)
+                                locationsState: state.locations, scope: scope, showSummary: showSummary).id(finding.id)
                         } else {
-                            CleanupCategoryInspector(store: store, group: group, showSummary: showSummary) { key in
+                            CleanupCategoryInspector(store: store, group: group, scope: scope, showSummary: showSummary) { key in
                                 state.expandedGroups.insert(group.category); state.inspect(key)
                             }
                         }
                     }
                 } else if !listed.isEmpty {
-                    CleanupFindingsSummary(findings: listed)
+                    CleanupFindingsSummary(findings: listed, showsSelection: state.showsSelection)
                 } else {
                     emptyPanel(hasItems: !all.isEmpty)
                 }
@@ -101,6 +86,35 @@ struct FindingsView: View {
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
+    }
+
+    @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope) -> some View {
+        NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 24)
+        Spacer(minLength: 0)
+        EbbSearchField(prompt: "Find cleanup items", text: $state.filter).frame(width: 220)
+        Menu {
+            Button("All kinds") { store.findingCategory = nil }
+            ForEach(Array(Set(all.map(\.category))).sorted(), id: \.self) { category in
+                Button(EbbCategory.title(category)) { store.findingCategory = category }
+            }
+        } label: {
+            Text(store.findingCategory.map(EbbCategory.title) ?? "All kinds").lineLimit(1).truncationMode(.tail).frame(width: 120, alignment: .leading)
+        }.menuStyle(.borderlessButton).frame(width: 136)
+            .help(store.findingCategory.map(EbbCategory.title) ?? "Filter by cleanup kind")
+        Menu {
+            Toggle("Show ignored", isOn: $state.showIgnored)
+            Divider()
+            Button("Select all shown") {
+                guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+                store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id))
+            }.disabled(!store.canReviewCleanupFindings)
+            Button("Select all app-generated items") {
+                guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+                store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id))
+            }.disabled(!store.canReviewCleanupFindings)
+            Button("Clear cleanup selection") { store.selectedFindings.removeAll() }
+        } label: { Text("Options") }
+            .menuStyle(.borderlessButton).frame(width: 80).help("Selection and ignored-item options").accessibilityLabel("Cleanup options")
     }
 
     private func subtitle(hasRows: Bool) -> String {
@@ -135,6 +149,8 @@ struct FindingsView: View {
             EmptyState(title: "Load cleanup items", message: "Read the findings from your latest scan.", symbol: "doc.text.magnifyingglass") {
                 Button("Load findings", action: reload).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil)
             }
+        } else if state.showsSelection {
+            EmptyState(title: "Nothing selected for review", message: "Return to your filters to check cleanup items.", symbol: "checkmark.square") { EmptyView() }
         } else if hasItems {
             EmptyState(title: "No matching cleanup items", message: "Clear the search and filters to see the full list.", symbol: "magnifyingglass") {
                 Button("Clear filters") {
@@ -154,7 +170,7 @@ struct FindingsView: View {
 
     private func inspection(groups: [CleanupGroup], findings: [FindingView]) -> (key: String, content: CleanupOutlineContent)? {
         if let key = state.inspectedKey {
-            if let group = groups.first(where: { "category:" + $0.category == key }) { return (key, .category(group)) }
+            if !state.showsSelection, let group = groups.first(where: { "category:" + $0.category == key }) { return (key, .category(group)) }
             if let finding = findings.first(where: { "finding:" + $0.id == key }) { return (key, .finding(finding)) }
         }
         return nil

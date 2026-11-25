@@ -3,9 +3,9 @@ import SwiftUI
 struct CleanupReviewButton: View {
     @ObservedObject var store: EbbStore
     let selection: CleanupReviewSelection
+    let scope: CleanupReviewScope
     let title: String
     var body: some View {
-        let scope = store.cleanupReviewScope
         let client = store.client
         Button(title) {
             guard let client, store.client === client, store.cleanupReviewScope == scope, store.canReviewCleanupFindings else { return }

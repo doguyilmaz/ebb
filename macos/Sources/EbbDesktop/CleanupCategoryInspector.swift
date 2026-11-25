@@ -3,6 +3,7 @@ import SwiftUI
 struct CleanupCategoryInspector: View {
     @ObservedObject var store: EbbStore
     let group: CleanupGroup
+    let scope: CleanupReviewScope
     let showSummary: () -> Void
     let inspect: (String) -> Void
 
@@ -47,7 +48,7 @@ struct CleanupCategoryInspector: View {
                     Text("No items to review").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                 } else {
                     let count = group.eligibleIDs.count
-                    CleanupReviewButton(store: store, selection: CleanupReviewSelection(group.findings),
+                    CleanupReviewButton(store: store, selection: CleanupReviewSelection(group.findings), scope: scope,
                         title: count == 1 ? "Review 1 item…" : "Review all \(count.formatted()) items…")
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary))
                 }

@@ -3,10 +3,13 @@ import SwiftUI
 
 struct CleanupSelectionFooter: View {
     @ObservedObject var store: EbbStore
+    let selected: [FindingView]
+    let scope: CleanupReviewScope
     let visibleIDs: Set<String>
+    let showsSelection: Bool
+    let toggleSelectionView: () -> Void
 
     var body: some View {
-        let selected = store.findings.filter { store.selectedFindings.contains($0.id) && $0.canReview }
         let hidden = selected.filter { !visibleIDs.contains($0.id) }.count
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
@@ -19,10 +22,17 @@ struct CleanupSelectionFooter: View {
                             .accessibilityLabel("Clear selection").help("Clear the checked cleanup items, including those outside this filter")
                     }
                 }
-                Text(hidden > 0 ? "\(hidden) selected outside this filter" : selected.isEmpty ? "Check items to review them together." : "Nothing changes before confirmation.")
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(2)
+                HStack(spacing: 8) {
+                    if showsSelection || !selected.isEmpty {
+                        if hidden > 0 { Text("\(hidden) outside filter").foregroundStyle(EbbTheme.muted) }
+                        Button(showsSelection ? "Back to filters" : "Show selected", action: toggleSelectionView)
+                            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                    } else {
+                        Text("Check items to review them together.").foregroundStyle(EbbTheme.muted)
+                    }
+                }.font(.system(size: 12)).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), title: "Review selected…")
+            CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope, title: "Review selected…")
                 .buttonStyle(EbbButtonStyle(tone: .primary))
         }.padding(.horizontal, 18).frame(height: CleanupWorkspaceMetrics.footerHeight)
     }

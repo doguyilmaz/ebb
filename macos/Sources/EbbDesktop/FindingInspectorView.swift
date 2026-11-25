@@ -6,20 +6,21 @@ struct FindingInspectorView: View {
     let finding: FindingView
     @Binding var page: FindingInspectorPage
     let locationsState: FindingLocationsState
+    let scope: CleanupReviewScope
     let showSummary: (() -> Void)?
     @State private var ignoring = false
     @State private var showsNote = false
 
     init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState,
-         showSummary: (() -> Void)? = nil) {
+         scope: CleanupReviewScope? = nil, showSummary: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; _page = page
         self.locationsState = locationsState
+        self.scope = scope ?? store.cleanupReviewScope
         self.showSummary = showSummary
     }
     private var ignored: Bool { finding.ignored }
 
     var body: some View {
-        let scope = store.cleanupReviewScope
         let client = store.client
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 20) {
@@ -81,7 +82,7 @@ struct FindingInspectorView: View {
                         NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "").padding(22).frame(width: 420)
                     }
                 if finding.canReview {
-                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), title: "Review this item…")
+                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope, title: "Review this item…")
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
                 } else {
                     Text(ignored ? "Ignored" : "Guidance only").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)

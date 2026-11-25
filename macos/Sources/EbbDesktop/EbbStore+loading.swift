@@ -4,7 +4,8 @@ import Foundation
 extension EbbStore {
     var cleanupReviewScope: CleanupReviewScope {
         CleanupReviewScope(revision: resultsRevision, readID: findingsState.read.id, filter: findingsState.filter, safety: findingsState.safety,
-                           category: findingCategory, showIgnored: findingsState.showIgnored)
+                           category: findingCategory, showIgnored: findingsState.showIgnored,
+                           selectedIDs: findingsState.showsSelection ? selectedFindings : nil)
     }
 
     var cleanupFindingsAreCurrent: Bool {

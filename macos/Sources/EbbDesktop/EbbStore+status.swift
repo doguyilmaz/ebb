@@ -16,6 +16,7 @@ extension EbbStore {
         if status?.last != newStatus.last { invalidateResults(); capacityState.invalidate() }
         if scanChanged { latestDiff = nil }
         if scanChanged || rootChanged {
+            findingsState.showsSelection = false
             selectedFindings.removeAll()
             selectedPaths.removeAll()
             exploreState.detailTarget = nil

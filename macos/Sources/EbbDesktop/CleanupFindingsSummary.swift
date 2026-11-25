@@ -3,13 +3,14 @@ import SwiftUI
 
 struct CleanupFindingsSummary: View {
     let findings: [FindingView]
+    var showsSelection = false
 
     var body: some View {
         let counts = Counts(findings)
         let inset = CleanupWorkspaceMetrics.inspectorInset
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
+                Text(showsSelection ? "Review selection" : "Cleanup summary").font(EbbTheme.title).accessibilityAddTraits(.isHeader)
                 Text("Open a row to see why it was found and what would change.")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -18,7 +19,7 @@ struct CleanupFindingsSummary: View {
                    maxHeight: CleanupWorkspaceMetrics.inspectorHeadingHeight, alignment: .leading)
             .padding(.horizontal, inset)
 
-            Text("Review status").font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.secondary)
+            Text(showsSelection ? "Proposed actions" : "Review status").font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.secondary)
                 .frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
                 .padding(.horizontal, inset)
                 .accessibilityAddTraits(.isHeader)
@@ -28,13 +29,16 @@ struct CleanupFindingsSummary: View {
                 HStack(spacing: 28) {
                     ring(counts)
                     VStack(spacing: 0) {
-                        row("Available to review", detail: counts.actions, count: counts.reviewable, tint: EbbTheme.tide)
-                        WorkspaceDivider()
-                        row("Guidance only", detail: "Open a finding for its suggested steps.",
-                            count: counts.guidance, tint: EbbTheme.palette[0])
-                        if counts.ignored > 0 {
+                        row(showsSelection ? "Checked for review" : "Available to review", detail: counts.actions,
+                            count: counts.reviewable, tint: showsSelection && counts.permanent > 0 ? EbbTheme.warning : EbbTheme.tide)
+                        if !showsSelection {
                             WorkspaceDivider()
-                            row("Ignored", detail: "Kept out of cleanup.", count: counts.ignored, tint: EbbTheme.muted)
+                            row("Guidance only", detail: "Open a finding for its suggested steps.",
+                                count: counts.guidance, tint: EbbTheme.palette[0])
+                            if counts.ignored > 0 {
+                                WorkspaceDivider()
+                                row("Ignored", detail: "Kept out of cleanup.", count: counts.ignored, tint: EbbTheme.muted)
+                            }
                         }
                     }
                 }.padding(.horizontal, inset).padding(.vertical, 22)
@@ -53,6 +57,7 @@ struct CleanupFindingsSummary: View {
         let total = Double(max(1, findings.count))
         let review = Double(counts.reviewable) / total
         let guidance = Double(counts.reviewable + counts.guidance) / total
+        let unit = showsSelection ? (findings.count == 1 ? "item" : "items") : (findings.count == 1 ? "finding" : "findings")
         return ZStack {
             Circle().strokeBorder(EbbTheme.line.opacity(0.55), lineWidth: 12)
             segment(from: 0, to: review, color: EbbTheme.tide)
@@ -60,11 +65,11 @@ struct CleanupFindingsSummary: View {
             segment(from: guidance, to: 1, color: EbbTheme.muted)
             VStack(spacing: 2) {
                 Text(findings.count.formatted()).font(EbbTheme.display).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
-                Text(findings.count == 1 ? "finding" : "findings").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                Text(unit).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }.padding(20)
         }.frame(width: 144, height: 144)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(findings.count.formatted()) \(findings.count == 1 ? "finding" : "findings") shown")
+            .accessibilityLabel("\(findings.count.formatted()) \(unit) shown")
     }
 
     @ViewBuilder private func segment(from start: Double, to end: Double, color: Color) -> some View {
