@@ -6,6 +6,72 @@ import XCTest
 
 @MainActor
 final class DiskMapHitTestingTests: XCTestCase {
+    func testDenseColumnsUseTheWholeMapAndRestoreDepthWhenFilesFit() throws {
+        let root = try columnRoot(groups: (1...12).map { ("Workspace-\($0)", 19, 1_048_576) })
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        defer { view.detach() }
+        view.configure(columnConfiguration(root)); view.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(view.regions.count, 12)
+        XCTAssertTrue(view.regions.allSatisfy { $0.shapeBounds.maxX == 798.5 && !$0.isBranch })
+        let first = try XCTUnwrap(view.regions.first)
+        let folder = try XCTUnwrap(view.region(at: CGPoint(x: 780, y: first.shapeBounds.midY)))
+        var opened: String?
+        view.open = { opened = $0 }
+        view.perform(.init(generation: view.generation, key: view.regions[folder].part.layerKey), keyboard: false)
+        XCTAssertEqual(opened, "/DenseMap/Workspace-1")
+
+        view.setFrameSize(CGSize(width: 800, height: 1200))
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.regions.count, 240)
+        let parent = try XCTUnwrap(view.regions.first)
+        XCTAssertEqual(parent.shapeBounds.maxX, 398.5)
+        XCTAssertTrue(parent.isBranch)
+        let leaf = try XCTUnwrap(view.regions.first { $0.part.path == "/DenseMap/Workspace-1/Project-1.bin" })
+        let file = try XCTUnwrap(view.region(at: CGPoint(x: leaf.shapeBounds.midX, y: leaf.shapeBounds.midY)))
+        var inspected: String?
+        view.inspect = { inspected = $0 }
+        view.perform(.init(generation: view.generation, key: view.regions[file].part.layerKey), keyboard: false)
+        XCTAssertEqual(inspected, leaf.part.path)
+    }
+
+    func testColumnsFillShortBranchesWhilePreservingNeighborsWithVisibleChildren() throws {
+        let root = try columnRoot(groups: [("Dense", 100, 1), ("Readable", 2, 50)])
+        let configuration = columnConfiguration(root)
+        let regions = DiskMapGeometry.regions(configuration, size: CGSize(width: 800, height: 600))
+        XCTAssertEqual(regions.map(\.part.path), ["/DenseMap/Dense", "/DenseMap/Readable",
+            "/DenseMap/Readable/Project-1.bin", "/DenseMap/Readable/Project-2.bin"])
+        let dense = try XCTUnwrap(regions.first)
+        XCTAssertFalse(dense.isBranch)
+        XCTAssertTrue(dense.contains(CGPoint(x: 780, y: 150)))
+        let readable = try XCTUnwrap(regions.first { $0.part.path == "/DenseMap/Readable" })
+        XCTAssertTrue(readable.isBranch)
+        XCTAssertEqual(readable.shapeBounds.maxX, 398.5)
+        let last = try XCTUnwrap(regions.last)
+        XCTAssertTrue(last.contains(CGPoint(x: 780, y: 525)))
+        XCTAssertFalse(dense.contains(CGPoint(x: 780, y: 525)))
+    }
+
+    private func columnConfiguration(_ root: DiskNode) -> DiskMapConfiguration {
+        .init(root: root, base: "/DenseMap", mode: .icicle, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true)
+    }
+
+    private func columnRoot(groups: [(String, Int, UInt64)]) throws -> DiskNode {
+        let children = groups.enumerated().map { index, group -> [String: Any] in
+            let (name, count, bytes) = group
+            let leaves = (1...count).map { file in
+                ["id": (index + 1) * 1_000 + file, "name": "Project-\(file).bin", "kind": 1,
+                 "alloc": bytes, "unique": bytes, "files": 1] as [String: Any]
+            }
+            return ["id": index + 1, "name": name, "kind": 0, "alloc": UInt64(count) * bytes,
+                    "unique": UInt64(count) * bytes, "files": count, "children": leaves]
+        }
+        let total = groups.reduce(0) { $0 + UInt64($1.1) * $1.2 }
+        let data = try JSONSerialization.data(withJSONObject: ["id": 0, "name": "DenseMap", "kind": 0,
+            "alloc": total, "unique": total, "files": groups.reduce(0) { $0 + $1.1 }, "children": children])
+        return try JSONDecoder().decode(DiskNode.self, from: data)
+    }
+
     func testAccessibilityFramesFollowTheVisibleChartAndMoveWithTheWindow() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let window = NSWindow(contentRect: NSRect(x: 100, y: 200, width: 800, height: 600),

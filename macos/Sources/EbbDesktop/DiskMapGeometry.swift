@@ -15,19 +15,10 @@ enum DiskMapGeometry {
             }
         }
         let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base, unique: configuration.unique)
-        let depth = CGFloat(max(1, parts.map(\.depth).max() ?? 1))
         if configuration.mode == .icicle {
-            let width = bounds.width / depth
-            return parts.compactMap { part in
-                let y = (part.start + .pi / 2) / (.pi * 2) * bounds.height
-                let height = (part.end - part.start) / (.pi * 2) * bounds.height
-                let rect = CGRect(x: CGFloat(part.depth - 1) * width, y: y, width: width, height: height).insetBy(dx: 1.5, dy: 1.5)
-                guard rect.width > 1, rect.height > 1 else { return nil }
-                let isBranch = part.depth < 4 && (part.node.children ?? []).contains { configuration.unique ? $0.unique > 0 : $0.alloc > 0 }
-                let labelInset: CGFloat = rect.height < 36 ? 2 : 8
-                return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: rect.insetBy(dx: 10, dy: labelInset), showsSize: rect.height > 50, isBranch: isBranch)
-            }
+            return columnRegions(parts, bounds: bounds)
         }
+        let depth = CGFloat(max(1, parts.map(\.depth).max() ?? 1))
         let outer = max(1, min(size.width, size.height) / 2 - 18)
         let hole = outer * 0.34
         let band = (outer - hole) / depth
@@ -46,6 +37,34 @@ enum DiskMapGeometry {
             var rotation = middle + .pi / 2
             if cos(rotation) < 0 { rotation += .pi }
             return DiskMapRegion(part: part, shape: path, labelRect: label, showsSize: false, rotation: rotation)
+        }
+    }
+
+    private static func columnRegions(_ parts: [DiskChartPart], bounds: CGRect) -> [DiskMapRegion] {
+        let inset: CGFloat = 1.5
+        var visible: [(part: DiskChartPart, y: CGFloat, height: CGFloat)] = []
+        var deepest = 0
+        for part in parts {
+            let height = (part.end - part.start) / (.pi * 2) * bounds.height
+            guard height > inset * 2 + 1 else { continue }
+            let y = (part.start + .pi / 2) / (.pi * 2) * bounds.height
+            visible.append((part, y, height))
+            deepest = max(deepest, part.depth)
+        }
+        guard deepest > 0 else { return [] }
+
+        let columnWidth = bounds.width / CGFloat(deepest)
+        return visible.indices.map { index in
+            let (part, y, height) = visible[index]
+            let next = index + 1
+            // Parts are in preorder and a child cannot be taller than its parent.
+            let isBranch = next < visible.endIndex && visible[next].part.depth > part.depth
+            let left = CGFloat(part.depth - 1) * columnWidth
+            let right = isBranch ? CGFloat(part.depth) * columnWidth : bounds.maxX
+            let rect = CGRect(x: left, y: y, width: right - left, height: height).insetBy(dx: inset, dy: inset)
+            let labelInset: CGFloat = rect.height < 36 ? 2 : 8
+            return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil),
+                                 labelRect: rect.insetBy(dx: 10, dy: labelInset), showsSize: rect.height > 50, isBranch: isBranch)
         }
     }
 }
