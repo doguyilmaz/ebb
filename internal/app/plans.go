@@ -35,15 +35,12 @@ type planEntry struct {
 	privateProofExpiry  *time.Timer
 }
 
-// Ordinary reviews carry the selected filesystem identity from the scan
+// Ordinary reviews carry the selected location and any filesystem identity from the scan
 // that supplied their targets. Independent app and folder reviews use their
 // own provenance and leave this empty.
 type reviewScanSource struct{ path, identity string }
 
 func (r *ScanResult) reviewSource() reviewScanSource {
-	if r.Meta.RootIdentity == "" {
-		return reviewScanSource{}
-	}
 	return reviewScanSource{path: r.Tree.RootPath(), identity: r.Meta.RootIdentity}
 }
 
@@ -89,7 +86,7 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 		return nil, err
 	}
 	source := r.reviewSource()
-	if err := source.verify(ctx, r); err != nil {
+	if err := a.verifyCleanupSource(ctx, source, r, true); err != nil {
 		return nil, err
 	}
 	cfg := a.reloadConfig()
@@ -107,7 +104,7 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	if err != nil {
 		return nil, err
 	}
-	if err := source.verify(ctx, r); err != nil {
+	if err := a.verifyCleanupSource(ctx, source, r, onlyKeptOrManual(p.Items)); err != nil {
 		return nil, err
 	}
 	a.mu.Lock()
@@ -182,12 +179,12 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 	a.mu.Lock()
 	entry := a.plans[id]
 	a.mu.Unlock()
-	if entry != nil && entry.scanSource.identity != "" {
+	if entry != nil && entry.scanSource.path != "" {
 		current, err := a.last(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if err := entry.scanSource.verify(ctx, current); err != nil {
+		if err := a.verifyCleanupSource(ctx, entry.scanSource, current, onlyKeptOrManual(entry.plan.Items)); err != nil {
 			return nil, err
 		}
 	}
@@ -292,12 +289,15 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	if err != nil {
 		return clean.Result{}, err
 	}
-	if err := e.scanSource.verify(ctx, r); err != nil {
+	allowRecordedProtection := onlyKeptOrManual(plan.Items)
+	if err := a.verifyCleanupSource(ctx, e.scanSource, r, allowRecordedProtection); err != nil {
 		return clean.Result{}, err
 	}
 	ex := &clean.Executor{Env: a.Env, Log: a.OpLog(), Trash: clean.NewTrasher(a.Env), Guard: a.guard(r), Links: a.Links}
-	if e.scanSource.identity != "" {
-		ex.CheckSource = func(ctx context.Context) error { return e.scanSource.verify(ctx, r) }
+	if e.scanSource.path != "" {
+		ex.CheckSource = func(ctx context.Context) error {
+			return a.verifyCleanupSource(ctx, e.scanSource, r, allowRecordedProtection)
+		}
 	}
 	res, err := ex.Execute(ctx, &plan, fn)
 	if errors.Is(err, clean.ErrNeedsApproval) || errors.Is(err, clean.ErrExpired) {
@@ -306,7 +306,7 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	a.mu.Lock()
 	e.ran = true
 	a.mu.Unlock()
-	if !errors.Is(err, walk.ErrScanRootChanged) {
+	if !errors.Is(err, walk.ErrScanRootChanged) && !errors.Is(err, ErrReviewSyncScope) {
 		if uerr := a.afterClean(r, res); uerr != nil {
 			err = errors.Join(err, fmt.Errorf("cleanup results could not be saved to the scan; scan again to refresh the displayed files: %w", uerr))
 		}

@@ -183,6 +183,14 @@ struct PlanReviewView: View {
                 }
                 Spacer()
                 Button(finished ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                if sourceChanged {
+                    Button("Scan current location") {
+                        let client = store.client
+                        dismiss()
+                        Task { if store.client === client { await store.scanCurrentLocation() } }
+                    }
+                    .disabled(busy || store.working)
+                }
                 if let result, let resultClient, PlanActionSummary.hasRestorableItems(in: result) {
                     Button("Open Removed files") {
                         dismiss()
@@ -291,7 +299,7 @@ struct PlanReviewView: View {
             finished = true
         } catch EbbClientError.http(_, let message, let code) {
             error = message
-            sourceChanged = code == "scan-location-changed"
+            sourceChanged = code == "scan-location-changed" || code == "scan-location-protected"
             invalidReview = ["no-plan", "plan-expired", "plan-finished", "plan-running"].contains(code ?? "")
             await store.refreshReviews()
         } catch { self.error = error.localizedDescription }

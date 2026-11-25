@@ -1,7 +1,11 @@
 package server
 
 import (
+	"errors"
+	"net/http"
 	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/app"
 )
 
 func TestReviewQueueIncludesLocalAndApprovedRequestsAndCanDiscard(t *testing.T) {
@@ -34,5 +38,13 @@ func TestReviewQueueIncludesLocalAndApprovedRequestsAndCanDiscard(t *testing.T) 
 	}
 	if code, _ := c.get("/api/v1/reviews", &queue); code != 200 || len(queue.Reviews) != 1 || queue.Reviews[0].Plan.ID != external["id"] || queue.Reviews[0].State != "approved" {
 		t.Fatalf("discard disturbed a different client: %+v", queue)
+	}
+}
+
+func TestReviewSyncScopeConflictOffersARescan(t *testing.T) {
+	var response *httpError
+	if !errors.As(planError(app.ErrReviewSyncScope), &response) || response.status != http.StatusConflict ||
+		response.code != "scan-location-protected" || response.msg != app.ErrReviewSyncScope.Error() {
+		t.Fatalf("sync scope refusal lost its conflict and recovery message: %+v", response)
 	}
 }

@@ -38,6 +38,8 @@ type App struct {
 	History *history.Store
 	Links   volume.Firmlinks
 
+	readReviewSyncScope func(context.Context, string) bool
+
 	mu sync.Mutex
 	// Operation registration and the shutdown gate share mu: once shutdown
 	// starts, no new operation can be added while the owner waits for drain.

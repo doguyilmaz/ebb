@@ -113,6 +113,8 @@ func planError(err error) error {
 	switch {
 	case errors.Is(err, walk.ErrScanRootChanged):
 		return pathError(err)
+	case errors.Is(err, app.ErrReviewSyncScope):
+		return coded(http.StatusConflict, "scan-location-protected", err.Error())
 	case errors.Is(err, app.ErrNoFolderSearch):
 		return coded(http.StatusGone, "folder-search-expired", err.Error())
 	case errors.Is(err, app.ErrFolderDuplicatesChanged):
@@ -149,7 +151,7 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 		req.Source = "ui"
 	}
 	p, err := s.app.PlanContext(r.Context(), req)
-	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
+	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrReviewSyncScope) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
 		return nil, planError(err)
 	}
 	if errors.Is(err, clean.ErrDuplicateResultChanged) {

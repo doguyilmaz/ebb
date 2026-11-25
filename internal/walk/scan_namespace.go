@@ -8,6 +8,21 @@ import (
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
+// ObserveScanSyncScope checks the source of a saved scan for positive native
+// sync evidence. It only reads metadata and leaves other provider detection
+// to the separate cloud-location guards.
+func ObserveScanSyncScope(ctx context.Context, path string) bool {
+	if runtime.GOOS != "darwin" || ctx.Err() != nil || !validStoragePath(path) {
+		return false
+	}
+	preventMaterialization()
+	if hasSyncAncestor(ctx, path, inspectionLocationStat) {
+		return true
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	return err == nil && resolved != path && hasSyncAncestor(ctx, resolved, inspectionLocationStat)
+}
+
 // A selected subfolder does not include its ancestors in the saved tree.
 // Retain a native sync boundary on the root so its descendants inherit it.
 func (s *Session) recordScanNamespace() error {
