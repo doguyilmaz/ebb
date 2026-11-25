@@ -78,6 +78,46 @@ final class DuplicateOutlineTests: XCTestCase {
         XCTAssertNotNil(restoredScroll.documentView)
     }
 
+    func testLargeSearchOpensOnlyRequestedGroupsAndRestoresThemAcrossFiltersAndRemounts() throws {
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.startsCollapsed = true
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        scroll.frame = CGRect(x: 0, y: 0, width: 1000, height: 500)
+        let groups = (0..<140).map { group($0, copies: 3) }
+        let first = groups[0]
+        coordinator.update(groups)
+        let table = try XCTUnwrap(coordinator.table)
+        XCTAssertEqual(table.numberOfRows, 140)
+
+        let node = try XCTUnwrap(table.item(atRow: 0))
+        XCTAssertTrue(table.isExpandable(node))
+        table.expandItem(node)
+        XCTAssertEqual(table.numberOfRows, 143)
+        XCTAssertEqual(choices.expandedGroups, [first.id])
+        let copy = try XCTUnwrap(table.item(atRow: 3) as? DuplicateOutlineNode)
+        coordinator.keep(copy)
+        XCTAssertEqual(choices.kept[first.id], first.copies[2].path)
+
+        coordinator.update(Array(groups.suffix(3)))
+        XCTAssertEqual(table.numberOfRows, 3)
+        XCTAssertEqual(choices.expandedGroups, [first.id])
+        coordinator.update(groups)
+        XCTAssertEqual(table.numberOfRows, 143)
+        XCTAssertEqual(choices.kept[first.id], first.copies[2].path)
+
+        let restored = DuplicateOutlineCoordinator(choices: choices)
+        restored.startsCollapsed = true
+        let restoredScroll = DuplicateFilesOutline.makeScrollView(coordinator: restored)
+        restored.update(groups)
+        let restoredTable = try XCTUnwrap(restoredScroll.documentView as? DuplicateOutlineView)
+        XCTAssertEqual(restoredTable.numberOfRows, 143)
+        restoredTable.collapseItem(restoredTable.item(atRow: 0))
+        XCTAssertEqual(restoredTable.numberOfRows, 140)
+        XCTAssertTrue(choices.expandedGroups.isEmpty)
+        XCTAssertEqual(choices.collapsedGroups, [first.id])
+    }
+
     func testRefreshedCopyListUsesAVisibleFallbackAndRejectsAnOldCellAction() throws {
         let choices = DuplicateChoices()
         let coordinator = DuplicateOutlineCoordinator(choices: choices)

@@ -13,7 +13,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var groups: [DuplicateGroup] = []
     private var root: String?
     var showsGroups = true
+    var startsCollapsed = false
     private var presentedGroups = true
+    private var presentedCollapsedDefault = false
     private var presentedRevision: Int?
     private var keptPaths: [String: String] = [:]
     private var comparisonPath: String?
@@ -37,7 +39,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func update(_ groups: [DuplicateGroup], root: String? = nil) {
         let rootChanged = self.root != root
         self.root = root
-        if self.groups != groups || presentedGroups != showsGroups || presentedRevision != choices.resultRevision {
+        if self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
+            presentedRevision != choices.resultRevision {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
             let anchor = mountedGroups ? readingAnchor() : nil
             let selection = mountedGroups ? selectedNode?.rowIdentity : nil
@@ -47,6 +50,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
             }
             presentedGroups = showsGroups
+            presentedCollapsedDefault = startsCollapsed
             presentedRevision = choices.resultRevision
             updateComparisonPath()
             table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : "Copies of the selected file")
@@ -61,8 +65,13 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             scroll?.contentInsets.bottom = showsGroups ? 12 : DuplicateFilesOutline.comparisonBottomInset
             scroll?.restorePosition = 0
             table?.reloadData()
-            for node in roots {
-                if case let .group(_, group) = node.content, !choices.collapsedGroups.contains(group.id) { table?.expandItem(node) }
+            if showsGroups && (!startsCollapsed || !choices.expandedGroups.isEmpty) {
+                for node in roots {
+                    if case let .group(_, group) = node.content, !choices.collapsedGroups.contains(group.id),
+                       !startsCollapsed || choices.expandedGroups.contains(group.id) {
+                        table?.expandItem(node)
+                    }
+                }
             }
             if showsGroups {
                 if let selection, let row = row(for: selection) {
@@ -100,9 +109,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         else if let group = groups.first { choices.comparisonScrollPositions[group.id] = y }
     }
 
-    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? DuplicateOutlineNode)?.children.count ?? roots.count }
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? DuplicateOutlineNode)?.childCount ?? roots.count }
     func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any { ((item as? DuplicateOutlineNode)?.children ?? roots)[index] }
-    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { (item as? DuplicateOutlineNode)?.children.isEmpty == false }
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool { ((item as? DuplicateOutlineNode)?.childCount ?? 0) > 0 }
     func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? { NativeFileRowView() }
 
     func outlineViewSelectionDidChange(_ notification: Notification) {
@@ -126,11 +135,22 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func row(for id: DuplicateOutlineNode.RowIdentity) -> Int? {
         guard let table else { return nil }
-        for root in roots {
-            let node = root.rowIdentity == id ? root : root.children.first { $0.rowIdentity == id }
-            if let node, table.row(forItem: node) >= 0 { return table.row(forItem: node) }
+        let groupID: String
+        switch id {
+        case .group(let group), .copy(let group, _): groupID = group
         }
-        return nil
+        var parentRow: Int?
+        for root in roots where root.rowIdentity == .group(groupID) {
+            let row = table.row(forItem: root)
+            guard row >= 0 else { continue }
+            if root.rowIdentity == id { return row }
+            if table.isItemExpanded(root), let file = root.children.first(where: { $0.rowIdentity == id }) {
+                let fileRow = table.row(forItem: file)
+                if fileRow >= 0 { return fileRow }
+            }
+            if parentRow == nil { parentRow = row }
+        }
+        return parentRow
     }
 
     private func currentSelection(_ node: DuplicateOutlineNode) -> (DuplicateGroup, DuplicateCopy?)? {
@@ -207,12 +227,14 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         guard !updating, let node = notification.userInfo?["NSObject"] as? DuplicateOutlineNode,
               case let .group(_, group) = node.content else { return }
         choices.collapsedGroups.insert(group.id)
+        choices.expandedGroups.remove(group.id)
     }
 
     func outlineViewItemDidExpand(_ notification: Notification) {
         guard !updating, let node = notification.userInfo?["NSObject"] as? DuplicateOutlineNode,
               case let .group(_, group) = node.content else { return }
         choices.collapsedGroups.remove(group.id)
+        choices.expandedGroups.insert(group.id)
     }
 
     func keep(_ node: DuplicateOutlineNode) {
@@ -221,12 +243,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     func keepCurrent() {
-        guard let table, let node = table.item(atRow: table.selectedRow) as? DuplicateOutlineNode else { return }
+        guard let node = selectedNode else { return }
         keep(node)
     }
 
     func copyCurrent() {
-        guard let table, let node = table.item(atRow: table.selectedRow) as? DuplicateOutlineNode else { return }
+        guard let node = selectedNode else { return }
         copyLocation(node)
     }
 

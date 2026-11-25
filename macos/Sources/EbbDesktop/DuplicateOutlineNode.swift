@@ -12,7 +12,16 @@ final class DuplicateOutlineNode: NSObject {
     }
 
     let content: Content
-    let children: [DuplicateOutlineNode]
+    lazy var children: [DuplicateOutlineNode] = {
+        guard case let .group(_, group) = content else { return [] }
+        let groupID = group.id
+        return group.copies.map { DuplicateOutlineNode(copy: $0, groupID: groupID) }
+    }()
+
+    var childCount: Int {
+        guard case let .group(_, group) = content else { return 0 }
+        return group.copies.count
+    }
 
     var rowIdentity: RowIdentity {
         switch content {
@@ -23,11 +32,9 @@ final class DuplicateOutlineNode: NSObject {
 
     init(group: DuplicateGroup, index: Int) {
         content = .group(index: index, value: group)
-        children = group.copies.map { DuplicateOutlineNode(copy: $0, groupID: group.id) }
     }
 
     private init(copy: DuplicateCopy, groupID: String) {
         content = .copy(groupID: groupID, value: copy)
-        children = []
     }
 }

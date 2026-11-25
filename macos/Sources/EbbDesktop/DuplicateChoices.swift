@@ -23,6 +23,7 @@ final class DuplicateChoices: ObservableObject {
     // Presentation survives refreshed result trees; removal choices do not.
     @Published var comparisonExpanded = false
     var collapsedGroups: Set<String> = []
+    var expandedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
     private(set) var resultRevision = 0
@@ -35,7 +36,11 @@ final class DuplicateChoices: ObservableObject {
         if !kept.isEmpty { kept.removeAll() }
         if !compared.isEmpty { compared.removeAll() }
         comparisonScrollPositions.removeAll()
-        if !collapsedGroups.isEmpty { collapsedGroups.formIntersection(result?.groups.map(\.id) ?? []) }
+        if !collapsedGroups.isEmpty || !expandedGroups.isEmpty {
+            let groupIDs = Set(result?.groups.map(\.id) ?? [])
+            collapsedGroups.formIntersection(groupIDs)
+            expandedGroups.formIntersection(groupIDs)
+        }
         previews.clear()
     }
 

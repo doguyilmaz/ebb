@@ -10,6 +10,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     let choices: DuplicateChoices
     let reveal: (String) -> Void
     var showsGroups = true
+    var startsCollapsed = false
     var root: String?
     var openComparison: (() -> Void)?
 
@@ -20,6 +21,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     func updateNSView(_ scroll: DuplicateOutlineScrollView, context: Context) {
         context.coordinator.reveal = reveal
         context.coordinator.showsGroups = showsGroups
+        context.coordinator.startsCollapsed = startsCollapsed
         context.coordinator.openComparison = openComparison
         context.coordinator.update(groups, root: root)
     }
