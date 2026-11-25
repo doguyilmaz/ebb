@@ -8,6 +8,7 @@ struct DuplicateComparisonWorkspace: View {
     @ObservedObject var choices: DuplicateChoices
     let reveal: (String) -> Void
     var canReview = false
+    var updatingMatches = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
     @State private var location: CopyLocation?
     private struct CopyLocation: Identifiable {
@@ -105,10 +106,15 @@ struct DuplicateComparisonWorkspace: View {
                 }.padding(.horizontal, 20).padding(.vertical, inset).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
                 VStack(spacing: 12) {
-                    Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))
-                    Text("No matches in this view").font(EbbTheme.heading)
-                    Text("Try another type, name or location.").font(.system(size: 13))
-                    Button("Show all matches") { choices.filter = ""; choices.category = .all }
+                    if updatingMatches {
+                        ProgressView().controlSize(.small)
+                        Text("Updating matches…").font(EbbTheme.heading)
+                    } else {
+                        Image(systemName: "line.3.horizontal.decrease.circle").font(.system(size: 30, weight: .light))
+                        Text("No matches in this view").font(EbbTheme.heading)
+                        Text("Try another type, name or location.").font(.system(size: 13))
+                        Button("Show all matches") { choices.filter = ""; choices.category = .all }
+                    }
                 }.foregroundStyle(EbbTheme.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)

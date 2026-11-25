@@ -1,7 +1,7 @@
 import EbbCore
 import Foundation
 
-struct DuplicateResultMatch {
+struct DuplicateResultMatch: Sendable {
     let offset: Int
     let group: DuplicateGroup
     var extraBytes: UInt64
@@ -11,20 +11,26 @@ struct DuplicateResultMatch {
     }
 }
 
-struct DuplicateResultFilter: Equatable {
+struct DuplicateResultFilter: Equatable, Sendable {
     let query: String
     let category: DuplicateFileCategory
     let order: DuplicateMatchOrder
 
     var isActive: Bool { !query.isEmpty || category != .all }
-    func matches(in result: DuplicateResult, keeping choices: [String: String]) -> [DuplicateResultMatch] {
-        result.groups.enumerated().filter { _, group in
-            category.includes(group) && (query.isEmpty || group.copies.contains { $0.path.localizedCaseInsensitiveContains(query) })
+    func matches(in result: DuplicateResult, keeping choices: [String: String],
+                 checkCancellation: () throws -> Void) rethrows -> [DuplicateResultMatch] {
+        let candidates = try result.groups.enumerated().filter { offset, group in
+            if offset.isMultiple(of: 128) { try checkCancellation() }
+            return category.includes(group) && (query.isEmpty || group.copies.contains { $0.path.localizedCaseInsensitiveContains(query) })
         }.map { offset, group in
             let match = DuplicateResultMatch(offset: offset, group: group, extraBytes: group.extraBytes(keeping: choices[group.id]))
             let name = order == .name ? ((group.copies.first?.path ?? "") as NSString).lastPathComponent : ""
             return (match: match, name: name)
-        }.sorted { lhs, rhs in
+        }
+        var comparisons = 0
+        return try candidates.sorted { lhs, rhs in
+            comparisons += 1
+            if comparisons.isMultiple(of: 128) { try checkCancellation() }
             switch order {
             case .space:
                 return DuplicateResultMatch.bySpace(lhs.match, rhs.match)

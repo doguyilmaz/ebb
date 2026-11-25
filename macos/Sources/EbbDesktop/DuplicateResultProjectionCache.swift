@@ -1,7 +1,7 @@
 import Combine
 import EbbCore
 
-struct DuplicateResultProjection {
+struct DuplicateResultProjection: Sendable {
     let groups: [DuplicateGroup]
     let extraBytes: UInt64
     let hasExtras: Bool
@@ -9,38 +9,74 @@ struct DuplicateResultProjection {
     static let empty = Self(groups: [], extraBytes: 0, hasExtras: false)
 }
 
+struct DuplicateProjectionDisplay {
+    let projection: DuplicateResultProjection
+    let updating: Bool
+    let reviewRequest: DuplicateProjectionRequest?
+}
+
 /// The current search and filters own membership. Keeper changes only adjust
 /// the affected groups' estimates and can therefore reuse the filtered result.
 @MainActor final class DuplicateResultProjectionCache: ObservableObject {
-    private var result: DuplicateResult?
-    private var filter: DuplicateResultFilter?
+    typealias Prepare = @Sendable (DuplicateProjectionRequest, [String: String]) async throws -> PreparedDuplicateProjection
+    private var publishedRequest: DuplicateProjectionRequest?
+    private var pendingGeneration = 0
     private var keeping: [String: String] = [:]
     private var matches: [DuplicateResultMatch] = []
     private var projection: DuplicateResultProjection = .empty
+    private let prepare: Prepare
     private(set) var buildCount = 0
+    @Published private var loadVersion = 0
+
+    init(prepare: Prepare? = nil) {
+        let worker = DuplicateProjectionWorker()
+        self.prepare = prepare ?? { request, keeping in try await worker.prepare(request, keeping: keeping) }
+    }
 
     func project(_ result: DuplicateResult, filter: DuplicateResultFilter?, keeping: [String: String]) -> DuplicateResultProjection {
-        if self.result != result || self.filter != filter {
-            self.result = result
-            self.filter = filter
-            self.keeping = keeping
-            rebuild(result, filter: filter, keeping: keeping)
+        let request = DuplicateProjectionRequest(result: result, filter: filter)
+        if !isCurrent(request) {
+            pendingGeneration &+= 1
+            install(PreparedDuplicateProjection(request, keeping: keeping, checkCancellation: {}), request: request, keeping: keeping)
         } else if self.keeping != keeping {
             adjustEstimates(keeping)
         }
         return projection
     }
 
-    private func rebuild(_ result: DuplicateResult, filter: DuplicateResultFilter?, keeping: [String: String]) {
-        matches = filter?.matches(in: result, keeping: keeping) ?? result.groups.enumerated().map { offset, group in
-            DuplicateResultMatch(offset: offset, group: group, extraBytes: group.extraBytes(keeping: keeping[group.id]))
+    func display(_ request: DuplicateProjectionRequest?, keeping: [String: String]) -> DuplicateProjectionDisplay {
+        guard let request else {
+            clear()
+            return .init(projection: .empty, updating: false, reviewRequest: nil)
         }
-        let groups = matches.map(\.group)
-        let hasExtras = groups.contains { group in
-            guard let first = group.copies.first else { return false }
-            return group.copies.dropFirst().contains { $0.path != first.path }
+        guard request.usesBackgroundFiltering else {
+            return .init(projection: project(request.result, filter: request.filter, keeping: keeping), updating: false, reviewRequest: request)
         }
-        projection = .init(groups: groups, extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, hasExtras: hasExtras)
+        guard publishedRequest?.result == request.result else {
+            return .init(projection: .empty, updating: true, reviewRequest: nil)
+        }
+        if self.keeping != keeping { adjustEstimates(keeping) }
+        let current = isCurrent(request)
+        return .init(projection: projection, updating: !current, reviewRequest: current ? request : nil)
+    }
+
+    func isCurrent(_ request: DuplicateProjectionRequest) -> Bool { publishedRequest == request }
+
+    func load(_ request: DuplicateProjectionRequest, keeping: [String: String]) async {
+        pendingGeneration &+= 1
+        let generation = pendingGeneration
+        guard !isCurrent(request), !Task.isCancelled,
+              let prepared = try? await prepare(request, keeping),
+              !Task.isCancelled, generation == pendingGeneration else { return }
+        install(prepared, request: request, keeping: keeping)
+        loadVersion &+= 1
+    }
+
+    private func install(_ prepared: PreparedDuplicateProjection, request: DuplicateProjectionRequest, keeping: [String: String]) {
+        publishedRequest = request
+        self.keeping = keeping
+        matches = prepared.matches
+        projection = prepared.projection
         buildCount += 1
     }
 
@@ -64,7 +100,7 @@ struct DuplicateResultProjection {
         self.keeping = keeping
         guard estimateChanged else { return }
         let groups: [DuplicateGroup]
-        if filter?.order == .space {
+        if publishedRequest?.filter?.order == .space {
             // Start with the current order so a single changed weight makes
             // only a small change. Ties still follow the original result.
             matches.sort(by: DuplicateResultMatch.bySpace)
@@ -77,8 +113,9 @@ struct DuplicateResultProjection {
     }
 
     func clear() {
-        guard result != nil else { return }
-        result = nil; filter = nil; keeping.removeAll(); matches.removeAll()
+        pendingGeneration &+= 1
+        guard publishedRequest != nil else { return }
+        publishedRequest = nil; keeping.removeAll(); matches.removeAll()
         projection = .empty
     }
 }

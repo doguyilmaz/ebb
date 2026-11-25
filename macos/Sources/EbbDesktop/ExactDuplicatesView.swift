@@ -11,10 +11,8 @@ struct ExactDuplicatesView: View {
     @FocusState private var focusedView: Bool?
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
-    private func visibleResult(in result: DuplicateResult?) -> DuplicateResultProjection {
-        guard let result else { projection.clear(); return .empty }
-        let filter = result.referencePath == nil ? choices.resultFilter : nil
-        return projection.project(result, filter: filter, keeping: choices.kept)
+    private func projectionRequest(_ result: DuplicateResult) -> DuplicateProjectionRequest {
+        .init(result: result, filter: result.referencePath == nil ? choices.resultFilter : nil)
     }
     var body: some View {
         let display = store.displayedDuplicates
@@ -23,7 +21,9 @@ struct ExactDuplicatesView: View {
         let discoveryProblems = choices.independentFolder == nil ? 0 : store.folderDuplicateSearch.phase.displayed?.inventory.problems ?? 0
         let outcome = DuplicateSearchOutcome(result: result, running: display?.running == true, error: display?.error, stopped: display?.stopped ?? false, discoveryProblems: discoveryProblems)
         let groups = result?.groups ?? []
-        let current = visibleResult(in: result)
+        let request = result.map(projectionRequest)
+        let presentation = projection.display(request, keeping: choices.kept)
+        let current = presentation.projection
         let visible = current.groups
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
@@ -100,10 +100,12 @@ struct ExactDuplicatesView: View {
             }.frame(height: 30).padding(.horizontal, 24).padding(.bottom, 12)
             if groups.isEmpty {
                 EmptyState(title: outcome.title, message: outcome.message, symbol: "doc.on.doc") { EmptyView() }
-            } else if comparison, let result {
+            } else if comparison, let request {
+                let result = request.result
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
-                    canReview: !store.working && review.canReview) { group in
-                        requestReview(result, groups: [group.id])
+                    canReview: !presentation.updating && !store.working && review.canReview,
+                    updatingMatches: presentation.updating) { group in
+                        requestReview(presentation.reviewRequest, groups: [group.id])
                     }
                     // Keep the copies viewport alive when the matches sidebar
                     // enters or leaves. Native sizing already fits its columns
@@ -121,7 +123,7 @@ struct ExactDuplicatesView: View {
                     }.padding(18)
                     WorkspaceDivider()
                     if visible.isEmpty {
-                        Text("No matches in this view. Try another type, name or location.")
+                        Text(presentation.updating ? "Updating matches…" : "No matches in this view. Try another type, name or location.")
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
@@ -135,24 +137,34 @@ struct ExactDuplicatesView: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(current.extraBytes)) estimated in extra copies").font(.system(size: 13, weight: .semibold))
-                    Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                    Text(presentation.updating ? "Updating matches…" :
+                        (resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(current.extraBytes)) estimated in extra copies")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(presentation.updating ? "Review is available when the matches are ready." : review.message)
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
                 Button(resultFiltered ? "Review filtered matches" : "Review extra copies") {
-                    if let result {
-                        requestReview(result, groups: Set(visible.map(\.id)))
+                    if let committed = presentation.reviewRequest {
+                        requestReview(committed, groups: Set(visible.map(\.id)))
                     }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!current.hasExtras || store.working || !review.canReview)
+                }.buttonStyle(EbbButtonStyle(tone: .primary))
+                    .disabled(presentation.updating || !current.hasExtras || store.working || !review.canReview)
                     .help(resultFiltered ? "Review all extra copies in each visible match, including copies whose paths differ from the filter." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
+        }.task(id: request) {
+            if let request, request.usesBackgroundFiltering {
+                await projection.load(request, keeping: choices.kept)
+            }
         }
     }
 
-    private func requestReview(_ result: DuplicateResult, groups: Set<String>) {
+    private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>) {
+        guard let request, let shown = store.displayedDuplicates?.result, projectionRequest(shown) == request,
+              projection.isCurrent(request) else { return }
         let keepers = choices.kept
-        Task { await store.reviewDuplicateMatches(result, groups: groups, keeping: keepers) }
+        Task { await store.reviewDuplicateMatches(request.result, groups: groups, keeping: keepers) }
     }
 }
