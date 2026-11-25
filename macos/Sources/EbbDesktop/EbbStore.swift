@@ -11,7 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
-                liveScan.detachedSavedRoot = nil
+                resetSavedLocationCheck()
                 exploreState.invalidateLargeFiles()
                 exploreState.invalidateDirectory()
                 duplicateChoices.resetResultChoices()
@@ -152,6 +152,7 @@ final class EbbStore: ObservableObject {
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
     var volumeUnmounts: AnyCancellable?
+    var savedLocationCheck: Task<Void, Never>?
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
     private let connectionProvider: (() async throws -> EbbClient)?
@@ -265,6 +266,7 @@ final class EbbStore: ObservableObject {
             accept(initial)
             duplicates = currentDuplicates
             connection = .ready(client)
+            checkSavedLocation(on: client)
             if watchesRemovedApps, supportsAppObservation, applicationObservationMayRead { removedApps.start(client: client, paths: appsState.chosenPaths) }
             observe(client)
             startReviewRefresh()

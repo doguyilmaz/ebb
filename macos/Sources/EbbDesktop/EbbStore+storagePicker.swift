@@ -1,10 +1,43 @@
 import AppKit
 import Combine
+import EbbCore
 
 extension EbbStore {
     var savedLocationNeedsChoice: Bool {
         guard let root = status?.last?.root else { return false }
-        return liveScan.detachedSavedRoot == root || liveScan.notice == .locationUnavailable(root)
+        return liveScan.savedLocationIssue?.root == root || liveScan.notice == .locationUnavailable(root)
+    }
+
+    func resetSavedLocationCheck() {
+        savedLocationCheck?.cancel()
+        savedLocationCheck = nil
+        if liveScan.savedLocationIssue != nil { liveScan.savedLocationIssue = nil }
+    }
+
+    func checkSavedLocation(on owner: EbbClient) {
+        guard engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
+              let identity = saved.rootIdentity, !identity.isEmpty else { return }
+        savedLocationCheck = Task { [weak self] in
+            let issue: SavedLocationIssue
+            do {
+                let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity)
+                let observed: StorageSelection = try await owner.post("/storage/selection", body: request, timeout: 12)
+                guard observed.path == saved.root, !observed.identity.isEmpty,
+                      observed.identity != identity else { return }
+                issue = .changed(saved.root)
+            } catch EbbClientError.http(409, _, let code) where code == "scan-location-changed" {
+                issue = .changed(saved.root)
+            } catch EbbClientError.http(409, _, let code) where code == "scan-location-unavailable" {
+                issue = .unavailable(saved.root)
+            } catch {
+                return
+            }
+            // A detached disk or a replacement snapshot may have arrived while
+            // the service was checking the original snapshot's metadata.
+            guard !Task.isCancelled, let self, client === owner, status?.last == saved,
+                  liveScan.savedLocationIssue == nil else { return }
+            liveScan.savedLocationIssue = issue
+        }
     }
 
     func observeVolumeUnmounts(_ center: NotificationCenter) {
@@ -19,8 +52,8 @@ extension EbbStore {
     private func volumeUnmounted(at mount: String) {
         guard client != nil, let saved = status?.last, saved.rootIdentity != nil,
               mount.hasPrefix("/"), mount != "/", saved.root == mount || saved.root.hasPrefix(mount + "/"),
-              liveScan.detachedSavedRoot != saved.root else { return }
-        liveScan.detachedSavedRoot = saved.root
+              liveScan.savedLocationIssue != .unmounted(saved.root) else { return }
+        liveScan.savedLocationIssue = .unmounted(saved.root)
     }
 
     func scanSavedLocation(full: Bool) async {

@@ -43,8 +43,8 @@ struct OverviewView: View {
             }
         }
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: activeSnapshot?.id)
-        .onReceive(store.liveScan.$notice.combineLatest(store.liveScan.$detachedSavedRoot)
-            .map { notice, detachedRoot in notice?.needsLocationChoice == true || detachedRoot != nil }.removeDuplicates()) {
+        .onReceive(store.liveScan.$notice.combineLatest(store.liveScan.$savedLocationIssue)
+            .map { notice, issue in notice?.needsLocationChoice == true || issue != nil }.removeDuplicates()) {
             locationUnavailable = $0
         }
         .onReceive(store.liveScan.$command.map(\.isPending).removeDuplicates()) {
