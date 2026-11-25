@@ -52,7 +52,7 @@ final class DiskMapHitTestingTests: XCTestCase {
             if mode == .icicle {
                 XCTAssertEqual(summaries.count, 20)
                 let parent = try XCTUnwrap(view.regions.firstIndex { $0.part.node.name == "Draft 0" })
-                let text = view.regionLayers[parent].nameText
+                let text = try XCTUnwrap(view.regionLayers[parent].nameText)
                 XCTAssertFalse(text.isHidden)
                 XCTAssertEqual(text.string as? String, "Draft 0")
                 XCTAssertEqual(text.fontSize, 12)
@@ -60,6 +60,27 @@ final class DiskMapHitTestingTests: XCTestCase {
             }
             view.detach()
         }
+    }
+
+    func testDenseRingsAllocateOnlyTheTextLayersThatCanBeSeen() throws {
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        view.configure(try DenseDiskMapFixture.configuration(mode: .sunburst)); view.layoutSubtreeIfNeeded()
+        defer { view.detach() }
+        var visible = 0
+        for (region, layer) in zip(view.regions, view.regionLayers) {
+            let hasRoom = region.labelRect.width > 60 && region.labelRect.height >= 19
+            if hasRoom {
+                visible += 1
+                let label = try XCTUnwrap(layer.nameText)
+                XCTAssertFalse(label.isHidden)
+                XCTAssertEqual(label.string as? String, region.part.node.mapTitle)
+            } else {
+                XCTAssertNil(layer.nameText)
+            }
+            XCTAssertNil(layer.sizeText)
+        }
+        XCTAssertGreaterThan(visible, 0)
+        XCTAssertLessThan(visible, view.regions.count)
     }
 
     func testDenseHitQueriesMatchTheOriginalFrontToBackPathSearch() throws {

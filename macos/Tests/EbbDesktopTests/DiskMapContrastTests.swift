@@ -13,11 +13,14 @@ struct DiskMapContrastTests {
                 for age in [false, true] {
                     view.configure(try DiskMapRefinementFixture.configuration(mode: mode, age: age)); view.layoutSubtreeIfNeeded()
                     var backdrop = NSColor.clear
+                    var visibleLabels = 0
                     appearance.performAsCurrentDrawingAppearance { backdrop = EbbTheme.nativePaper.usingColorSpace(.sRGB) ?? .clear }
                     for (index, region) in view.regions.enumerated() {
                         let layer = view.regionLayers[index]
+                        guard let label = layer.nameText, !label.isHidden else { continue }
+                        visibleLabels += 1
                         let fill = try #require(layer.fillColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
-                        let ink = try #require(layer.nameText.foregroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
+                        let ink = try #require(label.foregroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
                         let alpha = fill.alphaComponent
                         let displayed = NSColor(srgbRed: fill.redComponent * alpha + backdrop.redComponent * (1 - alpha), green: fill.greenComponent * alpha + backdrop.greenComponent * (1 - alpha), blue: fill.blueComponent * alpha + backdrop.blueComponent * (1 - alpha), alpha: 1)
                         let values = [luminance(displayed), luminance(ink)].sorted()
@@ -25,6 +28,7 @@ struct DiskMapContrastTests {
                         print("DISK_MAP_CONTRAST \(mode.rawValue) age=\(age) \(appearanceName.rawValue) \(region.part.node.kind) ratio=\(ratio)")
                         #expect(ratio >= 4.5, "\(region.part.node.mapTitle) in \(appearanceName.rawValue) needs readable label contrast")
                     }
+                    #expect(visibleLabels > 0)
                 }
             }
         }

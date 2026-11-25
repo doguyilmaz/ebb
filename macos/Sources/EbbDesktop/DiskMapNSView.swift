@@ -128,10 +128,13 @@ final class DiskMapNSView: NSView {
             for region in regions {
                 let existing = previous[region.part.layerKey]
                 let shape = existing ?? DiskMapLayer()
-                let presentedPath = shape.presentation()?.path ?? shape.path
-                let presentedColor = shape.presentation()?.fillColor ?? shape.fillColor
+                let animatesRegion = animate && existing != nil
+                let presented = animatesRegion ? shape.presentation() : nil
+                let presentedPath = animatesRegion ? presented?.path ?? shape.path : nil
+                let presentedColor = animatesRegion ? presented?.fillColor ?? shape.fillColor : nil
+                let fill = color(region, configuration: configuration)
                 shape.frame = bounds; shape.path = region.shape
-                shape.fillColor = color(region, configuration: configuration).cgColor
+                shape.fillColor = fill.cgColor
                 shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
                 // Hover belongs to the old map. Keep the folder morph, but retire
                 // its old dimming target before reusing this layer for new geometry.
@@ -140,12 +143,12 @@ final class DiskMapNSView: NSView {
                 if shape.superlayer == nil { layer.addSublayer(shape) }
                 shape.zPosition = CGFloat(regionLayers.count)
                 layersByPath[region.part.layerKey] = shape; regionLayers.append(shape)
-                CATransaction.begin()
-                CATransaction.setDisableActions(!animate || existing == nil)
-                CATransaction.setAnimationDuration(0.22)
-                updateLabels(region, shape: shape, scale: scale, configuration: configuration)
-                CATransaction.commit()
-                if animate, let presentedPath, existing != nil {
+                if let presentedPath {
+                    CATransaction.begin()
+                    CATransaction.setDisableActions(false)
+                    CATransaction.setAnimationDuration(0.22)
+                    updateLabels(region, shape: shape, fill: fill, scale: scale, configuration: configuration)
+                    CATransaction.commit()
                     let morph = CABasicAnimation(keyPath: "path")
                     morph.fromValue = presentedPath; morph.toValue = region.shape
                     morph.duration = 0.22; morph.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -157,7 +160,10 @@ final class DiskMapNSView: NSView {
                         shape.add(tint, forKey: "folderColor")
                     } else { shape.removeAnimation(forKey: "folderColor") }
                 } else {
-                    shape.removeAllAnimations(); shape.nameText.removeAllAnimations(); shape.sizeText.removeAllAnimations()
+                    updateLabels(region, shape: shape, fill: fill, scale: scale, configuration: configuration)
+                    if existing != nil {
+                        shape.removeAllAnimations(); shape.nameText?.removeAllAnimations(); shape.sizeText?.removeAllAnimations()
+                    }
                 }
             }
         }
@@ -179,7 +185,7 @@ final class DiskMapNSView: NSView {
                 shape.fillColor = fill.cgColor
                 shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
                 shape.contentsScale = scale
-                for label in [shape.nameText, shape.sizeText] {
+                for label in [shape.nameText, shape.sizeText].compactMap({ $0 }) {
                     label.foregroundColor = DiskMapInk.color(on: fill).cgColor; label.contentsScale = scale
                 }
             }
@@ -210,14 +216,15 @@ final class DiskMapNSView: NSView {
         }
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
-    private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, scale: CGFloat, configuration: DiskMapConfiguration) {
+    private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, fill: NSColor, scale: CGFloat, configuration: DiskMapConfiguration) {
         let rect = region.labelRect
         let compact = configuration.mode == .icicle && rect.height < 24
-        let visible = rect.width > 60 && rect.height >= (compact ? 16 : 19)
-        shape.nameText.isHidden = !visible
-        shape.sizeText.isHidden = true
-        guard visible else { return }
-        let ink = DiskMapInk.color(on: color(region, configuration: configuration))
+        guard rect.width > 60, rect.height >= (compact ? 16 : 19) else {
+            shape.nameText?.isHidden = true
+            shape.sizeText?.isHidden = true
+            return
+        }
+        let ink = DiskMapInk.color(on: fill)
         let rectangular = configuration.mode != .sunburst
         let fontSize: CGFloat = compact ? 12 : rectangular ? 14 : 13
         let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
@@ -227,15 +234,18 @@ final class DiskMapNSView: NSView {
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
         ).height : 20
         let nameHeight: CGFloat = compact ? min(18, rect.height) : min(40, max(20, ceil(measured)))
-        let label = shape.nameText
+        let label = shape.showNameText()
         label.string = region.part.node.mapTitle; label.font = font; label.fontSize = fontSize
         label.isWrapped = wraps
         label.foregroundColor = ink.cgColor; label.contentsScale = scale; label.setAffineTransform(.identity)
         label.frame = CGRect(x: rect.minX, y: compact ? rect.midY - nameHeight / 2 : rect.minY, width: rect.width, height: nameHeight)
         label.alignmentMode = configuration.mode == .sunburst ? .center : .left
         if configuration.mode == .sunburst { label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation)) }
-        let value = shape.sizeText
-        value.isHidden = !region.showsSize || rect.height < nameHeight + 4 + 19
+        guard region.showsSize, rect.height >= nameHeight + 4 + 19 else {
+            shape.sizeText?.isHidden = true
+            return
+        }
+        let value = shape.showSizeText()
         value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
         value.font = NSFont.systemFont(ofSize: rectangular ? 13 : 12); value.fontSize = rectangular ? 13 : 12
         value.foregroundColor = ink.cgColor; value.contentsScale = scale
@@ -273,7 +283,7 @@ final class DiskMapNSView: NSView {
             let value = DiskFormat.bytes(configuration?.unique == true ? region.part.node.unique : region.part.node.alloc)
             element.setAccessibilityLabel("\(region.part.node.mapTitle), \(value)" + (summary && enabled ? ". Browse folder contents" : ""))
             element.setAccessibilityParent(self)
-            element.setAccessibilityFrameInParentSpace(accessibilityParentFrame(region.shape.boundingBoxOfPath))
+            element.setAccessibilityFrameInParentSpace(accessibilityParentFrame(region.shapeBounds))
             return element
         }
         if let configuration, configuration.mode == .sunburst, configuration.canGoUp {
@@ -298,7 +308,7 @@ final class DiskMapNSView: NSView {
     }
     private func removeAnimations() {
         pathMorph = nil
-        for shape in regionLayers { shape.removeAllAnimations(); shape.nameText.removeAllAnimations(); shape.sizeText.removeAllAnimations() }
+        for shape in regionLayers { shape.removeAllAnimations(); shape.nameText?.removeAllAnimations(); shape.sizeText?.removeAllAnimations() }
     }
     func completePathMorph(_ token: UUID) {
         guard pathMorph == token else { return }

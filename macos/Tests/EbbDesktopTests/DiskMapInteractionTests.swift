@@ -233,8 +233,8 @@ struct DiskMapInteractionTests {
             #expect(view.renderingLayer(for: "/SampleDisk/Work/report.bin") === child)
             if keyboard {
                 #expect(child.animationKeys()?.isEmpty != false)
-                #expect(child.nameText.animationKeys()?.isEmpty != false)
-                #expect(child.sizeText.animationKeys()?.isEmpty != false)
+                #expect(child.nameText?.animationKeys()?.isEmpty != false)
+                #expect(child.sizeText?.animationKeys()?.isEmpty != false)
             } else {
                 let animation = try #require(child.animation(forKey: "folderPath"))
                 #expect(animation.duration == 0.22)
@@ -250,7 +250,10 @@ struct DiskMapInteractionTests {
         let builds = view.geometryBuilds
         view.configure(try workConfiguration(reduceMotion: true)); view.layoutSubtreeIfNeeded()
         #expect(view.geometryBuilds == builds)
-        #expect(view.regionLayers.allSatisfy { shape in [shape, shape.nameText, shape.sizeText].allSatisfy { $0.animationKeys()?.isEmpty != false } })
+        #expect(view.regionLayers.allSatisfy { shape in
+            shape.animationKeys()?.isEmpty != false && shape.nameText?.animationKeys()?.isEmpty != false &&
+                shape.sizeText?.animationKeys()?.isEmpty != false
+        })
     }
 
     @Test func parentNavigationSupportsKeyboardInEveryMapAndTheSunburstAccessibilityCenter() async throws {

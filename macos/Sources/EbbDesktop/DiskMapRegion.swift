@@ -7,17 +7,17 @@ struct DiskMapRegion {
     let showsSize: Bool
     let isBranch: Bool
     let rotation: CGFloat
-    private let hitBounds: CGRect
+    let shapeBounds: CGRect
 
     init(part: DiskChartPart, shape: CGPath, labelRect: CGRect, showsSize: Bool, rotation: CGFloat = 0, isBranch: Bool = false) {
         self.part = part; self.shape = shape; self.labelRect = labelRect
         self.isBranch = isBranch
-        self.showsSize = showsSize; self.rotation = rotation; hitBounds = shape.boundingBoxOfPath
+        self.showsSize = showsSize; self.rotation = rotation; shapeBounds = shape.boundingBoxOfPath
     }
     func contains(_ point: CGPoint) -> Bool {
         // Inclusive edges retain CGPath's own boundary decision.
-        guard point.x >= hitBounds.minX, point.x <= hitBounds.maxX,
-              point.y >= hitBounds.minY, point.y <= hitBounds.maxY else { return false }
+        guard point.x >= shapeBounds.minX, point.x <= shapeBounds.maxX,
+              point.y >= shapeBounds.minY, point.y <= shapeBounds.maxY else { return false }
         return shape.contains(point)
     }
 }
