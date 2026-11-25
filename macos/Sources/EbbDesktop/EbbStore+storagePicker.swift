@@ -3,6 +3,28 @@ import Combine
 import EbbCore
 
 extension EbbStore {
+    var supportsKeepingScanFolder: Bool {
+        engineCapabilities.contains("bound-scan-root-v1") && engineCapabilities.contains("settings-compare-v1")
+    }
+
+    func keepScanFolder(_ path: String, using owner: EbbClient) async throws -> Bool {
+        let rule = try ProtectionRule.folderPattern(path: path, supportsEscaping: supportsEscapedProtection)
+        let baseline: EbbCore.Settings = try await owner.get("/settings")
+        guard client === owner, !Task.isCancelled else { return false }
+        if baseline.protect.contains(rule) { return true }
+
+        let updated = EbbCore.Settings(root: baseline.root, threads: baseline.threads, staleDays: baseline.staleDays,
+            largeFile: baseline.largeFile, protect: baseline.protect + [rule], backgroundScans: baseline.backgroundScans,
+            lowSpaceGb: baseline.lowSpaceGb)
+        let saved = await saveSettings(updated, matching: baseline, requireComparison: true)
+        guard client === owner, !Task.isCancelled else { return false }
+        guard saved, settings?.protect.contains(rule) == true else {
+            if error == nil { error = "Folder protection couldn’t be confirmed. Choose the folder again to retry." }
+            return false
+        }
+        return true
+    }
+
     var savedLocationNeedsChoice: Bool {
         guard let root = status?.last?.root else { return false }
         return liveScan.savedLocationIssue?.root == root || liveScan.notice == .locationUnavailable(root)

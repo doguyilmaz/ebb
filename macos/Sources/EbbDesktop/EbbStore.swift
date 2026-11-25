@@ -338,8 +338,16 @@ final class EbbStore: ObservableObject {
         } catch { if self.client === client, settingsReadRequest == request, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
-    func scan(root: String? = nil, full: Bool = true, expectedRootIdentity: String? = nil, bindChosenLocation: Bool = false) async {
+    func scan(root: String? = nil, full: Bool = true, expectedRootIdentity: String? = nil,
+              bindChosenLocation: Bool = false, keepChosenLocation: Bool = false) async {
         guard !Task.isCancelled, let client, !working else { return }
+        if keepChosenLocation {
+            guard bindChosenLocation, let root, !root.isEmpty, supportsKeepingScanFolder else {
+                error = "Choose a folder with an updated ebb engine before starting a protected scan."
+                return
+            }
+            error = nil
+        }
         busyAction = "Starting scan…"
         let location = root ?? status?.defaultRoot ?? "/System/Volumes/Data"
         let previous = status?.last
@@ -349,7 +357,7 @@ final class EbbStore: ObservableObject {
         liveScan.notice = nil
         liveScan.stopped = false
         liveScan.stopRequested = false
-        if previous == nil {
+        if previous == nil, !keepChosenLocation {
             liveScan.firstScanLocation = bindChosenLocation ? .unverified(location) :
                 identity.map { .verified(path: location, identity: $0) }
         }
@@ -365,6 +373,10 @@ final class EbbStore: ObservableObject {
                     return
                 }
                 identity = selection.identity
+                if keepChosenLocation {
+                    busyAction = "Saving folder protection…"
+                    guard try await keepScanFolder(selection.path, using: client) else { return }
+                }
                 if previous == nil && status?.last == nil {
                     liveScan.firstScanLocation = .verified(path: location, identity: selection.identity)
                 }
@@ -410,8 +422,13 @@ final class EbbStore: ObservableObject {
         picker.canChooseFiles = false
         picker.allowsMultipleSelection = false
         picker.prompt = "Scan folder"
+        let protection = supportsKeepingScanFolder ? ScanFolderProtectionView() : nil
+        if let protection {
+            picker.accessoryView = protection
+            picker.isAccessoryViewDisclosed = true
+        }
         guard await picker.begin() == .OK, let url = picker.url, client === owner, !Task.isCancelled else { return }
-        await scan(root: url.path, bindChosenLocation: true)
+        await scan(root: url.path, bindChosenLocation: true, keepChosenLocation: protection?.keepsFolder == true)
     }
 
     func openFolder(_ path: String) async {
@@ -566,13 +583,16 @@ final class EbbStore: ObservableObject {
     }
 
     @discardableResult
-    func saveSettings(_ settings: EbbCore.Settings, matching baseline: EbbCore.Settings? = nil) async -> Bool {
+    func saveSettings(_ settings: EbbCore.Settings, matching baseline: EbbCore.Settings? = nil,
+                      requireComparison: Bool = false) async -> Bool {
         guard !Task.isCancelled, let client else { return false }
+        let supportsComparison = engineCapabilities.contains("settings-compare-v1")
+        guard !requireComparison || (baseline != nil && supportsComparison) else { return false }
         let request = UUID(); settingsSaveRequest = request
         settingsReadRequest = UUID()
         do {
             let saved: EbbCore.Settings
-            if let baseline, engineCapabilities.contains("settings-compare-v1") {
+            if let baseline, supportsComparison {
                 struct SettingsComparison: Encodable {
                     let expected: EbbCore.Settings
                     let desired: EbbCore.Settings

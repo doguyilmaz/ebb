@@ -31,6 +31,111 @@ struct CommandConnectionTests {
         await ReviewFixtureTransport.shared.respondWith(token, method: method, path: path, data: try JSONEncoder().encode(value))
     }
 
+    private let chosenFolder = "/owned/Studio [A]"
+    private let chosenFolderRule = "/owned/Studio \\[A\\]/**"
+    private let chosenIdentity = "mac1:chosen-folder"
+
+    private func prepareProtectedScan(_ store: EbbStore, token: String, protect: [String]) async throws -> Settings {
+        store.engineCapabilities = ["bound-scan-root-v1", "settings-compare-v1", "literal-protection-folders-v1"]
+        let original = Settings(root: "/default", threads: 6, staleDays: 45, largeFile: "5GiB", protect: protect,
+                                backgroundScans: true, lowSpaceGb: 35)
+        try await respond(token, path: "/settings", value: original)
+        try await respond(token, method: "POST", path: "/storage/selection", value: ["path": chosenFolder, "identity": chosenIdentity])
+        try await respond(token, method: "POST", path: "/storage/scans", value: ScanState(running: true))
+        try await respond(token, path: "/status", value: status("old"))
+        return original
+    }
+
+    @Test func protectedScanConfirmsTheLiteralRuleBeforeStartingTheBoundScan() async throws {
+        try await fixture { store, _, token, _ in
+            let original = try await prepareProtectedScan(store, token: token, protect: ["~/Documents/**"])
+            let saved = Settings(root: original.root, threads: original.threads, staleDays: original.staleDays,
+                                 largeFile: original.largeFile, protect: original.protect + [chosenFolderRule],
+                                 backgroundScans: original.backgroundScans, lowSpaceGb: original.lowSpaceGb)
+            store.settings = original
+            store.preferencesState.accept(original)
+            store.preferencesState.root = "/unsaved/draft"
+            try await respond(token, method: "POST", path: "/settings/compare", value: saved)
+
+            await store.scan(root: chosenFolder, bindChosenLocation: true, keepChosenLocation: true)
+
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            #expect(requests.prefix(5).map(\.path) == ["/api/v1/storage/selection", "/api/v1/settings",
+                "/api/v1/settings/compare", "/api/v1/storage/scans", "/api/v1/status"])
+            let comparisonRequest = try #require(requests.first { $0.path == "/api/v1/settings/compare" })
+            let comparison = try JSONDecoder().decode([String: Settings].self, from: comparisonRequest.body)
+            #expect(comparison == ["expected": original, "desired": saved])
+            let scanRequest = try #require(requests.first { $0.path == "/api/v1/storage/scans" })
+            let scan = try JSONDecoder().decode(ScanRequest.self, from: scanRequest.body)
+            #expect(scan.root == chosenFolder && scan.expectedRootIdentity == chosenIdentity && scan.full)
+            #expect(store.settings == saved)
+            #expect(store.preferencesState.root == "/unsaved/draft" && store.preferencesState.newerSettings == saved)
+        }
+    }
+
+    @Test func chosenFolderDoesNotRewriteSettingsWithoutARequestedNewRule() async throws {
+        for alreadyProtected in [false, true] {
+            try await fixture { store, _, token, _ in
+                _ = try await prepareProtectedScan(store, token: token, protect: alreadyProtected ? [chosenFolderRule] : [])
+
+                await store.scan(root: chosenFolder, bindChosenLocation: true, keepChosenLocation: alreadyProtected)
+
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(requests.filter { $0.path == "/api/v1/settings" }.map(\.method) == (alreadyProtected ? ["GET"] : []))
+                #expect(!requests.contains { $0.path == "/api/v1/settings/compare" })
+                #expect(requests.contains { $0.path == "/api/v1/storage/scans" })
+            }
+        }
+    }
+
+    @Test func protectedScanStopsOnConflictOrMissingConfirmation() async throws {
+        for conflict in [false, true] {
+            try await fixture { store, _, token, _ in
+                let original = try await prepareProtectedScan(store, token: token, protect: ["~/Documents/**"])
+                store.status = nil
+                store.liveScan.firstScanLocation = .verified(path: "/earlier", identity: "mac1:earlier")
+                if conflict {
+                    await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/settings/compare", status: 409,
+                        data: Data(#"{"error":"Saved preferences changed","code":"settings-changed"}"#.utf8))
+                } else {
+                    try await respond(token, method: "POST", path: "/settings/compare", value: original)
+                }
+
+                await store.scan(root: chosenFolder, bindChosenLocation: true, keepChosenLocation: true)
+
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                let expected = ["/api/v1/storage/selection", "/api/v1/settings", "/api/v1/settings/compare"]
+                #expect(requests.map(\.path) == (conflict ? expected + ["/api/v1/settings"] : expected))
+                #expect(store.liveScan.firstScanLocation == .verified(path: "/earlier", identity: "mac1:earlier"))
+                #expect(store.error?.contains("Folder protection couldn’t be confirmed") == true)
+                #expect(store.busyAction == nil && store.liveScan.command == .idle)
+            }
+        }
+    }
+
+    @Test func protectedScanCannotContinueAfterTheComparisonConnectionIsRetired() async throws {
+        try await fixture { store, newer, token, newToken in
+            _ = try await prepareProtectedScan(store, token: token, protect: [])
+            let saved = Settings(root: "/default", threads: 6, staleDays: 45, largeFile: "5GiB", protect: [chosenFolderRule],
+                                 backgroundScans: true, lowSpaceGb: 35)
+            try await respond(token, method: "POST", path: "/settings/compare", value: saved)
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "compare")
+            let task = Task { await store.scan(root: chosenFolder, bindChosenLocation: true, keepChosenLocation: true) }
+            await gate.waitUntilHeld()
+            #expect(store.busyAction == "Saving folder protection…")
+            store.connection = .ready(newer)
+            store.settings = settings("/current")
+            store.error = "Current connection message"
+            await gate.release()
+            await task.value
+
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/storage/selection", "/api/v1/settings", "/api/v1/settings/compare"])
+            #expect(await ReviewFixtureTransport.shared.requests(newToken).isEmpty)
+            #expect(store.settings?.root == "/current" && store.error == "Current connection message")
+        }
+    }
+
     @Test func settingsReadsAndSavesCannotPublishAcrossAConnectionChange() async throws {
         for save in [false, true] {
             try await fixture { store, newer, token, _ in

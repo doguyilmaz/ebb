@@ -6,6 +6,29 @@ import XCTest
 
 @MainActor
 final class StoragePickerLayoutTests: XCTestCase {
+    func testCustomFolderProtectionAccessoryFitsAndStartsUnchecked() throws {
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let accessory = ScanFolderProtectionView()
+            accessory.appearance = NSAppearance(named: appearance)
+            accessory.layoutSubtreeIfNeeded()
+
+            let checkbox = try XCTUnwrap(accessory.arrangedSubviews.first as? NSButton)
+            let hint = try XCTUnwrap(accessory.arrangedSubviews.last as? NSTextField)
+            XCTAssertEqual(checkbox.title, "Keep this folder out of cleanup")
+            XCTAssertTrue(hint.stringValue.contains("Settings → Protection"))
+            XCTAssertGreaterThan(accessory.bounds.width, 0)
+            XCTAssertGreaterThan(hint.frame.width, 0)
+            let checkboxBounds = accessory.convert(checkbox.bounds, from: checkbox)
+            let hintBounds = accessory.convert(hint.bounds, from: hint)
+            XCTAssertTrue(accessory.bounds.contains(checkboxBounds), "\(accessory.bounds) does not contain \(checkboxBounds)")
+            XCTAssertTrue(accessory.bounds.contains(hintBounds), "\(accessory.bounds) does not contain \(hintBounds)")
+            XCTAssertFalse(checkboxBounds.intersects(hintBounds))
+            XCTAssertFalse(accessory.keepsFolder)
+            checkbox.performClick(nil)
+            XCTAssertTrue(accessory.keepsFolder)
+        }
+    }
+
     func testLongLocationListReachesItsLastRowWithoutMovingActions() throws {
         let catalog = try StoragePickerFixture.catalog(count: 80)
         func panel(_ phase: StoragePickerPhase) -> StoragePickerPanel {
