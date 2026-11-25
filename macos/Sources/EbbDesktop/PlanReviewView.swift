@@ -7,6 +7,7 @@ struct PlanReviewView: View {
     let approveOnly: Bool
     private let actions: PlanActionSummary
     private let retainedApplication: String?
+    private let locations: [Int: String]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmed = false
@@ -34,6 +35,7 @@ struct PlanReviewView: View {
         self.approveOnly = approveOnly
         actions = PlanActionSummary(plan: plan)
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
+        locations = PlanReviewLocations.labels(for: plan.items, keeping: plan.duplicateKeepPaths)
     }
 
     private var result: PlanResult? { execution?.result }
@@ -236,10 +238,14 @@ struct PlanReviewView: View {
 
     private func itemRow(_ index: Int, showsSafety: Bool, unprocessed: Bool = false) -> some View {
         let item = plan.items[index]
-        return PlanReviewItemRow(item: item, showsSafety: showsSafety, showsEffect: actions.tallies.count > 1, unprocessed: unprocessed) {
+        let location = locations[index]
+        let title = PlanItemPresentation(item: item).title
+        let detailsLabel = location.map { "Details for \(title), \($0)" } ?? "Details for " + title
+        return PlanReviewItemRow(item: item, showsSafety: showsSafety, showsEffect: actions.tallies.count > 1,
+                                 unprocessed: unprocessed, shortLocation: location) {
             Button("Details") { EbbMotion.disclose(reduceMotion: reduceMotion) { details = .item(index) } }
                 .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).focused($focusedDetailButton, equals: index)
-                .accessibilityLabel("Details for " + PlanItemPresentation(item: item).title)
+                .accessibilityLabel(detailsLabel)
                 .accessibilityHint(item.path)
         }
     }

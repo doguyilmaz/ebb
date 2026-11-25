@@ -257,6 +257,46 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testSameFilenameReviewMakesTheDistinctFoldersVisibleInBothAppearances() throws {
+        let common = "/Volumes/Studio Archive/Client Projects/International Documentary Production/2026 Finishing and Delivery"
+        let name = "Harbor Master.pdf"
+        let branches = ["North Review", "South Review"]
+        let paths = branches.map { common + "/" + $0 + "/Approved Materials/Studio Exports/Print and Digital Reference/" + name }
+        let items = [PlanItem(path: paths[0], bytes: 4096, safety: "caution", action: .init(kind: "trash")),
+                      PlanItem(path: paths[1], bytes: 4096, safety: "regenerable", action: .init(kind: "delete"))]
+        let plan = Plan(id: "same-name", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, bytes: 8192, needsApproval: true)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 560),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let pairs = [(branches[0], "Move to Trash"), (branches[1], "Delete permanently")]
+            let visible = try RenderedViewText.frames(in: host, labels: pairs.flatMap { [$0.0, $0.1] })
+            for (folder, action) in pairs {
+                let folderFrame = try XCTUnwrap(visible[folder], "The differing folder must fit before requiring Details")
+                let actionFrame = try XCTUnwrap(visible[action])
+                XCTAssertLessThan(folderFrame.maxX, actionFrame.minX)
+                XCTAssertLessThan(abs(folderFrame.midY - actionFrame.midY), 35, "The action belongs to this file")
+            }
+        }
+    }
+
+    func testReviewLocationsUseKeptPathsAndRetainNestedAndContextualIdentity() {
+        let originals = "/Studio/Originals/Edition 2026/Exports/Harbor.pdf"
+        let proof = "/Studio/Proofs/Edition 2026/Exports/Harbor.pdf"
+        let parent = "/Studio/Editorial/Footage.mov"
+        let nested = "/Studio/Editorial/Editorial/Footage.mov"
+        let unique = "/Studio/Editorial/Unrelated.txt"
+        let contextual = PlanItem(path: "/Studio/Editorial/session.recent", safety: "caution", action: .init(kind: "trash"),
+                                  appContext: .init(name: "Harbor", role: "data", relation: "recent-documents"))
+        let items = [proof, parent, nested, unique].map { PlanItem(path: $0, safety: "caution", action: .init(kind: "trash")) }
+        let labels = PlanReviewLocations.labels(for: items + [contextual], keeping: [originals, "/Studio/Other/session.recent"])
+        XCTAssertEqual(labels, [0: "Proofs › … › Exports", 1: "Editorial", 2: "Editorial › Editorial"])
+        XCTAssertEqual(PlanItemPresentation(item: contextual).displayLocation, contextual.path)
+        XCTAssertTrue(PlanReviewLocations.labels(for: [items[0], items[0]], keeping: []).isEmpty)
+    }
+
     func testEmptyReviewShowsWhyThereIsNoAction() throws {
         let plan = Plan(id: "empty", created: "", expires: "2100-01-01T00:00:00Z", source: "ui")
         let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),

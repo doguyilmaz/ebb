@@ -12,6 +12,7 @@ struct PlanReviewItemRow<Details: View>: View {
     let showsSafety: Bool
     var showsEffect = false
     var unprocessed = false
+    var shortLocation: String?
     @ViewBuilder var details: () -> Details
 
     var body: some View {
@@ -21,8 +22,8 @@ struct PlanReviewItemRow<Details: View>: View {
                 Text(presentation.title).font(.system(size: 15, weight: .semibold))
                     .lineLimit(2).truncationMode(.middle).help(presentation.title)
                 HStack(spacing: 8) {
-                    if let location = presentation.displayLocation {
-                        Text(location).font(EbbTheme.caption).lineLimit(1).truncationMode(.middle)
+                    if let location = shortLocation ?? presentation.displayLocation {
+                        Text(location).font(EbbTheme.caption).lineLimit(1).truncationMode(shortLocation == nil ? .middle : .tail)
                             .help(item.path).accessibilityLabel(item.path)
                     }
                     Spacer(minLength: 0)
