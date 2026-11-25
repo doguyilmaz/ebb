@@ -18,18 +18,36 @@ import (
 // saveLast writes r as the last scan and returns last.json as written, so
 // Last can tell a scan this process saved from one another ebb saved.
 func (a *App) saveLast(r *ScanResult) (os.FileInfo, error) {
-	if err := state.WriteAtomicFrom(a.statePath("last.tree"), 0o600, func(w io.Writer) error {
-		compressed := bufio.NewWriterSize(w, 256<<10)
-		if err := r.Tree.Save(compressed); err != nil {
-			return err
+	return a.saveLastWithTree(r, nil)
+}
+
+// A journal-only refresh can share the previous immutable tree. The work
+// lease excludes other ebb writers, and the recorded file identity detects
+// missing, replaced or edited state files before publishing new metadata.
+func (a *App) saveLastWithTree(r, previous *ScanResult) (os.FileInfo, error) {
+	path := a.statePath("last.tree")
+	var savedTree os.FileInfo
+	if previous != nil && r.Tree == previous.Tree && previous.savedTree != nil {
+		if current, err := os.Lstat(path); err == nil && current.Mode().IsRegular() && current.Mode().Perm() == 0o600 && sameSave(current, previous.savedTree) {
+			savedTree = current
 		}
-		return compressed.Flush()
-	}); err != nil {
-		return nil, err
+	}
+	if savedTree == nil {
+		if err := state.WriteAtomicFrom(path, 0o600, func(w io.Writer) error {
+			compressed := bufio.NewWriterSize(w, 256<<10)
+			if err := r.Tree.Save(compressed); err != nil {
+				return err
+			}
+			return compressed.Flush()
+		}); err != nil {
+			return nil, err
+		}
+		savedTree = fileNow(path)
 	}
 	if err := state.SaveJSON(a.statePath("last.json"), r); err != nil {
 		return nil, err
 	}
+	r.savedTree = savedTree
 	return fileNow(a.statePath("last.json")), nil
 }
 
@@ -201,6 +219,7 @@ var readLast = func(a *App) (*ScanResult, error) {
 	if r.Tree, err = tree.Load(bufio.NewReaderSize(f, 128<<10)); err != nil {
 		return nil, fmt.Errorf("%w (the saved scan could not be read: %v)", ErrNeverScanned, err)
 	}
+	r.savedTree, _ = f.Stat()
 	return &r, nil
 }
 

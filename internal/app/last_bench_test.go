@@ -9,6 +9,31 @@ import (
 )
 
 func BenchmarkPersistScan(b *testing.B) {
+	a, result := persistFixture(b)
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := a.saveLast(result); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkPersistUnchangedScan(b *testing.B) {
+	a, previous := persistFixture(b)
+	if _, err := a.saveLast(previous); err != nil {
+		b.Fatal(err)
+	}
+	next := &ScanResult{Tree: previous.Tree}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := a.saveLastWithTree(next, previous); err != nil {
+			b.Fatal(err)
+		}
+		next, previous = previous, next
+	}
+}
+
+func persistFixture(b *testing.B) (*App, *ScanResult) {
 	a := &App{Env: &sys.Fake{HomeDir: b.TempDir()}}
 	tr := tree.New("/fixture")
 	tr.Write(func(w *tree.Writer) {
@@ -23,11 +48,5 @@ func BenchmarkPersistScan(b *testing.B) {
 		}
 	})
 	tr.Finish()
-	result := &ScanResult{Tree: tr}
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := a.saveLast(result); err != nil {
-			b.Fatal(err)
-		}
-	}
+	return a, &ScanResult{Tree: tr}
 }

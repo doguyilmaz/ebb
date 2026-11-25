@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.286 /532** keeps the verified tree file when a change check finds no folders to reread. The check publishes fresh metadata and history. In two paired APFS fixtures, median time fell from 94 to 46 ms and from 99 to 57 ms. [Measurements and limits](qa/native-unchanged-scan-save-532.md).
+
 Checkpoint **0.8.285 /531** opens Apps file details inside the detail pane. The observed pointer-open focus ring is gone, the exact association and kept reason are accessible, and Escape restores keyboard input to the file list. [Verification and remaining keyboard checks](qa/native-app-file-evidence-531.md).
 
 Checkpoint **0.8.283 /529** aligns Apps file-group selection with the data shortcuts and identifies locations that need an individual choice. The signed release fixture verified distinct routine and UUID-container reviews, then discarded both. [Verification and limits](qa/native-app-group-selection-529.md).
@@ -380,6 +382,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 532 skips duplicate tree compression and writes for journal-only refreshes. Recovery cases exercise altered or unavailable tree state. The previous full-scan CPU profile still identifies native directory opens as the biggest sampled cost. [Measurements and remaining scope](qa/native-unchanged-scan-save-532.md).
 - [x] Build 497 reduces the CPU cost of automatic Apple Silicon bulk scans. Ten paired signed-helper runs and ownership-bound scan probes verify the default, file counts and reviewed Trash/Undo. [Measurements and limits](qa/native-file-workload.md#signed-builds-496-and-497).
 - [x] Storage saved-scan first frame and independent reads in 398. The held and 503 age responses no longer block healthy sections. The chart is usable while ages are pending. Retry and same-root scan replacement have dedicated regression coverage. [Measured ordering, package evidence and limits](qa/native-storage-first-frame.md).
 - [x] First-scan feedback in 399. Reproduced the idle footer and disabled Start while work was active. The mounted window now shows starting, walking, analyzing, stopping and stopped states in place, then opens the first saved dashboard. Isolated package verifies cancellation and retry. [Evidence and live limits](qa/native-first-scan-feedback.md).

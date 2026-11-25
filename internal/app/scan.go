@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"time"
@@ -33,6 +34,7 @@ type ScanResult struct {
 	ProblemCount     int               `json:"problemCount"`
 	Errors           []string          `json:"errors,omitempty"` // checks that could not run
 	boundRefreshSafe bool              // in-process baseline observed without file provider or mount boundaries
+	savedTree        os.FileInfo       // disk identity of this immutable tree, when known
 }
 
 const keepProblems = 1000
@@ -104,7 +106,7 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 	}
 	cleanBoundBaseline := opt.ExpectedRootIdentity != "" && !res.HasStorageBoundaries && len(res.Problems) == 0
-	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity, cleanBoundBaseline)
+	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity, cleanBoundBaseline, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +161,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		if progress != nil {
 			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 		}
-		return a.conclude(ctx, root, working, problems, started, meta, opt.ExpectedRootIdentity, last.boundRefreshSafe)
+		return a.conclude(ctx, root, working, problems, started, meta, opt.ExpectedRootIdentity, last.boundRefreshSafe, last)
 	}()
 	if err != nil {
 		// The published result stays intact. Retry the same changed paths on
@@ -174,7 +176,7 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 
 // conclude turns a finished tree into a scan result: what the volume holds,
 // the findings, a history snapshot and the saved last scan.
-func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool) (*ScanResult, error) {
+func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool, previous *ScanResult) (*ScanResult, error) {
 	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
@@ -215,7 +217,7 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 		return nil, err
 	}
 	out.Meta.ID = snap.Meta.ID
-	saved, err := a.saveLast(out)
+	saved, err := a.saveLastWithTree(out, previous)
 	if err != nil {
 		return nil, err
 	}
