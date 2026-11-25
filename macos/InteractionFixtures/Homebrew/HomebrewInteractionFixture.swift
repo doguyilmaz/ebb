@@ -71,7 +71,13 @@ final class HomebrewInteractionFixture: ObservableObject {
             "revision": 0, "outdated": installedVersion != "2.0.0", "pinned": false,
             "disabled": false, "dependencies": (1...24).map { "owned-library-" + String($0) }
         ]
-        return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [package], "casks": []]),
+        let other: [String: Any] = [
+            "name": "boreal-linter", "full_name": "studio/tools/boreal-linter",
+            "desc": "Another reported update stays in the list.",
+            "installed": [["version": "3.0.0"]], "versions": ["stable": "4.0.0"],
+            "revision": 0, "outdated": true, "pinned": false, "disabled": false
+        ]
+        return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [package, other], "casks": []]),
                                         executable: "/owned-fixture/brew", readAt: Date(), catalogRefreshedAt: catalogRefreshedAt)
     }
 }

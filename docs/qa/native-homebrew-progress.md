@@ -2,6 +2,24 @@
 
 Prepared **0.8.111 /357**, source `1f99e55` on `feat/native-redesign`. This delivery addresses Homebrew feedback within workstreams 1 and 2; all seven parent workstreams remain open. [Source, package and verification record](native-homebrew-progress.json).
 
+## Keep the updated package in view
+
+Build **0.8.225 /471** carries the common ebb frame into Homebrew. The operation state stays above the search, inventory and package inspector. The footer keeps the catalog’s recorded freshness visible and opens an installation popover with the exact executable and last inventory read.
+
+| Before | After | Why |
+| --- | --- | --- |
+| The detail followed the filtered list after an update | A package opened by the user or updated through a review stays in the inspector. Show in list clears the filters and scrolls to it | The new version can be read alongside the result even when another package still needs an update. |
+| Changing selection during an update separated the inspector from the operation | View package opens the operation’s package while allowing the existing list and filters to remain in use | Work and feedback stay tied to the reviewed target. |
+| A command or final-read failure could leave actions enabled against the earlier inventory | Review of another package change waits for a successful inventory read. Previous versions remain available as reference | The person sees the previous read and an immediate recovery action. |
+
+The mounted workspace keeps its 345 × 368 point list viewport through idle, applying, verification, failure and filters, at 900 and 1112 points in both appearances. It retains a native virtual table and the existing three execution boundaries. [Build 470](images/homebrew470-light.png), [build 471](images/homebrew471-light.png), [verification](images/homebrew471-verifying-dark.png), and [recovery at 900 points](images/homebrew471-read-required-dark.png).
+
+Two foreground passes of the updated macOS replay passed all 52 actions and checks. The run leaves one update in the list after verifying the other package. It visits that second package during execution, returns with View package, reads the verified version while still in Updates, reveals its native row and opens Installation info. Both passes reported localized movement during short idle checks. The subsequent package-row and version checks passed.
+
+A separate live fixture returned a failed final read after the update command. The inspector marked the earlier version 1.0.0 and disabled both Manage and Review update. Read again displayed 2.0.0 with the same package still open. The state regression also keeps package reviews disabled when the first retry fails, and re-enables them after a successful retry. The live fixture drives injected Homebrew responses. Actual formula/cask upgrades, alternate prefixes and physical display-frame timing remain open.
+
+The focused run passed 50 XCTest and 39 Swift Testing functions. The full Swift suite passed 860 XCTest and 274 Swift Testing functions, with seven optional XCTest skips. The final packaged helper passed its existing owned app-inspection, review, reset, removal and restore checks. Both prepared bundles passed signature verification and 470 retained its executable, helper and metadata fingerprints. The inactive build, render and fixture trees represented 1.57 GB of allocated blocks when removed.
+
 ## Verified package versions
 
 Build **0.8.216 /462** keeps the reviewed package name visible through preflight, execution, verification and failure. The fixed-height result strip distinguishes a verified target version, an unchanged installation, a different observed version and a missing version. A readable follow-up replaces the list in all four cases. A failed read keeps the earlier inventory and offers Read again.

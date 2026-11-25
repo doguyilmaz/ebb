@@ -4,6 +4,8 @@ import SwiftUI
 struct BrewPackageInspector: View {
     let package: BrewPackage
     let enabled: Bool
+    var installed = true
+    var needsRead = false
     var reveal: (String) -> Void = { _ in }
     var manage: (BrewPackageOperation) -> Void = { _ in }
     let review: () -> Void
@@ -16,11 +18,13 @@ struct BrewPackageInspector: View {
                         if let path = package.cask?.applicationPaths.first { InstalledAppIcon(path: path, name: package.name, size: 42) }
                         else { Image(systemName: package.kind == .formula ? "terminal" : package.cask?.artifactKinds.contains("font") == true ? "textformat" : "shippingbox").font(.system(size: 28)).foregroundStyle(EbbTheme.tide).frame(width: 42, height: 46) }
                         VStack(alignment: .leading, spacing: 7) {
-                            Text(package.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle).help(package.name).textSelection(.enabled)
-                            Text(package.token).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                            Text(package.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
+                                .help(package.name).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                            Text(package.token).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                .lineLimit(2).truncationMode(.middle).help(package.token).textSelection(.enabled)
                         }
                     }
-                    BrewPackageVersions(package: package)
+                    BrewPackageVersions(package: package, earlierInventory: needsRead || !installed)
                     if !package.summary.isEmpty {
                         BrewPackageDescription(text: package.summary)
                     }
@@ -43,19 +47,28 @@ struct BrewPackageInspector: View {
             // A different package starts with its identity and versions visible.
             // Keep this reading surface intact for refreshes of the same package.
             .id(package.id)
-            Divider()
-            HStack {
-                Text("Changes are reviewed first")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+            WorkspaceDivider()
+            HStack(spacing: 12) {
+                Text(footerTitle).font(EbbTheme.caption)
+                    .foregroundStyle(needsRead ? EbbTheme.warning : EbbTheme.secondary).lineLimit(2)
                 Spacer(minLength: 12)
                 Menu("Manage…") {
                     if package.pinned == true { Button("Allow Homebrew updates…") { manage(.unpin) }.disabled(!package.canUnpin) }
                     else { Button("Keep this version…") { manage(.pin) }.disabled(!package.canPin) }
                     Divider()
                     Button("Remove package…", role: .destructive) { manage(.remove) }.disabled(!package.canRemove)
-                }.disabled(!enabled).fixedSize().help(package.pinned == true ? "Allow updates before removing this package" : "Review pinning or removing this Homebrew package")
-                if package.canUpgrade { Button("Review update…", action: review).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!enabled).fixedSize() }
-            }.padding(20).frame(minHeight: 72)
+                }.disabled(!canChange).fixedSize().help(package.pinned == true ? "Allow updates before removing this package" : "Review pinning or removing this Homebrew package")
+                if installed && package.canUpgrade {
+                    Button("Review update…", action: review).buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!canChange).fixedSize()
+                }
+            }.padding(.horizontal, 20).frame(height: 62)
         }.onChange(of: package.id) { _ in showNotes = false }
+    }
+
+    private var canChange: Bool { enabled && installed && !needsRead }
+    private var footerTitle: String {
+        if !installed { return "Absent from the latest inventory" }
+        if needsRead { return "Read inventory again to review a change" }
+        return "Changes are reviewed first"
     }
 }

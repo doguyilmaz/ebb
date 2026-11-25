@@ -52,23 +52,87 @@ steps:
   - tap:
       text: Update package
   - await: { visible: { text: "Checking aurora-tools before the change", role: AXStaticText } }
-  - echo: Continue to the update.
   - tap:
       text: Next phase
-  - await: { visible: { text: "Updating aurora-tools", role: AXStaticText } }
-  - echo: Continue to inventory verification.
+  - await:
+      visible:
+        text: Updating aurora-tools
+        role: AXStaticText
+      timeout: 6500
   - tap:
-      text: Next phase
-  - await: { visible: { text: "Checking the result for aurora-tools", role: AXStaticText } }
-  - echo: Read the freshly installed version.
-  - tap:
-      text: Next phase
-  - await: { visible: { text: "aurora-tools updated", role: AXStaticText } }
-  - await: { visible: { text: "Installed version verified", role: AXStaticText } }
-  - await: { visible: { text: "Show all installed", role: AXButton } }
-  - echo: Show installed packages and verify that the updated package contains
-      version 2.0.0.
-  - tap:
-      text: Show all installed
-  - await: { visible: { text: "Installed through Homebrew, 2.0.0", role: AXUnknown } }
+      text: boreal-linter
+      role: AXCell
+  - await:
+      visible:
+        text: boreal-linter
+        role: AXHeading
+      timeout: 6500
   - await: { idle: true }
+  - await:
+      visible:
+        text: Updating aurora-tools
+        role: AXStaticText
+      timeout: 6500
+  - tap:
+      text: View package
+  - await:
+      visible:
+        text: aurora-tools
+        role: AXHeading
+      timeout: 6500
+  - await: { idle: true }
+  - tap:
+      text: Next phase
+  - await:
+      visible:
+        text: Checking the result for aurora-tools
+        role: AXStaticText
+      timeout: 6500
+  - tap:
+      text: Next phase
+  - await:
+      visible:
+        text: aurora-tools updated
+        role: AXStaticText
+      timeout: 6500
+  - await: { idle: true }
+  - await:
+      visible:
+        text: Installed version verified
+        role: AXStaticText
+      timeout: 6500
+  - await:
+      visible:
+        text: boreal-linter
+        role: AXCell
+      timeout: 6500
+  - await:
+      visible:
+        text: Installed through Homebrew, 2.0.0
+        role: AXUnknown
+      timeout: 6500
+  - tap:
+      text: Show in list
+  - await:
+      visible:
+        text: aurora-tools
+        role: AXCell
+      timeout: 6500
+  - await:
+      visible:
+        text: Installed through Homebrew, 2.0.0
+        role: AXUnknown
+      timeout: 6500
+  - tap:
+      text: Installation info
+  - await:
+      visible:
+        text: Homebrew installation
+        role: AXHeading
+      timeout: 6500
+  - await: { idle: true }
+  - await:
+      visible:
+        text: /owned-fixture/brew
+        role: AXStaticText
+      timeout: 6500

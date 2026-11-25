@@ -4,52 +4,123 @@ import SwiftUI
 struct BrewView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: BrewState
+    @State private var showingInstallation = false
+    @State private var listRevealRequest: UUID?
     init(store: EbbStore) { self.store = store; state = store.brewState }
     private var allowed: Bool { store.status?.sandboxed == false && !store.working }
+    private var unavailable: String? {
+        if store.status?.sandboxed == true { return "Homebrew actions are paused in Demo" }
+        return store.status == nil ? "Connect to manage Homebrew on this Mac" : nil
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 20) {
-                EbbPageHeading(title: "Homebrew", subtitle: "Installed tools, applications and available package updates.")
-                Spacer(minLength: 0)
+            HStack(spacing: 12) {
+                EbbPageHeading(title: "Homebrew", subtitle: "Review updates and manage what Homebrew installed.")
                 Button(state.inventory == nil ? "Read inventory" : "Read again") { Task { if allowed { await state.read() } } }.disabled(!allowed)
+                    .buttonStyle(EbbButtonStyle(tone: state.inventoryNeedsRefresh ? .primary : .secondary))
                 Button("Refresh catalog…") { Task { if allowed { await state.prepare(nil) } } }.disabled(!allowed)
-            }.padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 14)
-            BrewOperationStatus(state: state, available: store.status?.sandboxed == false)
-            Divider()
-            HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        EbbSearchField(prompt: "Find a Homebrew package", text: $state.query)
-                        Picker("Show Homebrew packages", selection: $state.filter) { ForEach(BrewFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden()
-                        HStack {
-                            Text("\(state.listing.count) shown · \(state.inventory?.packages.count ?? 0) installed").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                            Spacer(minLength: 0)
-                        }
-                    }.padding(18)
-                    BrewPackageList(state: state)
-                    Divider().opacity(0.5)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(state.inventory?.executable ?? "This Mac’s Homebrew installation").font(.system(size: 12)).textSelection(.enabled)
-                        Text(state.inventory?.catalogRefreshedAt.map { "Catalog refreshed here " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Catalog freshness unknown · refresh to check configured sources")
-                            .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).frame(height: 76, alignment: .topLeading)
-                }.frame(width: 345)
-                Divider()
-                if let package = state.selected {
-                    BrewPackageInspector(package: package, enabled: allowed, reveal: store.reveal, manage: { operation in Task { if allowed { await state.prepare(operation, for: package) } } }) { Task { if allowed { await state.prepare(package) } } }
-                } else {
-                    EmptyState(title: emptyTitle, message: emptyMessage, symbol: "shippingbox") {
-                        if state.inventory != nil && state.filter != .all { Button("Show all installed") { state.filter = .all } }
-                    }
+            }.padding(.horizontal, 24).frame(height: 78)
+            VStack(spacing: 0) {
+                BrewOperationStatus(state: state, unavailable: unavailable, showPackage: {
+                    if let package = state.operationPackage { state.selectedID = package.id }
+                })
+                WorkspaceDivider()
+                HStack(spacing: 0) {
+                    packageList.frame(width: 345)
+                    WorkspaceDivider(axis: .vertical)
+                    inspector
                 }
-            }
+                WorkspaceDivider()
+                inventoryFooter
+            }.modifier(StorageWorkspacePanel())
+                .padding(.horizontal, StorageWorkspaceLayout.inset)
+                .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }.onAppear { state.acknowledgeResult() }
             .onChange(of: state.hasUnreadResult) { if $0 { state.acknowledgeResult() } }
     }
-    private var emptyTitle: String { state.inventory == nil ? "Homebrew on this Mac" : state.filter == .updates && state.query.isEmpty ? "No updates reported in this catalog" : "No matching packages" }
-    private var emptyMessage: String {
-        if state.inventory == nil { return "Read the installed inventory first, or refresh Homebrew’s catalog to check its configured sources. Missing metadata may be fetched by Homebrew." }
-        if state.filter == .updates && state.query.isEmpty { return "Homebrew reports no versioned updates in this catalog. Apps with their own updater are included when Homebrew reports an update. Sparkle and App Store updates aren’t checked here." }
-        return "Try another name, version or package type."
+
+    private var packageList: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 12) {
+                EbbSearchField(prompt: "Find a Homebrew package", text: $state.query)
+                HStack {
+                    Text("\(state.listing.count.formatted()) shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    Spacer(minLength: 8)
+                    Picker("Show Homebrew packages", selection: $state.filter) {
+                        ForEach(BrewFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.labelsHidden().frame(width: 186)
+                }
+            }.padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 12)
+            WorkspaceDivider()
+            BrewPackageList(state: state, insetWorkspace: true, revealRequest: listRevealRequest)
+                .overlay {
+                    if state.listing.isEmpty, state.inventory != nil {
+                        EmptyState(title: state.filter == .updates && state.query.isEmpty ? "No updates in this list" : "No matching packages",
+                                   message: state.query.isEmpty ? "Choose All installed to see the rest of the inventory." : "Try another name, version or package type.",
+                                   symbol: "shippingbox", background: .clear) {
+                            if !state.selectedOutsideResults && (state.filter != .all || !state.query.isEmpty) {
+                                Button("Show all installed") { state.revealSelection() }
+                            }
+                        }
+                    }
+                }
+            WorkspaceDivider()
+            HStack(spacing: 10) {
+                if state.selectedOutsideResults {
+                    Text("Open package is outside this list").lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Show in list") {
+                        state.revealSelection()
+                        listRevealRequest = UUID()
+                    }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                } else {
+                    Text("\((state.inventory?.packages.count ?? 0).formatted()) installed")
+                    Spacer(minLength: 0)
+                }
+            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 18).frame(height: 42)
+        }
+    }
+
+    @ViewBuilder private var inspector: some View {
+        if let package = state.selected {
+            let installed = state.installedPackage(package.id) != nil
+            BrewPackageInspector(package: package, enabled: allowed, installed: installed, needsRead: state.inventoryNeedsRefresh,
+                                 reveal: store.reveal, manage: { operation in
+                Task { if canChange(package) { await state.prepare(operation, for: package) } }
+            }) {
+                Task { if canChange(package) { await state.prepare(package) } }
+            }
+        } else {
+            EmptyState(title: state.inventory == nil ? "Homebrew on this Mac" : "Choose a package",
+                       message: state.inventory == nil ? "Read inventory to see installed packages and the versions Homebrew reports." : "Select a package to compare versions, read its details or review a change.",
+                       symbol: "shippingbox", background: .clear) { EmptyView() }
+        }
+    }
+
+    private var inventoryFooter: some View {
+        HStack(spacing: 12) {
+            if let inventory = state.inventory {
+                Text(inventory.catalogRefreshedAt.map { "Catalog refreshed " + $0.formatted(date: .abbreviated, time: .shortened) }
+                     ?? "Catalog freshness unknown").lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let inventory = state.inventory {
+                Button { showingInstallation = true } label: { Label("Installation info", systemImage: "info.circle") }
+                    .buttonStyle(.borderless)
+                    .popover(isPresented: $showingInstallation) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Homebrew installation").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                            Text(inventory.executable).font(EbbTheme.mono).textSelection(.enabled)
+                            Text("Inventory read " + inventory.readAt.formatted(date: .abbreviated, time: .shortened))
+                                .font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+                        }.padding(20).frame(width: 350, alignment: .leading)
+                    }
+            }
+        }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 18).frame(height: 40)
+    }
+
+    private func canChange(_ package: BrewPackage) -> Bool {
+        allowed && !state.inventoryNeedsRefresh && state.selected?.id == package.id && state.installedPackage(package.id) == package
     }
 }

@@ -2,7 +2,8 @@ import SwiftUI
 
 struct BrewOperationStatus: View {
     @ObservedObject var state: BrewState
-    let available: Bool
+    let unavailable: String?
+    let showPackage: () -> Void
     @State private var showError = false
 
     var body: some View {
@@ -13,12 +14,16 @@ struct BrewOperationStatus: View {
                 else { Image(systemName: symbol).foregroundStyle(tint) }
             }.frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 4) {
-                Text(available || state.work != nil ? state.statusTitle : "Connect to manage Homebrew on this Mac")
-                    .font(.system(size: 14, weight: state.work == nil ? .regular : .semibold))
-                    .lineLimit(1).truncationMode(.middle).help(state.statusTitle)
+                let title = state.work == nil ? unavailable ?? state.statusTitle : state.statusTitle
+                Text(title).font(EbbTheme.body.weight(state.work == nil ? .regular : .semibold))
+                    .lineLimit(1).truncationMode(.middle).help(title)
                 Text(state.statusDetail)
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(state.statusDetail)
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(state.statusDetail)
             }.frame(maxWidth: .infinity, alignment: .leading)
+            if let package = state.operationPackage, state.selected?.id != package.id {
+                Button("View package", action: showPackage).buttonStyle(.borderless)
+                    .foregroundStyle(EbbTheme.tide).help(package.name)
+            }
             ZStack(alignment: .trailing) {
                 if state.error != nil {
                     Button("Details") { showError = true }.popover(isPresented: $showError) { MaintenanceFailureDetails(message: state.error ?? "") }
@@ -28,7 +33,7 @@ struct BrewOperationStatus: View {
                         .disabled(state.work == .stopping)
                 }
             }.frame(width: 104, height: 36)
-        }.padding(.horizontal, 24).frame(height: 68)
+        }.padding(.horizontal, 18).frame(height: 62)
             .background(tint.opacity(state.work == nil ? 0 : 0.035))
             .accessibilityElement(children: .contain)
     }

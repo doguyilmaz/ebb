@@ -8,9 +8,12 @@ struct BrewReviewSheet: View {
     let review: BrewReview
     init(store: EbbStore, review: BrewReview) { self.store = store; state = store.brewState; self.review = review }
     private var checkingActivity: Bool { !review.applications.isEmpty && activity.isChecking }
+    private var allowed: Bool {
+        store.status?.sandboxed == false && !store.working && (review.package == nil || !state.inventoryNeedsRefresh)
+    }
     var body: some View {
-        BrewReviewView(review: review, allowed: store.status?.sandboxed == false && !store.working, context: store.section == .apps ? .applications : .packages, running: activity.runningApplications, checkingActivity: checkingActivity, quit: { activity.requestQuit(applications: review.applications) }) {
-            Task { if store.status?.sandboxed == false && !store.working && !checkingActivity { await state.perform(review) } }
+        BrewReviewView(review: review, allowed: allowed, context: store.section == .apps ? .applications : .packages, running: activity.runningApplications, checkingActivity: checkingActivity, quit: { activity.requestQuit(applications: review.applications) }) {
+            Task { if allowed && !checkingActivity { await state.perform(review) } }
         }
     }
 }

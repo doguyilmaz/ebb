@@ -3,9 +3,10 @@ import SwiftUI
 
 struct BrewPackageVersions: View {
     let package: BrewPackage
+    var earlierInventory = false
     @State private var showingFullVersions = false
 
-    private let installedTitle = "Installed through Homebrew"
+    private var installedTitle: String { earlierInventory ? "Installed at last successful read" : "Installed through Homebrew" }
     private let catalogTitle = "Version in catalog"
     private let bundleTitle = "App version reported by Homebrew"
     private var installed: String { package.installed.isEmpty ? "Not reported" : package.installed.joined(separator: ", ") }

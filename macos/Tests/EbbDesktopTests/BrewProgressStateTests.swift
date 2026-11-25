@@ -5,6 +5,62 @@ import Testing
 
 @MainActor
 struct BrewProgressStateTests {
+    @Test func aCompletedUpdateKeepsThePackageOpenWhenOtherUpdatesRemain() async throws {
+        let before = try BrewFixture.inventory(count: 8)
+        let after = try BrewFixture.inventory(count: 8, firstVersions: ["2.0.0"])
+        let package = try #require(before.packages.first { $0.kind == .formula && $0.canUpgrade })
+        let state = BrewState(read: { before }, prepare: { BrewReview(executable: before.executable, package: $0) }, perform: { _ in after })
+        await state.read()
+        state.selectedID = package.id
+        await state.prepare(package)
+        await state.perform(try #require(state.review))
+
+        #expect(!state.listing.isEmpty && state.listing.allSatisfy { $0.id != package.id })
+        #expect(state.selected?.id == package.id && state.selected?.installed == ["2.0.0"])
+        #expect(state.selectedOutsideResults)
+        state.revealSelection()
+        #expect(state.filter == .all && !state.selectedOutsideResults && state.selected?.id == package.id)
+        state.query = "unlikely package match"
+        #expect(state.listing.isEmpty && state.selected?.id == package.id)
+        state.revealSelection()
+        #expect(state.query.isEmpty && state.listing.contains { $0.id == package.id })
+    }
+
+    @Test func anInterruptedCommandRequiresAFreshInventoryBeforeAnotherPackageReview() async throws {
+        let inventory = try BrewFixture.inventory()
+        let package = try #require(inventory.packages.first { $0.canUpgrade })
+        var reads = 0
+        var prepared = 0
+        let state = BrewState(read: {
+            reads += 1
+            if reads == 2 { throw BrewError.invalidInventory }
+            return inventory
+        }, prepare: {
+            prepared += 1
+            return BrewReview(executable: inventory.executable, package: $0)
+        }, performWithProgress: { _, progress in
+            await progress(.applying)
+            throw BrewError.commandFailed(2, "The controlled process stopped before verification.")
+        })
+        await state.read()
+        await state.prepare(package)
+        await state.perform(try #require(state.review))
+        #expect(state.inventoryNeedsRefresh && state.inventory == inventory)
+        #expect(state.noticeDetail.contains("Read inventory again"))
+        await state.prepare(package)
+        #expect(prepared == 1 && state.review == nil)
+
+        await state.read()
+        #expect(state.inventoryNeedsRefresh && state.inventory == inventory)
+        await state.prepare(package)
+        #expect(prepared == 1 && state.review == nil)
+
+        await state.read()
+        #expect(!state.inventoryNeedsRefresh)
+        await state.prepare(package)
+        #expect(prepared == 2 && state.review?.package == package)
+    }
+
     @Test func upgradeUsesTheReviewedPackageAndFreshlyObservedVersions() async throws {
         let inventory = try BrewFixture.inventory(count: 1, firstVersions: ["0.9.0", "1.0.0"])
         let package = try #require(inventory.packages.first { $0.kind == .formula })

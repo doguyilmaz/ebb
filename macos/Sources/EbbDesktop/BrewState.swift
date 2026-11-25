@@ -11,11 +11,17 @@ final class BrewState: ObservableObject {
     @Published private(set) var noticeDetail = "Review each change before it runs."
     @Published private(set) var hasUnreadResult = false
     @Published private(set) var notice = "Read Homebrew to see what’s installed on this Mac."
+    @Published private(set) var inventoryNeedsRefresh = false
     @Published var review: BrewReview?
     @Published var query = "" { didSet { if query != oldValue { rebuild(resetPosition: true) } } }
     @Published var filter: BrewFilter = .updates { didSet { if filter != oldValue { rebuild(resetPosition: true) } } }
     @Published private(set) var listing: [BrewPackage] = []
-    @Published var selectedID: String?
+    @Published private var inspectedID: String?
+    private var keepsInspection = false
+    var selectedID: String? {
+        get { inspectedID }
+        set { keepsInspection = newValue != nil; inspectedID = newValue }
+    }
     private(set) var listContext = UUID()
     var position: CGFloat = 0
     typealias InventoryReader = @MainActor () async throws -> BrewInventory
@@ -29,9 +35,24 @@ final class BrewState: ObservableObject {
     private var owned: Task<Void, Never>?
     private var owner: UUID?
     private(set) var activePackageName: String?
+    private(set) var operationPackage: BrewPackage?
     private(set) var upgradeResult: BrewUpgradeResult?
     var isRunning: Bool { owner != nil }
-    var selected: BrewPackage? { listing.first { $0.id == selectedID } ?? listing.first }
+    var selected: BrewPackage? {
+        guard let selectedID else { return listing.first }
+        return installedPackage(selectedID) ?? (operationPackage?.id == selectedID ? operationPackage : nil) ?? listing.first
+    }
+    var selectedOutsideResults: Bool {
+        guard let selected, installedPackage(selected.id) != nil else { return false }
+        return !listing.contains { $0.id == selected.id }
+    }
+
+    func installedPackage(_ id: String) -> BrewPackage? { inventory?.packages.first { $0.id == id } }
+
+    func revealSelection() {
+        if filter != .all { filter = .all }
+        if !query.isEmpty { query = "" }
+    }
 
     convenience init(service: BrewService = BrewService()) {
         self.init(read: { try await service.inventory() }, prepare: { try await service.prepare(package: $0) }, performWithProgress: { try await service.perform($0, progress: $1) }, manage: { try await service.prepare($0, for: $1) })
@@ -45,13 +66,16 @@ final class BrewState: ObservableObject {
     func acknowledgeResult() { hasUnreadResult = false }
     func read() async { await run(.reading) { .inventory(try await self.readInventory()) } }
     func prepare(_ package: BrewPackage?) async {
-        await run(.preparing) { .review(try await self.prepareReview(package)) }
+        guard package == nil || !inventoryNeedsRefresh else { return }
+        await run(.preparing, package: package) { .review(try await self.prepareReview(package)) }
     }
     func prepare(_ operation: BrewPackageOperation, for package: BrewPackage) async {
-        await run(.preparing) { .review(try await self.prepareManagement(operation, package)) }
+        guard !inventoryNeedsRefresh else { return }
+        await run(.preparing, package: package) { .review(try await self.prepareManagement(operation, package)) }
     }
     func perform(_ value: BrewReview) async {
-        guard review == value, value.action.canPerform else { return }
+        guard review == value, value.action.canPerform, value.package == nil || !inventoryNeedsRefresh else { return }
+        if let package = value.package, selectedID == package.id { keepsInspection = true }
         review = nil
         await run(BrewWork(action: value.action), review: value) {
             let owner = self.owner
@@ -67,11 +91,13 @@ final class BrewState: ObservableObject {
         guard let owner, self.owner == owner, work != .stopping else { return }
         self.phase = phase
     }
-    private func run(_ work: BrewWork, review reviewed: BrewReview? = nil, operation: @escaping @MainActor () async throws -> BrewResponse) async {
+    private func run(_ work: BrewWork, review reviewed: BrewReview? = nil, package: BrewPackage? = nil,
+                     operation: @escaping @MainActor () async throws -> BrewResponse) async {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
-        activePackageName = reviewed?.package?.name
+        operationPackage = reviewed?.package ?? package
+        activePackageName = operationPackage?.name
         upgradeResult = nil
         self.work = work
         let task = Task { [weak self] in
@@ -81,6 +107,7 @@ final class BrewState: ObservableObject {
                 guard owner == id else { return }
                 switch result {
                 case .inventory(let value):
+                    inventoryNeedsRefresh = false
                     inventory = value; rebuild(resetPosition: false)
                     if case .upgrade(let package) = reviewed?.action {
                         let result = BrewUpgradeResult(reviewed: package, inventory: value)
@@ -95,18 +122,24 @@ final class BrewState: ObservableObject {
                 }
             } catch {
                 guard owner == id else { return }
+                if work.reportsResult, phase == .applying || phase == .checkingInventory {
+                    inventoryNeedsRefresh = true
+                }
                 if error is CancellationError {
                     notice = work == .preparing ? "Review cancelled · no package change was started" : phase == .checkingInventory ? "Homebrew finished · inventory check stopped" : "Stopped · changes already made may remain. Read again before retrying."
                     noticeDetail = work == .preparing ? "Review each change before it runs." : "Read the inventory again before another change."
                 }
                 else {
                     self.error = error.localizedDescription
-                    noticeDetail = "Previous results are kept. Open details before retrying."
+                    noticeDetail = inventoryNeedsRefresh ? "Previous results are kept. Read inventory again before another change." :
+                        "Previous results are kept. Open details before retrying."
                     switch error {
                     case BrewError.followUpFailed:
+                        inventoryNeedsRefresh = true
                         notice = activePackageName.map { "\($0) · inventory couldn’t be checked" } ?? "Homebrew finished · inventory couldn’t be checked"
                         noticeDetail = "The command completed. Read inventory again before another change."
                     case BrewError.outcomeUnconfirmed:
+                        inventoryNeedsRefresh = true
                         notice = activePackageName.map { "\($0) · requested result not confirmed" } ?? "Homebrew finished · requested result not confirmed"
                         noticeDetail = "Read inventory again and check the package before another change."
                     case BrewError.applicationOpened(let name): notice = "Operation stopped · \(name) opened"
@@ -129,6 +162,8 @@ final class BrewState: ObservableObject {
         listing = (inventory?.packages ?? []).filter { package in
             filter.includes(package) && (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
         }
-        if !listing.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
+        if keepsInspection, let selectedID, installedPackage(selectedID) != nil || operationPackage?.id == selectedID { return }
+        keepsInspection = false
+        if inspectedID != listing.first?.id { inspectedID = listing.first?.id }
     }
 }

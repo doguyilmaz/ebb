@@ -9,6 +9,7 @@ final class BrewPackageListCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var rows: [BrewPackage] = []
     private var context: UUID?
     private var updating = false
+    private var lastRevealRequest: UUID?
     private(set) var detached = false
     init(state: any BrewPackageListing) { self.state = state }
     func update() {
@@ -26,6 +27,12 @@ final class BrewPackageListCoordinator: NSObject, NSTableViewDataSource, NSTable
         if table?.selectedRowIndexes != selected { updating = true; table?.selectRowIndexes(selected, byExtendingSelection: false); updating = false }
     }
     func scrolled(_ y: CGFloat) { if !updating && !detached { state.position = y } }
+    func revealSelection(request: UUID?) {
+        guard !detached, let request, request != lastRevealRequest, let table, table.selectedRow >= 0 else { return }
+        lastRevealRequest = request
+        scroll?.cancelRestoration()
+        table.scrollRowToVisible(table.selectedRow)
+    }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !detached, !updating, let row = table?.selectedRow, rows.indices.contains(row) else { return }
