@@ -17,6 +17,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/volume"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func (s *Server) dataRoutes() {
@@ -111,6 +112,8 @@ func (s *Server) dataRoutes() {
 // pathError maps the facade's path errors to HTTP.
 func pathError(err error) error {
 	switch {
+	case errors.Is(err, walk.ErrScanRootChanged):
+		return coded(http.StatusConflict, "scan-location-changed", err.Error())
 	case errors.Is(err, app.ErrOutsideRoot):
 		return coded(http.StatusBadRequest, "outside-root", err.Error())
 	case errors.Is(err, app.ErrNotInScan):
@@ -212,7 +215,7 @@ func (s *Server) tree(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) children(_ http.ResponseWriter, r *http.Request) (any, error) {
-	out, err := s.app.Children(r.URL.Query().Get("path"), intParam(r, "limit", 500, 1, 5000), r.URL.Query().Get("small") == "1")
+	out, err := s.app.ChildrenContext(r.Context(), r.URL.Query().Get("path"), intParam(r, "limit", 500, 1, 5000), r.URL.Query().Get("small") == "1")
 	return out, pathError(err)
 }
 

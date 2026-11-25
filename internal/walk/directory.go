@@ -68,10 +68,36 @@ func VisitDirectory(ctx context.Context, root, relative string, visit func(Direc
 		return err
 	}
 	defer f.Close()
-	return visitDirectory(ctx, d, f, func(e DirectoryEntry) error {
+	return visitDirectory(ctx, d, f, validDirectoryEntries(visit))
+}
+
+// VisitBoundDirectory opens the saved root by filesystem identity and walks
+// relative to its descriptor. A root change takes precedence over a visitor's
+// early exit, so the caller cannot publish live rows from a retired source.
+func VisitBoundDirectory(ctx context.Context, root, relative, expected string, visit func(DirectoryEntry) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !filepath.IsLocal(relative) {
+		return os.ErrInvalid
+	}
+	bound, err := openBoundScanRoot(root, expected)
+	if err != nil {
+		return err
+	}
+	defer bound.close()
+	err = visitBoundDirectory(ctx, bound, relative, validDirectoryEntries(visit))
+	if bindingErr := bound.validate(ctx, root); bindingErr != nil {
+		return bindingErr
+	}
+	return err
+}
+
+func validDirectoryEntries(visit func(DirectoryEntry) error) func(DirectoryEntry) error {
+	return func(e DirectoryEntry) error {
 		if !utf8.ValidString(e.Name) {
 			e.Err = os.ErrInvalid
 		}
 		return visit(e)
-	})
+	}
 }

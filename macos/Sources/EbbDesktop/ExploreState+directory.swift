@@ -40,6 +40,9 @@ extension ExploreState {
                 if scannedDirectories.count > 12 { scannedDirectories.removeFirst() }
             }
             directory = .loaded(query, listing)
+        } catch EbbClientError.http(_, _, let code) where code == "scan-location-changed" {
+            guard directoryRequest == request else { return }
+            directory = Task.isCancelled ? .idle : .sourceChanged(query)
         } catch {
             guard directoryRequest == request else { return }
             directory = Task.isCancelled ? .idle : .failed(query, error.localizedDescription)

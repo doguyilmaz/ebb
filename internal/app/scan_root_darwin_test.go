@@ -9,9 +9,130 @@ import (
 	"testing"
 	"time"
 
+	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
+
+func TestBoundBrowseAndReviewsKeepTheSavedSourceAfterReplacement(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	documents := filepath.Join(root, "docs")
+	stored := filepath.Join(documents, "stored.bin")
+	write(t, stored, 2<<20)
+	identity, err := walk.CaptureScanRootIdentity(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, err := a.Scan(ctx, ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := clean.Request{Paths: []string{stored}, Source: "ui"}
+	review, err := a.PlanContext(ctx, request)
+	if err != nil || len(review.Items) != 1 || review.Items[0].Blocked != "" {
+		t.Fatalf("first review: %+v %v", review, err)
+	}
+	original := root + ".original"
+	if err := os.Rename(root, original); err != nil {
+		t.Fatal(err)
+	}
+	replacement := filepath.Join(documents, "replacement.txt")
+	write(t, replacement, 144)
+
+	list, err := a.Directory(ctx, documents, "", 10)
+	if !errors.Is(err, walk.ErrScanRootChanged) || len(list.Items) != 0 {
+		t.Errorf("live list mixed sources: %+v %v", list, err)
+	}
+	combined, err := a.Children(documents, 10, true)
+	if !errors.Is(err, walk.ErrScanRootChanged) || len(combined.Small) != 0 {
+		t.Errorf("small-file list mixed sources: %+v %v", combined, err)
+	}
+	if details, err := a.ExplainContext(ctx, replacement); !errors.Is(err, walk.ErrScanRootChanged) || details.Item.Path != "" {
+		t.Errorf("live details accepted the replacement: %+v %v", details, err)
+	}
+	if children, err := a.Children(documents, 10, false); err != nil || len(children.Items) != 1 || children.Items[0].Path != stored {
+		t.Errorf("saved list no longer readable: %+v %v", children, err)
+	}
+	if _, err := a.PlanContext(ctx, request); !errors.Is(err, walk.ErrScanRootChanged) {
+		t.Errorf("review used a different source: %v", err)
+	}
+	if _, err := a.Approve(review.ID); !errors.Is(err, walk.ErrScanRootChanged) {
+		t.Errorf("approved a review for a different source: %v", err)
+	}
+	if result, err := a.Execute(ctx, review.ID, nil); !errors.Is(err, walk.ErrScanRootChanged) || result.Done != 0 {
+		t.Errorf("accepted detached review: %+v %v", result, err)
+	}
+	if ops, err := a.Ops(10); err != nil || len(ops) != 0 {
+		t.Errorf("stale review wrote operation history: %+v %v", ops, err)
+	}
+	if last, err := a.Last(); err != nil || last.Meta.ID != previous.Meta.ID {
+		t.Errorf("saved scan changed after replacement: %+v %v", last, err)
+	}
+}
+
+func TestBoundReviewPreservesCompletedReceiptsWhenSourceChangesBetweenItems(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := filepath.Join(root, "docs", "first.bin")
+	second := filepath.Join(root, "docs", "second.bin")
+	write(t, first, 2<<20)
+	write(t, second, 2<<20)
+	identity, err := walk.CaptureScanRootIdentity(ctx, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, err := a.Scan(ctx, ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := a.PlanContext(ctx, clean.Request{Paths: []string{first, second}, Source: "ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A new scan of the exact same selected source keeps the reviewed identity.
+	previous, err = a.Scan(ctx, ScanOptions{Root: root, ExpectedRootIdentity: identity, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Approve(review.ID); err != nil {
+		t.Fatal(err)
+	}
+	original := root + ".original"
+	result, err := a.Execute(ctx, review.ID, func(event clean.Event) {
+		if event.Item != 1 || event.State != "running" {
+			return
+		}
+		if err := os.Rename(root, original); err != nil {
+			t.Fatal(err)
+		}
+		write(t, second, 23)
+	})
+	if !errors.Is(err, walk.ErrScanRootChanged) || result.Done != 1 || result.Unprocessed != 1 || len(result.Ops) != 1 ||
+		result.Ops[0].Path != first || result.Ops[0].Result != "done" || result.Ops[0].TrashURL == "" {
+		t.Fatalf("partial result: %+v %v", result, err)
+	}
+	for path, size := range map[string]int64{second: 23, filepath.Join(original, "docs", "second.bin"): 2 << 20} {
+		info, err := os.Stat(path)
+		if err != nil || info.Size() != size {
+			t.Errorf("unprocessed file changed at %s: %v %v", path, info, err)
+		}
+	}
+	if ops, err := a.Ops(10); err != nil || len(ops) != 1 || ops[0].ID != result.Ops[0].ID {
+		t.Errorf("completed receipt missing or extra record written: %+v %v", ops, err)
+	}
+	if last, err := a.Last(); err != nil || last.Meta != previous.Meta {
+		t.Errorf("detached source changed saved results: %+v %v", last, err)
+	}
+}
 
 func TestSelectedFolderUsesLiveJournalWithoutDroppingIdentity(t *testing.T) {
 	a, root := testApp(t)

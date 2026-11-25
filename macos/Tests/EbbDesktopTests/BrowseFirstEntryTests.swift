@@ -571,6 +571,41 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testChangedDiskOffersTheSavedMapAndAChoiceWithoutMovingBrowse() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/scan"
+        let store = try fixture(path: root)
+        store.section = .explore
+        await store.load()
+        let suite = "ebb.browse-list-source." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        let table = try XCTUnwrap(table(in: host))
+        let previous = try XCTUnwrap(store.status?.last)
+        let edges = try panelEdges(in: host)
+        let client = try XCTUnwrap(store.client)
+        await DesktopTransport.shared.failListing(at: root, code: "scan-location-changed")
+        store.exploreState.filter = "small"
+        let query = DirectoryQuery(path: root, scanID: previous.id, revision: store.exploreState.directoryRevision,
+                                   client: ObjectIdentifier(client), source: .live(filter: "small", limit: 2000))
+        await waitForLayout(in: host) { store.exploreState.directory.sourceChanged(for: query) }
+        XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(table.isEnabled)
+        let labels = ["Scan location changed", "View saved map", "Choose location"]
+        let frames = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+        XCTAssertEqual(try panelEdges(in: host), edges)
+        XCTAssertEqual(store.status?.last, previous)
+        XCTAssertEqual(store.browsePath, root)
+        XCTAssertNil(store.error)
+        await store.stop()
+    }
+
     func testFileModesOpenTheNextFolderBeforeItsMapAndSurviveAMapFailure() async throws {
         for (mode, live, filename) in [(ExplorerMode.list, true, "small"), (.list, false, "item"), (.files, true, "item")] {
             await DesktopTransport.shared.reset()

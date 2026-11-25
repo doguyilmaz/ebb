@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.239 /485** keeps live Browse reads and ordinary reviews tied to the selected filesystem identity. A changed source leaves the saved map available and stops approval or remaining cleanup items. Browse offers the saved map and location choice. [Verification and limits](qa/native-detached-source-485.md).
+
 Checkpoint **0.8.238 /484** shows cloud protection in Browse and file details before a cleanup selection is made. The mixed-selection and old-snapshot checks cover stored and small files, file search and all three maps. [Evidence and remaining cloud coverage](qa/native-cloud-browse-484.md).
 
 Checkpoint **0.8.237 /483** shares the cloud-folder catalog definitions with the cleanup guard, closing a gap for the conventional MEGA folder while keeping adjacent local folders eligible. The chooser explains the protection when the engine reports it. [Evidence and remaining provider coverage](qa/native-cloud-location-protection-483.md).
@@ -358,6 +360,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 6. Cloud and external storage — open
 
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
+- [x] Build 485 rejects live folder reads and ordinary review actions when a bound source has changed. Stored data remains readable. A partial multi-item operation keeps earlier receipts. [Verification and remaining physical-device scope](qa/native-detached-source-485.md).
 - [x] Build 483 uses shared catalog and guard definitions for conventional cloud locations. A bound MEGA fixture remains browsable, while cleanup keeps its files and still allows review of an adjacent local folder. The native chooser reports the protection using the new engine field. [Evidence and limits](qa/native-cloud-location-protection-483.md).
 - [x] Build 484 carries the cloud hint into Browse, the three chart modes and item details. It handles mixed selections and reads existing snapshots without rescanning. [Verification and limits](qa/native-cloud-browse-484.md).
 - [x] Build 442 preserves the saved scan and offers a location chooser after a failed bound scan. Checked folder replacement and actual APFS disk-image detach and reattachment with the signed helper and owned files. [Evidence](qa/native-scan-location-recovery.md).

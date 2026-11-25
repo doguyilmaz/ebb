@@ -14,6 +14,10 @@ import (
 
 func preventMaterialization() {}
 
+func visitBoundDirectory(context.Context, *boundScanRoot, string, func(DirectoryEntry) error) error {
+	return ErrScanRootBindingUnsupported
+}
+
 func visitDirectory(ctx context.Context, d *os.Root, f *os.File, visit func(DirectoryEntry) error) error {
 	for {
 		if err := ctx.Err(); err != nil {

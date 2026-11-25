@@ -7,6 +7,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
 	"github.com/doguyilmaz/ebb/internal/clean"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
 func (s *Server) cleanRoutes() {
@@ -39,7 +40,7 @@ func (s *Server) cleanRoutes() {
 		if err := s.localPlanOwner(r); err != nil {
 			return nil, err
 		}
-		p, err := s.app.Approve(r.PathValue("id"))
+		p, err := s.app.ApproveContext(r.Context(), r.PathValue("id"))
 		if err == nil {
 			s.Notify(api.EventPlansChanged, nil)
 		}
@@ -110,6 +111,8 @@ func (s *Server) cleanRoutes() {
 
 func planError(err error) error {
 	switch {
+	case errors.Is(err, walk.ErrScanRootChanged):
+		return pathError(err)
 	case errors.Is(err, app.ErrNoFolderSearch):
 		return coded(http.StatusGone, "folder-search-expired", err.Error())
 	case errors.Is(err, app.ErrFolderDuplicatesChanged):
@@ -146,7 +149,7 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 		req.Source = "ui"
 	}
 	p, err := s.app.PlanContext(r.Context(), req)
-	if errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
+	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
 		return nil, planError(err)
 	}
 	if errors.Is(err, clean.ErrDuplicateResultChanged) {

@@ -482,6 +482,11 @@ final class EbbStore: ObservableObject {
             if self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry), let id = request.appInspection {
                 appInspection.needsRecheck(id: id)
             }
+        } catch EbbClientError.http(_, let message, let code) where code == "scan-location-changed" {
+            if self.client === client, !Task.isCancelled {
+                liveScan.notice = .locationUnavailable(status?.last?.root)
+                error = message
+            }
         } catch {
             if self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry) { self.error = error.localizedDescription }
         }

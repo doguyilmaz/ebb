@@ -3,6 +3,7 @@ enum DirectoryListingPhase {
     case loading(previous: (query: DirectoryQuery, listing: DirectoryListing)?)
     case loaded(DirectoryQuery, DirectoryListing)
     case failed(DirectoryQuery, String)
+    case sourceChanged(DirectoryQuery)
 
     var response: DirectoryListing? {
         if case .loaded(_, let response) = self { return response }
@@ -31,6 +32,12 @@ enum DirectoryListingPhase {
 
     func error(for query: DirectoryQuery?) -> String? {
         if case .failed(let current, let message) = self, current == query { return message }
+        if sourceChanged(for: query) { return "The scan location changed. Choose it again to read its files." }
         return nil
+    }
+
+    func sourceChanged(for query: DirectoryQuery?) -> Bool {
+        if case .sourceChanged(let current) = self, current == query { return true }
+        return false
     }
 }

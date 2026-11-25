@@ -50,7 +50,9 @@ type Executor struct {
 	Guard     Guard
 	Links     volume.Firmlinks
 	AllowRoot bool
-	euid      func() int
+	// CheckSource can stop a batch before an item if its selected source is no longer current.
+	CheckSource func(context.Context) error
+	euid        func() int
 }
 
 // Execute carries out an approved plan. Every item is checked again right
@@ -92,6 +94,11 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			continue
 		}
 		fn(Event{Item: i, Path: it.Path, State: "running"})
+		if e.CheckSource != nil {
+			if err := e.CheckSource(ctx); err != nil {
+				return res, err
+			}
+		}
 		if keptForService[it.application] && it.installedLaunchAgentCheck == nil {
 			it.Blocked = "The selected background helper was kept. Review it again before removing the app or its data."
 		}

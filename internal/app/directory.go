@@ -53,7 +53,7 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	if err != nil {
 		return out, err
 	}
-	err = walk.VisitDirectory(ctx, r.Tree.RootPath(), rel, func(e walk.DirectoryEntry) error {
+	err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
 		if e.Err != nil {
 			out.Unreadable++
 			return nil
@@ -87,6 +87,14 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	})
 	out.Truncated = out.Matched > len(out.Items)
 	return out, nil
+}
+
+func (r *ScanResult) visitDirectory(ctx context.Context, relative string, visit func(walk.DirectoryEntry) error) error {
+	root := r.Tree.RootPath()
+	if r.Meta.RootIdentity != "" {
+		return walk.VisitBoundDirectory(ctx, root, relative, r.Meta.RootIdentity, visit)
+	}
+	return walk.VisitDirectory(ctx, root, relative, visit)
 }
 
 func directoryBefore(a, b api.Item) bool {

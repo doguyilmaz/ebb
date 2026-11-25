@@ -31,9 +31,10 @@ actor DesktopTransport {
     private var filesResponsePath: String?
     private var emptyDirectoryPath: String?
     private var failedListingPath: String?
+    private var listingFailureCode: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingResponsePath = nil }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
@@ -42,7 +43,7 @@ actor DesktopTransport {
     func failFiles(at path: String?) { failedFilesPath = path }
     func reportFiles(at path: String?) { filesResponsePath = path }
     func emptyDirectory(at path: String?) { emptyDirectoryPath = path }
-    func failListing(at path: String?) { failedListingPath = path }
+    func failListing(at path: String?, code: String? = nil) { failedListingPath = path; listingFailureCode = code }
     func reportListing(at path: String?) { listingResponsePath = path }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
     func allowScan() { scanFailure = nil }
@@ -63,7 +64,9 @@ actor DesktopTransport {
         if let url = request.url, url.lastPathComponent == "files", let failedFilesPath,
            URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value == failedFilesPath { return 503 }
         if let url = request.url, ["children", "directory"].contains(url.lastPathComponent), let failedListingPath,
-           URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value == failedListingPath { return 503 }
+           URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value == failedListingPath {
+            return listingFailureCode == nil ? 503 : 409
+        }
         if request.httpMethod == "POST", request.url?.lastPathComponent == "scans", let scanFailure { return scanFailure.status }
         return request.httpMethod == "POST" && request.url?.lastPathComponent == "plans" && stalePlan ? 409 : 200
     }
@@ -85,6 +88,9 @@ actor DesktopTransport {
             isHeld = true
             started?.resume(); started = nil
             await withCheckedContinuation { held = $0 }
+        }
+        if ["children", "directory"].contains(endpoint), path == failedListingPath, let listingFailureCode {
+            return try JSONSerialization.data(withJSONObject: ["code": listingFailureCode, "error": "The scan location changed."])
         }
         if url.path.hasPrefix("/api/v1/duplicates/images") {
             if request.httpMethod == "POST" { imageCatalogRequest = try JSONDecoder().decode(ImageCatalogRequest.self, from: body(of: request)) }

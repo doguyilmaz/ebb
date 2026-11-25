@@ -12,9 +12,27 @@ import (
 	"unsafe"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"golang.org/x/sys/unix"
 )
 
 func preventMaterialization() { C.ebb_prevent_materialization() }
+
+func visitBoundDirectory(ctx context.Context, root *boundScanRoot, relative string, visit func(DirectoryEntry) error) error {
+	fd, err := unix.Openat(root.fd, relative, openFlags|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return &os.PathError{Op: "open relative to scan location", Path: relative, Err: err}
+	}
+	f := os.NewFile(uintptr(fd), relative)
+	defer f.Close()
+	var st syscall.Stat_t
+	if err := syscall.Fstat(fd, &st); err != nil {
+		return err
+	}
+	if uint64(st.Dev) != root.device || st.Flags&sfDataless != 0 {
+		return ErrScanRootChanged
+	}
+	return visitDirectory(ctx, nil, f, visit)
+}
 
 func visitDirectory(ctx context.Context, _ *os.Root, f *os.File, visit func(DirectoryEntry) error) error {
 	// A per-request fixed scratch avoids retaining one entire directory and

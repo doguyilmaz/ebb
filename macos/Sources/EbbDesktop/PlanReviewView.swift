@@ -14,6 +14,7 @@ struct PlanReviewView: View {
     @State private var discarding = false
     @State private var finished = false
     @State private var invalidReview = false
+    @State private var sourceChanged = false
     @State private var execution: PlanExecutionOutcome?
     @State private var resultClient: EbbClient?
     @State private var error: String?
@@ -221,7 +222,7 @@ struct PlanReviewView: View {
         Button(approveOnly ? "Approve for client" : actions.actionTitle,
                role: actions.needsCaution ? .destructive : nil) { Task { await run() } }
             .buttonStyle(EbbButtonStyle(tone: .primary))
-            .disabled(busy || store.cleaning || invalidReview || !plan.isUnexpired || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
+            .disabled(busy || store.cleaning || invalidReview || sourceChanged || !plan.isUnexpired || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
     }
 
     private func run() async {
@@ -236,6 +237,7 @@ struct PlanReviewView: View {
             finished = true
         } catch EbbClientError.http(_, let message, let code) {
             error = message
+            sourceChanged = code == "scan-location-changed"
             invalidReview = ["no-plan", "plan-expired", "plan-finished", "plan-running"].contains(code ?? "")
             await store.refreshReviews()
         } catch { self.error = error.localizedDescription }

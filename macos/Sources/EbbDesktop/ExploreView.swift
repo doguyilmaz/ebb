@@ -212,6 +212,17 @@ struct ExploreView: View {
             } else if visible.isEmpty {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
+        } else if state.directory.sourceChanged(for: directoryQuery) {
+            VStack(spacing: 12) {
+                Text("Scan location changed").font(EbbTheme.heading)
+                Text("You can still browse the saved map. Choose the location again to read its current files.")
+                    .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
+                HStack(spacing: 12) {
+                    Button("View saved map") { mode = .sunburst }
+                    Button("Choose location…") { store.showStoragePicker = true }
+                        .buttonStyle(EbbButtonStyle(tone: .primary))
+                }
+            }.padding(.horizontal, 20)
         } else if let error = directoryError {
             fileReadFailure(title: "Couldn’t read this folder", message: error) { directoryRetry &+= 1 }
         } else if !fileResultsReady {

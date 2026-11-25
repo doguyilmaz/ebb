@@ -22,6 +22,7 @@ import (
 
 type planEntry struct {
 	plan                *clean.Plan
+	scanSource          reviewScanSource
 	ran                 bool
 	running             bool
 	appInspection       *apps.InspectionProof
@@ -32,6 +33,25 @@ type planEntry struct {
 	appInspectionConfig [32]byte
 	localOnly           bool
 	privateProofExpiry  *time.Timer
+}
+
+// Ordinary reviews carry the selected filesystem identity from the scan
+// that supplied their targets. Independent app and folder reviews use their
+// own provenance and leave this empty.
+type reviewScanSource struct{ path, identity string }
+
+func (r *ScanResult) reviewSource() reviewScanSource {
+	if r.Meta.RootIdentity == "" {
+		return reviewScanSource{}
+	}
+	return reviewScanSource{path: r.Tree.RootPath(), identity: r.Meta.RootIdentity}
+}
+
+func (s reviewScanSource) verify(ctx context.Context, current *ScanResult) error {
+	if s.identity != "" && s != current.reviewSource() {
+		return walk.ErrScanRootChanged
+	}
+	return revalidateScanRoot(ctx, s.path, s.identity)
 }
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")
@@ -64,8 +84,12 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	if req.FolderSearch != "" {
 		return a.planFolderDuplicates(ctx, req)
 	}
-	r, err := a.Last()
+	r, err := a.last(ctx)
 	if err != nil {
+		return nil, err
+	}
+	source := r.reviewSource()
+	if err := source.verify(ctx, r); err != nil {
 		return nil, err
 	}
 	cfg := a.reloadConfig()
@@ -81,6 +105,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	}
 	p, err := pl.PlanContext(ctx, req)
 	if err != nil {
+		return nil, err
+	}
+	if err := source.verify(ctx, r); err != nil {
 		return nil, err
 	}
 	a.mu.Lock()
@@ -103,7 +130,7 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 			delete(a.plans, id)
 		}
 	}
-	a.plans[p.ID] = &planEntry{plan: p}
+	a.plans[p.ID] = &planEntry{plan: p, scanSource: source}
 	return p, nil
 }
 
@@ -143,14 +170,33 @@ func (a *App) PlanNeedsLocalOwner(id string) bool {
 
 // Approve records the person's yes for a plan made elsewhere (the MCP server).
 func (a *App) Approve(id string) (*clean.Plan, error) {
+	return a.ApproveContext(context.Background(), id)
+}
+
+func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error) {
 	access, err := a.serviceAccess()
 	if err != nil {
 		return nil, err
 	}
 	defer access.Close()
 	a.mu.Lock()
+	entry := a.plans[id]
+	a.mu.Unlock()
+	if entry != nil && entry.scanSource.identity != "" {
+		current, err := a.last(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := entry.scanSource.verify(ctx, current); err != nil {
+			return nil, err
+		}
+	}
+	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err := a.admissionErrorLocked(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	e, ok := a.plans[id]
@@ -246,7 +292,13 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	if err != nil {
 		return clean.Result{}, err
 	}
+	if err := e.scanSource.verify(ctx, r); err != nil {
+		return clean.Result{}, err
+	}
 	ex := &clean.Executor{Env: a.Env, Log: a.OpLog(), Trash: clean.NewTrasher(a.Env), Guard: a.guard(r), Links: a.Links}
+	if e.scanSource.identity != "" {
+		ex.CheckSource = func(ctx context.Context) error { return e.scanSource.verify(ctx, r) }
+	}
 	res, err := ex.Execute(ctx, &plan, fn)
 	if errors.Is(err, clean.ErrNeedsApproval) || errors.Is(err, clean.ErrExpired) {
 		return res, err
@@ -254,14 +306,20 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	a.mu.Lock()
 	e.ran = true
 	a.mu.Unlock()
-	if uerr := a.afterClean(r, res); uerr != nil {
-		err = errors.Join(err, fmt.Errorf("cleanup results could not be saved to the scan; scan again to refresh the displayed files: %w", uerr))
+	if !errors.Is(err, walk.ErrScanRootChanged) {
+		if uerr := a.afterClean(r, res); uerr != nil {
+			err = errors.Join(err, fmt.Errorf("cleanup results could not be saved to the scan; scan again to refresh the displayed files: %w", uerr))
+		}
 	}
 	return res, err
 }
 
 // afterClean removes what is gone from the tree and the findings.
 func (a *App) afterClean(r *ScanResult, res clean.Result) error {
+	source := r.reviewSource()
+	if err := source.verify(context.Background(), r); err != nil {
+		return err
+	}
 	updated := *r
 	updated.Tree = r.Tree.Copy()
 	r = &updated
@@ -298,7 +356,7 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 		for dir := range refresh {
 			dirs = append(dirs, dir)
 		}
-		out, err := walk.Update(context.Background(), r.Tree, dirs, nil, walk.Options{Root: r.Tree.RootPath(), Threads: a.Config().Scan.Threads})
+		out, err := walk.Update(context.Background(), r.Tree, dirs, nil, walk.Options{Root: r.Tree.RootPath(), Threads: a.Config().Scan.Threads, ExpectedRootIdentity: source.identity})
 		if err != nil {
 			return err
 		}
@@ -331,6 +389,9 @@ func (a *App) afterClean(r *ScanResult, res clean.Result) error {
 		r.Volume.Attribute(root.Unique)
 	} else {
 		r.Volume.Scanned = root.Unique
+	}
+	if err := source.verify(context.Background(), r); err != nil {
+		return err
 	}
 	saved, err := a.saveLast(r)
 	if err != nil {

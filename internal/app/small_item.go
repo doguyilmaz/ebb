@@ -31,7 +31,7 @@ func (a *App) smallItem(ctx context.Context, path string) (*ScanResult, api.Item
 	}
 	var item api.Item
 	found := errors.New("small file found")
-	err = walk.VisitDirectory(ctx, r.Tree.RootPath(), rel, func(e walk.DirectoryEntry) error {
+	err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
 		if e.Name != filepath.Base(real) || e.Err != nil || e.Kind != tree.KindFile || e.Alloc >= 1<<20 {
 			return nil
 		}

@@ -33,6 +33,40 @@ func boundRootFixture(t *testing.T) (string, string) {
 	return root, identity
 }
 
+func TestBoundDirectoryRetiresAnEarlyReadAfterRootReplacement(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(root, "selected")
+	if err := os.Mkdir(source, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "original.txt"), []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	identity, err := CaptureScanRootIdentity(ctx, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	earlyExit := errors.New("the requested file was found")
+	var visited []string
+	err = VisitBoundDirectory(ctx, source, ".", identity, func(entry DirectoryEntry) error {
+		visited = append(visited, entry.Name)
+		if err := os.Rename(source, source+".original"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(source, 0700); err != nil {
+			t.Fatal(err)
+		}
+		return earlyExit
+	})
+	if !errors.Is(err, ErrScanRootChanged) || len(visited) != 1 || visited[0] != "original.txt" {
+		t.Fatalf("early read returned %+v, %v", visited, err)
+	}
+}
+
 func TestBoundScanUsesNativeDirectoryAndVolumeIdentity(t *testing.T) {
 	root, identity := boundRootFixture(t)
 	s, err := Start(context.Background(), Options{Root: root, ExpectedRootIdentity: identity, maxOpen: 1})
