@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.323 /569** keeps Browse, Contents and file details on the recorded scan path when native macOS paths use a short system alias. The 568 snapshot opens with either spelling, and the native chart cache keeps a single entry. [Verification](qa/native-browse-path-aliases-569.md).
+
 Checkpoint **0.8.322 /568** closes leaf scan descriptors before publishing their results and reuses the native name-count scratch field. The folder-heavy fixture allocates 42.3% fewer Go objects per scan. Process time and peak footprint ranges overlap with build 567 on all three fixtures. [Measurements and limits](qa/native-scan-leaf-descriptors-568.md).
 
 Checkpoint **0.8.321 /567** adds reported, reviewable and needs-attention scopes to the Homebrew list. The existing package review policy supplies the exact reason an update is held, and the count changes after verifying the next inventory. [Verification](qa/native-homebrew-update-scopes-567.md).
@@ -469,7 +471,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
 - [x] Build 558 joins change streams on shutdown, including earlier streams still cleaning up, and retires a pending startup read. A delayed call follows the latest scan when it needs a stream. The controlled regressions, signed-helper closure fixture and serial Go suite pass. [Verification](qa/native-change-stream-shutdown-558.md).
 - [ ] Saved-scan search with cold OS caches and shared groups, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
-- [ ] Unbound scan child lookup refuses the `/var` spelling of a saved `/private/var` root on both 567 and 568. Check the native/CLI path handoff alongside path identity and containment tests. The bound scan path passes with the canonical spelling. [Reproduction](qa/native-scan-leaf-descriptors-568.md#validation).
+- [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).
 
 ## 4. Apps, removal and reference parity — open
 

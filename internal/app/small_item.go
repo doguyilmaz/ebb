@@ -13,6 +13,7 @@ import (
 // smallItem resolves a file omitted from the compact tree, within a known
 // scanned parent. The descriptor-based visitor never follows a file symlink.
 func (a *App) smallItem(ctx context.Context, path string, protection browseProtection) (*ScanResult, api.Item, error) {
+	path = filepath.Clean(path)
 	r, parent, err := a.Resolve(filepath.Dir(path))
 	if err != nil {
 		return nil, api.Item{}, err
@@ -20,7 +21,10 @@ func (a *App) smallItem(ctx context.Context, path string, protection browseProte
 	if r.Tree.Node(parent).Kind != tree.KindDir {
 		return nil, api.Item{}, ErrNotInScan
 	}
-	real := a.Links.Real(filepath.Clean(path))
+	real, err := a.scannedPath(r.Tree.RootPath(), path)
+	if err != nil {
+		return nil, api.Item{}, err
+	}
 	if filepath.Dir(real) != r.Tree.Path(parent) {
 		return nil, api.Item{}, ErrNotInScan
 	}

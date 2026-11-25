@@ -5,6 +5,25 @@ struct FolderBreadcrumb: Identifiable, Equatable {
     let path: String
     var id: String { path }
 
+    static func recordedPath(_ path: String, root: String) -> String? {
+        guard let root = lexicalPath(root), let path = lexicalPath(path) else { return nil }
+        let prefix = root == "/" ? "/" : root + "/"
+        if path == root || path.hasPrefix(prefix) { return path }
+
+        let recorded = privateSystemPath(root), requested = privateSystemPath(path)
+        if requested == recorded { return root }
+        let systemPrefix = recorded + "/"
+        guard requested.hasPrefix(systemPrefix) else { return nil }
+        return prefix + requested.dropFirst(systemPrefix.count)
+    }
+
+    private static func privateSystemPath(_ path: String) -> String {
+        switch path.dropFirst().prefix(while: { $0 != "/" }) {
+        case "etc", "tmp", "var": return "/private" + path
+        default: return path
+        }
+    }
+
     @MainActor static func parent(path: String, root: String) -> String? {
         trail(path: path, root: root).dropLast().last?.path
     }

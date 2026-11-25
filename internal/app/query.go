@@ -43,12 +43,9 @@ func (a *App) Resolve(path string) (*ScanResult, tree.ID, error) {
 	if path == "" {
 		return last, last.Tree.Root(), nil
 	}
-	if strings.ContainsRune(path, 0) || !filepath.IsAbs(path) {
-		return nil, 0, ErrOutsideRoot
-	}
-	real := a.Links.Real(filepath.Clean(path))
-	if !within(real, last.Tree.RootPath()) {
-		return nil, 0, ErrOutsideRoot
+	real, err := a.scannedPath(last.Tree.RootPath(), path)
+	if err != nil {
+		return nil, 0, err
 	}
 	id, ok := last.Tree.Lookup(real)
 	if !ok {

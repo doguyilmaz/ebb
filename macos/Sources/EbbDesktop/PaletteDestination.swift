@@ -1,5 +1,4 @@
 import EbbCore
-import Foundation
 
 enum PaletteDestination {
     case page(SidebarSection), task(WorkspaceQuickAction), help, changes(SavedScanSource), fullScan(SavedScanSource), chooseFolder
@@ -30,7 +29,8 @@ enum PaletteDestination {
         case .file(let item, let source):
             Task {
                 guard source.owns(store), !Task.isCancelled else { return }
-                let folder = item.kind == "dir" ? item.path : URL(fileURLWithPath: item.path).deletingLastPathComponent().path
+                guard let root = source.scan?.root, let path = FolderBreadcrumb.recordedPath(item.path, root: root),
+                      let folder = item.kind == "dir" ? path : FolderBreadcrumb.parent(path: path, root: root) else { return }
                 await store.openFolder(folder)
                 if item.kind != "dir", !Task.isCancelled, source.owns(store), store.section == .explore,
                    store.pendingFolderPath == folder || store.path == folder {

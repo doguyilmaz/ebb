@@ -6,12 +6,12 @@ import XCTest
 
 @MainActor
 final class ExplorerNavigationTests: XCTestCase {
-    private func store() throws -> EbbStore {
+    private func store(root: String = "/scan") throws -> EbbStore {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [DesktopURLProtocol.self]
         let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "owned-fixture", session: URLSession(configuration: configuration))
         let store = EbbStore(); store.connection = .ready(client)
-        store.status = Status(version: "1.0.0", scan: .init(running: false), last: .init(id: "owned", time: "2026-11-15T12:00:00Z", root: "/scan"), defaultRoot: "/scan", fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
+        store.status = Status(version: "1.0.0", scan: .init(running: false), last: .init(id: "owned", time: "2026-11-15T12:00:00Z", root: root), defaultRoot: root, fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
         store.section = .explore; store.engineCapabilities = ["directory-list-v1"]
         return store
     }
@@ -76,6 +76,25 @@ final class ExplorerNavigationTests: XCTestCase {
         await DesktopTransport.shared.release(); await original.value; await repeated.value
         let trees = await DesktopTransport.shared.count("tree")
         XCTAssertEqual(trees, 1); XCTAssertEqual(store.path, "/scan/slow"); XCTAssertFalse(store.loading)
+    }
+
+    func testMacOSAliasesUseTheRecordedFolderAndOneCachedChart() async throws {
+        for (root, alternate) in [("/private/var/Scan", "/var/Scan"), ("/tmp/Scan", "/private/tmp/Scan")] {
+            await DesktopTransport.shared.reset()
+            let store = try store(root: root)
+            let folder = root + "/Print #1 + notes"
+            await DesktopTransport.shared.reportTree(at: folder)
+
+            await store.openFolder(alternate + "/Print #1 + notes")
+            XCTAssertEqual(store.browsePath, folder)
+            XCTAssertEqual(store.browseParentPath, root)
+            XCTAssertNil(store.exploreState.folderFailure)
+            await store.openFolder(folder)
+            let requests = await DesktopTransport.shared.count("tree")
+            XCTAssertEqual(requests, 1)
+            XCTAssertEqual(store.slice?.path, folder)
+            await store.stop()
+        }
     }
 
     func testRetryAfterAFailedMapRefreshRequestsTheMapAgain() async throws {

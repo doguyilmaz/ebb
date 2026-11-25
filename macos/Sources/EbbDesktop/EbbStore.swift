@@ -444,7 +444,8 @@ final class EbbStore: ObservableObject {
         await scan(root: url.path, bindChosenLocation: true, keepChosenLocation: protection?.keepsFolder == true)
     }
 
-    func openFolder(_ path: String) async {
+    func openFolder(_ requestedPath: String) async {
+        let path = status?.last.flatMap { FolderBreadcrumb.recordedPath(requestedPath, root: $0.root) } ?? requestedPath
         if section == .explore, pendingFolderPath == path, let pending = pages.task {
             // Repeated activation of the same presented folder shares the
             // admitted read instead of restarting it on every click.

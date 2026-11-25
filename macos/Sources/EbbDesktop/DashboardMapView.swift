@@ -61,8 +61,13 @@ struct DashboardMapView: View {
     private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
     private func inspect(_ path: String) {
         let target = store.overviewSlice?.root.map { PathDetailTarget(path: path, root: $0, base: snapshot.root) } ?? PathDetailTarget(path: path)
+        let folder = FolderBreadcrumb.parent(path: path, root: snapshot.root) ?? snapshot.root
+        let source = SavedScanSource(client: store.client, scan: snapshot)
         Task {
-            await store.openFolder(URL(fileURLWithPath: path).deletingLastPathComponent().path)
+            guard source.owns(store), !Task.isCancelled else { return }
+            await store.openFolder(folder)
+            guard source.owns(store), !Task.isCancelled, store.section == .explore,
+                  store.pendingFolderPath == folder || store.path == folder else { return }
             store.exploreState.detailTarget = target
         }
     }
