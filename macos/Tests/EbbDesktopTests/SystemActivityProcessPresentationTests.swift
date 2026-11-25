@@ -6,6 +6,30 @@ import XCTest
 
 @MainActor
 final class SystemActivityProcessPresentationTests: XCTestCase {
+    func testSameRowsStillSwitchTheNativeRankingAndCopyActions() throws {
+        var reducer = SystemActivityReducer()
+        let counters = (1...24).map {
+            SystemActivityProcessCounter(id: .init(pid: Int32($0), startSeconds: 1), name: "Owned process \($0)",
+                                         cpuNanoseconds: 0, sampledAt: 2, residentBytes: UInt64($0) * 1024)
+        }
+        let snapshot = reducer.append(.init(uptime: 2, logicalCPUs: 8, cpu: nil, memory: nil,
+                                            disks: nil, network: nil, processes: counters))
+        XCTAssertEqual(snapshot.topCPU, snapshot.topMemory)
+        let state = SystemActivityPresentationState()
+        let panel = SystemActivityPanel(snapshot: snapshot, history: .init(), phase: .paused, paused: true,
+                                        togglePause: {}, retry: {}, presentation: state)
+        let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? SystemActivityProcessTableView }.first)
+        XCTAssertEqual(table.accessibilityLabel(), "Processes · CPU rates unavailable")
+        state.processes.rank = .memory
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.accessibilityLabel(), "Top Memory processes")
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        let coordinator = try XCTUnwrap(table.delegate as? SystemActivityProcessCoordinator)
+        XCTAssertEqual(coordinator.action(kind: .pids)?.ids, [counters.last!.id])
+    }
+
     func testTheActualPanelRetainsMemoryRankingSelectionAndViewportAcrossChartExpansion() throws {
         let presentation = SystemActivityPresentationState(); presentation.processes.rank = .memory
         let panel = SystemActivityPanel(snapshot: SystemActivityProcessFixture.snapshot(), history: .init(), phase: .live, paused: false, togglePause: {}, retry: {}, presentation: presentation)

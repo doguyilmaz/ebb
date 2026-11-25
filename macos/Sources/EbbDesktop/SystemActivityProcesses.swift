@@ -10,8 +10,8 @@ struct SystemActivityProcesses: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Top processes").font(EbbTheme.heading)
-                    Text(summary).font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).help(summary)
+                    Text("Top processes").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                    Text(summary).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(summary)
                 }
                 Spacer(minLength: 12)
                 Button { state.copyReadings(for: state.rank) } label: { Label("Copy readings", systemImage: "doc.on.doc") }
@@ -20,7 +20,8 @@ struct SystemActivityProcesses: View {
                 Picker("Rank processes by", selection: $state.rank) {
                     ForEach(SystemActivityProcessRank.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("Rank processes by").frame(width: 180)
-            }.padding(.bottom, 14)
+            }.padding(.horizontal, 22).frame(height: 62)
+            WorkspaceDivider()
             SystemActivityProcessTable(rows: processes, state: state).id(ObjectIdentifier(state))
                 .overlay {
                     if processes.isEmpty {
@@ -31,11 +32,12 @@ struct SystemActivityProcesses: View {
                         }.padding(.top, 34).frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false)
                     }
                 }
+            WorkspaceDivider()
             HStack(spacing: 12) {
-                Text("CPU: 100% = one core").foregroundStyle(EbbTheme.muted)
+                Text("CPU per process · 100% = one core")
                 Spacer(minLength: 4)
-                Text(snapshot?.networkName.map { "Network · \($0)" } ?? (phase == .loading ? "Reading network…" : "Primary network unavailable")).foregroundStyle(EbbTheme.muted).lineLimit(1)
-            }.font(.system(size: 12)).padding(.top, 10)
+                Text("Memory · resident size")
+            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 22).frame(height: 40)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 

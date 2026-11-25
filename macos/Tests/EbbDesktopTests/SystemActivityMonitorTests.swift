@@ -1,9 +1,40 @@
+import Combine
 import EbbRuntime
 import Testing
 @testable import EbbDesktop
 
 @MainActor
 struct SystemActivityMonitorTests {
+    @Test func aCompleteReadingPublishesOnceAndStartingAgainSeparatesGraphSegments() async {
+        let gate = SystemActivityReadGate()
+        let monitor = SystemActivityMonitor(read: { try await gate.read(reset: $0) }, wait: {})
+        var published: [SystemActivityReading] = []
+        let observation = monitor.$reading.dropFirst().sink { published.append($0) }
+        defer { observation.cancel() }
+        let first = Task { await monitor.observe() }
+        await gate.waitForRequests(1)
+        await gate.deliver(SystemActivityFixture.snapshot(8), at: 0)
+        await gate.waitForRequests(2)
+        #expect(published.count == 1)
+        #expect(published.first?.latest?.uptime == published.first?.history.points.last?.uptime)
+        #expect(published.first?.phase == .live)
+
+        first.cancel()
+        await gate.deliver(SystemActivityFixture.snapshot(10), at: 1)
+        await first.value
+        let restarted = Task { await monitor.observe() }
+        await gate.waitForRequests(3)
+        await gate.deliver(SystemActivityFixture.snapshot(12), at: 2)
+        await gate.waitForRequests(4)
+        restarted.cancel()
+        await gate.deliver(SystemActivityFixture.snapshot(14), at: 3)
+        await restarted.value
+        #expect(published.filter { $0.phase == .live }.count == 2)
+        #expect(monitor.history.points.map(\.uptime) == [8, 12])
+        #expect(monitor.history.points.last?.startsSession == true)
+        #expect(await gate.requests == [true, false, true, false])
+    }
+
     @Test func resumedSessionRejectsLateUncancelledReading() async {
         let gate = SystemActivityReadGate()
         let monitor = SystemActivityMonitor(read: { try await gate.read(reset: $0) }, wait: { throw CancellationError() })

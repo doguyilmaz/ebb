@@ -29,6 +29,22 @@ struct SystemActivityLayoutTests {
         }
     }
 
+    @Test func currentDiskAndNetworkFailuresStayVisibleWhenEarlierGraphValuesRemain() throws {
+        var history = SystemActivityHistory()
+        history.append(.init(SystemActivityFixture.snapshot(8)))
+        let latest = SystemActivityFixture.snapshot(10, cpuOnly: true)
+        history.append(.init(latest))
+        let panel = SystemActivityPanel(snapshot: latest, history: history, phase: .live, paused: false, togglePause: {}, retry: {})
+        let (host, window) = AppLibraryFixture.mount(panel.background(EbbTheme.paper), size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        let disk = CGRect(x: 556, y: 78, width: 265, height: 214)
+        let network = disk.offsetBy(dx: 266, dy: 0)
+        for region in [disk, network] {
+            let label = "Reading unavailable"
+            #expect(try RenderedViewText.frames(in: host, labels: [label], region: region)[label] != nil)
+        }
+    }
+
     private func scrollView(in view: NSView) -> NSScrollView? {
         if let scroll = view as? NSScrollView { return scroll }
         return view.subviews.lazy.compactMap { scrollView(in: $0) }.first

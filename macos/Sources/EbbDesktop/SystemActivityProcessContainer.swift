@@ -28,6 +28,7 @@ final class SystemActivityProcessContainer: NSView {
         scroll.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 8, right: 10)
         scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true; scroll.scrollerStyle = .overlay
         scroll.verticalScroller?.controlSize = .small; scroll.documentView = table
+        ScrollBottomFadeView.install(in: scroll, color: EbbTheme.nativePanel, bottomPadding: 8)
         scroll.didScroll = { [weak coordinator] in coordinator?.didScroll($0) }
         header.table = table
         coordinator.table = table; coordinator.scroll = scroll; coordinator.header = header

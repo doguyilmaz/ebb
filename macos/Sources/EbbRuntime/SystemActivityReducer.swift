@@ -17,7 +17,9 @@ public struct SystemActivityReducer: Sendable {
             network = current.counters.rate(since: old.counters, elapsed: elapsed)
         }
         let oldProcesses = Dictionary((previous?.processes ?? []).map { ($0.id, $0) }, uniquingKeysWith: { _, newer in newer })
-        let processes = sample.processes.map { process -> SystemActivityProcess in
+        var topCPU: [SystemActivityProcess] = [], topMemory: [SystemActivityProcess] = []
+        topCPU.reserveCapacity(20); topMemory.reserveCapacity(20)
+        for process in sample.processes {
             var percent: Double?
             if hasInterval, let old = oldProcesses[process.id], let currentCPU = process.cpuNanoseconds, let oldCPU = old.cpuNanoseconds, currentCPU >= oldCPU {
                 let duration = process.sampledAt - old.sampledAt
@@ -25,22 +27,41 @@ public struct SystemActivityReducer: Sendable {
                     percent = min(Double(max(1, sample.logicalCPUs)) * 100, Double(currentCPU - oldCPU) / (duration * 1_000_000_000) * 100)
                 }
             }
-            return SystemActivityProcess(id: process.id, name: process.name, cpuPercent: percent, residentBytes: process.residentBytes)
+            let reading = SystemActivityProcess(id: process.id, name: process.name, cpuPercent: percent, residentBytes: process.residentBytes)
+            Self.record(reading, in: &topCPU, rankedBy: Self.ranksHigherForCPU)
+            Self.record(reading, in: &topMemory, rankedBy: Self.ranksHigherForMemory)
         }
-        let topCPU = Array(processes.sorted {
-            if $0.cpuPercent != $1.cpuPercent { return ($0.cpuPercent ?? -1) > ($1.cpuPercent ?? -1) }
-            if $0.residentBytes != $1.residentBytes { return $0.residentBytes > $1.residentBytes }
-            return $0.id.pid < $1.id.pid
-        }.prefix(20))
-        let topMemory = Array(processes.sorted {
-            $0.residentBytes == $1.residentBytes ? $0.id.pid < $1.id.pid : $0.residentBytes > $1.residentBytes
-        }.prefix(20))
-        let hasReadings = sample.cpu != nil || sample.memory != nil || !(sample.disks?.isEmpty ?? true) || sample.network != nil || !processes.isEmpty
-        return SystemActivitySnapshot(capturedAt: sample.capturedAt, uptime: sample.uptime, logicalCPUs: sample.logicalCPUs, hasReadings: hasReadings, cpuCounterAvailable: sample.cpu != nil, diskCountersAvailable: !(sample.disks?.isEmpty ?? true), cpuUsage: cpu, memory: sample.memory, diskRate: disk, networkName: sample.network?.name, networkRate: network, topCPU: topCPU, topMemory: topMemory, readableProcesses: processes.count, listedProcesses: sample.listedProcesses, processLimitHit: sample.processLimitHit, processReadFailed: sample.processReadFailed, collectionSeconds: sample.collectionSeconds)
+        let hasReadings = sample.cpu != nil || sample.memory != nil || !(sample.disks?.isEmpty ?? true) || sample.network != nil || !sample.processes.isEmpty
+        return SystemActivitySnapshot(capturedAt: sample.capturedAt, uptime: sample.uptime, logicalCPUs: sample.logicalCPUs, hasReadings: hasReadings, cpuCounterAvailable: sample.cpu != nil, diskCountersAvailable: !(sample.disks?.isEmpty ?? true), cpuUsage: cpu, memory: sample.memory, diskRate: disk, networkName: sample.network?.name, networkRate: network, topCPU: topCPU, topMemory: topMemory, readableProcesses: sample.processes.count, listedProcesses: sample.listedProcesses, processLimitHit: sample.processLimitHit, processReadFailed: sample.processReadFailed, collectionSeconds: sample.collectionSeconds)
+    }
+
+    private static func ranksHigherForCPU(_ lhs: SystemActivityProcess, _ rhs: SystemActivityProcess) -> Bool {
+        if lhs.cpuPercent != rhs.cpuPercent { return (lhs.cpuPercent ?? -1) > (rhs.cpuPercent ?? -1) }
+        return ranksHigherForMemory(lhs, rhs)
+    }
+
+    private static func ranksHigherForMemory(_ lhs: SystemActivityProcess, _ rhs: SystemActivityProcess) -> Bool {
+        if lhs.residentBytes != rhs.residentBytes { return lhs.residentBytes > rhs.residentBytes }
+        return lhs.id.pid < rhs.id.pid
+    }
+
+    private static func record(_ reading: SystemActivityProcess, in ranking: inout [SystemActivityProcess],
+                               rankedBy precedes: (SystemActivityProcess, SystemActivityProcess) -> Bool) {
+        if ranking.count == 20 {
+            guard precedes(reading, ranking[19]) else { return }
+            ranking.removeLast()
+        }
+        var lower = 0, upper = ranking.count
+        while lower < upper {
+            let middle = (lower + upper) / 2
+            if precedes(reading, ranking[middle]) { upper = middle }
+            else { lower = middle + 1 }
+        }
+        ranking.insert(reading, at: lower)
     }
 
     private func diskRate(_ current: [UInt64: SystemActivityIOCounters]?, previous: [UInt64: SystemActivityIOCounters]?, elapsed: Double) -> SystemActivityRate? {
-        guard let current, let previous, !current.isEmpty, current.keys.sorted() == previous.keys.sorted() else { return nil }
+        guard let current, let previous, !current.isEmpty, current.count == previous.count else { return nil }
         var read: Double = 0, write: Double = 0
         for (id, counters) in current {
             guard let old = previous[id], let rate = counters.rate(since: old, elapsed: elapsed) else { return nil }

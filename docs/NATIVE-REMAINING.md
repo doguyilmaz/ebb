@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.226 /472** brings System activity into the shared workspace. Each sample publishes one coherent update, current source status stays beside the graphs and resumed charts break the line across pauses. The bounded rankings retain the same ordering and reduce work for large process inventories. Two foreground replays verified pause, memory ranking, expansion, Escape and return. [Comparison and measurements](qa/native-system-activity.md#one-workspace-and-one-publication-per-reading).
+
 Checkpoint **0.8.225 /471** carries the workspace frame into Homebrew. The selected package stays open after a verified update leaves the filtered list. View package returns to the operation target, and a failed final read requires a new inventory before another package change. Two foreground replays and a separate recovery check passed with injected package responses. [Comparison and evidence](qa/native-homebrew-progress.md#keep-the-updated-package-in-view).
 
 Checkpoint **0.8.224 /470** carries the workspace frame into Removed files. A completed cleanup opens its own records and can return to the previous filters. Restore progress and failures belong to the selected file. Two foreground replays verified the two-file handoff and restoration. Occupied destinations and missing Trash items were refused in separate live controls. [Comparison and evidence](qa/native-operation-history.md#follow-a-cleanup-to-its-records).

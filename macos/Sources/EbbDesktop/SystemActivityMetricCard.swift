@@ -14,14 +14,12 @@ struct SystemActivityMetricCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: metric.symbol).foregroundStyle(metric.color).accessibilityHidden(true)
-                Text(metric.title).font(EbbTheme.heading)
+                Text(metric.title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
-                Button(action: toggleExpansion) { Image(systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(expanded ? "Restore activity overview" : "Expand \(metric.title) chart")
-                    .help(expanded ? "Back to overview · Esc" : "Expand chart in this pane")
+                if expanded { expansionButton.keyboardShortcut(.cancelAction) }
+                else { expansionButton }
             }
-            values.frame(maxWidth: expanded ? 360 : .infinity, alignment: .leading).frame(height: 54, alignment: .topLeading)
+            values.frame(maxWidth: expanded ? 360 : .infinity, alignment: .leading).frame(height: 63, alignment: .topLeading)
             SystemActivitySparkline(points: points, metric: metric, expanded: expanded)
                 .frame(maxHeight: .infinity, alignment: .center)
             HStack(spacing: 8) {
@@ -37,8 +35,15 @@ struct SystemActivityMetricCard: View {
                         }
                 }
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 16)
-        }.padding(18).background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(EbbTheme.line, lineWidth: 1))
+        }.padding(expanded ? 24 : 18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var expansionButton: some View {
+        Button(action: toggleExpansion) {
+            Image(systemName: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+        }.buttonStyle(.borderless)
+            .accessibilityLabel(expanded ? "Restore activity overview" : "Expand \(metric.title) chart")
+            .help(expanded ? "Back to overview · Esc" : "Expand chart in this pane")
     }
 
     @ViewBuilder private var values: some View {
@@ -59,15 +64,21 @@ struct SystemActivityMetricCard: View {
                 if let memory = snapshot?.memory { SystemActivityPressureLabel(pressure: memory.pressure) }
                 else { Text(missingCaption(available: false)).font(.system(size: 12)).foregroundStyle(EbbTheme.muted).lineLimit(1) }
             }
-        case .disk: rates(snapshot?.diskRate, first: "Read", second: "Write")
-        case .network: rates(snapshot?.networkRate, first: "Down", second: "Up")
+        case .disk: rates(snapshot?.diskRate, first: "Read", second: "Write", source: nil)
+        case .network: rates(snapshot?.networkRate, first: "Down", second: "Up", source: snapshot?.networkName)
         }
     }
 
-    private func rates(_ rate: SystemActivityRate?, first: String, second: String) -> some View {
-        VStack(spacing: 5) {
+    private func rates(_ rate: SystemActivityRate?, first: String, second: String, source: String?) -> some View {
+        let available = metric == .disk ? snapshot?.diskCountersAvailable == true : source != nil
+        let caption = rate == nil ? missingCaption(available: available) : source
+        return VStack(alignment: .leading, spacing: 4) {
             rateRow(first, value: rate?.read, color: metric.color)
             rateRow(second, value: rate?.write, color: metric.secondaryColor)
+            if let caption {
+                Text(caption).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(1).truncationMode(.middle).help(caption)
+            }
         }
     }
 
@@ -85,11 +96,7 @@ struct SystemActivityMetricCard: View {
     private var scale: String {
         if metric == .memory, let memory = snapshot?.memory, memory.total > 0 { return "0–\(SystemActivityFormat.memory(memory.total))" }
         if metric == .cpu || metric == .memory { return "0–100%" }
-        guard points.contains(where: { metric.values($0).0 != nil || metric.values($0).1 != nil }) else {
-            if snapshot == nil { return phase == .loading ? "Starting…" : "Unavailable" }
-            let available = metric == .disk ? snapshot?.diskCountersAvailable == true : snapshot?.networkName != nil
-            return available ? "Waiting for a rate" : "Unavailable"
-        }
+        guard points.contains(where: { metric.values($0).0 != nil || metric.values($0).1 != nil }) else { return "" }
         return "0–\(SystemActivityFormat.rate(metric.upperBound(points)))"
     }
 

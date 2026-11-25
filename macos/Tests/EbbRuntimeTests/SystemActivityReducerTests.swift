@@ -70,6 +70,32 @@ struct SystemActivityReducerTests {
         #expect(value.readableProcesses == 500)
     }
 
+    @Test func boundedRanksMatchAFullSortAcrossMissingRatesAndTies() {
+        var reducer = SystemActivityReducer()
+        let processes = (1...257).reversed()
+        func counter(_ id: Int, time: Double, cpu: UInt64?) -> SystemActivityProcessCounter {
+            .init(id: .init(pid: Int32(id), startSeconds: 1), name: "Owned process",
+                  cpuNanoseconds: cpu, sampledAt: time, residentBytes: UInt64(id % 7))
+        }
+        _ = reducer.append(sample(1, processes: processes.map { counter($0, time: 1, cpu: 0) }))
+        let current = processes.map { id in counter(id, time: 3, cpu: id % 9 == 0 ? nil : UInt64(id % 5) * 1_000_000_000) }
+        let ranked = reducer.append(sample(3, processes: current))
+        let memoryOrder = current.sorted {
+            if $0.residentBytes != $1.residentBytes { return $0.residentBytes > $1.residentBytes }
+            return $0.id.pid < $1.id.pid
+        }
+        let cpuOrder = memoryOrder.sorted {
+            switch ($0.cpuNanoseconds, $1.cpuNanoseconds) {
+            case (.some(let first), .some(let second)): return first > second
+            case (.some, .none): return true
+            default: return false
+            }
+        }
+        #expect(ranked.topCPU.map(\.id) == cpuOrder.prefix(20).map(\.id))
+        #expect(ranked.topMemory.map(\.id) == memoryOrder.prefix(20).map(\.id))
+        #expect(ranked.topCPU.allSatisfy { $0.cpuPercent == 200 })
+    }
+
     @Test func timebaseConversionUsesWideMultiplicationWithoutOverflow() {
         let arm = SystemActivityTimebase(numerator: 125, denominator: 3)
         #expect(arm.nanoseconds(4_800_000) == 200_000_000)

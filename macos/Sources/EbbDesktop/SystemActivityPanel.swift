@@ -22,10 +22,9 @@ struct SystemActivityPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .center, spacing: 16) {
-                EbbPageHeading(title: "System activity", subtitle: "What’s using your Mac right now.")
-                Spacer(minLength: 12)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                EbbPageHeading(title: "System activity", subtitle: "See what’s using CPU, memory, disk and network.")
                 VStack(alignment: .trailing, spacing: 5) {
                     if case .unavailable(let message) = phase {
                         Button { showingFailure.toggle() } label: { Label("Readings unavailable", systemImage: "exclamationmark.circle") }
@@ -33,13 +32,13 @@ struct SystemActivityPanel: View {
                             .font(.system(size: 13, weight: .medium)).help("Why readings stopped")
                             .popover(isPresented: $showingFailure) { failureDetails(message) }
                     } else {
-                        Text(status).font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.muted)
+                        Text(status).font(EbbTheme.caption.weight(.medium)).foregroundStyle(phase == .live ? EbbTheme.tide : EbbTheme.secondary)
                     }
                     if let snapshot {
-                        Text("Read at \(snapshot.capturedAt.formatted(date: .omitted, time: .standard))")
-                            .font(.system(size: 12)).monospacedDigit().foregroundStyle(EbbTheme.muted)
+                        Text("\(phase == .live ? "Read at" : "Last read at") \(snapshot.capturedAt.formatted(date: .omitted, time: .standard))")
+                            .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.muted)
                     }
-                }
+                }.frame(width: 153, alignment: .trailing)
                 if case .unavailable = phase { Button("Try again", action: retry) }
                 else {
                     Button(action: togglePause) { Label(paused ? "Resume" : "Pause", systemImage: paused ? "play.fill" : "pause.fill") }
@@ -49,29 +48,41 @@ struct SystemActivityPanel: View {
                     .buttonStyle(.borderless).help("About these readings")
                     .accessibilityLabel("About activity readings")
                     .popover(isPresented: $showingGuide) { SystemActivityGuide() }
-            }.frame(height: 56)
+            }.padding(.horizontal, 24).frame(height: 78)
 
-            if let expanded = presentation.expanded {
-                SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { changeExpansion(nil) }
-                    .frame(maxHeight: .infinity).transition(.opacity)
-            } else {
-                HStack(spacing: 16) {
-                    ForEach(SystemActivityMetric.allCases) { metric in
-                        SystemActivityMetricCard(metric: metric, snapshot: snapshot, points: history.points, phase: phase) { changeExpansion(metric) }
-                            .frame(maxWidth: .infinity)
-                    }
-                }.frame(height: 212)
-                SystemActivityProcesses(snapshot: snapshot, phase: phase, state: presentation.processes).frame(maxHeight: .infinity)
-            }
-        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ZStack {
+                if let expanded = presentation.expanded {
+                    SystemActivityMetricCard(metric: expanded, snapshot: snapshot, points: history.points, phase: phase, expanded: true) { changeExpansion(nil) }
+                        .transition(.opacity)
+                } else {
+                    overview.transition(.opacity)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(StorageWorkspacePanel())
+                .padding(.horizontal, StorageWorkspaceLayout.inset)
+                .padding(.bottom, StorageWorkspaceLayout.bottomInset)
+        }
             .onExitCommand { presentation.expanded = nil }
             .onChange(of: phase) { _ in showingFailure = false }
+    }
+
+    private var overview: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(SystemActivityMetric.allCases) { metric in
+                    if metric != .cpu { WorkspaceDivider(axis: .vertical) }
+                    SystemActivityMetricCard(metric: metric, snapshot: snapshot, points: history.points, phase: phase) { changeExpansion(metric) }
+                }
+            }.frame(height: 214)
+            WorkspaceDivider()
+            SystemActivityProcesses(snapshot: snapshot, phase: phase, state: presentation.processes)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var status: String {
         switch phase {
         case .loading: "Starting new readings…"
-        case .live: "Live · every 2 seconds"
+        case .live: "Live readings"
         case .paused: "Paused"
         case .unavailable: "Readings unavailable"
         }

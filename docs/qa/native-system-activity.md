@@ -1,4 +1,35 @@
-# Native system activity — 0.8.16 / 262
+# Native system activity
+
+## One workspace and one publication per reading
+
+Build **0.8.226 /472** puts the four live graphs and process list in the shared ebb workspace frame. The primary network interface sits beside the network readings. The chart status distinguishes an unavailable source from one awaiting another reading, even if older values still form a line. Paused and failed views label the time of the last successful reading. Expanded graphs use the same frame.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Each sample published readings, history and phase separately | One publication provides the readings, graph data and live state together | The workspace sees the matching values in one update. |
+| A short pause could connect the memory line across the unobserved interval | A new sampling session starts a separate line segment | The chart does not imply measurements were taken during the pause. |
+| Older nonempty disk or network history could hide why the current value was absent | Current-source availability stays next to the values | Readings from the previous source remain available as history. |
+| The reducer built a full display array and sorted it twice | Each pass keeps the highest 20 for CPU and memory as it reads the process measurements | Large process inventories need fewer ranking operations and temporary result entries. |
+
+Mounted light and dark test views hold a 251-point process viewport at the declared minimum through normal, paused, failed and long-name states. The tests check that missing disk and network readings stay visible over previously populated charts. [Build 471](images/activity471-light.png), [build 472](images/activity472-light.png), [expanded chart](images/activity472-expanded-dark.png).
+
+Four alternating pairs of optimized reducer-only runs used the same synthetic raw samples for each process count. Each run timed 245 warm reductions. The checksums of the ordered CPU and memory IDs matched. The test suite separately checks the full-sort order with ties and missing rates.
+
+| Raw process count | Previous median | New median | Previous p95 | New p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 512 | 89.8 µs | 90.0 µs | 100.0 µs | 101.1 µs |
+| 4,096 | 783.1 µs | 651.4 µs | 854.0 µs | 713.8 µs |
+| 16,384 | 3,388.7 µs | 2,622.1 µs | 3,725.1 µs | 2,882.9 µs |
+
+The table reports medians of the four per-run summaries. These are warm calculation measurements and exclude access to macOS counters and UI drawing.
+
+The foreground fixture used the current Swift UI and the exact helper from the prepared package. Pause held the displayed last-read time while the rank and chart changed. Resume published a new time. The initial run found an Escape shortcut that missed a chart without focused content. A replay then reproduced the process table keeping the CPU rank when a baseline yielded identical CPU and memory rows. The final shortcut attaches to the restore button, and the native table observes rank changes even when its rows compare equal. A mounted regression checks that the updated rank publishes the correct accessibility label and copy action.
+
+Two final foreground replays passed 33 actions and checks each, including Storage → System activity, Pause, Memory ranking, expansion, Escape, Resume, navigation away and return. The full Swift run before the final two UI corrections passed 860 XCTest and 277 Swift Testing functions, with seven optional skips. All 32 focused System activity functions passed on the final source. The exact packaged helper passed the owned app-inspection, review and restore smoke suite.
+
+The release native reader made 200 real samples on this arm64 Mac. The median was 2.86 ms and the 95th percentile was 5.02 ms with 1,038 readable processes of 1,316 listed. Process CPU measured 1.015× the independent `getrusage` result. Host send references remained 2, Mach port names 31 and open file descriptors 4. Whole-app frame timing, VoiceOver speech and lifetime allocation measurements remain open. Both prepared apps passed strict signature validation. Build 471's executable, helper and metadata fingerprints matched their saved values. The inactive build, fixture and render trees represented 1.69 GB of allocated blocks when removed.
+
+## Initial native activity implementation
 
 Implemented in the existing `feat/native-workspace` checkout on 2026-11-14. This adds a read-only native status workflow from the agreed free Mole CLI scope. It does not claim full reference parity or a general performance improvement.
 

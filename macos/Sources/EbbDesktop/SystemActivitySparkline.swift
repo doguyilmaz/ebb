@@ -22,7 +22,7 @@ struct SystemActivitySparkline: View {
                 for point in points {
                     let pair = metric.values(point)
                     guard let value = series == 0 ? pair.0 : pair.1, value.isFinite else { connected = false; continue }
-                    if let previousTime, point.uptime - previousTime > 10 { connected = false }
+                    if point.startsSession || (previousTime.map { point.uptime - $0 > 10 } ?? false) { connected = false }
                     let position = CGPoint(x: size.width * min(1, max(0, (point.uptime - start) / span)), y: 4 + (size.height - 8) * (1 - min(1, max(0, value / top))))
                     if connected { path.addLine(to: position) } else { path.move(to: position) }
                     connected = true

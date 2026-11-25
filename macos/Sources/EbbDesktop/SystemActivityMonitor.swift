@@ -4,9 +4,10 @@ import Foundation
 
 @MainActor
 final class SystemActivityMonitor: ObservableObject {
-    @Published private(set) var latest: SystemActivitySnapshot?
-    @Published private(set) var history = SystemActivityHistory()
-    @Published private(set) var phase: SystemActivityPhase = .loading
+    @Published private(set) var reading = SystemActivityReading()
+    var latest: SystemActivitySnapshot? { reading.latest }
+    var history: SystemActivityHistory { reading.history }
+    var phase: SystemActivityPhase { reading.phase }
     private let read: @Sendable (Bool) async throws -> SystemActivitySnapshot
     private let wait: @Sendable () async throws -> Void
     private var request = UUID()
@@ -21,12 +22,13 @@ final class SystemActivityMonitor: ObservableObject {
     }
 
     func observe() async {
+        guard !Task.isCancelled else { return }
         let id = UUID()
         request = id
-        phase = .loading
+        setPhase(.loading)
         var first = true
         defer {
-            if request == id, phase == .live || phase == .loading { phase = .paused }
+            if request == id, phase == .live || phase == .loading { setPhase(.paused) }
         }
         do {
             while !Task.isCancelled {
@@ -35,17 +37,21 @@ final class SystemActivityMonitor: ObservableObject {
                 guard request == id else { return }
                 guard snapshot.uptime.isFinite else { throw SystemActivityReadError.invalidSample }
                 guard snapshot.hasReadings else { throw SystemActivityReadError.unavailable }
+                var nextHistory = history
+                nextHistory.append(SystemActivityPoint(snapshot, startsSession: first))
                 first = false
-                latest = snapshot
-                history.append(SystemActivityPoint(snapshot))
-                phase = .live
+                reading = SystemActivityReading(latest: snapshot, history: nextHistory, phase: .live)
                 try await wait()
             }
         } catch is CancellationError {
         } catch {
-            if !Task.isCancelled, request == id { phase = .unavailable(error.localizedDescription) }
+            if !Task.isCancelled, request == id { setPhase(.unavailable(error.localizedDescription)) }
         }
     }
 
-    func suspend() { request = UUID(); phase = .paused }
+    func suspend() { request = UUID(); setPhase(.paused) }
+
+    private func setPhase(_ phase: SystemActivityPhase) {
+        if reading.phase != phase { reading.phase = phase }
+    }
 }
