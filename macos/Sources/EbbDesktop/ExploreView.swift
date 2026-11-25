@@ -12,6 +12,7 @@ struct ExploreView: View {
     @AppStorage("explore.fileAge") private var fileAge = 0
     @State private var largeFilesRetry = 0
     @State private var directoryRetry = 0
+    @State private var reviewAfterDetail: BrowseDetailReview?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct DirectoryTaskID: Equatable {
@@ -85,9 +86,19 @@ struct ExploreView: View {
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
-        .sheet(item: $state.detailTarget) { target in
-            PathDetailView(store: store, target: target).id(target.id)
+        .sheet(item: $state.detailTarget, onDismiss: openDetailReview) { target in
+            PathDetailView(store: store, target: target) {
+                guard let review = BrowseDetailReview(store: store, path: target.path) else { return }
+                reviewAfterDetail = review
+                state.detailTarget = nil
+            }.id(target.id)
         }
+    }
+
+    private func openDetailReview() {
+        guard let review = reviewAfterDetail else { return }
+        reviewAfterDetail = nil
+        Task { await review.open(in: store) }
     }
 
     private var header: some View {

@@ -81,7 +81,7 @@ final class PathDetailLayoutTests: XCTestCase {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             defer { window.contentView = nil }
             host.layoutSubtreeIfNeeded()
-            let initial = try RenderedViewText.frames(in: host, labels: ["Done", "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable"])
+            let initial = try RenderedViewText.frames(in: host, labels: ["Done", "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable", "Show in Finder"])
             XCTAssertNotNil(initial["Done"])
             XCTAssertNotNil(initial["Add to cleanup"])
             let doneRegion = CGRect(x: PathDetailLayout.file.size.width - 90, y: 25, width: 75, height: 52)
@@ -98,15 +98,26 @@ final class PathDetailLayoutTests: XCTestCase {
                 XCTAssertNotNil(current["Done"])
                 XCTAssertEqual(try pixels(in: host, rect: doneRegion), donePixels, "The Done control's painted region must not move during detail state changes")
             }
-            let buttonRegion = CGRect(x: PathDetailLayout.file.size.width - 210, y: PathDetailLayout.file.size.height - 56, width: 200, height: 44)
-            let edges = try RenderedHeadingPixels.leadingEdges(in: host, headings: [buttonRegion], minimumContrast: 0.025)
-            let top = try RenderedViewPixels.firstInkRow(in: host, topRect: buttonRegion, contrast: 0.025)
             store.togglePath(item.path)
+            store.selectedPaths.insert("/SampleDisk/Another.zip")
+            store.selectedFindings.insert("cache")
             host.layoutSubtreeIfNeeded()
-            let selected = try RenderedViewText.frames(in: host, labels: ["Remove from cleanup"])
-            XCTAssertNotNil(selected["Remove from cleanup"])
-            XCTAssertEqual(try RenderedHeadingPixels.leadingEdges(in: host, headings: [buttonRegion], minimumContrast: 0.025), edges)
-            XCTAssertEqual(try RenderedViewPixels.firstInkRow(in: host, topRect: buttonRegion, contrast: 0.025), top)
+            let selected = try RenderedViewText.frames(in: host, labels: ["Remove from cleanup", "Review 3 selected", "Show in Finder", "Done"])
+            let primary = try XCTUnwrap(selected["Review 3 selected"])
+            let remove = try XCTUnwrap(selected["Remove from cleanup"])
+            let reveal = try XCTUnwrap(selected["Show in Finder"])
+            let add = try XCTUnwrap(initial["Add to cleanup"])
+            let initialReveal = try XCTUnwrap(initial["Show in Finder"])
+            XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
+            XCTAssertEqual(try pixels(in: host, rect: doneRegion), donePixels)
+            // OCR reports the ink rather than the control frame and can vary
+            // by a pixel around glyphs rendered in a changed window state.
+            XCTAssertEqual(reveal.midX, initialReveal.midX, accuracy: 2)
+            XCTAssertEqual(reveal.midY, initialReveal.midY, accuracy: 2)
+            XCTAssertEqual(primary.midX, add.midX, accuracy: 2)
+            XCTAssertEqual(primary.midY, add.midY, accuracy: 2)
+            XCTAssertLessThan(reveal.maxX, remove.minX)
+            XCTAssertLessThan(remove.maxX, primary.minX)
         }
     }
 
@@ -121,7 +132,7 @@ final class PathDetailLayoutTests: XCTestCase {
                 .environment(\.colorScheme, scheme)
             let (host, window) = AppLibraryFixture.mount(panel, size: PathDetailLayout.file.size, appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            let labels = ["Cloud location", "Add to cleanup", "Show in Finder", "Remove from cleanup"]
+            let labels = ["Cloud location", "Add to cleanup", "Show in Finder", "Remove from cleanup", "Review 2 selected"]
             let initial = try RenderedViewText.frames(in: host, labels: labels)
             XCTAssertNotNil(initial["Cloud location"])
             XCTAssertNotNil(initial["Show in Finder"])
@@ -135,6 +146,7 @@ final class PathDetailLayoutTests: XCTestCase {
             XCTAssertNotNil(selected["Cloud location"])
             XCTAssertNotNil(selected["Remove from cleanup"])
             XCTAssertNil(selected["Add to cleanup"])
+            XCTAssertNil(selected["Review 2 selected"])
             store.togglePath(item.path, cloudProtected: true)
             XCTAssertEqual(store.selectedPaths, ["/elsewhere/keep"])
             XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)

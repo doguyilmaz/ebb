@@ -8,6 +8,7 @@ struct PathDetailPanel: View {
     var layout: PathDetailLayout = .standard
     let dismiss: () -> Void
     let retry: () -> Void
+    var review: () -> Void = {}
     @State private var showsLocation = false
     @State private var showsNote = false
 
@@ -139,7 +140,7 @@ struct PathDetailPanel: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Button { store.reveal(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
                 .disabled(item == nil)
             if item?.kind == "dir" {
@@ -151,12 +152,25 @@ struct PathDetailPanel: View {
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                     .help(CloudCleanup.explanation)
             }
-            if item?.cloudProtected != true || selected {
-                Button { store.togglePath(path, cloudProtected: item?.cloudProtected == true) } label: {
-                    Text(selected ? "Remove from cleanup" : "Add to cleanup").frame(width: 144)
-                }.buttonStyle(EbbButtonStyle(tone: selected ? .secondary : .primary))
-                    .disabled(item == nil)
-                    .help("Choose items here, then review the cleanup before anything is removed.")
+            if selected {
+                Button("Remove from cleanup") {
+                    store.togglePath(path, cloudProtected: item?.cloudProtected == true)
+                }.disabled(item == nil)
+            }
+            if item?.cloudProtected != true {
+                if selected {
+                    let count = store.selectedPaths.count + store.selectedFindings.count
+                    Button(action: review) {
+                        Text("Review \(count.formatted()) selected").frame(minWidth: 144)
+                    }.buttonStyle(EbbButtonStyle(tone: .primary))
+                        .disabled(item == nil || store.client == nil || store.status?.last == nil || store.working)
+                        .help("See every selected item and its cleanup action before confirming.")
+                } else {
+                    Button { store.togglePath(path, cloudProtected: item?.cloudProtected == true) } label: {
+                        Text("Add to cleanup").frame(minWidth: 144)
+                    }.buttonStyle(EbbButtonStyle(tone: .primary))
+                        .disabled(item == nil)
+                }
             }
         }.padding(.horizontal, 24).frame(height: 70)
     }

@@ -657,8 +657,12 @@ final class EbbStore: ObservableObject {
         else if !cloudProtected { selectedPaths.insert(path) }
     }
 
+    var cleanupSelection: PlanRequest {
+        .init(findingIds: selectedFindings.sorted(), paths: selectedPaths.sorted(), source: "ui")
+    }
+
     func reviewSelection() async {
-        await plan(.init(findingIds: selectedFindings.sorted(), paths: selectedPaths.sorted(), source: "ui"))
+        await plan(cleanupSelection)
     }
 
 
