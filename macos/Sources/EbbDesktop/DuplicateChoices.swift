@@ -68,9 +68,29 @@ final class DuplicateChoices: ObservableObject {
         compared[group.id] = path
     }
 
-    func comparison(in group: DuplicateGroup, keeping currentKeeper: String? = nil) -> DuplicateCopy? {
+    func comparison(in group: DuplicateGroup, keeping currentKeeper: String? = nil, comparing currentComparisons: [String: String]? = nil) -> DuplicateCopy? {
         let keeper = currentKeeper ?? group.copyToKeep(preferred: kept[group.id])?.path
-        return group.copies.first { $0.path == compared[group.id] && $0.path != keeper }
-            ?? group.copies.first { $0.path != keeper }
+        return comparisonIndex(in: group, keeping: keeper, preferred: (currentComparisons ?? compared)[group.id]).map { group.copies[$0] }
+    }
+
+    func comparisonPair(in group: DuplicateGroup) -> DuplicateComparisonPair? {
+        guard let keeper = group.copyToKeep(preferred: kept[group.id]),
+              let keptIndex = group.copies.firstIndex(where: { $0.path == keeper.path }),
+              let comparedIndex = comparisonIndex(in: group, keeping: keeper.path, preferred: compared[group.id]) else { return nil }
+        return DuplicateComparisonPair(copies: group.copies, keptIndex: keptIndex, comparedIndex: comparedIndex)
+    }
+
+    func stepComparison(in group: DuplicateGroup, forward: Bool, revision: Int) {
+        guard revision == resultRevision, let pair = comparisonPair(in: group),
+              let path = forward ? pair.nextPath : pair.previousPath else { return }
+        focus(group, copy: path)
+    }
+
+    private func comparisonIndex(in group: DuplicateGroup, keeping keeper: String?, preferred: String?) -> Int? {
+        if let path = preferred, path != keeper,
+           let index = group.copies.firstIndex(where: { $0.path == path }) {
+            return index
+        }
+        return group.copies.firstIndex { $0.path != keeper }
     }
 }

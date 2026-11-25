@@ -36,13 +36,16 @@ struct DuplicateComparisonWorkspace: View {
                     .background(EbbTheme.paper.opacity(0.5))
                 Divider()
             }
-            if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
-                let extraCount = group.copies.lazy.filter { $0.path != keeper.path }.count
+            if let group = selected, let pair = choices.comparisonPair(in: group) {
+                let extraCount = pair.extraCount
+                let keeper = pair.kept
+                let other = pair.compared
                 let copies = [keeper, other]
                 let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
                 let showLocations = enlarged && !hasPreview
                 let identityHeight: CGFloat = showLocations ? 158 : 99
-                let fixedHeight = 2 * inset + 24 + spacing + identityHeight + (enlarged ? 0 : spacing + 20 + 8)
+                let showsCopyBar = !enlarged || extraCount > 1
+                let fixedHeight = 2 * inset + 24 + spacing + identityHeight + (showsCopyBar ? spacing + 20 : 0) + (enlarged ? 0 : 8)
                 let rowHeight = DuplicateFilesOutline.comparisonRowHeight
                 let readingHeight = min(3 * rowHeight, max(2 * rowHeight, geometry.size.height / 3))
                 let minimumRowsHeight = enlarged ? 0 : readingHeight + DuplicateFilesOutline.comparisonBottomInset
@@ -76,12 +79,20 @@ struct DuplicateComparisonWorkspace: View {
                     }.frame(width: contentWidth, height: identityHeight, alignment: .topLeading)
                         .overlay { WorkspaceDivider(axis: .vertical) }
                         .padding(.top, spacing)
-                    if !enlarged {
+                    if showsCopyBar {
                         HStack {
-                            Text("All copies").font(.system(size: 14, weight: .semibold))
+                            if !enlarged {
+                                Text("All copies").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                            }
                             Spacer()
-                            Text("Select an extra copy to compare.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                            if extraCount > 1 {
+                                DuplicateComparisonNavigation(pair: pair) { forward in
+                                    choices.stepComparison(in: group, forward: forward, revision: revision)
+                                }
+                            }
                         }.frame(width: contentWidth, height: 20).padding(.top, spacing)
+                    }
+                    if !enlarged {
                         DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }

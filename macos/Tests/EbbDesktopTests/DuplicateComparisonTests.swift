@@ -124,6 +124,36 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(choices.comparison(in: refreshed)?.path, refreshed.copies[1].path)
     }
 
+    func testComparisonStepsOverTheKeeperWithoutChangingTheReviewAndRejectsAnOldResult() throws {
+        let choices = DuplicateChoices(), match = group(1, count: 5)
+        let originals = match.copies.map(\.path)
+        choices.keep(originals[2], in: match)
+        let revision = choices.resultRevision
+        let extras = [originals[0], originals[1], originals[3], originals[4]]
+
+        choices.stepComparison(in: match, forward: false, revision: revision)
+        for (index, path) in extras.enumerated() {
+            let pair = try XCTUnwrap(choices.comparisonPair(in: match))
+            XCTAssertEqual(pair.kept.path, originals[2])
+            XCTAssertEqual(pair.compared.path, path)
+            XCTAssertEqual(pair.position, index + 1)
+            XCTAssertEqual(pair.extraCount, extras.count)
+            XCTAssertEqual(pair.previousPath, index == 0 ? nil : extras[index - 1])
+            XCTAssertEqual(pair.nextPath, index + 1 == extras.count ? nil : extras[index + 1])
+            choices.stepComparison(in: match, forward: true, revision: revision)
+        }
+        XCTAssertEqual(choices.comparison(in: match)?.path, originals[4], "The last copy must not wrap")
+        choices.stepComparison(in: match, forward: false, revision: revision)
+        choices.stepComparison(in: match, forward: false, revision: revision)
+        XCTAssertEqual(choices.comparison(in: match)?.path, originals[1])
+        XCTAssertEqual(match.extraPaths(keeping: choices.kept[match.id]), extras)
+
+        choices.resetResultChoices(for: .init(root: "/SampleDisk", time: "new", groups: [match]))
+        choices.stepComparison(in: match, forward: true, revision: revision)
+        XCTAssertTrue(choices.compared.isEmpty)
+        XCTAssertTrue(choices.kept.isEmpty)
+    }
+
     func testKeepingTheComparedThirdCopyLeavesThePreviousKeeperInView() throws {
         let choices = DuplicateChoices(), group = group(1)
         let coordinator = DuplicateOutlineCoordinator(choices: choices); coordinator.showsGroups = false

@@ -20,12 +20,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var keptPaths: [String: String] = [:]
     private var comparisonPath: String?
     private var updating = false
-    private var choiceObservation: AnyCancellable?
+    private var choiceObservations: Set<AnyCancellable> = []
 
     init(choices: DuplicateChoices) {
         self.choices = choices
         super.init()
-        choiceObservation = choices.$kept.sink { [weak self] kept in
+        choices.$kept.sink { [weak self] kept in
             guard let self else { return }
             // @Published emits the incoming value before the property changes.
             // Use that value so AppKit and the review request agree immediately.
@@ -33,7 +33,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 paths[group.id] = group.copyToKeep(preferred: kept[group.id])?.path
             }
             refreshVisibleChoices()
-        }
+        }.store(in: &choiceObservations)
+        choices.$compared.sink { [weak self] compared in
+            guard let self, !presentedGroups else { return }
+            // Pager changes come from SwiftUI without an outline selection event.
+            refreshVisibleChoices(comparing: compared)
+        }.store(in: &choiceObservations)
     }
 
     func update(_ groups: [DuplicateGroup], root: String? = nil) {
@@ -117,7 +122,6 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func outlineViewSelectionDidChange(_ notification: Notification) {
         guard !updating, let node = selectedNode, let (group, copy) = currentSelection(node) else { return }
         choices.focus(group, copy: copy?.path)
-        refreshVisibleChoices()
     }
 
     private var selectedNode: DuplicateOutlineNode? {
@@ -278,23 +282,25 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         button.toolTip = kept ? "This copy stays on your Mac" : "Keep this copy instead"
     }
 
-    private func refreshVisibleChoices() {
-        updateComparisonPath()
+    private func refreshVisibleChoices(comparing compared: [String: String]? = nil) {
+        updateComparisonPath(comparing: compared)
         guard let table else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound {
             guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell,
                   let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
-            configure(cell.keepCell.button, node: node)
-            cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path)
+            if compared == nil {
+                configure(cell.keepCell.button, node: node)
+                cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path)
+            }
             cell.comparisonMarker.isHidden = copy.path != comparisonPath
         }
     }
 
-    private func updateComparisonPath() {
+    private func updateComparisonPath(comparing compared: [String: String]? = nil) {
         comparisonPath = presentedGroups ? nil : groups.first.flatMap { group in
-            choices.comparison(in: group, keeping: keptPaths[group.id])?.path
+            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared)?.path
         }
     }
 

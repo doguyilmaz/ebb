@@ -16,6 +16,46 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(table.visibleRect.maxY, fourth.maxY, "The compact file comparison should make room for four complete copy rows")
     }
 
+    func testCopyNavigationFitsBothLayoutsAndPreservesTheListPosition() async throws {
+        let match = group("Session tracking and invoices — İstanbul 東京", extension: "dat")
+        for dark in [false, true] {
+            let choices = DuplicateChoices()
+            let (host, window) = mount([match], choices: choices, width: 1064, height: 454, dark: dark)
+            defer { window.contentView = nil }
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 150))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let readingPosition = scroll.contentView.bounds.origin
+            let viewport = scroll.convert(scroll.bounds, to: host)
+            XCTAssertGreaterThan(readingPosition.y, 100)
+            let nextCopy = try XCTUnwrap(table.view(atColumn: 0, row: 2, makeIfNecessary: false) as? DuplicateCopyRowCell)
+            XCTAssertTrue(nextCopy.comparisonMarker.isHidden)
+
+            choices.stepComparison(in: match, forward: true, revision: choices.resultRevision)
+            XCTAssertFalse(nextCopy.comparisonMarker.isHidden, "The on-screen native row must update with the comparison")
+            await Task.yield(); host.layoutSubtreeIfNeeded()
+            let label = "Extra copy 2 of 11"
+            let compact = try RenderedViewText.frames(in: host, labels: [label, "All copies"])
+            XCTAssertNotNil(compact[label]); XCTAssertNotNil(compact["All copies"])
+            XCTAssertEqual(scroll.contentView.bounds.origin, readingPosition)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+
+            choices.comparisonExpanded = true
+            await Task.yield(); host.layoutSubtreeIfNeeded()
+            choices.stepComparison(in: match, forward: true, revision: choices.resultRevision)
+            await Task.yield(); host.layoutSubtreeIfNeeded()
+            let expanded = "Extra copy 3 of 11"
+            let frames = try RenderedViewText.frames(in: host, labels: [expanded, "All copies", "Review 11 extra copies"])
+            XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[expanded])))
+            XCTAssertNotNil(frames["Review 11 extra copies"])
+            XCTAssertNil(frames["All copies"])
+            XCTAssertNil(AppLibraryFixture.views(host).first { $0 is DuplicateOutlineView })
+            XCTAssertEqual(Set(AppLibraryFixture.views(host).compactMap { ($0 as? DuplicateCaptionView)?.path }),
+                           Set([match.copies[0].path, match.copies[3].path]))
+        }
+    }
+
     func testSwitchingToMediaKeepsTheNativeListTopAndRestoresEachMatchPosition() async throws {
         let file = group("Session tracking and invoices — İstanbul 東京", extension: "dat")
         let media = group("Travel photos from København", extension: "png", stamped: true)
