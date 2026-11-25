@@ -82,6 +82,80 @@ final class ImageSearchLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(store.imageChoices.previews.decodedBytes, 32 * 1_048_576)
         await store.stop()
     }
+    func testEnlargedVisualResultsShowPositionAndRestoreAnOffscreenCandidate() async throws {
+        let (store, _) = try await ImageSearchLayoutFixture.store(count: 2000)
+        let choices = store.imageChoices
+        let result = try XCTUnwrap(store.imageSearch.phase.displayed)
+        let index = 1489
+        choices.selectedPath = result.comparison.ranked[index].candidate.path
+        choices.expanded = true
+        let (host, window) = mount(store, width: 900, dark: false)
+        defer { window.contentView = nil }
+        let label = "Candidate \((index + 1).formatted()) of \(result.comparison.ranked.count.formatted())"
+        let labels = try RenderedViewText.frames(in: host, labels: [label])
+        XCTAssertNotNil(labels[label], "The enlarged comparison needs a way to choose another candidate.")
+        let projection = choices.projection(for: result)
+        choices.stepCandidate(forward: true, in: projection)
+        XCTAssertEqual(choices.selectedPath, result.comparison.ranked[index + 1].candidate.path)
+        XCTAssertEqual(choices.projection(for: result).id, projection.id)
+        choices.expanded = false
+        host.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        XCTAssertEqual(table.selectedRow, index + 1)
+        XCTAssertTrue(table.visibleRect.intersects(table.rect(ofRow: index + 1)), "Restoring the list should reveal the chosen candidate.")
+        XCTAssertLessThan(AppLibraryFixture.views(table).compactMap { $0 as? ImageCandidateCell }.count, 30)
+        await store.stop()
+    }
+
+    func testCandidateNavigationStaysWithinTheCurrentFilterAndRetiresOlderActions() {
+        let choices = ImageSearchChoices()
+        let request = ImageCatalogRequest(id: "images", path: ImageSearchLayoutFixture.folder)
+        let result = ImageSearchLayoutFixture.result(request, count: 300)
+        let all = choices.projection(for: result)
+        choices.selectCandidate(at: 250, in: all)
+        let initial = choices.selectedPath
+        choices.filter = "edit 000"
+        choices.stepCandidate(forward: true, in: all)
+        XCTAssertEqual(choices.selectedPath, initial)
+
+        let filtered = choices.projection(for: result)
+        XCTAssertEqual(filtered.rows.count, 9)
+        XCTAssertEqual(filtered.selectedIndex(for: choices.selectedPath), 0)
+        choices.stepCandidate(forward: false, in: filtered)
+        XCTAssertEqual(choices.selectedPath, initial)
+        choices.stepCandidate(forward: true, in: filtered)
+        XCTAssertEqual(choices.selectedPath, filtered.rows[1].candidate.path)
+        let chosen = choices.selectedPath
+        choices.selectCandidate(at: 250, in: all)
+        XCTAssertEqual(choices.selectedPath, chosen)
+        choices.filter = ""
+        XCTAssertEqual(choices.projection(for: result).selectedIndex(for: chosen), 1)
+    }
+
+    func testPdfCandidateAndPageControlsStayInPlaceWhenTheChangeHintAppears() throws {
+        let request = ImageCatalogRequest(id: "pdf", path: ImageSearchLayoutFixture.folder, kind: .pdf)
+        let result = ImageSearchLayoutFixture.result(request, count: 2)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let choices = ImageSearchChoices()
+            let projection = choices.projection(for: result)
+            let (host, window) = AppLibraryFixture.mount(ImageComparisonWorkspace(result: result, projection: projection,
+                choices: choices, owner: ImageSearch(), reveal: { _ in }).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper),
+                size: CGSize(width: 852, height: 470), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let first = try RenderedViewText.frames(in: host, labels: ["Candidate", "Candidate 1 of 2", "Page 1 of 12"])
+            XCTAssertNotNil(first["Candidate 1 of 2"])
+            choices.stepCandidate(forward: true, in: projection)
+            host.layoutSubtreeIfNeeded()
+            let next = try RenderedViewText.frames(in: host, labels: ["Candidate", "Candidate 2 of 2", "Page 1 of 12"])
+            let candidate = try XCTUnwrap(next["Candidate 2 of 2"])
+            let page = try XCTUnwrap(next["Page 1 of 12"])
+            XCTAssertLessThan(candidate.maxX, page.minX)
+            // Compare a fixed word's painted origin across the two ordinals.
+            XCTAssertEqual(try XCTUnwrap(next["Candidate"]).minX, try XCTUnwrap(first["Candidate"]).minX, accuracy: 2)
+            XCTAssertEqual(page.midX, try XCTUnwrap(first["Page 1 of 12"]).midX, accuracy: 2)
+            XCTAssertTrue(host.bounds.contains(page))
+        }
+    }
     private func previews(_ host: NSView) throws -> [CGRect] {
         let views = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
         XCTAssertEqual(views.count, 2)

@@ -44,7 +44,7 @@ struct SimilarImagesView: View {
                     }
             }.frame(height: 40).padding(.horizontal, 24)
             if let result {
-                ImageComparisonWorkspace(result: result, rows: choices.rows(result), choices: choices, owner: owner, reveal: store.reveal)
+                ImageComparisonWorkspace(result: result, projection: choices.projection(for: result), choices: choices, owner: owner, reveal: store.reveal)
                     .id(isPDF ? result.id : "")
                     .padding(.horizontal, 24).padding(.bottom, 14)
             } else {

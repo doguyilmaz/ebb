@@ -3,15 +3,17 @@ import SwiftUI
 
 struct ImageComparisonWorkspace: View {
     let result: ImageCatalogComparisonResult
-    let rows: [ImageSimilarityComparison]
+    let projection: ImageCandidateProjection
     @ObservedObject var choices: ImageSearchChoices
     let owner: ImageSearch
     let reveal: (String) -> Void
     @State private var page = 1
-    private var selected: ImageSimilarityComparison? { rows.first { $0.candidate.path == choices.selectedPath } ?? rows.first }
     private var isPDF: Bool { result.comparison.pdfPageCount != nil }
     private var items: String { isPDF ? "PDFs" : "images" }
     var body: some View {
+        let rows = projection.rows
+        let selection = projection.selectedIndex(for: choices.selectedPath)
+        let selected = selection.map { rows[$0] }
         GeometryReader { geometry in
             let listWidth = choices.expanded ? 0.0 : floor(min(300, max(240, geometry.size.width * 0.27)))
             let detailWidth = max(0, geometry.size.width - listWidth - (choices.expanded ? 0 : 1))
@@ -21,7 +23,7 @@ struct ImageComparisonWorkspace: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack { Text("Closest first").font(EbbTheme.heading); Spacer(); Text(rows.count.formatted()).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
                         EbbSearchField(prompt: "Filter " + items, text: $choices.filter)
-                        ImageCandidateList(rows: rows, resultID: result.id, choices: choices, isPDF: isPDF)
+                        ImageCandidateList(projection: projection, choices: choices, isPDF: isPDF)
                     }.padding(16).frame(width: listWidth)
                     Divider()
                 }
@@ -29,7 +31,12 @@ struct ImageComparisonWorkspace: View {
                     HStack {
                         Text("Compare " + items).font(EbbTheme.heading).lineLimit(1)
                         Spacer(minLength: 8)
-                        if let count = result.comparison.pdfPageCount { pageControls(count: count) }
+                        if let selection {
+                            DuplicateComparisonNavigation(subject: .candidate, position: selection + 1, count: rows.count) {
+                                choices.stepCandidate(forward: $0, in: projection)
+                            }
+                        }
+                        if let count = result.comparison.pdfPageCount { pageControls(count: count, largestChange: selected?.largestDifferencePage) }
                         if choices.expanded { resizeButton.keyboardShortcut(.cancelAction) }
                         else { resizeButton }
                     }.frame(height: 24)
@@ -52,14 +59,18 @@ struct ImageComparisonWorkspace: View {
                 .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
         }.onExitCommand { choices.expanded = false }
     }
-    private func pageControls(count: Int) -> some View {
+    private func pageControls(count: Int, largestChange: Int?) -> some View {
         HStack(spacing: 8) {
-            if let target = selected?.largestDifferencePage, (1...count).contains(target) {
-                Button { page = target } label: { Image(systemName: "text.magnifyingglass") }
-                    .help("Go to the largest visual change · page \(target)")
-                    .accessibilityLabel("Go to the largest visual change on page \(target)")
-                    .disabled(page == target)
-            }
+            Group {
+                if let target = largestChange, target > 0 && target <= count {
+                    Button { page = target } label: { Image(systemName: "text.magnifyingglass") }
+                        .help("Go to the largest visual change · page \(target)")
+                        .accessibilityLabel("Go to the largest visual change on page \(target)")
+                        .disabled(page == target)
+                } else {
+                    Color.clear.accessibilityHidden(true)
+                }
+            }.frame(width: 20, height: 20)
             Button { page -= 1 } label: { Image(systemName: "chevron.left") }
                 .accessibilityLabel("Previous page in both PDFs").disabled(page <= 1)
             Text("Page \(page) of \(count)").monospacedDigit()

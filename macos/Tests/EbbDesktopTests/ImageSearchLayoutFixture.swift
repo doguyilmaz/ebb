@@ -9,11 +9,14 @@ enum ImageSearchLayoutFixture {
     static let folder = "/SampleDisk/Photos/Coastal journey — İstanbul and 東京"
     static func result(_ request: ImageCatalogRequest, count: Int = 24) -> ImageCatalogComparisonResult {
         let time = "2026-11-17T10:00:00Z"
-        let reference = preview(request.path + "/Coast — original.png", index: 0, time: time)
+        let isPDF = request.kind == .pdf
+        let suffix = isPDF ? ".pdf" : ".png"
+        let reference = preview(request.path + "/Coast — original" + suffix, index: 0, time: time)
         let ranked = (1...max(1, count)).prefix(count).map { index in
-            ImageSimilarityComparison(candidate: preview(request.path + String(format: "/Coast — edit %04d.png", index), index: index, time: time), distance: Float(index) * 0.01)
+            ImageSimilarityComparison(candidate: preview(request.path + String(format: "/Coast — edit %04d", index) + suffix,
+                index: index, time: time), distance: Float(index) * 0.01, largestDifferencePage: isPDF && index.isMultiple(of: 2) ? 12 : nil)
         }
-        return .init(id: request.id, summary: .init(root: request.path, time: time, candidates: count + 1, skipped: 1, encodedBytes: UInt64(count + 1) * 100_000, observedFiles: UInt64(count + 2), nonImageFiles: 0, incompleteDirectories: 0, problems: 0, elapsed: 1), expires: Date().addingTimeInterval(300), completedAt: Date(), catalogSkipped: [.init(path: request.path + "/empty.png", reason: "empty")], comparison: .init(reference: reference, visionRevision: 2, ranked: Array(ranked), skipped: []))
+        return .init(id: request.id, summary: .init(root: request.path, time: time, candidates: count + 1, skipped: 1, encodedBytes: UInt64(count + 1) * 100_000, observedFiles: UInt64(count + 2), nonImageFiles: 0, incompleteDirectories: 0, problems: 0, elapsed: 1), expires: Date().addingTimeInterval(300), completedAt: Date(), catalogSkipped: [.init(path: request.path + "/empty" + suffix, reason: "empty")], comparison: .init(reference: reference, visionRevision: 2, ranked: Array(ranked), skipped: [], pdfPageCount: isPDF ? 12 : nil))
     }
     static func preview(_ path: String, index: Int, time: String) -> DuplicatePreviewRequest {
         .init(path: path, logicalBytes: 100_000, modified: 1_780_000_000 + Int64(index) * 86_400, resultTime: time,

@@ -5,39 +5,42 @@ import EbbRuntime
 final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     let choices: ImageSearchChoices
     weak var table: NSTableView?
-    private var rows: [ImageSimilarityComparison] = []
-    private var id: String?
-    private var paths: [String] = []
+    private var projection: ImageCandidateProjection?
     private var updating = false
     init(choices: ImageSearchChoices) { self.choices = choices }
-    func update(_ rows: [ImageSimilarityComparison], resultID: String) {
+    func update(_ projection: ImageCandidateProjection) {
         guard let table else { return }
         updating = true; defer { updating = false }
-        let paths = rows.map { $0.candidate.path }
-        if id != resultID || self.paths != paths {
+        let previous = self.projection
+        let changed = previous?.id != projection.id
+        if changed {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
-            let anchor = self.paths.indices.contains(top) ? self.paths[top] : nil
+            let anchor = previous.flatMap { $0.rows.indices.contains(top) ? $0.rows[top].candidate.path : nil }
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
-            let sameResult = id == resultID
-            self.rows = rows; self.paths = paths; id = resultID; table.reloadData()
-            if sameResult, let anchor, let index = paths.firstIndex(of: anchor) { table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset)) }
+            self.projection = projection
+            table.reloadData()
+            if previous?.resultID == projection.resultID, let anchor, let index = projection.index(for: anchor) {
+                table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
+            }
             else { table.scroll(.zero) }
         }
-        let selected = paths.firstIndex { $0 == choices.selectedPath } ?? (rows.isEmpty ? nil : 0)
+        let selected = projection.selectedIndex(for: choices.selectedPath)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
-        if table.selectedRowIndexes != indexes { table.selectRowIndexes(indexes, byExtendingSelection: false) }
+        let selectionChanged = table.selectedRowIndexes != indexes
+        if selectionChanged { table.selectRowIndexes(indexes, byExtendingSelection: false) }
+        if let selected, previous == nil || (selectionChanged && !changed) { table.scrollRowToVisible(selected) }
     }
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { projection?.rows.count ?? 0 }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        guard rows.indices.contains(row) else { return nil }
+        guard let rows = projection?.rows, rows.indices.contains(row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("visual-candidate")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? ImageCandidateCell ?? ImageCandidateCell()
         cell.identifier = id; cell.configure(rows[row], position: row + 1)
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !updating, let row = table?.selectedRow, rows.indices.contains(row) else { return }
-        choices.selectedPath = rows[row].candidate.path
+        guard !updating, let row = table?.selectedRow, let projection else { return }
+        choices.selectCandidate(at: row, in: projection)
     }
 }

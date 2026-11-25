@@ -3,8 +3,7 @@ import EbbRuntime
 import SwiftUI
 
 struct ImageCandidateList: NSViewRepresentable {
-    let rows: [ImageSimilarityComparison]
-    let resultID: String
+    let projection: ImageCandidateProjection
     @ObservedObject var choices: ImageSearchChoices
     var isPDF = false
     func makeCoordinator() -> ImageCandidateListCoordinator { .init(choices: choices) }
@@ -23,5 +22,5 @@ struct ImageCandidateList: NSViewRepresentable {
         context.coordinator.table = table
         return scroll
     }
-    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(rows, resultID: resultID) }
+    func updateNSView(_ scroll: NSScrollView, context: Context) { context.coordinator.update(projection) }
 }

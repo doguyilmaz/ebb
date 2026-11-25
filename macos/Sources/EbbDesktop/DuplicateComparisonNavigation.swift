@@ -1,7 +1,18 @@
 import SwiftUI
 
 struct DuplicateComparisonNavigation: View {
-    enum Subject { case extraCopy, match }
+    enum Subject {
+        case extraCopy, match, candidate
+
+        var title: String {
+            switch self {
+            case .extraCopy: "Extra copy"
+            case .match: "Match"
+            case .candidate: "Candidate"
+            }
+        }
+        var actionName: String { self == .extraCopy ? "comparison copy" : title.lowercased() }
+    }
     let subject: Subject
     let position: Int
     let count: Int
@@ -23,17 +34,15 @@ struct DuplicateComparisonNavigation: View {
         .padding(.horizontal, 2)
         .background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(subject == .match ? "Choose match" : "Choose comparison copy")
+        .accessibilityLabel("Choose " + subject.actionName)
     }
 
     private func countLabel(_ index: Int) -> String {
-        let title = subject == .match ? "Match" : "Extra copy"
-        return "\(title) \(index.formatted()) of \(count.formatted())"
+        "\(subject.title) \(index.formatted()) of \(count.formatted())"
     }
 
     private func stepButton(forward: Bool, available: Bool) -> some View {
-        let name = subject == .match ? "match" : "comparison copy"
-        let label = (forward ? "Next " : "Previous ") + name
+        let label = (forward ? "Next " : "Previous ") + subject.actionName
         return Button { move(forward) } label: {
             Image(systemName: forward ? "chevron.right" : "chevron.left")
                 .font(.system(size: 10, weight: .semibold))
