@@ -13,9 +13,9 @@ final class DuplicateReviewLayoutTests: XCTestCase {
         let review = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
         let (host, window) = AppLibraryFixture.mount(review, size: CGSize(width: 820, height: 450))
         defer { window.contentView = nil }
-        let labels = try RenderedViewText.frames(in: host, labels: ["Review the cleanup", "1 copy stays", "Copies staying in place"])
+        let labels = try RenderedViewText.frames(in: host, labels: ["Review the cleanup", "Stays in place", "Copies staying in place"])
         XCTAssertNotNil(labels["Review the cleanup"])
-        XCTAssertNil(labels["1 copy stays"])
+        XCTAssertNil(labels["Stays in place"])
         XCTAssertNil(labels["Copies staying in place"])
     }
 
@@ -34,7 +34,7 @@ final class DuplicateReviewLayoutTests: XCTestCase {
                 .environment(\.colorScheme, scheme)
             let (host, window) = AppLibraryFixture.mount(review, size: CGSize(width: 820, height: 560))
             defer { window.contentView = nil }
-            let labels = ["Review duplicate copies", "Check which copies go to Trash", "2 copies stay", "File and location"]
+            let labels = ["Review duplicate copies", "2 copies stay in place", "Kept locations", "File and location"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(frames[label], label) }
             let description = try XCTUnwrap(frames[labels[1]])
@@ -56,6 +56,37 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             XCTAssertFalse(first.intersects(second))
             XCTAssertTrue(listHost.bounds.contains(first))
             XCTAssertTrue(listHost.bounds.contains(second))
+        }
+    }
+
+    func testSingleKeeperShowsItsRecordedPathBeforeOpeningDetails() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let shared = "Quarterly Archive - approved production records - version 2026.11.25.pdf"
+            let commonPrefix = "/SampleDisk/Projects/Organisational records/2026/Quarterly reviews/Global distribution/"
+            let keeper = commonPrefix + "Originals/Deliverables/Delivered/" + shared
+            let target = commonPrefix + "Incoming/Deliverables/Delivered/" + shared
+            let keeperLabel = "Originals › … › Delivered › " + shared
+            let plan = Plan(id: "fixture", created: "", expires: "", source: "native-duplicates",
+                            items: [PlanItem(path: target, safety: "caution", action: .init(kind: "trash"))],
+                            needsApproval: true, duplicateKeepPaths: [keeper])
+            let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 450))
+            defer { window.contentView = nil }
+            let summaryArea = CGRect(x: 0, y: host.isFlipped ? 48 : host.bounds.height - 104, width: 820, height: 56)
+            let frames = try RenderedViewText.frames(in: host, labels: ["Stays in place", "Originals", "Full path"], region: summaryArea)
+            let table = try RenderedViewText.frames(in: host, labels: ["File and location"])
+            XCTAssertEqual(PlanReviewLocations.keeperLabel(for: keeper, alongside: plan.items), keeperLabel)
+            let status = try XCTUnwrap(frames["Stays in place"], "\(scheme): \(frames)")
+            let path = try XCTUnwrap(frames["Originals"], "\(scheme): \(frames)")
+            let action = try XCTUnwrap(frames["Full path"], "\(scheme): \(frames)")
+            let items = try XCTUnwrap(table["File and location"])
+            let following = host.isFlipped ? [status.maxY, path.minY, path.maxY, items.minY]
+                : [-status.minY, -path.maxY, -path.minY, -items.maxY]
+            XCTAssertLessThan(following[0], following[1])
+            XCTAssertLessThan(path.maxX, action.minX)
+            XCTAssertLessThan(following[2], following[3])
+            XCTAssertTrue(host.bounds.contains(path))
         }
     }
 }

@@ -20,34 +20,44 @@ enum PlanReviewLocations {
 
         var labels: [Int: String] = [:]
         for group in groups.values where group.count > 1 {
-            let folders = group.map { ($0.path as NSString).deletingLastPathComponent.split(separator: "/") }
-            let first = folders[0]
-            var commonStart = first.count
-            for path in folders.dropFirst() {
-                commonStart = zip(first.prefix(commonStart), path).prefix { $0.0 == $0.1 }.count
-            }
-            guard folders.contains(where: { $0.count != commonStart }) else { continue }
-            // Keep the enclosing folder named when another copy is in its descendant.
-            if commonStart > 0, folders.contains(where: { $0.count == commonStart }) {
-                commonStart -= 1
-            }
-
-            let relative = folders.map { $0.dropFirst(commonStart) }
-            let last = relative[0].reversed()
-            var commonEnd = last.count
-            for path in relative.dropFirst() {
-                commonEnd = zip(last.prefix(commonEnd), path.reversed()).prefix { $0.0 == $0.1 }.count
-            }
-            for (entry, path) in zip(group, relative) {
-                guard let index = entry.index else { continue }
-                let omit = min(commonEnd - 1, path.count - 2)
-                if omit > 0, let finalFolder = path.last {
-                    labels[index] = path.dropLast(omit + 1).joined(separator: " › ") + " › … › " + finalFolder
-                } else {
-                    labels[index] = path.isEmpty ? "/" : path.joined(separator: " › ")
-                }
+            for (entry, label) in zip(group, distinctFolders(for: group.map(\.path))) {
+                if let index = entry.index { labels[index] = label }
             }
         }
         return labels
+    }
+
+    static func keeperLabel(for path: String, alongside items: [PlanItem]) -> String {
+        let targets = items.map(\.path).filter { $0.hasPrefix("/") }
+        guard path.hasPrefix("/"), let folder = distinctFolders(for: [path] + targets).first else { return path }
+        return folder + " › " + (path as NSString).lastPathComponent
+    }
+
+    private static func distinctFolders(for paths: [String]) -> [String] {
+        let folders = paths.map { ($0 as NSString).deletingLastPathComponent.split(separator: "/") }
+        guard let first = folders.first else { return [] }
+        var commonStart = first.count
+        for folder in folders.dropFirst() {
+            commonStart = zip(first.prefix(commonStart), folder).prefix { $0.0 == $0.1 }.count
+        }
+        guard folders.contains(where: { $0.count != commonStart }) else { return [] }
+        // Keep the enclosing folder named when another copy is in its descendant.
+        if commonStart > 0, folders.contains(where: { $0.count == commonStart }) {
+            commonStart -= 1
+        }
+
+        let relative = folders.map { $0.dropFirst(commonStart) }
+        let last = relative[0].reversed()
+        var commonEnd = last.count
+        for folder in relative.dropFirst() {
+            commonEnd = zip(last.prefix(commonEnd), folder.reversed()).prefix { $0.0 == $0.1 }.count
+        }
+        return relative.map { folder in
+            let omit = min(commonEnd - 1, folder.count - 2)
+            if omit > 0, let finalFolder = folder.last {
+                return folder.dropLast(omit + 1).joined(separator: " › ") + " › … › " + finalFolder
+            }
+            return folder.isEmpty ? "/" : folder.joined(separator: " › ")
+        }
     }
 }

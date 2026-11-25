@@ -146,16 +146,17 @@ struct ExactDuplicatesView: View {
                     Text(presentation.updating ? "Updating matches…" :
                         (resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(current.extraBytes)) estimated in extra copies")
                         .font(.system(size: 13, weight: .semibold))
-                    Text(presentation.updating ? "Review is available when the matches are ready." : review.message)
+                    Text(presentation.updating ? "Review is available when the matches are ready." :
+                        (resultFiltered && review.canReview && current.hasExtras ? "Includes every extra copy in each visible match." : review.message))
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
-                Button(resultFiltered ? "Review filtered matches" : "Review extra copies") {
+                Button(reviewTitle(count: visible.count, filtered: resultFiltered, updating: presentation.updating)) {
                     if let committed = presentation.reviewRequest {
                         requestReview(committed, groups: Set(visible.map(\.id)))
                     }
-                }.buttonStyle(EbbButtonStyle(tone: .primary))
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                     .disabled(presentation.updating || !current.hasExtras || store.working || !review.canReview)
                     .help(resultFiltered ? "Review all extra copies in each visible match, including copies whose paths differ from the filter." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
@@ -165,6 +166,12 @@ struct ExactDuplicatesView: View {
                 await projection.load(request, keeping: choices.kept)
             }
         }
+    }
+
+    private func reviewTitle(count: Int, filtered: Bool, updating: Bool) -> String {
+        guard count > 0, !updating else { return "Review matches" }
+        let match = count == 1 ? "match" : "matches"
+        return filtered ? "Review \(count.formatted()) visible \(match)" : "Review \(count.formatted()) \(match)"
     }
 
     private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>) {

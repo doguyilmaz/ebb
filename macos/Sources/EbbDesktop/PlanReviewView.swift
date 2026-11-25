@@ -8,6 +8,7 @@ struct PlanReviewView: View {
     private let actions: PlanActionSummary
     private let retainedApplication: String?
     private let locations: [Int: String]
+    private let keeperLocation: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmed = false
@@ -36,6 +37,9 @@ struct PlanReviewView: View {
         actions = PlanActionSummary(plan: plan)
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
         locations = PlanReviewLocations.labels(for: plan.items, keeping: plan.duplicateKeepPaths)
+        keeperLocation = plan.duplicateKeepPaths.count == 1
+            ? plan.duplicateKeepPaths.first.map { PlanReviewLocations.keeperLabel(for: $0, alongside: plan.items) }
+            : nil
     }
 
     private var result: PlanResult? { execution?.result }
@@ -76,21 +80,7 @@ struct PlanReviewView: View {
                         }
                         .accessibilityElement(children: .combine)
                     } else if !finished && !approvedElsewhere && !plan.duplicateKeepPaths.isEmpty {
-                        HStack(spacing: 16) {
-                            Text("Check which copies go to Trash and which stay in place.")
-                                .foregroundStyle(EbbTheme.secondary)
-                            Spacer(minLength: 0)
-                            Button {
-                                EbbMotion.disclose(reduceMotion: reduceMotion) { details = .keptCopies }
-                            } label: {
-                                Label(keptCopiesTitle, systemImage: "checkmark.circle")
-                                    .foregroundStyle(EbbTheme.tide)
-                            }
-                            .focused($keptCopiesFocused)
-                            .disabled(busy || readingDetails)
-                            .accessibilityHidden(readingDetails)
-                            .accessibilityHint("Show the exact locations of the copies kept out of this review.")
-                        }
+                        duplicateKeepers
                     } else {
                         Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     }
@@ -209,9 +199,34 @@ struct PlanReviewView: View {
         }.padding(20).background(EbbTheme.panel)
     }
 
-    private var keptCopiesTitle: String {
-        let count = plan.duplicateKeepPaths.count
-        return count == 1 ? "1 copy stays" : "\(count.formatted()) copies stay"
+    private var duplicateKeepers: some View {
+        let paths = plan.duplicateKeepPaths
+        let singlePath = paths.count == 1 ? paths.first : nil
+        return HStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(EbbTheme.tide)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(singlePath == nil ? "\(paths.count.formatted()) copies stay in place" : "Stays in place")
+                    .fontWeight(.medium).lineLimit(1)
+                if let singlePath, let keeperLocation {
+                    Text(keeperLocation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(singlePath)
+                        .accessibilityLabel(singlePath)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            Button(singlePath == nil ? "Kept locations" : "Full path") {
+                EbbMotion.disclose(reduceMotion: reduceMotion) { details = .keptCopies }
+            }
+            .foregroundStyle(EbbTheme.tide)
+            .fixedSize()
+            .focused($keptCopiesFocused)
+            .disabled(busy || readingDetails)
+            .accessibilityHidden(readingDetails)
+            .accessibilityHint("Show the exact locations of the copies that stay in place.")
+        }
     }
 
     private var items: some View {

@@ -124,8 +124,10 @@ import XCTest
             let topEdges = try RenderedHeadingPixels.topEdges(in: host, headings: ["Matching files", "2 identical copies"].map { try XCTUnwrap(labels[$0]) })
             XCTAssertEqual(topEdges[0], topEdges[1], accuracy: 1, "Adjacent pane titles share a rendered baseline")
             let footer = CGRect(x: 0, y: host.bounds.height - 80, width: host.bounds.width, height: 80)
-            let words = try RenderedViewText.frames(in: host, labels: ["1 of 3 matches", "Review filtered matches"], region: footer)
-            XCTAssertNotNil(words["1 of 3 matches"]); XCTAssertNotNil(words["Review filtered matches"])
+            let words = try RenderedViewText.frames(in: host, labels: ["1 of 3 matches", "Review 1 visible match"], region: footer)
+            let summary = try XCTUnwrap(words["1 of 3 matches"])
+            let review = try XCTUnwrap(words["Review 1 visible match"])
+            XCTAssertLessThan(summary.maxX, review.minX)
             XCTAssertEqual(outline.numberOfRows, 2)
             XCTAssertEqual(pane.convert(pane.bounds, to: host), initial, "Viewport stays fixed while document row count changes")
             if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
