@@ -185,6 +185,55 @@ func TestFindingReviewUsesTheDisplayedScan(t *testing.T) {
 	}
 }
 
+func TestBrowseReviewUsesTheDisplayedScan(t *testing.T) {
+	c, root := scanned(t)
+	old, err := c.app.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "a", "note.txt")
+	updated := []byte("Current revision of the fixture")
+	if err := os.WriteFile(path, updated, 0600); err != nil {
+		t.Fatal(err)
+	}
+	current, err := c.app.Scan(context.Background(), app.ScanOptions{Root: root, Full: true}, nil)
+	if err != nil || old.Meta.ID == current.Meta.ID {
+		t.Fatalf("fixture requires a different scan ID for the same location: %v", err)
+	}
+	prepare := func(scanID string) (int, map[string]any) {
+		t.Helper()
+		req, err := json.Marshal(api.PlanRequest{Paths: []string{path}, PathScanID: scanID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post("/api/v1/plans", "", true, string(req))
+	}
+	if status, response := prepare(old.Meta.ID); status != http.StatusConflict || response["code"] != "path-scan-changed" {
+		t.Fatalf("old scan review: %d %+v", status, response)
+	}
+	var reviews api.ReviewsResponse
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 0 {
+		t.Fatalf("old scan registered a review: %d %s", status, body)
+	}
+	for _, id := range []string{current.Meta.ID, ""} {
+		if status, response := prepare(id); status != http.StatusOK || response["id"] == nil {
+			t.Fatalf("current or legacy review: %d %+v", status, response)
+		}
+	}
+	if status, body := c.get("/api/v1/reviews", &reviews); status != http.StatusOK || len(reviews.Reviews) != 2 {
+		t.Fatalf("expected two reviews: %d %s", status, body)
+	}
+	for _, review := range reviews.Reviews {
+		items := review.Plan.Items
+		if len(items) != 1 || items[0].Path != path || items[0].Action.Kind != "trash" || items[0].Blocked != "" {
+			t.Fatalf("unexpected review items: %+v", items)
+		}
+	}
+	if data, err := os.ReadFile(path); string(data) != string(updated) || err != nil {
+		t.Fatalf("review changed the file: %q %v", data, err)
+	}
+}
+
 func TestScanConflictAndBackgroundScan(t *testing.T) {
 	c, root := scanned(t)
 	code, out := c.post("/api/v1/scans", "", true, `{"root":"`+root+`"}`)

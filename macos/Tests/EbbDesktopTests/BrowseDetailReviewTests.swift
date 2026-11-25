@@ -22,7 +22,7 @@ final class BrowseDetailReviewTests: XCTestCase {
             XCTAssertEqual(request.method, "POST")
             XCTAssertEqual(request.path, "/api/v1/plans")
             XCTAssertEqual(try JSONDecoder().decode(PlanRequest.self, from: request.body),
-                           PlanRequest(findingIds: ["cache"], paths: [other, file], source: "ui"))
+                           PlanRequest(findingIds: ["cache"], paths: [other, file], pathScanId: "original", source: "ui"))
             XCTAssertEqual(store.reviewPlan?.id, "detail-review")
             XCTAssertEqual(store.selectedPaths, [file, other])
             XCTAssertEqual(store.selectedFindings, ["cache"])
@@ -48,10 +48,67 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testReviewRefreshesBrowseWhenTheEngineHasANewerScan() async throws {
+        try await fixture { store, token in
+            let transport = ReviewFixtureTransport.shared
+            store.section = .explore
+            let newer = status(scanID: "replacement")
+            await transport.respondWith(token, path: "/status", data: try JSONEncoder().encode(newer))
+            await transport.respondWith(token, method: "POST", path: "/plans", status: 409,
+                                        data: Data(#"{"code":"path-scan-changed","error":"Select your files again in Browse."}"#.utf8))
+
+            await store.plan(store.cleanupSelection)
+
+            let requests = await transport.requests(token)
+            let post = try XCTUnwrap(requests.first)
+            let sent = try JSONDecoder().decode(PlanRequest.self, from: post.body)
+            XCTAssertEqual(sent.pathScanId, "original")
+            XCTAssertEqual(sent.paths, [other, file])
+            XCTAssertEqual(store.status?.last?.id, "replacement")
+            XCTAssertTrue(store.selectedPaths.isEmpty)
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertNil(store.busyAction)
+            XCTAssertEqual(store.error, "Select your files again in Browse.")
+        }
+    }
+
+    func testReviewRetiresALatePlanWhenBrowseAlreadyShowsTheNewScan() async throws {
+        try await fixture { store, token in
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let request = store.cleanupSelection
+            let preparing = Task { await store.plan(request) }
+            await gate.waitUntilHeld()
+            store.accept(status(scanID: "replacement"))
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertTrue(store.selectedPaths.isEmpty)
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
+    func testReviewDoesNotSendAnUncheckedDraftToAnOlderEngine() async throws {
+        try await fixture { store, token in
+            store.engineCapabilities.removeAll()
+            await store.plan(store.cleanupSelection)
+
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            XCTAssertTrue(requests.isEmpty)
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.error?.contains("updated ebb engine") == true)
+        }
+    }
+
     private func fixture(_ run: (EbbStore, String) async throws -> Void) async throws {
         let token = "browse-detail-" + UUID().uuidString
         let store = EbbStore()
         store.connection = .ready(try client(token: token))
+        store.engineCapabilities = ["browse-review-scan-v1"]
         store.status = status(scanID: "original")
         store.selectedPaths = [file, other]
         store.selectedFindings = ["cache"]

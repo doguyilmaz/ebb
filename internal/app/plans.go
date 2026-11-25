@@ -53,6 +53,7 @@ func (s reviewScanSource) verify(ctx context.Context, current *ScanResult) error
 
 var ErrNoPlan = errors.New("no such plan (plans expire after 10 minutes)")
 var ErrFindingScanChanged = errors.New("A newer scan changed these cleanup items. Review the refreshed list and select the items again.")
+var ErrPathScanChanged = errors.New("A newer scan is available. Select your files again in Browse before reviewing cleanup.")
 
 func (a *App) OpLog() *clean.OpLog { return clean.OpenOpLog(sys.StateDir(a.Env)) }
 
@@ -89,6 +90,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	if len(req.FindingIDs) != 0 && req.FindingScanID != "" && req.FindingScanID != r.Meta.ID {
 		return nil, ErrFindingScanChanged
 	}
+	if len(req.Paths) != 0 && req.PathScanID != "" && req.PathScanID != r.Meta.ID {
+		return nil, ErrPathScanChanged
+	}
 	source := r.reviewSource()
 	if err := a.verifyCleanupSource(ctx, source, r, true); err != nil {
 		return nil, err
@@ -120,6 +124,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	// the review under that same gate, so no late plan is silently abandoned.
 	if err := a.admissionErrorLocked(); err != nil {
 		return nil, err
+	}
+	if len(req.Paths) != 0 && req.PathScanID != "" && a.cur != nil && req.PathScanID != a.cur.Meta.ID {
+		return nil, ErrPathScanChanged
 	}
 	if a.plans == nil {
 		a.plans = map[string]*planEntry{}

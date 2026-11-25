@@ -113,7 +113,7 @@ struct CleanupFilterTests {
         await transport.respondWith(token, method: "POST", path: "/plans", status: 409,
                                     data: Data(#"{"code":"finding-scan-changed","error":"A newer scan changed these cleanup items."}"#.utf8))
 
-        await store.reviewSelection()
+        await store.plan(store.cleanupSelection)
 
         let requests = await transport.requests(token)
         let posts = requests.filter { $0.method == "POST" && $0.path == "/api/v1/plans" }

@@ -55,7 +55,10 @@ struct EbbWorkspaceView: View {
             ReviewQueueButton(store: store).fixedSize()
             let selected = store.selectedPaths.count + store.selectedFindings.count
             if selected > 0 {
-                Button("Review \(selected) selected") { Task { await store.reviewSelection() } }
+                Button("Review \(selected) selected") {
+                    let request = store.cleanupSelection
+                    Task { await store.plan(request) }
+                }
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide).disabled(store.working)
             } else if let last = store.status?.last {
                 Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.caption).fixedSize()

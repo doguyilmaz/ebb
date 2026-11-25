@@ -156,6 +156,9 @@ func (s *Server) makePlan(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if errors.Is(err, app.ErrFindingScanChanged) {
 		return nil, coded(http.StatusConflict, "finding-scan-changed", err.Error())
 	}
+	if errors.Is(err, app.ErrPathScanChanged) {
+		return nil, coded(http.StatusConflict, "path-scan-changed", err.Error())
+	}
 	if errors.Is(err, walk.ErrScanRootChanged) || errors.Is(err, app.ErrReviewSyncScope) || errors.Is(err, app.ErrNoAppInspection) || errors.Is(err, app.ErrAppInspectionChanged) || errors.Is(err, app.ErrNoFolderSearch) || errors.Is(err, app.ErrFolderDuplicatesChanged) {
 		return nil, planError(err)
 	}

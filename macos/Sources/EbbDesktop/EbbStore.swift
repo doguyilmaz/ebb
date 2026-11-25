@@ -449,6 +449,17 @@ final class EbbStore: ObservableObject {
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil) async {
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry) else { return }
+        let refreshBrowseSelection = "A newer scan is available. Select your files again in Browse before reviewing cleanup."
+        if let scanID = request.pathScanId {
+            guard status?.last?.id == scanID else {
+                error = refreshBrowseSelection
+                return
+            }
+            guard engineCapabilities.contains("browse-review-scan-v1") else {
+                error = "File review needs the updated ebb engine. Restart older ebb apps or the background service, then reconnect."
+                return
+            }
+        }
         busyAction = "Preparing cleanup…"
         defer { if self.client === client { busyAction = nil } }
         do {
@@ -482,20 +493,22 @@ final class EbbStore: ObservableObject {
             reviewOnly = false
             let prepared: Plan = try await client.post("/plans", body: request)
             let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
-            guard self.client === client, !Task.isCancelled, ownsFolder, ownsAppReview(request, entry: appEntry) else {
-                if request.folderSearch != nil || appEntry != nil || request.appInspection != nil {
-                    // Retire a received private review even if its presenter or
+            let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
+            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFolder, ownsAppReview(request, entry: appEntry) else {
+                if request.pathScanId != nil || request.folderSearch != nil || appEntry != nil || request.appInspection != nil {
+                    // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
                     await Task {
                         let _: EmptyResponse? = try? await client.post("/plans/\(prepared.id)/discard", timeout: 30)
                     }.value
                 }
+                if !ownsBrowseScan, self.client === client, !Task.isCancelled { error = refreshBrowseSelection }
                 return
             }
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
-        } catch EbbClientError.http(_, let message, let code) where code == "finding-scan-changed" {
+        } catch EbbClientError.http(_, let message, let code) where code == "finding-scan-changed" || code == "path-scan-changed" {
             guard self.client === client, !Task.isCancelled else { return }
             await refresh()
             if self.client === client, !Task.isCancelled { error = message }
@@ -690,11 +703,7 @@ final class EbbStore: ObservableObject {
 
     var cleanupSelection: PlanRequest {
         .init(findingIds: selectedFindings.sorted(), findingScanId: selectedFindings.isEmpty ? nil : findingsState.read.scanID,
-              paths: selectedPaths.sorted(), source: "ui")
-    }
-
-    func reviewSelection() async {
-        await plan(cleanupSelection)
+              paths: selectedPaths.sorted(), pathScanId: selectedPaths.isEmpty ? nil : status?.last?.id, source: "ui")
     }
 
 

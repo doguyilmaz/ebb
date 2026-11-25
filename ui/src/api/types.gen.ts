@@ -775,6 +775,7 @@ export interface PlanRequest {
   findingIds?: string[] | null;
   findingScanId?: string;
   paths?: string[] | null;
+  pathScanId?: string;
   preset?: string;
   app?: string;
   appPaths?: string[] | null | null;

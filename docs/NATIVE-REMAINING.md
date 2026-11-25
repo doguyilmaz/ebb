@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.288 /534** binds Browse cleanup review preparation to the displayed scan. The mounted APFS comparison confirms that a newer scan at the same location rejects a stale draft and still accepts a fresh selection of the exact file. [Verification and limits](qa/native-browse-review-scan-534.md).
+
 Checkpoint **0.8.287 /533** separates automatic cleanup suggestions from manual file review on Storage. Fresh light and dark runs on the same nearly full APFS image reached the exact file review from **Browse files** and returned with the draft intact. [Verification and limits](qa/native-first-use-manual-review-533.md).
 
 Checkpoint **0.8.286 /532** keeps the verified tree file when a change check finds no folders to reread. The check publishes fresh metadata and history. In two paired APFS fixtures, median time fell from 94 to 46 ms and from 99 to 57 ms. [Measurements and limits](qa/native-unchanged-scan-save-532.md).
@@ -483,6 +485,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 517 offers explicit cleanup protection for a custom scan folder, including folder names that contain glob characters. It confirms the saved rule before the bound scan starts. [Evidence](qa/native-protected-folder-scan-517.md).
 - [x] Build 518 refuses overlapping cleanup and protection changes across local ebb processes. The native conflict and successful retry were verified with a signed fixture. [Evidence](qa/native-protected-folder-scan-517.md#build-518-coordination).
 - [x] Build 519 projects the same saved protection rules into Browse charts, file rows, search and details. The live fixture ties the status and selectable paths to the actual review. [Evidence](qa/native-browse-protection-519.md).
+- [x] Build 534 rejects Browse review drafts once a newer scan takes over the same location. The native client refreshes and requires a fresh selection. [Evidence and limits](qa/native-browse-review-scan-534.md).
 - [ ] Verify live provider transitions and automatic identification of unmarked custom roots. Build 516 exercises injected native observations against the real review flow. [Evidence](qa/native-review-sync-scope-516.md).
 - [x] Build 495 uses the displayed folder identity in a targeted capture and preserves the last location list on a failed refresh. A live folder replacement was refused and the previous scan stayed current. [Verification and limits](qa/native-storage-targeted-selection-495.md).
 - [x] Build 442 preserves the saved scan and offers a location chooser after a failed bound scan. Checked folder replacement and actual APFS disk-image detach and reattachment with the signed helper and owned files. [Evidence](qa/native-scan-location-recovery.md).

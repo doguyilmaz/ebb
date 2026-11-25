@@ -75,6 +75,7 @@ type Request struct {
 	FindingIDs    []string            `json:"findingIds,omitempty"`
 	FindingScanID string              `json:"findingScanId,omitempty"` // scan that supplied the displayed findings
 	Paths         []string            `json:"paths,omitempty"`
+	PathScanID    string              `json:"pathScanId,omitempty"` // scan displayed when these paths were selected
 	Preset        string              `json:"preset,omitempty"`
 	App           string              `json:"app,omitempty"`
 	AppPaths      *[]string           `json:"appPaths,omitempty"`      // nil selects the full app; an explicit list selects exact app-owned items
