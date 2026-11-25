@@ -104,7 +104,7 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true), size: CGSize(width: 410, height: 535),
                                                      appearance: NSAppearance(named: .aqua))
         defer { window.contentView = nil }
-        let labels = ["Listed for review", "Undo restores the file", "Verified before removal", "Service label"]
+        let labels = ["Available for review", "Undo restores the file", "Verified before removal", "Service label"]
         let visible = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(visible[label], label) }
         if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {

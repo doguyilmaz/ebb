@@ -13,7 +13,7 @@ struct AppFileEvidenceView: View {
                     .font(.system(size: 22)).foregroundStyle(node.keptReason == nil ? EbbTheme.tide : EbbTheme.secondary)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(node.title).font(EbbTheme.heading).lineLimit(2).truncationMode(.middle).help(node.title)
-                    Text(node.keptReason != nil ? "Kept on your Mac" : isCurrent ? "Listed for review" : "Read-only results")
+                    Text(node.keptReason != nil ? "Kept on your Mac" : isCurrent ? "Available for review" : "Read-only results")
                         .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
                 }
             }

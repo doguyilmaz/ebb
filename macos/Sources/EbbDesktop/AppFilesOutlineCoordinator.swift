@@ -94,11 +94,11 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             cell.node = node
             cell.name.stringValue = node.title
             cell.name.font = .systemFont(ofSize: 14, weight: node.children.isEmpty ? .medium : .semibold)
-            cell.detail.stringValue = node.children.isEmpty ? (node.keptReason == nil ? node.detail : "Kept · " + node.detail) : node.keptReason == nil ? node.detail : node.detail + " · kept"
+            cell.detail.stringValue = detail(for: node)
             cell.detail.textColor = .secondaryLabelColor
             cell.symbol.image = NSImage(systemSymbolName: node.keptReason == nil ? node.symbol : "lock", accessibilityDescription: nil)
             cell.symbol.contentTintColor = node.keptReason != nil ? .secondaryLabelColor : node.symbol == "app.fill" ? EbbTheme.nativeTide : node.children.isEmpty ? .secondaryLabelColor : AppFileGroup(rawValue: node.title)?.nativeColor ?? EbbTheme.nativeTide
-            cell.toolTip = [node.title, node.path, node.keptReason].compactMap { $0 }.joined(separator: "\n")
+            cell.toolTip = [node.title, node.path ?? cell.detail.stringValue, node.keptReason].compactMap { $0 }.joined(separator: "\n")
             configure(cell.check, node: node)
             cell.check.target = self
             cell.check.action = #selector(toggleCheck(_:))
@@ -136,15 +136,30 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
         return cell
     }
 
+    private func detail(for node: AppFileNode) -> String {
+        if node.keptReason != nil { return node.children.isEmpty ? "Kept · " + node.detail : node.detail + " · kept" }
+        if !node.children.isEmpty, currentFilter.scope != .selected, node.individualSelectionCount > 0 {
+            return node.detail + " · Choose \(node.individualSelectionCount.formatted()) individually"
+        }
+        return node.detail
+    }
+
+    private func checkPaths(for node: AppFileNode) -> Set<String> {
+        node.children.isEmpty || currentFilter.scope == .selected ? node.removablePaths : node.groupSelectionPaths
+    }
+
     private func configure(_ check: NSButton, node: AppFileNode) {
-        let picked = selection.wrappedValue.intersection(node.removablePaths)
-        check.isEnabled = selectionEnabled && !node.removablePaths.isEmpty
-        check.isHidden = node.removablePaths.isEmpty
+        let paths = checkPaths(for: node)
+        let picked = selection.wrappedValue.intersection(paths)
+        check.isEnabled = selectionEnabled && !paths.isEmpty
+        check.isHidden = paths.isEmpty
         check.allowsMixedState = true
-        check.state = picked.isEmpty ? .off : picked == node.removablePaths ? .on : .mixed
-        check.setAccessibilityLabel(node.removablePaths.isEmpty ? "\(node.title) · kept" : "Select \(node.title) for removal")
-        check.setAccessibilityHelp(node.keptReason)
-        check.toolTip = node.keptReason
+        check.state = picked.isEmpty ? .off : picked == paths ? .on : .mixed
+        check.setAccessibilityLabel(currentFilter.scope == .selected ? "Deselect \(node.title) from this review" : "Select \(node.title) for removal")
+        let help = node.keptReason ?? (!node.children.isEmpty && node.individualSelectionCount > 0 && currentFilter.scope != .selected
+            ? "Choose the remaining files individually." : nil)
+        check.setAccessibilityHelp(help)
+        check.toolTip = help
     }
 
     private func refreshChecks() {
@@ -157,17 +172,19 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
     }
 
     func toggle(_ node: AppFileNode) {
-        applySelection(.toggle, to: node)
+        applySelection(currentFilter.scope == .selected ? .keep : .toggle, to: node)
     }
 
     private func applySelection(_ change: SelectionChange, to node: AppFileNode) {
-        guard isCurrent(node), selectionEnabled, !node.removablePaths.isEmpty else { return }
+        guard isCurrent(node), selectionEnabled else { return }
+        let paths = checkPaths(for: node)
+        guard !paths.isEmpty else { return }
         let current = selection.wrappedValue
         var next = current
-        if change == .keep || (change == .toggle && node.removablePaths.isSubset(of: current)) {
-            next.subtract(node.removablePaths)
+        if change == .keep || (change == .toggle && paths.isSubset(of: current)) {
+            next.subtract(paths)
         } else {
-            next.formUnion(node.removablePaths)
+            next.formUnion(paths)
         }
         guard next != current else { return }
         selection.wrappedValue = next
@@ -198,9 +215,13 @@ final class AppFilesOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOut
             finder.target = self
             menu.addItem(finder)
         }
-        if selectionEnabled && !node.removablePaths.isEmpty {
-            let selected = node.removablePaths.isSubset(of: selection.wrappedValue)
-            let check = NSMenuItem(title: selected ? "Keep these files" : "Select for removal", action: #selector(selectNode(_:)), keyEquivalent: "")
+        let paths = checkPaths(for: node)
+        if selectionEnabled && !paths.isEmpty {
+            let selected = currentFilter.scope == .selected || paths.isSubset(of: selection.wrappedValue)
+            let limitedGroup = !node.children.isEmpty && node.individualSelectionCount > 0 && currentFilter.scope != .selected
+            let title = limitedGroup ? (selected ? "Deselect group files" : "Select group files")
+                : (selected ? "Keep these files" : "Select for removal")
+            let check = NSMenuItem(title: title, action: #selector(selectNode(_:)), keyEquivalent: "")
             check.representedObject = SelectionCommand(node: node, change: selected ? .keep : .include, revision: selectionRevision)
             check.target = self
             menu.addItem(check)

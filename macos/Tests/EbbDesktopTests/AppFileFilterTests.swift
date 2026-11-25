@@ -96,6 +96,56 @@ final class AppFileFilterTests: XCTestCase {
         XCTAssertEqual(selection, [first], "A retired category from another filter cannot act")
     }
 
+    func testGroupCheckboxAndMenuKeepDeliberateChoicesSeparateAcrossFilters() throws {
+        let ordinary = "/Users/sample/Library/Containers/com.example.Studio"
+        let deliberate = "/Users/sample/Library/Containers/12345678-ABCD-1234-ABCD-1234567890AB"
+        let browser = "/Users/sample/Library/Application Support/Google/Chrome/NativeMessagingHosts/studio.json"
+        let inventory = AppFileInventory(report: .init(application: app, locations: [
+            .init(path: app.path, role: "application", state: "measured", bytes: 100, alloc: 100),
+            .init(path: ordinary, relation: "identifier", role: "data", state: "measured", bytes: 10, alloc: 10),
+            .init(path: deliberate, relation: "container-metadata", role: "data", state: "measured", bytes: 20, alloc: 20),
+            .init(path: browser, relation: "native-host", role: "data", state: "measured", bytes: 30, alloc: 30)
+        ], complete: true))
+        var selection: Set<String> = [app.path]
+        let coordinator = AppFilesOutlineCoordinator(selection: Binding(get: { selection }, set: { selection = $0 }))
+        let scroll = AppFilesOutline.makeScrollView(coordinator: coordinator)
+        defer { AppFilesOutline.dismantleNSView(scroll, coordinator: coordinator) }
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(inventory)
+        let containers = try XCTUnwrap(inventory.roots.first { $0.title == "Containers" })
+        coordinator.toggle(containers)
+        XCTAssertEqual(selection, [app.path, ordinary], "Checking the group must leave the metadata-matched container for an individual choice")
+
+        let metadataFile = try XCTUnwrap(containers.children.first { $0.path == deliberate })
+        coordinator.toggle(metadataFile)
+        XCTAssertEqual(selection, [app.path, ordinary, deliberate])
+        let keep = try XCTUnwrap(coordinator.menu(row: table.row(forItem: containers)))
+        keep.performActionForItem(at: keep.items.count - 1)
+        XCTAssertEqual(selection, [app.path, deliberate], "Keeping the routine group must preserve the explicit metadata-file choice")
+
+        coordinator.update(inventory, filter: .init(query: "12345678"))
+        let filtered = try XCTUnwrap(table.item(atRow: 0) as? AppFileNode)
+        coordinator.toggle(filtered)
+        XCTAssertEqual(selection, [app.path, deliberate], "Filtering to one special filename cannot change its bulk scope")
+        XCTAssertNil(coordinator.menu(row: 0))
+        coordinator.update(inventory, filter: .init(query: "Browser connections"))
+        let browserGroup = try XCTUnwrap(table.item(atRow: 0) as? AppFileNode)
+        coordinator.toggle(browserGroup)
+        XCTAssertEqual(selection, [app.path, deliberate])
+        XCTAssertNil(coordinator.menu(row: 0))
+
+        let browserFile = try XCTUnwrap(browserGroup.children.first)
+        coordinator.toggle(browserFile)
+        XCTAssertEqual(selection, [app.path, deliberate, browser])
+        coordinator.update(inventory, filter: .init(scope: .selected))
+        let checkedBrowser = try XCTUnwrap((0..<table.numberOfRows).compactMap { table.item(atRow: $0) as? AppFileNode }
+            .first { $0.title == "Browser connections" })
+        coordinator.toggle(checkedBrowser)
+        XCTAssertEqual(selection, [app.path, deliberate], "The checked view can clear deliberate choices visible in a group")
+        coordinator.toggle(checkedBrowser)
+        XCTAssertEqual(selection, [app.path, deliberate], "A second action on the old checked view must not re-add a file")
+    }
+
     func testSelectedViewRemovesDeselectedRowsWithoutSelectingTheirReplacement() throws {
         let inventory = inventory()
         var selection: Set<String> = [first, second]
