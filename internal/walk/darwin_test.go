@@ -131,6 +131,81 @@ func TestSparseFileUsesAllocatedBlocks(t *testing.T) {
 	}
 }
 
+func TestMountedFAT32Allocation(t *testing.T) {
+	if os.Getenv("EBB_TEST_FAT32") != "1" {
+		t.Skip("set EBB_TEST_FAT32=1 to attach a temporary FAT32 image")
+	}
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	image, mount := filepath.Join(base, "owned.sparseimage"), filepath.Join(base, "volume")
+	hdi := func(args ...string) {
+		t.Helper()
+		if output, err := exec.Command("/usr/bin/hdiutil", args...).CombinedOutput(); err != nil {
+			t.Fatalf("hdiutil %s: %v\n%s", args[0], err, output)
+		}
+	}
+	hdi("create", "-size", "96m", "-fs", "MS-DOS FAT32", "-volname", "EBBFATTEST", "-type", "SPARSE", image)
+	hdi("attach", "-nobrowse", "-mountpoint", mount, image)
+	t.Cleanup(func() { hdi("detach", mount) })
+
+	root := filepath.Join(mount, "Files")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	large, small, empty := "Large file 日本語.bin", "Small.bin", "Empty.bin"
+	files := map[string]int{large: 2<<20 + 9, small: 709, empty: 0}
+	want := make(map[string]fields)
+	for name, size := range files {
+		path := filepath.Join(root, name)
+		mkfile(t, path, size)
+		var st syscall.Stat_t
+		if err := syscall.Lstat(path, &st); err != nil {
+			t.Fatal(err)
+		}
+		want[name] = statFields(&st)
+	}
+	if want[large].alloc <= 2<<20 || want[small].alloc == 0 || want[empty].alloc != 0 {
+		t.Fatalf("unexpected fixture allocation %+v", want)
+	}
+
+	ctx := context.Background()
+	identity, err := CaptureScanRootIdentity(ctx, mount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := scan(t, mount, Options{ExpectedRootIdentity: identity})
+	path := filepath.Join(root, large)
+	id, ok := result.Tree.Lookup(path)
+	if !ok || len(result.Problems) != 0 {
+		t.Fatalf("missing allocated file %q or scan problems: %v", path, result.Problems)
+	}
+	if node := result.Tree.Node(id); node.Alloc != want[large].alloc || node.Logical != want[large].logical {
+		t.Fatalf("wrong allocation in stored file: %+v, want %+v", node, want[large])
+	}
+	dir, ok := result.Tree.Lookup(root)
+	total := want[large].alloc + want[small].alloc
+	// macOS may create sidecar files alongside the fixtures on this volume.
+	if node := result.Tree.Node(dir); !ok || node.Alloc < total || node.SmallAlloc < want[small].alloc {
+		t.Errorf("directory dropped fixture allocation: found %v, node %+v, want at least %d allocated bytes", ok, node, total)
+	}
+
+	observed := 0
+	err = VisitBoundDirectory(ctx, mount, "Files", identity, func(entry DirectoryEntry) error {
+		if expected, found := want[entry.Name]; found {
+			observed++
+			if entry.Err != nil || entry.Alloc != expected.alloc || entry.Logical != expected.logical {
+				t.Errorf("wrong live metadata: %+v, want %+v", entry, expected)
+			}
+		}
+		return nil
+	})
+	if err != nil || observed != len(want) {
+		t.Fatalf("live read saw %d of %d files: %v", observed, len(want), err)
+	}
+}
+
 func TestDuMatches(t *testing.T) {
 	goroot, err := exec.Command("go", "env", "GOROOT").Output()
 	if err != nil {

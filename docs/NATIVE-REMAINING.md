@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.279 /525** records correct FAT32 allocation in saved scans and live Browse. A signed package rescan corrected the previous build's saved result. APFS sparse files and ExFAT allocation remained accurate. [Verification and measurements](qa/native-fat32-allocation-525.md).
+
 Checkpoint **0.8.278 /524** retires a selected disk's scan identity when it ejects while the location picker is open. The live APFS fixture verifies disabled scanning, continued access to the separate cloud-folder option and explicit selection of a replacement at the same path. [Verification and limits](qa/native-location-picker-unmount-524.md).
 
 Checkpoint **0.8.277 /523** keeps the full Duplicates search action and recorded minimum readable with long locations. The signed native fixture verifies the previous folder and current toolbar searches separately, with the same action and comparison bounds. [Verification and limits](qa/native-duplicate-search-controls-523.md).
@@ -450,7 +452,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 507 handles foreground APFS unmounts for a selected disk and a selected subfolder. Browse stops showing stale live rows while keeping the saved map available. A replacement at the same path requires a new selection. [Exact package checks and remaining scope](qa/native-volume-unmount-507.md).
 - [x] Build 509 covers ejects during scan analysis and between completion and receipt. A rejected engine scan preserves saved files and an already completed result stays labeled as saved. A held identity reply cannot overrule a newer eject. [Evidence](qa/native-scan-completion-eject-509.md).
 - [x] Build 524 covers ejects after choosing a volume in the location picker. It also retires captures and holds out stale catalog observations when a disconnect overlaps a read. A replacement mount stays disabled until refreshed and explicitly selected. [Evidence](qa/native-location-picker-unmount-524.md).
-- [ ] Investigate FAT32 allocation reporting in the macOS scanner. Build 524 verified APFS and ExFAT image scans, but a FAT32 fixture with allocated blocks was omitted from the size-filtered list. [Reproduction details](qa/native-location-picker-unmount-524.md#verification).
+- [x] Build 525 fixes FAT32 allocation and size-filtered results after a rescan. Signed package checks cover the older saved result, live directory reads and ExFAT/APFS parity. [Verification and performance cost](qa/native-fat32-allocation-525.md).
 - [ ] Cover physical media and provider or network disconnections that do not use the same mount event.
 - [x] Build 485 rejects live folder reads and ordinary review actions when a bound source has changed. Stored data remains readable. A partial multi-item operation keeps earlier receipts. [Verification and remaining physical-device scope](qa/native-detached-source-485.md).
 - [x] Build 483 uses shared catalog and guard definitions for conventional cloud locations. A bound MEGA fixture remains browsable, while cleanup keeps its files and still allows review of an adjacent local folder. The native chooser reports the protection using the new engine field. [Evidence and limits](qa/native-cloud-location-protection-483.md).
