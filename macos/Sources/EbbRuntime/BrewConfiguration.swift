@@ -3,13 +3,29 @@ import Foundation
 
 enum BrewConfiguration {
     static func executable() throws -> String {
+        guard let installation = installations().first else { throw BrewError.unavailable }
+        return installation.executable
+    }
+    static func installations() -> [BrewInstallation] {
+        let candidates: [BrewInstallation] = runsOnAppleSilicon ? [.appleSilicon, .intel] : [.intel]
+        return candidates.filter { installation in
+            guard let identity = try? BrewInstallationIdentity.read(installation.executable) else { return false }
+            return identity.path.hasPrefix(installation.rawValue + "/")
+        }
+    }
+    static func command(_ executable: String, _ arguments: [String], appleSilicon: Bool = runsOnAppleSilicon) -> (executable: String, arguments: [String]) {
+        guard appleSilicon, let installation = BrewInstallation(executable: executable) else { return (executable, arguments) }
+        let architecture = installation == .intel ? "-x86_64" : "-arm64"
+        return ("/usr/bin/arch", [architecture, executable] + arguments)
+    }
+    private static var runsOnAppleSilicon: Bool {
         #if arch(arm64)
-        let candidates = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+        true
         #else
-        let candidates = ["/usr/local/bin/brew", "/opt/homebrew/bin/brew"]
+        var translated: Int32 = 0
+        var length = MemoryLayout<Int32>.size
+        return sysctlbyname("sysctl.proc_translated", &translated, &length, nil, 0) == 0 && translated == 1
         #endif
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw BrewError.unavailable }
-        return path
     }
     static func environment(home: String = NSHomeDirectory()) -> [String: String] {
         ["HOME": home, "USER": NSUserName(), "LOGNAME": NSUserName(), "PWD": "/", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8", "TERM": "dumb", "CI": "1", "NONINTERACTIVE": "1", "HOMEBREW_NO_AUTO_UPDATE": "1", "HOMEBREW_NO_ANALYTICS": "1", "HOMEBREW_NO_INSTALL_CLEANUP": "1", "HOMEBREW_NO_AUTOREMOVE": "1", "HOMEBREW_NO_SUDO": "1", "HOMEBREW_NO_ASK": "1", "HOMEBREW_NO_COLOR": "1", "HOMEBREW_NO_UPGRADE_QUIT_CASKS": "1"]

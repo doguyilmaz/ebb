@@ -5,6 +5,8 @@ import Foundation
 @MainActor
 final class BrewState: ObservableObject {
     @Published private(set) var inventory: BrewInventory?
+    @Published private(set) var installations: [BrewInstallation] = []
+    @Published private(set) var selectedInstallation: BrewInstallation?
     @Published private(set) var work: BrewWork?
     @Published private(set) var error: String?
     @Published private(set) var phase: BrewExecutionPhase?
@@ -29,6 +31,8 @@ final class BrewState: ObservableObject {
     typealias ManagementPreparer = @MainActor (BrewPackageOperation, BrewPackage) async throws -> BrewReview
     typealias Performer = @MainActor (BrewReview, @escaping @Sendable (BrewExecutionPhase) async -> Void) async throws -> BrewInventory
     private let readInventory: InventoryReader
+    private let discoverInstallations: @MainActor () async -> [BrewInstallation]
+    private let chooseInstallation: @MainActor (BrewInstallation) async throws -> Void
     private let prepareReview: ReviewPreparer
     private let prepareManagement: ManagementPreparer
     private let performReview: Performer
@@ -59,17 +63,46 @@ final class BrewState: ObservableObject {
     }
 
     convenience init(service: BrewService = BrewService()) {
-        self.init(read: { try await service.inventory() }, prepare: { try await service.prepare(package: $0) }, performWithProgress: { try await service.perform($0, progress: $1) }, manage: { try await service.prepare($0, for: $1) })
+        self.init(read: { try await service.inventory() }, prepare: { try await service.prepare(package: $0) },
+                  performWithProgress: { try await service.perform($0, progress: $1) }, manage: { try await service.prepare($0, for: $1) },
+                  discover: { await service.installations() }, choose: { try await service.selectInstallation($0) })
     }
     convenience init(read: @escaping InventoryReader, prepare: @escaping ReviewPreparer, perform: @escaping @MainActor (BrewReview) async throws -> BrewInventory, manage: @escaping ManagementPreparer = { _, _ in throw BrewError.unsupportedManagement }) {
         self.init(read: read, prepare: prepare, performWithProgress: { value, _ in try await perform(value) }, manage: manage)
     }
-    init(read: @escaping InventoryReader, prepare: @escaping ReviewPreparer, performWithProgress: @escaping Performer, manage: @escaping ManagementPreparer = { _, _ in throw BrewError.unsupportedManagement }) {
+    init(read: @escaping InventoryReader, prepare: @escaping ReviewPreparer, performWithProgress: @escaping Performer,
+         manage: @escaping ManagementPreparer = { _, _ in throw BrewError.unsupportedManagement },
+         discover: @escaping @MainActor () async -> [BrewInstallation] = { [] },
+         choose: @escaping @MainActor (BrewInstallation) async throws -> Void = { throw BrewError.installationUnavailable($0) }) {
         readInventory = read; prepareReview = prepare; performReview = performWithProgress; prepareManagement = manage
+        discoverInstallations = discover; chooseInstallation = choose
     }
     func acknowledgeResult() { hasUnreadResult = false }
+    func loadInstallations() async {
+        let available = await discoverInstallations()
+        if !Task.isCancelled, installations != available { installations = available }
+    }
     func read() async {
-        await run(.reading, verification: pendingVerification) { .inventory(try await self.readInventory()) }
+        await run(.reading, verification: pendingVerification) {
+            await self.loadInstallations()
+            return .inventory(try await self.readInventory())
+        }
+    }
+    func switchInstallation(_ installation: BrewInstallation) async {
+        guard review == nil, installations.contains(installation), selectedInstallation != installation else { return }
+        await run(.reading, verification: pendingVerification) {
+            try await self.chooseInstallation(installation)
+            self.selectedInstallation = installation
+            self.inventory = nil
+            self.selectedID = nil
+            self.operationPackage = nil
+            self.activePackageName = nil
+            self.rebuild(resetPosition: true)
+            try Task.checkCancellation()
+            let fresh = try await self.readInventory()
+            guard fresh.executable == installation.executable else { throw BrewError.staleReview }
+            return .inventory(fresh)
+        }
     }
     func prepare(_ package: BrewPackage?) async {
         guard !inventoryNeedsRefresh else { return }
@@ -117,6 +150,8 @@ final class BrewState: ObservableObject {
                 switch result {
                 case .inventory(let value):
                     inventoryNeedsRefresh = false
+                    let installation = BrewInstallation(executable: value.executable)
+                    if selectedInstallation != installation { selectedInstallation = installation }
                     if let verification, value.executable != verification.executable {
                         operationPackage = nil
                         selectedID = nil
@@ -168,8 +203,9 @@ final class BrewState: ObservableObject {
                 }
                 else {
                     self.error = error.localizedDescription
-                    noticeDetail = inventoryNeedsRefresh ? "Previous results are kept. Read inventory again before another change." :
-                        "Previous results are kept. Open details before retrying."
+                    noticeDetail = if inventory == nil { "Read the inventory again when you’re ready." }
+                    else if inventoryNeedsRefresh { "Previous results are kept. Read inventory again before another change." }
+                    else { "Previous results are kept. Open details before retrying." }
                     switch error {
                     case BrewError.followUpFailed:
                         inventoryNeedsRefresh = true
@@ -185,7 +221,7 @@ final class BrewState: ObservableObject {
                     case BrewError.applicationRunning(let name): notice = "Close \(name) before changing its installation"
                     default:
                         if work == .preparing { notice = "The Homebrew review couldn’t be prepared" }
-                        else { notice = activePackageName.map { "\($0) · Homebrew needs attention" } ?? "Homebrew needs attention · previous results are kept" }
+                        else { notice = activePackageName.map { "\($0) · Homebrew needs attention" } ?? "Homebrew needs attention" }
                     }
                 }
             }

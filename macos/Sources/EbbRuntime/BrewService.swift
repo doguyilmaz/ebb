@@ -1,11 +1,13 @@
 import Darwin
 import Foundation
 
-/// Manages this Mac's standard Homebrew installation, independently of scan/API data.
+/// Manages one selected Homebrew installation at a time, independently of scan/API data.
 public actor BrewService {
     typealias Executor = @Sendable (String, [String], [String: String], Double) async throws -> OwnedProcessOutput
     typealias CaskExecutor = @Sendable (String, [String], [String: String], Double, [BrewApplication]) async throws -> OwnedProcessOutput
     private let locate: @Sendable () throws -> String
+    private let authorize: @Sendable () throws -> Void
+    private let discover: @Sendable () -> [BrewInstallation]
     private let execute: Executor
     private let environment: [String: String]
     private let checkConfiguration: @Sendable (String, String) throws -> Void
@@ -14,22 +16,47 @@ public actor BrewService {
     private let runningApplications: @Sendable () async -> [BrewRunningApplication]
     private var running = false
     private var review: BrewReview?
-    private var refreshedAt: Date?
+    private var refreshedAt: [String: Date] = [:]
+    private var boundExecutable: String?
     public init(environment source: [String: String] = ProcessInfo.processInfo.environment) {
         let demo = source["EBB_SANDBOX"] == "1"
-        locate = { if demo { throw BrewError.demo }; if getuid() == 0 || geteuid() == 0 { throw BrewError.root }; return try BrewConfiguration.executable() }
+        authorize = { if demo { throw BrewError.demo }; if getuid() == 0 || geteuid() == 0 { throw BrewError.root } }
+        locate = BrewConfiguration.executable
+        discover = BrewConfiguration.installations
         environment = BrewConfiguration.environment()
         checkConfiguration = BrewConfiguration.checkOverrides
         identify = BrewInstallationIdentity.read
-        execute = { try await OwnedProcessRunner.run(executable: $0, arguments: $1, environment: $2, timeout: $3) }
-        executeCask = BrewCaskExecution.run
+        execute = { path, arguments, environment, timeout in
+            let command = BrewConfiguration.command(path, arguments)
+            return try await OwnedProcessRunner.run(executable: command.executable, arguments: command.arguments, environment: environment, timeout: timeout)
+        }
+        executeCask = { path, arguments, environment, timeout, applications in
+            let command = BrewConfiguration.command(path, arguments)
+            return try await BrewCaskExecution.run(command.executable, command.arguments, environment, timeout, applications)
+        }
         runningApplications = { await BrewRunningApplications.snapshot() }
     }
-    init(executable: String, home: String, execute: @escaping Executor, checkConfiguration: @escaping @Sendable (String, String) throws -> Void = { _, _ in }, identify: @escaping @Sendable (String) throws -> BrewInstallationIdentity = { BrewInstallationIdentity(path: $0, device: 0, inode: 1, size: 0, seconds: 0, nanoseconds: 0) }, executeCask: CaskExecutor? = nil, runningApplications: @escaping @Sendable () async -> [BrewRunningApplication] = { [] }) {
+    init(executable: String, home: String, execute: @escaping Executor, checkConfiguration: @escaping @Sendable (String, String) throws -> Void = { _, _ in }, identify: @escaping @Sendable (String) throws -> BrewInstallationIdentity = { BrewInstallationIdentity(path: $0, device: 0, inode: 1, size: 0, seconds: 0, nanoseconds: 0) }, executeCask: CaskExecutor? = nil, runningApplications: @escaping @Sendable () async -> [BrewRunningApplication] = { [] }, installations: @escaping @Sendable () -> [BrewInstallation] = { [] }) {
         locate = { executable }; environment = BrewConfiguration.environment(home: home); self.execute = execute; self.checkConfiguration = checkConfiguration
+        authorize = {}; discover = installations
         self.identify = identify
         self.executeCask = executeCask ?? { path, arguments, environment, timeout, _ in try await execute(path, arguments, environment, timeout) }
         self.runningApplications = runningApplications
+    }
+
+    public func installations() -> [BrewInstallation] {
+        guard (try? authorize()) != nil else { return [] }
+        return discover()
+    }
+
+    public func selectInstallation(_ installation: BrewInstallation) throws {
+        guard !running else { throw BrewError.busy }
+        try Task.checkCancellation()
+        try authorize()
+        guard discover().contains(installation) else { throw BrewError.installationUnavailable(installation) }
+        try checkConfiguration(installation.executable, environment["HOME"]!)
+        boundExecutable = installation.executable
+        review = nil
     }
     public func inventory() async throws -> BrewInventory {
         guard !running else { throw BrewError.busy }; running = true; defer { running = false }
@@ -113,7 +140,7 @@ public actor BrewService {
             await progress(.applying)
             try revalidateInstallation(reviewed, executable: executable)
             _ = try await command(executable, arguments: ["update"], timeout: 300)
-            refreshedAt = Date()
+            refreshedAt[executable] = Date()
         }
         await progress(.checkingInventory)
         let result: BrewInventory
@@ -156,13 +183,20 @@ public actor BrewService {
     }
     private func setup() throws -> String {
         try Task.checkCancellation()
-        let executable = try locate()
+        try authorize()
+        let executable = try boundExecutable ?? locate()
+        if let installation = BrewInstallation(executable: executable), !discover().contains(installation) {
+            throw BrewError.installationUnavailable(installation)
+        }
         try checkConfiguration(executable, environment["HOME"]!)
+        boundExecutable = executable
         return executable
     }
     private func read(_ executable: String) async throws -> BrewInventory {
+        let installation = try identify(executable)
         let output = try await command(executable, arguments: ["info", "--json=v2", "--installed"], timeout: 120)
-        return try BrewInventory.decode(output.output, executable: executable, catalogRefreshedAt: refreshedAt)
+        guard try identify(executable) == installation else { throw BrewError.staleReview }
+        return try BrewInventory.decode(output.output, executable: executable, catalogRefreshedAt: refreshedAt[executable])
     }
     private func readPackage(_ executable: String, package: BrewPackage) async throws -> BrewPackage? {
         let arguments = ["info", "--json=v2", package.kind == .formula ? "--formula" : "--cask", package.token]

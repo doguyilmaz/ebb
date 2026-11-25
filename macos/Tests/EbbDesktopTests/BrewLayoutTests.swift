@@ -11,14 +11,14 @@ struct BrewLayoutTests {
         for width in [900.0, 1112.0] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 var listFrame: CGRect?
-                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "stopping", "failed", "casks", "demo"] {
+                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "stopping", "failed", "casks", "two-installations", "demo"] {
                     let inventory = try BrewFixture.inventory(count: variant == "empty" ? 0 : 60, long: variant == "long", refreshed: variant == "updates")
                     let gate = ReviewResponseGate(endpoint: "perform")
-                    let state = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("perform") }; return BrewReview(executable: inventory.executable, package: package) }, perform: { _ in
+                    let state = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("perform") }; return BrewReview(executable: inventory.executable, package: package) }, performWithProgress: { _, _ in
                         if variant == "running" || variant == "stopping" { await gate.pause("perform") }
                         if variant == "failed" { throw BrewError.commandFailed(2, String(repeating: "Owned diagnostic. ", count: 500)) }
                         return inventory
-                    })
+                    }, discover: { variant == "two-installations" ? BrewInstallation.allCases : [] })
                     let store = BrewFixture.store(state, demo: variant == "demo")
                     if variant != "initial" { await state.read() }
                     if variant == "casks" { state.filter = .casks }

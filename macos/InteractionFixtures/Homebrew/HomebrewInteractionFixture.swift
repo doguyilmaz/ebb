@@ -9,19 +9,27 @@ final class HomebrewInteractionFixture: ObservableObject {
     @Published var outcome = "success"
     @Published private(set) var phaseLabel = "Read inventory to begin"
     @Published private(set) var waiting = false
-    private var installedVersion = "1.0.0"
-    private var catalogRefreshedAt: Date?
+    private var installation = BrewInstallation.appleSilicon
+    private var installedVersions: [BrewInstallation: String] = [.appleSilicon: "1.0.0", .intel: "1.4.0"]
+    private var catalogRefreshedAt: [BrewInstallation: Date] = [:]
     private var continuation: CheckedContinuation<Void, Never>?
 
     lazy var state = BrewState(
         read: { [weak self] in guard let self else { throw CancellationError() }; return try self.inventory() },
-        prepare: { package in BrewReview(executable: "/owned-fixture/brew", package: package) },
+        prepare: { [weak self] package in
+            guard let self else { throw CancellationError() }
+            return BrewReview(executable: self.installation.executable, package: package)
+        },
         performWithProgress: { [weak self] review, progress in
             guard let self else { throw CancellationError() }
             return try await self.perform(review, progress: progress)
+        }, discover: { BrewInstallation.allCases }, choose: { [weak self] installation in
+            guard let self else { throw CancellationError() }
+            self.installation = installation
         })
 
     private func perform(_ review: BrewReview, progress: @escaping @Sendable (BrewExecutionPhase) async -> Void) async throws -> BrewInventory {
+        guard review.executable == installation.executable else { throw BrewError.staleReview }
         let result = self.outcome
         for phase in [BrewExecutionPhase.validating, .applying, .checkingInventory] {
             await progress(phase)
@@ -35,8 +43,8 @@ final class HomebrewInteractionFixture: ObservableObject {
                     throw NSError(domain: "ebb-owned-interaction", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Owned command fixture failed. No actual package was changed."])
                 }
-                if review.package == nil { self.catalogRefreshedAt = Date() }
-                else if result != "unchanged" { self.installedVersion = "2.0.0" }
+                if review.package == nil { self.catalogRefreshedAt[installation] = Date() }
+                else if result != "unchanged" { self.installedVersions[installation] = "2.0.0" }
             }
         }
         if result == "follow-up-failure" {
@@ -64,6 +72,7 @@ final class HomebrewInteractionFixture: ObservableObject {
     }
 
     private func inventory() throws -> BrewInventory {
+        let installedVersion = installedVersions[installation] ?? "1.0.0"
         let package: [String: Any] = [
             "name": "aurora-tools", "full_name": "studio/tools/aurora-tools",
             "desc": "Owned package fixture for reviewing updates and visible operation feedback.",
@@ -78,6 +87,6 @@ final class HomebrewInteractionFixture: ObservableObject {
             "revision": 0, "outdated": true, "pinned": false, "disabled": false
         ]
         return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [package, other], "casks": []]),
-                                        executable: "/owned-fixture/brew", readAt: Date(), catalogRefreshedAt: catalogRefreshedAt)
+                                        executable: installation.executable, readAt: Date(), catalogRefreshedAt: catalogRefreshedAt[installation])
     }
 }

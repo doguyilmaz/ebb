@@ -5,9 +5,11 @@ public enum BrewError: LocalizedError, Sendable {
     case unsupportedManagement, invalidRemovalPreview, outcomeUnconfirmed
     case processFailed(Int32), commandFailed(Int32, String), configuration(String), followUpFailed(String)
     case applicationUnreadable(String), applicationRunning(String), applicationOpened(String)
+    case installationUnavailable(BrewInstallation)
     public var errorDescription: String? {
         switch self {
         case .unavailable: "Homebrew wasn’t found in /opt/homebrew or /usr/local."
+        case .installationUnavailable(let installation): "The Homebrew installation at \(installation.rawValue) is unavailable. Choose another installation or make this one available."
         case .demo: "Homebrew operations are unavailable in Demo."
         case .busy: "Another Homebrew operation is still running."
         case .root: "Homebrew management must run as your regular Mac account."

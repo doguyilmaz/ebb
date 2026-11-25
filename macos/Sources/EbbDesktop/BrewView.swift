@@ -19,7 +19,8 @@ struct BrewView: View {
                 EbbPageHeading(title: "Homebrew", subtitle: "Review updates and manage what Homebrew installed.")
                 Button(state.inventory == nil ? "Read inventory" : "Read again") { Task { if allowed { await state.read() } } }.disabled(!allowed)
                     .buttonStyle(EbbButtonStyle(tone: state.inventoryNeedsRefresh ? .primary : .secondary))
-                Button("Refresh catalog…") { Task { if allowed { await state.prepare(nil) } } }
+                let installation = state.selectedInstallation
+                Button("Refresh catalog…") { Task { if allowed, state.selectedInstallation == installation { await state.prepare(nil) } } }
                     .disabled(!allowed || state.inventoryNeedsRefresh)
             }.padding(.horizontal, 24).frame(height: 78)
             VStack(spacing: 0) {
@@ -38,6 +39,10 @@ struct BrewView: View {
                 .padding(.horizontal, StorageWorkspaceLayout.inset)
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }.onAppear { state.acknowledgeResult() }
+            .task(id: store.status?.sandboxed) {
+                guard store.status?.sandboxed == false else { return }
+                await state.loadInstallations()
+            }
             .onChange(of: state.hasUnreadResult) { if $0 { state.acknowledgeResult() } }
     }
 
@@ -86,11 +91,12 @@ struct BrewView: View {
     @ViewBuilder private var inspector: some View {
         if let package = state.selected {
             let installed = state.installedPackage(package.id) != nil
+            let executable = state.inventory?.executable
             BrewPackageInspector(package: package, enabled: allowed, installed: installed, needsRead: state.inventoryNeedsRefresh,
                                  reveal: store.reveal, manage: { operation in
-                Task { if canChange(package) { await state.prepare(operation, for: package) } }
+                Task { if canChange(package, from: executable) { await state.prepare(operation, for: package) } }
             }) {
-                Task { if canChange(package) { await state.prepare(package) } }
+                Task { if canChange(package, from: executable) { await state.prepare(package) } }
             }
         } else {
             EmptyState(title: state.inventory == nil ? "Homebrew on this Mac" : "Choose a package",
@@ -106,6 +112,9 @@ struct BrewView: View {
                      ?? "Catalog freshness unknown").lineLimit(1)
             }
             Spacer(minLength: 8)
+            if store.status?.sandboxed == false, state.installations.contains(where: { $0 != state.selectedInstallation }) {
+                installationPicker
+            }
             if let inventory = state.inventory {
                 Button { showingInstallation = true } label: { Label("Installation info", systemImage: "info.circle") }
                     .buttonStyle(.borderless)
@@ -121,7 +130,29 @@ struct BrewView: View {
         }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 18).frame(height: 40)
     }
 
-    private func canChange(_ package: BrewPackage) -> Bool {
-        allowed && !state.inventoryNeedsRefresh && state.selected?.id == package.id && state.installedPackage(package.id) == package
+    private var installationPicker: some View {
+        Menu {
+            ForEach(state.installations) { installation in
+                Button {
+                    showingInstallation = false
+                    Task { if allowed { await state.switchInstallation(installation) } }
+                } label: {
+                    if installation == state.selectedInstallation { Label(installation.rawValue, systemImage: "checkmark") }
+                    else { Text(installation.rawValue) }
+                }
+            }
+        } label: {
+            Label(state.selectedInstallation?.rawValue ?? "Choose installation…", systemImage: "externaldrive")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel("Homebrew installation")
+        .accessibilityValue(state.selectedInstallation?.rawValue ?? "Choose installation")
+        .disabled(!allowed || state.isRunning || state.review != nil)
+    }
+
+    private func canChange(_ package: BrewPackage, from executable: String?) -> Bool {
+        allowed && state.inventory?.executable == executable && !state.inventoryNeedsRefresh &&
+            state.selected?.id == package.id && state.installedPackage(package.id) == package
     }
 }
