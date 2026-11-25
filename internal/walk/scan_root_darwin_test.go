@@ -8,6 +8,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
 func boundRootFixture(t *testing.T) (string, string) {
@@ -98,6 +100,45 @@ func TestBoundScanUsesNativeDirectoryAndVolumeIdentity(t *testing.T) {
 	}
 	if _, err := Update(context.Background(), result.Tree.Copy(), []string{root}, nil, Options{ExpectedRootIdentity: identity}); err != nil {
 		t.Fatalf("selected root could not be updated: %v", err)
+	}
+}
+
+func TestBulkReaderOnlyKeepsDescriptorsNeededByChildren(t *testing.T) {
+	root, identity := boundRootFixture(t)
+	ctx := context.Background()
+	for _, mode := range []string{"unbound", "bound"} {
+		t.Run(mode, func(t *testing.T) {
+			s := newSession(ctx, Options{maxOpen: 2}, tree.New(root), root, root)
+			if mode == "bound" {
+				bound, err := openBoundScanRoot(root, identity)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s.boundRoot = bound
+				defer bound.close()
+			}
+			r := newBulkReader()
+			var b batch
+			if err := r.readDir(s, job{path: root}, &b); err != nil {
+				t.Fatal(err)
+			}
+			if b.fd == nil {
+				t.Fatal("parent directory was closed before its child could be opened")
+			}
+			parent := b.fd
+			defer parent.release()
+			b.fd, b.names, b.entries = nil, b.names[:0], b.entries[:0]
+			if err := r.readDir(s, job{path: filepath.Join(root, "Child"), parent: parent}, &b); err != nil {
+				t.Fatal(err)
+			}
+			if b.fd != nil {
+				b.fd.release()
+				t.Fatal("leaf kept a descriptor it cannot pass to a child")
+			}
+			if len(b.entries) != 1 || string(b.name(&b.entries[0])) != "original.txt" || s.openFDs.Load() != 1 {
+				t.Fatalf("unexpected leaf batch or descriptor count: %d entries, %d open", len(b.entries), s.openFDs.Load())
+			}
+		})
 	}
 }
 

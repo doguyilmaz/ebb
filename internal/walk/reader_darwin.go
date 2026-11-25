@@ -49,7 +49,8 @@ type scratch struct {
 	attr  []byte
 	names []byte
 	out   []C.ebb_entry
-	name  []byte // NUL-terminated child name for openat
+	name  []byte   // NUL-terminated child name for openat
+	used  C.size_t // name bytes returned by the current native batch
 }
 
 type bulkReader struct {
@@ -118,55 +119,62 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 		}
 		b.directoryMtime = statFields(&st).mtime
 	}
-	if err := r.readContext(s.ctx, fd, path, b); err != nil {
+	hasChildDirectory, err := r.readContext(s.ctx, fd, path, b)
+	if err != nil {
 		syscall.Close(fd)
 		return err
 	}
-	if d, ok := s.keep(fd); ok {
-		b.fd = d
-	} else {
-		syscall.Close(fd)
+	// Only jobs for subdirectories can use this descriptor after the read.
+	if hasChildDirectory {
+		if d, ok := s.keep(fd); ok {
+			b.fd = d
+			return nil
+		}
 	}
+	syscall.Close(fd)
 	return nil
 }
 
 func (r *bulkReader) read(fd int, path string, b *batch) error {
-	return r.readContext(context.Background(), fd, path, b)
+	_, err := r.readContext(context.Background(), fd, path, b)
+	return err
 }
 
-func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch) error {
+func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch) (bool, error) {
 	sc := r.scratch.Get().(*scratch)
 	defer r.scratch.Put(sc)
+	hasChildDirectory := false
 	for {
 		if err := ctx.Err(); err != nil {
-			return err
+			return false, err
 		}
-		var used C.size_t
 		wantClone := C.int(1)
 		if r.noClones.Load() {
 			wantClone = 0
 		}
 		n := C.ebb_bulk(C.int(fd), (*C.char)(unsafe.Pointer(&sc.attr[0])), C.size_t(len(sc.attr)),
-			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &used, wantClone)
+			&sc.out[0], C.int(len(sc.out)), (*C.char)(unsafe.Pointer(&sc.names[0])), C.size_t(len(sc.names)), &sc.used, wantClone)
 		if n == -C.int(syscall.EINVAL) && wantClone == 1 {
 			r.noClones.Store(true)
 			continue
 		}
 		if n < 0 {
-			return &os.PathError{Op: "getattrlistbulk", Path: path, Err: syscall.Errno(-n)}
+			return false, &os.PathError{Op: "getattrlistbulk", Path: path, Err: syscall.Errno(-n)}
 		}
 		if n == 0 {
-			return nil
+			return hasChildDirectory, nil
 		}
-		if err := b.budget.reserve(uint64(n), uint64(used)); err != nil {
-			return err
+		if err := b.budget.reserve(uint64(n), uint64(sc.used)); err != nil {
+			return false, err
 		}
 		base := uint32(len(b.names))
-		b.names = append(b.names, sc.names[:used]...)
+		b.names = append(b.names, sc.names[:sc.used]...)
 		for i := range int(n) {
 			ce := &sc.out[i]
+			kind := tree.Kind(ce.kind)
+			hasChildDirectory = hasChildDirectory || kind == tree.KindDir && ce.err == 0 && ce.mount == 0 && uint32(ce.flags)&sfDataless == 0
 			b.entries = append(b.entries, entry{
-				nameOff: base + uint32(ce.name_off), nameLen: uint16(ce.name_len), kind: tree.Kind(ce.kind), mount: ce.mount != 0,
+				nameOff: base + uint32(ce.name_off), nameLen: uint16(ce.name_len), kind: kind, mount: ce.mount != 0,
 				alloc: uint64(ce.alloc), logical: uint64(ce.logical),
 				mtime: int64(ce.mtime), nlink: uint32(ce.nlink), ino: uint64(ce.ino), flags: uint32(ce.flags), ext: uint32(ce.ext),
 				cloneID: uint64(ce.clone_id), cloneRefs: uint32(ce.clone_refs),

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.322 /568** closes leaf scan descriptors before publishing their results and reuses the native name-count scratch field. The folder-heavy fixture allocates 42.3% fewer Go objects per scan. Process time and peak footprint ranges overlap with build 567 on all three fixtures. [Measurements and limits](qa/native-scan-leaf-descriptors-568.md).
+
 Checkpoint **0.8.321 /567** adds reported, reviewable and needs-attention scopes to the Homebrew list. The existing package review policy supplies the exact reason an update is held, and the count changes after verifying the next inventory. [Verification](qa/native-homebrew-update-scopes-567.md).
 
 Checkpoint **0.8.320 /566** records the actual outcome of each reviewed top-level Trash item. The native result and history inspectors show deleted, kept, incomplete and unprocessed entries. [Verification](qa/native-trash-results-566.md).
@@ -449,6 +451,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 568 reduces scan allocations by releasing leaf descriptors as soon as their listing finishes and reusing a native output slot. Checked three signed helper workloads and the exact recorded trees. [Measured allocation and process results](qa/native-scan-leaf-descriptors-568.md).
 - [x] Build 554 reduces peak helper memory during a full scan of 46,000 sibling folders. The paired measurements include two denser controls, process CPU and elapsed time. Bound and unbound saved trees match in the wide fixture. [Measurements and limits](qa/native-wide-scan-memory-554.md).
 - [x] Build 553 indexes recorded names once per Browse directory request and defers stored-row evidence until after ranking. The paired packaged helper checks cover ordinary and wide directories on both bound and unbound scans. [Measurements and limits](qa/native-browse-directory-553.md).
 - [x] Build 538 corrects erroneous refusals during unrelated ancestor-directory writes. The production reader changed from 3,051 refusals across 7,200 reads to zero. Actual replacement, permission changes and descriptor release retain their checks. [Evidence](qa/native-preview-ancestor-reads-538.md).
@@ -466,6 +469,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Whole-app frame-time, CPU, memory and leak/lifetime inspection. Narrow component measurements do not establish global smoothness or zero leaks. 337 allocation tracing found AppIntents/LinkServices and AppKit accessibility roots, including growth from observation alone; [evidence and remaining controls](qa/native-connections-layout.md#allocation-investigation). Do not classify this as an ebb-owned defect or a clean whole-app result without isolating it further.
 - [x] Build 558 joins change streams on shutdown, including earlier streams still cleaning up, and retires a pending startup read. A delayed call follows the latest scan when it needs a stream. The controlled regressions, signed-helper closure fixture and serial Go suite pass. [Verification](qa/native-change-stream-shutdown-558.md).
 - [ ] Saved-scan search with cold OS caches and shared groups, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
+- [ ] Unbound scan child lookup refuses the `/var` spelling of a saved `/private/var` root on both 567 and 568. Check the native/CLI path handoff alongside path identity and containment tests. The bound scan path passes with the canonical spelling. [Reproduction](qa/native-scan-leaf-descriptors-568.md#validation).
 
 ## 4. Apps, removal and reference parity — open
 

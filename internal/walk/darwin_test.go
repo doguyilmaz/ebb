@@ -304,8 +304,8 @@ func TestBulkReadHonorsCancellationBeforeTheNextNativeBatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := &batch{}
-	err = newBulkReader().readContext(ctx, fd, root, batch)
-	if !errors.Is(err, context.Canceled) || len(batch.entries) != 0 {
-		t.Fatalf("canceled read continued: %d entries, %v", len(batch.entries), err)
+	hasChildDirectory, err := newBulkReader().readContext(ctx, fd, root, batch)
+	if !errors.Is(err, context.Canceled) || len(batch.entries) != 0 || hasChildDirectory {
+		t.Fatalf("canceled read continued: %d entries, child directory %t, %v", len(batch.entries), hasChildDirectory, err)
 	}
 }
