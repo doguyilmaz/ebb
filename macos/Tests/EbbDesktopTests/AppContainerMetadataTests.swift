@@ -27,6 +27,7 @@ final class AppContainerMetadataTests: XCTestCase {
             XCTAssertEqual(node.evidence.target, item.containerMetadata?.metadataPath)
             XCTAssertTrue(node.evidence.effect?.contains("documents and settings") == true)
             XCTAssertTrue(inventory.initialSelection.isEmpty)
+            XCTAssertTrue(inventory.resetPaths.isEmpty)
             XCTAssertEqual(inventory.removablePaths, kept ? [] : [path])
             if kept { XCTAssertEqual(AppKeptFilesPresentation(report: report, query: app.bundleId).visible, [item]) }
         }

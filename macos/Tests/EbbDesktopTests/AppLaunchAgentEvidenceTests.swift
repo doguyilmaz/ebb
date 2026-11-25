@@ -15,6 +15,8 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
             let inventory = AppFileInventory(report: .init(application: app, locations: [item], complete: true))
             XCTAssertEqual(inventory.removablePaths, [path])
             XCTAssertTrue(inventory.initialSelection.isEmpty)
+            XCTAssertTrue(inventory.resetPaths.isEmpty)
+            XCTAssertTrue(inventory.ordinarySelection.isEmpty)
         }
         let item = location(agent, kept: false)
         XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionLocation.self, from: JSONEncoder().encode(item)), item)

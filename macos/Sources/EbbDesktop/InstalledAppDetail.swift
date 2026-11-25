@@ -31,11 +31,11 @@ struct InstalledAppDetail: View {
                 Button("Show in Finder") { store.reveal(app.path) }
                 AppUpdateLink(store: store, app: app)
                 AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name)
-                if !app.apple && !removal.inventory.dataPaths.isEmpty {
+                if !app.apple && !removal.inventory.resetPaths.isEmpty {
                     Button("Reset app…") {
-                        prepareReview(paths: removal.inventory.dataPaths, source: "native-app-reset")
+                        prepareReview(paths: removal.inventory.resetPaths, source: "native-app-reset")
                     }.disabled(activity.isChecking || running || store.working || !store.supportsAppRemovalSelection)
-                        .help("Keep the application and review its settings and data for removal")
+                        .help("Review app settings and data. The app, helpers, browser connections and recent document history stay in place.")
                 }
                 if app.apple {
                     Label("Apple app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted)

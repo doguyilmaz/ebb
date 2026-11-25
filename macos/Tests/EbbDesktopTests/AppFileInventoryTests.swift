@@ -18,7 +18,7 @@ final class AppFileInventoryTests: XCTestCase {
     func testResetAndCacheSelectionsNeverContainBundleOrSharedData() {
         let inventory = AppFileInventory(app: app())
         XCTAssertEqual(inventory.removablePaths, [bundle, cache, data])
-        XCTAssertEqual(inventory.dataPaths, [cache, data])
+        XCTAssertEqual(inventory.resetPaths, [cache, data])
         XCTAssertEqual(inventory.cachePaths, [cache])
         XCTAssertEqual(inventory.bytes(in: [cache, data, shared, "/unknown"]), 50)
         XCTAssertEqual(AppFileInventory(app: app(apple: true)).removablePaths, [])
@@ -30,8 +30,22 @@ final class AppFileInventoryTests: XCTestCase {
         let web = "/Users/sample/Library/WebKit/com.example.app"
         let inventory = AppFileInventory(app: app(targets: [Target(path: cache, bytes: 20, alloc: 20), Target(path: cookie, bytes: 10, alloc: 10), Target(path: web, bytes: 30, alloc: 30)]))
         XCTAssertEqual(inventory.cachePaths, [cache])
-        XCTAssertTrue(inventory.dataPaths.contains(cookie))
+        XCTAssertTrue(inventory.resetPaths.contains(cookie))
         XCTAssertEqual(AppFileGroup.containing(cookie), .webData)
+    }
+
+    func testSavedPresetsLeaveServiceBrowserAndHistoryFilesForExplicitChoices() {
+        let helper = "/Users/sample/Library/LaunchAgents/org.example.worker.plist"
+        let browser = "/Users/sample/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.example.bridge.json"
+        let history = "/Users/sample/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments/org.example.app.sfl4"
+        let inventory = AppFileInventory(app: app(targets: [cache, data, helper, browser, history].map { Target(path: $0, bytes: 10, alloc: 10) }))
+        XCTAssertEqual(inventory.applicationPaths, [bundle])
+        XCTAssertEqual(inventory.ordinarySelection, [bundle, cache, data])
+        XCTAssertEqual(inventory.resetPaths, [cache, data])
+        XCTAssertEqual(inventory.cachePaths, [cache])
+        XCTAssertEqual(inventory.personalHistoryPaths, [history])
+        XCTAssertEqual(inventory.removablePaths, [bundle, cache, data, helper, browser, history])
+        XCTAssertEqual(AppFileGroup.containing(browser), .connections)
     }
 
     func testRefreshRemovesNewlyProtectedSelectionWithoutSelectingNewFiles() {

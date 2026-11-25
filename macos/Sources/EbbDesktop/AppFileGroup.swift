@@ -14,6 +14,9 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
     case other = "Other related files"
 
     var id: String { rawValue }
+    var requiresDeliberateSelection: Bool {
+        self == .helpers || self == .connections || self == .personalHistory
+    }
     var nativeColor: NSColor {
         switch self {
         case .support: EbbTheme.nativePalette[0]
@@ -46,6 +49,7 @@ enum AppFileGroup: String, CaseIterable, Identifiable {
     static func containing(_ path: String) -> Self {
         let parts = URL(fileURLWithPath: path).pathComponents
         if URL(fileURLWithPath: path).deletingLastPathComponent().path.hasSuffix("/Library/Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments") { return .personalHistory }
+        if parts.contains("NativeMessagingHosts") { return .connections }
         if parts.contains("Application Support") { return .support }
         if parts.contains("Containers") || parts.contains("Group Containers") || parts.contains("Application Scripts") { return .containers }
         if parts.contains("Preferences") { return .preferences }

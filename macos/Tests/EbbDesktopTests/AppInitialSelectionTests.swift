@@ -27,9 +27,11 @@ final class AppInitialSelectionTests: XCTestCase {
         let inventory = AppFileInventory(report: report())
         XCTAssertEqual(inventory.initialSelection, [app.path, identified, "/Users/sample/Library/Application Support/Known/Archive"])
         XCTAssertTrue(inventory.removablePaths.contains(named), "Name associations stay available for deliberate review")
-        XCTAssertTrue(inventory.dataPaths.contains(named))
+        XCTAssertFalse(inventory.resetPaths.contains(named))
         XCTAssertTrue(inventory.removablePaths.contains("/Users/sample/Library/Caches/Unknown"))
+        XCTAssertFalse(inventory.cachePaths.contains("/Users/sample/Library/Caches/Unknown"))
         XCTAssertFalse(inventory.initialSelection.contains("/Applications/Another.app"))
+        XCTAssertFalse(inventory.ordinarySelection.contains("/Applications/Another.app"))
         XCTAssertTrue(AppFileInventory(report: report(missing: true)).initialSelection.isEmpty)
     }
 
@@ -37,7 +39,7 @@ final class AppInitialSelectionTests: XCTestCase {
         let saved = InstalledApp(name: app.name, bundleId: app.bundleId, path: app.path, bytes: 100, alloc: 100, apple: false, rootOwned: false, executable: "Archive", leftovers: [.init(path: named, bytes: 50, alloc: 50)])
         let state = AppRemovalState(app: saved)
         XCTAssertEqual(state.selected, [app.path])
-        XCTAssertTrue(state.inventory.dataPaths.contains(named))
+        XCTAssertTrue(state.inventory.resetPaths.contains(named))
         let explicit = AppRemovalState(app: saved, selection: [named, "/unrelated"])
         XCTAssertEqual(explicit.selected, [named])
         explicit.update(saved); XCTAssertEqual(explicit.selected, [named])

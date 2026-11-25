@@ -32,7 +32,7 @@ final class AppPersonalHistoryTests: XCTestCase {
             XCTAssertEqual(inventory.personalHistoryPaths, [history])
             XCTAssertEqual(inventory.initialSelection, [app.path])
             XCTAssertEqual(inventory.ordinarySelection, [app.path])
-            XCTAssertTrue(inventory.dataPaths.isEmpty)
+            XCTAssertTrue(inventory.resetPaths.isEmpty)
             XCTAssertTrue(inventory.cachePaths.isEmpty)
             XCTAssertTrue(inventory.removablePaths.contains(history), "Deliberate selection remains available")
             let group = try XCTUnwrap(inventory.roots.first { $0.title == "Personal history" })

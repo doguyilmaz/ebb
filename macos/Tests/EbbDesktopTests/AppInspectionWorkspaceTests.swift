@@ -120,8 +120,8 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         for label in labels { XCTAssertNotNil(visible[label], label) }
 
         // A separate reset plan can be refused without replacing this edit.
-        XCTAssertNotEqual(ready.inventory.dataPaths, state.selected)
-        await store.plan(.init(app: longApp.path, appPaths: ready.inventory.dataPaths.sorted(), appInspection: ready.id, source: "native-app-reset"))
+        XCTAssertNotEqual(ready.inventory.resetPaths, state.selected)
+        await store.plan(.init(app: longApp.path, appPaths: ready.inventory.resetPaths.sorted(), appInspection: ready.id, source: "native-app-reset"))
         XCTAssertNil(store.reviewPlan)
         XCTAssertNil(state.phase.ready)
         XCTAssertEqual(state.selected, [cache])

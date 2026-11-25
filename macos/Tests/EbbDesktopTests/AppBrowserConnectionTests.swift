@@ -32,6 +32,8 @@ final class AppBrowserConnectionTests: XCTestCase {
             XCTAssertTrue(node.evidence.effect?.contains("disable the browser connection") == true)
             XCTAssertEqual(inventory.removablePaths, kept ? [] : [path])
             XCTAssertTrue(inventory.initialSelection.isEmpty)
+            XCTAssertTrue(inventory.resetPaths.isEmpty)
+            XCTAssertTrue(inventory.ordinarySelection.isEmpty)
             XCTAssertFalse(inventory.removablePaths.contains(URL(fileURLWithPath: path).deletingLastPathComponent().path))
             if kept {
                 XCTAssertEqual(AppKeptFilesPresentation(report: report, query: "Google Chrome").visible, [reference])

@@ -7,10 +7,11 @@ struct AppFileInventory {
     /// Starting choices are narrower than review eligibility. A name-only or
     /// unrecognized association remains available for deliberate selection.
     let initialSelection: Set<String>
-    let dataPaths: Set<String>
+    let applicationPaths: Set<String>
+    let resetPaths: Set<String>
     let cachePaths: Set<String>
     let personalHistoryPaths: Set<String>
-    var ordinarySelection: Set<String> { removablePaths.subtracting(personalHistoryPaths) }
+    var ordinarySelection: Set<String> { applicationPaths.union(resetPaths) }
     let bytesByPath: [String: UInt64]
 
     init(app: InstalledApp) {
@@ -33,9 +34,10 @@ struct AppFileInventory {
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
         // Saved size inventories carry no per-location discovery evidence.
-        initialSelection = removablePaths.intersection([app.path])
+        applicationPaths = application.removablePaths
+        initialSelection = applicationPaths
         personalHistoryPaths = Set((groups[.personalHistory] ?? []).flatMap(\.removablePaths))
-        dataPaths = removablePaths.subtracting([app.path]).subtracting(personalHistoryPaths)
+        resetPaths = Set(groups.filter { !$0.key.requiresDeliberateSelection }.values.joined().flatMap(\.removablePaths))
         cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes
     }
@@ -44,6 +46,7 @@ struct AppFileInventory {
         var groups: [AppFileGroup: [AppFileNode]] = [:]
         var applications: [AppFileNode] = []
         var sizes: [String: UInt64] = [:]
+        var reset: Set<String> = []
         for location in report.locations {
             let presentation = InspectedAppFilePresentation(location: location)
             let group = presentation.group
@@ -51,7 +54,14 @@ struct AppFileInventory {
             let node = AppFileNode(key: location.path, title: presentation.title, detail: presentation.detail, symbol: location.role == "application" ? "app.fill" : group.symbol, bytes: location.bytes, path: location.path, keptReason: reason, evidence: AppFileEvidence(location: location))
             if location.role == "application" { applications.append(node) }
             else { groups[group, default: []].append(node) }
-            if location.canSelectForRemoval, let bytes = location.bytes { sizes[location.path] = bytes }
+            if location.canSelectForRemoval, let bytes = location.bytes {
+                sizes[location.path] = bytes
+                if location.role == "data", !group.requiresDeliberateSelection,
+                   location.launchAgent == nil, location.nativeHost == nil,
+                   location.relation == "identifier" || location.relation == "documented" {
+                    reset.insert(location.path)
+                }
+            }
         }
         roots = applications + AppFileGroup.allCases.compactMap { group in
             guard let files = groups[group], !files.isEmpty else { return nil }
@@ -61,14 +71,11 @@ struct AppFileInventory {
             return AppFileNode(key: "group:" + group.rawValue, title: group.rawValue, detail: "\(files.count.formatted()) \(files.count == 1 ? "location" : "locations")", symbol: group.symbol, bytes: bytes, keptReason: kept, children: sorted)
         }
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
+        applicationPaths = Set(applications.flatMap(\.removablePaths)).intersection([report.application.path])
+        initialSelection = report.applicationMissing ? [] : applicationPaths.union(reset)
         personalHistoryPaths = Set((groups[.personalHistory] ?? []).flatMap(\.removablePaths))
-        initialSelection = report.applicationMissing ? [] : Set(report.locations.filter { location in
-            if location.role == "application" { return location.path == report.application.path }
-            return location.role == "data" && (location.relation == "identifier" || location.relation == "documented")
-                && location.launchAgent == nil && AppFileGroup.containing(location.path) != .helpers
-        }.map(\.path)).intersection(removablePaths).subtracting(personalHistoryPaths)
-        dataPaths = removablePaths.subtracting([report.application.path]).subtracting(personalHistoryPaths)
-        cachePaths = Set((groups[.caches] ?? []).flatMap(\.removablePaths))
+        resetPaths = reset
+        cachePaths = reset.intersection((groups[.caches] ?? []).flatMap(\.removablePaths))
         bytesByPath = sizes
     }
 

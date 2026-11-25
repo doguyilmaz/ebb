@@ -15,17 +15,26 @@ struct AppFileFilterBar: View {
             }.labelsHidden().pickerStyle(.segmented).frame(width: 208)
             Menu("Select…") {
                 if let inventory {
-                    Button(inventory.personalHistoryPaths.isEmpty ? "App and related files" : "App and related files — keep history") { selection = inventory.ordinarySelection }
-                    Button(inventory.personalHistoryPaths.isEmpty ? "App data only — keep the app" : "App data — keep app and history") { selection = inventory.dataPaths }
-                    Button("Caches only") { selection = inventory.cachePaths }
+                    if !inventory.applicationPaths.isEmpty {
+                        Button("App only") { selection = inventory.applicationPaths }
+                        if !inventory.resetPaths.isEmpty {
+                            Button("App and data") { selection = inventory.ordinarySelection }
+                        }
+                    }
+                    if !inventory.resetPaths.isEmpty {
+                        Button("App data only") { selection = inventory.resetPaths }
+                    }
+                    if !inventory.cachePaths.isEmpty {
+                        Button("Caches only") { selection = inventory.cachePaths }
+                    }
                     if !inventory.personalHistoryPaths.isEmpty {
                         Button("Recent document history only") { selection = inventory.personalHistoryPaths }
                     }
                     Divider()
-                    Button("Deselect all") { selection = [] }
+                    Button("Deselect all") { selection = [] }.disabled(selection.isEmpty)
                 }
             }.fixedSize().disabled(!canSelect || inventory?.removablePaths.isEmpty != false)
-                .help("Selection shortcuts apply across all file views")
+                .help("Replace the selection across all file views. Choose helpers and browser connections in the list.")
         }.padding(.horizontal, AppWorkspaceMetrics.inset)
             .frame(height: AppWorkspaceMetrics.fileControlsHeight)
     }

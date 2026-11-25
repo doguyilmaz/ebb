@@ -74,10 +74,11 @@ struct LiveInstalledAppDetail: View {
             Button("App details") { showsIdentity = true }
                 .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
             AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
-            if let ready = phase.ready, !ready.inventory.dataPaths.isEmpty {
+            if let ready = phase.ready, !ready.inventory.resetPaths.isEmpty {
                 Button("Reset app…") {
-                    review(ready, paths: ready.inventory.dataPaths)
-                }.disabled(activity.isChecking || running || store.working).help("Keep the app and review its data for removal")
+                    review(ready, paths: ready.inventory.resetPaths)
+                }.disabled(activity.isChecking || running || store.working)
+                    .help("Review app settings and data. The app, helpers, browser connections and recent document history stay in place.")
             }
             if app.systemProtected == true { Label("macOS app · kept", systemImage: "lock").foregroundStyle(EbbTheme.muted) }
         } status: {

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.275 /521** makes Apps selection shortcuts match the intended removal scope. **App only** chooses the bundle. Reset keeps special relationships outside the review and preserves the checked draft. A live isolated session verified the exact reset and explicit browser-registration reviews. [Verification and limits](qa/native-app-selection-scope-521.md).
+
 Checkpoint **0.8.274 /520** brings saved folder and sync protection into Clean up. Mixed findings show the kept locations and their remaining review estimate. Fully protected findings stay inspectable and drop out of the checked queue. The live fixture verifies the same two paths across selection and review. [Verification and measurements](qa/native-cleanup-protection-520.md).
 
 Checkpoint **0.8.273 /519** shows folder protection before cleanup selection in Browse. A separate client's save updates an open detail sheet. The live fixture verifies exact matching, stable sheet bounds and a single eligible review path. [Verification and measurements](qa/native-browse-protection-519.md).
