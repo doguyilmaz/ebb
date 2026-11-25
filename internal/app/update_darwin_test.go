@@ -105,7 +105,7 @@ func TestFailedUpdateKeepsThePublishedScan(t *testing.T) {
 			return nil
 		},
 	}}
-	w := startWatcher(ctx, root, first.Meta.EventID, set, stream.watch)
+	w := startWatcher(ctx, root, first.Meta.EventID, set, nil, stream.watch)
 	a.watch = w
 	t.Cleanup(func() { w.stop(); <-w.ended })
 

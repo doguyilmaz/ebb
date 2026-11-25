@@ -8,8 +8,8 @@ import (
 var ErrShuttingDown = errors.New("ebb is closing; reconnect after it starts again")
 
 // BeginShutdown closes admission to scans, duplicate searches, cleanup and
-// restore. It cancels owned background scans/searches and returns a channel closed once
-// every admitted operation, including its completion callback, has returned.
+// restore. It cancels owned background scans, searches and change streams. The
+// channel closes after admitted operations and change streams finish cleanup.
 // The lifecycle owner waits outside operation callbacks, never from within one.
 func (a *App) BeginShutdown() <-chan struct{} {
 	a.mu.Lock()
@@ -30,6 +30,12 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 	}
 	done := make(chan struct{})
 	a.shutdown = done
+	if a.stopWatching != nil {
+		a.stopWatching()
+	} else if a.watch != nil && a.watch.stop != nil {
+		a.watch.stop()
+	}
+	a.watch = nil
 	for _, entry := range a.appPresence {
 		a.retireAppPresenceLocked(entry)
 	}
@@ -75,6 +81,7 @@ func (a *App) beginShutdownLocked() (<-chan struct{}, context.CancelFunc, contex
 	stopScan, stopDuplicates := a.stop, a.dupes.stop
 	go func() {
 		a.operations.Wait()
+		a.watchers.Wait()
 		close(done)
 	}()
 	return done, stopScan, stopDuplicates

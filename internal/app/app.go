@@ -75,13 +75,15 @@ type App struct {
 		file os.FileInfo
 		err  string
 	}
-	stop     context.CancelFunc
-	watch    *watcher
-	watchCtx context.Context
-	scanRoot string
-	scanErr  error
-	progress *api.Progress
-	cur      *ScanResult
+	stop         context.CancelFunc
+	watch        *watcher
+	watchCtx     context.Context
+	stopWatching context.CancelFunc
+	watchers     sync.WaitGroup // live streams, including replaced streams that are draining
+	scanRoot     string
+	scanErr      error
+	progress     *api.Progress
+	cur          *ScanResult
 	// curGen counts every change of cur, so a read of the saved scan that
 	// started before a newer result was set never puts the older one back.
 	curGen uint64

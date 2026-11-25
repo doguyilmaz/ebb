@@ -305,6 +305,7 @@ func (w *watcher) sync(ctx context.Context) bool {
 	select {
 	case verified := <-done:
 		return verified && ctx.Err() == nil
+	case <-w.ended:
 	case <-ctx.Done():
 	}
 	return false
@@ -338,7 +339,7 @@ type watchFunc func(ctx context.Context, root string, since uint64, latency time
 // answering flush requests) until the new one starts.
 func (w *watcher) run(ctx context.Context, since uint64, watch watchFunc) {
 	defer close(w.ended)
-	for {
+	for ctx.Err() == nil {
 		sctx, cancel := context.WithCancel(ctx)
 		end := make(chan error, 1)
 		go func() { end <- watch(sctx, w.root, since, 100*time.Millisecond, w.set.add, w.flush) }()
@@ -346,6 +347,10 @@ func (w *watcher) run(ctx context.Context, since uint64, watch watchFunc) {
 	stream:
 		for {
 			select {
+			case <-ctx.Done():
+				cancel()
+				<-end
+				return
 			case err := <-end:
 				cancel()
 				if err != nil {
@@ -376,7 +381,7 @@ func (w *watcher) run(ctx context.Context, since uint64, watch watchFunc) {
 
 // follow starts collecting changes under root after the event ID since; with
 // since 0 there is no history to trust, so the set starts out lost.
-func (a *App) follow(ctx context.Context, root string, since uint64, uuid string) *watcher {
+func (a *App) follow(ctx context.Context, root string, since uint64, uuid string, owner *sync.WaitGroup) *watcher {
 	toTree := a.pathMapper(root)
 	ignore, ok := toTree(a.statePath(""))
 	if !ok {
@@ -396,52 +401,63 @@ func (a *App) follow(ctx context.Context, root string, since uint64, uuid string
 	nativeWatch := func(ctx context.Context, root string, since uint64, latency time.Duration, fn func([]fsevents.Event), flush <-chan fsevents.FlushRequest) error {
 		return fsevents.WatchWithFence(ctx, root, since, latency, fn, flush, a.statePath("fsevents"))
 	}
-	return startWatcher(ctx, root, since, set, nativeWatch)
+	return startWatcher(ctx, root, since, set, owner, nativeWatch)
 }
 
-func startWatcher(ctx context.Context, root string, since uint64, set *changes, watch watchFunc) *watcher {
+func startWatcher(ctx context.Context, root string, since uint64, set *changes, owner *sync.WaitGroup, watch watchFunc) *watcher {
 	wctx, stop := context.WithCancel(ctx)
 	w := &watcher{root: root, set: set, stop: stop, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
-	go w.run(wctx, since, watch)
+	run := func() { w.run(wctx, since, watch) }
+	if owner != nil {
+		owner.Go(run)
+	} else {
+		go run()
+	}
 	return w
 }
 
 // Watch keeps track of what changes on disk while ebb serves, so "scan again"
 // lists only those folders. It replays what changed since the last scan,
-// then follows live, and returns when ctx ends.
+// then follows live. Watch returns after cancellation or shutdown drains its streams.
 func (a *App) Watch(ctx context.Context) {
 	a.mu.Lock()
-	if a.shutdown != nil {
+	if a.shutdown != nil || a.watchCtx != nil || ctx.Err() != nil {
 		a.mu.Unlock()
 		return
 	}
-	a.watchCtx = ctx
+	ctx, stop := context.WithCancel(ctx)
+	a.watchCtx, a.stopWatching = ctx, stop
 	a.mu.Unlock()
-	if last, err := a.Last(); err == nil {
+	if last, err := a.last(ctx); err == nil {
 		a.rewatch(last)
 	}
 	<-ctx.Done()
 	a.mu.Lock()
-	w := a.watch
 	a.watch = nil
 	a.mu.Unlock()
-	if w != nil {
-		w.stop()
-		<-w.ended
-	}
+	a.watchers.Wait()
+	a.mu.Lock()
+	a.watchCtx, a.stopWatching = nil, nil
+	a.mu.Unlock()
 }
 
 // rewatch follows a new baseline after a full scan, while a server watches.
 func (a *App) rewatch(r *ScanResult) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.shutdown != nil || a.watchCtx == nil || a.watchCtx.Err() != nil {
+	if a.shutdown != nil || a.watchCtx == nil || a.watchCtx.Err() != nil || a.cur == nil {
+		return
+	}
+	// A delayed request must follow the published scan. Leave an existing
+	// stream on that root alone when only an earlier result requested a change.
+	root := a.cur.Tree.RootPath()
+	if a.cur != r && a.watch != nil && a.watch.root == root {
 		return
 	}
 	if a.watch != nil {
 		a.watch.stop()
 	}
-	a.watch = a.follow(a.watchCtx, r.Tree.RootPath(), r.Meta.EventID, r.Meta.FSEvents)
+	a.watch = a.follow(a.watchCtx, root, a.cur.Meta.EventID, a.cur.Meta.FSEvents, &a.watchers)
 }
 
 // changesSince finds what changed after the last scan: from the live watcher
@@ -460,7 +476,7 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, p
 		if last.Meta.RootIdentity != "" {
 			return changeSet{}, nil, false
 		}
-		w = a.follow(ctx, root, last.Meta.EventID, last.Meta.FSEvents)
+		w = a.follow(ctx, root, last.Meta.EventID, last.Meta.FSEvents, nil)
 		defer func() { w.stop(); <-w.ended }()
 	}
 	set := w.set

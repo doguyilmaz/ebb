@@ -328,7 +328,7 @@ func startFake(t *testing.T, f *fakeStreams) *watcher {
 	set := newTestChanges()
 	set.good = 5
 	set.calmFor, set.calmMax = 20*time.Millisecond, 200*time.Millisecond
-	w := startWatcher(context.Background(), "/Users/me", 5, set, f.watch)
+	w := startWatcher(context.Background(), "/Users/me", 5, set, nil, f.watch)
 	t.Cleanup(func() {
 		w.stop()
 		<-w.ended
@@ -508,7 +508,7 @@ func TestWatcherWaitsForDropsToStopBeforeRestarting(t *testing.T) {
 	set := newTestChanges()
 	set.good = 5
 	set.calmFor, set.calmMax = calm, 5*time.Second
-	w := startWatcher(context.Background(), "/Users/me", 5, set, f.watch)
+	w := startWatcher(context.Background(), "/Users/me", 5, set, nil, f.watch)
 	t.Cleanup(func() {
 		w.stop()
 		<-w.ended
@@ -556,7 +556,7 @@ func TestWatcherRestartsAfterTheLongestWaitWhenDropsNeverStop(t *testing.T) {
 	set := newTestChanges()
 	set.good = 5
 	set.calmFor, set.calmMax = 100*time.Millisecond, 300*time.Millisecond
-	w := startWatcher(context.Background(), "/Users/me", 5, set, f.watch)
+	w := startWatcher(context.Background(), "/Users/me", 5, set, nil, f.watch)
 	t.Cleanup(func() {
 		w.stop()
 		<-w.ended
@@ -628,7 +628,7 @@ func TestHistoryReplayPastTheOldQuietBoundStaysIncremental(t *testing.T) {
 		}
 		set := newChanges(func(p string) (string, bool) { return p, true }, "")
 		set.good = 100
-		w := startWatcher(context.Background(), last.Tree.RootPath(), 100, set, watch)
+		w := startWatcher(context.Background(), last.Tree.RootPath(), 100, set, nil, watch)
 		defer func() { w.stop(); <-w.ended }()
 		a.mu.Lock()
 		a.watch = w

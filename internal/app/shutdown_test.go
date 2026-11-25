@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/dupes"
+	"github.com/doguyilmaz/ebb/internal/fsevents"
+	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
 func TestShutdownIsIdempotentAndClosesOperationAdmission(t *testing.T) {
@@ -62,6 +64,123 @@ func TestShutdownWaitsForBackgroundCompletionCallback(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("shutdown did not finish after the callback")
+	}
+}
+
+func TestShutdownWaitsForReplacedChangeStream(t *testing.T) {
+	a, root := testApp(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started, retiring, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	unblock := func() { once.Do(func() { close(release) }) }
+	old := startWatcher(ctx, root, 0, newChanges(nil, ""), &a.watchers,
+		func(ctx context.Context, _ string, _ uint64, _ time.Duration, _ func([]fsevents.Event), _ <-chan fsevents.FlushRequest) error {
+			close(started)
+			<-ctx.Done()
+			close(retiring)
+			<-release
+			return nil
+		})
+	defer func() { old.stop(); unblock(); <-old.ended }()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("old stream did not start")
+	}
+	a.watchCtx, a.stopWatching = ctx, cancel
+	a.watch = old
+	previous := &ScanResult{Tree: tree.New(root)}
+	a.cur = &ScanResult{Tree: tree.New(filepath.Join(root, "docs"))}
+	a.rewatch(a.cur)
+	current := a.watch
+	if current == nil || current == old {
+		t.Fatal("full-scan replacement did not publish a new stream")
+	}
+	defer func() { current.stop(); <-current.ended }()
+	a.rewatch(previous)
+	if a.watch != current {
+		t.Fatal("an older scan replaced the current stream")
+	}
+	select {
+	case <-retiring:
+	case <-time.After(5 * time.Second):
+		t.Fatal("replacement did not cancel the old stream")
+	}
+	done := a.BeginShutdown()
+	select {
+	case <-done:
+		t.Fatal("shutdown completed while the replaced stream was still cleaning up")
+	case <-time.After(50 * time.Millisecond):
+	}
+	unblock()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shutdown did not finish after both streams stopped")
+	}
+	for _, stream := range []*watcher{old, current} {
+		select {
+		case <-stream.ended:
+		default:
+			t.Fatal("shutdown left a change stream running")
+		}
+	}
+}
+
+func TestShutdownDrainsTheWatcherBaselineRead(t *testing.T) {
+	a, root := testApp(t)
+	if _, err := a.Scan(context.Background(), ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := New(a.Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, reading, release := holdReads(t)
+	var once sync.Once
+	unblock := func() { once.Do(func() { close(release) }) }
+	ctx, cancel := context.WithCancel(context.Background())
+	watched := make(chan struct{})
+	go func() { defer close(watched); fresh.Watch(ctx) }()
+	defer func() { cancel(); unblock(); <-watched; <-fresh.BeginShutdown() }()
+	select {
+	case <-reading:
+	case <-time.After(5 * time.Second):
+		t.Fatal("watch did not start loading the saved baseline")
+	}
+	done := fresh.BeginShutdown()
+	select {
+	case <-watched:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shutdown did not cancel the monitor's wait for the baseline")
+	}
+	select {
+	case <-done:
+		t.Fatal("shutdown released the state directory before the baseline read finished")
+	default:
+	}
+	unblock()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("shutdown did not finish after the baseline read returned")
+	}
+	if fresh.watch != nil {
+		t.Fatal("the late baseline restarted monitoring")
+	}
+}
+
+func TestFirstChangeStreamUsesTheCurrentScanWhenStartupReadIsSuperseded(t *testing.T) {
+	a, root := testApp(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer func() { cancel(); <-a.BeginShutdown() }()
+	a.watchCtx, a.stopWatching = ctx, cancel
+	previous := &ScanResult{Tree: tree.New(root)}
+	a.cur = &ScanResult{Tree: tree.New(filepath.Join(root, "docs"))}
+	a.rewatch(previous)
+	if a.watch == nil || a.watch.root != a.cur.Tree.RootPath() {
+		t.Fatal("monitor startup did not follow the current scan")
 	}
 }
 
