@@ -38,6 +38,48 @@ struct FindingLocationsTests {
         #expect(state.phase.isReady)
     }
 
+    @Test func protectedScopeUsesRecordedProtectionBeforeApplyingThePathQuery() async throws {
+        let kept = Target(path: "/Studio/Harbor/Másters/Preview.cache", bytes: 10, alloc: 10, protection: "rule")
+        let unknown = Target(path: "/Studio/Harbor/Legal/Preview.cache", bytes: 20, alloc: 20, protection: "future-reason")
+        let match = Target(path: "/Studio/Harbor/Masters (local)/Preview.cache", bytes: 30, alloc: 30)
+        let index = FindingLocationsIndex()
+        let targets = [kept, match, unknown]
+        let all = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "", byName: false)
+        let protected = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "", byName: false, scope: .protected)
+        let filtered = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "MASTERS", byName: false, scope: .protected)
+        #expect(try await index.prepare(all) == [match, unknown, kept])
+        #expect(try await index.prepare(protected) == [unknown, kept])
+        #expect(try await index.prepare(filtered) == [kept])
+    }
+
+    @MainActor @Test func aNewScopeOrProtectionSnapshotRetiresRowsUntilItIsReady() async {
+        let gate = FindingLocationsReadGate()
+        let state = FindingLocationsState(read: { try await gate.read($0) })
+        let kept = Target(path: "/Studio/Kept", bytes: 10, alloc: 10, protection: "cloud")
+        let local = Target(path: "/Studio/Local", bytes: 20, alloc: 20)
+        let targets = [kept, local]
+        let all = FindingLocationsRequest(findingID: "studio", targets: targets, query: "", byName: false)
+        let first = Task { await state.load(all) }
+        await gate.waitForReads(1)
+        await gate.deliver(targets, at: 0); await first.value
+
+        let search = FindingLocationsRequest(findingID: "studio", targets: targets, query: "Kept", byName: false)
+        #expect(state.display(for: search).rows == targets)
+        #expect(!state.display(for: search).isReady)
+
+        let protected = FindingLocationsRequest(findingID: "studio", targets: targets, query: "", byName: false, scope: .protected)
+        #expect(state.display(for: protected).rows.isEmpty)
+        let pending = Task { await state.load(protected) }
+        await gate.waitForReads(2)
+        #expect(state.phase.rows.isEmpty && !state.phase.isReady)
+        await gate.deliver([kept], at: 1); await pending.value
+        #expect(state.display(for: protected).rows == [kept])
+        let changed = FindingLocationsRequest(findingID: "studio",
+            targets: [.init(path: kept.path, bytes: 10, alloc: 10), local], query: "", byName: false, scope: .protected)
+        #expect(state.display(for: changed).rows.isEmpty)
+        #expect(!state.display(for: changed).isReady)
+    }
+
     @MainActor @Test func cancelledPreparationDoesNotPublishAndReleasesItsOwner() async {
         let gate = FindingLocationsReadGate()
         var state: FindingLocationsState? = FindingLocationsState(read: { try await gate.read($0) })

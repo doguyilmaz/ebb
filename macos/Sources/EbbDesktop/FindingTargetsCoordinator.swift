@@ -94,14 +94,19 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         copy(targets[row].path)
     }
     private func copy(_ path: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(path, forType: .string) }
-    @objc private func copyLocation(_ item: NSMenuItem) { if !isDetached, let path = item.representedObject as? String { copy(path) } }
+    @objc private func copyLocation(_ item: NSMenuItem) {
+        if let path = item.representedObject as? String, isCurrentLocation(path) { copy(path) }
+    }
     @objc private func revealLocation(_ item: NSMenuItem) { if let path = item.representedObject as? String { show(path: path) } }
     @objc private func revealButton(_ sender: NSButton) {
         if let path = (sender.superview as? FindingRevealCell)?.path { show(path: path) }
     }
     @objc func revealCurrent(_ sender: Any?) { if let row = table?.selectedRow { show(row: row) } }
     private func show(row: Int) { if targets.indices.contains(row) { show(path: targets[row].path) } }
-    private func show(path: String) { if !isDetached, interactive, (path as NSString).isAbsolutePath, targets.contains(where: { $0.path == path }) { reveal(path) } }
+    private func show(path: String) { if (path as NSString).isAbsolutePath, isCurrentLocation(path) { reveal(path) } }
+    private func isCurrentLocation(_ path: String) -> Bool {
+        !isDetached && interactive && targets.contains { $0.path == path }
+    }
 
     func detach() {
         guard !isDetached else { return }

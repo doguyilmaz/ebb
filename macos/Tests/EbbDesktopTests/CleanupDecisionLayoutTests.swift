@@ -50,6 +50,41 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         }
     }
 
+    func testProtectedLocationsKeepSearchAndSortInOneRowAtMinimumWidth() throws {
+        let target = Target(path: "/Volumes/Studio Archive/Client Archive/Approved Masters/Harbor Preview.cache",
+                            bytes: 4096, alloc: 4096, protection: "rule")
+        for scheme in [ColorScheme.light, .dark] {
+            let panel = FindingLocationsPanel(phase: .ready([target]), total: 1, contextKey: "protected-fixture",
+                showsScope: true, scope: .constant(.protected), query: .constant("Harbor"), byName: .constant(false),
+                reveal: { _ in XCTFail("Rendering must not open a file") }, retry: {})
+            let (host, window) = AppLibraryFixture.mount(panel.environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                size: CGSize(width: 524, height: 320), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let toolbar = CGRect(x: 0, y: host.isFlipped ? 0 : host.bounds.height - 44, width: host.bounds.width, height: 44)
+            let labels = ["Harbor", "All", "Protected", "Size"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels, region: toolbar)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
+            let all = try XCTUnwrap(frames["All"])
+            let protected = try XCTUnwrap(frames["Protected"])
+            let sort = try XCTUnwrap(frames["Size"])
+            XCTAssertLessThan(all.maxX, protected.minX)
+            XCTAssertLessThan(protected.maxX, sort.minX)
+            XCTAssertEqual(protected.midY, sort.midY, accuracy: 4)
+            let summary = try RenderedViewText.frames(in: host, labels: ["1 of 1 protected location", "Estimated size", "Folder rule"])
+            XCTAssertNotNil(summary["1 of 1 protected location"])
+            XCTAssertNotNil(summary["Estimated size"])
+            XCTAssertNotNil(summary["Folder rule"])
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first)
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? FindingLocationCell)
+            cell.layoutSubtreeIfNeeded()
+            XCTAssertEqual(cell.protection.stringValue, "Folder rule")
+            XCTAssertFalse(cell.protection.isHidden)
+            XCTAssertLessThan(cell.name.frame.maxX, cell.protection.frame.minX)
+            XCTAssertTrue(cell.bounds.contains(cell.protection.frame))
+            XCTAssertGreaterThanOrEqual(cell.protection.frame.width, try XCTUnwrap(cell.protection.cell).cellSize.width)
+        }
+    }
+
     func testSingleLocationAndRemovalImpactAreVisibleWithoutSwitchingTabs() throws {
         for width: CGFloat in [690, 902] {
             for dark in [false, true] {

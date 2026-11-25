@@ -22,7 +22,9 @@ final class FindingLocationCell: NSTableCellView {
     override func layout() {
         super.layout()
         let width = max(0, bounds.width - 20)
-        let statusWidth = protection.isHidden ? 0 : min(ceil(protection.intrinsicContentSize.width), floor(width * 0.48))
+        // The AppKit cell includes the insets used to draw its label.
+        let labelWidth = protection.cell?.cellSize.width ?? protection.intrinsicContentSize.width
+        let statusWidth = protection.isHidden ? 0 : min(ceil(labelWidth), floor(width * 0.48))
         let spacing: CGFloat = protection.isHidden ? 0 : 10
         name.frame = NSRect(x: 12, y: 28, width: max(0, width - statusWidth - spacing), height: 20)
         protection.frame = NSRect(x: 12 + width - statusWidth, y: 29, width: statusWidth, height: 18)

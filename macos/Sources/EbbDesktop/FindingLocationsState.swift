@@ -6,7 +6,6 @@ import Foundation
 final class FindingLocationsState: ObservableObject {
     @Published private(set) var phase: FindingLocationsPhase = .loading([])
     private(set) var currentRequest: FindingLocationsRequest?
-    var findingID: String? { currentRequest?.findingID }
     private var lastRequest: FindingLocationsRequest?
     private var generation = UUID()
     private let read: @Sendable (FindingLocationsRequest) async throws -> [Target]
@@ -14,12 +13,24 @@ final class FindingLocationsState: ObservableObject {
     init(index: FindingLocationsIndex = FindingLocationsIndex()) { read = { try await index.prepare($0) } }
     init(read: @escaping @Sendable (FindingLocationsRequest) async throws -> [Target]) { self.read = read }
 
+    var findingID: String? { currentRequest?.findingID }
+
+    func display(for request: FindingLocationsRequest) -> FindingLocationsPhase {
+        currentRequest == request ? phase : .loading(retainedRows(for: request))
+    }
+
+    private func retainedRows(for request: FindingLocationsRequest) -> [Target] {
+        guard let currentRequest, currentRequest.findingID == request.findingID,
+              currentRequest.scope == request.scope, currentRequest.targets == request.targets else { return [] }
+        return phase.rows
+    }
+
     func load(_ request: FindingLocationsRequest) async {
         guard !Task.isCancelled else { return }
         if lastRequest == request, case .ready = phase { return }
         let id = UUID()
         generation = id
-        let previous = findingID == request.findingID ? phase.rows : []
+        let previous = retainedRows(for: request)
         currentRequest = request
         phase = .loading(previous)
         do {

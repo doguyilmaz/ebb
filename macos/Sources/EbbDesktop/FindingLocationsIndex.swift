@@ -26,10 +26,13 @@ actor FindingLocationsIndex {
         }
         let term = request.query.trimmingCharacters(in: .whitespacesAndNewlines)
         var result: [Target] = []
-        result.reserveCapacity(source.count)
+        if request.scope == .all && term.isEmpty { result.reserveCapacity(source.count) }
         for (offset, index) in (order ?? []).enumerated() {
             if offset.isMultiple(of: 256) { try Task.checkCancellation() }
-            if term.isEmpty || source[index].path.localizedStandardContains(term) { result.append(source[index]) }
+            let target = source[index]
+            if request.scope.includes(target) && (term.isEmpty || target.path.localizedStandardContains(term)) {
+                result.append(target)
+            }
         }
         return result
     }

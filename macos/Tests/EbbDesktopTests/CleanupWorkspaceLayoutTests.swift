@@ -194,6 +194,7 @@ struct CleanupWorkspaceLayoutTests {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for (name, phase) in phases {
                 let panel = FindingLocationsPanel(phase: phase, total: name == "empty-locations" ? 0 : targets.count, contextKey: "fixture",
+                    showsScope: false, scope: .constant(.all),
                     query: .constant(name == "no-matches" ? "missing" : ""), byName: .constant(false), reveal: { _ in }, retry: {})
                 let host = NSHostingView(rootView: panel.frame(width: 690, height: 360).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                 host.frame = NSRect(x: 0, y: 0, width: 690, height: 360)

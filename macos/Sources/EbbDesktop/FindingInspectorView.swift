@@ -10,6 +10,7 @@ struct FindingInspectorView: View {
     let showSummary: (() -> Void)?
     @State private var ignoring = false
     @State private var showsNote = false
+    @State private var locationScope: FindingLocationsScope = .all
 
     init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState,
          scope: CleanupReviewScope? = nil, showSummary: (() -> Void)? = nil) {
@@ -51,11 +52,14 @@ struct FindingInspectorView: View {
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
             WorkspaceDivider()
             if page == .locations {
-                FindingLocationsView(targets: finding.targets, findingID: finding.id, state: locationsState, reveal: store.reveal)
+                FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
+                    scope: $locationScope, state: locationsState, reveal: store.reveal)
             } else {
                 WorkspaceScrollView {
                     FindingDetailView(store: store, finding: finding, context: page == .details ? .details : .inspector,
-                        showLocations: { page = .locations }).padding(CleanupWorkspaceMetrics.inspectorInset)
+                        showLocations: { locationScope = .all; page = .locations },
+                        showProtectedLocations: { locationScope = .protected; page = .locations })
+                        .padding(CleanupWorkspaceMetrics.inspectorInset)
                         .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel,
                             bottomPadding: CleanupWorkspaceMetrics.inspectorInset).frame(width: 0, height: 0))
                 }.id(page)

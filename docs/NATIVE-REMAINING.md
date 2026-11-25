@@ -2,6 +2,10 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.306 /552** gives the native location cells enough width to draw protection reasons in full. [Foreground comparison](qa/native-cleanup-protected-locations-551.md#read-the-protection-reason-in-the-row).
+
+Checkpoint **0.8.305 /551** links the Cleanup protection summary to the exact recorded locations and adds a Protected filter beside the existing search. The item review keeps its original scope. [Verification](qa/native-cleanup-protected-locations-551.md).
+
 Checkpoint **0.8.304 /550** carries the open exact match into Groups, including the first visible match and a fallback shown after filtering. The selected row stays visible and opens the same comparison immediately. [Verification](qa/native-duplicate-groups-handoff-550.md).
 
 Checkpoint **0.8.303 /549** gives the open Scan details panel priority over the enlarged exact comparison on Escape. The next Escape restores the comparison rail. [Keyboard verification and limits](qa/native-duplicate-filter-pair-548.md#escape-closes-the-front-panel-first).
@@ -316,6 +320,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Cleanup review 443 distinguishes the effects of mixed actions and labels completed item size. Mounted appearance checks and a live first scan through mixed review and back to the same selection pass. [Evidence](qa/native-cleanup-consequences.md).
 - [x] Cleanup choice ownership and read recovery in build 444. Menu tests cover same-key updates, filter changes and the named operation under changed selections. Clear filters preserves checked items. A failed refresh leaves the previous list available to inspect and offers retry before a new review. [Evidence](qa/native-cleanup-selection-continuity.md).
 - [x] Build 528 rejects review preparation when a newer scan reused the displayed finding IDs with different targets. The native selection bar shows when the checked set includes permanent deletion, even outside the filter. [Evidence](qa/native-cleanup-scan-scope-528.md).
+- [x] Build 551 opens protected locations directly from a Cleanup item's explanation. Search and sort stay in the same toolbar and the helper verifies the complete review scope independently of the filter. [Evidence](qa/native-cleanup-protected-locations-551.md).
 - [x] Cleanup item readability in build 426. The first view shows the type and effect of removal, a short reason and recorded locations. Dedicated pages retain the complete location list and explanation. Review actions and navigation stay in their own slots at small widths and large location counts. [Evidence](qa/native-cleanup-item-details.md).
 - [x] Homebrew metadata readability in build 427. Long version strings stay compact and the full values are selectable. Short multiline descriptions can be opened when the rendered preview clips them. Foreground popover placement and actual Homebrew integration remain open. [Evidence](qa/native-homebrew-metadata-readability.md).
 - [x] Apps file viewport in build 428. The shared header gives the narrow disk-scan fixture room for four complete rows. Live ready, expired and refreshing keep the file list in the same position while retaining status and review controls. [Evidence](qa/native-app-file-viewport.md).

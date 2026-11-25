@@ -6,13 +6,17 @@ struct FindingDetailView: View {
     let finding: FindingView
     let context: FindingDetailContext
     let showLocations: (() -> Void)?
+    let showProtectedLocations: (() -> Void)?
+    @State private var locationScope: FindingLocationsScope = .all
     @State private var ignoring = false
     @State private var ignored: Bool
     @State private var showsNote = false
 
-    init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil) {
+    init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil,
+         showProtectedLocations: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; self.context = context
         self.showLocations = showLocations
+        self.showProtectedLocations = showProtectedLocations
         _ignored = State(initialValue: finding.ignored)
     }
 
@@ -23,7 +27,7 @@ struct FindingDetailView: View {
             } else {
                 if context == .inspector {
                     VStack(alignment: .leading, spacing: 12) {
-                        FindingImpactSummary(finding: finding)
+                        FindingImpactSummary(finding: finding, showProtectedLocations: showProtectedLocations)
                         WorkspaceDivider()
                         explanation(expanded: false)
                     }.padding(16)
@@ -45,7 +49,8 @@ struct FindingDetailView: View {
                 DisclosureGroup("Full details") { fullDetails.padding(.top, 10) }
                 if !finding.targets.isEmpty {
                     DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
-                        FindingLocationsView(targets: finding.targets, findingID: finding.id, reveal: store.reveal).frame(height: 280).padding(.top, 10)
+                        FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
+                            scope: $locationScope, reveal: store.reveal).frame(height: 280).padding(.top, 10)
                     }
                 }
             }
@@ -77,7 +82,7 @@ struct FindingDetailView: View {
     private var fullDetails: some View {
         VStack(alignment: .leading, spacing: 20) {
             explanation(expanded: true)
-            FindingImpactSummary(finding: finding, expanded: true)
+            FindingImpactSummary(finding: finding, expanded: true, showProtectedLocations: showProtectedLocations)
             if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Evidence & context").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)

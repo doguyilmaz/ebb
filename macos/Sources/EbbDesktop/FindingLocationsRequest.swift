@@ -5,5 +5,6 @@ struct FindingLocationsRequest: Equatable, Sendable {
     let targets: [Target]
     let query: String
     let byName: Bool
+    var scope: FindingLocationsScope = .all
     var retry = 0
 }

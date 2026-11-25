@@ -4,6 +4,7 @@ import SwiftUI
 struct FindingImpactSummary: View {
     let finding: FindingView
     var expanded = false
+    var showProtectedLocations: (() -> Void)?
 
     var body: some View {
         let removal = FindingRemovalPresentation(finding: finding)
@@ -19,9 +20,20 @@ struct FindingImpactSummary: View {
                 .accessibilityAddTraits(.isHeader)
             if finding.keptLocations > 0 {
                 let count = finding.keptLocations
-                Text("\(count.formatted()) protected \(count == 1 ? "location stays" : "locations stay") in place.")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                let message = "\(count.formatted()) protected \(count == 1 ? "location stays" : "locations stay") in place."
+                if let showProtectedLocations {
+                    Button(action: showProtectedLocations) {
+                        HStack(spacing: 6) {
+                            Text(message).fixedSize(horizontal: false, vertical: true)
+                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        }
+                    }.buttonStyle(.borderless).font(.system(size: 13)).foregroundStyle(EbbTheme.tide)
+                        .accessibilityLabel("Show \(count.formatted()) protected \(count == 1 ? "location" : "locations")")
+                        .accessibilityHint("Open the locations kept by folder or sync protection")
+                } else {
+                    Text(message).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if !finding.isKept, !finding.impact.isEmpty {
                 Text(finding.impact).foregroundStyle(EbbTheme.secondary)
