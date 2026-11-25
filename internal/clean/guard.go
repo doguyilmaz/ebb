@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/bmatcuk/doublestar/v4"
+	"github.com/doguyilmaz/ebb/internal/storage"
 )
 
 const dataVolume = "/System/Volumes/Data"
@@ -92,18 +93,11 @@ func (g Guard) resolved() Guard {
 	return r
 }
 
-var syncedHomes = []string{"Dropbox", "Google Drive", "OneDrive", "Box", "Box Sync"}
-
-func cloudy(s string) bool {
-	return strings.Contains(s, "Mobile Documents") || strings.Contains(s, "CloudStorage") || slices.Contains(syncedHomes, filepath.Base(s))
-}
+var errProtectedCloud = errors.New("protected cloud location: removing synced files can also remove them from other devices")
 
 func (g Guard) protectedLists() (subs, exact, tops []string) {
 	home := g.Home
-	subs = append(slices.Clone(subtrees), home+"/Library/Keychains", home+"/Library/Mobile Documents", home+"/Library/CloudStorage")
-	for _, d := range syncedHomes {
-		subs = append(subs, home+"/"+d)
-	}
+	subs = append(slices.Clone(subtrees), home+"/Library/Keychains")
 	exact = []string{"/", "/Applications", "/Library", "/Users", "/Volumes", "/usr/local", "/opt", "/private", "/private/var",
 		"/private/tmp", "/var", "/tmp", home, home + "/Library"}
 	// Children of these are folders the system or the person relies on as a
@@ -118,12 +112,14 @@ func (g Guard) checkName(path string) error {
 	if !slices.ContainsFunc(g.Roots, func(r string) bool { return within(p, lower(canonical(filepath.Clean(r)))) }) {
 		return errors.New("outside the scanned folders")
 	}
+	for _, root := range storage.CloudProtectionRoots(g.Home) {
+		if within(p, lower(canonical(root))) {
+			return errProtectedCloud
+		}
+	}
 	subs, exact, tops := g.protectedLists()
 	for _, s := range subs {
 		if within(p, lower(s)) && !within(p, "/usr/local") {
-			if cloudy(s) {
-				return errors.New("inside a cloud-synced folder: deleting here deletes it on every device")
-			}
 			return fmt.Errorf("protected system location (%s)", s)
 		}
 	}
@@ -226,8 +222,12 @@ func ids(paths []string) map[fileID]string {
 func (g Guard) checkIdentity(resolved string) error {
 	subs, exact, tops := g.protectedLists()
 	subIDs, exactIDs, topIDs, rootIDs := ids(subs), ids(exact), ids(tops), ids(g.Roots)
+	cloudIDs := ids(storage.CloudProtectionRoots(g.Home))
 	usrLocal, _ := idOf("/usr/local", true)
 	if id, ok := idOf(resolved, false); ok {
+		if _, hit := cloudIDs[id]; hit {
+			return errProtectedCloud
+		}
 		if _, hit := exactIDs[id]; hit {
 			return errors.New("protected folder")
 		}
@@ -253,6 +253,9 @@ func (g Guard) checkIdentity(resolved string) error {
 	for dir := filepath.Dir(resolved); ; dir = filepath.Dir(dir) {
 		id, ok := idOf(dir, true)
 		if ok {
+			if _, hit := cloudIDs[id]; hit {
+				return errProtectedCloud
+			}
 			if _, hit := topIDs[id]; hit && first && !isFile(resolved) {
 				return errors.New("top-level folder: remove what is inside it instead")
 			}
@@ -260,9 +263,6 @@ func (g Guard) checkIdentity(resolved string) error {
 				subIDs = nil
 			}
 			if s, hit := subIDs[id]; hit {
-				if cloudy(s) {
-					return errors.New("inside a cloud-synced folder: deleting here deletes it on every device")
-				}
 				return fmt.Errorf("protected system location (%s)", s)
 			}
 			if _, hit := rootIDs[id]; hit {

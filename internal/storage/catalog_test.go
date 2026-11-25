@@ -53,6 +53,9 @@ func TestCatalogSeparatesConventionsNativeFlagsAndUnknowns(t *testing.T) {
 	byName := map[string]Folder{}
 	for _, item := range got.Folders {
 		byName[item.Name] = item
+		if !item.CleanupProtected {
+			t.Errorf("catalog omitted the cleanup protection for %q", item.Path)
+		}
 	}
 	if !byName["UnrecognizedProvider"].Observation.NativeSyncRoot || byName["OnlineOnly"].State != "placeholder" ||
 		byName["Denied"].Observation != nil || byName["Denied"].Reason != "permission-required" || byName["Alias"].Reason != "alias-not-followed" {

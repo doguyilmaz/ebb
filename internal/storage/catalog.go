@@ -20,6 +20,24 @@ import (
 
 const discoveryLimit = 64
 
+const (
+	cloudStorageDirectory    = "Library/CloudStorage"
+	mobileDocumentsDirectory = "Library/Mobile Documents"
+)
+
+var conventionalCloudNames = [...]string{"Dropbox", "Google Drive", "OneDrive", "Box", "Box Sync", "MEGA"}
+
+// CloudProtectionRoots includes the discovery containers and conventional
+// locations. The guard keeps them even when a provider's identity is unknown.
+func CloudProtectionRoots(home string) []string {
+	roots := make([]string, 0, 2+len(conventionalCloudNames))
+	roots = append(roots, filepath.Join(home, cloudStorageDirectory), filepath.Join(home, mobileDocumentsDirectory))
+	for _, name := range conventionalCloudNames {
+		roots = append(roots, filepath.Join(home, name))
+	}
+	return roots
+}
+
 type Catalog struct {
 	CheckedAt time.Time `json:"checkedAt"`
 	Disks     []Disk    `json:"disks"`
@@ -34,12 +52,13 @@ type Disk struct {
 }
 
 type Folder struct {
-	Name        string       `json:"name"`
-	Path        string       `json:"path"`
-	Origin      string       `json:"origin"` // file-provider-container or conventional-location
-	State       string       `json:"state"`  // observed, placeholder, unverified
-	Reason      string       `json:"reason,omitempty"`
-	Observation *Observation `json:"observation,omitempty"`
+	Name             string       `json:"name"`
+	Path             string       `json:"path"`
+	Origin           string       `json:"origin"` // file-provider-container or conventional-location
+	State            string       `json:"state"`  // observed, placeholder, unverified
+	Reason           string       `json:"reason,omitempty"`
+	Observation      *Observation `json:"observation,omitempty"`
+	CleanupProtected bool         `json:"cleanupProtected"`
 }
 
 // Observation is display-only. Identity is a point-in-time filesystem object,
@@ -130,7 +149,7 @@ func discover(ctx context.Context, home string, r reader) (Catalog, error) {
 			out.Issues = append(out.Issues, Issue{Path: path, Reason: reason(err)})
 			return nil
 		}
-		item := Folder{Name: name, Path: path, Origin: origin, State: "unverified"}
+		item := Folder{Name: name, Path: path, Origin: origin, State: "unverified", CleanupProtected: true}
 		if err != nil {
 			item.Reason = reason(err)
 		} else {
@@ -143,7 +162,7 @@ func discover(ctx context.Context, home string, r reader) (Catalog, error) {
 		out.Folders = append(out.Folders, item)
 		return nil
 	}
-	container := filepath.Join(home, "Library", "CloudStorage")
+	container := filepath.Join(home, cloudStorageDirectory)
 	names, truncated, err := r.names(ctx, container, discoveryLimit)
 	if ctx.Err() != nil {
 		return Catalog{}, ctx.Err()
@@ -165,13 +184,11 @@ func discover(ctx context.Context, home string, r reader) (Catalog, error) {
 			}
 		}
 	}
-	for _, candidate := range []struct{ relative, name string }{
-		{"Library/Mobile Documents/com~apple~CloudDocs", "iCloud Drive"},
-		{"Dropbox", "Dropbox"}, {"Google Drive", "Google Drive"},
-		{"OneDrive", "OneDrive"}, {"Box", "Box"}, {"Box Sync", "Box Sync"},
-		{"MEGA", "MEGA"},
-	} {
-		if err := add(filepath.Join(home, candidate.relative), candidate.name, "conventional-location"); err != nil {
+	if err := add(filepath.Join(home, mobileDocumentsDirectory, "com~apple~CloudDocs"), "iCloud Drive", "conventional-location"); err != nil {
+		return Catalog{}, err
+	}
+	for _, name := range conventionalCloudNames {
+		if err := add(filepath.Join(home, name), name, "conventional-location"); err != nil {
 			return Catalog{}, err
 		}
 	}

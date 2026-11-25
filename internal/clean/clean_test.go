@@ -685,6 +685,47 @@ func TestPlanOnlyWhatTheScanVouchesFor(t *testing.T) {
 	}
 }
 
+func TestPlanKeepsConventionalCloudFiles(t *testing.T) {
+	env, home := sandboxEnv(t)
+	cloud := filepath.Join(home, "MEGA", "Projects", "delivery.bin")
+	nearby := filepath.Join(home, "MEGA archive", "Projects", "delivery.bin")
+	for _, path := range []string{cloud, nearby} {
+		mkfile(t, path, 1<<20)
+	}
+	scan, err := walk.Scan(context.Background(), walk.Options{Root: home}, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{cloud, nearby} {
+		if _, ok := scan.Tree.Lookup(path); !ok {
+			t.Fatalf("scan did not report %s", path)
+		}
+	}
+	pl := planner(env)
+	pl.Tree = scan.Tree
+	plan, err := pl.Plan(Request{Paths: []string{cloud, nearby}, Source: "cli"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Items) != 2 {
+		t.Fatalf("expected both reviewed items, got %+v", plan.Items)
+	}
+	for _, item := range plan.Items {
+		switch item.Path {
+		case cloud:
+			if !strings.Contains(item.Blocked, "cloud") {
+				t.Errorf("MEGA file must stay in place, got %q", item.Blocked)
+			}
+		case nearby:
+			if item.Blocked != "" {
+				t.Errorf("similarly named local folder must remain eligible, got %q", item.Blocked)
+			}
+		default:
+			t.Errorf("unexpected review target %q", item.Path)
+		}
+	}
+}
+
 func TestUninstallPlan(t *testing.T) {
 	env, home := sandboxEnv(t)
 	bundle := filepath.Join(home, "Applications", "Notely.app")

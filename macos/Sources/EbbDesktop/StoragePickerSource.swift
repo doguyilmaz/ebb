@@ -56,6 +56,9 @@ enum StoragePickerSource: Equatable, Identifiable {
         case .folder(let value):
             if value.state == "placeholder" { return "Download this folder in Finder first, then refresh this list. ebb does not download files to populate this list." }
             if !canScan { return "Open the location in Finder to check access, or choose a folder yourself. Refresh after resolving access." }
+            if value.cleanupProtected == true {
+                return "Cleanup keeps files here. Scans show local disk use and may skip online-only items."
+            }
             return "Scan downloaded contents. Online-only items can be skipped. Changes to synced files can affect your other devices."
         }
     }

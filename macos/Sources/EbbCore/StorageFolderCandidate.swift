@@ -5,4 +5,5 @@ public struct StorageFolderCandidate: Decodable, Sendable, Equatable {
     public let state: String
     public let reason: String?
     public let observation: StorageFolderObservation?
+    public let cleanupProtected: Bool?
 }

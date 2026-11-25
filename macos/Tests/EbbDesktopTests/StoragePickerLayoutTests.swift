@@ -69,4 +69,26 @@ final class StoragePickerLayoutTests: XCTestCase {
             }
         }
     }
+
+    func testCloudProtectionCopyRequiresEngineEvidenceAndFitsInThePicker() throws {
+        let older = try XCTUnwrap(StoragePickerFixture.catalog().folders.first)
+        let catalog = try StoragePickerFixture.catalog(cleanupProtected: true)
+        let folder = try XCTUnwrap(catalog.folders.first)
+        XCTAssertNil(older.cleanupProtected)
+        XCTAssertFalse(StoragePickerSource.folder(older).explanation.contains("Cleanup keeps"))
+        XCTAssertTrue(StoragePickerSource.folder(older).canScan)
+        XCTAssertTrue(StoragePickerSource.folder(folder).canScan)
+
+        for scheme in [ColorScheme.light, .dark] {
+            let view = StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant("folder:" + folder.path),
+                checking: false, actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Cleanup keeps files here", "Scan location"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+        }
+    }
 }
