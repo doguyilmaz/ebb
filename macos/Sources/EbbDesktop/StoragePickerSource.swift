@@ -67,6 +67,10 @@ enum StoragePickerSource: Equatable, Identifiable {
         return value.origin == "file-provider-container" ? "Found in CloudStorage. Provider availability may change." : "Found at a common cloud-folder location. The name alone does not confirm syncing."
     }
 
+    func isOnVolume(_ mount: String) -> Bool {
+        path == mount || path.hasPrefix(mount + "/")
+    }
+
     func matchesCurrent(_ other: StoragePickerSource) -> Bool {
         switch (self, other) {
         case (.folder(let before), .folder(let after)):

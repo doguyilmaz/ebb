@@ -13,8 +13,10 @@ final class StoragePickerState: ObservableObject {
     @Published private(set) var checking = false
     @Published private(set) var refreshing = false
     @Published private(set) var actionMessage: String?
+    @Published private(set) var unmountedVolumes: Set<String> = []
     private var request = UUID()
     private var selectionRequest = UUID()
+    private var unmountedDuringRead: Set<String> = []
     private weak var sourceClient: EbbClient?
 
     var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } }
@@ -22,9 +24,10 @@ final class StoragePickerState: ObservableObject {
     func load(client: EbbClient?) async {
         let current = UUID(); request = current
         selectionRequest = UUID()
+        unmountedDuringRead.removeAll()
         let previous = sourceClient === client ? selected : nil
         let previousCatalog = sourceClient === client ? phase.catalog : nil
-        if sourceClient !== client { phase = .loading; selectedID = nil }
+        if sourceClient !== client { phase = .loading; selectedID = nil; unmountedVolumes = [] }
         else if previousCatalog == nil { phase = .loading }
         sourceClient = client
         actionMessage = nil; checking = false; refreshing = true; prepared = nil
@@ -34,6 +37,8 @@ final class StoragePickerState: ObservableObject {
             let loaded = try await read(client)
             try Task.checkCancellation()
             guard request == current else { return }
+            // A reply begun before an eject may still describe the old mount.
+            unmountedVolumes = unmountedDuringRead
             phase = loaded
             if let previous, !loaded.sources.contains(where: { previous.matchesCurrent($0) }) {
                 selectedID = nil
@@ -49,7 +54,8 @@ final class StoragePickerState: ObservableObject {
     // Run when a row is selected. A choice owns a descriptor/volume identity
     // before the user starts scanning; it is never replaced at scan admission.
     func inspectSelection(client: EbbClient?) async {
-        guard phase.canVerifySelection, !checking, !refreshing, let selected, selected.canScan, let client, sourceClient === client else { return }
+        guard phase.canVerifySelection, !checking, !refreshing, let selected, selected.canScan,
+              !unmountedVolumes.contains(where: selected.isOnVolume), let client, sourceClient === client else { return }
         let current = UUID(); selectionRequest = current
         checking = true; actionMessage = nil; prepared = nil
         defer { if selectionRequest == current { checking = false } }
@@ -89,8 +95,21 @@ final class StoragePickerState: ObservableObject {
 
     func preparedSelection(client: EbbClient?) -> StorageSelection? {
         guard phase.canVerifySelection, !checking, !refreshing, let client, sourceClient === client,
-              let selected, let prepared, selected.path == prepared.path else { return nil }
+              let selected, !unmountedVolumes.contains(where: selected.isOnVolume),
+              let prepared, selected.path == prepared.path else { return nil }
         return prepared
+    }
+
+    func volumeUnmounted(at mount: String) {
+        guard mount.hasPrefix("/"), mount != "/" else { return }
+        if refreshing { unmountedDuringRead.insert(mount) }
+        guard phase.sources.contains(where: { $0.isOnVolume(mount) }), !unmountedVolumes.contains(mount) else { return }
+        unmountedVolumes.insert(mount)
+        if selected?.isOnVolume(mount) == true {
+            selectionRequest = UUID()
+            prepared = nil
+            checking = false
+        }
     }
 
     func invalidate() { request = UUID(); selectionRequest = UUID(); checking = false; refreshing = false; prepared = nil }

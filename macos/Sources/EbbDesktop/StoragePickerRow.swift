@@ -3,7 +3,10 @@ import SwiftUI
 struct StoragePickerRow: View {
     let source: StoragePickerSource
     let selected: Bool
+    var disconnected = false
     let choose: () -> Void
+
+    private var summary: String { disconnected ? "Disconnected" : source.summary }
 
     var body: some View {
         Button(action: choose) {
@@ -12,7 +15,7 @@ struct StoragePickerRow: View {
                     .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary).frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(source.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                    Text(source.summary).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                    Text(summary).font(.system(size: 12)).foregroundStyle(disconnected ? EbbTheme.orange : EbbTheme.secondary).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.line).frame(width: 16)
@@ -21,7 +24,7 @@ struct StoragePickerRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).help(source.path)
-            .accessibilityLabel(source.name + ", " + source.summary)
+            .accessibilityLabel(source.name + ", " + summary)
             .accessibilityValue(selected ? "Selected" : "Not selected")
     }
 }

@@ -293,4 +293,79 @@ final class StoragePickerStateTests: XCTestCase {
         await ReviewFixtureTransport.shared.unregister(token)
     }
 
+    func testUnmountKeepsTheRowButRetiresThePreparedDiskAndHeldSubfolder() async throws {
+        let token = "ebb.storage-unmount.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let mount = "/Volumes/Studio Archive"
+        let catalog = try StoragePickerFixture.data(folderRoot: mount + "/Studio provider")
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let disk = try XCTUnwrap(state.phase.sources.first { $0.path == mount })
+        let diskReply = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": try XCTUnwrap(disk.rootIdentity)])
+        state.selectedID = disk.id
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: diskReply)
+        await state.inspectSelection(client: client)
+        state.volumeUnmounted(at: "/Volumes/Studio")
+        XCTAssertNotNil(state.preparedSelection(client: client), "A sibling with a matching path prefix is a different volume")
+        state.volumeUnmounted(at: mount)
+        XCTAssertEqual(state.selected, disk)
+        XCTAssertEqual(state.unmountedVolumes, [mount])
+        XCTAssertNil(state.preparedSelection(client: client))
+        await state.inspectSelection(client: client)
+        let writesAfterUnmount = await transport.writes(token)
+        XCTAssertEqual(writesAfterUnmount, ["selection"])
+
+        await state.load(client: client)
+        XCTAssertTrue(state.unmountedVolumes.isEmpty)
+        XCTAssertNil(state.preparedSelection(client: client), "Refreshing still requires a fresh capture")
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        let folderReply = try JSONSerialization.data(withJSONObject: ["path": folder.path,
+            "identity": "mac1:1:2:0:folder", "objectIdentity": try XCTUnwrap(folder.objectIdentity)])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: folderReply)
+        let gate = await transport.hold(token, endpoint: "selection")
+        let pending = Task { await state.inspectSelection(client: client) }
+        await gate.waitUntilHeld()
+        XCTAssertTrue(state.checking)
+        state.volumeUnmounted(at: mount)
+        XCTAssertFalse(state.checking)
+        await gate.release(); await pending.value
+        XCTAssertNil(state.preparedSelection(client: client))
+        XCTAssertEqual(state.selected, folder)
+        await transport.unregister(token)
+    }
+
+    func testCatalogReadOverlappingAnUnmountCannotEnableTheOldMount() async throws {
+        let token = "ebb.storage-unmount-during-refresh.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        let mount = "/Volumes/Studio Archive"
+        let gate = await transport.hold(token, endpoint: "locations")
+        let read = Task { await state.load(client: client) }
+        await gate.waitUntilHeld()
+        state.volumeUnmounted(at: mount)
+        await gate.release(); await read.value
+
+        let old = try XCTUnwrap(state.phase.sources.first { $0.path == mount })
+        state.selectedID = old.id
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.unmountedVolumes, [mount])
+        XCTAssertNil(state.preparedSelection(client: client))
+        let writes = await transport.writes(token)
+        XCTAssertTrue(writes.isEmpty)
+
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(diskIdentity: "mac1:1:2:0:replacement"))
+        await state.load(client: client)
+        XCTAssertNil(state.selectedID)
+        XCTAssertTrue(state.unmountedVolumes.isEmpty)
+        XCTAssertTrue(state.actionMessage?.contains("changed") == true)
+        await transport.unregister(token)
+    }
+
 }

@@ -3,10 +3,11 @@ import Foundation
 
 enum StoragePickerFixture {
     static func data(identity: String = "1:2", state: String = "observed", count: Int = 3,
-                     diskIdentity: String? = "mac1:1:2:0:fixture", cleanupProtected: Bool? = nil) throws -> Data {
+                     diskIdentity: String? = "mac1:1:2:0:fixture", cleanupProtected: Bool? = nil,
+                     folderRoot: String = "/Users/Fixture/Library/CloudStorage/Studio/Projects/Design archive and working documents") throws -> Data {
         var folders: [[String: Any]] = (0..<count).map { index in
             ["name": index == 0 ? "Studio documents and illustration archive with a deliberately long name" : "Cloud folder \(index)",
-             "path": "/Users/Fixture/Library/CloudStorage/Studio/Projects/Design archive and working documents/Folder \(index)",
+             "path": folderRoot + "/Folder \(index)",
              "state": state, "origin": "file-provider-container", "observation": ["identity": identity + "-\(index)", "nativeSyncRoot": true]]
         }
         for index in folders.indices { folders[index]["cleanupProtected"] = cleanupProtected }

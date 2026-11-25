@@ -64,8 +64,8 @@ final class StoragePickerLayoutTests: XCTestCase {
         let catalog = try StoragePickerFixture.catalog(count: 80)
         let empty = StorageLocationCatalog(checkedAt: "", disks: [], folders: [], issues: [], truncated: false)
         for scheme in [ColorScheme.light, .dark] {
-            func panel(_ phase: StoragePickerPhase, selection: String? = nil, checking: Bool = false) -> some View {
-                StoragePickerPanel(phase: phase, selectedID: .constant(selection), checking: checking,
+            func panel(_ phase: StoragePickerPhase, selection: String? = nil, checking: Bool = false, unmountedVolumes: Set<String> = []) -> some View {
+                StoragePickerPanel(phase: phase, selectedID: .constant(selection), checking: checking, unmountedVolumes: unmountedVolumes,
                     actionMessage: nil, busy: false, refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
                     .environment(\.colorScheme, scheme)
             }
@@ -74,21 +74,23 @@ final class StoragePickerLayoutTests: XCTestCase {
             defer { window.contentView = nil }
             let reference = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel"])
             let size = host.fittingSize
-            let variants: [(String, StoragePickerPhase, String?, Bool)] = [
-                ("empty", .ready(empty, legacy: false), nil, false),
-                ("failed", .failed(String(repeating: "A detailed network error. ", count: 20)), nil, false),
-                ("loaded", .ready(catalog, legacy: false), "folder:" + catalog.folders[0].path, false),
-                ("retained", .retained(catalog, refreshError: "The location refresh timed out."), "folder:" + catalog.folders[0].path, false),
-                ("checking", .ready(catalog, legacy: false), "disk:" + catalog.disks[0].path, true),
-                ("placeholder", .ready(try StoragePickerFixture.catalog(state: "placeholder"), legacy: false), "folder:" + catalog.folders[0].path, false),
-                ("offline", .disconnected, nil, false)
+            let variants: [(String, StoragePickerPhase, String?, Bool, Set<String>)] = [
+                ("empty", .ready(empty, legacy: false), nil, false, []),
+                ("failed", .failed(String(repeating: "A detailed network error. ", count: 20)), nil, false, []),
+                ("loaded", .ready(catalog, legacy: false), "folder:" + catalog.folders[0].path, false, []),
+                ("retained", .retained(catalog, refreshError: "The location refresh timed out."), "folder:" + catalog.folders[0].path, false, []),
+                ("checking", .ready(catalog, legacy: false), "disk:" + catalog.disks[0].path, true, []),
+                ("placeholder", .ready(try StoragePickerFixture.catalog(state: "placeholder"), legacy: false), "folder:" + catalog.folders[0].path, false, []),
+                ("offline", .disconnected, nil, false, []),
+                ("ejected", .ready(catalog, legacy: false), "disk:" + catalog.disks[1].path, false, [catalog.disks[1].path])
             ]
-            for (name, phase, selection, checking) in variants {
-                host.rootView = AnyView(panel(phase, selection: selection, checking: checking))
+            for (name, phase, selection, checking, unmountedVolumes) in variants {
+                host.rootView = AnyView(panel(phase, selection: selection, checking: checking, unmountedVolumes: unmountedVolumes))
                 host.layoutSubtreeIfNeeded()
                 XCTAssertEqual(host.fittingSize, size, name)
                 XCTAssertLessThanOrEqual(host.fittingSize.height, 548)
-                let frames = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel"])
+                let frames = try RenderedViewText.frames(in: host, labels: ["Choose a scan location", "Choose folder", "Cancel", "Disk disconnected"])
+                if name == "ejected" { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames["Disk disconnected"]))) }
                 for label in ["Choose a scan location", "Cancel"] {
                     let frame = try XCTUnwrap(frames[label], name + " " + label)
                     XCTAssertTrue(host.bounds.contains(frame), name + " " + label)

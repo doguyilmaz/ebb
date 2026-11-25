@@ -6,6 +6,7 @@ struct StoragePickerPanel: View {
     let checking: Bool
     var refreshing = false
     var selectionReady = true
+    var unmountedVolumes: Set<String> = []
     let actionMessage: String?
     let busy: Bool
     let refresh: () -> Void
@@ -15,6 +16,14 @@ struct StoragePickerPanel: View {
     @State var showingDetails = false
 
     private var selected: StoragePickerSource? { phase.sources.first { $0.id == selectedID } }
+    private var selectedDisconnected: Bool { selected.map(isDisconnected) ?? false }
+
+    private var status: String {
+        if checking { return "Checking this location…" }
+        if refreshing { return "Refreshing locations…" }
+        if selectedDisconnected { return "Disk disconnected. Reconnect it and refresh, or choose another location." }
+        return actionMessage ?? phase.status
+    }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -37,7 +46,7 @@ struct StoragePickerPanel: View {
             }.frame(height: 300)
             Divider()
             HStack(alignment: .center, spacing: 8) {
-                Text(checking ? "Checking this location…" : refreshing ? "Refreshing locations…" : actionMessage ?? phase.status)
+                Text(status)
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if phase.hasDetails && !showingDetails {
@@ -52,7 +61,7 @@ struct StoragePickerPanel: View {
                 }.keyboardShortcut(.cancelAction)
                 Button(checking ? "Checking…" : "Scan location", action: scan)
                     .buttonStyle(EbbButtonStyle(tone: .primary)).keyboardShortcut(.defaultAction)
-                    .disabled(showingDetails || checking || refreshing || busy || !phase.canVerifySelection || !selectionReady || selected?.canScan != true)
+                    .disabled(showingDetails || checking || refreshing || busy || selectedDisconnected || !phase.canVerifySelection || !selectionReady || selected?.canScan != true)
                     .frame(width: 126)
             }.frame(height: 32)
         }.padding(24).frame(width: 740, height: 548)
@@ -84,7 +93,7 @@ struct StoragePickerPanel: View {
                 }.padding(.trailing, 6).frame(maxWidth: .infinity, alignment: .leading)
             }.frame(width: 308)
             Rectangle().fill(EbbTheme.line).frame(width: 1)
-            StoragePickerDetail(source: selected)
+            StoragePickerDetail(source: selected, disconnected: selectedDisconnected)
         }
     }
 
@@ -93,7 +102,11 @@ struct StoragePickerPanel: View {
     }
 
     private func row(_ source: StoragePickerSource) -> some View {
-        StoragePickerRow(source: source, selected: selectedID == source.id) { selectedID = source.id }.disabled(refreshing)
+        StoragePickerRow(source: source, selected: selectedID == source.id, disconnected: isDisconnected(source)) { selectedID = source.id }.disabled(refreshing)
+    }
+
+    private func isDisconnected(_ source: StoragePickerSource) -> Bool {
+        unmountedVolumes.contains(where: source.isOnVolume)
     }
 
     private func placeholder(_ title: String, symbol: String) -> some View {
