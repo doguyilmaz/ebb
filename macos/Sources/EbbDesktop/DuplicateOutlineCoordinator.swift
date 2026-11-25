@@ -37,15 +37,15 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func update(_ groups: [DuplicateGroup], root: String? = nil) {
         let rootChanged = self.root != root
         self.root = root
-        keptPaths = groups.reduce(into: [:]) { paths, group in
-            paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
-        }
         if self.groups != groups || presentedGroups != showsGroups || presentedRevision != choices.resultRevision {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
             let anchor = mountedGroups ? readingAnchor() : nil
             let selection = mountedGroups ? selectedNode?.rowIdentity : nil
             updating = true
             self.groups = groups
+            keptPaths = groups.reduce(into: [:]) { paths, group in
+                paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
+            }
             presentedGroups = showsGroups
             presentedRevision = choices.resultRevision
             updateComparisonPath()

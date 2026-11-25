@@ -13,31 +13,31 @@ import XCTest
         ], minSize: 10_000_000, verification: "stable-files-v1")
     }
     func testTypesAndQueryKeepWholeGroupsEvenWhenAnIdenticalCopyHasAnotherExtension() {
-        let result = result(), choices = DuplicateChoices()
+        let result = result(), choices = DuplicateChoices(), cache = DuplicateResultProjectionCache()
         choices.category = .pdfs; choices.filter = "report.BIN"
-        let shown = choices.resultFilter.groups(in: result, keeping: choices.kept)
+        let shown = cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups
         XCTAssertEqual(shown, [result.groups[1]])
         XCTAssertEqual(shown.first?.copies.count, 3)
         choices.category = .images
-        XCTAssertTrue(choices.resultFilter.groups(in: result, keeping: choices.kept).isEmpty)
-        choices.filter = ""; XCTAssertEqual(choices.resultFilter.groups(in: result, keeping: choices.kept), [result.groups[0]])
+        XCTAssertTrue(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups.isEmpty)
+        choices.filter = ""; XCTAssertEqual(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups, [result.groups[0]])
         choices.category = .other
-        XCTAssertEqual(Set(choices.resultFilter.groups(in: result, keeping: choices.kept).map(\.id)), [result.groups[1].id, result.groups[2].id])
+        XCTAssertEqual(Set(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups.map(\.id)), [result.groups[1].id, result.groups[2].id])
         choices.category = .all; choices.order = .name
-        XCTAssertEqual(choices.resultFilter.groups(in: result, keeping: choices.kept).map(\.id), [result.groups[2].id, result.groups[1].id, result.groups[0].id])
+        XCTAssertEqual(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups.map(\.id), [result.groups[2].id, result.groups[1].id, result.groups[0].id])
         choices.order = .copies
-        XCTAssertEqual(choices.resultFilter.groups(in: result, keeping: choices.kept).first?.id, result.groups[1].id)
+        XCTAssertEqual(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups.first?.id, result.groups[1].id)
     }
     func testFilterChangesDoNotEraseKeepChoicesAndScopedReviewHasNoHiddenMatches() {
-        let result = result(), choices = DuplicateChoices()
+        let result = result(), choices = DuplicateChoices(), cache = DuplicateResultProjectionCache()
         choices.kept = [result.groups[0].id: result.groups[0].copies[1].path, result.groups[1].id: result.groups[1].copies[2].path]
         let before = choices.kept
         choices.category = .pdfs
-        let visible = choices.resultFilter.groups(in: result, keeping: choices.kept)
+        let visible = cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups
         let selection = result.removalSelection(keeping: choices.kept, including: Set(visible.map(\.id)))
         XCTAssertEqual(selection.keepPaths, ["/SampleDisk/Backups/Report.bin"])
         choices.filter = "no-such-file"
-        XCTAssertTrue(result.removalSelection(keeping: choices.kept, including: Set(choices.resultFilter.groups(in: result, keeping: choices.kept).map(\.id))).keepPaths.isEmpty)
+        XCTAssertTrue(result.removalSelection(keeping: choices.kept, including: Set(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups.map(\.id))).keepPaths.isEmpty)
         choices.filter = ""; choices.category = .all
         XCTAssertEqual(choices.kept, before)
         XCTAssertEqual(result.removalSelection(keeping: choices.kept).keepPaths.count, 3)
@@ -76,6 +76,34 @@ import XCTest
         XCTAssertLessThan(cell.folder.frame.maxY, cell.name.frame.minY)
         XCTAssertLessThanOrEqual(cell.name.frame.maxY, table.rowHeight)
         XCTAssertLessThanOrEqual(cell.summary.frame.maxX, cell.bounds.width)
+    }
+
+    func testKeeperChangesUpdateOnlyTheNativeRowsWithDifferentEstimates() throws {
+        let choices = DuplicateChoices()
+        let group = DuplicateGroup(size: 10_000_000, copies: [
+            .init(path: "/scan/Original", bytes: 10_000_000),
+            .init(path: "/scan/Backup", bytes: 10_000_000),
+            .init(path: "/scan/Clone", bytes: 1_000_000)
+        ])
+        let groups = [result().groups[0], group]
+        let table = MatchReloadRecordingTable()
+        let native = DuplicateMatchListCoordinator(choices: choices)
+        table.addTableColumn(NSTableColumn(identifier: .init("match")))
+        table.dataSource = native
+        native.table = table
+        choices.selectedGroupID = group.id
+
+        native.update(groups)
+        let initialLoads = table.fullReloads
+        choices.kept[group.id] = group.copies[1].path
+        native.update(groups)
+        XCTAssertEqual(table.fullReloads, initialLoads)
+        XCTAssertTrue(table.updatedRows.isEmpty)
+        choices.kept[group.id] = group.copies[2].path
+        native.update(groups)
+        XCTAssertEqual(table.fullReloads, initialLoads)
+        XCTAssertEqual(table.updatedRows, [1])
+        XCTAssertEqual(table.selectedRow, 1)
     }
     func testMountedFiltersKeepPairedPreviewsAndFooterInPlace() throws {
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
@@ -129,7 +157,7 @@ import XCTest
             var samples: [Double] = []
             for _ in 0..<15 {
                 let start = CFAbsoluteTimeGetCurrent()
-                let visible = filter.groups(in: result, keeping: [:])
+                let visible = DuplicateResultProjectionCache().project(result, filter: filter, keeping: [:]).groups
                 samples.append((CFAbsoluteTimeGetCurrent() - start) * 1000)
                 XCTAssertEqual(visible.count, 2000)
             }
@@ -137,34 +165,98 @@ import XCTest
             print("DUPLICATE_FILTER order=\(order.rawValue) groups=2000 medianMs=\(samples[7]) maxMs=\(samples.last ?? 0)")
         }
         let cache = DuplicateResultProjectionCache(), filter = DuplicateResultFilter(query: "travel", category: .images, order: .name)
-        _ = cache.groups(in: result, filter: filter, keeping: [:])
+        _ = cache.project(result, filter: filter, keeping: [:]).groups
         let start = CFAbsoluteTimeGetCurrent()
-        for _ in 0..<1000 { XCTAssertEqual(cache.groups(in: result, filter: filter, keeping: [:]).count, 2000) }
+        for _ in 0..<1000 { XCTAssertEqual(cache.project(result, filter: filter, keeping: [:]).groups.count, 2000) }
         XCTAssertEqual(cache.buildCount, 1)
         print("DUPLICATE_FILTER_CACHE groups=2000 repeats=1000 totalMs=\((CFAbsoluteTimeGetCurrent() - start) * 1000) builds=\(cache.buildCount)")
     }
 
     func testProjectionCacheInvalidatesEveryRelevantInputAndClearReleasesItsSnapshot() {
         let result = result(), cache = DuplicateResultProjectionCache(), choices = DuplicateChoices()
-        let original = cache.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
+        let original = cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups
         choices.selectedGroupID = result.groups[0].id
         choices.compared[result.groups[0].id] = result.groups[0].copies[1].path
-        XCTAssertEqual(cache.groups(in: result, filter: choices.resultFilter, keeping: choices.kept), original)
+        XCTAssertEqual(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups, original)
         XCTAssertEqual(cache.buildCount, 1)
         choices.category = .pdfs
-        XCTAssertEqual(cache.groups(in: result, filter: choices.resultFilter, keeping: choices.kept), [result.groups[1]])
+        XCTAssertEqual(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups, [result.groups[1]])
         choices.filter = "no-match"
-        XCTAssertTrue(cache.groups(in: result, filter: choices.resultFilter, keeping: choices.kept).isEmpty)
+        XCTAssertTrue(cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups.isEmpty)
         choices.order = .name
-        _ = cache.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
+        _ = cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups
         choices.kept[result.groups[1].id] = result.groups[1].copies[2].path
-        _ = cache.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
+        _ = cache.project(result, filter: choices.resultFilter, keeping: choices.kept).groups
         let replacement = DuplicateResult(root: result.root, time: result.time, groups: [result.groups[0]])
         choices.filter = ""; choices.category = .all
-        XCTAssertEqual(cache.groups(in: replacement, filter: choices.resultFilter, keeping: choices.kept), [result.groups[0]])
-        XCTAssertEqual(cache.buildCount, 6, "Same timestamp is insufficient: changed group contents must invalidate")
+        XCTAssertEqual(cache.project(replacement, filter: choices.resultFilter, keeping: choices.kept).groups, [result.groups[0]])
+        XCTAssertEqual(cache.buildCount, 5, "Same timestamp is insufficient: changed group contents must invalidate")
         cache.clear()
-        XCTAssertEqual(cache.groups(in: replacement, filter: choices.resultFilter, keeping: choices.kept), [result.groups[0]])
-        XCTAssertEqual(cache.buildCount, 7)
+        XCTAssertEqual(cache.project(replacement, filter: choices.resultFilter, keeping: choices.kept).groups, [result.groups[0]])
+        XCTAssertEqual(cache.buildCount, 6)
+    }
+
+    func testKeepChangesAdjustTheExactEstimateAndOnlyReorderBySpace() {
+        let group = DuplicateGroup(size: 10, copies: [
+            .init(path: "/scan/A", bytes: 10),
+            .init(path: "/scan/Alt/A", bytes: 10),
+            .init(path: "/scan/Clone/A", bytes: 1)
+        ])
+        let larger = DuplicateGroup(size: 15, copies: [
+            .init(path: "/scan/B", bytes: 15), .init(path: "/scan/Alt/B", bytes: 15)
+        ])
+        let result = DuplicateResult(root: "/scan", time: "fixture", groups: [group, larger])
+        let cache = DuplicateResultProjectionCache()
+        for order in DuplicateMatchOrder.allCases {
+            let filter = DuplicateResultFilter(query: "", category: .all, order: order)
+            let initial = cache.project(result, filter: filter, keeping: [:])
+            let builds = cache.buildCount
+            XCTAssertTrue(initial.hasExtras)
+            XCTAssertEqual(initial.extraBytes, 26)
+            XCTAssertEqual(initial.groups, order == .space ? [larger, group] : [group, larger])
+            let equal = cache.project(result, filter: filter, keeping: [group.id: group.copies[1].path])
+            XCTAssertEqual(equal.groups, initial.groups)
+            XCTAssertEqual(equal.extraBytes, initial.extraBytes)
+            let changed = cache.project(result, filter: filter, keeping: [group.id: group.copies[2].path])
+            XCTAssertEqual(changed.groups, [group, larger])
+            XCTAssertEqual(changed.extraBytes, 35)
+            let reset = cache.project(result, filter: filter, keeping: [:])
+            XCTAssertEqual(reset.groups, initial.groups)
+            XCTAssertEqual(reset.extraBytes, initial.extraBytes)
+            XCTAssertEqual(cache.buildCount, builds)
+        }
+    }
+
+    func testFilteredKeeperChangesAndRepeatedIDsPreserveTheRecordedScope() {
+        let copies: [DuplicateCopy] = [.init(path: "/scan/A", bytes: 10), .init(path: "/scan/Only JPG.jpg", bytes: 1)]
+        let first = DuplicateGroup(size: 10, copies: copies)
+        let second = DuplicateGroup(size: 10, copies: [copies[0], .init(path: "/scan/Only PDF.pdf", bytes: 2)])
+        let result = DuplicateResult(root: "/scan", time: "fixture", groups: [first, second])
+        let cache = DuplicateResultProjectionCache()
+        let firstChoice = [first.id: copies[1].path]
+        let all = DuplicateResultFilter(query: "", category: .all, order: .space)
+        XCTAssertEqual(cache.project(result, filter: all, keeping: [:]).groups, [second, first])
+        let changed = cache.project(result, filter: all, keeping: firstChoice)
+        XCTAssertEqual(changed.groups, [first, second])
+        XCTAssertEqual(changed.extraBytes, 12)
+        let pdf = DuplicateResultFilter(query: "only", category: .pdfs, order: .name)
+        let filtered = cache.project(result, filter: pdf, keeping: firstChoice)
+        XCTAssertEqual(filtered.groups, [second])
+        XCTAssertEqual(filtered.extraBytes, 2)
+    }
+}
+
+@MainActor private final class MatchReloadRecordingTable: NSTableView {
+    private(set) var fullReloads = 0
+    private(set) var updatedRows = IndexSet()
+
+    override func reloadData() {
+        fullReloads += 1
+        super.reloadData()
+    }
+
+    override func reloadData(forRowIndexes rowIndexes: IndexSet, columnIndexes: IndexSet) {
+        updatedRows.formUnion(rowIndexes)
+        super.reloadData(forRowIndexes: rowIndexes, columnIndexes: columnIndexes)
     }
 }

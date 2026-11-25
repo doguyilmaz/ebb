@@ -11,16 +11,10 @@ struct ExactDuplicatesView: View {
     @FocusState private var focusedView: Bool?
 
     init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
-    private func visibleGroups(in result: DuplicateResult?) -> [DuplicateGroup] {
-        guard let result else { projection.clear(); return [] }
-        if result.referencePath != nil { return result.groups }
-        return projection.groups(in: result, filter: choices.resultFilter, keeping: choices.kept)
-    }
-    private func hasExtras(in groups: [DuplicateGroup]) -> Bool {
-        groups.contains { group in
-            let keeper = group.copyToKeep(preferred: choices.kept[group.id])?.path
-            return group.copies.contains { $0.path != keeper }
-        }
+    private func visibleResult(in result: DuplicateResult?) -> DuplicateResultProjection {
+        guard let result else { projection.clear(); return .empty }
+        let filter = result.referencePath == nil ? choices.resultFilter : nil
+        return projection.project(result, filter: filter, keeping: choices.kept)
     }
     var body: some View {
         let display = store.displayedDuplicates
@@ -29,9 +23,9 @@ struct ExactDuplicatesView: View {
         let discoveryProblems = choices.independentFolder == nil ? 0 : store.folderDuplicateSearch.phase.displayed?.inventory.problems ?? 0
         let outcome = DuplicateSearchOutcome(result: result, running: display?.running == true, error: display?.error, stopped: display?.stopped ?? false, discoveryProblems: discoveryProblems)
         let groups = result?.groups ?? []
-        let visible = visibleGroups(in: result)
+        let current = visibleResult(in: result)
+        let visible = current.groups
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
-        let extraBytes = visible.reduce(0) { $0 + $1.extraBytes(keeping: choices.kept[$1.id]) }
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
             independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil)
@@ -141,7 +135,7 @@ struct ExactDuplicatesView: View {
             }
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(extraBytes)) estimated in extra copies").font(.system(size: 13, weight: .semibold))
+                    Text((resultFiltered ? "\(visible.count.formatted()) of \(groups.count.formatted()) matches" : "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")") + " · \(DiskFormat.bytes(current.extraBytes)) estimated in extra copies").font(.system(size: 13, weight: .semibold))
                     Text(review.message).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -150,7 +144,7 @@ struct ExactDuplicatesView: View {
                     if let result {
                         requestReview(result, groups: Set(visible.map(\.id)))
                     }
-                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!hasExtras(in: visible) || store.working || !review.canReview)
+                }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!current.hasExtras || store.working || !review.canReview)
                     .help(resultFiltered ? "Review all extra copies in each visible match, including copies whose paths differ from the filter." : "Review extra copies in all matches")
             }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }

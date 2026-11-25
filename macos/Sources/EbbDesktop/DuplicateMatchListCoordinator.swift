@@ -14,7 +14,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         updating = true
         defer { updating = false }
         let revealSelectedMatch = self.groups.isEmpty && choices.selectedGroupID != nil
-        if self.groups != groups || keeps != choices.kept {
+        if self.groups != groups {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
             let anchor = self.groups.indices.contains(top) ? self.groups[top].id : nil
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
@@ -22,6 +22,17 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
             if let anchor, let index = groups.firstIndex(where: { $0.id == anchor }) {
                 table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
             } else { table.scroll(.zero) }
+        } else if keeps != choices.kept {
+            let updated = choices.kept
+            let changedRows = IndexSet(groups.indices.filter { index in
+                let group = groups[index]
+                let previous = keeps[group.id], current = updated[group.id]
+                return previous != current && group.extraBytes(keeping: previous) != group.extraBytes(keeping: current)
+            })
+            keeps = updated
+            if !changedRows.isEmpty {
+                table.reloadData(forRowIndexes: changedRows, columnIndexes: IndexSet(integer: 0))
+            }
         }
         let selected = groups.firstIndex { $0.id == choices.selectedGroupID } ?? (groups.isEmpty ? nil : 0)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
