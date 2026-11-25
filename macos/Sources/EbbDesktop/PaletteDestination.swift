@@ -17,8 +17,8 @@ enum PaletteDestination {
                     store.error = "The scan location changed. Open Search again to choose the current location."
                     return
                 }
-                if let scan = source.scan {
-                    await store.scan(root: scan.root, full: true, expectedRootIdentity: scan.rootIdentity)
+                if source.scan != nil {
+                    await store.scanSavedLocation(full: true)
                 } else {
                     store.showStoragePicker = true
                 }

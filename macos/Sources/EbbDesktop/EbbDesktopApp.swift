@@ -47,7 +47,7 @@ struct EbbDesktopApp: App {
                 Button("Scan every folder") { Task { await store.scanCurrentLocation() } }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(store.working)
-                Button("Check for changes") { Task { await store.scan(root: store.status?.last?.root, full: false) } }.disabled(store.working || store.status?.last == nil)
+                Button("Check for changes") { Task { await store.scanSavedLocation(full: false) } }.disabled(store.working || store.status?.last == nil)
                 Button("Go to…") { store.showCommands.toggle() }
                     .keyboardShortcut("k")
                     .disabled(store.reviewPlan != nil)

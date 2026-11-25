@@ -26,7 +26,7 @@ struct ScanDetailsView: View {
                     }.font(.system(size: 13)).monospacedDigit()
                     Text(progress.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
                 }
-            } else if let notice = live.notice {
+            } else if let notice = live.displayedNotice {
                 Text(notice.title).font(EbbTheme.heading)
                 if case .locationUnavailable(let path?) = notice, path != root {
                     Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
@@ -48,16 +48,17 @@ struct ScanDetailsView: View {
             } else {
                 Text("Scan this location to see what is taking up space. Nothing is removed by scanning.").font(.system(size: 14))
             }
-            Divider()
-            let saved = store.status?.last
-            let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
-            Button(needsFullScan ? "Scan saved location" : "Check for changes") {
-                guard let saved else { return }
-                Task { await store.scan(root: saved.root, full: needsFullScan) }
-            }.disabled(store.working || saved == nil)
-            Text(needsFullScan ? "Verifies the saved location and reads every accessible folder again."
-                : "Checks folders reported as changed by macOS. Reads the whole location when needed.")
-                .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            if !store.savedLocationNeedsChoice {
+                Divider()
+                let saved = store.status?.last
+                let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
+                Button(needsFullScan ? "Scan saved location" : "Check for changes") {
+                    Task { await store.scanSavedLocation(full: needsFullScan) }
+                }.disabled(store.working || saved == nil)
+                Text(needsFullScan ? "Verifies the saved location and reads every accessible folder again."
+                    : "Checks folders reported as changed by macOS. Reads the whole location when needed.")
+                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).fixedSize(horizontal: false, vertical: true)
+            }
         }.padding(20).frame(width: 360).foregroundStyle(EbbTheme.ink).buttonStyle(.bordered)
     }
 }

@@ -4,6 +4,7 @@ import EbbCore
 enum PaletteCatalog {
     static func commands(in store: EbbStore, disks: DiskShortcuts?, query: String) -> [PaletteCommand] {
         let source = SavedScanSource(store: store)
+        let needsLocation = store.savedLocationNeedsChoice
         var result = WorkspaceQuickAction.allCases.map { action in
             PaletteCommand(id: "action:" + action.rawValue, title: action.title, symbol: action.symbol,
                 hint: action.searchHint, keywords: action.searchKeywords, destination: .task(action))
@@ -11,10 +12,10 @@ enum PaletteCatalog {
         result += [
             PaletteCommand(id: "app-updates", title: "App updates", symbol: "arrow.down.app", hint: "Review updates for managed apps", keywords: ["update apps", "application updates", "new versions", "upgrade apps"], destination: .appUpdates),
             PaletteCommand(id: "changes", title: "Check for changes", symbol: "arrow.clockwise",
-                hint: source.scan.map { "Check changed folders in " + $0.root } ?? "Choose a location to scan first",
+                hint: needsLocation ? "Choose a location to resume scanning" : source.scan.map { "Check changed folders in " + $0.root } ?? "Choose a location to scan first",
                 keywords: ["incremental", "rescan", "quick scan"], destination: source.scan == nil ? .chooseFolder : .changes(source)),
             PaletteCommand(id: "full", title: "Scan every folder again", symbol: "internaldrive",
-                hint: source.scan.map { "Read every folder in " + $0.root } ?? "Choose a location to scan first",
+                hint: needsLocation ? "Choose a location to resume scanning" : source.scan.map { "Read every folder in " + $0.root } ?? "Choose a location to scan first",
                 keywords: ["full scan", "rescan", "all folders", "scan everything again"], destination: .fullScan(source)),
             PaletteCommand(id: "choose", title: "Choose a scan location…", symbol: "externaldrive.badge.plus", keywords: ["choose folder", "location", "directory", "cloud", "disk"], destination: .chooseFolder),
             PaletteCommand(id: "help", title: "Help and Full Disk Access", symbol: "questionmark.circle", keywords: ["permissions", "privacy", "access", "support"], destination: .help),

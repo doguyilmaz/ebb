@@ -11,6 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
+                liveScan.detachedSavedRoot = nil
                 exploreState.invalidateLargeFiles()
                 exploreState.invalidateDirectory()
                 duplicateChoices.resetResultChoices()
@@ -150,6 +151,7 @@ final class EbbStore: ObservableObject {
     @Published var showServiceSettings = false
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
+    var volumeUnmounts: AnyCancellable?
     @Published var resultsRevision = 0
     private let launcher = EngineLauncher()
     private let connectionProvider: (() async throws -> EbbClient)?
@@ -194,6 +196,7 @@ final class EbbStore: ObservableObject {
         imageSearchChanges = self.imageSearch.objectWillChange.merge(with: pdfSearch.objectWillChange)
             .sink { [weak self] _ in self?.objectWillChange.send() }
         bindApplicationObservation()
+        observeVolumeUnmounts(NSWorkspace.shared.notificationCenter)
     }
 
     var client: EbbClient? {

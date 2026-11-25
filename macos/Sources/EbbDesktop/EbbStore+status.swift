@@ -6,6 +6,7 @@ extension EbbStore {
         let rootChanged = status?.last?.root != newStatus.last?.root
         if newStatus.scan.running || status?.last != newStatus.last { liveScan.notice = nil }
         if status?.last != newStatus.last {
+            liveScan.detachedSavedRoot = nil
             liveScan.stopped = false
             liveScan.stopRequested = false
             if newStatus.last != nil { liveScan.firstScanLocation = nil }

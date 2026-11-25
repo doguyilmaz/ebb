@@ -12,6 +12,7 @@ struct ExploreView: View {
     @AppStorage("explore.fileAge") private var fileAge = 0
     @State private var largeFilesRetry = 0
     @State private var directoryRetry = 0
+    @State private var detachedSavedRoot: String?
     @State private var reviewAfterDetail: BrowseDetailReview?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -28,6 +29,7 @@ struct ExploreView: View {
     init(store: EbbStore) {
         self.store = store
         state = store.exploreState
+        _detachedSavedRoot = State(initialValue: store.liveScan.detachedSavedRoot)
     }
 
     private var graphMode: Bool { mode != .list && mode != .files }
@@ -35,8 +37,11 @@ struct ExploreView: View {
     private var path: String { store.browsePath }
     private var targetPath: String { store.browseTargetPath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
+    private var liveDirectoryUnavailable: Bool {
+        supportsDirectory && detachedSavedRoot != nil && detachedSavedRoot == store.status?.last?.root
+    }
     private var directoryQuery: DirectoryQuery? {
-        guard mode == .list, store.expandedChart == nil, !targetPath.isEmpty,
+        guard mode == .list, !liveDirectoryUnavailable, store.expandedChart == nil, !targetPath.isEmpty,
               let last = store.status?.last, let client = store.client else { return nil }
         return DirectoryQuery(path: targetPath, scanID: last.id, revision: state.directoryRevision, client: ObjectIdentifier(client),
                               source: supportsDirectory ? .live(filter: state.filter, limit: state.directoryLimit) : .scanned)
@@ -86,6 +91,7 @@ struct ExploreView: View {
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: graphMode)
+        .onReceive(store.liveScan.$detachedSavedRoot) { detachedSavedRoot = $0 }
         .sheet(item: $state.detailTarget, onDismiss: openDetailReview) { target in
             PathDetailView(store: store, target: target) {
                 guard let review = BrowseDetailReview(store: store, path: target.path) else { return }
@@ -223,9 +229,9 @@ struct ExploreView: View {
             } else if visible.isEmpty {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
-        } else if state.directory.sourceChanged(for: directoryQuery) {
+        } else if liveDirectoryUnavailable || state.directory.sourceChanged(for: directoryQuery) {
             VStack(spacing: 12) {
-                Text("Scan location changed").font(EbbTheme.heading)
+                Text(liveDirectoryUnavailable ? "Scan location disconnected" : "Scan location changed").font(EbbTheme.heading)
                 Text("You can still browse the saved map. Choose the location again to read its current files.")
                     .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
                 HStack(spacing: 12) {

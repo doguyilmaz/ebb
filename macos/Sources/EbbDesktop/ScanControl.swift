@@ -10,6 +10,14 @@ struct ScanControl: View {
 
     init(store: EbbStore) { self.store = store; live = store.liveScan }
 
+    private var title: String {
+        if live.command == .stopping { return "Stopping…" }
+        if store.scanRunning { return "Stop" }
+        if live.command.isPending { return "Starting…" }
+        if store.savedLocationNeedsChoice { return "Location…" }
+        return acknowledgedReceipt == nil ? "Scan" : "Scanned"
+    }
+
     var body: some View {
         Button {
             Task {
@@ -22,14 +30,14 @@ struct ScanControl: View {
                     Image(systemName: "stop.fill").font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(EbbTheme.warning)
                 }
-                else if acknowledgedReceipt != nil { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)) }
-                Text(live.command == .stopping ? "Stopping…" : store.scanRunning ? "Stop" : live.command.isPending ? "Starting…" : acknowledgedReceipt != nil ? "Scanned" : "Scan")
+                else if acknowledgedReceipt != nil && !store.savedLocationNeedsChoice { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)) }
+                Text(title)
                     .font(.system(size: 13, weight: .semibold))
             }.frame(width: 78, height: 20)
         }.buttonStyle(.bordered).controlSize(.regular)
             .disabled(live.command.isPending || (!store.scanRunning && store.working))
-            .help(store.scanRunning ? "Stop this scan. Completed results stay available." : "Read every folder again · ⇧⌘R")
-            .accessibilityLabel(store.scanRunning ? "Stop scan" : "Start full scan")
+            .help(store.scanRunning ? "Stop this scan. Completed results stay available." : store.savedLocationNeedsChoice ? "Choose the location to scan · ⇧⌘R" : "Read every folder again · ⇧⌘R")
+            .accessibilityLabel(store.scanRunning ? "Stop scan" : store.savedLocationNeedsChoice ? "Choose scan location" : "Start full scan")
             .onChange(of: live.command) { command in
                 if case .starting = command { observeScan() }
                 if command == .idle, !store.scanRunning, store.error != nil || live.notice != nil { awaitingReceipt = false }

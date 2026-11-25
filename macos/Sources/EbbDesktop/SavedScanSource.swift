@@ -30,7 +30,7 @@ struct SavedScanSource: Equatable {
             store.error = "The last scan changed. Open quick actions or search again to check its current location."
             return
         }
-        guard client != nil, let scan else { return }
-        await store.scan(root: scan.root, full: false, expectedRootIdentity: scan.rootIdentity)
+        guard client != nil, scan != nil else { return }
+        await store.scanSavedLocation(full: false)
     }
 }

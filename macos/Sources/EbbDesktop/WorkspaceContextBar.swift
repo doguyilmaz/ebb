@@ -22,7 +22,7 @@ struct WorkspaceContextBar: View {
     }
     private var subtitle: String {
         if let activity = live.activityTitle(isRunning: scanRunning) { return activity }
-        if let notice = live.notice { return notice.summary }
+        if let notice = live.displayedNotice { return notice.summary }
         if live.stopped { return model.status?.last == nil ? "Scan stopped" : "Scan stopped · previous results kept" }
         if let summary = model.lastSummary { return summary }
         return "Scan to see what is taking up space"
@@ -40,7 +40,7 @@ struct WorkspaceContextBar: View {
                         Text(DiskFormat.locationName(root)).font(EbbTheme.heading)
                         Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.muted)
                     }
-                    Text(subtitle).font(.system(size: 12)).foregroundStyle(live.notice == nil ? EbbTheme.muted : EbbTheme.orange).monospacedDigit()
+                    Text(subtitle).font(.system(size: 12)).foregroundStyle(live.displayedNotice == nil ? EbbTheme.muted : EbbTheme.orange).monospacedDigit()
                 }.lineLimit(1).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }.frame(width: 390, height: 44).contentShape(Rectangle())

@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import Foundation
 import Testing
@@ -206,6 +207,69 @@ struct BoundScanCommandTests {
             await store.scanCurrentLocation()
             #expect(store.showStoragePicker)
             #expect(await ReviewFixtureTransport.shared.requests(token).map(\.path) == ["/api/v1/storage/selection"])
+        }
+    }
+
+    @Test func unmountingTheSavedVolumeRedirectsScansUntilAnExplicitNewScan() async throws {
+        try await fixture { store, client, token in
+            let initial = try #require(store.status)
+            let root = "/Volumes/Field Disk/Projects"
+            let saved = Meta(id: "field", time: "", root: root, rootIdentity: "field-identity")
+            func status(_ snapshot: Meta) -> Status {
+                Status(version: initial.version, scan: ScanState(running: false), last: snapshot,
+                       defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess,
+                       access: initial.access, askAvailable: false, sandboxed: true)
+            }
+            store.accept(status(saved))
+            let notifications = NotificationCenter()
+            store.observeVolumeUnmounts(notifications)
+            func notify(_ name: Notification.Name, _ path: String) async {
+                let key = NSWorkspace.volumeURLUserInfoKey
+                await Task.detached {
+                    notifications.post(name: name, object: nil, userInfo: [key: URL(fileURLWithPath: path)])
+                }.value
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            }
+            await notify(NSWorkspace.didUnmountNotification, "/Volumes/Field")
+            #expect(!store.savedLocationNeedsChoice)
+            await notify(NSWorkspace.willUnmountNotification, "/Volumes/Field Disk")
+            #expect(!store.savedLocationNeedsChoice)
+
+            await notify(NSWorkspace.didUnmountNotification, "/Volumes/Field Disk")
+            #expect(store.savedLocationNeedsChoice)
+            #expect(store.liveScan.displayedNotice == .locationUnavailable(root))
+            #expect(store.status?.last == saved)
+            await notify(NSWorkspace.didMountNotification, "/Volumes/Field Disk")
+            store.accept(status(saved))
+            await store.scanCurrentLocation()
+            #expect(store.showStoragePicker)
+            store.showStoragePicker = false
+            await SavedScanSource(store: store).checkChanges(in: store)
+            #expect(store.showStoragePicker)
+            #expect(await ReviewFixtureTransport.shared.requests(token).isEmpty)
+
+            let replacement = Meta(id: "fresh", time: "", root: root, rootIdentity: "replacement-identity")
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
+                data: try JSONEncoder().encode(ScanState(running: true, root: root)))
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(status(replacement)))
+            await store.scan(root: root, expectedRootIdentity: "replacement-identity")
+            #expect(store.client === client)
+            #expect(store.status?.last == replacement)
+            #expect(!store.savedLocationNeedsChoice && store.liveScan.displayedNotice == nil)
+            let requests = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
+            #expect(requests.map(\.path) == ["/api/v1/storage/scans"])
+            #expect(try JSONDecoder().decode(ScanRequest.self, from: #require(requests.first).body).expectedRootIdentity == "replacement-identity")
+        }
+    }
+
+    @Test func anUnavailableDifferentFolderDoesNotBlockTheSavedLocation() async throws {
+        try await fixture { store, _, token in
+            store.liveScan.notice = .locationUnavailable("/different")
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 409,
+                data: Data(#"{"error":"fixture busy","code":"operation-busy"}"#.utf8))
+            await store.scanCurrentLocation()
+            #expect(!store.showStoragePicker)
+            #expect(await ReviewFixtureTransport.shared.requests(token).map(\.path) == ["/api/v1/storage/scans"])
         }
     }
 

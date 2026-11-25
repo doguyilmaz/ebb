@@ -2,8 +2,16 @@ import SwiftUI
 
 struct QuickActionsPanel: View {
     @ObservedObject var store: EbbStore
+    @ObservedObject private var live: LiveScanState
     let choose: (QuickActionDestination) -> Void
     @State var selectedGroup: QuickActionGroup = .space
+
+    init(store: EbbStore, choose: @escaping (QuickActionDestination) -> Void, selectedGroup: QuickActionGroup = .space) {
+        self.store = store
+        live = store.liveScan
+        self.choose = choose
+        _selectedGroup = State(initialValue: selectedGroup)
+    }
 
     var body: some View {
         let source = SavedScanSource(store: store)
@@ -40,7 +48,7 @@ struct QuickActionsPanel: View {
                     .frame(height: 16)
                     .accessibilityLabel(source.scan.map { "Last scan folder: " + $0.root } ?? "Scan a disk or folder to see what uses space.")
                 HStack(spacing: 12) {
-                    if let scan = source.scan {
+                    if let scan = source.scan, !store.savedLocationNeedsChoice {
                         Button("Check for changes") { choose(.changes(source)) }.disabled(!source.canCheckChanges(in: store))
                             .help("Check for changes in " + scan.root)
                     } else {

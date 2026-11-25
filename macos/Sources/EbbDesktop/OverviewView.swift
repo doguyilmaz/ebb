@@ -14,7 +14,7 @@ struct OverviewView: View {
     init(store: EbbStore, showDetails: Bool = false) {
         self.store = store
         _showDetails = State(initialValue: showDetails)
-        _locationUnavailable = State(initialValue: store.liveScan.notice?.needsLocationChoice == true)
+        _locationUnavailable = State(initialValue: store.liveScan.displayedNotice?.needsLocationChoice == true)
         _scanCommandPending = State(initialValue: store.liveScan.command.isPending)
         let readyOnMount = store.client == nil || store.isOverviewInitialReady || (!store.loading && !store.scanRunning && store.workspaceRefresh == nil)
         _presentedSnapshot = State(initialValue: readyOnMount ? store.status?.last : nil)
@@ -43,7 +43,8 @@ struct OverviewView: View {
             }
         }
         .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: activeSnapshot?.id)
-        .onReceive(store.liveScan.$notice.map { $0?.needsLocationChoice == true }.removeDuplicates()) {
+        .onReceive(store.liveScan.$notice.combineLatest(store.liveScan.$detachedSavedRoot)
+            .map { notice, detachedRoot in notice?.needsLocationChoice == true || detachedRoot != nil }.removeDuplicates()) {
             locationUnavailable = $0
         }
         .onReceive(store.liveScan.$command.map(\.isPending).removeDuplicates()) {

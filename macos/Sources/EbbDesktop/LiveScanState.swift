@@ -6,9 +6,14 @@ final class LiveScanState: ObservableObject {
     @Published var progress: EbbCore.Progress?
     @Published var command: ScanCommand = .idle
     @Published var notice: ScanNotice?
+    @Published var detachedSavedRoot: String?
     @Published var stopped = false
     @Published var firstScanLocation: FirstScanLocation?
     var stopRequested = false
+
+    var displayedNotice: ScanNotice? {
+        notice ?? detachedSavedRoot.map { .locationUnavailable($0) }
+    }
 
     func activityTitle(isRunning: Bool) -> String? {
         if command == .stopping { return "Stopping scan…" }

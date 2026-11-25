@@ -64,8 +64,10 @@ final class EbbMenuBarController: NSObject, NSMenuDelegate {
         if store.scanRunning {
             add("Stop scan", action: #selector(stopScan), to: menu, enabled: store.busyAction == nil)
         } else {
-            add("Scan every folder", action: #selector(fullScan), to: menu, enabled: store.client != nil && !store.working)
-            add("Check for changes", action: #selector(checkChanges), to: menu, enabled: store.client != nil && store.status?.last != nil && !store.working)
+            add(store.savedLocationNeedsChoice ? "Choose scan location…" : "Scan every folder", action: #selector(fullScan), to: menu, enabled: store.client != nil && !store.working)
+            if !store.savedLocationNeedsChoice {
+                add("Check for changes", action: #selector(checkChanges), to: menu, enabled: store.client != nil && store.status?.last != nil && !store.working)
+            }
         }
         menu.addItem(.separator())
         add("Quit ebb", action: #selector(quit), to: menu)
@@ -85,7 +87,7 @@ final class EbbMenuBarController: NSObject, NSMenuDelegate {
     @objc private func openLeftBehind() { store?.showAppsPage(.leftovers); openWorkspace() }
     @objc private func largeFiles() { store?.showLargeFiles(); openWorkspace() }
     @objc private func fullScan() { openWorkspace(); Task { [weak store] in await store?.scanCurrentLocation() } }
-    @objc private func checkChanges() { openWorkspace(); Task { [weak store] in await store?.scan(root: store?.status?.last?.root, full: false) } }
+    @objc private func checkChanges() { openWorkspace(); Task { [weak store] in await store?.scanSavedLocation(full: false) } }
     @objc private func stopScan() { Task { [weak store] in await store?.stopScan() } }
     @objc private func quit() { NSApp.terminate(nil) }
 }
