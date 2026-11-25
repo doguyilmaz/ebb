@@ -34,6 +34,65 @@ Reproduce with `python3 scripts/native-workload-benchmark.py BASELINE_HELPER CAN
 
 All 30 Go packages, the affected tree/app/cleanup/duplicates race suites and the exact signed helper smoke passed. The helper smoke covers scan, guarded cleanup results and byte-exact restore.
 
+### Build 496 file workload
+
+On the Apple M2 Pro with macOS 26.7.1, three alternating pairs compared the signed 454 and 496 helpers after one warm-up each. The local APFS fixture had 55,032 files and 55,279 directories. Both helpers listed every file without read errors, found the same 16 exact duplicate groups and selected only their 16 expected extra paths for Trash. Every keeper survived and Undo restored each moved file to its original SHA-256.
+
+| Median measurement | Build 454 | Build 496 |
+| --- | ---: | ---: |
+| Full scan and save | 1,675.0 ms | 1,817.8 ms |
+| Filesystem walk | 1,607.6 ms | 1,755.6 ms |
+| Full-scan process CPU | 9.23 s | 11.55 s |
+| Full-scan peak RSS | 48.9 MiB | 51.7 MiB |
+| Unchanged incremental check | 227.2 ms | 292.8 ms |
+| Exact duplicates | 28.3 ms | 26.4 ms |
+| Review 16 extras | 2.61 ms | 2.86 ms |
+| Trash 16 extras | 29.18 ms | 26.25 ms |
+| Undo one move | 21.26 ms | 22.10 ms |
+
+Full scan samples were 1,638, 1,675 and 1,741 ms on 454 and 1,800, 1,818 and 1,856 ms on 496. Incremental samples ranged from 218 to 418 ms and 222 to 403 ms, respectively. Differences in shorter stages are small relative to run-to-run variation. The test uses the CLI full scan and regular local helper API on a warm filesystem cache.
+
+### Full scan by reader count
+
+A second APFS fixture put one file in each of 40,000 leaf directories under 200 parents. Five alternating pairs per reader count used `scan --full --json --threads N`, with a fresh result state per run and one warm-up per build and reader count. Both helpers reported the same 40,000 files, 40,201 directories and scanned bytes with zero read errors.
+
+| Readers | Full scan 454 → 496 | Walk 454 → 496 | Process CPU 454 → 496 |
+| --- | ---: | ---: | ---: |
+| 1 | 1,141 → 1,148 ms | 1,087 → 1,094 ms | 1.50 → 1.53 s |
+| 8 | 957 → 980 ms | 889 → 920 ms | 5.74 → 6.59 s |
+
+At eight readers, walk samples covered 840–936 ms on 454 and 806–1,077 ms on 496. Separate eight-reader CPU profiles attributed 85% and 87% of samples to the native directory-open path, respectively. Both builds use the same native `openat` implementation. The single-reader results were close. The parallel measurements show a higher median CPU cost and wider spread on 496 in this fixture. These measurements do not establish the cause of that difference.
+
+Build 496 also ran with one, two, four and eight readers on two 32,000-file APFS fixtures. The first held 200 files in each of 160 folders. The second moved each file into its own folder under the same 160 parents. There was one warm-up for each reader count and four measured rotations per fixture. Both fixtures had consistent counts and allocated bytes at every setting.
+
+| Readers | 161 directories, wall / CPU | 32,161 directories, wall / CPU |
+| --- | ---: | ---: |
+| 1 | 85 ms / 0.06 s | 930 ms / 1.23 s |
+| 2 | 70 ms / 0.07 s | 633 ms / 1.40 s |
+| 4 | 66 ms / 0.09 s | 536 ms / 2.16 s |
+| 8 | 67 ms / 0.17 s | 769 ms / 5.50 s |
+
+These are medians on warm local APFS. Four readers give the best measured wall time on both fixtures. At 32,161 directories, four use 36.3 MiB peak RSS versus 40.1 MiB at eight. With two readers, CPU drops further while the directory-heavy scan takes 97 ms longer than at four. Build 497 uses four as the automatic bulk reader cap on Apple Silicon. Explicit scan settings still take precedence. The Intel Mac and portable reader defaults retain their existing limits.
+
+### Signed builds 496 and 497
+
+Five alternating pairs per layout used the signed helpers and their automatic reader settings. Both layouts had 55,032 files. The test checked the exact duplicate groups, proposed extra paths, surviving keepers and restored hashes on every run.
+
+| Median measurement | 279 directories, 496 → 497 | 55,279 directories, 496 → 497 |
+| --- | ---: | ---: |
+| Full scan and save | 84.9 → 84.3 ms | 1,736.7 → 1,855.0 ms |
+| Full-scan process CPU | 0.21 → 0.15 s | 8.94 → 4.41 s |
+| Full-scan peak RSS | 29.7 → 27.4 MiB | 54.6 → 51.4 MiB |
+| Unchanged incremental check | 188.9 → 195.0 ms | 328.3 → 350.3 ms |
+| Exact duplicates | 24.0 → 23.1 ms | 33.2 → 35.6 ms |
+| Review 16 extras | 3.00 → 3.13 ms | 4.25 → 4.82 ms |
+| Trash 16 extras | 15.78 → 16.46 ms | 39.00 → 37.30 ms |
+| Undo one move | 9.20 → 8.65 ms | 29.77 → 26.86 ms |
+
+The lower CPU cost held in all ten signed-helper pairs. In the 55,279-directory layout, the five 497 minus 496 wall-time differences were +209, −82, −43, +231 and −1,063 ms. The wall-time and shorter operation measurements varied across runs. The automatic setting is justified by the consistent CPU savings and retains explicit overrides for workload-specific tuning. Cold caches, other hardware and other filesystems still need measurements.
+
+All 30 Go test packages and the walk, app and server race suites passed. The signed helper passed the native integration and bound scan probes, including stale source refusal and explicit selection recovery. The prepared 497 desktop executable payload matches the 496 payload, which passed the complete Swift suite and live Apps review check.
+
 ## Idle sample
 
 After a completed exact search on build 455, 21 samples over 20.4 seconds measured the instrumented Swift debug window and the actual release helper. The window used 0.06 CPU seconds with a median 94.4 MB RSS. The helper used 0.01 CPU seconds with a median 12.9 MB RSS. This is an idle footprint for a small scanned fixture after comparison. Release UI memory, repeated navigation growth, peak memory during work and whole-app lifetime require additional measurements.

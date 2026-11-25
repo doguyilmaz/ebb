@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.251 /497** uses four automatic readers for the Apple Silicon bulk scanner. Full-scan CPU use fell in all ten paired release measurements. Wall times varied by directory layout and run. [Measurements and limits](qa/native-file-workload.md#signed-builds-496-and-497).
+
 Checkpoint **0.8.250 /496** opens the selected app files from the removal footer and returns to the previous search and file scope. [Verification and limits](qa/native-app-hidden-selection-496.md).
 
 Checkpoint **0.8.249 /495** binds a listed cloud folder with one targeted identity check. A failed list refresh retains the visible rows and scroll position while scan admission waits for fresh data. [Verification and limits](qa/native-storage-targeted-selection-495.md).
@@ -308,6 +310,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 497 reduces the CPU cost of automatic Apple Silicon bulk scans. Ten paired signed-helper runs and ownership-bound scan probes verify the default, file counts and reviewed Trash/Undo. [Measurements and limits](qa/native-file-workload.md#signed-builds-496-and-497).
 - [x] Storage saved-scan first frame and independent reads in 398. The held and 503 age responses no longer block healthy sections. The chart is usable while ages are pending. Retry and same-root scan replacement have dedicated regression coverage. [Measured ordering, package evidence and limits](qa/native-storage-first-frame.md).
 - [x] First-scan feedback in 399. Reproduced the idle footer and disabled Start while work was active. The mounted window now shows starting, walking, analyzing, stopping and stopped states in place, then opens the first saved dashboard. Isolated package verifies cancellation and retry. [Evidence and live limits](qa/native-first-scan-feedback.md).
 - [x] Scan completion metadata in 430. Independent APFS, snapshot and capacity reads overlap. Alternating local APFS measurements retain result equality and show a lower end-to-end median on both real-metadata fixtures. The blocked-query control, cold caches and other filesystems keep their own validation scope. [Evidence](qa/native-scan-volume-timing.md).

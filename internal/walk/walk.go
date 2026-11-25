@@ -24,7 +24,7 @@ import (
 type Options struct {
 	Root                 string
 	ExpectedRootIdentity string // optional, captured by CaptureScanRootIdentity; native reader required
-	Threads              int    // 0 → min(8, NumCPU)
+	Threads              int    // 0 selects the platform reader default
 	Gentle               bool   // throttled I/O for background scans
 	SmallThreshold       uint64 // 0 → 1 MiB
 	Reader               string // "" picks the fastest reader for the platform; "generic" forces ReadDir+Lstat
@@ -274,7 +274,12 @@ func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
 
 func newSession(ctx context.Context, opt Options, t *tree.Tree, root, ioRoot string) *Session {
 	if opt.Threads <= 0 {
-		opt.Threads = min(8, runtime.NumCPU())
+		limit := 8
+		if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" && opt.Reader != "generic" {
+			// Extra bulk readers contend during directory opens on Apple Silicon.
+			limit = 4
+		}
+		opt.Threads = min(limit, runtime.NumCPU())
 	}
 	opt.Threads = min(opt.Threads, 64)
 	if opt.SmallThreshold == 0 {

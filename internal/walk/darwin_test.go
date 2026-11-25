@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -15,6 +16,38 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
+
+func TestDarwinScanReaderCounts(t *testing.T) {
+	root := fixture(t)
+	bulkDefault := min(8, runtime.NumCPU())
+	if runtime.GOARCH == "arm64" {
+		bulkDefault = min(4, runtime.NumCPU())
+	}
+	for _, tc := range []struct {
+		name string
+		opt  Options
+		want int
+	}{
+		{"bulk default", Options{}, bulkDefault},
+		{"generic default", Options{Reader: "generic"}, min(8, runtime.NumCPU())},
+		{"explicit bulk count", Options{Threads: 8}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.opt.Root = root
+			session, err := Start(context.Background(), tc.opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := session.Wait()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if session.opt.Threads != tc.want || result.Files == 0 || len(result.Problems) != 0 {
+				t.Fatalf("workers = %d (want %d), files = %d, problems = %v", session.opt.Threads, tc.want, result.Files, result.Problems)
+			}
+		})
+	}
+}
 
 func TestBulkMatchesGeneric(t *testing.T) {
 	root := fixture(t)
