@@ -27,6 +27,7 @@ struct PlanActionSummary {
     let tallies: [PlanReviewTally]
     let itemIndices: [PlanReviewAction: [Int]]
     let uniformSafety: String?
+    private let deleteCount: Int
     private let kinds: Set<String>
 
     var movesToTrash: Bool { kinds == ["trash"] }
@@ -35,13 +36,18 @@ struct PlanActionSummary {
     init(plan: Plan) {
         var kinds: Set<String> = []
         var itemIndices: [PlanReviewAction: [Int]] = [:]
+        var deleteCount = 0
         for (index, item) in plan.items.enumerated() {
             let action = PlanReviewAction(item: item)
             itemIndices[action, default: []].append(index)
-            if action != .kept { kinds.insert(item.action.kind) }
+            if action != .kept {
+                kinds.insert(item.action.kind)
+                if item.action.kind == "delete" { deleteCount += 1 }
+            }
         }
         self.itemIndices = itemIndices
         self.kinds = kinds
+        self.deleteCount = deleteCount
         runnableCount = plan.items.count - (itemIndices[.kept]?.count ?? 0)
         if let safety = plan.items.first?.safety, plan.items.allSatisfy({ $0.safety == safety }) {
             uniformSafety = safety
@@ -79,10 +85,24 @@ struct PlanActionSummary {
         case []:
             return "This review has no actions that ebb can run."
         default:
-            return kinds.contains("trash")
-                ? "Items moved to Trash can be restored. Other actions have no Undo in ebb."
-                : "These actions have no Undo in ebb."
+            var consequences: [String] = []
+            if deleteCount == 1 { consequences.append("1 item will be permanently deleted.") }
+            else if deleteCount > 1 { consequences.append("\(deleteCount.formatted()) items will be permanently deleted.") }
+            if kinds.contains("empty-trash") { consequences.append("Emptying Trash is permanent.") }
+            if kinds.contains("trash") { consequences.append("Items moved to Trash can be restored.") }
+            let remaining = kinds.subtracting(["delete", "empty-trash", "trash"])
+            if remaining == ["command"] { consequences.append("Cleanup tools have no Undo in ebb.") }
+            else if !remaining.isEmpty { consequences.append("Other actions have no Undo in ebb.") }
+            return consequences.joined(separator: " ")
         }
+    }
+
+    var acknowledgement: String {
+        if deleteCount > 0 || kinds.contains("empty-trash") {
+            return "I understand that ebb cannot undo permanent deletion."
+        }
+        if needsCaution { return "I reviewed the actions that ebb cannot undo." }
+        return "I reviewed these items and understand the proposed actions."
     }
 
     static func completionNote(for result: PlanResult) -> String {

@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
@@ -9,6 +10,7 @@ struct PlanReviewView: View {
     private let retainedApplication: String?
     private let locations: [Int: String]
     private let keeperLocation: String?
+    private let expiration: Date?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmed = false
@@ -16,6 +18,8 @@ struct PlanReviewView: View {
     @State private var discarding = false
     @State private var finished = false
     @State private var invalidReview = false
+    @State private var deadlineReached = false
+    @State private var expirationCheck = 0
     @State private var sourceChanged = false
     @State private var execution: PlanExecutionOutcome?
     @State private var resultClient: EbbClient?
@@ -34,6 +38,7 @@ struct PlanReviewView: View {
         self.store = store
         self.plan = plan
         self.approveOnly = approveOnly
+        expiration = plan.expirationDate
         actions = PlanActionSummary(plan: plan)
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
         locations = PlanReviewLocations.labels(for: plan.items, keeping: plan.duplicateKeepPaths)
@@ -48,7 +53,12 @@ struct PlanReviewView: View {
     private var appReset: Bool { plan.source == "native-app-reset" }
     private var approvedElsewhere: Bool { approveOnly && plan.approved }
     private var busy: Bool { running || discarding }
+    private var reviewExpired: Bool { deadlineReached || (expiration ?? .distantPast) <= Date() }
     private var readingDetails: Bool { details != nil }
+    private var canConfirm: Bool {
+        !busy && !finished && !approvedElsewhere && !readingDetails && !store.cleaning && !invalidReview &&
+            !sourceChanged && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
+    }
     private var groupsActions: Bool { actions.tallies.count > 1 }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
@@ -56,7 +66,7 @@ struct PlanReviewView: View {
     }
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
-        if approvedElsewhere { return "Waiting for the client" }
+        if approvedElsewhere { return reviewExpired ? "Review expired" : "Waiting for the client" }
         if !plan.duplicateKeepPaths.isEmpty { return "Review duplicate copies" }
         return appReset ? "Review app data" : appRemoval ? "Review the removal" : "Review the cleanup"
     }
@@ -66,7 +76,7 @@ struct PlanReviewView: View {
             if (result?.unprocessed ?? 0) > 0 { return "Cleanup stopped. Completed actions and files left unprocessed are shown below." }
             return "The result for each selected item is shown below."
         }
-        if approvedElsewhere { return "This review is approved. The requesting client can run it until it expires." }
+        if approvedElsewhere && !reviewExpired { return "This review is approved. The requesting client can run it until it expires." }
         return approveOnly ? "Approval lets the requesting client run these actions. Every item is checked again first." : "Check the files and locations before anything changes."
     }
 
@@ -74,6 +84,13 @@ struct PlanReviewView: View {
         ScrollViewReader { scroll in review(using: scroll) }
             .frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
+            .task(id: expirationCheck) { await observeExpiration() }
+            .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
+                expirationCheck &+= 1
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                expirationCheck &+= 1
+            }
             .onExitCommand {
                 if showingExecutionIssue { showingExecutionIssue = false }
                 else if readingDetails { closeDetails() }
@@ -157,6 +174,12 @@ struct PlanReviewView: View {
                                 CleanupIssueDetails(message: message).onExitCommand { showingExecutionIssue = false }
                             }
                     }.foregroundStyle(EbbTheme.orange)
+                } else if !finished && reviewExpired {
+                    Label(expiration == nil ? "This review is unavailable. Prepare a new review." :
+                            approveOnly ? "Review expired. The requesting client can prepare a new review." :
+                            "Review expired. Close it and prepare a new review from your selection.",
+                          systemImage: "clock")
+                        .foregroundStyle(EbbTheme.warning)
                 } else if approvedElsewhere || (finished && approveOnly) {
                     Text("No files changed here. The requesting client can run the approved review.")
                 } else if let result {
@@ -170,8 +193,8 @@ struct PlanReviewView: View {
             if plan.needsApproval {
                 HStack(spacing: 10) {
                     if !finished && !approvedElsewhere {
-                        Toggle("I reviewed these items and understand the proposed actions.", isOn: $confirmed)
-                            .toggleStyle(.checkbox).lineLimit(2).disabled(busy)
+                        Toggle(actions.acknowledgement, isOn: $confirmed)
+                            .toggleStyle(.checkbox).lineLimit(2).disabled(busy || reviewExpired || invalidReview || sourceChanged)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -184,7 +207,7 @@ struct PlanReviewView: View {
                         .help("Forget this review. Files and your selections stay unchanged.")
                 }
                 Spacer()
-                Button(finished ? "Close" : "Review later") { dismiss() }.disabled(busy)
+                Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
                 if sourceChanged {
                     Button("Scan current location") {
                         let client = store.client
@@ -332,11 +355,23 @@ struct PlanReviewView: View {
         Button(approveOnly ? "Approve for client" : actions.actionTitle,
                role: actions.needsCaution ? .destructive : nil) { Task { await run() } }
             .buttonStyle(EbbButtonStyle(tone: .primary))
-            .disabled(busy || store.cleaning || invalidReview || sourceChanged || !plan.isUnexpired || actions.runnableCount == 0 || (plan.needsApproval && !confirmed))
+            .disabled(!canConfirm)
+    }
+
+    private func observeExpiration() async {
+        guard let expiration else { return }
+        while !Task.isCancelled {
+            let remaining = expiration.timeIntervalSinceNow
+            deadlineReached = remaining <= 0
+            guard !deadlineReached else { return }
+            let nanoseconds = (min(remaining, 86_400) * 1_000_000_000).rounded(.up)
+            do { try await Task.sleep(nanoseconds: UInt64(nanoseconds)) }
+            catch { return }
+        }
     }
 
     private func run() async {
-        guard !busy, !finished, !readingDetails else { return }
+        guard canConfirm else { return }
         let client = store.client
         running = true
         error = nil

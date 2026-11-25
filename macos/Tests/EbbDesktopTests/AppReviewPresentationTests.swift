@@ -235,7 +235,9 @@ final class AppReviewPresentationTests: XCTestCase {
             for label in labels { XCTAssertNotNil(tops[label], label) }
             let tallyYs = try labels.prefix(5).map { try XCTUnwrap(tops[$0], $0).midY }
             for y in tallyYs { XCTAssertEqual(y, tallyYs[0], accuracy: 2) }
-            let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently", "Run 4 actions"])
+            let consequences = ["1 item will be permanently deleted", "Items moved to Trash can be restored",
+                                "ebb cannot undo permanent deletion", "Run 4 actions"]
+            let rows = try RenderedViewText.frames(in: host, labels: ["Move to Trash", "Delete permanently"] + consequences)
             for (directory, action, effect) in [("Project North", "Move to Trash", "Restore from Trash"), ("Project South", "Delete permanently", "No Undo in ebb")] {
                 let action = try XCTUnwrap(rows[action], action)
                 let titleRegion = CGRect(x: 0, y: action.midY - 11, width: action.minX - 16, height: 22)
@@ -248,7 +250,7 @@ final class AppReviewPresentationTests: XCTestCase {
                 let details = try RenderedViewText.frames(in: host, labels: [directory, effect], region: detailsRegion)
                 XCTAssertLessThan(try XCTUnwrap(details[directory], directory).maxX, try XCTUnwrap(details[effect], effect).minX)
             }
-            XCTAssertNotNil(rows["Run 4 actions"])
+            for label in consequences { XCTAssertNotNil(rows[label], label) }
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -305,5 +307,32 @@ final class AppReviewPresentationTests: XCTestCase {
         let labels = ["No planned actions", "No files in this review", "Review later"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
+    }
+
+    func testOpenReviewExplainsExpiryWithoutMovingTheConfirmationOrFileList() async throws {
+        let expires = Date().addingTimeInterval(4)
+        let item = PlanItem(path: "/Studio Archive/Exports/Harbor Master.pdf", bytes: 4096,
+                            safety: "caution", action: .init(kind: "trash"))
+        let plan = Plan(id: "expiry", created: "", expires: Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(expires),
+                        source: "ui", items: [item], bytes: item.bytes, needsApproval: true)
+        let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),
+                                                       size: CGSize(width: 820, height: 450))
+        defer { window.contentView = nil }
+        let labels = ["Review expired", "Move 1 item to Trash", "File and location"]
+        let before = try RenderedViewText.frames(in: host, labels: labels)
+        XCTAssertNil(before["Review expired"])
+        XCTAssertTrue(plan.isUnexpired, "The first rendering must precede the deadline")
+
+        let wait = max(0, expires.timeIntervalSinceNow) + 0.3
+        try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        host.layoutSubtreeIfNeeded()
+        let after = try RenderedViewText.frames(in: host, labels: labels)
+        XCTAssertNotNil(after["Review expired"])
+        for label in labels.dropFirst() {
+            let initial = try XCTUnwrap(before[label], label)
+            let expired = try XCTUnwrap(after[label], label)
+            XCTAssertEqual(initial.midX, expired.midX, accuracy: 2, label)
+            XCTAssertEqual(initial.midY, expired.midY, accuracy: 2, label)
+        }
     }
 }

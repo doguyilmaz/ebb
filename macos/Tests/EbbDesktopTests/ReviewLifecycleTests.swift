@@ -101,6 +101,20 @@ struct ReviewLifecycleTests {
         }
     }
 
+    @Test func expiredReviewsCannotSendAnApprovalOrExecutionRequest() async throws {
+        try await fixture { store, review, token in
+            let expired = Plan(id: review.id, created: "", expires: "2000-01-01T00:00:00Z", source: "ui")
+            for approveOnly in [false, true] {
+                do {
+                    _ = try await store.execute(expired, approveOnly: approveOnly)
+                    Issue.record("Accepted an expired review")
+                } catch PlanReviewError.unavailable { }
+            }
+            #expect(await ReviewFixtureTransport.shared.writes(token).isEmpty)
+            #expect(!store.cleaning)
+        }
+    }
+
     @Test func partialExecutionKeepsPendingSelectionsAndRemovesTheConsumedReview() async throws {
         let items = ["/scan/a.dmg", "/scan/b.dmg"].map { PlanItem(path: $0, safety: "caution", action: FindingAction(kind: "trash"), findingId: "both-files") }
         let result = PlanResult(planId: "owned-review", freed: 64, done: 1, unprocessed: 1, ops: [EbbCore.Operation(id: "owned-review-0", planId: "owned-review", path: items[0].path, action: "trash", time: "", bytes: 64, result: "done", trashUrl: "/scan/.Trash/a.dmg", logError: "disk full")])

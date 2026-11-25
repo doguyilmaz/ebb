@@ -550,6 +550,7 @@ final class EbbStore: ObservableObject {
     func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanExecutionOutcome? {
         guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
+        guard plan.isUnexpired else { throw PlanReviewError.unavailable }
         cleaning = true
         liveOperations.cleanup = nil
         defer { cleaning = false }
@@ -559,6 +560,7 @@ final class EbbStore: ObservableObject {
             await refreshReviews()
             return nil
         }
+        guard plan.isUnexpired else { throw PlanReviewError.unavailable }
         let outcome = try await client.executePlan(plan.id)
         guard self.client === client else { return outcome }
         folderDuplicateSearch.invalidate()
