@@ -30,14 +30,17 @@ struct RemovedAppDetail: View {
             showEvidence(nil)
             evidenceFocus = page
         }) {
-            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: current && phase.ready != nil && !store.working && store.client != nil, files: fileWorkspace)
+            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory,
+                isCurrent: current && phase.ready != nil && !store.working && store.client != nil,
+                helpers: .init(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId)),
+                files: fileWorkspace)
         }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
     }
 
-    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void) -> some View {
+    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            header
+            header(openHelpers: openHelpers)
             Divider()
             statusLine
             Divider().opacity(0.5)
@@ -103,7 +106,7 @@ struct RemovedAppDetail: View {
             "The current check doesn’t match the original configuration."
     }
 
-    private var header: some View {
+    private func header(openHelpers: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
                 InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version)
@@ -124,7 +127,7 @@ struct RemovedAppDetail: View {
                 Button("Earlier location") { store.reveal(URL(fileURLWithPath: app.path).deletingLastPathComponent().path) }
                 Button("App details") { showsIdentity = true }
                     .popover(isPresented: $showsIdentity) { RemovedAppIdentityPopover(entry: entry) }
-                AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId))
+                AppBackgroundHelpersButton(context: .earlier(identifier: app.bundleId), open: openHelpers)
                 Spacer(minLength: 0)
                 Button("Forget this app") { Task { await store.dismissRemovedApplication(entry) } }
                     .help("Keep its files and remove this app from the watch list")

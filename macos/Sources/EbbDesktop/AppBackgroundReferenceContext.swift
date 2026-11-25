@@ -16,8 +16,8 @@ enum AppBackgroundReferenceContext {
 
     var explanation: String {
         switch self {
-        case .installed: "References explain a connection, not ownership. Removal selection stays unchanged."
-        case .earlier: "Matches the earlier path or declared identifier. Other app copies may share it; file choices stay unchanged."
+        case .installed: "App ownership is unverified. Your file choices stay in App files."
+        case .earlier: "Matches the earlier path or declared identifier. Other app copies may share it. Your file choices stay in App files."
         }
     }
 }

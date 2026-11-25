@@ -87,7 +87,7 @@ final class AppBackgroundRelationshipTests: XCTestCase {
         print("APP_HELPER_JOIN_MS samples=\(durations) configurations=6000 referencesPerConfiguration=33")
     }
 
-    func testHelperSheetKeepsItsSizeAndReadableFooterAcrossEmptyPartialAndLongResults() async throws {
+    func testHelperPaneKeepsItsSizeAndReadableFooterAcrossEmptyPartialAndLongResults() async throws {
         for dark in [false, true] {
             for variant in ["empty", "partial", "normal", "long", "historical", "historical-empty"] {
                 let reference = BackgroundApplicationReference.argument(applicationPath: app)
@@ -104,19 +104,21 @@ final class AppBackgroundRelationshipTests: XCTestCase {
                 let snapshot = BackgroundInventorySnapshot(items: items, unreadableSources: variant == "partial" ? [.sharedAgents] : [], limited: variant == "partial", checkedAt: Date(timeIntervalSince1970: 1_794_700_000))
                 let state = BackgroundWorkspaceFixture.state(snapshot)
                 await state.load()
-                let host = NSHostingView(rootView: AppBackgroundHelpersView(state: state, appPath: app, appName: variant == "long" ? String(repeating: "Archive Studio 東京 ", count: 12) : "Archive Studio", context: context, open: { _ in })
-                    .font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light))
-                host.frame.size = host.fittingSize
-                let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
-                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); window.contentView = host
+                let width: CGFloat = ["partial", "historical", "long"].contains(variant) ? 555 : 760
+                let view = AppBackgroundHelpersView(state: state, appPath: app, appName: variant == "long" ? String(repeating: "Archive Studio 東京 ", count: 12) : "Archive Studio", context: context,
+                    close: { XCTFail("Rendering must not navigate") }, open: { _ in XCTFail("Rendering must not open a configuration"); return false })
+                    .font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, dark ? .dark : .light)
+                let (host, window) = AppLibraryFixture.mount(view, size: .init(width: width, height: 500),
+                    appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
-                XCTAssertEqual(host.bounds.width, 760, accuracy: 1)
-                XCTAssertEqual(host.bounds.height, 560, accuracy: 1)
+                XCTAssertEqual(host.bounds.width, width, accuracy: 1)
+                XCTAssertEqual(host.bounds.height, 500, accuracy: 1)
                 let disclaimer = variant.hasPrefix("historical") ? "copies" : "ownership"
-                let labels = try RenderedViewText.frames(in: host, labels: [context.title, "Done", disclaimer])
+                let labels = try RenderedViewText.frames(in: host, labels: [context.title, "App files", "Refresh", disclaimer])
                 XCTAssertNotNil(labels[context.title])
-                XCTAssertNotNil(labels["Done"])
+                XCTAssertNotNil(labels["App files"])
+                XCTAssertNotNil(labels["Refresh"])
                 XCTAssertNotNil(labels[disclaimer], "The selection/ownership explanation must remain visible")
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -125,6 +127,31 @@ final class AppBackgroundRelationshipTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testOpeningAHelperRequiresTheCurrentSnapshotItem() async {
+        let earlier = item(1, references: [.program(applicationPath: app)])
+        let current = BackgroundItem(path: earlier.path, label: earlier.label, executable: "/fixture/Replacement",
+                                     scope: .userAgents, status: .targetFound, applicationReferences: [])
+        let inventory = BackgroundInventorySnapshot(items: [current], unreadableSources: [], limited: false, checkedAt: Date())
+        let background = BackgroundWorkspaceFixture.state(inventory)
+        let store = EbbStore(backgroundItemsState: background)
+        store.section = .apps
+        await background.load()
+        background.query = "other"
+        let route = AppBackgroundHelperScope(store: store, appPath: app, appName: "Archive Studio")
+
+        XCTAssertFalse(route.open(earlier))
+        XCTAssertEqual(store.section, .apps)
+        XCTAssertEqual(background.query, "other")
+        XCTAssertNil(background.selected)
+        XCTAssertTrue(route.open(current))
+        XCTAssertEqual(store.section, .background)
+        XCTAssertEqual(background.selected, current)
+        XCTAssertNil(background.checked)
+        XCTAssertNil(background.review)
+        XCTAssertNil(store.reviewPlan)
+        XCTAssertFalse(route.open(current), "An earlier app action cannot navigate again after leaving its page")
     }
 
     func testExpandedDeclarationsDistinguishUnresolvedIdentityFromAnotherInstalledCopy() throws {

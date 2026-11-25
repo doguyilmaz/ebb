@@ -5,8 +5,10 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
 
     let inventory: AppFileInventory?
     let isCurrent: Bool
-    @ViewBuilder let files: (_ covered: Bool, _ inspect: @escaping (AppFileEvidenceRoute) -> Void) -> Files
+    var helpers: AppBackgroundHelperScope?
+    @ViewBuilder let files: (_ covered: Bool, _ inspect: @escaping (AppFileEvidenceRoute) -> Void, _ openHelpers: @escaping () -> Void) -> Files
     @State private var route: AppFileEvidenceRoute?
+    @State private var helpersPath: String?
     @FocusState private var focusedAction: HeaderAction?
 
     private var active: AppFileEvidenceRoute? {
@@ -18,18 +20,34 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
 
     var body: some View {
         let details = active
-        let covered = details != nil
-        files(covered) { route = $0 }
+        let showingHelpers = helpersPath != nil && helpersPath == helpers?.appPath
+        let covered = details != nil || showingHelpers
+        files(covered, { route = $0 }, showHelpers)
             .opacity(covered ? 0 : 1)
             .allowsHitTesting(!covered)
             .disabled(covered)
             .accessibilityHidden(covered)
             .overlay {
-                if let details { inspector(details) }
+                if showingHelpers, let helpers {
+                    AppBackgroundHelpersView(state: helpers.store.backgroundItemsState, appPath: helpers.appPath,
+                        appName: helpers.appName, context: helpers.context, close: { helpersPath = nil }) { item in
+                            guard helpers.open(item) else { return false }
+                            helpersPath = nil
+                            return true
+                        }
+                } else if let details { inspector(details) }
             }
             .onChange(of: covered) { showing in
                 if !showing { route = nil }
             }
+            .onChange(of: helpers?.appPath) { _ in helpersPath = nil }
+    }
+
+    private func showHelpers() {
+        guard let helpers else { return }
+        route = nil
+        if helpers.context.historicalIdentifier != nil { helpers.store.backgroundItemsState.requestRefresh() }
+        helpersPath = helpers.appPath
     }
 
     private func inspector(_ details: AppFileEvidenceRoute) -> some View {

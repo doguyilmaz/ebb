@@ -36,14 +36,15 @@ struct LiveInstalledAppDetail: View {
             showEvidence(nil)
             evidenceFocus = page
         }) {
-            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working, files: fileWorkspace)
+            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working,
+                helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), files: fileWorkspace)
         }.onChange(of: app.path) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
     }
 
-    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void) -> some View {
+    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
-            header
+            header(openHelpers: openHelpers)
             WorkspaceDivider()
             AppFileFilterBar(filter: $fileNavigation.filter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
             WorkspaceDivider()
@@ -60,7 +61,7 @@ struct LiveInstalledAppDetail: View {
         }
     }
 
-    private var header: some View {
+    private func header(openHelpers: @escaping () -> Void) -> some View {
         AppDetailHeader(path: app.path, name: displayedApp.name, version: displayedApp.version, bundleID: displayedApp.bundleId,
             iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version) {
             let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
@@ -74,7 +75,7 @@ struct LiveInstalledAppDetail: View {
             AppUpdateLink(store: store, path: app.path)
             Button("App details") { showsIdentity = true }
                 .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
-            AppBackgroundHelpersButton(store: store, appPath: app.path, appName: displayedApp.name)
+            AppBackgroundHelpersButton(open: openHelpers)
             if let ready = phase.ready, !ready.inventory.resetPaths.isEmpty {
                 Button("Reset app…") {
                     review(ready, paths: ready.inventory.resetPaths)

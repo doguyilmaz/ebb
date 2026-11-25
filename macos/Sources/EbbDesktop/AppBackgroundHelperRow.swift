@@ -4,6 +4,8 @@ struct AppBackgroundHelperRow: View {
     let relationship: AppBackgroundRelationship
     let open: () -> Void
     @State private var expanded = false
+    @FocusState private var detailsFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -17,18 +19,34 @@ struct AppBackgroundHelperRow: View {
                     Text(relationship.item.scope.title + " · " + programStatus)
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Button("View helper", action: open).controlSize(.regular)
+                Button(action: open) { Label("Open helper", systemImage: "arrow.up.right.square") }
+                    .controlSize(.regular).fixedSize()
                     .help("Open this configuration in Background helpers")
             }
-            DisclosureGroup(isExpanded: $expanded) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(relationship.item.path).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                Button {
+                    EbbMotion.disclose(reduceMotion: reduceMotion) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold)).frame(width: 12).accessibilityHidden(true)
+                        Text(relationship.references.first?.source.title ?? "Configuration reference")
+                            .font(EbbTheme.caption).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 26)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(EbbTheme.tide)
+                .focused($detailsFocused).modifier(QuietFocusStyle())
+                .overlay { RoundedRectangle(cornerRadius: 4).stroke(EbbTheme.tide.opacity(detailsFocused ? 1 : 0), lineWidth: 1).padding(-3) }
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                .accessibilityHint(expanded ? "Hide the configuration path and relationship" : "Read the configuration path and relationship")
+                if expanded {
+                    Text(relationship.item.path).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     BackgroundReferenceDetails(references: relationship.references, showsSource: relationship.references.count > 1)
-                }.padding(.top, 10)
-            } label: {
-                Text(relationship.references.first?.source.title ?? "Configuration reference")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                }
             }.padding(.leading, 44)
         }.padding(.vertical, 18)
     }

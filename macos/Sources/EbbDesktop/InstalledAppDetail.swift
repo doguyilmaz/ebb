@@ -21,11 +21,12 @@ struct InstalledAppDetail: View {
     private var selected: Set<String> { removal.selected.intersection(removal.inventory.removablePaths) }
 
     var body: some View {
-        AppFileEvidenceWorkspace(inventory: removal.inventory, isCurrent: !store.working, files: fileWorkspace)
+        AppFileEvidenceWorkspace(inventory: removal.inventory, isCurrent: !store.working,
+            helpers: .init(store: store, appPath: app.path, appName: app.name), files: fileWorkspace)
             .onChange(of: app) { removal.update($0) }
     }
 
-    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void) -> some View {
+    private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version) {
                 VStack(alignment: .trailing, spacing: 5) {
@@ -35,7 +36,7 @@ struct InstalledAppDetail: View {
             } actions: {
                 Button("Show in Finder") { store.reveal(app.path) }
                 AppUpdateLink(store: store, app: app)
-                AppBackgroundHelpersButton(store: store, appPath: app.path, appName: app.name)
+                AppBackgroundHelpersButton(open: openHelpers)
                 if !app.apple && !removal.inventory.resetPaths.isEmpty {
                     Button("Reset app…") {
                         prepareReview(paths: removal.inventory.resetPaths, source: "native-app-reset")

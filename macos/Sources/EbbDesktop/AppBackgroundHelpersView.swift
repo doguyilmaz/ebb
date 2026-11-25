@@ -6,9 +6,11 @@ struct AppBackgroundHelpersView: View {
     let appPath: String
     let appName: String
     var context: AppBackgroundReferenceContext = .installed
-    let open: (BackgroundItem) -> Void
-    @Environment(\.dismiss) private var dismiss
+    let close: () -> Void
+    let open: (BackgroundItem) -> Bool
     @State private var query = ""
+    @State private var navigationUnavailable = false
+    @FocusState private var backFocused: Bool
 
     private func visible(in relationships: [AppBackgroundRelationship]) -> [AppBackgroundRelationship] {
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -21,20 +23,30 @@ struct AppBackgroundHelpersView: View {
         let visible = visible(in: relationships)
         return VStack(spacing: 0) {
             HStack(spacing: 16) {
-                InstalledAppIcon(path: appPath, name: appName, size: 42)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(context.title).font(EbbTheme.title)
-                    Text(appName).font(.system(size: 14)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(appName)
-                }
-                Spacer(minLength: 12)
+                Button(action: close) { Label("App files", systemImage: "chevron.left") }
+                    .buttonStyle(.plain).font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.tide)
+                    .focused($backFocused).modifier(QuietFocusStyle())
+                    .overlay { RoundedRectangle(cornerRadius: 4).stroke(EbbTheme.tide.opacity(backFocused ? 1 : 0), lineWidth: 1).padding(-4) }
+                    .accessibilityLabel("Back to app files").keyboardShortcut(.cancelAction)
+                Text(context.title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
                 Button("Refresh") { state.requestRefresh() }.disabled(state.loading || state.isRunning)
-            }.padding(24)
-            HStack(spacing: 12) {
-                EbbSearchField(prompt: "Find a configuration", text: $query)
-                Text((visible.count == relationships.count ? "\(relationships.count)" : "\(visible.count) of \(relationships.count)") + " \(relationships.count == 1 ? "reference" : "references")")
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).monospacedDigit().fixedSize()
-            }.padding(.horizontal, 24).padding(.bottom, 16)
-            Divider()
+            }.padding(.horizontal, 20).frame(height: 50)
+            WorkspaceDivider()
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    InstalledAppIcon(path: appPath, name: appName, size: 30)
+                    Text(appName).font(EbbTheme.body.weight(.medium)).lineLimit(1).truncationMode(.middle).help(appName)
+                }
+                HStack(spacing: 12) {
+                    EbbSearchField(prompt: "Find a configuration", text: $query)
+                    Text((visible.count == relationships.count ? relationships.count.formatted() :
+                        "\(visible.count.formatted()) of \(relationships.count.formatted())") +
+                        (relationships.count == 1 ? " configuration" : " configurations"))
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit().fixedSize()
+                }
+            }.padding(.horizontal, 22).padding(.vertical, 14)
+            WorkspaceDivider()
             if visible.isEmpty {
                 EmptyState(title: emptyTitle, message: emptyMessage, symbol: "app.connected.to.app.below") { EmptyView() }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -43,33 +55,37 @@ struct AppBackgroundHelpersView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(visible) { relationship in
                             AppBackgroundHelperRow(relationship: relationship) {
-                                dismiss(); open(relationship.item)
+                                navigationUnavailable = !open(relationship.item)
                             }
-                            Divider()
+                            WorkspaceDivider()
                         }
-                    }.padding(.horizontal, 24)
+                    }.padding(.horizontal, 22)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            Divider()
+            WorkspaceDivider()
             HStack(spacing: 12) {
                 ZStack {
-                    Image(systemName: state.error != nil || incomplete ? "exclamationmark.circle" : "info.circle")
+                    Image(systemName: navigationUnavailable || state.error != nil || incomplete ? "exclamationmark.circle" : "info.circle")
                         .opacity(state.loading ? 0 : 1)
                     if state.loading { ProgressView().controlSize(.small) }
                 }.frame(width: 18, height: 18).foregroundStyle(EbbTheme.secondary)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(status).font(.system(size: 13, weight: .medium)).lineLimit(2).help(statusDetails)
                     Text(context.explanation)
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.bordered).controlSize(.large)
-            }.padding(.horizontal, 24).frame(height: 92).background(EbbTheme.panel)
-        }.frame(width: 760, height: 560).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
-            .task(id: state.revision) { await state.load() }
+            }.padding(.horizontal, 22).frame(height: 78).background(EbbTheme.panel)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(EbbTheme.paper).foregroundStyle(EbbTheme.ink)
+            .task(id: state.revision) {
+                navigationUnavailable = false
+                await state.load()
+            }
     }
 
     private var status: String {
         if state.loading { return "Reading helper configurations…" }
+        if navigationUnavailable { return "Configuration changed · refresh to check again" }
         if state.error != nil { return state.snapshot == nil ? "Couldn’t read configurations · try Refresh" : "Refresh failed · showing the previous result" }
         guard let snapshot = state.snapshot else { return "Configurations haven’t been read yet" }
         return (incomplete ? "Partial result · " : "Read ") + snapshot.checkedAt.formatted(date: .abbreviated, time: .shortened)

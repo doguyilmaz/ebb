@@ -1,23 +1,25 @@
+import EbbRuntime
 import SwiftUI
 
-struct AppBackgroundHelpersButton: View {
-    @ObservedObject var store: EbbStore
+@MainActor
+struct AppBackgroundHelperScope {
+    let store: EbbStore
     let appPath: String
     let appName: String
     var context: AppBackgroundReferenceContext = .installed
-    @State private var presented = false
 
+    func open(_ item: BackgroundItem) -> Bool {
+        guard store.section == .apps, store.backgroundItemsState.show(item) else { return false }
+        store.section = .background
+        return true
+    }
+}
+
+struct AppBackgroundHelpersButton: View {
+    var context: AppBackgroundReferenceContext = .installed
+    let open: () -> Void
     var body: some View {
-        Button("Helpers…") {
-            if context.historicalIdentifier != nil { store.backgroundItemsState.requestRefresh() }
-            presented = true
-        }
+        Button("Helpers", action: open)
             .help(context.historicalIdentifier == nil ? "Inspect background configurations that reference this app" : "Check configurations that reference the earlier app path or identifier")
-            .sheet(isPresented: $presented) {
-                AppBackgroundHelpersView(state: store.backgroundItemsState, appPath: appPath, appName: appName, context: context) { item in
-                    store.backgroundItemsState.show(item)
-                    store.section = .background
-                }.buttonStyle(EbbButtonStyle())
-            }
     }
 }
