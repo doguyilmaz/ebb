@@ -25,7 +25,11 @@ final class DiskMapNSView: NSView {
     private(set) var isDetached = false
     private(set) var isInteractive = true
     var hovered: Int?
-    var keyboardDestination: String?
+    struct KeyboardNavigation {
+        let destination: String
+        var returnBranch: String? = nil
+    }
+    var keyboardNavigation: KeyboardNavigation?
     private var layersByPath: [String: DiskMapLayer] = [:]
     private var renderedLayout: DiskMapLayoutKey?
     private var accessibleRegions: [DiskMapAccessibilityElement] = []
@@ -58,6 +62,7 @@ final class DiskMapNSView: NSView {
 
     func configure(_ value: DiskMapConfiguration) {
         guard !isDetached, configuration != value else { return }
+        if configuration?.interactionRevision != value.interactionRevision { keyboardNavigation = nil }
         if configuration?.layoutKey != value.layoutKey || configuration?.interactionRevision != value.interactionRevision {
             generation = UUID()
             retireAccessibility()
@@ -72,7 +77,11 @@ final class DiskMapNSView: NSView {
 
     func setInteractive(_ value: Bool) {
         guard !isDetached, isInteractive != value else { return }
-        if !value { disconnectHover(); highlight(nil, animated: false, broadcast: false, controlsCursor: false) }
+        if !value {
+            keyboardNavigation = nil
+            disconnectHover()
+            highlight(nil, animated: false, broadcast: false, controlsCursor: false)
+        }
         generation = UUID()
         isInteractive = value
         retireAccessibility()
@@ -83,12 +92,17 @@ final class DiskMapNSView: NSView {
     override func layout() {
         super.layout()
         guard !isDetached, let configuration, bounds.width > 0, bounds.height > 0 else { return }
-        if renderedLayout != configuration.layoutKey || lastSize != bounds.size { rebuild() }
+        let returnBranch: String?
+        if renderedLayout != configuration.layoutKey || lastSize != bounds.size { returnBranch = rebuild() }
         else {
+            returnBranch = nil
             if appearanceChanged { refreshRendering() }
             if accessibilityChanged { updateAccessibility() }
         }
         applyLinkedHover()
+        if let returnBranch, let index = regions.firstIndex(where: { $0.part.path == returnBranch && $0.part.node.kind == 0 }) {
+            highlight(index, animated: false, controlsCursor: false)
+        }
         updateCenterReadout()
     }
     override func viewDidChangeEffectiveAppearance() {
@@ -100,11 +114,14 @@ final class DiskMapNSView: NSView {
         appearanceChanged = true; needsLayout = true
     }
 
-    private func rebuild() {
-        guard let configuration, let layer else { return }
+    private func rebuild() -> String? {
+        guard let configuration, let layer else { return nil }
+        let changedFolder = renderedLayout?.base != configuration.base
+        let isKeyboardDestination = keyboardNavigation?.destination == configuration.base
+        let returnBranch = changedFolder && isKeyboardDestination ? keyboardNavigation?.returnBranch : nil
         let animate = !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
-            !configuration.reduceMotion && keyboardDestination != configuration.base
-        if renderedLayout?.base != configuration.base { keyboardDestination = nil }
+            !configuration.reduceMotion && !isKeyboardDestination
+        if changedFolder { keyboardNavigation = nil }
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1
         let clearedHover = hovered != nil
@@ -172,6 +189,7 @@ final class DiskMapNSView: NSView {
         CATransaction.commit()
         updateAccessibility()
         if clearedHover { hover(nil) }
+        return returnBranch
     }
 
     private func refreshRendering() {
@@ -212,7 +230,7 @@ final class DiskMapNSView: NSView {
         if configuration.mode != .sunburst && !configuration.age {
             // Quiet parent surfaces explain containment; terminal areas carry the branch color.
             // Age mode retains its continuous scale instead of encoding hierarchy in its tint.
-            let blend: CGFloat = region.isBranch ? 0.82 : 0.06
+            let blend: CGFloat = region.isBranch ? 0.72 : 0.06
             return base.blended(withFraction: blend, of: EbbTheme.nativePanel) ?? base
         }
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
@@ -325,7 +343,7 @@ final class DiskMapNSView: NSView {
         for shape in regionLayers { shape.removeFromSuperlayer() }
         regionLayers = []; layersByPath = [:]; regions = []; configuration = nil; renderedLayout = nil
         hierarchy = DiskMapHierarchy()
-        hovered = nil; toolTip = nil; keyboardDestination = nil
+        hovered = nil; toolTip = nil; keyboardNavigation = nil
         hoverIndices.removeAll()
         pathMorph = nil
         cleanupSelection = .constant([])

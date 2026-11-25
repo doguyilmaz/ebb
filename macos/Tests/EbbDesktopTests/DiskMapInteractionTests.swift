@@ -309,6 +309,30 @@ struct DiskMapInteractionTests {
         }
     }
 
+    @Test func returningToTheParentRestoresTheDepartedBranchAndLinkedReadout() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            let state = DiskMapHoverState()
+            let child = try workConfiguration(mode: mode, reduceMotion: false)
+            let parent = try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: false)
+            state.configure(root: child.root, base: child.base)
+            view.configure(child); view.connectHover(state); view.layoutSubtreeIfNeeded()
+            var opened: [String] = []
+            view.open = { opened.append($0) }
+
+            #expect(view.handleKey(try key(126, modifiers: .command)))
+            #expect(opened == [parent.base])
+            state.configure(root: parent.root, base: parent.base)
+            view.configure(parent); view.connectHover(state); view.layoutSubtreeIfNeeded()
+
+            #expect(view.hovered.map { view.regions[$0].part.path } == child.base)
+            #expect(state.current?.part.path == child.base)
+            #expect(view.regionLayers.allSatisfy { $0.animation(forKey: "opacity") == nil })
+            #expect(view.handleKey(try key(36)))
+            #expect(opened == [parent.base, child.base])
+        }
+    }
+
     private func makeView(mode: ExplorerMode = .sunburst, reduceMotion: Bool = true) throws -> DiskMapNSView {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.configure(try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: reduceMotion)); view.layoutSubtreeIfNeeded()

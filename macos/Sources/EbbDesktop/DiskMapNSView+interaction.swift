@@ -13,29 +13,34 @@ extension DiskMapNSView {
         let index = index.flatMap { regions.indices.contains($0) ? $0 : nil }
         let part = index.map { regions[$0].part }
         let token = generation
+        if !animated {
+            for shape in regionLayers { shape.removeAnimation(forKey: "opacity") }
+        }
+        let changed = hovered != index
+        if changed {
+            let previous = hierarchy.related(to: hovered)
+            let current = hierarchy.related(to: index)
+            hovered = index
+            CATransaction.begin()
+            CATransaction.setDisableActions(!animated || configuration?.reduceMotion == true)
+            CATransaction.setAnimationDuration(0.12)
+            for index in previous.subtracting(current) { regionLayers[index].opacity = 0.4 }
+            for index in current.subtracting(previous) { regionLayers[index].opacity = 1 }
+            CATransaction.commit()
+            updateCenterReadout()
+        }
+        // Paint before notifying the link. It sends the same focus back to
+        // this map, where it should preserve the caller's animation choice.
         if broadcast, let binding = hoverBinding {
             if let part { binding.state.focus(part.hoverItem, from: binding.lease) }
             else { binding.state.clear(from: binding.lease) }
         }
-        guard readyForInteraction, generation == token else { return }
+        guard readyForInteraction, generation == token, hovered == index else { return }
         if controlsCursor {
             let actionable = part.map { $0.node.kind < 3 || $0.node.isMapSummary && showContents != nil } ?? false
             if actionable { NSCursor.pointingHand.set() } else { NSCursor.arrow.set() }
         }
-        if !animated {
-            for shape in regionLayers { shape.removeAnimation(forKey: "opacity") }
-        }
-        guard hovered != index else { return }
-        let previous = hierarchy.related(to: hovered)
-        let current = hierarchy.related(to: index)
-        hovered = index
-        CATransaction.begin()
-        CATransaction.setDisableActions(!animated || configuration?.reduceMotion == true)
-        CATransaction.setAnimationDuration(0.12)
-        for index in previous.subtracting(current) { regionLayers[index].opacity = 0.4 }
-        for index in current.subtracting(previous) { regionLayers[index].opacity = 1 }
-        CATransaction.commit()
-        updateCenterReadout()
+        guard changed else { return }
         hover(part)
         toolTip = part.map { "\($0.node.mapTitle) · \(DiskFormat.bytes(configuration?.unique == true ? $0.node.unique : $0.node.alloc))" + ($0.node.isMapSummary && showContents != nil ? " · Browse folder contents" : "") }
     }
@@ -63,7 +68,7 @@ extension DiskMapNSView {
     func perform(_ action: DiskMapAction, keyboard: Bool) {
         guard let part = currentPart(action) else { return }
         if part.node.kind == 0 {
-            keyboardDestination = keyboard ? part.path : nil
+            keyboardNavigation = keyboard ? .init(destination: part.path) : nil
             open(part.path)
         } else if part.node.kind < 3 { inspect(part.path) }
         else if part.node.isMapSummary { showContents?(part.owningFolder) }
@@ -71,7 +76,7 @@ extension DiskMapNSView {
     func goUp(generation token: UUID, keyboard: Bool) {
         guard readyForInteraction, generation == token, let configuration, configuration.canGoUp,
               let parent = FolderBreadcrumb.parent(path: configuration.base, root: "/") else { return }
-        keyboardDestination = keyboard ? parent : nil
+        keyboardNavigation = keyboard ? .init(destination: parent, returnBranch: configuration.base) : nil
         open(parent)
     }
     private func currentPart(_ action: DiskMapAction) -> DiskChartPart? {

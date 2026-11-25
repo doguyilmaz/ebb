@@ -111,10 +111,7 @@ struct ExploreView: View {
     private var header: some View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
-                Button { if let parent = store.browseParentPath { open(parent) } } label: { Label("Up", systemImage: "arrow.up") }
-                    .disabled(store.browseParentPath == nil)
-                    .accessibilityLabel("Parent folder").help("Up one folder (⌘↑)")
-                    .keyboardShortcut(.upArrow, modifiers: .command)
+                ExplorerParentButton(path: path, parent: store.browseParentPath, open: open)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(path.isEmpty ? "Browse" : DiskFormat.locationName(path))
                         .font(EbbTheme.title).lineLimit(1).truncationMode(.middle).help(path)

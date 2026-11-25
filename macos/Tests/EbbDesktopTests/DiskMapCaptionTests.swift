@@ -6,6 +6,31 @@ import XCTest
 
 @MainActor
 final class DiskMapCaptionTests: XCTestCase {
+    func testParentSlotNamesTheDestinationWithoutMovingTheReadout() throws {
+        let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
+        let state = DiskMapHoverState(); state.configure(slice)
+        let windowSize = CGSize(width: 660, height: 40)
+        for dark in [false, true] {
+            var reference: CGRect?
+            for parent in [nil, "/SampleDisk/Client Work", "/SampleDisk/" + String(repeating: "Archive 東京 ", count: 15)] as [String?] {
+                let footer = ExplorerChartFooter(root: root, path: slice.path, mode: .icicle, unique: false,
+                    age: true, now: 0, parent: parent, hover: state, open: { _ in })
+                let (host, window) = AppLibraryFixture.mount(footer, size: windowSize,
+                    appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let caption = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? DiskMapCaptionView }.first)
+                let rect = caption.convert(caption.bounds, to: host)
+                XCTAssertTrue(host.bounds.contains(rect))
+                if let reference { XCTAssertEqual(rect, reference) }
+                else { reference = rect }
+                if parent == "/SampleDisk/Client Work" {
+                    let text = try RenderedViewText.frames(in: host, labels: ["Client Work"])
+                    XCTAssertNotNil(text["Client Work"], "The destination is visible before clicking the parent control")
+                }
+            }
+        }
+    }
+
     func testMountedCaptionFitsLongNamesWithoutMovingTheChart() throws {
         let longName = "Quarterly research archive — international projects and supporting documents.pdf"
         let slice = try JSONDecoder().decode(DiskSlice.self, from: JSONSerialization.data(withJSONObject: [
