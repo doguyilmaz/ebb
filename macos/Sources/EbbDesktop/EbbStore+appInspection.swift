@@ -2,13 +2,27 @@ import EbbCore
 import Foundation
 
 extension EbbStore {
+    var canInspectApplication: Bool {
+        supportsDirectAppInspection && client != nil && !scanRunning && !duplicateRunning && !cleaning &&
+        busyAction == nil && reviewPlan == nil && !maintenanceState.isRunning && !brewState.isRunning && !backgroundItemsState.isRunning
+    }
+
     func inspectApplication(_ app: ApplicationMetadata, force: Bool = false) {
-        guard supportsDirectAppInspection, let client,
-              !scanRunning, !duplicateRunning, !cleaning, busyAction == nil,
-              !maintenanceState.isRunning, !brewState.isRunning, !backgroundItemsState.isRunning else { return }
+        guard canInspectApplication, let client else { return }
         if !force, appInspection.phase.path == app.path,
            appInspection.phase.isBusy || appInspection.phase.ready != nil { return }
         appInspection.inspect(app, client: client, paths: appsState.chosenPaths)
+    }
+
+    func ownsAppReview(_ request: PlanRequest, entry: ApplicationLibraryEntry?) -> Bool {
+        if let entry {
+            guard request.app == entry.path, section == .apps, appsState.page == .library,
+                  appsState.selectedPath == entry.path, appsState.entry(at: entry.path) == entry else { return false }
+        }
+        if let id = request.appInspection {
+            guard let ready = appInspection.phase.ready, ready.id == id, ready.report.application.path == request.app else { return false }
+        }
+        return true
     }
 
     func refreshAppLibrary() async {

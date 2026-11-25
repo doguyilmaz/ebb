@@ -43,6 +43,12 @@ struct AppLibraryLayoutTests {
                     #expect(list.numberOfRows == expected)
                     print("APP_LIBRARY_LAYOUT \(variant) \(appearance) width=\(list.visibleRect.width) height=\(list.visibleRect.height) rows=\(list.numberOfRows)")
                 }
+                if variant == "search" || variant == "no-matches" {
+                    let frames = try RenderedViewText.frames(in: host, labels: ["Open app is outside results", "Clear search"])
+                    #expect(frames["Open app is outside results"] != nil)
+                    #expect(frames["Clear search"] != nil)
+                    #expect(state.selectedPath == store.apps.first?.path)
+                }
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: bitmap)

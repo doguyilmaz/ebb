@@ -66,8 +66,11 @@ struct InstalledAppDetail: View {
     }
 
     private func prepareReview(paths: Set<String>, source: String) {
-        guard !paths.isEmpty, !activity.isChecking, !running else { return }
+        guard !paths.isEmpty, let owner = store.client, !activity.isChecking, !running else { return }
         let request = PlanRequest(app: app.path, appPaths: paths.sorted(), source: source)
-        Task { await store.plan(request) }
+        Task {
+            guard store.client === owner, !activity.isChecking, !running else { return }
+            await store.plan(request, appEntry: .scanned(app))
+        }
     }
 }

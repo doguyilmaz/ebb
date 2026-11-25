@@ -195,6 +195,53 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertEqual(state.listing.entries.first?.path, app.path); XCTAssertNil(state.listing.entries.first?.measuredBytes)
     }
 
+    func testSwitchingTheOpenAppRetiresItsReviewDuringBothServiceReads() async throws {
+        let transport = ReviewFixtureTransport.shared
+        let next = ApplicationMetadata(name: "Other Studio", bundleId: "com.example.Other", path: "/Applications/Other Studio.app")
+        for (endpoint, status) in [("health", 200), ("plans", 200), ("plans", 503)] {
+            let token = "app-review-owner-" + UUID().uuidString
+            await transport.register(token, reviews: [])
+            try await transport.respondWith(token, path: "/health", data: JSONEncoder().encode(
+                Health(ok: true, version: "0.8.222", allowed: true, capabilities: ["selective-app-removal-v1"])))
+            let prepared = Plan(id: "owned-app-review", created: "2026-11-25T00:00:00Z", expires: "2100-01-01T00:00:00Z",
+                source: "native-apps", items: [], bytes: 0, needsApproval: true)
+            let response = status == 200 ? try JSONEncoder().encode(prepared) : Data(#"{"error":"The earlier app could not be read"}"#.utf8)
+            await transport.respondWith(token, method: "POST", path: "/plans", status: status, data: response)
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [ReviewURLProtocol.self]
+            let session = URLSession(configuration: configuration)
+            defer { session.invalidateAndCancel() }
+            let store = EbbStore()
+            store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+            store.section = .apps
+            store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app, next], complete: true))
+            store.appsState.selectedPath = app.path
+            let ready = expectation(description: "Inspection for \(endpoint)")
+            let observer = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+            store.appInspection.inspect(app, client: AppInspectionFixtureClient(), paths: [])
+            await fulfillment(of: [ready], timeout: 2)
+            observer.cancel()
+            let id = try XCTUnwrap(store.appInspection.phase.ready).id
+            let gate = await transport.hold(token, endpoint: endpoint)
+            let request = PlanRequest(app: app.path, appPaths: [app.path], appInspection: id, source: "native-apps")
+            let review = Task { await store.plan(request, appEntry: .live(app)) }
+            await gate.waitUntilHeld()
+            store.appsState.selectedPath = next.path
+            await gate.release()
+            await review.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertNil(store.error)
+            let writes = await transport.requests(token).filter { $0.method == "POST" }.map(\.path)
+            let expected = endpoint == "health" ? [] : status == 503 ? ["/api/v1/plans"] : ["/api/v1/plans", "/api/v1/plans/owned-app-review/discard"]
+            XCTAssertEqual(writes, expected)
+            XCTAssertNil(store.busyAction)
+            await store.stop()
+            await transport.unregister(token)
+        }
+    }
+
     func testLateDiskInventoryCannotOverrideANewerLiveLibraryChoice() async throws {
         let token = "app-source-" + UUID().uuidString
         await ReviewFixtureTransport.shared.register(token, reviews: [])
@@ -290,7 +337,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
                 window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
                 window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
                 let table = try XCTUnwrap(outline(in: host)), scroll = try XCTUnwrap(table.enclosingScrollView)
-                XCTAssertEqual(scroll.bounds.width, 781, accuracy: 1)
+                XCTAssertEqual(scroll.bounds.width, 781 - 2 * StorageWorkspaceLayout.inset, accuracy: 1)
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: rep)
                     try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("live-app-workspace-\(state)-\(appearance).png"))

@@ -111,7 +111,7 @@ final class InstalledAppDetailLayoutTests: XCTestCase {
         window.layoutIfNeeded(); host.layoutSubtreeIfNeeded()
         let table = try XCTUnwrap(outline(in: host))
         let scroll = try XCTUnwrap(table.enclosingScrollView)
-        XCTAssertEqual(scroll.bounds.width, 781, accuracy: 1)
+        XCTAssertEqual(scroll.bounds.width, 781 - 2 * StorageWorkspaceLayout.inset, accuracy: 1)
         XCTAssertGreaterThan(table.visibleRect.height, 174)
         let library = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) })
         let libraryScroll = try XCTUnwrap(library.enclosingScrollView)

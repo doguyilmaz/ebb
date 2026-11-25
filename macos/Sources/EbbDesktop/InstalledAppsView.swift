@@ -32,7 +32,6 @@ struct InstalledAppsView: View {
                     Text("Updates" + (updates.hasInventory && updates.reportedCount > 0 ? " · \(updates.reportedCount)" : "")).tag(AppsPage.updates)
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 350)
             }.frame(height: 58).padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 10)
-            Divider().opacity(0.5)
             ZStack {
                 libraryPane.opacity(state.page == .library ? 1 : 0)
                     .allowsHitTesting(state.page == .library).disabled(state.page != .library)
@@ -40,6 +39,9 @@ struct InstalledAppsView: View {
                 if state.page == .updates { AppUpdatesView(store: store).transition(.opacity) }
                 if state.page == .leftovers { RemovedAppsView(store: store).transition(.opacity) }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(StorageWorkspacePanel())
+                .padding(.horizontal, StorageWorkspaceLayout.inset)
+                .padding(.bottom, StorageWorkspaceLayout.bottomInset)
                 .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: state.page)
         }
         .overlay {
@@ -59,15 +61,19 @@ struct InstalledAppsView: View {
         .task(id: libraryWatchKey) { await observeLibrary() }
         .onReceive(Just(canRefreshQuietly)) { freshness.setEligible($0) }
         .onChange(of: state.catalogueReadID) { _ in freshness.didReadCatalogue() }
-        .task(id: state.page == .library ? state.selectedPath : nil) {
-            guard state.page == .library, let entry = state.listing.entry(at: state.selectedPath), case .live(let app) = entry else { return }
+        .task(id: inspectionPath) {
+            guard !Task.isCancelled, let path = inspectionPath, case .live(let app) = state.entry(at: path) else { return }
             store.inspectApplication(app)
         }
     }
 
+    private var inspectionPath: String? {
+        state.page == .library && state.usesLiveCatalogue && store.canInspectApplication ? state.selectedPath : nil
+    }
+
     private var subtitle: String {
         switch state.page {
-        case .library: "Your apps and their files, ready to review."
+        case .library: "Choose an app to check its files and decide what stays."
         case .leftovers: "A quiet place to review files left behind."
         case .updates: "Review updates for apps managed by Homebrew."
         }

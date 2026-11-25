@@ -212,7 +212,7 @@ extension EbbStore {
                 guard status?.last != nil else { resolvePendingApplication(); return }
                 let response: AppsResponse = try await client.get("/apps")
                 try Task.checkCancellation()
-                guard pages.request == request else { return }
+                guard pages.request == request, self.client === client else { return }
                 apps = response.apps
                 supportsAppRemovalSelection = engineCapabilities.contains("selective-app-removal-v1")
                 resolvePendingApplication()

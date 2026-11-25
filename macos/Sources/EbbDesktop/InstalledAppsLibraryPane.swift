@@ -14,6 +14,7 @@ struct InstalledAppsLibraryPane: View {
         let listing = state.listing
         let listed = listing.entries
         let selected = state.entry(at: state.selectedPath) ?? listed.first
+        let outsideResults = selected.map { listing.row(for: $0.path) == nil } ?? false
         return HStack(spacing: 0) {
             VStack(spacing: 0) {
                 VStack(spacing: 12) {
@@ -40,7 +41,7 @@ struct InstalledAppsLibraryPane: View {
                         .disabled(store.loading)
                 }.frame(maxHeight: .infinity)
                 WorkspaceDivider()
-                libraryControls(listed: listed)
+                libraryControls(listed: listed, outsideResults: outsideResults)
             }.frame(width: AppWorkspaceMetrics.libraryWidth)
             WorkspaceDivider(axis: .vertical)
             if let selected {
@@ -58,7 +59,7 @@ struct InstalledAppsLibraryPane: View {
                     }
                 }
             }
-        }.background(EbbTheme.panel.opacity(0.35))
+        }
             .onChange(of: state.page) { _ in showsLibraryDetails = false }
             .onAppear { loadingGate.update(loading: store.loading && listed.isEmpty) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0 && listed.isEmpty) }
@@ -93,7 +94,7 @@ struct InstalledAppsLibraryPane: View {
         }
     }
 
-    private func libraryControls(listed: [ApplicationLibraryEntry]) -> some View {
+    private func libraryControls(listed: [ApplicationLibraryEntry], outsideResults: Bool) -> some View {
         HStack(spacing: 12) {
             Button("Choose app…") { Task { await store.chooseApplication() } }
                 .buttonStyle(.bordered).controlSize(.large)
@@ -117,5 +118,14 @@ struct InstalledAppsLibraryPane: View {
             }
         }.controlSize(.large).padding(.horizontal, 18)
             .frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
+            .overlay(alignment: .bottomLeading) {
+                if outsideResults {
+                    HStack(spacing: 8) {
+                        Text("Open app is outside results").foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                        Button("Clear search") { state.filter = "" }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                            .help("Clear app search and show the app that is open.")
+                    }.font(EbbTheme.caption).padding(.horizontal, 18).padding(.bottom, 8)
+                }
+            }
     }
 }

@@ -16,10 +16,11 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
                 InstalledAppIcon(path: path, name: name, size: 48, revision: iconRevision)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
-                        .fixedSize(horizontal: false, vertical: true).help(name)
-                    Text(version.map { "Version " + $0 } ?? "Application")
-                        .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(1).truncationMode(.middle)
-                        .help(bundleID ?? "").textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true).help(name).accessibilityAddTraits(.isHeader)
+                    let location = (URL(fileURLWithPath: path).deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
+                    Text((version.map { "Version " + $0 } ?? "Application") + " · " + location)
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                        .help(bundleID.map { path + "\n" + $0 } ?? path).textSelection(.enabled)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 storage()
             }.frame(height: AppWorkspaceMetrics.identityHeight)
@@ -29,6 +30,5 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
             }.font(.system(size: 13)).frame(height: 24)
             status().frame(height: 36)
         }.padding(.horizontal, AppWorkspaceMetrics.inset).padding(.vertical, 5)
-            .background(EbbTheme.panel.opacity(0.5))
     }
 }

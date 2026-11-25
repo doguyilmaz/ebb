@@ -422,8 +422,8 @@ final class EbbStore: ObservableObject {
         if alreadyExploring { await load() }
     }
 
-    func plan(_ request: PlanRequest) async {
-        guard !Task.isCancelled, let client, !working else { return }
+    func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil) async {
+        guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry) else { return }
         busyAction = "Preparing cleanup…"
         defer { if self.client === client { busyAction = nil } }
         do {
@@ -433,7 +433,7 @@ final class EbbStore: ObservableObject {
             }
             if request.appPaths != nil {
                 let health: Health = try await client.get("/health")
-                guard self.client === client, !Task.isCancelled else { return }
+                guard self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry) else { return }
                 supportsAppRemovalSelection = health.capabilities?.contains("selective-app-removal-v1") == true
                 guard supportsAppRemovalSelection else {
                     error = "App removal needs the updated ebb engine. Restart older ebb apps or the background service, then refresh."
@@ -457,8 +457,8 @@ final class EbbStore: ObservableObject {
             reviewOnly = false
             let prepared: Plan = try await client.post("/plans", body: request)
             let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
-            guard self.client === client, !Task.isCancelled, ownsFolder else {
-                if request.folderSearch != nil {
+            guard self.client === client, !Task.isCancelled, ownsFolder, ownsAppReview(request, entry: appEntry) else {
+                if request.folderSearch != nil || appEntry != nil || request.appInspection != nil {
                     // Retire a received private review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
                     await Task {
@@ -478,8 +478,12 @@ final class EbbStore: ObservableObject {
                 reviewPlan = nil
             }
         } catch EbbClientError.http(_, _, let code) where request.appInspection != nil && ["app-inspection-expired", "app-inspection-changed"].contains(code ?? "") {
-            if self.client === client, !Task.isCancelled, let id = request.appInspection { appInspection.needsRecheck(id: id) }
-        } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
+            if self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry), let id = request.appInspection {
+                appInspection.needsRecheck(id: id)
+            }
+        } catch {
+            if self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry) { self.error = error.localizedDescription }
+        }
     }
 
     func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanExecutionOutcome? {

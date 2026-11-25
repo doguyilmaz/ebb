@@ -118,33 +118,27 @@ struct LiveInstalledAppDetail: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text((phase.ready == nil && phase.displayed != nil ? "Previous selection · " : "") + "\(selection.count.formatted()) selected · \(DiskFormat.bytes(selectedBytes))").font(.system(size: 15, weight: .semibold)).monospacedDigit()
-                Text(selectionHint)
-                    .font(.system(size: 13)).foregroundStyle(EbbTheme.muted).lineLimit(2)
-                if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
-                    AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+        let hidden = phase.displayed.map { fileFilter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
+        return AppRemovalDecisionBar(title: selectionIntent, blocked: activity.isChecking || running || phase.ready == nil,
+            includesApp: selection.contains(app.path), selectedCount: selection.count, bytes: selectedBytes, hiddenCount: hidden,
+            previous: phase.ready == nil && phase.displayed != nil,
+            reviewEnabled: !selection.isEmpty && !activity.isChecking && !running && !store.working && phase.ready != nil && store.client != nil,
+            review: { if let ready = phase.ready { review(ready, paths: selection) } }) {
             if running { Button("Quit app") { activity.requestQuit(path: app.path) }.controlSize(.large).disabled(store.working) }
-            Button(selection.contains(app.path) || selection.isEmpty ? "Review removal…" : "Review app data…") {
-                if let ready = phase.ready { review(ready, paths: selection) }
+        } evidence: {
+            if let result = phase.displayed, result.keptCount > 0 || !result.report.complete || !result.report.issues.isEmpty {
+                AppInspectionReviewEvidence(result: result, focus: $evidenceFocus) { showEvidence($0) }
             }
-                .buttonStyle(.borderedProminent).controlSize(.large).tint(EbbTheme.tideFill)
-                .disabled(selection.isEmpty || activity.isChecking || running || store.working || phase.ready == nil)
-        }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
+        }
     }
 
-    private var selectionHint: String {
-        let hidden = phase.displayed.map { fileFilter.hiddenSelectionCount(in: $0.inventory, selection: selection) } ?? 0
-        let prefix = hidden > 0 ? "\(hidden) selected outside this view · " : ""
-        if activity.isChecking { return prefix + "Checking which apps are running…" }
-        if running { return prefix + "Quit this app before reviewing removal" }
-        if phase.ready == nil { return prefix + "Check files before reviewing removal" }
-        if selection.isEmpty { return prefix + "Select files above to review removal" }
-        if !selection.contains(app.path) { return prefix + "App stays · selected data moves to Trash" }
-        return prefix + (selection.count == 1 ? "App moves to Trash" : "App and selected data move to Trash")
+    private var selectionIntent: String {
+        if activity.isChecking { return "Checking which apps are running…" }
+        if running { return "Quit this app before reviewing removal" }
+        if phase.ready == nil { return "Check files before reviewing removal" }
+        if selection.isEmpty { return "Select files to review" }
+        if !selection.contains(app.path) { return "App stays · selected data to Trash" }
+        return selection.count == 1 ? "App to Trash" : "App and selected data to Trash"
     }
 
     private var statusColor: Color {
@@ -165,8 +159,12 @@ struct LiveInstalledAppDetail: View {
     }
 
     private func review(_ ready: AppInspectionReady, paths: Set<String>) {
-        guard !paths.isEmpty, inspection.phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
-        Task { await store.plan(PlanRequest(app: app.path, appPaths: paths.sorted(), appInspection: ready.id, source: paths.contains(app.path) ? "native-apps" : "native-app-reset")) }
+        guard !paths.isEmpty, let owner = store.client, inspection.phase.ready?.id == ready.id, !activity.isChecking, !running else { return }
+        let request = PlanRequest(app: app.path, appPaths: paths.sorted(), appInspection: ready.id, source: paths.contains(app.path) ? "native-apps" : "native-app-reset")
+        Task {
+            guard store.client === owner, !activity.isChecking, !running else { return }
+            await store.plan(request, appEntry: .live(app))
+        }
     }
 
     private var statusTitle: String {
@@ -183,8 +181,8 @@ struct LiveInstalledAppDetail: View {
     private var freshnessDetail: String {
         if let displayed = phase.displayed {
             let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
-            if phase.ready == nil { return "Previous result received " + date }
-            return "Result received " + date
+            if phase.ready == nil { return "Previous check · " + date }
+            return "Last check · " + date
         }
         return "Checks this app directly · no disk scan needed"
     }

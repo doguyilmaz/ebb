@@ -60,3 +60,21 @@ The mounted dark workspace at 610 × 540 points exercised a long mixed-script na
 Two 26-step Argent replays with 20 hard checks each passed using a signed debug app and the preceding checkpoint’s helper. The isolated fixture entered Apps, unchecked the app bundle, opened the two kept locations, read a declared group reason and returned to the same two-item data-only draft. In a separate live check, temporarily removing the fixture’s app from the catalogue retired its review surface. Returning the bundle restored the app and its checked data-only draft. All eight authored files matched their SHA-256 baselines. The exact prepared 457 helper separately passed isolated inspection, review, reset, removal and undo checks.
 
 The transient HTTP failure was exercised in the mounted test. Live keyboard and VoiceOver traversal, physical display-frame timing and a real app update changing its evidence remain open.
+
+## Apps workspace and review ownership
+
+Build **0.8.222 /468** uses the same inset frame as Storage, Browse and Clean up across the Apps workspace. The installed-app identity shows the version and enclosing folder. Live inspection shows the time of the current or previous check. The Library shows when the inspected app is outside the search results and gives it a Clear search action. Both the live and disk-scan profiles use the same decision footer.
+
+| Before | After | Why |
+| --- | --- | --- |
+| Full-width surfaces and separate footer implementations | Shared workspace outline and one decision footer with the proposed scope, selection and kept evidence | The decision is read in the same place and order in both library sources. |
+| The current app could disappear from the results while its file review remained visible | A notice in the existing library footer and a search reset that reveals the same app | Searching does not replace the open app or lose its draft. |
+| Review preparation could finish after the person opened a different app | The review checks its library entry, service and live inspection after the capability read and after the plan response | An earlier response cannot open a sheet over the newly selected app. |
+
+Mounted light and dark layouts at the declared workspace minimum and the 610-point inspector stress width cover long names, both library sources, filtered and empty searches, earlier results, and steady outline and footer bounds. [Build 467 library](images/apps467-library-light.png), [build 468 library](images/apps468-library-light.png), [build 468 filtered library](images/apps468-hidden-current-dark.png).
+
+The regression held the capability response, then used a separate test case to hold a successful or failed plan response. Switching apps during the capability read prevents the plan request. A returned private review is discarded by its originating service. A late error does not appear over the other app. The full Swift run passed 859 XCTest and 267 Swift Testing cases with seven opt-in skips.
+
+Foreground QA used the 468 Swift sources and the exact packaged helper with two fixture apps and no saved disk scan. Two replays passed with 44 verified steps each. The journey searched for the other app, revealed the still-open Sketchpad, unchecked its bundle, opened the two kept locations and returned to the same selection. The service returned an unapproved review with exactly the Sketchpad cache and preference file as Trash actions. The app and shared paths stayed out of the plan. The acknowledgment was unchecked and the confirmation was disabled. Discard, a switch to the second app and the return to Sketchpad preserved the two-item data draft. The isolated helper ended with zero operations and pending reviews, and all 10 authored files matched their hashes.
+
+The signed package separately passed installed app inspection, review, Reset, removal and Undo on an owned fixture. The 467 app, helper and version metadata matched their previous hashes. The isolated app closed and 1.43 GiB of owned temporary outputs were removed. Whole-app frame timing, VoiceOver speech and the remaining reference coverage are open.
