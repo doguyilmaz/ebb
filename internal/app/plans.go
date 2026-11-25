@@ -276,6 +276,11 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 		}
 		a.mu.Unlock()
 	}()
+	releaseProtection, err := a.lockCleanupProtection()
+	if err != nil {
+		return clean.Result{}, err
+	}
+	defer releaseProtection()
 	if e.localOnly {
 		if e.folderDuplicates != nil {
 			return a.executeFolderDuplicates(ctx, e, &plan, fn)

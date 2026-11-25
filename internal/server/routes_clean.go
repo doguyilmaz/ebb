@@ -115,6 +115,8 @@ func planError(err error) error {
 		return pathError(err)
 	case errors.Is(err, app.ErrReviewSyncScope):
 		return coded(http.StatusConflict, "scan-location-protected", err.Error())
+	case errors.Is(err, app.ErrProtectionBusy):
+		return coded(http.StatusConflict, "cleanup-protection-busy", err.Error())
 	case errors.Is(err, app.ErrNoFolderSearch):
 		return coded(http.StatusGone, "folder-search-expired", err.Error())
 	case errors.Is(err, app.ErrFolderDuplicatesChanged):

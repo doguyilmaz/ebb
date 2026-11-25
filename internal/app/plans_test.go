@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
@@ -271,6 +272,67 @@ func TestProtectBlocksPlan(t *testing.T) {
 	p, _ := a.Plan(clean.Request{Paths: []string{filepath.Join(home, "w", "cache")}})
 	if p.Items[0].Blocked == "" {
 		t.Fatalf("%+v", p.Items[0])
+	}
+}
+
+func TestProtectionWritesAndCleanupShareOwnership(t *testing.T) {
+	a, home := cleanApp(t)
+	other, err := New(a.Env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { <-other.BeginShutdown() })
+	baseline := a.Settings()
+	baseline.Protect = []string{"~/w/cache/**"}
+	baseline, err = a.SaveSettings(baseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := a.Plan(clean.Request{Paths: []string{filepath.Join(home, "w", "cache", "blob")}})
+	if err != nil || len(p.Items) != 1 || p.Items[0].Blocked == "" {
+		t.Fatalf("fixture must only contain a kept file: %+v, %v", p, err)
+	}
+
+	release, err := other.lockCleanupProtection()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, conflict := a.Execute(context.Background(), p.ID, nil)
+	release()
+	if !errors.Is(conflict, ErrProtectionBusy) {
+		t.Fatalf("cleanup entered while protection was being saved: %v", conflict)
+	}
+
+	checked := false
+	var unchanged api.Settings
+	var protectErr, otherErr error
+	result, err := a.Execute(context.Background(), p.ID, func(event clean.Event) {
+		if event.State != "running" {
+			return
+		}
+		checked = true
+		desired := baseline
+		desired.Protect = []string{"~/w/cache/**", "~/another/**"}
+		_, protectErr = other.SaveSettingsIfCurrent(baseline, desired)
+		unchanged = other.Settings()
+		desired = baseline
+		desired.Threads++
+		_, otherErr = other.SaveSettingsIfCurrent(baseline, desired)
+	})
+	if err != nil || !checked || result.Refused != 1 || !errors.Is(protectErr, ErrProtectionBusy) || otherErr != nil {
+		t.Fatalf("cleanup=%+v err=%v checked=%t protection save=%v unrelated save=%v", result, err, checked, protectErr, otherErr)
+	}
+	if len(unchanged.Protect) != 1 || unchanged.Protect[0] != baseline.Protect[0] {
+		t.Fatalf("refused save changed protection: %+v", unchanged)
+	}
+	fresh := other.Settings()
+	desired := fresh
+	desired.Protect = []string{"~/w/cache/**", "~/another/**"}
+	if saved, err := other.SaveSettingsIfCurrent(fresh, desired); err != nil || len(saved.Protect) != 2 {
+		t.Fatalf("protection did not save after cleanup: %+v, %v", saved, err)
+	}
+	if _, err := os.Stat(p.Items[0].Path); err != nil {
+		t.Fatalf("kept file was changed: %v", err)
 	}
 }
 

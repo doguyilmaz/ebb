@@ -36,7 +36,7 @@ struct CommandConnectionTests {
     private let chosenIdentity = "mac1:chosen-folder"
 
     private func prepareProtectedScan(_ store: EbbStore, token: String, protect: [String]) async throws -> Settings {
-        store.engineCapabilities = ["bound-scan-root-v1", "settings-compare-v1", "literal-protection-folders-v1"]
+        store.engineCapabilities = ["bound-scan-root-v1", "settings-compare-v1", "literal-protection-folders-v1", "protected-scan-settings-v1"]
         let original = Settings(root: "/default", threads: 6, staleDays: 45, largeFile: "5GiB", protect: protect,
                                 backgroundScans: true, lowSpaceGb: 35)
         try await respond(token, path: "/settings", value: original)
@@ -133,6 +133,29 @@ struct CommandConnectionTests {
             #expect(requests.map(\.path) == ["/api/v1/storage/selection", "/api/v1/settings", "/api/v1/settings/compare"])
             #expect(await ReviewFixtureTransport.shared.requests(newToken).isEmpty)
             #expect(store.settings?.root == "/current" && store.error == "Current connection message")
+        }
+    }
+
+    @Test func protectedScanRequiresCoordinatedSavesAndStopsWhenCleanupOwnsTheRules() async throws {
+        for olderEngine in [false, true] {
+            try await fixture { store, _, token, _ in
+                _ = try await prepareProtectedScan(store, token: token, protect: [])
+                if olderEngine {
+                    store.engineCapabilities.remove("protected-scan-settings-v1")
+                }
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/settings/compare", status: 409,
+                    data: Data(#"{"error":"Wait for the current cleanup to finish.","code":"cleanup-protection-busy"}"#.utf8))
+
+                #expect(store.supportsKeepingScanFolder == !olderEngine)
+                await store.scan(root: chosenFolder, bindChosenLocation: true, keepChosenLocation: true)
+
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                let protectedAttempts = ["/api/v1/storage/selection", "/api/v1/settings", "/api/v1/settings/compare"]
+                #expect(requests.map(\.path) == (olderEngine ? [] : protectedAttempts))
+                #expect(store.error == (olderEngine ? "Choose a folder with an updated ebb engine before starting a protected scan." :
+                    "Wait for the current cleanup to finish."))
+                #expect(store.busyAction == nil && store.liveScan.command == .idle)
+            }
         }
     }
 

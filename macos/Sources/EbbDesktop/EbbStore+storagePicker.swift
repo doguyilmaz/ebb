@@ -4,7 +4,8 @@ import EbbCore
 
 extension EbbStore {
     var supportsKeepingScanFolder: Bool {
-        engineCapabilities.contains("bound-scan-root-v1") && engineCapabilities.contains("settings-compare-v1")
+        engineCapabilities.contains("bound-scan-root-v1") && engineCapabilities.contains("settings-compare-v1") &&
+            engineCapabilities.contains("protected-scan-settings-v1")
     }
 
     func keepScanFolder(_ path: String, using owner: EbbClient) async throws -> Bool {

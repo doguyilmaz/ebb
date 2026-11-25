@@ -14,6 +14,8 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
+	"github.com/doguyilmaz/ebb/internal/state"
+	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
 func (c *client) get(path string, out any) (int, string) {
@@ -194,6 +196,37 @@ func TestSettingsComparePreservesNewerProtection(t *testing.T) {
 	c.get("/api/v1/settings", &current)
 	if current.Threads != 4 || len(current.Protect) != 1 || current.Protect[0] != "~/Owned/**" {
 		t.Fatalf("rebased save lost protection: %+v", current)
+	}
+}
+
+func TestFolderProtectionSaveReportsCleanupConflict(t *testing.T) {
+	c := newClient(t)
+	var original api.Settings
+	c.get("/api/v1/settings", &original)
+	desired := original
+	desired.Protect = []string{"~/Owned/**"}
+	body, err := json.Marshal(map[string]api.Settings{"expected": original, "desired": desired})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := state.TryLease(filepath.Join(sys.StateDir(c.app.Env), "cleanup-protection.lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lease.Close() })
+	if status, out := c.post("/api/v1/settings/compare", "", true, string(body)); status != http.StatusConflict || out["code"] != "cleanup-protection-busy" {
+		t.Fatalf("protection changed during cleanup: %d %v", status, out)
+	}
+	var current api.Settings
+	c.get("/api/v1/settings", &current)
+	if len(current.Protect) != 0 {
+		t.Fatalf("busy save altered protection: %+v", current)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if status, out := c.post("/api/v1/settings/compare", "", true, string(body)); status != http.StatusOK {
+		t.Fatalf("protection could not be saved after cleanup: %d %v", status, out)
 	}
 }
 

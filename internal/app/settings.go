@@ -15,6 +15,7 @@ import (
 )
 
 var ErrSettingsChanged = errors.New("saved preferences changed since this draft was opened")
+var ErrProtectionBusy = errors.New("Wait for cleanup or the folder protection change to finish, then try again.")
 
 func settingsFromConfig(c config.Config) api.Settings {
 	protect := slices.Clone(c.Clean.Protect)
@@ -74,12 +75,37 @@ func (a *App) EditSettings(edit func(api.Settings) (api.Settings, error)) (api.S
 			return api.Settings{}, fmt.Errorf("scan root %q is not a folder", s.Root)
 		}
 	}
+	if !slices.Equal(c.Clean.Protect, s.Protect) {
+		release, err := a.lockCleanupProtection()
+		if err != nil {
+			return api.Settings{}, err
+		}
+		defer release()
+	}
 	c.Scan.Root, c.Scan.Threads, c.Scan.StaleDays, c.Scan.LargeFile, c.Clean.Protect = s.Root, s.Threads, s.StaleDays, s.LargeFile, slices.Clone(s.Protect)
 	c.Daemon.Scans, c.Daemon.LowSpaceGB = s.BackgroundScans, s.LowSpaceGB
 	if err := a.SaveConfig(c); err != nil {
 		return api.Settings{}, err
 	}
 	return settingsFromConfig(c), nil
+}
+
+// A completed protection save must apply to the next cleanup, even if it
+// starts in a different ebb process. A running cleanup owns its rules until
+// its file actions finish. Scan readers do not need this lease.
+func (a *App) lockCleanupProtection() (func(), error) {
+	lease, err := state.TryLease(a.statePath("cleanup-protection.lock"))
+	if errors.Is(err, state.ErrLeaseBusy) {
+		return nil, ErrProtectionBusy
+	}
+	if errors.Is(err, state.ErrLeaseUnsupported) {
+		// The operation lease already prevents cleanup on these platforms.
+		return func() {}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reserve cleanup protection: %w", err)
+	}
+	return func() { _ = lease.Close() }, nil
 }
 
 func (a *App) lockConfig() (func(), error) {

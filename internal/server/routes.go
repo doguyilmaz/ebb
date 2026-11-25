@@ -340,6 +340,8 @@ func settingsWriteResult(out api.Settings, err error) (any, error) {
 		return out, nil
 	case errors.Is(err, app.ErrSettingsChanged):
 		return nil, coded(http.StatusConflict, "settings-changed", err.Error())
+	case errors.Is(err, app.ErrProtectionBusy):
+		return nil, coded(http.StatusConflict, "cleanup-protection-busy", err.Error())
 	case errors.Is(err, state.ErrLeaseBusy):
 		return nil, coded(http.StatusConflict, "settings-busy", "another process is saving preferences; try again")
 	case errors.As(err, &httpErr):

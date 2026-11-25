@@ -13,3 +13,12 @@ Choosing a protected scan verifies the selected folder, reads the current settin
 - The complete Swift package passed 1,225 checks with seven additional fixture-dependent skips. The release package passed deep signature verification and the comparison package 516 retained its recorded hashes.
 
 The checkbox covers explicit local folder selections. Live provider transitions, automatic identification of unmarked sync roots and external-storage latency are still open.
+
+## Build 518 coordination
+
+Build **0.8.272 /518** coordinates cleanup execution and changes to folder protection through one local filesystem lease. A running cleanup retains its rule snapshot. An overlapping protection change returns `cleanup-protection-busy` without saving settings. A cleanup that meets an in-progress protection save can retry its existing review. Scan readers and edits to unrelated settings continue independently. The native picker offers the checkbox only when the engine advertises this coordination.
+
+- Seven focused Go tests passed with the race detector. Full `app` and `server` race suites also passed. The isolated Linux `clean` suite reported the same seven failures on build 517 and the 518 source. Five depend on the test root and fixture sharing a device. The other two exercise macOS app discovery and Unicode normalization. They remain outside the successful test count.
+- All 42 focused Swift checks passed. The new test covers an older engine and a busy response during a protected scan. Both paths leave the scan unstarted and present the reason.
+- Live 518 showed the native conflict while a second process held the lease in an owned fixture. The settings and saved scan stayed empty. After release, choosing the folder again saved the exact rule and completed the scan. The fixture file and operation history were unchanged. The final signed helper verifies the wording of the conflict, the scoped refusal, the successful retry and exact matching against an adjacent lookalike.
+- The final release passed deep signature verification. Build 516 and build 517 retained their recorded hashes.

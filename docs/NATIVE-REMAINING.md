@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.272 /518** coordinates folder protection saves with running cleanup across local ebb processes. A conflict leaves the rule and scan untouched and can be retried. [Verification and limits](qa/native-protected-folder-scan-517.md#build-518-coordination).
+
 Checkpoint **0.8.271 /517** adds optional cleanup protection when a custom folder is selected for scanning. The rule is confirmed before the scan starts and is editable in Settings. [Verification and limits](qa/native-protected-folder-scan-517.md).
 
 Checkpoint **0.8.270 /516** rechecks native sync protection for ordinary cleanup reviews from older snapshots, at approval and before each remaining operation. The native conflict offers a scan action, and partial completion retains its earlier receipt. [Verification and limits](qa/native-review-sync-scope-516.md).
@@ -442,6 +444,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 515 records an observed native sync ancestor for a selected subfolder even when the provider root sits outside the scanned tree. Saved projection and review agree. A newly observed boundary forces full refresh without editing the saved tree in place. [Evidence](qa/native-selected-cloud-namespace-515.md).
 - [x] Build 516 rechecks the selected scan's native sync scope during ordinary review preparation, approval and each file operation. Older reviews stop on newly observed protection. A partial completion retains its receipt and cannot replay. [Evidence](qa/native-review-sync-scope-516.md).
 - [x] Build 517 offers explicit cleanup protection for a custom scan folder, including folder names that contain glob characters. It confirms the saved rule before the bound scan starts. [Evidence](qa/native-protected-folder-scan-517.md).
+- [x] Build 518 refuses overlapping cleanup and protection changes across local ebb processes. The native conflict and successful retry were verified with a signed fixture. [Evidence](qa/native-protected-folder-scan-517.md#build-518-coordination).
 - [ ] Verify live provider transitions and automatic identification of unmarked custom roots. Build 516 exercises injected native observations against the real review flow. [Evidence](qa/native-review-sync-scope-516.md).
 - [x] Build 495 uses the displayed folder identity in a targeted capture and preserves the last location list on a failed refresh. A live folder replacement was refused and the previous scan stayed current. [Verification and limits](qa/native-storage-targeted-selection-495.md).
 - [x] Build 442 preserves the saved scan and offers a location chooser after a failed bound scan. Checked folder replacement and actual APFS disk-image detach and reattachment with the signed helper and owned files. [Evidence](qa/native-scan-location-recovery.md).
