@@ -571,6 +571,42 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testSearchHandoffReadsTheSameFolderWithTheSameFilterAndKeepsItsMapAndSelection() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/scan"
+        let store = try fixture(path: root)
+        store.section = .explore
+        await store.load()
+        let map = try XCTUnwrap(store.slice)
+        store.pages.folders.removeAll()
+        let suite = "ebb.browse-handoff." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+        store.exploreState.filter = "small"
+        store.selectedPaths = [root + "/Keep.dat"]
+        XCTAssertEqual(map.root.map { ExploreFolderEntry.listing(root: $0, base: root, query: "small", unique: false, order: .largest).count }, 0)
+
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+        let edges = try panelEdges(in: host)
+        let treeReads = await DesktopTransport.shared.count("tree")
+        await store.showFolderContents(root, matching: "small", defaults: defaults)
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+        let client = try XCTUnwrap(store.client), scan = try XCTUnwrap(store.status?.last)
+        let query = DirectoryQuery(path: root, scanID: scan.id, revision: store.exploreState.directoryRevision,
+                                   client: ObjectIdentifier(client), source: .live(filter: "small", limit: 2000))
+        XCTAssertEqual(store.exploreState.directory.response(for: query)?.items.map(\.path), [root + "/small"])
+        XCTAssertEqual(store.exploreState.filter, "small")
+        XCTAssertEqual(store.selectedPaths, [root + "/Keep.dat"])
+        XCTAssertEqual(store.slice, map)
+        XCTAssertEqual(try panelEdges(in: host), edges)
+        let finalTreeReads = await DesktopTransport.shared.count("tree")
+        XCTAssertEqual(treeReads, finalTreeReads)
+        await store.stop()
+    }
+
     func testChangedDiskOffersTheSavedMapAndAChoiceWithoutMovingBrowse() async throws {
         await DesktopTransport.shared.reset()
         let root = "/scan"

@@ -12,13 +12,22 @@ struct ExploreFolderList: View {
     var body: some View {
         let base = store.browsePath
         let revision = store.resultsRevision
-        let rows = root.map { ExploreFolderEntry.listing(root: $0, base: base, query: state.filter, unique: unique, order: state.folderOrder) } ?? []
+        let filter = state.filter
+        let rows = root.map { ExploreFolderEntry.listing(root: $0, base: base, query: filter, unique: unique, order: state.folderOrder) } ?? []
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(spacing: 0) {
+            contents(rows: rows, total: total, base: base, revision: revision, hoverContext: hoverContext, filter: filter)
+                .padding(.leading, 18).padding(.trailing, 18).padding(.top, 18)
+            WorkspaceDivider()
+            footer(count: rows.count, matching: filter, base: base, revision: revision)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func contents(rows: [ExploreFolderEntry], total: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Contents").font(EbbTheme.heading)
-                if root != nil { Text("\(rows.count)").font(.system(size: 13)).foregroundStyle(EbbTheme.muted) }
+                Text("Contents").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Menu {
                     Picker("Sort contents", selection: $state.folderOrder) {
@@ -29,7 +38,7 @@ struct ExploreFolderList: View {
                     .accessibilityLabel("Sort contents · " + state.folderOrder.title)
                     .help(state.folderOrder.title).disabled(root == nil)
             }.frame(height: 24)
-            EbbSearchField(prompt: "Find a folder or file", text: $state.filter).disabled(root == nil)
+            EbbSearchField(prompt: "Filter map contents", text: $state.filter).disabled(root == nil)
             WorkspaceScrollView {
                 LazyVStack(spacing: 4) {
                     ForEach(rows) { entry in
@@ -49,11 +58,34 @@ struct ExploreFolderList: View {
                             else { state.detailTarget = PathDetailTarget(path: path, layout: node.kind == 1 || node.kind == 2 ? .file : .standard) }
                         }
                     }
-                    if rows.isEmpty, root != nil { Text(state.filter.isEmpty ? "No items to show." : "No matching items.").font(.callout).foregroundStyle(EbbTheme.muted).padding(.vertical, 20) }
+                    if rows.isEmpty, root != nil {
+                        Text(filter.isEmpty ? "No entries on this map" : "No matches on this map")
+                            .font(EbbTheme.body).foregroundStyle(EbbTheme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8).padding(.vertical, 20)
+                    }
                 }.padding(.trailing, 12).padding(.bottom, 24)
                     .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel, bottomPadding: 24))
                     .background(ContentsScrollAnchor(store: store, path: base).frame(width: 0, height: 0))
             }
-        }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func footer(count: Int, matching filter: String, base: String, revision: Int) -> some View {
+        HStack(spacing: 12) {
+            Text("\(count.formatted()) map \(count == 1 ? "entry" : "entries")")
+                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
+                .lineLimit(1).opacity(root == nil ? 0 : 1).accessibilityHidden(root == nil)
+            Spacer(minLength: 0)
+            Button {
+                Task {
+                    guard store.canUseBrowseChart(at: base, revision: revision), state.filter == filter else { return }
+                    await store.showFolderContents(base, matching: filter)
+                }
+            } label: {
+                Label(filter.isEmpty ? "Open file list" : "Search file list", systemImage: "arrow.right")
+                    .font(EbbTheme.caption.weight(.medium)).fixedSize()
+            }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).disabled(root == nil)
+                .help(filter.isEmpty ? "Open the list of files and folders here." : "Use the same search in this folder’s file list.")
+        }.padding(.horizontal, 18).frame(height: 42)
     }
 }

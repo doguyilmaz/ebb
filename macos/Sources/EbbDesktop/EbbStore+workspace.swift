@@ -34,10 +34,12 @@ extension EbbStore {
         section = .findings
     }
 
-    func showFolderContents(_ path: String, defaults: UserDefaults = .standard) async {
+    func showFolderContents(_ path: String, matching filter: String = "", defaults: UserDefaults = .standard) async {
         defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
-        exploreState.filter = ""
+        if exploreState.filter != filter { exploreState.filter = filter }
         expandedChart = nil
+        if canUseBrowseChart(at: path, revision: resultsRevision), browseChartSlice?.path == path,
+           pendingFolderPath == nil, exploreState.folderFailure == nil { return }
         await openFolder(path)
     }
 }

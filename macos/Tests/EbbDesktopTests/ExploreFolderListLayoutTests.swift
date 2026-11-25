@@ -83,13 +83,46 @@ final class ExploreFolderListLayoutTests: XCTestCase {
             defer { window.contentView = nil }; host.layoutSubtreeIfNeeded()
             let scroll = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? NSScrollView }.first)
             XCTAssertEqual(scroll.verticalScroller?.controlSize, .small); XCTAssertEqual(scroll.scrollerStyle, .overlay)
-            let labels = ["Contents", "Shared.dat", "Work", "2 small files", "Browse contents"]
+            let labels = ["Contents", "Shared.dat", "Work", "2 small files", "Browse contents", "Open file list", "5 map entries"]
             let words = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(words[label], label) }
             XCTAssertEqual(store.selectedPaths, ["/SampleDisk/Work"])
             if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("explore-contents-\(name).png"))
+            }
+        }
+    }
+
+    func testNoMapMatchesKeepTheSameViewportAndShowAFileListSearch() async throws {
+        let root = try DiskMapRefinementFixture.configuration().root
+        for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let store = try OverviewFixture.store(); store.path = "/SampleDisk"
+            store.selectedPaths = ["/SampleDisk/Shared.dat"]
+            let (host, window) = AppLibraryFixture.mount(ExploreFolderList(store: store, state: store.exploreState, root: root,
+                unique: false, age: false, now: 1_800_000_000, open: { _ in }).environment(\.colorScheme, scheme)
+                .background(EbbTheme.paper), size: CGSize(width: 360, height: 440))
+            defer { window.contentView = nil }
+            window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
+            host.layoutSubtreeIfNeeded()
+            let scroll = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+            let viewport = scroll.convert(scroll.bounds, to: host)
+            let ready = try RenderedViewText.frames(in: host, labels: ["Open file list"])
+            let open = try XCTUnwrap(ready["Open file list"])
+
+            store.exploreState.filter = "Q3 Board Deck — FINAL (revised) v12"
+            await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(SourcesFixture.views(host).contains { $0 === scroll })
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+            XCTAssertEqual(store.selectedPaths, ["/SampleDisk/Shared.dat"])
+            let labels = ["No matches on this map", "0 map entries", "Search file list"]
+            let filtered = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(filtered[label], label) }
+            XCTAssertEqual(try XCTUnwrap(filtered["Search file list"]).midY, open.midY, accuracy: 2)
+            if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("contents-filter-\(name).png"))
             }
         }
     }
