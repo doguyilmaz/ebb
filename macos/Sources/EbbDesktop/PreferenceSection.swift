@@ -11,11 +11,11 @@ struct PreferenceSection<Content: View>: View {
                 Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(EbbTheme.tide)
                     .frame(width: 30, height: 30).background(EbbTheme.tide.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
-                Text(title).font(EbbTheme.heading)
+                Text(title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
             }
             content()
         }.padding(20).frame(maxWidth: .infinity, maxHeight: fillHeight ? .infinity : nil, alignment: .topLeading)
-            .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 14))
+            .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(EbbTheme.line.opacity(0.7), lineWidth: 0.5))
     }
 }

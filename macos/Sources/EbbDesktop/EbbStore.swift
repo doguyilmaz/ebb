@@ -207,6 +207,7 @@ final class EbbStore: ObservableObject {
     var supportsDirectAppInspection: Bool { engineCapabilities.contains("direct-app-inspection-v1") }
     var supportsAppObservation: Bool { engineCapabilities.contains("app-observation-review-v1") }
     var supportsBoundChangeChecks: Bool { engineCapabilities.contains("bound-scan-update-v1") }
+    var supportsEscapedProtection: Bool { engineCapabilities.contains("literal-protection-folders-v1") }
     var canReconnect: Bool { connectionTask == nil && !stopping && !cleaning && busyAction == nil && !brewState.isRunning && !backgroundItemsState.isRunning }
 
     func connect() async {

@@ -606,6 +606,28 @@ func TestGuardRefusesFoldersHoldingProtectedOnes(t *testing.T) {
 	}
 }
 
+func TestGuardProtectsExactEscapedFolderAndItsAncestors(t *testing.T) {
+	home := t.TempDir()
+	parent := `Projects/Studio [A]/{B}`
+	folder := parent + `/Exports*?/S\T `
+	child := folder + "/index.txt"
+	siblings := []string{parent + "/Other", parent + `/Exports*?/S\\T `, "Projects/Studio A/{B}/Exports12/index.txt"}
+	for _, p := range append([]string{child}, siblings...) {
+		mkfile(t, filepath.Join(home, p), 1)
+	}
+	g := Guard{Home: home, Roots: []string{home}, Protect: []string{`~/Projects/Studio \[A\]/\{B\}/Exports\*\?/S\\T /**`}}
+	for _, p := range []string{child, folder, filepath.Dir(folder), parent} {
+		if err := g.Check(filepath.Join(home, p)); err == nil || !strings.Contains(err.Error(), "protect list") {
+			t.Errorf("%q must stay protected by the selected folder: %v", p, err)
+		}
+	}
+	for _, p := range siblings {
+		if err := g.Check(filepath.Join(home, p)); err != nil {
+			t.Errorf("%q is outside the selected folder: %v", p, err)
+		}
+	}
+}
+
 func TestGuardKeepsEbbsOwnFiles(t *testing.T) {
 	home := t.TempDir()
 	state := filepath.Join(home, ".local", "state", "ebb")

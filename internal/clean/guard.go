@@ -146,9 +146,13 @@ func (g Guard) checkName(path string) error {
 			pat = filepath.Join(g.Home, rest)
 		}
 		pat = lower(canonical(pat))
-		base := staticBase(pat)
+		base, literal := staticBase(pat)
 		// A plain path protects everything inside it, as a person means it.
-		if ok, _ := doublestar.Match(pat, p); ok || base == pat && within(p, pat) {
+		if ok, _ := doublestar.Match(pat, p); ok || literal && within(p, base) {
+			return fmt.Errorf("on your protect list (%s)", glob)
+		}
+		// Keep literal backslash paths already saved without a glob suffix.
+		if literal && pat != base && pat != "" && !strings.ContainsAny(pat, "*?[{") && (within(p, pat) || within(pat, p)) {
 			return fmt.Errorf("on your protect list (%s)", glob)
 		}
 		// Removing a folder removes what is inside it, protected or not.
@@ -159,19 +163,35 @@ func (g Guard) checkName(path string) error {
 	return nil
 }
 
-// staticBase is the part of a glob before its first wildcard segment.
-func staticBase(pat string) string {
+// staticBase returns the literal path before the first wildcard segment.
+func staticBase(pat string) (path string, literal bool) {
 	var keep []string
+	literal = true
 	for _, seg := range strings.Split(pat, "/") {
-		if strings.ContainsAny(seg, "*?[{") {
+		if !strings.ContainsAny(seg, "\\*?[{") {
+			keep = append(keep, seg)
+			continue
+		}
+		var name strings.Builder
+		for i := 0; i < len(seg); i++ {
+			if strings.ContainsRune("*?[{", rune(seg[i])) {
+				literal = false
+				break
+			}
+			if seg[i] == '\\' && i+1 < len(seg) && strings.ContainsRune("\\*?[]{}", rune(seg[i+1])) {
+				i++
+			}
+			name.WriteByte(seg[i])
+		}
+		if !literal {
 			break
 		}
-		keep = append(keep, seg)
+		keep = append(keep, name.String())
 	}
 	if b := strings.Join(keep, "/"); b != "" {
-		return b
+		return b, literal
 	}
-	return "/"
+	return "/", false
 }
 
 type fileID struct {

@@ -5,6 +5,41 @@ import XCTest
 
 @MainActor
 final class PreferencesSaveTests: XCTestCase {
+    func testNewLiteralFolderRuleWaitsForACompatibleEngine() async throws {
+        let token = "ebb.preferences-literal.\(UUID())"
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let store = EbbStore(), state = store.preferencesState
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+        let original = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GiB", protect: [], backgroundScans: true, lowSpaceGb: 20)
+        store.settings = original
+        state.accept(original)
+        let pattern = try ProtectionRule.folderPattern(path: "/owned/Studio [A]/Drafts", supportsEscaping: true)
+        state.addProtection(pattern)
+
+        await state.save(using: store)
+        let olderRequests = await ReviewFixtureTransport.shared.requests(token)
+        XCTAssertTrue(olderRequests.isEmpty)
+        XCTAssertTrue(state.dirty)
+        XCTAssertNotNil(state.saveError)
+
+        let desired = try XCTUnwrap(state.draft)
+        store.engineCapabilities.insert("literal-protection-folders-v1")
+        await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/settings", data: try JSONEncoder().encode(desired))
+        await state.save(using: store)
+        let requests = await ReviewFixtureTransport.shared.requests(token)
+        XCTAssertEqual(requests.map(\.path), ["/api/v1/settings"])
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: XCTUnwrap(requests.first?.body)).protect, [pattern])
+        XCTAssertTrue(state.saved)
+        XCTAssertFalse(state.dirty)
+        XCTAssertNil(state.saveError)
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
     func testStaleSaveKeepsDraftAndRebasesWithoutLiftingNewerProtection() async throws {
         let token = "ebb.preferences-conflict.\(UUID())"
         await ReviewFixtureTransport.shared.register(token, reviews: [])

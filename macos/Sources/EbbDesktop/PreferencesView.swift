@@ -10,6 +10,8 @@ struct PreferencesView: View {
     @State private var page: PreferencesPage
     @State private var hasVisitedConnections: Bool
     @State private var reviewingChanges = false
+    @State private var focusReviewOnOpen = false
+    @State private var folderIssue: String?
     @FocusState private var reviewButtonFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let service: ServiceSettingsService
@@ -33,59 +35,16 @@ struct PreferencesView: View {
                             .font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                     }
                 }
-            }.padding(.horizontal, 24).frame(height: 86)
-            HStack(spacing: 12) {
-                Picker("Settings category", selection: $page) {
-                    ForEach(PreferencesPage.allCases) { Text($0.title).tag($0) }
-                }.pickerStyle(.segmented).labelsHidden().fixedSize()
-                Spacer(minLength: 0)
-                if page != .connections && store.settings == nil && (store.client == nil || (store.pages.loadedSections.contains(.settings) && !store.loading)) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "info.circle").foregroundStyle(EbbTheme.secondary)
-                        Text(store.client == nil ? "Connect to edit scan settings." : "Scan settings unavailable.")
-                            .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                        if store.client != nil {
-                            Button("Reload") { Task { await store.loadSettings() } }.controlSize(.small)
-                        }
-                    }
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading).frame(height: 28).padding(.horizontal, 24).padding(.bottom, 18)
-            ZStack {
-                if hasVisitedConnections {
-                    WorkspaceScrollView {
-                        ServiceSettingsView(store: store, service: service).padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 24)
-                            .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(RetainedScrollVisibility(visible: page == .connections).frame(width: 0, height: 0))
-                    }.opacity(page == .connections ? 1 : 0).allowsHitTesting(page == .connections)
-                        .accessibilityHidden(page != .connections).disabled(page != .connections)
-                }
-                if page != .connections {
-                    WorkspaceScrollView {
-                        VStack(alignment: .leading, spacing: 18) {
-                            switch page {
-                            case .general:
-                                PreferencesGeneralPane(state: state, appearance: $appearance, showMenuBar: $showMenuBar, engineEditable: engineEditable) { page = .connections }
-                            case .scanning:
-                                PreferencesScanPane(state: state) { Task { if let path = await chooseFolder() { state.root = path } } }.disabled(!engineEditable)
-                            case .protection:
-                                PreferencesProtectionPane(state: state) { Task { if let path = await chooseFolder() { state.addProtection(path + "/**") } } }.disabled(!engineEditable)
-                            case .connections: EmptyView()
-                            }
-                        }.padding(.horizontal, 24).padding(.top, 6).padding(.bottom, page == .scanning ? 20 : 24)
-                            .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: page)
-                .opacity(reviewingChanges ? 0 : 1)
-                .disabled(reviewingChanges).accessibilityHidden(reviewingChanges)
-                .overlay {
-                    if reviewingChanges {
-                        PreferencesReviewPane(state: state) { showReview(false) }
-                            .transition(.opacity)
-                    }
-                }
-            footer
+            }.padding(.horizontal, 24).frame(height: 76)
+            VStack(spacing: 0) {
+                categoryBar
+                WorkspaceDivider()
+                pages
+                WorkspaceDivider()
+                footer
+            }.modifier(StorageWorkspacePanel())
+                .padding(.horizontal, StorageWorkspaceLayout.inset)
+                .padding(.bottom, 12)
         }.font(.system(size: 14)).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).buttonStyle(.bordered).controlSize(.large)
             .onAppear { read() }.onChange(of: store.settings) { _ in read() }
             .onChange(of: page) {
@@ -97,6 +56,61 @@ struct PreferencesView: View {
             .task { if store.settings == nil { await store.loadSettings() } }
     }
 
+    private var categoryBar: some View {
+        HStack(spacing: 12) {
+            Picker("Settings category", selection: $page) {
+                ForEach(PreferencesPage.allCases) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer(minLength: 0)
+            if page != .connections && store.settings == nil && (store.client == nil || (store.pages.loadedSections.contains(.settings) && !store.loading)) {
+                Label(store.client == nil ? "Connect to edit scan settings." : "Scan settings unavailable.", systemImage: "info.circle")
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                if store.client != nil {
+                    Button("Reload") { Task { await store.loadSettings() } }.controlSize(.small)
+                }
+            }
+        }.frame(height: 42).padding(.horizontal, 16)
+    }
+
+    private var pages: some View {
+        ZStack {
+            if hasVisitedConnections {
+                WorkspaceScrollView {
+                    ServiceSettingsView(store: store, service: service)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RetainedScrollVisibility(visible: page == .connections).frame(width: 0, height: 0))
+                }.opacity(page == .connections ? 1 : 0).allowsHitTesting(page == .connections)
+                    .accessibilityHidden(page != .connections).disabled(page != .connections)
+            }
+            if page != .connections {
+                WorkspaceScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        switch page {
+                        case .general:
+                            PreferencesGeneralPane(state: state, appearance: $appearance, showMenuBar: $showMenuBar, engineEditable: engineEditable) { page = .connections }
+                        case .scanning:
+                            PreferencesScanPane(state: state) { Task { await chooseFolder(for: .scanning) } }.disabled(!engineEditable)
+                        case .protection:
+                            PreferencesProtectionPane(state: state, folderIssue: folderIssue) { Task { await chooseFolder(for: .protection) } }.disabled(!engineEditable)
+                        case .connections: EmptyView()
+                        }
+                    }.padding(.horizontal, 16).padding(.vertical, 12)
+                        .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: page)
+            .opacity(reviewingChanges ? 0 : 1)
+            .disabled(reviewingChanges).accessibilityHidden(reviewingChanges)
+            .overlay {
+                if reviewingChanges {
+                    PreferencesReviewPane(state: state, focusOnOpen: focusReviewOnOpen) { showReview(false) }
+                        .transition(.opacity)
+                }
+            }
+    }
+
     private var footer: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
@@ -106,8 +120,8 @@ struct PreferencesView: View {
                         .foregroundStyle(state.saveError != nil || state.validationSummary != nil || state.newerSettings != nil ? EbbTheme.orange : EbbTheme.ink)
                     if state.saving { ProgressView().controlSize(.small) }
                 }.frame(height: 18, alignment: .leading)
-                Text(state.validationSummary ?? (state.newerSettings != nil ? "Review the draft with the latest saved values." : state.dirty ? "Save all edits together." : "Appearance and menu bar choices apply immediately."))
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+                Text(footerHint)
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 30, alignment: .topLeading)
             }.frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
@@ -123,17 +137,43 @@ struct PreferencesView: View {
             Button("Save preferences") { Task { await state.save(using: store) } }
                 .buttonStyle(.borderedProminent).tint(EbbTheme.tideFill).fixedSize()
                 .disabled(!state.dirty || state.draft == nil || state.saving || state.newerSettings != nil || store.client == nil)
-        }.padding(.horizontal, 24).frame(height: 76).background(EbbTheme.panel)
-            .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
+        }.padding(.horizontal, 16).frame(height: 76)
+    }
+
+    private var footerHint: String {
+        if state.saving { return "Waiting for the engine to confirm your changes." }
+        if let summary = state.validationSummary { return summary }
+        if state.newerSettings != nil { return "Review the draft with the latest saved values." }
+        if state.saveError != nil { return "Your edits are still here. Review the save details." }
+        if state.dirty && store.client == nil { return "Reconnect to save your edits." }
+        if state.dirty { return "Save all edits together." }
+        if state.saved { return "Your scan and protection settings are up to date." }
+        return "Appearance and menu bar choices apply immediately."
     }
     private func showReview(_ visible: Bool) {
+        let keyboardAction = NSApp.currentEvent?.type == .keyDown
+        if visible { focusReviewOnOpen = keyboardAction }
         EbbMotion.disclose(reduceMotion: reduceMotion) { reviewingChanges = visible }
-        if !visible { reviewButtonFocused = true }
+        if !visible && keyboardAction { reviewButtonFocused = true }
     }
     private func read() { if let settings = store.settings { state.accept(settings) } }
-    private func chooseFolder() async -> String? {
+    private func chooseFolder(for destination: PreferencesPage) async {
+        guard engineEditable else { return }
+        let client = store.client
         let picker = NSOpenPanel()
         picker.canChooseDirectories = true; picker.canChooseFiles = false; picker.prompt = "Choose folder"
-        return await picker.begin() == .OK ? picker.url?.path : nil
+        guard await picker.begin() == .OK, let url = picker.url, page == destination,
+              engineEditable, store.client === client else { return }
+        if destination == .scanning {
+            state.root = url.path
+            return
+        }
+        do {
+            let pattern = try ProtectionRule.folderPattern(url: url, supportsEscaping: store.supportsEscapedProtection)
+            state.addProtection(pattern)
+            folderIssue = nil
+        } catch {
+            folderIssue = error.localizedDescription
+        }
     }
 }

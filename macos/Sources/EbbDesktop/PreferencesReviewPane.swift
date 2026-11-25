@@ -35,6 +35,7 @@ struct PreferenceChange: Identifiable {
 
 struct PreferencesReviewPane: View {
     @ObservedObject var state: PreferencesState
+    var focusOnOpen = false
     let close: () -> Void
     @FocusState private var backFocused: Bool
 
@@ -42,6 +43,7 @@ struct PreferencesReviewPane: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Button(action: close) { Label("Back to settings", systemImage: "chevron.left") }
+                    .keyboardShortcut(.cancelAction)
                     .focused($backFocused)
                 Text("Review changes").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -49,7 +51,7 @@ struct PreferencesReviewPane: View {
                     Button("Update draft") { state.updateDraftFromSaved() }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(state.saving)
                 }
-            }.padding(.horizontal, 24).frame(height: 52)
+            }.padding(.horizontal, 16).frame(height: 52)
             WorkspaceDivider()
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -72,10 +74,10 @@ struct PreferencesReviewPane: View {
                             WorkspaceDivider()
                         }
                     }
-                }.padding(.horizontal, 24).padding(.bottom, 18)
+                }.padding(.horizontal, 16).padding(.bottom, 18)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(EbbTheme.paper).onAppear { backFocused = true }
+            .background(EbbTheme.panel).onAppear { if focusOnOpen { backFocused = true } }
     }
 
     private var headings: some View {

@@ -1,4 +1,5 @@
 import EbbCore
+import Foundation
 import XCTest
 @testable import EbbDesktop
 
@@ -51,5 +52,35 @@ final class PreferencesDraftTests: XCTestCase {
         XCTAssertEqual(ProtectionRule(pattern: "~/Documents/**").title, "Documents")
         XCTAssertEqual(ProtectionRule(pattern: "**/client-*/**").title, "Custom pattern")
         XCTAssertEqual(ProtectionRule(pattern: "/**").title, "This Mac")
+    }
+
+    func testFolderPickerRulesRoundTripNamesAsLiteralPaths() throws {
+        let folder = #"/owned/Studio [A]/{B}/Exports*?/S\T "#
+        let pattern = try ProtectionRule.folderPattern(path: folder, supportsEscaping: true)
+        XCTAssertEqual(pattern, #"/owned/Studio \[A\]/\{B\}/Exports\*\?/S\\T /**"#)
+        let rule = ProtectionRule(pattern: pattern)
+        XCTAssertEqual(rule.folderPath, folder)
+        XCTAssertEqual(rule.title, #"S\T "#)
+        XCTAssertTrue(rule.requiresEscapedProtectionSupport)
+        XCTAssertEqual(try ProtectionRule.folderPattern(path: "/", supportsEscaping: false), "/**")
+        XCTAssertEqual(try ProtectionRule.folderPattern(path: "/owned/Ordinary", supportsEscaping: false), "/owned/Ordinary/**")
+        XCTAssertThrowsError(try ProtectionRule.folderPattern(path: folder, supportsEscaping: false))
+        XCTAssertThrowsError(try ProtectionRule.folderPattern(path: "/owned/Line\nBreak", supportsEscaping: true))
+        XCTAssertNil(ProtectionRule(pattern: "/owned/{One,Two}/**").folderPath)
+    }
+
+    func testFolderPickerKeepsTheResolvedLocationForASelectedAlias() throws {
+        let files = FileManager.default
+        let fixture = files.temporaryDirectory.appendingPathComponent("ebb-protection-\(UUID())", isDirectory: true)
+        let target = fixture.appendingPathComponent("Studio [A]", isDirectory: true)
+        let alias = fixture.appendingPathComponent("Same folder", isDirectory: true)
+        try files.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: fixture) }
+        try files.createSymbolicLink(at: alias, withDestinationURL: target)
+        let direct = try ProtectionRule.folderPattern(url: target, supportsEscaping: true)
+        let selected = try ProtectionRule.folderPattern(url: alias, supportsEscaping: true)
+        XCTAssertEqual(selected, direct)
+        XCTAssertTrue(try XCTUnwrap(ProtectionRule(pattern: selected).folderPath).hasSuffix("/Studio [A]"))
+        XCTAssertThrowsError(try ProtectionRule.folderPattern(url: fixture.appendingPathComponent("Missing"), supportsEscaping: true))
     }
 }

@@ -17,11 +17,12 @@ final class PreferencesValidationLayoutTests: XCTestCase {
                         .environment(\.colorScheme, scheme), size: CGSize(width: width, height: 740), appearance: NSAppearance(named: name == "light" ? .aqua : .darkAqua))
                     defer { window.contentView = nil }
                     let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTextField }.first { $0.placeholderString == (page == .general ? "20" : "90") })
-                    let footer = CGRect(x: 0, y: 664, width: width, height: 76)
+                    let footer = CGRect(x: 0, y: 652, width: width, height: 76)
                     let labels = ["Discard changes", "Save preferences"]
                     let initialActions = try RenderedViewText.frames(in: host, labels: labels, region: footer)
                     let beforeBoxes = try labels.map { try XCTUnwrap(initialActions[$0]) }
                     let beforeInk = try RenderedHeadingPixels.leadingEdges(in: host, headings: beforeBoxes, minimumContrast: 0.08)
+                    let beforeTop = try RenderedHeadingPixels.topEdges(in: host, headings: beforeBoxes, minimumContrast: 0.08)
                     // Capture the displayed geometry after the window applies its appearance.
                     let initial = field.convert(field.bounds, to: host)
                     if page == .scanning {
@@ -39,9 +40,10 @@ final class PreferencesValidationLayoutTests: XCTestCase {
                         let actions = try RenderedViewText.frames(in: host, labels: labels, region: footer)
                         let afterBoxes = try labels.map { try XCTUnwrap(actions[$0]) }
                         let afterInk = try RenderedHeadingPixels.leadingEdges(in: host, headings: afterBoxes, minimumContrast: 0.08)
+                        let afterTop = try RenderedHeadingPixels.topEdges(in: host, headings: afterBoxes, minimumContrast: 0.08)
                         for index in labels.indices {
                             XCTAssertEqual(beforeInk[index], afterInk[index], accuracy: 1)
-                            XCTAssertEqual(beforeBoxes[index].minY, afterBoxes[index].minY, accuracy: 2)
+                            XCTAssertEqual(beforeTop[index], afterTop[index], accuracy: 1, "\(labels[index]) moves through validation")
                         }
                         let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
                         XCTAssertLessThanOrEqual(try XCTUnwrap(scroll.documentView).bounds.height, scroll.contentSize.height + 1)

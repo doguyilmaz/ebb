@@ -42,13 +42,14 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
             for dark in [false, true] {
                 let store = EbbStore(), state = store.preferencesState
                 let settings = Settings(root: "", threads: 0, staleDays: 90, largeFile: "1GB", protect: [], backgroundScans: true, lowSpaceGb: 20)
+                store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "fixture"))
                 store.settings = settings; state.accept(settings); state.root = "/owned/draft"
                 let (host, window) = AppLibraryFixture.mount(PreferencesView(store: store, service: ServiceReviewFixture.service("running"))
                     .environment(\.colorScheme, dark ? .dark : .light), size: CGSize(width: width, height: 740))
                 defer { window.contentView = nil }
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 host.layoutSubtreeIfNeeded()
-                let region = CGRect(x: 0, y: 664, width: width, height: 76)
+                let region = CGRect(x: 0, y: 652, width: width, height: 76)
                 let labels = ["Discard changes", "Save all edits together"]
                 let initial = try RenderedViewText.frames(in: host, labels: labels, region: region)
                 let boxes = try labels.map { try XCTUnwrap(initial[$0]) }
@@ -61,6 +62,7 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                     state.saving = phase == "saving" || phase == "retry"
                     state.saveError = phase == "failed" ? "Could not save these preferences." : nil
                     host.layoutSubtreeIfNeeded()
+                    let labels = ["Discard changes", state.saving ? "Waiting for the engine" : state.saveError != nil ? "Your edits are still here" : "Save all edits together"]
                     let current = try RenderedViewText.frames(in: host, labels: labels, region: region)
                     let boxes = try labels.map { try XCTUnwrap(current[$0], "\(phase): \($0)") }
                     let currentLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)

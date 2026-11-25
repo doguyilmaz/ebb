@@ -3,6 +3,13 @@ import Foundation
 extension PreferencesState {
     func save(using store: EbbStore) async {
         guard !saving, dirty, newerSettings == nil, let draft, let baseline, let client = store.client, !Task.isCancelled else { return }
+        if !store.supportsEscapedProtection {
+            let addedRules = Set(draft.protect).subtracting(baseline.protect)
+            if addedRules.contains(where: { ProtectionRule(pattern: $0).requiresEscapedProtectionSupport }) {
+                saveError = ProtectionRule.FolderIssue.updateEngine.localizedDescription
+                return
+            }
+        }
         saving = true; saved = false; saveError = nil
         defer { saving = false }
         if await store.saveSettings(draft, matching: baseline), let settings = store.settings {
