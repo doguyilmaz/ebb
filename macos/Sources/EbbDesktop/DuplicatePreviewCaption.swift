@@ -9,10 +9,11 @@ struct DuplicatePreviewCaption: NSViewRepresentable {
     let copy: DuplicateCopy
     let root: String?
     let kept: Bool
+    let comparedWith: String
 
     func makeNSView(context: Context) -> DuplicateCaptionView { DuplicateCaptionView() }
     func updateNSView(_ view: DuplicateCaptionView, context: Context) {
-        view.configure(copy: copy, root: root, kept: kept)
+        view.configure(copy: copy, root: root, kept: kept, comparedWith: comparedWith)
     }
     @available(macOS 13.0, *)
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: DuplicateCaptionView, context: Context) -> CGSize? {

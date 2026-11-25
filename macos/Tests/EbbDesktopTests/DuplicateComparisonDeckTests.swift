@@ -51,6 +51,43 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         XCTAssertEqual(scroll.contentView.bounds.minY, mediaPosition, accuracy: 1)
     }
 
+    func testBothPhotoLocationsStayVisibleInTheCompactComparisonAndAfterSwappingKeeper() async throws {
+        let leaf = "/Artwork/Quarterly print and web delivery 2026/Landscape.png"
+        let size: UInt64 = 4_000_000
+        let copies = ["Approved A", "Approved B"].enumerated().map { index, folder in
+            DuplicateCopy(path: "/SampleDisk/" + folder + leaf, mtime: 1_700_000_000, bytes: size,
+                stamp: DuplicateFileStamp(dev: 1, ino: UInt64(index + 1), size: Int64(size), modified: 1_700_000_000, changed: 1, mode: 420, links: 1))
+        }
+        let match = DuplicateGroup(size: size, copies: copies)
+        for dark in [false, true] {
+            let choices = DuplicateChoices()
+            choices.keep(copies[0].path, in: match)
+            let (host, window) = mount([match], choices: choices, width: 1064, height: 454, dark: dark)
+            defer { window.contentView = nil }
+            let detailX: CGFloat = 340
+            let middleX: CGFloat = 682
+            let labels = ["Kept copy", "Compare with", "Location"]
+            let left = try RenderedViewText.frames(in: host, labels: labels, region: CGRect(x: detailX, y: 0, width: middleX - detailX, height: 150))
+            let right = try RenderedViewText.frames(in: host, labels: labels, region: CGRect(x: middleX, y: 0, width: 1064 - middleX, height: 150))
+            XCTAssertNotNil(left["Location"])
+            XCTAssertNotNil(right["Location"])
+            XCTAssertNotNil(left["Kept copy"])
+            XCTAssertNotNil(right["Compare with"])
+            XCTAssertEqual(try XCTUnwrap(left["Location"]).midY, try XCTUnwrap(right["Location"]).midY, accuracy: 1)
+
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            let frame = table.convert(table.visibleRect, to: host)
+            choices.keep(copies[1].path, in: match)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+            XCTAssertEqual(Set(captions.map(\.path)), Set(copies.map(\.path)))
+            XCTAssertTrue(captions.first { $0.size.isHidden }?.location.stringValue.hasPrefix("Approved B") == true)
+            XCTAssertTrue(captions.first { !$0.size.isHidden }?.location.stringValue.hasPrefix("Approved A") == true)
+            XCTAssertEqual(table.convert(table.visibleRect, to: host), frame)
+        }
+    }
+
     private func mount(_ groups: [DuplicateGroup], choices: DuplicateChoices, width: CGFloat, height: CGFloat, dark: Bool = false) -> (NSHostingView<some View>, NSWindow) {
         let result = DuplicateResult(root: "/SampleDisk", time: "fixture", groups: groups, verification: "stable-files-v1")
         let view = DuplicateComparisonWorkspace(result: result, matches: groups, choices: choices, reveal: { _ in })

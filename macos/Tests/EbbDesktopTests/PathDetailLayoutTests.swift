@@ -130,8 +130,11 @@ final class PathDetailLayoutTests: XCTestCase {
         let path = "/Studio Review/Arşiv 東京/Archive with spaces.pdf"
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }
-        PathDetailLocation(path: path).copy(to: pasteboard)
-        XCTAssertEqual(pasteboard.string(forType: .string), path)
+        for showsFullPath in [false, true] {
+            PathDetailLocation(path: path, showsFullPath: showsFullPath).copy(to: pasteboard)
+            XCTAssertEqual(pasteboard.string(forType: .string), path)
+            pasteboard.clearContents()
+        }
     }
 
     func testProtectedFileShowsTheReasonAtTheCleanupDecision() throws {

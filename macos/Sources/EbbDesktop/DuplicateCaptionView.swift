@@ -7,6 +7,7 @@ final class DuplicateCaptionView: NSView {
     let size = NSTextField(labelWithString: "")
     let modified = NSTextField(labelWithString: "")
     private(set) var path = ""
+    private var sharedFolderLocation: (summary: String, branch: String)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -30,11 +31,13 @@ final class DuplicateCaptionView: NSView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 58) }
 
-    func configure(copy: DuplicateCopy, root: String?, kept: Bool) {
+    func configure(copy: DuplicateCopy, root: String?, kept: Bool, comparedWith: String? = nil) {
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
-        location.stringValue = DiskFormat.parentLocation(copy.path, relativeTo: root)
+        sharedFolderLocation = comparedWith.flatMap { Self.sharedFolderLocation(for: copy.path, comparedWith: $0) }
+        location.stringValue = sharedFolderLocation?.summary ?? DiskFormat.parentLocation(copy.path, relativeTo: root)
+        location.lineBreakMode = sharedFolderLocation == nil ? .byTruncatingHead : .byTruncatingMiddle
         size.stringValue = kept ? "" : DiskFormat.bytes(copy.bytes) + " recoverable"
         size.isHidden = kept
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
@@ -48,15 +51,20 @@ final class DuplicateCaptionView: NSView {
         needsLayout = true
     }
 
-    static func textWidth(_ field: NSTextField) -> CGFloat {
+    static func textWidth(_ field: NSTextField, text: String? = nil) -> CGFloat {
         // A truncating NSTextField's intrinsic width can reflect its previous
         // constrained frame. Measure the complete string before placing it.
-        ceil((field.stringValue as NSString).size(withAttributes: [.font: field.font ?? NSFont.systemFont(ofSize: 12)]).width) + 6
+        ceil(((text ?? field.stringValue) as NSString).size(withAttributes: [.font: field.font ?? NSFont.systemFont(ofSize: 12)]).width) + 6
     }
 
     override func layout() {
         super.layout()
         let width = max(0, bounds.width)
+        if let locationText = sharedFolderLocation {
+            let fits = Self.textWidth(location, text: locationText.summary) <= width
+            let text = fits ? locationText.summary : locationText.branch
+            if location.stringValue != text { location.stringValue = text }
+        }
         let dateTextWidth = Self.textWidth(modified)
         let sizeTextWidth = size.isHidden ? 0 : Self.textWidth(size)
         let gap = size.isHidden ? 0 : min(12, max(6, width - dateTextWidth - sizeTextWidth))
@@ -66,5 +74,20 @@ final class DuplicateCaptionView: NSView {
         location.place(x: 0, baseline: 26, width: width, height: 16)
         modified.place(x: 0, baseline: 6, width: size.isHidden ? width : max(0, width - sizeWidth - gap), height: 16)
         size.place(x: width - sizeWidth, baseline: 6, width: sizeWidth, height: 16)
+    }
+
+    private static func sharedFolderLocation(for path: String, comparedWith otherPath: String) -> (summary: String, branch: String)? {
+        let folders = (path as NSString).deletingLastPathComponent.split(separator: "/")
+        let otherFolders = (otherPath as NSString).deletingLastPathComponent.split(separator: "/")
+        guard folders != otherFolders, let last = folders.last else { return nil }
+        var equalTail = 0
+        for (folder, other) in zip(folders.reversed(), otherFolders.reversed()) {
+            guard folder == other else { break }
+            equalTail += 1
+        }
+        guard equalTail > 0, equalTail < folders.count else { return nil }
+        let branch = String(folders[folders.count - equalTail - 1])
+        let separator = equalTail == 1 ? " › " : " › … › "
+        return (branch + separator + String(last), branch)
     }
 }

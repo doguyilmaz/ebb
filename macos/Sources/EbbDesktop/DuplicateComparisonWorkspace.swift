@@ -9,6 +9,12 @@ struct DuplicateComparisonWorkspace: View {
     let reveal: (String) -> Void
     var canReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
+    @State private var location: CopyLocation?
+    private struct CopyLocation: Identifiable {
+        let path: String
+        let kept: Bool
+        var id: String { path }
+    }
     private var enlarged: Bool { choices.comparisonExpanded }
     var body: some View {
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
@@ -56,8 +62,12 @@ struct DuplicateComparisonWorkspace: View {
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 41) {
                         ForEach(copies) { copy in
-                            DuplicateComparisonCopy(copy: copy, root: result.root, kept: copy.path == keeper.path,
-                                showsFullLocation: showLocations, reveal: reveal) {
+                            let kept = copy.path == keeper.path
+                            DuplicateComparisonCopy(copy: copy, root: result.root, kept: kept,
+                                comparedWith: copy.path == keeper.path ? other.path : keeper.path,
+                                showsFullLocation: showLocations, reveal: reveal, showLocation: {
+                                    if revision == choices.resultRevision { location = CopyLocation(path: copy.path, kept: kept) }
+                                }) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group) }
                                 }.frame(width: previewWidth)
                         }
@@ -102,11 +112,20 @@ struct DuplicateComparisonWorkspace: View {
             }
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .modifier(StorageWorkspacePanel())
-        }.onExitCommand { choices.comparisonExpanded = false }
+        }.sheet(item: $location) { value in
+            VStack(alignment: .leading, spacing: 16) {
+                Text(value.kept ? "Kept copy" : "Comparison copy").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                PathDetailLocation(path: value.path, showsFullPath: true)
+                HStack {
+                    Spacer(minLength: 0)
+                    Button("Done") { location = nil }.keyboardShortcut(.cancelAction)
+                }
+            }.padding(22).frame(width: 420, alignment: .leading)
+        }
     }
 
     @ViewBuilder private var comparisonSizeButton: some View {
-        if enlarged { resizeButton.keyboardShortcut(.cancelAction) }
+        if enlarged && location == nil { resizeButton.keyboardShortcut(.cancelAction) }
         else { resizeButton }
     }
 

@@ -5,8 +5,10 @@ struct DuplicateComparisonCopy: View {
     let copy: DuplicateCopy
     let root: String
     let kept: Bool
+    let comparedWith: String
     let showsFullLocation: Bool
     let reveal: (String) -> Void
+    let showLocation: () -> Void
     let keep: () -> Void
 
     var body: some View {
@@ -28,6 +30,11 @@ struct DuplicateComparisonCopy: View {
                         .help("Keep this copy instead. Nothing is removed until you review and confirm.")
                         .accessibilityLabel("Keep previewed copy: \(copy.path)")
                 }
+                Button("Location", action: showLocation)
+                    .font(EbbTheme.caption).buttonStyle(.borderless)
+                    .foregroundStyle(EbbTheme.secondary)
+                    .accessibilityLabel(kept ? "Show exact location of kept copy" : "Show exact location of comparison copy")
+                    .help("Show the full recorded path")
                 Button { reveal(copy.path) } label: { Image(systemName: "arrow.up.forward.square") }
                     .buttonStyle(.borderless).help("Show in Finder")
                     .accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
@@ -38,7 +45,7 @@ struct DuplicateComparisonCopy: View {
                     .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
                     .frame(width: 24, height: 30)
                     .accessibilityHidden(true)
-                DuplicatePreviewCaption(copy: copy, root: root, kept: kept).frame(height: 58)
+                DuplicatePreviewCaption(copy: copy, root: root, kept: kept, comparedWith: comparedWith).frame(height: 58)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)

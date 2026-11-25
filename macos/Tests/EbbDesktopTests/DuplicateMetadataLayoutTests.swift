@@ -84,6 +84,30 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         XCTAssertEqual(DiskFormat.parentLocation("/scan/Photos/a.png", relativeTo: nil), "/scan/Photos")
     }
 
+    func testComparisonKeepsTheDifferingFolderVisibleWhenTheSharedTailDoesNotFit() {
+        let suffix = "/Artwork/Quarterly print and web delivery 2026/Final.dat"
+        let left = DuplicateCopy(path: "/scan/Approved A" + suffix, bytes: 4_000_000)
+        let right = DuplicateCopy(path: "/scan/Approved B" + suffix, bytes: 4_000_000)
+        for (copy, other, branch) in [(left, right, "Approved A"), (right, left, "Approved B")] {
+            let caption = DuplicateCaptionView(frame: NSRect(x: 0, y: 0, width: 190, height: 58))
+            caption.configure(copy: copy, root: "/scan", kept: false, comparedWith: other.path)
+            caption.layoutSubtreeIfNeeded()
+            XCTAssertEqual(caption.location.stringValue, branch)
+            XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingMiddle)
+            XCTAssertEqual(caption.toolTip, copy.path)
+            XCTAssertEqual(caption.location.toolTip, (copy.path as NSString).deletingLastPathComponent)
+
+            caption.setFrameSize(NSSize(width: 460, height: 58))
+            caption.needsLayout = true
+            caption.layoutSubtreeIfNeeded()
+            XCTAssertEqual(caption.location.stringValue, branch + " › … › Quarterly print and web delivery 2026")
+
+            caption.configure(copy: copy, root: "/scan", kept: true, comparedWith: "/scan/Archive/Final.dat")
+            XCTAssertEqual(caption.location.stringValue, branch + " › Artwork › Quarterly print and web delivery 2026")
+            XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingHead)
+        }
+    }
+
     func testPreviewKeepPinsTheMatchWithoutChangingOtherKeepersOrReviewScope() {
         let choices = DuplicateChoices()
         let a = DuplicateCopy(path: "/scan/Originals/a.png", bytes: 1_000_000)
