@@ -13,6 +13,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     var startsCollapsed = false
     var root: String?
     var openComparison: (() -> Void)?
+    var matchingPaths: [String: String] = [:]
 
     func makeCoordinator() -> DuplicateOutlineCoordinator { DuplicateOutlineCoordinator(choices: choices) }
 
@@ -23,7 +24,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         context.coordinator.showsGroups = showsGroups
         context.coordinator.startsCollapsed = startsCollapsed
         context.coordinator.openComparison = openComparison
-        context.coordinator.update(groups, root: root)
+        context.coordinator.update(groups, root: root, matchingPaths: matchingPaths)
     }
 
     @available(macOS 13.0, *)

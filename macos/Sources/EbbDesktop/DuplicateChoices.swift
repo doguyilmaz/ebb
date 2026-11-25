@@ -52,10 +52,10 @@ final class DuplicateChoices: ObservableObject {
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }
     func reference(for root: String?) -> String? { root == referenceRoot ? referencePath : nil }
     func clearReference() { referencePath = nil; referenceRoot = nil }
-    func keep(_ path: String, in group: DuplicateGroup) {
+    func keep(_ path: String, in group: DuplicateGroup, matchingPath: String? = nil) {
         guard group.copies.contains(where: { $0.path == path }) else { return }
         let previousKeeper = group.copyToKeep(preferred: kept[group.id])?.path
-        if comparison(in: group)?.path == path {
+        if comparison(in: group, matchingPath: matchingPath)?.path == path {
             compared[group.id] = previousKeeper
         }
         selectedGroupID = group.id
@@ -68,27 +68,34 @@ final class DuplicateChoices: ObservableObject {
         compared[group.id] = path
     }
 
-    func comparison(in group: DuplicateGroup, keeping currentKeeper: String? = nil, comparing currentComparisons: [String: String]? = nil) -> DuplicateCopy? {
+    func comparison(in group: DuplicateGroup, keeping currentKeeper: String? = nil,
+                    comparing currentComparisons: [String: String]? = nil, matchingPath: String? = nil) -> DuplicateCopy? {
         let keeper = currentKeeper ?? group.copyToKeep(preferred: kept[group.id])?.path
-        return comparisonIndex(in: group, keeping: keeper, preferred: (currentComparisons ?? compared)[group.id]).map { group.copies[$0] }
+        return comparisonIndex(in: group, keeping: keeper,
+            preferred: (currentComparisons ?? compared)[group.id], matchingPath: matchingPath).map { group.copies[$0] }
     }
 
-    func comparisonPair(in group: DuplicateGroup) -> DuplicateComparisonPair? {
+    func comparisonPair(in group: DuplicateGroup, matchingPath: String? = nil) -> DuplicateComparisonPair? {
         guard let keeper = group.copyToKeep(preferred: kept[group.id]),
               let keptIndex = group.copies.firstIndex(where: { $0.path == keeper.path }),
-              let comparedIndex = comparisonIndex(in: group, keeping: keeper.path, preferred: compared[group.id]) else { return nil }
+              let comparedIndex = comparisonIndex(in: group, keeping: keeper.path,
+                  preferred: compared[group.id], matchingPath: matchingPath) else { return nil }
         return DuplicateComparisonPair(copies: group.copies, keptIndex: keptIndex, comparedIndex: comparedIndex)
     }
 
-    func stepComparison(in group: DuplicateGroup, forward: Bool, revision: Int) {
-        guard revision == resultRevision, let pair = comparisonPair(in: group),
+    func stepComparison(in group: DuplicateGroup, forward: Bool, revision: Int, matchingPath: String? = nil) {
+        guard revision == resultRevision, let pair = comparisonPair(in: group, matchingPath: matchingPath),
               let path = forward ? pair.nextPath : pair.previousPath else { return }
         focus(group, copy: path)
     }
 
-    private func comparisonIndex(in group: DuplicateGroup, keeping keeper: String?, preferred: String?) -> Int? {
+    private func comparisonIndex(in group: DuplicateGroup, keeping keeper: String?, preferred: String?, matchingPath: String?) -> Int? {
         if let path = preferred, path != keeper,
            let index = group.copies.firstIndex(where: { $0.path == path }) {
+            return index
+        }
+        if let matchingPath, matchingPath != keeper,
+           let index = group.copies.firstIndex(where: { $0.path == matchingPath }) {
             return index
         }
         return group.copies.firstIndex { $0.path != keeper }

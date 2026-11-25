@@ -6,30 +6,39 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
     let choices: DuplicateChoices
     weak var table: NSTableView?
     private var groups: [DuplicateGroup] = []
+    private var matchingPaths: [String: String] = [:]
+    private var root: String?
     private var keeps: [String: String] = [:]
     private var updating = false
     init(choices: DuplicateChoices) { self.choices = choices }
-    func update(_ groups: [DuplicateGroup]) {
+    func update(_ groups: [DuplicateGroup], matchingPaths: [String: String] = [:], root: String? = nil) {
         guard let table else { return }
         updating = true
         defer { updating = false }
         let revealSelectedMatch = self.groups.isEmpty && choices.selectedGroupID != nil
+        let rootChanged = self.root != root
+        self.root = root
         if self.groups != groups {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
             let anchor = self.groups.indices.contains(top) ? self.groups[top].id : nil
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
-            self.groups = groups; keeps = choices.kept; table.reloadData()
+            self.groups = groups
+            self.matchingPaths = matchingPaths
+            keeps = choices.kept
+            table.reloadData()
             if let anchor, let index = groups.firstIndex(where: { $0.id == anchor }) {
                 table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
             } else { table.scroll(.zero) }
-        } else if keeps != choices.kept {
+        } else if keeps != choices.kept || self.matchingPaths != matchingPaths || rootChanged {
             let updated = choices.kept
             let changedRows = IndexSet(groups.indices.filter { index in
                 let group = groups[index]
+                if self.matchingPaths[group.id] != matchingPaths[group.id] || (rootChanged && matchingPaths[group.id] != nil) { return true }
                 let previous = keeps[group.id], current = updated[group.id]
                 return previous != current && group.extraBytes(keeping: previous) != group.extraBytes(keeping: current)
             })
             keeps = updated
+            self.matchingPaths = matchingPaths
             if !changedRows.isEmpty {
                 table.reloadData(forRowIndexes: changedRows, columnIndexes: IndexSet(integer: 0))
             }
@@ -46,15 +55,21 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         let group = groups[row], id = NSUserInterfaceItemIdentifier("match")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? DuplicateMatchCell ?? DuplicateMatchCell()
         cell.identifier = id
-        let name = URL(fileURLWithPath: group.copies.first?.path ?? "").lastPathComponent
+        let path = matchingPaths[group.id] ?? group.copies.first?.path ?? ""
+        let url = URL(fileURLWithPath: path)
+        let name = url.lastPathComponent
         cell.name.stringValue = name.isEmpty ? "Matching files" : name
-        let parent = URL(fileURLWithPath: group.copies.first?.path ?? "").deletingLastPathComponent()
-        cell.folder.stringValue = parent.lastPathComponent.isEmpty ? parent.path : parent.lastPathComponent
+        let parent = url.deletingLastPathComponent()
+        if matchingPaths[group.id] != nil, let root {
+            cell.folder.stringValue = DiskFormat.parentLocation(path, relativeTo: root)
+        } else {
+            cell.folder.stringValue = parent.lastPathComponent.isEmpty ? parent.path : parent.lastPathComponent
+        }
         cell.summary.stringValue = "\(group.copies.count.formatted()) copies · \(DiskFormat.bytes(group.extraBytes(keeping: keeps[group.id]))) extra"
-        let category = DuplicateFileCategory.category(path: group.copies.first?.path ?? "")
+        let category = DuplicateFileCategory.category(path: path)
         cell.symbol.image = NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil)
         cell.symbol.contentTintColor = EbbTheme.nativeTide
-        cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.summary.stringValue + "\n" + (group.copies.first?.path ?? "")
+        cell.toolTip = cell.name.stringValue + "\n" + "\(DiskFormat.bytes(group.size)) each · " + cell.summary.stringValue + "\n" + path
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {

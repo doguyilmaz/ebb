@@ -78,6 +78,72 @@ import XCTest
         XCTAssertLessThanOrEqual(cell.summary.frame.maxX, cell.bounds.width)
     }
 
+    func testSearchingForAThirdCopyShowsItsLocationInTheRailAndComparison() throws {
+        let scan = result()
+        let group = scan.groups[1]
+        let store = try OverviewFixture.store()
+        store.section = .duplicates
+        store.duplicates = DuplicatesState(result: scan)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ebb-duplicate-filter-copy-" + UUID().uuidString))
+        defaults.set(true, forKey: "duplicates.comparison")
+        let view = DuplicatesView(store: store).defaultAppStorage(defaults).buttonStyle(EbbButtonStyle())
+        let (host, window) = AppLibraryFixture.mount(view, size: .init(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        store.duplicateChoices.filter = "backups/report.BIN"
+        host.layoutSubtreeIfNeeded()
+
+        let tables = AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
+        let rail = try XCTUnwrap(tables.first { !($0 is NSOutlineView) })
+        let cell = try XCTUnwrap(rail.view(atColumn: 0, row: 0, makeIfNecessary: true) as? DuplicateMatchCell)
+        XCTAssertEqual(cell.name.stringValue, "Report.bin")
+        XCTAssertEqual(cell.folder.stringValue, "Backups")
+        let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+        XCTAssertEqual(Set(captions.map(\.path)), [group.copies[0].path, group.copies[2].path])
+        let copies = try XCTUnwrap(tables.compactMap { $0 as? DuplicateOutlineView }.first)
+        XCTAssertEqual(copies.numberOfRows, 3)
+        let compared = try XCTUnwrap(copies.view(atColumn: 0, row: 2, makeIfNecessary: true) as? DuplicateCopyRowCell)
+        XCTAssertFalse(compared.comparisonMarker.isHidden)
+        XCTAssertTrue(cell.toolTip?.hasSuffix(group.copies[2].path) == true)
+        let viewport = try XCTUnwrap(copies.enclosingScrollView)
+        let before = viewport.convert(viewport.bounds, to: host)
+
+        store.duplicateChoices.filter = "archive/report.pdf"
+        host.layoutSubtreeIfNeeded()
+        let updated = try XCTUnwrap(rail.view(atColumn: 0, row: 0, makeIfNecessary: true) as? DuplicateMatchCell)
+        XCTAssertEqual(updated.folder.stringValue, "Archive")
+        XCTAssertTrue(compared.comparisonMarker.isHidden)
+        XCTAssertEqual(viewport.convert(viewport.bounds, to: host), before)
+        XCTAssertTrue(store.duplicateChoices.kept.isEmpty)
+
+        defaults.set(false, forKey: "duplicates.comparison")
+        host.layoutSubtreeIfNeeded()
+        let groups = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        XCTAssertEqual(groups.numberOfRows, 4)
+        XCTAssertTrue((groups.view(atColumn: 0, row: 0, makeIfNecessary: true) as? DuplicateFileNameCell)?.toolTip?.hasSuffix(group.copies[1].path) == true)
+        store.duplicateChoices.filter = "backups/report.BIN"
+        host.layoutSubtreeIfNeeded()
+        let header = try XCTUnwrap(groups.view(atColumn: 0, row: 0, makeIfNecessary: true) as? DuplicateFileNameCell)
+        XCTAssertEqual(header.name.stringValue, "Report.bin")
+        XCTAssertTrue(header.location.stringValue.hasSuffix("Backups"))
+    }
+
+    func testSearchChangesTheDefaultComparisonAndLeavesReviewAuthorityWithTheKeeper() throws {
+        let scan = result(), group = scan.groups[1], choices = DuplicateChoices()
+        let hit = group.copies[2].path
+        let revision = choices.resultRevision
+        XCTAssertEqual(choices.comparisonPair(in: group, matchingPath: hit)?.position, 2)
+        choices.stepComparison(in: group, forward: false, revision: revision, matchingPath: hit)
+        XCTAssertEqual(choices.comparisonPair(in: group, matchingPath: hit)?.compared.path, group.copies[1].path)
+        XCTAssertEqual(scan.removalSelection(keeping: choices.kept, including: [group.id]).keepPaths, [group.copies[0].path])
+
+        choices.compared.removeAll()
+        choices.keep(hit, in: group, matchingPath: hit)
+        let swapped = try XCTUnwrap(choices.comparisonPair(in: group, matchingPath: hit))
+        XCTAssertEqual(swapped.kept.path, hit)
+        XCTAssertEqual(swapped.compared.path, group.copies[0].path)
+        XCTAssertEqual(scan.removalSelection(keeping: choices.kept, including: [group.id]).keepPaths, [hit])
+    }
+
     func testKeeperChangesUpdateOnlyTheNativeRowsWithDifferentEstimates() throws {
         let choices = DuplicateChoices()
         let group = DuplicateGroup(size: 10_000_000, copies: [

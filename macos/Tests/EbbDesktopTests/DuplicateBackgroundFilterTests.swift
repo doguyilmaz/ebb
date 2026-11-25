@@ -21,7 +21,7 @@ final class DuplicateBackgroundFilterTests: XCTestCase {
     func testPendingScopeKeepsRowsVisibleAndUsesTheLatestKeeperOnCompletion() async throws {
         let gate = DuplicateFilterGate()
         let cache = DuplicateResultProjectionCache(prepare: gate.prepare)
-        let result = result(), original = request(result, query: ""), filtered = request(result, query: "Project 17.txt")
+        let result = result(), original = request(result, query: ""), filtered = request(result, query: "Archive/Project 17.txt")
         let baseline = Task { await cache.load(original, keeping: [:]) }
         await gate.wait(for: "")
         let opening = cache.display(original, keeping: [:])
@@ -31,10 +31,11 @@ final class DuplicateBackgroundFilterTests: XCTestCase {
         await baseline.value
 
         let work = Task { await cache.load(filtered, keeping: [:]) }
-        await gate.wait(for: "Project 17.txt")
+        await gate.wait(for: "Archive/Project 17.txt")
         let pending = cache.display(filtered, keeping: [:])
         XCTAssertTrue(pending.updating)
         XCTAssertEqual(pending.projection.groups.count, 140)
+        XCTAssertTrue(pending.projection.matchingPaths.isEmpty)
         XCTAssertNil(pending.reviewRequest)
         XCTAssertFalse(cache.isCurrent(filtered), "An uncommitted filter cannot authorize a review")
         let replacement = cache.display(request(self.result(time: "replacement"), query: ""), keeping: [:])
@@ -43,7 +44,7 @@ final class DuplicateBackgroundFilterTests: XCTestCase {
 
         let group = result.groups[17], keeper = group.copies[1].path
         _ = cache.display(filtered, keeping: [group.id: keeper])
-        await gate.release("Project 17.txt")
+        await gate.release("Archive/Project 17.txt")
         await work.value
         let ready = cache.display(filtered, keeping: [group.id: keeper])
         XCTAssertFalse(ready.updating)
@@ -51,6 +52,7 @@ final class DuplicateBackgroundFilterTests: XCTestCase {
         XCTAssertNil(pending.reviewRequest, "A previously drawn pending view cannot authorize a review later")
         XCTAssertTrue(cache.isCurrent(filtered))
         XCTAssertEqual(ready.projection.groups, [group])
+        XCTAssertEqual(ready.projection.matchingPaths, [group.id: keeper])
         XCTAssertEqual(ready.projection.extraBytes, 20)
         let selection = result.removalSelection(keeping: [group.id: keeper], including: Set(ready.projection.groups.map(\.id)))
         XCTAssertEqual(selection.keepPaths, [keeper])
@@ -87,6 +89,12 @@ final class DuplicateBackgroundFilterTests: XCTestCase {
         XCTAssertFalse(request(.init(root: "/scan", time: "small", groups: [.init(size: 1, copies: [])]), query: "").usesBackgroundFiltering)
         var checks = 0
         XCTAssertThrowsError(try PreparedDuplicateProjection(request(result(), query: "Project"), keeping: [:]) {
+            checks += 1
+            if checks == 3 { throw CancellationError() }
+        }) { XCTAssertTrue($0 is CancellationError) }
+        checks = 0
+        let large = DuplicateResult(root: "/scan", time: "many copies", groups: [group])
+        XCTAssertThrowsError(try PreparedDuplicateProjection(request(large, query: "Copy 599"), keeping: [:]) {
             checks += 1
             if checks == 3 { throw CancellationError() }
         }) { XCTAssertTrue($0 is CancellationError) }

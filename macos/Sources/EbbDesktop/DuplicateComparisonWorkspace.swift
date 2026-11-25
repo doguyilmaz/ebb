@@ -9,6 +9,7 @@ struct DuplicateComparisonWorkspace: View {
     let reveal: (String) -> Void
     var canReview = false
     var updatingMatches = false
+    var matchingPaths: [String: String] = [:]
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
     @State private var location: CopyLocation?
     private struct CopyLocation: Identifiable {
@@ -20,7 +21,9 @@ struct DuplicateComparisonWorkspace: View {
     private let railWidth: CGFloat = 300
 
     var body: some View {
-        let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
+        let selectedIndex = matches.firstIndex { $0.id == choices.selectedGroupID } ?? 0
+        let selected = matches.indices.contains(selectedIndex) ? matches[selectedIndex] : nil
+        let matchingPath = selected.flatMap { matchingPaths[$0.id] }
         let revision = choices.resultRevision
         GeometryReader { geometry in
         let detailWidth = max(0, geometry.size.width - (enlarged ? 0 : railWidth + 1))
@@ -36,7 +39,7 @@ struct DuplicateComparisonWorkspace: View {
                     .background(EbbTheme.paper.opacity(0.5))
                 Divider()
             }
-            if let group = selected, let pair = choices.comparisonPair(in: group) {
+            if let group = selected, let pair = choices.comparisonPair(in: group, matchingPath: matchingPath) {
                 let extraCount = pair.extraCount
                 let keeper = pair.kept
                 let other = pair.compared
@@ -55,6 +58,15 @@ struct DuplicateComparisonWorkspace: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text("\(group.copies.count.formatted()) identical copies").font(EbbTheme.heading)
+                        if enlarged && matches.count > 1 {
+                            DuplicateComparisonNavigation(subject: .match, position: selectedIndex + 1,
+                                count: matches.count, isAvailable: !updatingMatches) { forward in
+                                    let destination = selectedIndex + (forward ? 1 : -1)
+                                    if revision == choices.resultRevision, matches.indices.contains(destination) {
+                                        choices.focus(matches[destination])
+                                    }
+                                }
+                        }
                         Spacer()
                         if copies.contains(where: { $0.stamp == nil && DuplicatePreviewRequest.supports(path: $0.path) }) {
                             Text("Search again for previews").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
@@ -73,7 +85,7 @@ struct DuplicateComparisonWorkspace: View {
                                 showsFullLocation: showLocations, reveal: reveal, showLocation: {
                                     if revision == choices.resultRevision { location = CopyLocation(path: copy.path, kept: kept) }
                                 }) {
-                                    if revision == choices.resultRevision { choices.keep(copy.path, in: group) }
+                                    if revision == choices.resultRevision { choices.keep(copy.path, in: group, matchingPath: matchingPath) }
                                 }.frame(width: previewWidth)
                         }
                     }.frame(width: contentWidth, height: identityHeight, alignment: .topLeading)
@@ -86,14 +98,15 @@ struct DuplicateComparisonWorkspace: View {
                             }
                             Spacer()
                             if extraCount > 1 {
-                                DuplicateComparisonNavigation(pair: pair) { forward in
-                                    choices.stepComparison(in: group, forward: forward, revision: revision)
+                                DuplicateComparisonNavigation(subject: .extraCopy, position: pair.position, count: pair.extraCount) { forward in
+                                    choices.stepComparison(in: group, forward: forward, revision: revision, matchingPath: matchingPath)
                                 }
                             }
                         }.frame(width: contentWidth, height: 20).padding(.top, spacing)
                     }
                     if !enlarged {
-                        DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false, root: result.root)
+                        DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
+                            root: result.root, matchingPaths: matchingPaths)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
                     if hasPreview {
@@ -167,7 +180,7 @@ struct DuplicateComparisonWorkspace: View {
                     Text(matches.count.formatted()).foregroundStyle(EbbTheme.secondary)
                 }.frame(height: 24)
                 DuplicateResultControls(choices: choices)
-                DuplicateMatchList(groups: matches, choices: choices)
+                DuplicateMatchList(groups: matches, choices: choices, matchingPaths: matchingPaths, root: result.root)
             }
         }
     }

@@ -27,7 +27,7 @@ struct PreparedDuplicateProjection: Sendable {
         } else {
             matches = try result.groups.enumerated().map { offset, group in
                 if offset.isMultiple(of: 128) { try checkCancellation() }
-                return .init(offset: offset, group: group, extraBytes: group.extraBytes(keeping: keeping[group.id]))
+                return .init(offset: offset, group: group, matchingPath: nil, extraBytes: group.extraBytes(keeping: keeping[group.id]))
             }
         }
         try checkCancellation()
@@ -36,7 +36,11 @@ struct PreparedDuplicateProjection: Sendable {
             guard let first = group.copies.first else { return false }
             return group.copies.dropFirst().contains { $0.path != first.path }
         }
-        projection = .init(groups: groups, extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, hasExtras: hasExtras)
+        let matchingPaths = matches.reduce(into: [String: String]()) { paths, match in
+            if let path = match.matchingPath { paths[match.group.id] = path }
+        }
+        projection = .init(groups: groups, matchingPaths: matchingPaths,
+            extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, hasExtras: hasExtras)
     }
 }
 

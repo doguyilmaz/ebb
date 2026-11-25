@@ -12,6 +12,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var roots: [DuplicateOutlineNode] = []
     private var groups: [DuplicateGroup] = []
     private var root: String?
+    private var matchingPaths: [String: String] = [:]
     var showsGroups = true
     var startsCollapsed = false
     private var presentedGroups = true
@@ -41,9 +42,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         }.store(in: &choiceObservations)
     }
 
-    func update(_ groups: [DuplicateGroup], root: String? = nil) {
+    func update(_ groups: [DuplicateGroup], root: String? = nil, matchingPaths: [String: String] = [:]) {
         let rootChanged = self.root != root
+        let previousMatches = self.matchingPaths
         self.root = root
+        self.matchingPaths = matchingPaths
         if self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
             presentedRevision != choices.resultRevision {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
@@ -94,6 +97,16 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
             scroll?.needsLayout = true
             updating = false
+        } else if showsGroups, previousMatches != matchingPaths || rootChanged, let table {
+            let visible = table.rows(in: table.visibleRect)
+            if visible.location != NSNotFound {
+                let changed = IndexSet((visible.location..<visible.upperBound).filter { row in
+                    guard let node = table.item(atRow: row) as? DuplicateOutlineNode,
+                          case let .group(_, group) = node.content else { return false }
+                    return previousMatches[group.id] != matchingPaths[group.id] || (rootChanged && matchingPaths[group.id] != nil)
+                })
+                if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: [0]) }
+            }
         }
         if rootChanged, let table {
             let visible = table.rows(in: table.visibleRect)
@@ -181,12 +194,16 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let id = NSUserInterfaceItemIdentifier("group")
             let cell = outlineView.makeView(withIdentifier: id, owner: self) as? DuplicateFileNameCell ?? DuplicateFileNameCell()
             cell.identifier = id
-            cell.name.stringValue = group.copies.first.map { URL(fileURLWithPath: $0.path).lastPathComponent } ?? "Matching files"
+            let matched = matchingPaths[group.id]
+            let path = matched ?? group.copies.first?.path
+            cell.name.stringValue = path.map { ($0 as NSString).lastPathComponent } ?? "Matching files"
             cell.name.font = .systemFont(ofSize: 15, weight: .semibold)
             cell.location.stringValue = "\(group.copies.count.formatted()) identical copies · \(DiskFormat.bytes(group.size)) each"
-            cell.location.setAccessibilityHelp(nil)
+            if let matched, let root { cell.location.stringValue += " · " + DiskFormat.parentLocation(matched, relativeTo: root) }
+            cell.location.setAccessibilityHelp(matched)
             cell.symbol.isHidden = true
             cell.toolTip = "Group \(index.formatted()) · " + cell.name.stringValue + "\n" + cell.location.stringValue
+            if let matched { cell.toolTip = (cell.toolTip ?? "") + "\n" + matched }
             cell.needsLayout = true
             return cell
         case let .copy(groupID, copy):
@@ -243,7 +260,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     func keep(_ node: DuplicateOutlineNode) {
         guard let (group, copy) = currentSelection(node), let copy else { return }
-        choices.keep(copy.path, in: group)
+        choices.keep(copy.path, in: group, matchingPath: matchingPaths[group.id])
     }
 
     func keepCurrent() {
@@ -300,7 +317,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func updateComparisonPath(comparing compared: [String: String]? = nil) {
         comparisonPath = presentedGroups ? nil : groups.first.flatMap { group in
-            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared)?.path
+            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared, matchingPath: matchingPaths[group.id])?.path
         }
     }
 

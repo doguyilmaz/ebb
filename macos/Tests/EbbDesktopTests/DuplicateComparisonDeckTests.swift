@@ -16,6 +16,34 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(table.visibleRect.maxY, fourth.maxY, "The compact file comparison should make room for four complete copy rows")
     }
 
+    func testEnlargedMatchAndCopyPagersStayDistinctAtNarrowWidth() async throws {
+        let file = group("Session tracking and invoices — İstanbul 東京", extension: "dat", count: 12)
+        let second = group("Retouched campaign archive — São Paulo", extension: "dat", count: 12)
+        for dark in [false, true] {
+            let choices = DuplicateChoices()
+            choices.comparisonExpanded = true
+            let (host, window) = mount([file, second], choices: choices, width: 760, height: 454, dark: dark)
+            defer { window.contentView = nil }
+            let initial = try RenderedViewText.frames(in: host, labels: ["Match 1 of 2", "Extra copy 1 of 11", "Review 11 extra copies", "12 identical copies"])
+            let match = try XCTUnwrap(initial["Match 1 of 2"])
+            let heading = try XCTUnwrap(initial["12 identical copies"])
+            let review = try XCTUnwrap(initial["Review 11 extra copies"])
+            XCTAssertLessThan(heading.maxX, match.minX)
+            XCTAssertLessThan(match.maxX, review.minX)
+            XCTAssertNotNil(initial["Extra copy 1 of 11"])
+            choices.focus(second, copy: second.copies[3].path)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let changed = try RenderedViewText.frames(in: host, labels: ["Match 2 of 2", "Extra copy 3 of 11", "Review 11 extra copies"])
+            XCTAssertEqual(try XCTUnwrap(changed["Match 2 of 2"]).midY, match.midY, accuracy: 1)
+            let updatedReview = try XCTUnwrap(changed["Review 11 extra copies"])
+            XCTAssertEqual(updatedReview.minX, review.minX, accuracy: 1)
+            XCTAssertEqual(updatedReview.midY, review.midY, accuracy: 1)
+            XCTAssertNotNil(changed["Extra copy 3 of 11"])
+            XCTAssertTrue(choices.kept.isEmpty)
+        }
+    }
+
     func testCopyNavigationFitsBothLayoutsAndPreservesTheListPosition() async throws {
         let match = group("Session tracking and invoices — İstanbul 東京", extension: "dat")
         for dark in [false, true] {
