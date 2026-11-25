@@ -35,7 +35,7 @@ struct FindingInspectorView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(DiskFormat.bytes(finding.canReview ? finding.reviewBytes : finding.bytes)).font(EbbTheme.number)
-                    Text(finding.isKept ? "Recorded size" : finding.keptLocations > 0 ? "Size for review" : "Estimated size")
+                    Text(!finding.canReview ? "Recorded size" : finding.keptLocations > 0 ? "Size for review" : "Estimated size")
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: CleanupWorkspaceMetrics.inspectorHeadingHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
@@ -53,12 +53,13 @@ struct FindingInspectorView: View {
             WorkspaceDivider()
             if page == .locations {
                 FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
-                    scope: $locationScope, state: locationsState, reveal: store.reveal)
+                    reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope, state: locationsState, reveal: store.reveal)
             } else {
                 WorkspaceScrollView {
                     FindingDetailView(store: store, finding: finding, context: page == .details ? .details : .inspector,
                         showLocations: { locationScope = .all; page = .locations },
-                        showProtectedLocations: { locationScope = .protected; page = .locations })
+                        showProtectedLocations: { locationScope = .protected; page = .locations },
+                        showReviewLocations: { locationScope = .forReview; page = .locations })
                         .padding(CleanupWorkspaceMetrics.inspectorInset)
                         .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel,
                             bottomPadding: CleanupWorkspaceMetrics.inspectorInset).frame(width: 0, height: 0))

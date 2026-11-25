@@ -91,6 +91,27 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testReviewRetiresALateFindingOnlyPlanWhenCleanupShowsTheNewScan() async throws {
+        try await fixture { store, token in
+            let transport = ReviewFixtureTransport.shared
+            store.section = .findings
+            let gate = await transport.hold(token, endpoint: "plans")
+            let request = PlanRequest(findingIds: ["cache"], findingScanId: "original", source: "ui")
+            let preparing = Task { await store.plan(request) }
+            await gate.waitUntilHeld()
+            store.accept(status(scanID: "replacement"))
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertTrue(store.selectedFindings.isEmpty)
+            XCTAssertTrue(store.error?.contains("Clean up") == true)
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
     func testDisconnectSendsAnExistingDraftToTheLocationPicker() async throws {
         try await fixture { store, token in
             let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))

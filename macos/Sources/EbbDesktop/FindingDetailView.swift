@@ -7,16 +7,18 @@ struct FindingDetailView: View {
     let context: FindingDetailContext
     let showLocations: (() -> Void)?
     let showProtectedLocations: (() -> Void)?
+    let showReviewLocations: (() -> Void)?
     @State private var locationScope: FindingLocationsScope = .all
     @State private var ignoring = false
     @State private var ignored: Bool
     @State private var showsNote = false
 
     init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil,
-         showProtectedLocations: (() -> Void)? = nil) {
+         showProtectedLocations: (() -> Void)? = nil, showReviewLocations: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; self.context = context
         self.showLocations = showLocations
         self.showProtectedLocations = showProtectedLocations
+        self.showReviewLocations = showReviewLocations
         _ignored = State(initialValue: finding.ignored)
     }
 
@@ -27,7 +29,7 @@ struct FindingDetailView: View {
             } else {
                 if context == .inspector {
                     VStack(alignment: .leading, spacing: 12) {
-                        FindingImpactSummary(finding: finding, showProtectedLocations: showProtectedLocations)
+                        FindingImpactSummary(finding: finding, showProtectedLocations: showProtectedLocations, showReviewLocations: showReviewLocations)
                         WorkspaceDivider()
                         explanation(expanded: false)
                     }.padding(16)
@@ -37,7 +39,7 @@ struct FindingDetailView: View {
                     FindingImpactSummary(finding: finding)
                     explanation(expanded: false)
                 }
-                if finding.alloc > finding.bytes {
+                if finding.canReview, finding.alloc > finding.bytes {
                     Label("\(DiskFormat.bytes(finding.alloc - finding.bytes)) shared with other copies stays on disk", systemImage: "square.on.square")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
@@ -50,7 +52,8 @@ struct FindingDetailView: View {
                 if !finding.targets.isEmpty {
                     DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
                         FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
-                            scope: $locationScope, reveal: store.reveal).frame(height: 280).padding(.top, 10)
+                            reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope, reveal: store.reveal)
+                            .frame(height: 280).padding(.top, 10)
                     }
                 }
             }
@@ -82,7 +85,8 @@ struct FindingDetailView: View {
     private var fullDetails: some View {
         VStack(alignment: .leading, spacing: 20) {
             explanation(expanded: true)
-            FindingImpactSummary(finding: finding, expanded: true, showProtectedLocations: showProtectedLocations)
+            FindingImpactSummary(finding: finding, expanded: true, showProtectedLocations: showProtectedLocations,
+                                 showReviewLocations: showReviewLocations)
             if !finding.evidence.isEmpty || !(finding.notes ?? "").isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Evidence & context").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)

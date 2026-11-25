@@ -26,7 +26,37 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                 } else {
                     XCTAssertNotNil(frames[labels[1]])
                     XCTAssertNotNil(frames[labels[3]])
+                    let candidates = try RenderedViewText.frames(in: host, labels: ["1 location for review"])
+                    let count = try XCTUnwrap(candidates["1 location for review"])
+                    XCTAssertTrue(host.bounds.contains(count))
+                    XCTAssertEqual(count.midY, explanation.midY, accuracy: 3)
                 }
+            }
+        }
+    }
+
+    func testIgnoredPermanentFindingShowsCurrentEffectAndKeepsTheSuggestedActionInDetails() throws {
+        let finding = FindingView(id: "ignored-permanent", ruleId: "cache", title: "Studio render cache", category: "app-cache",
+            safety: "regenerable", bytes: 5120, alloc: 5120,
+            targets: [.init(path: "/scan/Studio/Render cache", bytes: 5120, alloc: 5120)],
+            why: "Studio created these renders.", impact: "Open projects to rebuild renders.",
+            actions: [.init(kind: "delete")], ignored: true)
+        for page in [FindingInspectorPage.overview, .details] {
+            let (host, window) = AppLibraryFixture.mount(
+                FindingInspectorView(store: EbbStore(), finding: finding, page: .constant(page), locationsState: .init())
+                    .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+                size: .init(width: 524, height: 490), appearance: NSAppearance(named: .aqua))
+            defer { window.contentView = nil }
+            let labels = ["This item stays in place", "Recorded size", "Delete permanently", "Suggested when included", "Stop ignoring", "Review this item"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in [labels[0], labels[1], labels[4]] { XCTAssertNotNil(frames[label], label) }
+            XCTAssertNil(frames[labels[5]])
+            if page == .overview {
+                XCTAssertNil(frames[labels[2]])
+            } else {
+                let context = try XCTUnwrap(frames[labels[3]])
+                let removal = try XCTUnwrap(frames[labels[2]])
+                XCTAssertLessThan(context.maxY, removal.minY)
             }
         }
     }
@@ -55,19 +85,21 @@ final class CleanupDecisionLayoutTests: XCTestCase {
                             bytes: 4096, alloc: 4096, protection: "rule")
         for scheme in [ColorScheme.light, .dark] {
             let panel = FindingLocationsPanel(phase: .ready([target]), total: 1, contextKey: "protected-fixture",
-                showsScope: true, scope: .constant(.protected), query: .constant("Harbor"), byName: .constant(false),
+                scopes: [.all, .forReview, .protected], scope: .constant(.protected), query: .constant("Harbor"), byName: .constant(false),
                 reveal: { _ in XCTFail("Rendering must not open a file") }, retry: {})
             let (host, window) = AppLibraryFixture.mount(panel.environment(\.colorScheme, scheme).background(EbbTheme.paper),
                 size: CGSize(width: 524, height: 320), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let toolbar = CGRect(x: 0, y: host.isFlipped ? 0 : host.bounds.height - 44, width: host.bounds.width, height: 44)
-            let labels = ["Harbor", "All", "Protected", "Size"]
+            let labels = ["Harbor", "All", "For review", "Protected", "Size"]
             let frames = try RenderedViewText.frames(in: host, labels: labels, region: toolbar)
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
             let all = try XCTUnwrap(frames["All"])
             let protected = try XCTUnwrap(frames["Protected"])
             let sort = try XCTUnwrap(frames["Size"])
-            XCTAssertLessThan(all.maxX, protected.minX)
+            let review = try XCTUnwrap(frames["For review"])
+            XCTAssertLessThan(all.maxX, review.minX)
+            XCTAssertLessThan(review.maxX, protected.minX)
             XCTAssertLessThan(protected.maxX, sort.minX)
             XCTAssertEqual(protected.midY, sort.midY, accuracy: 4)
             let summary = try RenderedViewText.frames(in: host, labels: ["1 of 1 protected location", "Estimated size", "Folder rule"])

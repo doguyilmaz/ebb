@@ -47,9 +47,11 @@ struct FindingLocationsTests {
         let all = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "", byName: false)
         let protected = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "", byName: false, scope: .protected)
         let filtered = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "MASTERS", byName: false, scope: .protected)
+        let candidates = FindingLocationsRequest(findingID: "harbor", targets: targets, query: "MASTERS", byName: false, scope: .forReview)
         #expect(try await index.prepare(all) == [match, unknown, kept])
         #expect(try await index.prepare(protected) == [unknown, kept])
         #expect(try await index.prepare(filtered) == [kept])
+        #expect(try await index.prepare(candidates) == [match])
     }
 
     @MainActor @Test func aNewScopeOrProtectionSnapshotRetiresRowsUntilItIsReady() async {

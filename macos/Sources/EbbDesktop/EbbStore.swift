@@ -467,6 +467,11 @@ final class EbbStore: ObservableObject {
         let savedScanID = status?.last?.id
         let duplicateRevision = duplicateChoices.resultRevision
         let refreshBrowseSelection = "A newer scan is available. Select your files again in Browse before reviewing cleanup."
+        let refreshFindingSelection = "A newer scan is available. Select your items again in Clean up before reviewing."
+        if let scanID = request.findingScanId, status?.last?.id != scanID {
+            error = refreshFindingSelection
+            return
+        }
         if let scanID = request.pathScanId {
             guard status?.last?.id == scanID else {
                 error = refreshBrowseSelection
@@ -515,11 +520,12 @@ final class EbbStore: ObservableObject {
             let prepared: Plan = try await client.post("/plans", body: request)
             let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
             let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
+            let ownsFindingScan = request.findingScanId.map { status?.last?.id == $0 } ?? true
             let ownsDuplicates = request.duplicates == nil || duplicateRevision == duplicateChoices.resultRevision
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
-            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFolder, ownsDuplicates, locationAvailable,
+            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, locationAvailable,
                   ownsAppReview(request, entry: appEntry) else {
-                if request.pathScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
+                if request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
                     appEntry != nil || request.appInspection != nil || !locationAvailable {
                     // Retire a received review even if its presenter or
                     // connection was cancelled while the plan was being prepared.
@@ -528,6 +534,7 @@ final class EbbStore: ObservableObject {
                     }.value
                 }
                 if !ownsBrowseScan, self.client === client, !Task.isCancelled { error = refreshBrowseSelection }
+                else if !ownsFindingScan, self.client === client, !Task.isCancelled { error = refreshFindingSelection }
                 return
             }
             reviewPlan = prepared

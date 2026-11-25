@@ -12,6 +12,10 @@ extension FindingView {
     var isKept: Bool { keptLocations > 0 && keptLocations == targets.count }
     var reviewBytes: UInt64 { isKept ? 0 : min(bytes, protection?.reviewBytes ?? bytes) }
     var canReview: Bool { !ignored && !isKept && safety != "system" && actions.first != nil && actions.first?.kind != "manual" }
+    var partiallyProtectedReviewCount: Int? {
+        guard keptLocations > 0, canReview else { return nil }
+        return targets.count - keptLocations
+    }
     var cleanupActionTitle: String {
         if ignored { return "Ignored" }
         if isKept { return "Kept in place" }
