@@ -44,4 +44,9 @@ extension EbbStore {
            pendingFolderPath == nil, exploreState.folderFailure == nil { return }
         await openFolder(path)
     }
+
+    func showSavedFolderMap(_ path: String) async {
+        UserDefaults.standard.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+        await openFolder(path)
+    }
 }

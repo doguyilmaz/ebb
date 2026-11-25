@@ -84,13 +84,8 @@ struct OverviewView: View {
     private func dashboard(snapshot: Meta, width: CGFloat, workspaceHeight: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(showsSavedScan(snapshot) ? "Showing saved scan" : "Scan location")
-                        .font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.secondary)
-                    Text(DiskFormat.locationName(snapshot.root)).font(EbbTheme.title)
-                        .lineLimit(1).truncationMode(.middle).help(snapshot.root)
-                }
-                Spacer(minLength: 16)
+                DashboardScanHeader(snapshot: snapshot, showsSavedScan: showsSavedScan(snapshot), canChooseLocation: !store.working,
+                                    chooseLocation: locationUnavailable ? { store.showStoragePicker = true } : nil)
                 let phase = store.overviewPhase(.capacity)
                 StorageCapacitySummary(disk: phase == .ready ? store.volume : nil, snapshot: snapshot, readPhase: phase, state: store.capacityState) { store.expandedChart = .capacity }
                     .frame(width: 440)
@@ -100,7 +95,7 @@ struct OverviewView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 WorkspaceDivider(axis: .vertical)
                 VStack(spacing: 0) {
-                    DashboardCleanupView(store: store, snapshot: snapshot)
+                    DashboardCleanupView(store: store, snapshot: snapshot, locationUnavailable: locationUnavailable)
                     WorkspaceDivider().frame(height: 40)
                     AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
@@ -130,19 +125,7 @@ struct OverviewView: View {
                 Text("More about this scan").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
                     .frame(height: StorageWorkspaceLayout.footerHeight)
             }.tint(EbbTheme.tide).overlay(alignment: .topTrailing) {
-                HStack(spacing: 18) {
-                    retryDetails
-                    if locationUnavailable {
-                        Button {
-                            store.showStoragePicker = true
-                        } label: {
-                            Label("Choose a location…", systemImage: "folder")
-                                .font(.system(size: 13, weight: .medium))
-                        }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                            .disabled(store.working)
-                            .frame(height: StorageWorkspaceLayout.footerHeight)
-                    }
-                }
+                retryDetails
             }
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
     }

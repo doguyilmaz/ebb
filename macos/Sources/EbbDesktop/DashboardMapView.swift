@@ -20,7 +20,10 @@ struct DashboardMapView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("What is taking up space").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
-                    if !expanded { Text("\(snapshot.files.formatted()) \(snapshot.files == 1 ? "file" : "files") · \(DiskFormat.bytes(snapshot.scanned)) in this scan").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary) }
+                    if !expanded {
+                        Text("\(snapshot.files.formatted()) \(snapshot.files == 1 ? "file" : "files") in this scan")
+                            .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                    }
                 }
                 Spacer()
                 if expanded { Text(DiskFormat.bytes(snapshot.scanned)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(EbbTheme.muted) }

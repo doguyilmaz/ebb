@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.324 /570** separates the amount and time of the saved scan from disk capacity in Storage. Browse stays available while suggestions load. The first-scan fixture verifies exact file review, discard and switching to the saved map after ejecting the disk. [Verification](qa/native-storage-scope-and-actions-570.md).
+
 Checkpoint **0.8.323 /569** keeps Browse, Contents and file details on the recorded scan path when native macOS paths use a short system alias. The 568 snapshot opens with either spelling, and the native chart cache keeps a single entry. [Verification](qa/native-browse-path-aliases-569.md).
 
 Checkpoint **0.8.322 /568** closes leaf scan descriptors before publishing their results and reuses the native name-count scratch field. The folder-heavy fixture allocates 42.3% fewer Go objects per scan. Process time and peak footprint ranges overlap with build 567 on all three fixtures. [Measurements and limits](qa/native-scan-leaf-descriptors-568.md).
@@ -341,6 +343,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 1. UI and UX — open
 
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
+- [x] Build 570 shows the scanned amount and time with the location, keeps Browse files in place while suggestions read, and offers the saved map after unmount. A default-size dark first-use run verifies folder navigation, exact review, discard and recovery. Mounted light and dark checks cover both workspace sizes. [Evidence](qa/native-storage-scope-and-actions-570.md).
 - [x] Build 533 gives Storage a manual browse route when automatic suggestions are empty or unavailable. Two fresh signed-helper sessions on the same nearly full APFS image verified the route in light and dark, including exact review scope and return. [Evidence](qa/native-first-use-manual-review-533.md).
 - [x] Build 539 keeps the review action at a fixed place beneath Browse results and distinguishes the paths from cleanup suggestions in the shared draft. Two foreground walkthroughs verify exact item review and discard, and the scoped layout checks cover both appearances. [Evidence](qa/native-browse-review-action-539.md).
 - [x] Build 540 connects the mixed review summary to the listed outcomes. One foreground fixture reaches permanent deletion and kept items after 12 Trash entries, inspects the exact path and returns to the same focus and scrollbar position. [Evidence](qa/native-review-action-navigation-540.md).
