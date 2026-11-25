@@ -29,6 +29,7 @@ final class PaletteCatalogTests: XCTestCase {
             ("start up", "action:background"), ("thumbnail", "action:maintenance"),
             ("quick look", "action:maintenance"), ("permissions", "help"),
             ("déveloper", "action:developer"), ("restore", "page:Removed files"),
+            ("see what's busy", "action:systemActivity"),
         ] {
             XCTAssertEqual(PaletteCatalog.commands(in: store, disks: nil, query: query).first?.id, expected, query)
         }
@@ -45,6 +46,21 @@ final class PaletteCatalogTests: XCTestCase {
         let alias = PaletteCommand(id: "alias", title: "Maintenance", symbol: "doc", keywords: ["preview"], destination: .help)
         XCTAssertGreaterThan(exact.matchScore("preview")!, alias.matchScore("preview")!)
         XCTAssertNil(alias.matchScore("preview missing"))
+    }
+
+    func testAnExactPageMatchLeadsTheVisibleAndKeyboardResultOrder() {
+        let commands = PaletteCatalog.commands(in: EbbStore(), disks: nil, query: "apps")
+        let state = PaletteSearchState()
+        XCTAssertEqual(commands.first?.id, "page:Apps")
+        XCTAssertTrue(commands.contains { $0.id == "app-updates" })
+        let visibleIDs = PaletteResultRow.rows(commands).compactMap { row -> String? in
+            if case .command(let command) = row { return command.id }
+            return nil
+        }
+        XCTAssertEqual(visibleIDs, commands.map(\.id))
+        XCTAssertEqual(state.selection(in: commands), "page:Apps")
+        state.move(1, in: commands)
+        XCTAssertEqual(state.selection(in: commands), visibleIDs.dropFirst().first)
     }
 
     func testSelectionMovesAcrossCommandsRatherThanGroupHeadersAndKeepsItsIdentity() {

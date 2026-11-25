@@ -35,13 +35,19 @@ struct QuickActionsPanel: View {
             }.frame(height: 272)
             WorkspaceDivider()
             VStack(alignment: .leading, spacing: 8) {
-                Label(source.scan?.root ?? "Scan a location to check for changes", systemImage: "folder")
-                    .lineLimit(1).truncationMode(.middle).help(source.scan?.root ?? "Choose a scan location in Storage")
+                Label(source.scan?.root ?? "Scan a disk or folder to see what uses space.", systemImage: "folder")
+                    .lineLimit(1).truncationMode(.middle).help(source.scan?.root ?? "Choose a disk or folder to scan")
                     .frame(height: 16)
-                    .accessibilityLabel(source.scan.map { "Last scan folder: " + $0.root } ?? "Scan a location to check for changes")
+                    .accessibilityLabel(source.scan.map { "Last scan folder: " + $0.root } ?? "Scan a disk or folder to see what uses space.")
                 HStack(spacing: 12) {
-                    Button("Check for changes") { choose(.changes(source)) }.disabled(!source.canCheckChanges(in: store))
-                        .help(source.scan.map { "Check for changes in " + $0.root } ?? "Scan a location first")
+                    if let scan = source.scan {
+                        Button("Check for changes") { choose(.changes(source)) }.disabled(!source.canCheckChanges(in: store))
+                            .help("Check for changes in " + scan.root)
+                    } else {
+                        Button("Choose a scan location…") { choose(.chooseScanLocation) }.foregroundStyle(EbbTheme.tide)
+                            .disabled(store.working)
+                            .help("Review locations before starting a scan")
+                    }
                     Button("Refresh results") { choose(.refresh) }.help("Read the latest available results")
                     Spacer(minLength: 0)
                     Button("Service…") { choose(.service) }.disabled(store.reviewPlan != nil).help("Background service settings")

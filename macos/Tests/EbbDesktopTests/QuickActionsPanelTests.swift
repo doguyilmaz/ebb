@@ -29,7 +29,7 @@ final class QuickActionsPanelTests: XCTestCase {
                 XCTAssertEqual(host.bounds.width, 440)
                 if let referenceSize { XCTAssertEqual(host.fittingSize, referenceSize) }
                 else { referenceSize = host.fittingSize }
-                let labels = group.actions.map(\.title) + QuickActionGroup.allCases.map(\.rawValue) + ["Search", "Refresh results", "Help"]
+                let labels = group.actions.map(\.title) + QuickActionGroup.allCases.map(\.rawValue) + ["Search", "Choose a scan location", "Refresh results", "Help"]
                 // Vision can normalize a typographic apostrophe to ASCII.
                 let frames = try RenderedViewText.frames(in: host, labels: labels + labels.map { $0.replacingOccurrences(of: "’", with: "'") })
                 for label in labels {

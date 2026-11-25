@@ -2,9 +2,15 @@ enum PaletteResultRow {
     case heading(PaletteGroup)
     case command(PaletteCommand)
     static func rows(_ commands: [PaletteCommand]) -> [Self] {
-        PaletteGroup.allCases.flatMap { group -> [Self] in
-            let entries = commands.filter { $0.group == group }
-            return entries.isEmpty ? [] : [.heading(group)] + entries.map(Self.command)
+        var rows: [Self] = []
+        var previous: PaletteGroup?
+        for command in commands {
+            if previous != command.group {
+                rows.append(.heading(command.group))
+                previous = command.group
+            }
+            rows.append(.command(command))
         }
+        return rows
     }
 }

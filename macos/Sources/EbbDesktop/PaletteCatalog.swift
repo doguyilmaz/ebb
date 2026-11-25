@@ -34,11 +34,14 @@ enum PaletteCatalog {
                     symbol: source.symbol, hint: source.summary + " · " + disk.path, group: .disks, destination: .disk(disk, disks))
             }
         }
-        return PaletteGroup.allCases.flatMap { group in
-            result.enumerated().compactMap { index, command -> (Int, Int, PaletteCommand)? in
-                guard command.group == group, let score = command.matchScore(query) else { return nil }
-                return (score, index, command)
-            }.sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }.map(\.2)
+        let ranked = result.enumerated().compactMap { index, command -> (score: Int, index: Int, command: PaletteCommand)? in
+            guard let score = command.matchScore(query) else { return nil }
+            return (score, index, command)
+        }.sorted { $0.score != $1.score ? $0.score > $1.score : $0.index < $1.index }.map(\.command)
+        let groups = Dictionary(grouping: ranked, by: \.group)
+        var seen: Set<PaletteGroup> = []
+        return ranked.flatMap { command in
+            seen.insert(command.group).inserted ? groups[command.group, default: []] : []
         }
     }
 }

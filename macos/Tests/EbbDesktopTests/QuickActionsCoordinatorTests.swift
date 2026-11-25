@@ -5,6 +5,28 @@ import XCTest
 
 @MainActor
 final class QuickActionsCoordinatorTests: XCTestCase {
+    func testFirstScanLocationOpensOnlyAfterThePopoverCloses() throws {
+        let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
+        let coordinator = QuickActionsCoordinator(store: store, popover: popover)
+        defer { coordinator.detach(); window.contentView = nil }
+        let button = NSButton(); window.contentView = button
+        coordinator.toggle(button)
+        let panel = try XCTUnwrap(popover.contentViewController as? NSHostingController<QuickActionsPanel>).rootView
+
+        panel.choose(.chooseScanLocation)
+        XCTAssertFalse(store.showStoragePicker)
+        popover.finishClosing()
+        XCTAssertTrue(store.showStoragePicker)
+        XCTAssertEqual(store.section, .overview)
+
+        store.showStoragePicker = false
+        coordinator.toggle(button)
+        panel.choose(.chooseScanLocation)
+        store.busyAction = "Fixture operation"
+        popover.finishClosing()
+        XCTAssertFalse(store.showStoragePicker, "A location cannot be chosen after another operation makes the workspace busy")
+    }
+
     func testSearchOpensOnlyAfterDismissalInTheOriginatingWindow() throws {
         let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
         let coordinator = QuickActionsCoordinator(store: store, popover: popover)
