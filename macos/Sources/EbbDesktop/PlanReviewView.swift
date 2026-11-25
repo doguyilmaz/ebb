@@ -45,10 +45,6 @@ struct PlanReviewView: View {
     private var approvedElsewhere: Bool { approveOnly && plan.approved }
     private var busy: Bool { running || discarding }
     private var readingDetails: Bool { details != nil }
-    private var showingKeptCopies: Bool {
-        if case .keptCopies = details { return true }
-        return false
-    }
     private var reviewHeight: CGFloat { min(640, 340 + CGFloat(max(1, plan.items.count)) * 110) }
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
@@ -92,7 +88,7 @@ struct PlanReviewView: View {
                             }
                             .focused($keptCopiesFocused)
                             .disabled(busy || readingDetails)
-                            .accessibilityHidden(showingKeptCopies)
+                            .accessibilityHidden(readingDetails)
                             .accessibilityHint("Show the exact locations of the copies kept out of this review.")
                         }
                     } else {
@@ -113,23 +109,23 @@ struct PlanReviewView: View {
                 .padding(.bottom, 8)
             VStack(spacing: 0) {
                 items
-                    .opacity(readingDetails ? 0 : 1).disabled(readingDetails).accessibilityHidden(readingDetails)
-                    .overlay {
-                        if case .item(let index) = details {
-                            let unprocessed = result.map { index >= (plan.items.count - $0.unprocessed) } ?? false
-                            PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, onClose: closeDetails)
-                                .transition(.opacity)
-                        }
-                    }
                 reviewFooter
             }
-            .opacity(showingKeptCopies ? 0 : 1)
-            .allowsHitTesting(!showingKeptCopies)
-            .accessibilityHidden(showingKeptCopies)
+            .opacity(readingDetails ? 0 : 1)
+            .allowsHitTesting(!readingDetails)
+            .disabled(readingDetails)
+            .accessibilityHidden(readingDetails)
             .overlay {
-                if showingKeptCopies {
+                switch details {
+                case .item(let index):
+                    let unprocessed = result.map { index >= (plan.items.count - $0.unprocessed) } ?? false
+                    PlanItemDetails(item: plan.items[index], unprocessed: unprocessed, onClose: closeDetails)
+                        .transition(.opacity)
+                case .keptCopies:
                     PlanKeptCopiesView(paths: plan.duplicateKeepPaths, onClose: closeDetails)
                         .transition(.opacity)
+                case nil:
+                    EmptyView()
                 }
             }
         }.frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
@@ -202,7 +198,7 @@ struct PlanReviewView: View {
                     }
                 }
             }
-        }.padding(20).background(EbbTheme.panel).disabled(readingDetails)
+        }.padding(20).background(EbbTheme.panel)
     }
 
     private var keptCopiesTitle: String {
@@ -231,7 +227,9 @@ struct PlanReviewView: View {
                             itemRow(index, showsSafety: actions.uniformSafety == nil)
                         }
                     }
-                }.padding(.horizontal, 24)
+                }
+                .padding(.horizontal, 24)
+                .background(RetainedScrollVisibility(visible: !readingDetails).frame(width: 0, height: 0))
             }.frame(maxHeight: .infinity)
         }
     }
