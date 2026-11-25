@@ -65,16 +65,18 @@ final class DuplicateResultContinuityTests: XCTestCase {
         defer { window.contentView = nil }
         let original = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
         let viewport = try XCTUnwrap(original.enclosingScrollView)
+        let originalFrame = viewport.convert(viewport.bounds, to: host)
         for (index, reference) in [true, false, true, false].enumerated() {
             store.duplicates = DuplicatesState(result: .init(root: "/SampleDisk", time: "mode-\(index)", groups: [group], verification: "stable-files-v1", referencePath: reference ? group.copies[0].path : nil))
             await Task.yield()
             host.layoutSubtreeIfNeeded()
             let current = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
-            XCTAssertTrue(current === original, "Changing search mode must resize the existing copies table, not create a new drawing tree")
+            XCTAssertTrue(current === original, "Changing search target must retain the existing copies table")
             XCTAssertTrue(current.enclosingScrollView === viewport)
             XCTAssertEqual(current.numberOfRows, 2)
             let frame = viewport.convert(viewport.bounds, to: host)
             XCTAssertTrue(host.bounds.contains(frame))
+            XCTAssertEqual(frame, originalFrame, "Search targets share the same comparison geometry")
             XCTAssertLessThanOrEqual(current.rect(ofColumn: current.numberOfColumns - 1).maxX, current.visibleRect.maxX + 1)
         }
         await store.stop()

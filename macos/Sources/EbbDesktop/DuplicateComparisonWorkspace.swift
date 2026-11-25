@@ -16,23 +16,24 @@ struct DuplicateComparisonWorkspace: View {
         var id: String { path }
     }
     private var enlarged: Bool { choices.comparisonExpanded }
+    private let railWidth: CGFloat = 300
+
     var body: some View {
         let selected = matches.first { $0.id == choices.selectedGroupID } ?? matches.first
         let revision = choices.resultRevision
         GeometryReader { geometry in
-        let detailWidth = max(0, geometry.size.width - (result.referencePath == nil ? 301 : 0))
+        let detailWidth = max(0, geometry.size.width - (enlarged ? 0 : railWidth + 1))
         let contentWidth = max(0, detailWidth - 40)
         let previewWidth = max(0, (contentWidth - 41) / 2)
         let inset: CGFloat = 16
         let spacing: CGFloat = 10
         HStack(spacing: 0) {
-            if result.referencePath == nil {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("Matching files").font(EbbTheme.heading); Spacer(); Text("\(matches.count.formatted())").foregroundStyle(EbbTheme.secondary) }.frame(height: 24)
-                DuplicateResultControls(choices: choices)
-                DuplicateMatchList(groups: matches, choices: choices)
-            }.padding(.horizontal, 20).padding(.vertical, inset).frame(width: 300).background(EbbTheme.paper.opacity(0.5))
-            Divider()
+            if !enlarged {
+                resultRail
+                    .padding(.horizontal, 20).padding(.vertical, inset)
+                    .frame(width: railWidth, height: geometry.size.height, alignment: .topLeading)
+                    .background(EbbTheme.paper.opacity(0.5))
+                Divider()
             }
             if let group = selected, let keeper = group.copyToKeep(preferred: choices.kept[group.id]), let other = choices.comparison(in: group) {
                 let extraCount = group.copies.lazy.filter { $0.path != keeper.path }.count
@@ -121,6 +122,36 @@ struct DuplicateComparisonWorkspace: View {
                     Button("Done") { location = nil }.keyboardShortcut(.cancelAction)
                 }
             }.padding(22).frame(width: 420, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var resultRail: some View {
+        if let path = result.referencePath {
+            let name = (path as NSString).lastPathComponent
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Reference file").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                    .frame(height: 24)
+                WorkspaceScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Label(name, systemImage: DuplicateFileCategory.category(path: path).symbol)
+                            .font(EbbTheme.body.weight(.semibold)).lineLimit(2)
+                            .truncationMode(.middle).help(path)
+                        PathDetailLocation(path: path)
+                        Button { reveal(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
+                            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Matching files").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Text(matches.count.formatted()).foregroundStyle(EbbTheme.secondary)
+                }.frame(height: 24)
+                DuplicateResultControls(choices: choices)
+                DuplicateMatchList(groups: matches, choices: choices)
+            }
         }
     }
 

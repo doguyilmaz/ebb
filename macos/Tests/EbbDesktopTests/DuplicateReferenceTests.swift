@@ -72,7 +72,7 @@ final class DuplicateReferenceTests: XCTestCase {
         }
     }
 
-    func testReferenceUsesTheFullComparisonWidthAndDoesNotMovePanesWhileWorking() throws {
+    func testReferenceKeepsItsPanesWhileWorkingAndEnlargesToFullWidth() throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             for width: CGFloat in [1112, 1292] {
                 let store = try OverviewFixture.store(); store.section = .duplicates
@@ -90,16 +90,16 @@ final class DuplicateReferenceTests: XCTestCase {
                 host.layoutSubtreeIfNeeded()
                 let scrolls = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
                 let frames = scrolls.map { $0.convert($0.bounds, to: host) }
-                let labels = try RenderedViewText.frames(in: host, labels: ["Search in", "Search again", "Kept copy", "Compare with", "All copies", "2 unchecked"])
-                for label in ["Search in", "Search again", "Kept copy", "Compare with", "All copies", "2 unchecked"] { XCTAssertNotNil(labels[label], label) }
+                let required = ["Search in", "Search again", "Reference file", "Kept copy", "Compare with", "All copies", "2 unchecked"]
+                let labels = try RenderedViewText.frames(in: host, labels: required)
+                for label in required { XCTAssertNotNil(labels[label], label) }
                 for (index, scroll) in scrolls.enumerated() {
                     XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
                     XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index])
                 }
                 let tables = AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
-                XCTAssertEqual(tables.count, 1, "One-file mode uses its width for comparison, without a redundant matches list")
+                XCTAssertEqual(tables.count, 1, "The reference rail shows the source and leaves matching copies in the comparison pane")
                 XCTAssertEqual(tables.first?.numberOfRows, 2, "Broad-search filters must not hide the selected file's copies")
-                XCTAssertGreaterThan(try XCTUnwrap(labels["Compare with"]).minX - XCTUnwrap(labels["Kept copy"]).minX, width * 0.4)
                 let headings = try RenderedHeadingPixels.topEdges(in: host, headings: ["Kept copy", "Compare with"].map { try XCTUnwrap(labels[$0]) })
                 XCTAssertEqual(headings[0], headings[1], accuracy: 1)
                 if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
@@ -112,6 +112,12 @@ final class DuplicateReferenceTests: XCTestCase {
                     host.layoutSubtreeIfNeeded()
                     for (index, scroll) in scrolls.enumerated() { XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frames[index]) }
                 }
+                store.duplicateChoices.comparisonExpanded = true
+                host.layoutSubtreeIfNeeded()
+                let expanded = try RenderedViewText.frames(in: host, labels: ["Reference file", "Kept copy", "Compare with"])
+                XCTAssertNil(expanded["Reference file"])
+                XCTAssertGreaterThan(try XCTUnwrap(expanded["Compare with"]).minX - XCTUnwrap(expanded["Kept copy"]).minX, width * 0.4)
+                XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.isEmpty)
             }
         }
     }
