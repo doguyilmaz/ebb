@@ -44,7 +44,7 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 	var plan clean.Plan
 	if code := appInspectionHTTP(t, c, "POST", "/api/v1/plans", "secret", request, &plan); code != 200 ||
 		len(plan.Items) != 1 || plan.Items[0].Path != extra || !plan.NeedsApproval ||
-		!slices.Equal(plan.DuplicateKeepPaths, []string{keep}) {
+		!slices.Equal(plan.DuplicateKeepPaths, []string{keep}) || plan.ScanLocation != nil {
 		t.Fatalf("review: %d %+v", code, plan)
 	}
 	if len(c.app.Pending()) != 0 {

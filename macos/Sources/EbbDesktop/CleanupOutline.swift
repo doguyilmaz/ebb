@@ -10,6 +10,7 @@ struct CleanupOutline: NSViewRepresentable {
     let canChangeSelection: () -> Bool
     let inspect: (String) -> Void
     let showLocations: () -> Void
+    var sourceUnavailable = false
 
     func makeCoordinator() -> CleanupOutlineCoordinator { CleanupOutlineCoordinator(selection: $selection, expanded: $expanded) }
     func makeNSView(context: Context) -> NativeFileScrollView { Self.makeScrollView(coordinator: context.coordinator) }
@@ -57,6 +58,7 @@ struct CleanupOutline: NSViewRepresentable {
         guard !owner.isDetached else { return }
         owner.selection = $selection; owner.expanded = $expanded
         owner.canChangeSelection = canChangeSelection
+        owner.sourceUnavailable = sourceUnavailable
         owner.inspect = inspect; owner.showLocations = showLocations
         owner.update(groups, highlightedKey: highlightedKey, scope: scope)
     }

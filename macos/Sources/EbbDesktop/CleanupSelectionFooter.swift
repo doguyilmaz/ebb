@@ -7,6 +7,7 @@ struct CleanupSelectionFooter: View {
     let scope: CleanupReviewScope
     let visibleIDs: Set<String>
     let showsSelection: Bool
+    var sourceUnavailable = false
     let toggleSelectionView: () -> Void
 
     var body: some View {
@@ -28,7 +29,8 @@ struct CleanupSelectionFooter: View {
                         Button(showsSelection ? "Back to filters" : "Show selected", action: toggleSelectionView)
                             .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
                     } else {
-                        Text("Check items to review them together.").foregroundStyle(EbbTheme.muted)
+                        Text(sourceUnavailable ? "Items from the saved scan" : "Check items to review them together.")
+                            .foregroundStyle(EbbTheme.muted)
                     }
                 }.font(.system(size: 12)).lineLimit(2)
                 if selected.contains(where: { FindingRemovalPresentation(finding: $0).permanent }) {
@@ -36,9 +38,14 @@ struct CleanupSelectionFooter: View {
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope, title: "Review selected…",
-                                checkedIDs: store.selectedFindings)
-                .buttonStyle(EbbButtonStyle(tone: .primary))
+            if sourceUnavailable {
+                Button("Choose location…") { store.showStoragePicker = true }
+                    .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil || store.working)
+            } else {
+                CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope, title: "Review selected…",
+                                    checkedIDs: store.selectedFindings)
+                    .buttonStyle(EbbButtonStyle(tone: .primary))
+            }
         }.padding(.horizontal, 18).frame(height: CleanupWorkspaceMetrics.footerHeight)
     }
 }

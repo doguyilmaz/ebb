@@ -9,18 +9,25 @@ struct FindingDetailView: View {
     let showProtectedLocations: (() -> Void)?
     let showReviewLocations: (() -> Void)?
     let changeIgnore: (() async -> Void)?
+    let sourceUnavailable: Bool
     @State private var locationScope: FindingLocationsScope = .all
     @State private var ignoring = false
     @State private var showsNote = false
 
     init(store: EbbStore, finding: FindingView, context: FindingDetailContext = .inline, showLocations: (() -> Void)? = nil,
          showProtectedLocations: (() -> Void)? = nil, showReviewLocations: (() -> Void)? = nil,
-         changeIgnore: (() async -> Void)? = nil) {
+         changeIgnore: (() async -> Void)? = nil, sourceUnavailable: Bool = false) {
         self.store = store; self.finding = finding; self.context = context
         self.showLocations = showLocations
         self.showProtectedLocations = showProtectedLocations
         self.showReviewLocations = showReviewLocations
         self.changeIgnore = changeIgnore
+        self.sourceUnavailable = sourceUnavailable
+    }
+
+    private var revealLocation: ((String) -> Void)? {
+        guard !sourceUnavailable else { return nil }
+        return store.revealSavedPath
     }
 
     var body: some View {
@@ -45,7 +52,7 @@ struct FindingDetailView: View {
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if context == .inspector, !finding.targets.isEmpty, let showLocations {
-                    FindingLocationsPreview(targets: finding.targets, reveal: store.reveal, showAll: showLocations)
+                    FindingLocationsPreview(targets: finding.targets, reveal: revealLocation, showAll: showLocations)
                 }
             }
             if context == .inline {
@@ -53,7 +60,8 @@ struct FindingDetailView: View {
                 if !finding.targets.isEmpty {
                     DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
                         FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
-                            reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope, reveal: store.reveal)
+                            reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope,
+                            reveal: revealLocation)
                             .frame(height: 280).padding(.top, 10)
                     }
                 }

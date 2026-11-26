@@ -2,6 +2,19 @@ import EbbCore
 import AppKit
 
 extension EbbStore {
+    func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?) -> SavedLocationIssue? {
+        guard let source = plan.scanLocation else { return nil }
+        guard let saved = status?.last else { return .unavailable(source.path) }
+        guard saved.root == source.path, saved.rootIdentity == source.identity else { return .changed(source.path) }
+        return observedIssue?.root == saved.root ? observedIssue : nil
+    }
+
+    func finishReviewDismissal() {
+        let owner = reviewLocationOwner
+        reviewLocationOwner = nil
+        if let owner, client === owner { showStoragePicker = true }
+    }
+
     func fetchReviews(_ client: EbbClient) async throws -> [PendingReview] {
         if supportsReviewLifecycle {
             let response: ReviewsResponse = try await client.get("/reviews")

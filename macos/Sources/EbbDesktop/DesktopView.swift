@@ -35,7 +35,9 @@ struct DesktopView: View {
         }.animation(EbbMotion.fade(reduceMotion: reduceMotion), value: connectionKey)
             .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
             .buttonStyle(EbbButtonStyle())
-            .sheet(item: $store.reviewPlan) { plan in PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly) }
+            .sheet(item: $store.reviewPlan, onDismiss: store.finishReviewDismissal) { plan in
+                PlanReviewView(store: store, plan: plan, approveOnly: store.reviewOnly)
+            }
             .sheet(isPresented: $store.showHelp) { NativeHelpView(store: store) }
             .sheet(isPresented: $store.showServiceSettings) { ServiceManagementView(store: store) }
             .sheet(isPresented: $store.showStoragePicker, onDismiss: { store.finishStoragePickerDismissal() }) { StorageLocationPicker(store: store) }

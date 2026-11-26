@@ -37,6 +37,9 @@ func TestBoundBrowseAndReviewsKeepTheSavedSourceAfterReplacement(t *testing.T) {
 	if err != nil || len(review.Items) != 1 || review.Items[0].Blocked != "" {
 		t.Fatalf("first review: %+v %v", review, err)
 	}
+	if review.ScanLocation == nil || *review.ScanLocation != (clean.PlanScanLocation{Path: previous.Meta.Root, Identity: identity}) {
+		t.Fatalf("review did not carry its bound scan location: %+v", review.ScanLocation)
+	}
 	original := root + ".original"
 	if err := os.Rename(root, original); err != nil {
 		t.Fatal(err)
@@ -63,6 +66,9 @@ func TestBoundBrowseAndReviewsKeepTheSavedSourceAfterReplacement(t *testing.T) {
 	}
 	if _, err := a.Approve(review.ID); !errors.Is(err, walk.ErrScanRootChanged) {
 		t.Errorf("approved a review for a different source: %v", err)
+	}
+	if saved, err := a.Review(review.ID); err != nil || saved.Plan.ScanLocation == nil || *saved.Plan.ScanLocation != *review.ScanLocation {
+		t.Errorf("saved review lost its original location: %+v %v", saved, err)
 	}
 	if result, err := a.Execute(ctx, review.ID, nil); !errors.Is(err, walk.ErrScanRootChanged) || result.Done != 0 {
 		t.Errorf("accepted detached review: %+v %v", result, err)

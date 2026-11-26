@@ -88,9 +88,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
                 let heading = "Cleanup review"
                 let suggestions = try frames(for: [heading, "Browse files", "Review suggestions", "estimated"])
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")
-                let savedSuggestions = try frames(for: [heading, "Browse saved map", "Review suggestions"])
+                let savedSuggestions = try frames(for: [heading, "Browse saved map", "View suggestions"])
                 XCTAssertLessThan(try XCTUnwrap(savedSuggestions["Browse saved map"]).maxX,
-                                  try XCTUnwrap(savedSuggestions["Review suggestions"]).minX)
+                                  try XCTUnwrap(savedSuggestions["View suggestions"]).minX)
                 store.liveScan.notice = nil
                 store.findings = []
                 store.reclaimable = 0

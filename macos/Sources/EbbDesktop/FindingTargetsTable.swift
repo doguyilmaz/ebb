@@ -5,7 +5,7 @@ import SwiftUI
 struct FindingTargetsTable: NSViewRepresentable {
     let targets: [Target]
     let contextKey: String
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     var isUpdating = false
     func makeCoordinator() -> FindingTargetsCoordinator { FindingTargetsCoordinator() }
     func makeNSView(context: Context) -> NativeFileScrollView { Self.makeScrollView(coordinator: context.coordinator) }
@@ -33,7 +33,6 @@ struct FindingTargetsTable: NSViewRepresentable {
             coordinator?.copyCurrent(); return true
         }
         table.setAccessibilityLabel("Recorded cleanup locations")
-        table.setAccessibilityHelp("Copy a selected location with Command-C, or show it in Finder.")
         let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder; scroll.drawsBackground = false
         scroll.automaticallyAdjustsContentInsets = false
@@ -48,6 +47,8 @@ struct FindingTargetsTable: NSViewRepresentable {
     func updateNSView(_ scroll: NativeFileScrollView, context: Context) {
         guard !context.coordinator.isDetached else { return }
         context.coordinator.reveal = reveal
+        context.coordinator.table?.setAccessibilityHelp(reveal == nil ? "Copy a recorded location with Command-C." :
+            "Copy a selected location with Command-C, or show it in Finder.")
         context.coordinator.setInteractive(!isUpdating)
         // A newly mounted table may need the retained snapshot. Existing
         // documents stay in place until the next prepared result arrives.

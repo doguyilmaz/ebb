@@ -6,6 +6,44 @@ import Testing
 
 @MainActor
 struct CleanupWorkspaceLayoutTests {
+    @Test func ejectRetainsCleanupSelectionAndOffersALocationInsteadOfReview() throws {
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-ejected")
+        let root = "/Volumes/Studio"
+        let (finding, _) = CleanupWorkspaceFixture.protectedFindings()
+        let store = EbbStore()
+        store.connection = .ready(client)
+        store.status = Status(version: "0.8.334", scan: .init(running: false),
+            last: Meta(id: "saved", time: "", root: root, rootIdentity: "owned-mount"),
+            defaultRoot: root, fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+        store.acceptCleanupFindings(FindingsResponse(findings: [finding]), includesIgnored: false)
+        store.selectedFindings = [finding.id]
+        store.section = .findings
+        store.pages.loadedSections.insert(.findings)
+        store.revealDisplayedSectionIfReady()
+        for scheme in [ColorScheme.light, .dark] {
+            store.liveScan.savedLocationIssue = nil
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).environment(\.colorScheme, scheme),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let table = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+            let originalFrame = table.convert(table.bounds, to: host)
+            #expect(store.canReviewCleanupFindings)
+            let footerRegion = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 36 : 0,
+                                      width: host.bounds.width, height: 36)
+            store.liveScan.savedLocationIssue = .unmounted(root)
+            host.layoutSubtreeIfNeeded()
+            let labels = ["Scan location disconnected", "Choose location", "1 selected", "Saved suggestions", "Review selected"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels.dropLast() { #expect(frames[label] != nil, "\(label)") }
+            #expect(frames["Review selected"] == nil)
+            let footer = try RenderedViewText.frames(in: host, labels: ["Review", "Saved scan"], region: footerRegion)
+            #expect(footer["Review"] == nil && footer["Saved scan"] != nil)
+            #expect(table.convert(table.bounds, to: host) == originalFrame)
+            #expect(store.selectedFindings == [finding.id])
+            #expect(store.canAnnotateCleanupFindings && !store.canReviewCleanupFindings)
+        }
+    }
+
     @Test func emptyFindingsDistinguishAFilterAnEmptyScanAndAReadFailure() throws {
         let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-empty-states")
         let status = Status(version: "0.8.16", scan: ScanState(running: false), last: Meta(id: "empty", time: "", root: "/scan"),

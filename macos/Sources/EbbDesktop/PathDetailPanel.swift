@@ -91,7 +91,8 @@ struct PathDetailPanel: View {
                 Text("What ebb found").font(EbbTheme.heading)
                 ForEach(details.findings) { finding in
                     DisclosureGroup {
-                        FindingDetailView(store: store, finding: finding, changeIgnore: changeIgnore(for: finding)).padding(.top, 14)
+                        FindingDetailView(store: store, finding: finding, changeIgnore: changeIgnore(for: finding),
+                            sourceUnavailable: showingSavedData).padding(.top, 14)
                     } label: {
                         HStack(spacing: 12) {
                             Text(finding.title).fontWeight(.medium).lineLimit(2).truncationMode(.middle)

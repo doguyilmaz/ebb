@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EbbWorkspaceView: View {
     @ObservedObject var store: EbbStore
+    @State private var savedLocationIssue: SavedLocationIssue?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -31,6 +32,7 @@ struct EbbWorkspaceView: View {
             .navigationTitle("ebb")
             .toolbar { WorkspaceToolbar(store: store) }
             .modifier(BrewReviewHost(store: store))
+            .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
     }
 
     private var statusBar: some View {
@@ -56,11 +58,7 @@ struct EbbWorkspaceView: View {
             let selected = store.selectedPaths.count + store.selectedFindings.count
             let reviewsInBrowse = store.displayedSection == .explore && store.expandedChart == nil
             if selected > 0 && !reviewsInBrowse {
-                Button("Review \(selected) selected") {
-                    let request = store.cleanupSelection
-                    Task { await store.plan(request) }
-                }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide).disabled(store.working)
+                selectedAction(count: selected)
             } else if let last = store.status?.last {
                 Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.caption).fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
@@ -69,6 +67,22 @@ struct EbbWorkspaceView: View {
             if store.status?.sandboxed == true { Text("Demo").font(EbbTheme.caption.weight(.semibold)).foregroundStyle(EbbTheme.tide) }
         }.foregroundStyle(EbbTheme.muted).padding(.horizontal, 24).frame(height: 36).buttonStyle(.borderless)
             .overlay(alignment: .top) { WorkspaceDivider() }
+    }
+
+    @ViewBuilder private func selectedAction(count: Int) -> some View {
+        let unavailable = savedLocationIssue.map { $0.root == store.status?.last?.root } ?? false
+        if unavailable && store.displayedSection == .findings {
+            Text("\(count.formatted()) selected · Saved scan").font(EbbTheme.caption).monospacedDigit()
+        } else {
+            Button(unavailable ? "Choose location…" : "Review \(count.formatted()) selected") {
+                if store.currentSavedLocationIssue != nil {
+                    store.showStoragePicker = true
+                } else {
+                    let request = store.cleanupSelection
+                    Task { await store.plan(request) }
+                }
+            }.font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide).disabled(store.working)
+        }
     }
 
     @ViewBuilder private var content: some View {

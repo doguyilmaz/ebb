@@ -5,9 +5,11 @@ import Testing
 
 @MainActor
 struct ReviewLifecycleTests {
-    private func fixture(source: String = "ui", state: String = "review", items: [PlanItem]? = nil, execution: PlanResult? = nil, issue: String? = nil, body: (EbbStore, PendingReview, String) async throws -> Void) async throws {
+    private func fixture(source: String = "ui", state: String = "review", items: [PlanItem]? = nil, execution: PlanResult? = nil,
+                         issue: String? = nil, scanLocation: Plan.ScanLocation? = nil,
+                         body: (EbbStore, PendingReview, String) async throws -> Void) async throws {
         let token = "review-" + UUID().uuidString
-        let plan = Plan(id: "owned-review", created: "2026-11-14T03:00:00Z", expires: "2100-01-01T00:00:00.123456789Z", source: source, items: items ?? [PlanItem(path: "/scan/kept.txt", safety: "caution", action: FindingAction(kind: "trash"))], needsApproval: true, approved: state == "approved")
+        let plan = Plan(id: "owned-review", created: "2026-11-14T03:00:00Z", expires: "2100-01-01T00:00:00.123456789Z", source: source, items: items ?? [PlanItem(path: "/scan/kept.txt", safety: "caution", action: FindingAction(kind: "trash"))], needsApproval: true, approved: state == "approved", scanLocation: scanLocation)
         let review = PendingReview(plan: plan, state: state)
         await ReviewFixtureTransport.shared.register(token, reviews: [review], execution: execution, issue: issue)
         let configuration = URLSessionConfiguration.ephemeral
@@ -112,6 +114,40 @@ struct ReviewLifecycleTests {
             }
             #expect(await ReviewFixtureTransport.shared.writes(token).isEmpty)
             #expect(!store.cleaning)
+        }
+    }
+
+    @Test func boundReviewRetainsItsLocationAndBlocksApprovalAfterEjectOrReplacement() async throws {
+        let location = Plan.ScanLocation(path: "/scan", identity: "bound-original")
+        try await fixture(scanLocation: location) { store, review, token in
+            func status(identity: String) -> Status {
+                Status(version: "0.8.334", scan: .init(running: false),
+                       last: Meta(id: "scan", time: "", root: location.path, rootIdentity: identity),
+                       defaultRoot: location.path, fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+            }
+            store.status = status(identity: location.identity)
+            await store.openReview(review)
+            let plan = try #require(store.reviewPlan)
+            #expect(plan.scanLocation == location)
+            #expect(store.reviewLocationIssue(for: plan, observedIssue: nil) == nil)
+            let independent = Plan(id: "independent", created: "", expires: plan.expires, source: "native-apps")
+            store.liveScan.savedLocationIssue = .unmounted(location.path)
+            #expect(store.reviewLocationIssue(for: independent, observedIssue: store.currentSavedLocationIssue) == nil)
+            do {
+                _ = try await store.execute(plan, approveOnly: false)
+                Issue.record("Submitted an approval for an ejected source")
+            } catch PlanReviewError.location(let issue) { #expect(issue == .unmounted(location.path)) }
+
+            store.liveScan.savedLocationIssue = nil
+            store.status = status(identity: "replacement")
+            do {
+                _ = try await store.execute(plan, approveOnly: true)
+                Issue.record("Submitted an approval for a replacement disk")
+            } catch PlanReviewError.location(let issue) { #expect(issue == .changed(location.path)) }
+            #expect(await ReviewFixtureTransport.shared.writes(token).isEmpty)
+            store.reviewLocationOwner = store.client
+            store.finishReviewDismissal()
+            #expect(store.showStoragePicker && store.reviewLocationOwner == nil)
         }
     }
 

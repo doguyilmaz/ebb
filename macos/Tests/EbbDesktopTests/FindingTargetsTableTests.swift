@@ -38,6 +38,11 @@ struct FindingTargetsTableTests {
         owner.update([second, first], key: "previews")
         cell.button.performClick(nil)
         #expect(shown == [first.path], "A stale row number must never reveal the replacement row")
+        owner.reveal = nil
+        cell.button.performClick(nil)
+        #expect(shown == [first.path])
+        #expect(owner.menu(row: 0)?.items.map(\.title) == ["Copy location"])
+        owner.reveal = { shown.append($0) }
         owner.setInteractive(false)
         cell.button.performClick(nil)
         #expect(shown == [first.path])

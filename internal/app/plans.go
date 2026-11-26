@@ -115,6 +115,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	if err := a.verifyCleanupSource(ctx, source, r, onlyKeptOrManual(p.Items)); err != nil {
 		return nil, err
 	}
+	if source.identity != "" {
+		p.ScanLocation = &clean.PlanScanLocation{Path: r.Meta.Root, Identity: source.identity}
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err := ctx.Err(); err != nil {

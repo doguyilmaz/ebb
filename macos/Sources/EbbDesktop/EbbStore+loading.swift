@@ -16,6 +16,10 @@ extension EbbStore {
     }
 
     var canReviewCleanupFindings: Bool {
+        canAnnotateCleanupFindings && currentSavedLocationIssue == nil
+    }
+
+    var canAnnotateCleanupFindings: Bool {
         cleanupFindingsAreCurrent && findingsState.read.error == nil && client != nil
     }
 
@@ -161,7 +165,7 @@ extension EbbStore {
             return
         }
         if !force && requested != .explore && pages.loadedSections.contains(requested) &&
-            (requested != .findings || canReviewCleanupFindings) {
+            (requested != .findings || canAnnotateCleanupFindings) {
             loading = false
             revealDisplayedSectionIfReady()
             return

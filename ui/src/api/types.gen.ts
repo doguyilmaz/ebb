@@ -509,6 +509,11 @@ export interface AppReviewScope {
   outside?: AppReviewLocation[] | null;
 }
 
+export interface PlanScanLocation {
+  path: string;
+  identity: string;
+}
+
 export interface Plan {
   id: string;
   created: string;
@@ -520,6 +525,7 @@ export interface Plan {
   approved: boolean;
   duplicateKeepPaths?: string[] | null;
   appReview?: AppReviewScope | null;
+  scanLocation?: PlanScanLocation | null;
 }
 
 export interface PendingPlans {

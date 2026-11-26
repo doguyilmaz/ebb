@@ -6,7 +6,7 @@ struct FindingLocationsView: View {
     let findingID: String
     let protectedCount: Int
     let reviewCount: Int?
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     @Binding var scope: FindingLocationsScope
     @StateObject private var state: FindingLocationsState
     @State private var query = ""
@@ -14,7 +14,7 @@ struct FindingLocationsView: View {
     @State private var revision = 0
 
     init(targets: [Target], findingID: String, protectedCount: Int, reviewCount: Int? = nil, scope: Binding<FindingLocationsScope>,
-         state: FindingLocationsState? = nil, reveal: @escaping (String) -> Void) {
+         state: FindingLocationsState? = nil, reveal: ((String) -> Void)?) {
         self.targets = targets; self.findingID = findingID; self.protectedCount = protectedCount; self.reveal = reveal
         self.reviewCount = reviewCount
         _scope = scope

@@ -4,6 +4,7 @@ import SwiftUI
 struct CleanupFindingsSummary: View {
     let findings: [FindingView]
     var showsSelection = false
+    var sourceUnavailable = false
 
     var body: some View {
         let counts = Counts(findings)
@@ -29,7 +30,7 @@ struct CleanupFindingsSummary: View {
                 HStack(spacing: 28) {
                     ring(counts)
                     VStack(spacing: 0) {
-                        row(showsSelection ? "Checked for review" : "Available to review", detail: counts.actions,
+                        row(showsSelection ? "Checked for review" : sourceUnavailable ? "Saved suggestions" : "Available to review", detail: counts.actions,
                             count: counts.reviewable, tint: showsSelection && counts.permanent > 0 ? EbbTheme.warning : EbbTheme.tide)
                         if !showsSelection {
                             if counts.kept > 0 {
@@ -48,7 +49,8 @@ struct CleanupFindingsSummary: View {
                 }.padding(.horizontal, inset).padding(.vertical, 22)
             }
             WorkspaceDivider()
-            Label("A review lists the affected files and each proposed change.", systemImage: "lock.shield")
+            Label(sourceUnavailable ? "Choose a location and scan again to review these suggestions." :
+                  "A review lists the affected files and each proposed change.", systemImage: "lock.shield")
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 .frame(maxWidth: .infinity, minHeight: CleanupWorkspaceMetrics.footerHeight,
                        maxHeight: CleanupWorkspaceMetrics.footerHeight, alignment: .leading)

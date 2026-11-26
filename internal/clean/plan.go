@@ -59,8 +59,16 @@ type Plan struct {
 	NeedsApproval bool      `json:"needsApproval"`
 	Approved      bool      `json:"approved"`
 	// DuplicateKeepPaths comes from the same verified groups as Items.
-	DuplicateKeepPaths []string        `json:"duplicateKeepPaths,omitempty"`
-	AppReview          *AppReviewScope `json:"appReview,omitempty"`
+	DuplicateKeepPaths []string          `json:"duplicateKeepPaths,omitempty"`
+	AppReview          *AppReviewScope   `json:"appReview,omitempty"`
+	ScanLocation       *PlanScanLocation `json:"scanLocation,omitempty"`
+}
+
+// PlanScanLocation describes the bound scan for display. Execution verifies the
+// engine's private source record independently of this response field.
+type PlanScanLocation struct {
+	Path     string `json:"path"`
+	Identity string `json:"identity"`
 }
 
 // ReleaseAppInspectionProofs releases the private app and service checks

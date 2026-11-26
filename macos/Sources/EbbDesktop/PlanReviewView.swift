@@ -21,6 +21,7 @@ struct PlanReviewView: View {
     @State private var deadlineReached = false
     @State private var expirationCheck = 0
     @State private var sourceChanged = false
+    @State private var savedLocationIssue: SavedLocationIssue?
     @State private var execution: PlanExecutionOutcome?
     @State private var resultClient: EbbClient?
     @State private var error: String?
@@ -44,6 +45,7 @@ struct PlanReviewView: View {
         self.store = store
         self.plan = plan
         self.approveOnly = approveOnly
+        _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
         expiration = plan.expirationDate
         actions = PlanActionSummary(plan: plan)
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
@@ -61,13 +63,16 @@ struct PlanReviewView: View {
     private var busy: Bool { running || discarding }
     private var reviewExpired: Bool { deadlineReached || (expiration ?? .distantPast) <= Date() }
     private var readingDetails: Bool { details != nil }
+    private var locationIssue: SavedLocationIssue? {
+        store.reviewLocationIssue(for: plan, observedIssue: savedLocationIssue)
+    }
     private var readingOutsideAppReview: Bool {
         if case .outsideAppReview = details { return true }
         return false
     }
     private var canConfirm: Bool {
         !busy && !finished && !approvedElsewhere && !readingDetails && !store.cleaning && !invalidReview &&
-            !sourceChanged && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
+            !sourceChanged && locationIssue == nil && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
     }
     private var groupsActions: Bool { actions.tallies.count > 1 }
     private var showsItemSearch: Bool { !finished && plan.items.count > 12 }
@@ -78,7 +83,10 @@ struct PlanReviewView: View {
     }
     private var title: String {
         if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
-        if approvedElsewhere { return reviewExpired ? "Review expired" : "Waiting for the client" }
+        if approvedElsewhere {
+            if reviewExpired { return "Review expired" }
+            return locationIssue == nil ? "Waiting for the client" : "Review unavailable"
+        }
         if !plan.duplicateKeepPaths.isEmpty { return "Review duplicate copies" }
         return appReset ? "Review app data" : appRemoval ? "Review the removal" : "Review the cleanup"
     }
@@ -88,7 +96,10 @@ struct PlanReviewView: View {
             if (result?.unprocessed ?? 0) > 0 { return "Cleanup stopped. Completed actions and files left unprocessed are shown below." }
             return "The result for each selected item is shown below."
         }
-        if approvedElsewhere && !reviewExpired { return "This review is approved. The requesting client can run it until it expires." }
+        if approvedElsewhere && !reviewExpired {
+            return locationIssue == nil ? "This review is approved. The requesting client can run it until it expires." :
+                "The requesting client needs a new review for this location."
+        }
         return approveOnly ? "Approval lets the requesting client run these actions. Every item is checked again first." : "Check the files and locations before anything changes."
     }
 
@@ -106,6 +117,7 @@ struct PlanReviewView: View {
             }
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
             .task(id: expirationCheck) { await observeExpiration() }
+            .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
                 expirationCheck &+= 1
             }
@@ -226,10 +238,13 @@ struct PlanReviewView: View {
                             "Review expired. Close it and prepare a new review from your selection.",
                           systemImage: "clock")
                         .foregroundStyle(EbbTheme.warning)
-                } else if approvedElsewhere || (finished && approveOnly) {
-                    Text("No files changed here. The requesting client can run the approved review.")
                 } else if let result {
                     Text(PlanActionSummary.completionNote(for: result))
+                } else if let locationIssue, !finished {
+                    Label(PlanReviewError.location(locationIssue).localizedDescription, systemImage: "externaldrive.badge.exclamationmark")
+                        .foregroundStyle(EbbTheme.warning).help(locationIssue.root)
+                } else if approvedElsewhere || (finished && approveOnly) {
+                    Text("No files changed here. The requesting client can run the approved review.")
                 } else {
                     Text(actions.recoveryNote).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                 }
@@ -240,7 +255,7 @@ struct PlanReviewView: View {
                 HStack(spacing: 10) {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
-                            .toggleStyle(.checkbox).lineLimit(2).disabled(busy || reviewExpired || invalidReview || sourceChanged)
+                            .toggleStyle(.checkbox).lineLimit(2).disabled(busy || reviewExpired || invalidReview || sourceChanged || locationIssue != nil)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -254,7 +269,12 @@ struct PlanReviewView: View {
                 }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
-                if sourceChanged {
+                if locationIssue != nil && !finished {
+                    Button("Choose location…") {
+                        store.reviewLocationOwner = store.client
+                        dismiss()
+                    }.disabled(busy || store.working || store.client == nil)
+                } else if sourceChanged {
                     Button("Scan current location") {
                         let client = store.client
                         dismiss()

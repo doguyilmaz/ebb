@@ -9,6 +9,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     var inspect: (String) -> Void = { _ in }
     var showLocations: () -> Void = {}
     var canChangeSelection: () -> Bool = { true }
+    var sourceUnavailable = false
     weak var table: CleanupOutlineView?
     weak var scroll: NativeFileScrollView?
     private var previous: [[EbbCore.FindingView]] = []
@@ -132,7 +133,8 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         button.state = selected.isEmpty ? .off : selected == node.eligibleIDs ? .on : .mixed
         button.setAccessibilityLabel("Select \(node.title) for review")
         button.setAccessibilityHelp(node.eligibleIDs.isEmpty ? "This row contains items kept out of cleanup or guidance." :
-            interactive ? nil : "Load the current cleanup list before changing selections.")
+            interactive ? nil : sourceUnavailable ? "Choose a location and scan again to change this selection." :
+                "Load the current cleanup list before changing selections.")
     }
     private func refreshChecks() {
         guard let table else { return }

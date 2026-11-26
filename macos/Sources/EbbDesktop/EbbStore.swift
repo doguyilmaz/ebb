@@ -165,6 +165,7 @@ final class EbbStore: ObservableObject {
     @Published var showServiceSettings = false
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
+    weak var reviewLocationOwner: EbbClient?
     var volumeUnmounts: AnyCancellable?
     var unmountedScanVolumes: Set<String> = []
     var savedLocationCheck: Task<Void, Never>?
@@ -310,6 +311,7 @@ final class EbbStore: ObservableObject {
         cancelReviewRefresh()
         showServiceSettings = false
         pendingStorageAction = nil
+        reviewLocationOwner = nil
         showStoragePicker = false
         pendingPaletteDestination = nil
         commandSearchOwner = nil
@@ -577,6 +579,7 @@ final class EbbStore: ObservableObject {
         guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
         guard plan.isUnexpired else { throw PlanReviewError.unavailable }
+        if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
         cleaning = true
         liveOperations.cleanup = nil
         defer { cleaning = false }
@@ -587,6 +590,7 @@ final class EbbStore: ObservableObject {
             return nil
         }
         guard plan.isUnexpired else { throw PlanReviewError.unavailable }
+        if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
         let outcome = try await client.executePlan(plan.id)
         guard self.client === client else { return outcome }
         folderDuplicateSearch.invalidate()

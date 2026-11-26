@@ -12,6 +12,7 @@ struct DashboardCleanupView: View {
     private var reviewableCount: Int { store.findings.lazy.filter(\.canReview).count }
     private func explanation(count: Int, hasSuggestions: Bool) -> String {
         if hasSuggestions {
+            if locationUnavailable { return "\(count.formatted()) saved \(count == 1 ? "suggestion" : "suggestions")" }
             return "\(count.formatted()) \(count == 1 ? "suggestion" : "suggestions") to review"
         }
         if locationUnavailable {
@@ -53,7 +54,7 @@ struct DashboardCleanupView: View {
                 }.buttonStyle(EbbButtonStyle()).fixedSize()
                 Spacer(minLength: 0)
                 if hasSuggestions {
-                    Button("Review suggestions") {
+                    Button(locationUnavailable ? "View suggestions" : "Review suggestions") {
                         guard isCurrent, phase == .ready, !store.working else { return }
                         store.showCleanup()
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()

@@ -7,19 +7,26 @@ struct FindingInspectorView: View {
     @Binding var page: FindingInspectorPage
     let locationsState: FindingLocationsState
     let scope: CleanupReviewScope
+    let sourceUnavailable: Bool
     let showSummary: (() -> Void)?
     @State private var ignoring = false
     @State private var showsNote = false
     @State private var locationScope: FindingLocationsScope = .all
 
     init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState,
-         scope: CleanupReviewScope? = nil, showSummary: (() -> Void)? = nil) {
+         scope: CleanupReviewScope? = nil, sourceUnavailable: Bool = false, showSummary: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; _page = page
         self.locationsState = locationsState
         self.scope = scope ?? store.cleanupReviewScope
+        self.sourceUnavailable = sourceUnavailable
         self.showSummary = showSummary
     }
     private var ignored: Bool { finding.ignored }
+
+    private var revealLocation: ((String) -> Void)? {
+        guard !sourceUnavailable else { return nil }
+        return store.revealSavedPath
+    }
 
     var body: some View {
         let client = store.client
@@ -53,13 +60,14 @@ struct FindingInspectorView: View {
             WorkspaceDivider()
             if page == .locations {
                 FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
-                    reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope, state: locationsState, reveal: store.reveal)
+                    reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope, state: locationsState,
+                    reveal: revealLocation)
             } else {
                 WorkspaceScrollView {
                     FindingDetailView(store: store, finding: finding, context: page == .details ? .details : .inspector,
                         showLocations: { locationScope = .all; page = .locations },
                         showProtectedLocations: { locationScope = .protected; page = .locations },
-                        showReviewLocations: { locationScope = .forReview; page = .locations })
+                        showReviewLocations: { locationScope = .forReview; page = .locations }, sourceUnavailable: sourceUnavailable)
                         .padding(CleanupWorkspaceMetrics.inspectorInset)
                         .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel,
                             bottomPadding: CleanupWorkspaceMetrics.inspectorInset).frame(width: 0, height: 0))
@@ -72,12 +80,12 @@ struct FindingInspectorView: View {
                         let undo = ignored
                         Task {
                             guard !Task.isCancelled, store.client === client, store.cleanupReviewScope == scope,
-                                  store.canReviewCleanupFindings else { return }
+                                  store.canAnnotateCleanupFindings else { return }
                             ignoring = true
                             await store.ignore(finding, undo: undo)
                             ignoring = false
                         }
-                    }.buttonStyle(.borderless).disabled(ignoring || !store.canReviewCleanupFindings || store.working)
+                    }.buttonStyle(.borderless).disabled(ignoring || !store.canAnnotateCleanupFindings || store.working)
                     if store.client == nil && finding.canReview {
                         Text("Connect to prepare a review.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                     }

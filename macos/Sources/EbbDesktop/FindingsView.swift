@@ -5,7 +5,18 @@ struct FindingsView: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: FindingsState
     @StateObject private var loadingGate = DelayedLoadingGate()
-    init(store: EbbStore) { self.store = store; state = store.findingsState }
+    @State private var savedLocationIssue: SavedLocationIssue?
+
+    init(store: EbbStore) {
+        self.store = store
+        state = store.findingsState
+        _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
+    }
+
+    private var sourceIssue: SavedLocationIssue? {
+        guard let savedLocationIssue, savedLocationIssue.root == store.status?.last?.root else { return nil }
+        return savedLocationIssue
+    }
 
     var body: some View {
         let all = state.showIgnored ? state.all : store.findings
@@ -52,10 +63,11 @@ struct FindingsView: View {
                         canChangeSelection: {
                             scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
                         },
-                        inspect: state.inspect, showLocations: { state.inspectorPage = .locations })
+                        inspect: state.inspect, showLocations: { state.inspectorPage = .locations }, sourceUnavailable: sourceIssue != nil)
                     WorkspaceDivider()
                     CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: Set(listed.map(\.id)),
-                        showsSelection: state.showsSelection, toggleSelectionView: { state.showsSelection.toggle() })
+                        showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil,
+                        toggleSelectionView: { state.showsSelection.toggle() })
                 }.frame(width: 420)
                 WorkspaceDivider(axis: .vertical)
                 if let inspected {
@@ -63,11 +75,11 @@ struct FindingsView: View {
                     switch inspected.content {
                     case .finding(let finding):
                         FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
-                            locationsState: state.locations, scope: scope, showSummary: showSummary).id(finding.id)
+                            locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil, showSummary: showSummary).id(finding.id)
                     case .category(let group):
                         if group.findings.count == 1, let finding = group.findings.first {
                             FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
-                                locationsState: state.locations, scope: scope, showSummary: showSummary).id(finding.id)
+                                locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil, showSummary: showSummary).id(finding.id)
                         } else {
                             CleanupCategoryInspector(store: store, group: group, scope: scope, showSummary: showSummary) { key in
                                 state.expandedGroups.insert(group.category); state.inspect(key)
@@ -75,7 +87,7 @@ struct FindingsView: View {
                         }
                     }
                 } else if !listed.isEmpty {
-                    CleanupFindingsSummary(findings: listed, showsSelection: state.showsSelection)
+                    CleanupFindingsSummary(findings: listed, showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil)
                 } else {
                     emptyPanel(hasItems: !all.isEmpty)
                 }
@@ -84,6 +96,7 @@ struct FindingsView: View {
                 .padding(.horizontal, StorageWorkspaceLayout.inset)
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
+            .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
     }
@@ -118,6 +131,7 @@ struct FindingsView: View {
     }
 
     private func subtitle(hasRows: Bool) -> String {
+        if let sourceIssue { return sourceIssue.title + ". Showing the saved scan." }
         if hasRows, state.read.error != nil { return "Couldn’t refresh cleanup items. Showing the previous list." }
         if hasRows, !store.cleanupFindingsAreCurrent { return "Showing the previous list while cleanup items refresh." }
         return "Choose what to review. Your files stay in place until you confirm."

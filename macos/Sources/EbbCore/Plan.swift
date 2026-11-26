@@ -1,6 +1,16 @@
 import Foundation
 
 public struct Plan: Codable, Sendable, Equatable, Identifiable {
+    public struct ScanLocation: Codable, Sendable, Equatable {
+        public let path: String
+        public let identity: String
+
+        public init(path: String, identity: String) {
+            self.path = path
+            self.identity = identity
+        }
+    }
+
     public let id: String
     public let created: String
     public let expires: String
@@ -11,9 +21,11 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
     public let approved: Bool
     public let duplicateKeepPaths: [String]
     public let appReview: AppReviewScope?
+    public let scanLocation: ScanLocation?
 
     public init(id: String, created: String, expires: String, source: String, items: [PlanItem] = [], bytes: UInt64 = 0,
-                needsApproval: Bool = false, approved: Bool = false, duplicateKeepPaths: [String] = [], appReview: AppReviewScope? = nil) {
+                needsApproval: Bool = false, approved: Bool = false, duplicateKeepPaths: [String] = [], appReview: AppReviewScope? = nil,
+                scanLocation: ScanLocation? = nil) {
         self.id = id
         self.created = created
         self.expires = expires
@@ -24,9 +36,10 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
         self.approved = approved
         self.duplicateKeepPaths = duplicateKeepPaths
         self.appReview = appReview
+        self.scanLocation = scanLocation
     }
 
-    private enum CodingKeys: String, CodingKey { case id, created, expires, source, items, bytes, needsApproval, approved, duplicateKeepPaths, appReview }
+    private enum CodingKeys: String, CodingKey { case id, created, expires, source, items, bytes, needsApproval, approved, duplicateKeepPaths, appReview, scanLocation }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -40,5 +53,6 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
         approved = try c.decodeIfPresent(Bool.self, forKey: .approved) ?? false
         duplicateKeepPaths = try decodeArray(String.self, from: c, forKey: .duplicateKeepPaths)
         appReview = try c.decodeIfPresent(AppReviewScope.self, forKey: .appReview)
+        scanLocation = try c.decodeIfPresent(ScanLocation.self, forKey: .scanLocation)
     }
 }

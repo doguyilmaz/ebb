@@ -8,7 +8,7 @@ struct FindingLocationsPanel: View {
     @Binding var scope: FindingLocationsScope
     @Binding var query: String
     @Binding var byName: Bool
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     let retry: () -> Void
 
     var body: some View {

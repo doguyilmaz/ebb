@@ -7,6 +7,7 @@ struct CleanupReviewButton: View {
     let scope: CleanupReviewScope
     let title: String
     var checkedIDs: Set<String>? = nil
+    @State private var locationIssue: SavedLocationIssue? = nil
     var body: some View {
         let client = store.client
         Button(title) {
@@ -16,9 +17,16 @@ struct CleanupReviewButton: View {
                 guard !Task.isCancelled, canPrepare(on: client) else { return }
                 await store.plan(request)
             }
-        }.disabled(selection.isEmpty || !store.canReviewCleanupFindings || store.working)
-            .help(store.canReviewCleanupFindings ? "Review exactly these cleanup items before anything changes." :
-                "Load the current cleanup list before preparing a review.")
+        }.disabled(selection.isEmpty || !store.canReviewCleanupFindings || store.working || sourceUnavailable)
+            .help(sourceUnavailable ? "Choose a location and scan again before preparing a review." :
+                  store.canReviewCleanupFindings ? "Review exactly these cleanup items before anything changes." :
+                  "Load the current cleanup list before preparing a review.")
+            .onReceive(store.liveScan.$savedLocationIssue) { locationIssue = $0 }
+    }
+
+    private var sourceUnavailable: Bool {
+        guard let locationIssue else { return false }
+        return locationIssue.root == store.status?.last?.root
     }
 
     private func canPrepare(on client: EbbClient) -> Bool {

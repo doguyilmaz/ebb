@@ -4,7 +4,7 @@ import SwiftUI
 /// Bounded, scan-recorded context. No filesystem reads or sorting on selection.
 struct FindingLocationsPreview: View {
     let targets: [Target]
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     let showAll: () -> Void
 
     var body: some View {
@@ -29,8 +29,8 @@ struct FindingLocationsPreview: View {
                     }
                     Text(DiskFormat.bytes(target.bytes)).font(.system(size: 13, weight: .medium))
                         .monospacedDigit().foregroundStyle(EbbTheme.secondary).fixedSize()
-                    Button { reveal(target.path) } label: { Image(systemName: "arrow.up.forward.square") }
-                        .buttonStyle(.borderless).disabled(!(target.path as NSString).isAbsolutePath)
+                    Button { reveal?(target.path) } label: { Image(systemName: "arrow.up.forward.square") }
+                        .buttonStyle(.borderless).disabled(reveal == nil || !(target.path as NSString).isAbsolutePath)
                         .accessibilityLabel("Show \(target.cleanupLocationName) in Finder").help("Show in Finder")
                 }.frame(minHeight: 32).accessibilityElement(children: .contain)
             }

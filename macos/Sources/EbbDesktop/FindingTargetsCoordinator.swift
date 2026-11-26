@@ -5,7 +5,7 @@ import EbbCore
 final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     weak var table: NativeFileTableView?
     weak var scroll: NativeFileScrollView?
-    var reveal: (String) -> Void = { _ in }
+    var reveal: ((String) -> Void)?
     private var targets: [Target] = []
     private var contextKey: String?
     private(set) var isDetached = false
@@ -20,7 +20,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             let range = table.rows(in: table.visibleRect)
             if range.location != NSNotFound { for row in range.location..<range.upperBound {
                 if let cell = table.view(atColumn: 2, row: row, makeIfNecessary: false) as? FindingRevealCell {
-                    cell.button.isEnabled = value && (cell.path as NSString?)?.isAbsolutePath == true
+                    cell.button.isEnabled = value && reveal != nil && (cell.path as NSString?)?.isAbsolutePath == true
                 }
             } }
         }
@@ -64,7 +64,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             cell.identifier = id
             cell.path = target.path
             cell.button.target = self; cell.button.action = #selector(revealButton(_:))
-            cell.button.isEnabled = interactive && (target.path as NSString).isAbsolutePath
+            cell.button.isEnabled = interactive && reveal != nil && (target.path as NSString).isAbsolutePath
             cell.button.setAccessibilityLabel("Show \(target.cleanupLocationName) in Finder")
             return cell
         }
@@ -79,7 +79,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         let menu = NSMenu()
         let copy = NSMenuItem(title: "Copy location", action: #selector(copyLocation(_:)), keyEquivalent: "")
         copy.representedObject = targets[row].path; copy.target = self; menu.addItem(copy)
-        if (targets[row].path as NSString).isAbsolutePath {
+        if reveal != nil, (targets[row].path as NSString).isAbsolutePath {
             let item = NSMenuItem(title: "Show in Finder", action: #selector(revealLocation(_:)), keyEquivalent: "")
             item.representedObject = targets[row].path; item.target = self; menu.addItem(item)
         }
@@ -103,7 +103,7 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
     }
     @objc func revealCurrent(_ sender: Any?) { if let row = table?.selectedRow { show(row: row) } }
     private func show(row: Int) { if targets.indices.contains(row) { show(path: targets[row].path) } }
-    private func show(path: String) { if (path as NSString).isAbsolutePath, isCurrentLocation(path) { reveal(path) } }
+    private func show(path: String) { if (path as NSString).isAbsolutePath, isCurrentLocation(path) { reveal?(path) } }
     private func isCurrentLocation(_ path: String) -> Bool {
         !isDetached && interactive && targets.contains { $0.path == path }
     }
@@ -120,6 +120,6 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             table.contextMenuProvider = nil; table.keyHandler = nil
             table.target = nil; table.doubleAction = nil; table.dataSource = nil; table.delegate = nil; table.reloadData()
         }
-        table = nil; scroll = nil; targets = []; contextKey = nil; hasSnapshot = false; reveal = { _ in }
+        table = nil; scroll = nil; targets = []; contextKey = nil; hasSnapshot = false; reveal = nil
     }
 }
