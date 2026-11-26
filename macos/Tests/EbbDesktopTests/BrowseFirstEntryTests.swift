@@ -957,6 +957,70 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testClearingAFileFilterReturnsToTheSameViewportAndDraft() async throws {
+        let path = "/scan"
+        let longName = "Board — Đặng Thị Ngọc Hân — \(String(repeating: "版本", count: 28)) — approved v12.pdf"
+        let files = (0..<100).map { index in
+            let name = index == 3 ? longName : "Delivery \(index).mov"
+            let bytes = UInt64(200 - index) << 20
+            return FileItem(path: path + "/" + name, name: name, kind: "file", alloc: bytes, bytes: bytes, files: 1, modified: 1)
+        }
+        for (mode, live, dark) in [(ExplorerMode.list, true, true), (.list, false, false), (.files, true, false)] {
+            await DesktopTransport.shared.reset()
+            await DesktopTransport.shared.listDirectory(path, items: files)
+            let store = try fixture(path: path)
+            if !live { store.engineCapabilities = [] }
+            store.section = .explore
+            let suite = "ebb.browse-file-filter-viewport." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: dark ? 1200 : 1380, height: dark ? 740 : 900))
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            defer { window.contentView = nil }
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == files.count }
+            let table = try XCTUnwrap(table(in: host))
+            XCTAssertEqual(table.numberOfRows, files.count)
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let frame = scroll.convert(scroll.bounds, to: host)
+            let draft = files[67].path
+            store.selectedPaths = [draft]
+            table.scrollRowToVisible(67)
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let position = scroll.contentView.bounds.minY
+            XCTAssertGreaterThan(position, 500)
+
+            if mode == .list && live { await DesktopTransport.shared.holdOverviewRead("directory") }
+            store.exploreState.filter = "Board"
+            if mode == .list && live {
+                await DesktopTransport.shared.waitUntilHeld()
+                host.layoutSubtreeIfNeeded()
+                XCTAssertFalse(table.isEnabled)
+                XCTAssertEqual(scroll.contentView.bounds.minY, position, accuracy: 1)
+                XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
+                await DesktopTransport.shared.release()
+            }
+
+            await waitForLayout(in: host) { table.numberOfRows == 1 && table.isEnabled }
+            XCTAssertEqual(table.numberOfRows, 1)
+            XCTAssertEqual((table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)?.check.filePath, files[3].path)
+            XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
+
+            store.exploreState.filter = "Missing filename"
+            await waitForLayout(in: host) { table.numberOfRows == 0 && table.isEnabled }
+            XCTAssertEqual(table.numberOfRows, 0)
+            store.exploreState.filter = ""
+            await waitForLayout(in: host) { table.numberOfRows == files.count && table.isEnabled }
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertEqual(table.numberOfRows, files.count)
+            XCTAssertEqual(scroll.contentView.bounds.minY, position, accuracy: 1, mode.rawValue)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
+            XCTAssertEqual(store.selectedPaths, [draft])
+            await store.stop()
+        }
+    }
+
     private func table(in host: NSView) -> NativeFileTableView? {
         AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first
     }

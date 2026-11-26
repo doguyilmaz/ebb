@@ -16,10 +16,12 @@ final class NativeFileScrollView: NSScrollView {
 
     override func layout() {
         super.layout()
-        guard let saved = restoration, contentSize.height > 0, documentView != nil else { return }
+        guard restoration != nil, contentSize.height > 0, let documentView else { return }
+        // Constrain against the post-reload document, with scroll callbacks
+        // suppressed while AppKit is still laying out its new rows.
+        documentView.layoutSubtreeIfNeeded()
+        guard let saved = restoration else { return }
         restoration = nil
-        // AppKit finishes resizing its document before the saved position is
-        // applied. A reload's intermediate clip bounds must not overwrite it.
         var bounds = contentView.constrainBoundsRect(NSRect(origin: NSPoint(x: 0, y: saved.position), size: contentView.bounds.size))
         if let row = saved.revealedRow {
             if row.minY < bounds.minY { bounds.origin.y = row.minY }

@@ -214,7 +214,8 @@ struct ExploreView: View {
 
     private var fileList: some View {
         let query = directoryQuery
-        return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
+        return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
+            filter: state.filter, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
             state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
         }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
             showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query),

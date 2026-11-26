@@ -70,6 +70,44 @@ final class NativeTableTests: XCTestCase {
         XCTAssertEqual(state.tablePositions["/scan|list"] ?? -1, 1200, accuracy: 1)
     }
 
+    func testSameFilterRestoresItsOwnPositionWhenReopeningTheTable() throws {
+        let state = ExploreState()
+        let key = "/scan|list"
+        let items = (0..<150).map { item("Report-\($0)", size: UInt64($0)) }
+        let (container, coordinator, table) = try scrollFixture(state: state)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        defer { window.contentView = nil }
+        window.contentView = container
+        coordinator.update(items: items, key: key)
+        container.layoutSubtreeIfNeeded()
+        table.scrollRowToVisible(85)
+        container.scroll.reflectScrolledClipView(container.scroll.contentView)
+        let unfiltered = container.scroll.contentView.bounds.minY
+        XCTAssertGreaterThan(unfiltered, 500)
+
+        state.filter = "Report"
+        coordinator.update(items: items, key: key, filter: state.filter)
+        container.layoutSubtreeIfNeeded()
+        XCTAssertEqual(container.scroll.contentView.bounds.minY, 0, accuracy: 1)
+        table.scrollRowToVisible(35)
+        container.scroll.reflectScrolledClipView(container.scroll.contentView)
+        let filtered = container.scroll.contentView.bounds.minY
+        XCTAssertGreaterThan(filtered, 500)
+        XCTAssertLessThan(filtered, unfiltered)
+
+        coordinator.close()
+        let (reopened, restored, _) = try scrollFixture(state: state)
+        window.contentView = reopened
+        restored.update(items: items, key: key, filter: state.filter)
+        reopened.layoutSubtreeIfNeeded()
+        XCTAssertEqual(reopened.scroll.contentView.bounds.minY, filtered, accuracy: 1)
+        state.filter = ""
+        restored.update(items: items, key: key, filter: state.filter)
+        reopened.layoutSubtreeIfNeeded()
+        XCTAssertEqual(reopened.scroll.contentView.bounds.minY, unfiltered, accuracy: 1)
+    }
+
     func testParentReturnRevealsTheDepartedFolderAndPreservesCleanupSelection() throws {
         let state = ExploreState()
         var selected: Set<String> = ["/other/keep"]

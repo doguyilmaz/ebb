@@ -17,9 +17,14 @@ final class ExploreState: ObservableObject {
     var tableSortColumn = "size"
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
+    private var filteredTablePositions: [String: CGFloat] = [:]
     private var contentsPositions: [String: CGFloat] = [:]
     private var contentsPositionOrder: [String] = []
-    @Published var filter = ""
+    @Published var filter = "" {
+        didSet {
+            if filter != oldValue { filteredTablePositions.removeAll() }
+        }
+    }
     @Published var folderOrder: ExploreFolderOrder = .largest
     @Published var largeFiles: LargeFilesPhase = .idle
     var cachedLargeFiles: (query: LargeFilesQuery, items: [FileItem])?
@@ -31,6 +36,19 @@ final class ExploreState: ObservableObject {
     var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []
     @Published var detailTarget: PathDetailTarget?
     @Published var folderFailure: ExplorerFolderFailure?
+
+    func tablePosition(for context: String, filter displayedFilter: String) -> CGFloat {
+        if displayedFilter.isEmpty { return tablePositions[context] ?? 0 }
+        return filter == displayedFilter ? (filteredTablePositions[context] ?? 0) : 0
+    }
+
+    func rememberTablePosition(_ position: CGFloat, for context: String, filter displayedFilter: String) {
+        if displayedFilter.isEmpty {
+            tablePositions[context] = position
+        } else if filter == displayedFilter {
+            filteredTablePositions[context] = position
+        }
+    }
 
     func contentsPosition(for path: String) -> CGFloat { contentsPositions[path] ?? 0 }
 

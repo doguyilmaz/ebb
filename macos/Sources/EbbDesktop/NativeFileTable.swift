@@ -7,6 +7,7 @@ struct NativeFileTable: NSViewRepresentable {
     let state: ExploreState
     let contextKey: String
     let basePath: String
+    let filter: String
     let showsFileCount: Bool
     @Binding var selection: Set<String>
     let open: (String) -> Void
@@ -44,6 +45,6 @@ struct NativeFileTable: NSViewRepresentable {
         context.coordinator.open = open
         context.coordinator.inspect = inspect
         context.coordinator.reveal = reveal
-        context.coordinator.update(items: items, key: contextKey, directory: directoryQuery)
+        context.coordinator.update(items: items, key: contextKey, directory: directoryQuery, filter: filter)
     }
 }

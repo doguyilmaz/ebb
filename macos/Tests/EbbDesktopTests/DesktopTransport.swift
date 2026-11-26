@@ -159,16 +159,21 @@ actor DesktopTransport {
             var health: [String: Any] = ["ok": true, "version": "0.2.0", "allowed": true]
             if let capabilities { health["capabilities"] = capabilities }
             object = health
-        case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
+        case "children", "files":
+            if let fixture = directoryItems[path] {
+                return try JSONEncoder().encode(ChildrenResponse(path: path, items: fixture))
+            }
+            object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "directory":
             let items: [[String: Any]]
             if let fixture = directoryItems[path] {
-                items = try JSONSerialization.jsonObject(with: JSONEncoder().encode(fixture)) as? [[String: Any]] ?? []
+                let matches = term.isEmpty ? fixture : fixture.filter { $0.name.localizedCaseInsensitiveContains(term) }
+                items = try JSONSerialization.jsonObject(with: JSONEncoder().encode(matches)) as? [[String: Any]] ?? []
             } else {
                 items = path == emptyDirectoryPath ? [] :
                     [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]]
             }
-            object = ["path": path, "items": items, "total": items.count, "matched": items.count, "truncated": false, "unreadable": 0, "changed": 0]
+            object = ["path": path, "items": items, "total": directoryItems[path]?.count ?? items.count, "matched": items.count, "truncated": false, "unreadable": 0, "changed": 0]
         case "search":
             object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
             if term == "next-snapshot" { object["scanId"] = "later-scan" }
