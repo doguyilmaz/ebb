@@ -4,18 +4,38 @@ import SwiftUI
 struct PathDetailView: View {
     @ObservedObject var store: EbbStore
     let target: PathDetailTarget
-    let prepareReview: () -> Void
+    let openedByKeyboard: Bool
+    let close: () -> Void
     private var path: String { target.path }
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var state = PathDetailState()
     @State private var revision = 0
+    @FocusState private var backFocused: Bool
 
     var body: some View {
-        PathDetailPanel(store: store, state: state, path: path, layout: target.layout,
-            dismiss: { dismiss() }, retry: { revision += 1 }, review: prepareReview)
-            .task(id: PathDetailRequestID(path: path, client: store.client, revision: revision, resultsRevision: store.resultsRevision)) {
-                await state.load(client: store.client, path: path)
-            }
-            .onDisappear { state.cancel() }
+        VStack(alignment: .leading, spacing: 10) {
+            TogglePaneButton(title: "Back to Browse", symbol: "chevron.left", focused: backFocused, action: close)
+                .focused($backFocused).keyboardShortcut(.cancelAction).accessibilityIdentifier("browse.close-path-detail")
+                .padding(.horizontal, 16)
+            PathDetailPanel(store: store, state: state, path: path, layout: target.layout,
+                dismiss: close, retry: { revision += 1 }, review: prepareReview)
+        }
+        .frame(maxWidth: 930, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, StorageWorkspaceLayout.inset)
+        .padding(.top, 14).padding(.bottom, StorageWorkspaceLayout.bottomInset)
+        .background(EbbTheme.paper)
+        .onAppear { if openedByKeyboard { backFocused = true } }
+        .task(id: PathDetailRequestID(path: path, client: store.client, revision: revision, resultsRevision: store.resultsRevision)) {
+            await state.load(client: store.client, path: path)
+        }
+        .onDisappear { state.cancel() }
+    }
+
+    private func prepareReview() {
+        guard let review = BrowseDetailReview(store: store, path: path) else { return }
+        Task {
+            guard store.section == .explore, store.exploreState.detailTarget == target else { return }
+            await review.open(in: store)
+        }
     }
 }

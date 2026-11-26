@@ -1,30 +1,20 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
 struct EbbWorkspaceView: View {
     @ObservedObject var store: EbbStore
     @State private var savedLocationIssue: SavedLocationIssue?
+    @State private var detailTarget: PathDetailTarget?
+    @State private var returnDetailFocus: (() -> Void)?
+    @State private var detailOpenedByKeyboard = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             WorkspaceNavigation(selection: $store.section)
             VStack(spacing: 0) {
-                ZStack {
-                    content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.displayedSection)
-                        .disabled(store.expandedChart != nil)
-                        .opacity(store.expandedChart == nil ? 1 : 0)
-                        .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)
-                        .allowsHitTesting(store.expandedChart == nil)
-                        .accessibilityHidden(store.expandedChart != nil)
-                    if let chart = store.expandedChart {
-                        ExpandedChartPane(store: store, chart: chart)
-                            .transition(.asymmetric(insertion: .opacity, removal: .identity))
-                    }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.expandedChart)
-
+                pane
                 statusBar
             }
         }.font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
@@ -33,6 +23,76 @@ struct EbbWorkspaceView: View {
             .toolbar { WorkspaceToolbar(store: store) }
             .modifier(BrewReviewHost(store: store))
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
+            .onReceive(store.exploreState.$detailTarget.removeDuplicates(), perform: showDetail)
+    }
+
+    private var pane: some View {
+        let covered = detailTarget != nil
+        let exitDetails: (() -> Void)? = covered ? { closeDetail() } : nil
+        let dismissNativeCover: @MainActor () -> Void = { closeDetail() }
+        return ZStack {
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.displayedSection)
+                .disabled(store.expandedChart != nil)
+                .opacity(store.expandedChart == nil ? 1 : 0)
+                .animation(store.expandedChart == nil ? EbbMotion.fade(reduceMotion: reduceMotion) : nil, value: store.expandedChart == nil)
+                .allowsHitTesting(store.expandedChart == nil)
+                .accessibilityHidden(store.expandedChart != nil)
+            if let chart = store.expandedChart {
+                ExpandedChartPane(store: store, chart: chart, covered: covered)
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: store.expandedChart)
+            .opacity(covered ? 0 : 1)
+            .disabled(covered)
+            .allowsHitTesting(!covered)
+            .accessibilityHidden(covered)
+            .environment(\.browseDetailDismiss, covered ? dismissNativeCover : nil)
+            .overlay {
+                if let detailTarget {
+                    PathDetailView(store: store, target: detailTarget, openedByKeyboard: detailOpenedByKeyboard,
+                                   close: closeDetail).id(detailTarget.id)
+                }
+            }
+            .onExitCommand(perform: exitDetails)
+    }
+
+    private func showDetail(_ target: PathDetailTarget?) {
+        if target != nil && detailTarget == nil {
+            detailOpenedByKeyboard = NSApp.currentEvent?.type == .keyDown
+            if let view = store.workspaceWindow?.firstResponder as? NSView,
+               view is NativeFileTableView || view is DiskMapNSView {
+                let branch = (view as? DiskMapNSView).flatMap { map in
+                    map.hovered.map { map.regions[$0].part.hoverItem }
+                }
+                returnDetailFocus = { [weak view] in
+                    guard let view, let window = view.window, !view.isHiddenOrHasHiddenAncestor else { return }
+                    window.contentView?.layoutSubtreeIfNeeded()
+                    guard window.makeFirstResponder(view) else { return }
+                    if let map = view as? DiskMapNSView, let branch, let index = map.hoverIndices[branch] {
+                        map.highlight(index, animated: false, controlsCursor: false)
+                    }
+                }
+            }
+        } else if target == nil {
+            returnDetailFocus = nil
+        }
+        detailTarget = target
+    }
+
+    private func closeDetail() {
+        guard store.exploreState.detailTarget != nil else { return }
+        let restore = returnDetailFocus
+        store.exploreState.detailTarget = nil
+        if let restore {
+            // Restore the AppKit responder after SwiftUI uncovers the workspace.
+            DispatchQueue.main.async { [weak store] in
+                guard let store, store.section == .explore, store.exploreState.detailTarget == nil,
+                      store.reviewPlan == nil else { return }
+                restore()
+            }
+        }
     }
 
     private var statusBar: some View {
@@ -56,7 +116,7 @@ struct EbbWorkspaceView: View {
             }
             ReviewQueueButton(store: store).fixedSize()
             let selected = store.selectedPaths.count + store.selectedFindings.count
-            let reviewsInBrowse = store.displayedSection == .explore && store.expandedChart == nil
+            let reviewsInBrowse = store.displayedSection == .explore && (store.expandedChart == nil || detailTarget != nil)
             if selected > 0 && !reviewsInBrowse {
                 selectedAction(count: selected)
             } else if let last = store.status?.last {

@@ -14,6 +14,7 @@ final class EbbStore: ObservableObject {
                 paletteSearch.retireConnection()
                 unmountedScanVolumes.removeAll()
                 resetSavedLocationCheck()
+                exploreState.detailTarget = nil
                 exploreState.invalidateLargeFiles()
                 exploreState.invalidateDirectory()
                 duplicateChoices.resetResultChoices()
@@ -29,7 +30,10 @@ final class EbbStore: ObservableObject {
         didSet {
             guard oldValue != section else { return }
             expandedChart = nil
-            if section != .explore { exploreState.mapFocusRequest = nil }
+            if section != .explore {
+                exploreState.mapFocusRequest = nil
+                exploreState.detailTarget = nil
+            }
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
             if section != .apps { appsState.pendingURL = nil; appInspection.cancel() }

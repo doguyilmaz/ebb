@@ -39,7 +39,8 @@ final class PathDetailLayoutTests: XCTestCase {
                     let state = PathDetailState()
                     state.phase = phase; state.ages = agePhase
                     let panel = PathDetailPanel(store: EbbStore(), state: state, path: phase.details?.item.path ?? file.path, layout: layout, dismiss: {}, retry: {})
-                    let host = NSHostingView(rootView: panel.environment(\.colorScheme, scheme).background(Color(nsColor: .windowBackgroundColor)))
+                    let host = NSHostingView(rootView: panel.frame(width: layout.size.width, height: layout.size.height)
+                        .environment(\.colorScheme, scheme).background(Color(nsColor: .windowBackgroundColor)))
                     let size = host.fittingSize
                     XCTAssertEqual(size.width, layout.size.width, accuracy: 1, fixture)
                     XCTAssertEqual(size.height, layout.size.height, accuracy: 1, fixture)
@@ -81,11 +82,11 @@ final class PathDetailLayoutTests: XCTestCase {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             defer { window.contentView = nil }
             host.layoutSubtreeIfNeeded()
-            let initial = try RenderedViewText.frames(in: host, labels: ["Done", "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable", "Show in Finder", "Copy location"])
-            XCTAssertNotNil(initial["Done"])
+            let initial = try RenderedViewText.frames(in: host, labels: [item.name, "Add to cleanup", "Add a note", "Last modified", "Estimated reclaimable", "Show in Finder", "Copy location"])
+            XCTAssertNotNil(initial[item.name])
             XCTAssertNotNil(initial["Add to cleanup"])
-            let doneRegion = CGRect(x: PathDetailLayout.file.size.width - 90, y: 25, width: 75, height: 52)
-            let donePixels = try pixels(in: host, rect: doneRegion)
+            let titleRegion = CGRect(x: 84, y: 12, width: 260, height: 39)
+            let titlePixels = try pixels(in: host, rect: titleRegion)
             // A basic file's useful content fits without first-open scrolling.
             for label in ["Add a note", "Last modified", "Estimated reclaimable", "Copy location"] {
                 XCTAssertTrue(host.bounds.contains(try XCTUnwrap(initial[label], label)))
@@ -99,22 +100,21 @@ final class PathDetailLayoutTests: XCTestCase {
                 state.phase = phase
                 host.layoutSubtreeIfNeeded()
                 XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
-                let current = try RenderedViewText.frames(in: host, labels: ["Done"])
-                XCTAssertNotNil(current["Done"])
-                XCTAssertEqual(try pixels(in: host, rect: doneRegion), donePixels, "The Done control's painted region must not move during detail state changes")
+                XCTAssertEqual(try pixels(in: host, rect: titleRegion), titlePixels,
+                               "The title's painted region must not move during detail state changes")
             }
             store.togglePath(item.path)
             store.selectedPaths.insert("/SampleDisk/Another.zip")
             store.selectedFindings.insert("cache")
             host.layoutSubtreeIfNeeded()
-            let selected = try RenderedViewText.frames(in: host, labels: ["Remove from cleanup", "Review 3 selected", "Show in Finder", "Done"])
+            let selected = try RenderedViewText.frames(in: host, labels: ["Remove from cleanup", "Review 3 selected", "Show in Finder"])
             let primary = try XCTUnwrap(selected["Review 3 selected"])
             let remove = try XCTUnwrap(selected["Remove from cleanup"])
             let reveal = try XCTUnwrap(selected["Show in Finder"])
             let add = try XCTUnwrap(initial["Add to cleanup"])
             let initialReveal = try XCTUnwrap(initial["Show in Finder"])
             XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
-            XCTAssertEqual(try pixels(in: host, rect: doneRegion), donePixels)
+            XCTAssertEqual(try pixels(in: host, rect: titleRegion), titlePixels)
             // OCR reports the ink rather than the control frame and can vary
             // by a pixel around glyphs rendered in a changed window state.
             XCTAssertEqual(reveal.midX, initialReveal.midX, accuracy: 3)
@@ -196,4 +196,8 @@ final class PathDetailLayoutTests: XCTestCase {
         return try RenderedViewPixels.bytes(in: bitmap, pointSize: host.bounds.size, topRect: rect)
     }
 
+}
+
+private extension PathDetailLayout {
+    var size: CGSize { CGSize(width: self == .file ? 660 : 740, height: self == .file ? 408 : 560) }
 }

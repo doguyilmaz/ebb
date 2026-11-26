@@ -12,6 +12,7 @@ struct NativeDiskMap: NSViewRepresentable {
     var hoverLink: DiskMapHoverState? = nil
     var allowsLiveFileActions: () -> Bool = { true }
     var keyboardFocus: ((DiskMapNSView) -> Void)? = nil
+    @Environment(\.browseDetailDismiss) private var dismissCoveredDetails
 
     func makeNSView(context: Context) -> DiskMapNSView { DiskMapNSView() }
     func updateNSView(_ view: DiskMapNSView, context: Context) {
@@ -21,6 +22,7 @@ struct NativeDiskMap: NSViewRepresentable {
         view.inspect = inspect
         view.hover = hover
         view.escape = escape
+        view.dismissCoveredDetails = dismissCoveredDetails
         view.showContents = showContents
         view.allowsLiveFileActions = allowsLiveFileActions
         view.setInteractive(context.environment.isEnabled)

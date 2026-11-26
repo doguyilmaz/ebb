@@ -31,6 +31,8 @@ struct PathDetailPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            actions
+            WorkspaceDivider().padding(.horizontal, 24)
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let details = state.phase.details {
@@ -38,13 +40,11 @@ struct PathDetailPanel: View {
                     } else {
                         statusPanel
                     }
-                }.padding(.horizontal, 24).padding(.bottom, 12)
+                }.padding(.horizontal, 24).padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            WorkspaceDivider()
-            actions
         }
-        .frame(width: layout.size.width, height: layout.size.height)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
         .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
         .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
@@ -52,10 +52,12 @@ struct PathDetailPanel: View {
 
     private var header: some View {
         HStack(spacing: 16) {
-            Image(systemName: item?.kind == "dir" ? "folder.fill" : "doc")
+            let isFolder = item.map { $0.kind == "dir" } ?? (layout == .standard)
+            Image(systemName: isFolder ? "folder.fill" : "doc")
                 .font(.system(size: 25, weight: .medium)).foregroundStyle(EbbTheme.tide)
                 .frame(width: 50, height: 50)
                 .background(EbbTheme.tide.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                     .fixedSize(horizontal: false, vertical: true).help(name).accessibilityAddTraits(.isHeader)
@@ -65,7 +67,6 @@ struct PathDetailPanel: View {
             if let error = state.phase.refreshError {
                 Button("Retry details", action: retry).help(error).accessibilityHint(error)
             }
-            Button("Done", action: dismiss).keyboardShortcut(.cancelAction)
         }.padding(.horizontal, 24).frame(height: 94)
     }
 
@@ -163,7 +164,7 @@ struct PathDetailPanel: View {
             case .idle, .loading:
                 ProgressView("Reading details…").frame(maxWidth: .infinity)
             case .unavailable:
-                message("Connect to read details", description: "Close this window and reconnect to ebb, then try again.")
+                message("Connect to read details", description: "Reconnect to ebb, then open these details again.")
             case .failed(let error):
                 message("Details could not be read", description: error)
                 Button("Retry", action: retry)
@@ -220,7 +221,7 @@ struct PathDetailPanel: View {
                         .disabled(showingSavedData || !state.phase.isCurrent)
                 }
             }
-        }.padding(.horizontal, 24).frame(height: 62)
+        }.padding(.horizontal, 24).frame(height: 52)
     }
 
     private func message(_ title: String, description: String) -> some View {

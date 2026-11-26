@@ -1,7 +1,6 @@
 import EbbCore
 
-/// Wait for the detail sheet to close before presenting the workspace review.
-/// Only carry the selection the user saw, from the same scan and connection.
+/// Carry the selection the user saw, from the same scan and connection.
 @MainActor
 struct BrowseDetailReview {
     private let client: EbbClient

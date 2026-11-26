@@ -140,6 +140,10 @@ extension DiskMapNSView {
            let part = currentPart(action), part.node.kind < 3 { reveal(part.path) }
     }
     func handleKey(_ event: NSEvent) -> Bool {
+        if !isInteractive, event.keyCode == 53, let dismissCoveredDetails {
+            dismissCoveredDetails()
+            return true
+        }
         guard readyForInteraction else { return false }
         if event.keyCode == 126, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
             goUp(generation: generation, keyboard: true); return true

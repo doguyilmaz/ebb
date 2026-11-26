@@ -11,6 +11,7 @@ final class DiskMapNSView: NSView {
     var reveal: (String) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }
     var allowsLiveFileActions: () -> Bool = { true }
     var escape: (() -> Void)?
+    var dismissCoveredDetails: (@MainActor () -> Void)?
     var keyboardFocusOnLayout: ((DiskMapNSView) -> Void)? {
         didSet { if keyboardFocusOnLayout != nil { needsLayout = true } }
     }
@@ -361,6 +362,7 @@ final class DiskMapNSView: NSView {
         pathMorph = nil
         cleanupSelection = .constant([])
         open = { _ in }; inspect = { _ in }; hover = { _ in }; reveal = { _ in }; escape = nil; showContents = nil
+        dismissCoveredDetails = nil
         allowsLiveFileActions = { false }
     }
 }

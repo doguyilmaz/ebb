@@ -4,9 +4,11 @@ import SwiftUI
 struct ExpandedChartPane: View {
     @ObservedObject var store: EbbStore
     let chart: WorkspaceChart
+    var covered = false
 
     var body: some View {
-        VStack(spacing: 14) {
+        let restore: (() -> Void)? = covered ? nil : { store.expandedChart = nil }
+        return VStack(spacing: 14) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(chart.title).font(EbbTheme.title)
@@ -25,11 +27,11 @@ struct ExpandedChartPane: View {
                 }
                 Button { store.expandedChart = nil } label: {
                     Label("Restore layout", systemImage: "arrow.down.right.and.arrow.up.left").font(.system(size: 13, weight: .medium))
-                }.keyboardShortcut(.cancelAction).help("Restore layout · Esc")
+                }.keyboardShortcut(.cancelAction).disabled(covered).help("Restore layout · Esc")
             }
             plot.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity).background(EbbTheme.paper)
-            .onExitCommand { store.expandedChart = nil }
+            .onExitCommand(perform: restore)
             .accessibilityElement(children: .contain).accessibilityLabel("Expanded \(chart.title.lowercased())")
     }
 
