@@ -11,6 +11,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     let reveal: (String) -> Void
     var showsGroups = true
     var startsCollapsed = false
+    var revealComparisonOnMount = false
     var root: String?
     var openComparison: (() -> Void)?
     var filterHits: [String: DuplicateFilterHit] = [:]
@@ -23,6 +24,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         context.coordinator.reveal = reveal
         context.coordinator.showsGroups = showsGroups
         context.coordinator.startsCollapsed = startsCollapsed
+        context.coordinator.revealComparisonOnMount = revealComparisonOnMount
         context.coordinator.openComparison = openComparison
         context.coordinator.update(groups, root: root, filterHits: filterHits)
     }

@@ -49,6 +49,8 @@ struct DuplicateComparisonWorkspace: View {
                 let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
                 let showLocations = enlarged && !hasPreview
                 let showsOutline = !enlarged || !hasPreview
+                let canOpenExpandedCopies = enlarged && hasPreview
+                let showsExpandedCopies = canOpenExpandedCopies && choices.showingExpandedCopies
                 let identityHeight: CGFloat = showLocations ? 158 : 99
                 let fixedHeight = 2 * inset + 24 + spacing + identityHeight + spacing + 20 + (showsOutline ? 8 : 0)
                 let rowHeight = DuplicateFilesOutline.comparisonRowHeight
@@ -79,7 +81,7 @@ struct DuplicateComparisonWorkspace: View {
                             .disabled(!canReview || choices.skippedGroups.contains(group.id))
                             .help(choices.skippedGroups.contains(group.id) ? "Include this match first to review its extra copies."
                                   : "Review all extra copies of this match, including copies outside the comparison.")
-                        comparisonSizeButton
+                        comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 41) {
                         ForEach(copies) { copy in
@@ -98,6 +100,8 @@ struct DuplicateComparisonWorkspace: View {
                     HStack(spacing: 12) {
                         if showsOutline {
                             Text("All copies").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                        } else if canOpenExpandedCopies {
+                            expandedCopiesButton(showing: showsExpandedCopies)
                         }
                         Spacer()
                         if let filterPath = filterHit?.comparisonPath(keeping: keeper.path), filterPath != other.path {
@@ -119,9 +123,19 @@ struct DuplicateComparisonWorkspace: View {
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
                     if hasPreview {
-                        DuplicateComparisonPreviews(keeper: keeper, compared: other, bytes: group.size, resultTime: result.time,
-                            width: previewWidth, height: previewHeight, cache: choices.previews)
-                            .padding(.top, spacing)
+                        ZStack {
+                            DuplicateComparisonPreviews(keeper: keeper, compared: other, bytes: group.size, resultTime: result.time,
+                                width: previewWidth, height: previewHeight, cache: choices.previews)
+                                .opacity(showsExpandedCopies ? 0 : 1)
+                                .allowsHitTesting(!showsExpandedCopies)
+                                .disabled(showsExpandedCopies)
+                                .accessibilityHidden(showsExpandedCopies)
+                            if showsExpandedCopies {
+                                DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
+                                    revealComparisonOnMount: true, root: result.root, filterHits: filterHits)
+                                    .frame(width: contentWidth, height: previewHeight)
+                            }
+                        }.frame(width: contentWidth, height: previewHeight).padding(.top, spacing)
                     }
                 }.padding(.horizontal, 20).padding(.vertical, inset).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
@@ -181,9 +195,21 @@ struct DuplicateComparisonWorkspace: View {
         }
     }
 
-    @ViewBuilder private var comparisonSizeButton: some View {
-        if enlarged && location == nil && !scanDetails.isShown { resizeButton.keyboardShortcut(.cancelAction) }
+    @ViewBuilder private func comparisonSizeButton(closesCopiesFirst: Bool) -> some View {
+        if enlarged && !closesCopiesFirst && location == nil && !scanDetails.isShown { resizeButton.keyboardShortcut(.cancelAction) }
         else { resizeButton }
+    }
+
+    @ViewBuilder private func expandedCopiesButton(showing: Bool) -> some View {
+        let button = Button {
+            choices.showingExpandedCopies.toggle()
+        } label: {
+            Label(showing ? "Back to previews" : "Show all copies", systemImage: showing ? "chevron.left" : "list.bullet")
+        }
+        .buttonStyle(.borderless).font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.tide)
+        .accessibilityIdentifier("duplicates.expanded-copies")
+        if showing && location == nil && !scanDetails.isShown { button.keyboardShortcut(.cancelAction) }
+        else { button }
     }
 
     private var resizeButton: some View {

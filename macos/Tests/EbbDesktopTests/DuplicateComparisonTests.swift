@@ -236,6 +236,77 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(group.extraPaths(keeping: choices.kept[group.id]), [group.copies[0].path, group.copies[1].path])
     }
 
+    func testExpandedPhotoCopiesRevealTheComparedRowAndKeepThePreviewViewport() throws {
+        let match = group(1, count: 120, stamped: true)
+        let result = DuplicateResult(root: "/SampleDisk", time: "2026-11-26T10:00:00Z", groups: [match])
+        let choices = DuplicateChoices()
+        choices.comparisonExpanded = true
+        let kept = match.copies[0], compared = match.copies[95], next = match.copies[96]
+        choices.compare(compared.path, in: match)
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 640, pixelsHigh: 480,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        let image = NSImage(size: .init(width: 640, height: 480))
+        image.addRepresentation(bitmap)
+        for copy in [kept, compared, next] {
+            let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: match.size, modified: copy.mtime,
+                resultTime: result.time, stamp: copy.stamp).selectingResolution(.inspection)
+            choices.previews.insert(image, detail: "640 × 480", for: request)
+        }
+        let (host, window) = AppLibraryFixture.mount(DuplicateComparisonWorkspace(result: result, matches: [match], choices: choices, reveal: { _ in }),
+            size: CGSize(width: 1112, height: 700))
+        defer { window.contentView = nil }
+        func canvases() -> [DuplicateImageInspectionView] {
+            AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+        }
+        let inputs = ["Show all copies", "Back to previews", "identical copies"]
+        let before = try RenderedViewText.frames(in: host, labels: inputs)
+        XCTAssertNotNil(before["Show all copies"])
+        XCTAssertNil(before["Back to previews"])
+        let heading = try XCTUnwrap(before["identical copies"]).insetBy(dx: -3, dy: -3)
+        let topRect = host.isFlipped ? heading : CGRect(x: heading.minX, y: host.bounds.height - heading.maxY,
+            width: heading.width, height: heading.height)
+        func headingPixels() throws -> Data {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            return try RenderedViewPixels.bytes(in: bitmap, pointSize: host.bounds.size, topRect: topRect)
+        }
+        let headingBefore = try headingPixels()
+        let canvas = try XCTUnwrap(canvases().first { $0.scroll.accessibilityLabel() == "Image preview · Comparison copy" })
+        canvas.scroll.zoom(by: 2)
+        let zoom = canvas.scroll.magnification
+        let canvasFrame = host.convert(canvas.bounds, from: canvas)
+
+        choices.showingExpandedCopies = true
+        host.layoutSubtreeIfNeeded()
+        let listText = try RenderedViewText.frames(in: host, labels: inputs)
+        XCTAssertNotNil(listText["Back to previews"])
+        XCTAssertEqual(try headingPixels(), headingBefore)
+        let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        XCTAssertEqual(outline.numberOfRows, match.copies.count)
+        XCTAssertEqual(outline.selectedRow, 95)
+        XCTAssertTrue(outline.visibleRect.contains(outline.rect(ofRow: 95)))
+        XCTAssertEqual(choices.comparison(in: match)?.path, compared.path)
+
+        choices.showingExpandedCopies = false
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(canvases().contains { $0 === canvas })
+        XCTAssertEqual(host.convert(canvas.bounds, from: canvas), canvasFrame)
+        XCTAssertEqual(canvas.scroll.magnification, zoom, accuracy: 0.0001)
+        XCTAssertFalse(canvas.scroll.isFitted)
+
+        choices.showingExpandedCopies = true
+        host.layoutSubtreeIfNeeded()
+        let reopened = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        reopened.selectRowIndexes([96], byExtendingSelection: false)
+        XCTAssertEqual(choices.comparison(in: match)?.path, next.path)
+        XCTAssertEqual(match.copyToKeep(preferred: choices.kept[match.id])?.path, kept.path)
+        XCTAssertTrue(choices.comparisonExpanded)
+        choices.resetResultChoices()
+        XCTAssertFalse(choices.showingExpandedCopies)
+        XCTAssertTrue(choices.comparisonExpanded)
+    }
+
     func testSwappingKeepersPreservesTheMountedInspectedPairAndItsZoom() throws {
         let base = group(1)
         let copies = base.copies.enumerated().map { index, copy in

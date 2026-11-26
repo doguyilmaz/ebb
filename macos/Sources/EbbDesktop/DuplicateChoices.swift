@@ -22,7 +22,10 @@ final class DuplicateChoices: ObservableObject {
     @Published var referenceRoot: String?
     @Published var choosingFolder = false
     // Presentation survives refreshed result trees; removal choices do not.
-    @Published var comparisonExpanded = false
+    @Published var comparisonExpanded = false {
+        didSet { if !comparisonExpanded && showingExpandedCopies { showingExpandedCopies = false } }
+    }
+    @Published var showingExpandedCopies = false
     var collapsedGroups: Set<String> = []
     var expandedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
@@ -39,6 +42,7 @@ final class DuplicateChoices: ObservableObject {
         if !kept.isEmpty { kept.removeAll() }
         if !skippedGroups.isEmpty { skippedGroups.removeAll() }
         if !compared.isEmpty { compared.removeAll() }
+        if showingExpandedCopies { showingExpandedCopies = false }
         comparisonScrollPositions.removeAll()
         if !collapsedGroups.isEmpty || !expandedGroups.isEmpty {
             let groupIDs = Set(result?.groups.map(\.id) ?? [])

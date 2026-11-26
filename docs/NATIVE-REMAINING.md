@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.356 /602** opens the native copy list inside an enlarged exact photo or PDF comparison. It reveals the compared row, keeps the selected keeper and retains zoom when returning to the same photo pair. [Verification](qa/native-expanded-exact-copies-602.md).
+
 Checkpoint **0.8.355 /601** keeps Browse available for the saved source after a failed scan of another location. Storage offers a connection check for a saved source that may have disconnected. The same volume can recover its live rows without a new scan, while a different volume at the same path requires a new selection. [Verification](qa/native-saved-source-recovery-601.md).
 
 Checkpoint **0.8.354 /600** distinguishes protected and unchecked locations inside the final app removal review. Paths and recorded reasons are searchable in the same pane. Older records keep their original reasons. [Verification](qa/native-app-outside-scope-600.md).

@@ -16,6 +16,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var skippedGroups: Set<String> = []
     var showsGroups = true
     var startsCollapsed = false
+    var revealComparisonOnMount = false
     private var presentedGroups = true
     private var presentedCollapsedDefault = false
     private var presentedRevision: Int?
@@ -98,6 +99,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 if handoff { scroll?.revealRow = selectedRow }
             } else {
                 scroll?.restorePosition = groups.first.flatMap { choices.comparisonScrollPositions[$0.id] } ?? 0
+                if revealComparisonOnMount, let comparisonPath, let group = groups.first,
+                   let row = group.copies.firstIndex(where: { $0.path == comparisonPath }) {
+                    table?.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+                    scroll?.revealRow = row
+                }
             }
             scroll?.needsLayout = true
             updating = false
