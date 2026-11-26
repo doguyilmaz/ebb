@@ -26,8 +26,8 @@ def until(probe, accepts, failure):
     raise RuntimeError(failure)
 
 
-def helper(stack, binary, home, physical_home):
-    home.mkdir()
+def helper(stack, binary, home, physical_home=False):
+    home.mkdir(exist_ok=True)
     helper_home = home
     if physical_home:
         helper_home = Path("/System/Volumes/Data") / home.relative_to("/")
@@ -65,7 +65,17 @@ def helper(stack, binary, home, physical_home):
     status = call("status")
     if not status["sandboxed"] or not Path(status["defaultRoot"]).samefile(home):
         raise RuntimeError("helper scope differs from the owned fixture")
-    return call
+    return call, process.pid
+
+
+def seed(root, folders):
+    for i in range(folders):
+        folder = root / f"set-{i // 240:04}" / f"project-{i % 240:03}"
+        folder.mkdir(parents=True)
+        (folder / "Notes.txt").touch()
+    sample = root / "set-0000/project-000/render.dat"
+    sample.write_bytes(b"a" * (1 << 20))
+    return sample
 
 
 def scan(call, selection, previous, full=False):
@@ -100,13 +110,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ebb-bound-refresh-") as space, ExitStack() as stack:
         scratch = Path(space).resolve()
         root = scratch / "SampleDisk"
-        for i in range(args.folders):
-            folder = root / f"set-{i // 240:04}" / f"project-{i % 240:03}"
-            folder.mkdir(parents=True)
-            (folder / "Notes.txt").touch()
-        sample = root / "set-0000/project-000/render.dat"
-        sample.write_bytes(b"a" * (1 << 20))
-        calls = {name: helper(stack, binary, scratch / name, args.physical_helper_home) for name, binary in binaries.items()}
+        sample = seed(root, args.folders)
+        calls = {name: helper(stack, binary, scratch / name, args.physical_helper_home)[0] for name, binary in binaries.items()}
         selections = {name: call("storage/selection", {"path": str(root)}) for name, call in calls.items()}
         last = {name: scan(call, selections[name], None, full=True)[0] for name, call in calls.items()}
         for iteration in range(args.repetitions + 1):
