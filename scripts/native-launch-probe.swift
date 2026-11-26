@@ -14,6 +14,7 @@ struct NativeLaunchProbe {
         var accessibilityReads = 0
         var longestAccessibilityReadMS = 0.0
         var idle: [IdleObservation]?
+        var afterNavigationIdle: [IdleObservation]?
         var cpuTimebase: CPUTimebase?
         var navigation: [NativeNavigationProbe.Observation]?
         var appTimingMS: [String: Double]?
@@ -120,7 +121,7 @@ struct NativeLaunchProbe {
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
               !timingOnly || idleSeconds == 0,
-              navigationCycles == 0 || (!recordAppTiming && idleSeconds == 0 && args[4] == "saved")
+              navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
         guard timingOnly || (AXIsProcessTrusted() && !NSScreen.screens.isEmpty) else { throw Failure.accessibilityUnavailable }
 
@@ -219,6 +220,16 @@ struct NativeLaunchProbe {
         }
         if navigationCycles > 0 {
             sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles)
+            if let before = sample.idle?.first {
+                let after = try sampleIdle(process, helperPID: helperPID,
+                                           startAt: ProcessInfo.processInfo.systemUptime + 3,
+                                           seconds: idleSeconds, launchAt: start)
+                guard let first = after.first,
+                      first.desktop.startTime == before.desktop.startTime,
+                      first.helper.startTime == before.helper.startTime
+                else { throw Failure.processChangedDuringSampling }
+                sample.afterNavigationIdle = after
+            }
         }
 
         finished = stop(process)

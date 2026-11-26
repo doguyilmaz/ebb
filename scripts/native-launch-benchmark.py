@@ -120,8 +120,8 @@ def app_timing_summary(samples):
     }
 
 
-def idle_summary(samples):
-    observations = [sample["idle"] for sample in samples]
+def idle_summary(samples, phase="idle"):
+    observations = [sample[phase] for sample in samples]
     timebases = [sample["cpuTimebase"] for sample in samples]
     summary = {"elapsedSeconds": distribution([(run[-1]["ms"] - run[0]["ms"]) / 1000 for run in observations])}
     for process in ("desktop", "helper"):
@@ -204,6 +204,10 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                                                         str(idle_seconds), str(navigation_cycles), *timing_args))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations")
+                        if navigation_cycles and len(sample.get("navigation", [])) != navigation_cycles * 2:
+                            raise RuntimeError("incomplete navigation observations")
+                        if idle_seconds and navigation_cycles and len(sample.get("afterNavigationIdle", [])) != idle_seconds + 1:
+                            raise RuntimeError("incomplete idle observations after navigation")
                         result = build["scenarios"][scenario]
                         if index == 0:
                             result["warmup"] = sample
@@ -227,6 +231,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                         result["appTimingSummaryMS"] = app_timing_summary(result["samples"])
                     if idle_seconds:
                         result["idleSummary"] = idle_summary(result["samples"])
+                        if navigation_cycles:
+                            result["afterNavigationIdleSummary"] = idle_summary(result["samples"], "afterNavigationIdle")
         finally:
             for bundle_id in bundle_ids:
                 subprocess.run(["/usr/bin/defaults", "delete", bundle_id],
@@ -239,6 +245,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         "accessibilityPolling": not without_accessibility,
         "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
         "idleSampling": {"seconds": idle_seconds, "settleSeconds": 3, "intervalSeconds": 1} if idle_seconds else None,
+        **({"navigationCycles": navigation_cycles} if navigation_cycles else {}),
         "builds": [build for _, build in staged],
     }
 
@@ -249,7 +256,8 @@ if __name__ == "__main__":
     parser.add_argument("--against", type=Path, help="alternate with a second prepared app using the same saved fixtures")
     parser.add_argument("--runs", type=int, default=5, help="measured launches per scenario after one warm-up")
     parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
-    parser.add_argument("--idle-seconds", type=int, default=0, help="sample both processes after startup settles")
+    parser.add_argument("--idle-seconds", type=int, default=0,
+                        help="sample both processes after startup and again after any requested navigation")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible Storage/Browse round trips per launch")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
@@ -269,8 +277,8 @@ if __name__ == "__main__":
     scenarios = tuple(dict.fromkeys(args.scenario)) if args.scenario else tuple(SCENARIOS)
     if not 0 <= args.navigation_cycles <= 20:
         parser.error("--navigation-cycles must be between zero and 20")
-    if args.navigation_cycles and (args.idle_seconds or "empty" in scenarios):
-        parser.error("foreground navigation requires saved --scenario small or wide, without idle sampling")
+    if args.navigation_cycles and "empty" in scenarios:
+        parser.error("foreground navigation requires saved --scenario small or wide")
     timed_apps = args.timed_apps or 0
     if timed_apps > len(apps):
         parser.error("--app-timing-both requires --against")
