@@ -13,6 +13,8 @@ struct NativeLaunchProbe {
         var windowFrames: [WindowObservation] = []
         var accessibilityReads = 0
         var longestAccessibilityReadMS = 0.0
+        var idle: [IdleObservation]?
+        var cpuTimebase: CPUTimebase?
     }
 
     private struct WindowObservation: Encodable {
@@ -20,9 +22,63 @@ struct NativeLaunchProbe {
         var bounds: [Int]
     }
 
+    private struct IdleObservation: Encodable {
+        let ms: Double
+        let desktop: ProcessCounters
+        let helper: ProcessCounters
+    }
+
+    private struct CPUTimebase: Encodable {
+        let numerator: UInt32
+        let denominator: UInt32
+
+        init() throws {
+            var info = mach_timebase_info_data_t()
+            guard mach_timebase_info(&info) == KERN_SUCCESS, info.numer > 0, info.denom > 0 else {
+                throw Failure.cpuTimebaseUnavailable
+            }
+            numerator = info.numer
+            denominator = info.denom
+        }
+    }
+
+    private struct ProcessCounters: Encodable {
+        let startTime: UInt64
+        let cpuTicks: UInt64
+        let residentBytes: UInt64
+        let footprintBytes: UInt64
+        let lifetimePeakFootprintBytes: UInt64
+        let packageIdleWakeups: UInt64
+        let interruptWakeups: UInt64
+        let diskBytesRead: UInt64
+        let diskBytesWritten: UInt64
+
+        init(pid: Int32) throws {
+            var usage = rusage_info_v4()
+            let result = withUnsafeMutablePointer(to: &usage) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                    proc_pid_rusage(pid, RUSAGE_INFO_V4, $0)
+                }
+            }
+            guard result == 0, usage.ri_proc_exit_abstime == 0 else {
+                throw Failure.processCountersUnavailable(pid)
+            }
+            startTime = usage.ri_proc_start_abstime
+            cpuTicks = usage.ri_user_time + usage.ri_system_time
+            residentBytes = usage.ri_resident_size
+            footprintBytes = usage.ri_phys_footprint
+            lifetimePeakFootprintBytes = usage.ri_lifetime_max_phys_footprint
+            packageIdleWakeups = usage.ri_pkg_idle_wkups
+            interruptWakeups = usage.ri_interrupt_wkups
+            diskBytesRead = usage.ri_diskio_bytesread
+            diskBytesWritten = usage.ri_diskio_byteswritten
+        }
+    }
+
     private enum Failure: Error {
         case usage, accessibilityUnavailable, helperAlreadyRunning
         case missingMilestone, unexpectedWorkspace, appDidNotExit, helperDidNotExit
+        case cpuTimebaseUnavailable, processCountersUnavailable(Int32), processChangedDuringSampling
     }
 
     static func main() {
@@ -35,7 +91,9 @@ struct NativeLaunchProbe {
 
     private static func run() throws {
         let args = CommandLine.arguments
-        guard args.count == 6, let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4])
+        guard args.count == 6 || args.count == 7,
+              let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
+              let idleSeconds = args.count == 7 ? Int(args[6]) : 0, idleSeconds >= 0
         else { throw Failure.usage }
         guard AXIsProcessTrusted(), !NSScreen.screens.isEmpty else { throw Failure.accessibilityUnavailable }
 
@@ -108,7 +166,12 @@ struct NativeLaunchProbe {
             }
             RunLoop.current.run(until: .now + 0.012)
         }
-        guard let helperPID, completeAt != nil, process.isRunning else { throw Failure.missingMilestone }
+        guard let helperPID, let completeAt, process.isRunning else { throw Failure.missingMilestone }
+        if idleSeconds > 0 {
+            sample.cpuTimebase = try CPUTimebase()
+            sample.idle = try sampleIdle(process, helperPID: helperPID, startAt: completeAt + 3,
+                                         seconds: idleSeconds, launchAt: start)
+        }
 
         finished = stop(process)
         guard finished else { throw Failure.appDidNotExit }
@@ -116,6 +179,27 @@ struct NativeLaunchProbe {
               !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperDidNotExit }
         let data = try JSONEncoder().encode(sample)
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    private static func sampleIdle(_ process: Process, helperPID: Int32, startAt: Double,
+                                   seconds: Int, launchAt: Double) throws -> [IdleObservation] {
+        var observations: [IdleObservation] = []
+        for offset in 0...seconds {
+            let nextSample = startAt + Double(offset)
+            while process.isRunning, ProcessInfo.processInfo.systemUptime < nextSample {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.1, nextSample - ProcessInfo.processInfo.systemUptime)))
+            }
+            guard process.isRunning else { throw Failure.processChangedDuringSampling }
+            let observation = IdleObservation(ms: elapsed(since: launchAt),
+                                              desktop: try ProcessCounters(pid: process.processIdentifier),
+                                              helper: try ProcessCounters(pid: helperPID))
+            if let first = observations.first,
+               observation.desktop.startTime != first.desktop.startTime || observation.helper.startTime != first.helper.startTime {
+                throw Failure.processChangedDuringSampling
+            }
+            observations.append(observation)
+        }
+        return observations
     }
 
     private static func elapsed(since start: Double) -> Double {

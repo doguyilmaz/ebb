@@ -86,19 +86,51 @@ def seed_fixture(home, leaves, helper, scratch):
     return files + [state / "last.json", state / "last.tree", *history]
 
 
+def distribution(values):
+    return {"observed": len(values), "median": statistics.median(values),
+            "min": min(values), "max": max(values)}
+
+
 def sample_summary(samples):
-    summary = {}
-    for metric in MILESTONES:
-        values = [sample[metric] for sample in samples if metric in sample]
-        if values:
-            summary[metric] = {
-                "observed": len(values), "median": statistics.median(values),
-                "min": min(values), "max": max(values),
-            }
+    return {
+        metric: distribution(values)
+        for metric in MILESTONES
+        if (values := [sample[metric] for sample in samples if metric in sample])
+    }
+
+
+def idle_summary(samples):
+    observations = [sample["idle"] for sample in samples]
+    timebases = [sample["cpuTimebase"] for sample in samples]
+    summary = {"elapsedSeconds": distribution([(run[-1]["ms"] - run[0]["ms"]) / 1000 for run in observations])}
+    for process in ("desktop", "helper"):
+        runs = [[point[process] for point in run] for run in observations]
+
+        def deltas(key):
+            values = [run[-1][key] - run[0][key] for run in runs]
+            if min(values) < 0:
+                raise RuntimeError(f"{process} {key} counter decreased")
+            return values
+
+        cpu_ms = [
+            ticks * timebase["numerator"] / (timebase["denominator"] * 1_000_000)
+            for ticks, timebase in zip(deltas("cpuTicks"), timebases)
+        ]
+        summary[process] = {
+            "cpuMS": distribution(cpu_ms),
+            "medianResidentBytes": distribution([statistics.median(point["residentBytes"] for point in run) for run in runs]),
+            "maxSampledResidentBytes": distribution([max(point["residentBytes"] for point in run) for run in runs]),
+            "medianFootprintBytes": distribution([statistics.median(point["footprintBytes"] for point in run) for run in runs]),
+            "lifetimePeakFootprintBytes": distribution([run[-1]["lifetimePeakFootprintBytes"] for run in runs]),
+            "packageIdleWakeups": distribution(deltas("packageIdleWakeups")),
+            "interruptWakeups": distribution(deltas("interruptWakeups")),
+            "diskBytesRead": distribution(deltas("diskBytesRead")),
+            "diskBytesWritten": distribution(deltas("diskBytesWritten")),
+        }
     return summary
 
 
-def stage_app(app, scratch, bundle_id):
+def stage_app(app, scratch, bundle_id, scenarios):
     fixture_app = scratch / (bundle_id + ".app")
     run_command("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
     run_command("/usr/bin/ditto", app, fixture_app)
@@ -114,16 +146,16 @@ def stage_app(app, scratch, bundle_id):
         "version": metadata["CFBundleShortVersionString"], "build": metadata["CFBundleVersion"],
         "scenarios": {
             scenario: {"files": SCENARIOS[scenario] * 7, "historySnapshots": 0 if scenario == "empty" else 2, "samples": []}
-            for scenario in SCENARIOS
+            for scenario in scenarios
         },
     }
 
 
-def measure(apps, runs):
+def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0):
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
-        staged = [stage_app(app, scratch, bundle_id) for app, bundle_id in zip(apps, bundle_ids)]
+        staged = [stage_app(app, scratch, bundle_id, scenarios) for app, bundle_id in zip(apps, bundle_ids)]
         helper = staged[0][0] / "Contents/Helpers/ebb"
         probe = scratch / "launch-probe"
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
@@ -131,11 +163,10 @@ def measure(apps, runs):
 
         homes = {scenario: scratch / scenario for scenario in SCENARIOS}
         baseline = {}
-        for scenario, leaves in SCENARIOS.items():
-            baseline.update(fingerprint(seed_fixture(homes[scenario], leaves, helper, scratch)))
+        for scenario in scenarios:
+            baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch)))
 
         try:
-            scenarios = list(SCENARIOS)
             for index in range(runs + 1):
                 shift = index % len(scenarios)
                 for scenario in scenarios[shift:] + scenarios[:shift]:
@@ -143,7 +174,9 @@ def measure(apps, runs):
                     mode = "empty" if scenario == "empty" else "saved"
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
-                        sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch))
+                        sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch, str(idle_seconds)))
+                        if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
+                            raise RuntimeError("incomplete idle observations")
                         result = build["scenarios"][scenario]
                         if index == 0:
                             result["warmup"] = sample
@@ -154,11 +187,13 @@ def measure(apps, runs):
                               file=sys.stderr, flush=True)
             if fingerprint(baseline) != baseline:
                 raise RuntimeError("launch changed a generated file or saved snapshot")
-            if (homes["empty"] / STATE / "last.json").exists():
+            if "empty" in scenarios and (homes["empty"] / STATE / "last.json").exists():
                 raise RuntimeError("opening the empty home created a scan")
             for _, build in staged:
                 for result in build["scenarios"].values():
                     result["summary"] = sample_summary(result["samples"])
+                    if idle_seconds:
+                        result["idleSummary"] = idle_summary(result["samples"])
         finally:
             for bundle_id in bundle_ids:
                 subprocess.run(["/usr/bin/defaults", "delete", bundle_id],
@@ -169,6 +204,7 @@ def measure(apps, runs):
         "macOS": run_command("/usr/bin/sw_vers", "-productVersion").decode().strip(),
         "launch": "fresh app and helper processes with warm OS caches",
         "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
+        "idleSampling": {"seconds": idle_seconds, "settleSeconds": 3, "intervalSeconds": 1} if idle_seconds else None,
         "builds": [build for _, build in staged],
     }
 
@@ -178,10 +214,15 @@ if __name__ == "__main__":
     parser.add_argument("app", type=Path)
     parser.add_argument("--against", type=Path, help="alternate with a second prepared app using the same saved fixtures")
     parser.add_argument("--runs", type=int, default=5, help="measured launches per scenario after one warm-up")
+    parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
+    parser.add_argument("--idle-seconds", type=int, default=0, help="sample both processes after startup settles")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least one")
+    if args.idle_seconds < 0:
+        parser.error("--idle-seconds must be nonnegative")
     if not shutil.which("xcrun"):
         parser.error("the macOS Swift toolchain is required")
     apps = [path.resolve(strict=True) for path in [args.app, args.against] if path is not None]
-    print(json.dumps(measure(apps, args.runs), indent=2))
+    scenarios = tuple(dict.fromkeys(args.scenario)) if args.scenario else tuple(SCENARIOS)
+    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds), indent=2))
