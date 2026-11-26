@@ -3,15 +3,15 @@ import SwiftUI
 
 struct DuplicatePreviewPageControls: View {
     @ObservedObject var preview: DuplicatePreviewState
-    let request: DuplicatePreviewRequest
     let role: String
+    let changePage: (Int) -> Void
     @State private var input = "1"
     @State private var invalid = false
     private var changingPage: Bool { preview.isLoading && !preview.isLoadingDetail }
 
     var body: some View {
         HStack(spacing: 8) {
-            Button { preview.showPage(preview.pageNumber - 1, for: request) } label: { Image(systemName: "chevron.left") }
+            Button { changePage(preview.pageNumber - 1) } label: { Image(systemName: "chevron.left") }
                 .disabled(changingPage || preview.pageNumber <= 1).accessibilityLabel("Previous PDF page · \(role)")
             Text("Page").foregroundStyle(EbbTheme.secondary)
             TextField("Page", text: $input).textFieldStyle(.roundedBorder).multilineTextAlignment(.center)
@@ -22,11 +22,11 @@ struct DuplicatePreviewPageControls: View {
                           (1...count).contains(number) else { invalid = true; return }
                     invalid = false
                     input = String(preview.pageNumber)
-                    preview.showPage(number, for: request)
+                    changePage(number)
                 }
                 .help(invalid ? "Enter a page from 1 to \(preview.pageCount ?? 1)" : "Enter a page number and press Return")
             Text("of \(preview.pageCount ?? 1)").foregroundStyle(EbbTheme.secondary).monospacedDigit()
-            Button { preview.showPage(preview.pageNumber + 1, for: request) } label: { Image(systemName: "chevron.right") }
+            Button { changePage(preview.pageNumber + 1) } label: { Image(systemName: "chevron.right") }
                 .disabled(changingPage || preview.pageNumber >= (preview.pageCount ?? 1)).accessibilityLabel("Next PDF page · \(role)")
             Group {
                 if invalid {

@@ -39,9 +39,33 @@ final class DuplicatePreviewState: ObservableObject {
 
     func retryDetail() { detailAttempted = false; improveDetail() }
 
-    func showPage(_ number: Int, for request: DuplicatePreviewRequest) {
-        guard !isLoading || isLoadingDetail, let pageCount, (1...pageCount).contains(number) else { return }
-        read(request.selectingPage(number).selectingResolution(.thumbnail), keepingOpenPage: true)
+    @discardableResult
+    func showPage(_ number: Int, for request: DuplicatePreviewRequest, followingLinkedPage: Bool = false) -> Bool {
+        guard request.isPDF, number > 0,
+              (loadedRequest ?? pendingRequest).map(document) == document(request),
+              followingLinkedPage || !isLoading || isLoadingDetail,
+              pageCount.map({ number <= $0 }) ?? (followingLinkedPage && pendingRequest != nil) else { return false }
+        let destination = request.selectingPage(number).selectingResolution(.thumbnail)
+        if pendingRequest?.selectingResolution(.thumbnail) == destination { return true }
+        if loadedRequest?.selectingResolution(.thumbnail) == destination {
+            if pendingRequest != nil {
+                task?.cancel(); task = nil; generation = UUID()
+                pendingRequest = nil; isLoading = false
+            }
+            failedPage = nil
+        } else {
+            read(destination, keepingOpenPage: true)
+        }
+        return true
+    }
+
+    func pageForLink(in request: DuplicatePreviewRequest) -> Int? {
+        guard let active = pendingRequest ?? loadedRequest, document(active) == document(request) else { return nil }
+        return active.page
+    }
+
+    private func document(_ request: DuplicatePreviewRequest) -> DuplicatePreviewRequest {
+        request.selectingPage(1).selectingResolution(.thumbnail)
     }
 
     func retryPage() {
@@ -64,7 +88,7 @@ final class DuplicatePreviewState: ObservableObject {
         let upgrading = request.resolution == .inspection &&
             loadedRequest?.selectingResolution(.thumbnail) == request.selectingResolution(.thumbnail)
         let paging = keepingOpenPage && request.isPDF &&
-            loadedRequest?.selectingPage(1).selectingResolution(.thumbnail) == request.selectingPage(1).selectingResolution(.thumbnail)
+            loadedRequest.map(document) == document(request)
         detailFailure = nil
         if failedPage != nil { failedPage = nil }
         if let restored = cache?.bestRequest(for: request), let cached = cache?.preview(for: restored) {

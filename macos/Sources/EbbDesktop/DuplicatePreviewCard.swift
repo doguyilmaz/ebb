@@ -6,18 +6,28 @@ struct DuplicatePreviewCard: View {
     let request: DuplicatePreviewRequest
     let kept: Bool
     let previewHeight: CGFloat
+    let pdfPages: DuplicatePDFPageLink?
+    let linkedPeer: DuplicatePreviewRequest?
     @StateObject private var preview: DuplicatePreviewState
-    init(request: DuplicatePreviewRequest, kept: Bool, previewHeight: CGFloat, cache: DuplicatePreviewCache) {
+    init(request: DuplicatePreviewRequest, kept: Bool, previewHeight: CGFloat, cache: DuplicatePreviewCache,
+         pdfPages: DuplicatePDFPageLink? = nil, linkedPeer: DuplicatePreviewRequest? = nil) {
         self.request = request
         self.kept = kept
         self.previewHeight = previewHeight
+        self.pdfPages = pdfPages
+        self.linkedPeer = linkedPeer
         _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request))
     }
     static func offersPreview(_ copy: DuplicateCopy) -> Bool {
         copy.stamp != nil && DuplicatePreviewRequest.supports(path: copy.path)
     }
     var body: some View {
-        previewSurface.onDisappear { preview.cancel() }
+        previewSurface
+            .onAppear { pdfPages?.attach(preview, for: request) }
+            .onDisappear {
+                pdfPages?.detach(preview, for: request)
+                preview.cancel()
+            }
     }
 
     private var previewSurface: some View {
@@ -29,7 +39,10 @@ struct DuplicatePreviewCard: View {
                     Image(systemName: request.isPDF ? "doc.richtext" : "photo.on.rectangle")
                         .font(.system(size: previewHeight < 96 ? 22 : 27, weight: .light)).foregroundStyle(EbbTheme.muted)
                         .accessibilityHidden(true)
-                    Button("Load preview") { preview.start(request) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    Button("Load preview") {
+                        let page = linkedPeer.flatMap { pdfPages?.page(for: $0) } ?? request.page
+                        preview.start(request.selectingPage(page))
+                    }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                 }
             case .loading: ProgressView("Reading preview…").font(.system(size: 12))
             case let .ready(image, detail):
@@ -51,7 +64,13 @@ struct DuplicatePreviewCard: View {
                                     .accessibilityLabel("Retry detailed preview · " + (kept ? "Kept copy" : "Comparison copy"))
                             }
                         }
-                    if (preview.pageCount ?? 0) > 1 { DuplicatePreviewPageControls(preview: preview, request: request, role: kept ? "Kept copy" : "Comparison copy") }
+                    if (preview.pageCount ?? 0) > 1 {
+                        DuplicatePreviewPageControls(preview: preview, role: kept ? "Kept copy" : "Comparison copy") { page in
+                            if preview.showPage(page, for: request), let linkedPeer {
+                                pdfPages?.move(linkedPeer, to: page)
+                            }
+                        }
+                    }
                     else { Text(detail).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary).frame(height: 24) }
                 }.padding(8)
             case let .failed(message, retry):

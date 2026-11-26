@@ -42,6 +42,70 @@ final class DuplicatePaginationTests: XCTestCase {
         XCTAssertNil(cache.preview(for: first))
     }
 
+    func testLinkAlignsTheVerifiedPairAndLeavesAnUnopenedPreviewIdle() throws {
+        let kept = request("kept.pdf")
+        let compared = request("compared.pdf", inode: 2)
+        let replaced = request("compared.pdf", inode: 3)
+        let cached = DuplicatePreviewCache()
+        let bitmap = try image()
+        cached.insert(bitmap, detail: "Page 1 of 3", pageCount: 3, for: compared)
+        cached.insert(bitmap, detail: "Page 2 of 3", pageCount: 3, for: compared.selectingPage(2))
+        cached.insert(bitmap, detail: "Page 1 of 3", pageCount: 3, for: kept)
+        let source = DuplicatePreviewState(cache: cached, request: kept)
+        let unopened = DuplicatePreviewState()
+        let link = DuplicatePDFPageLink()
+        link.attach(source, for: kept)
+        link.attach(unopened, for: compared)
+
+        link.align(keeping: kept, compared: compared)
+        guard case .idle = unopened.phase else { return XCTFail("Linking must not open an idle preview") }
+        XCTAssertNil(link.page(for: compared))
+        XCTAssertEqual(link.page(for: kept), 1)
+
+        let target = DuplicatePreviewState(cache: cached, request: compared)
+        XCTAssertEqual(target.pageNumber, 2)
+        link.attach(target, for: compared)
+        link.detach(unopened, for: compared)
+        link.align(keeping: kept, compared: compared)
+        XCTAssertEqual(target.pageNumber, 1)
+        link.move(replaced, to: 2)
+        XCTAssertFalse(target.showPage(2, for: replaced, followingLinkedPage: true))
+        XCTAssertEqual(target.pageNumber, 1)
+        link.detach(target, for: compared)
+        XCTAssertNil(link.page(for: compared))
+        link.move(compared, to: 2)
+        XCTAssertEqual(target.pageNumber, 1)
+    }
+
+    func testLinkedPageRetargetsAReadingPaneWithoutClearingItsVisiblePage() async throws {
+        let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request()
+        let bitmap = try image()
+        cache.insert(bitmap, detail: "Page 3 of 3", pageCount: 3, for: request.selectingPage(3))
+        cache.insert(bitmap, detail: "Page 1 of 3", pageCount: 3, for: request)
+        let preview = DuplicatePreviewState(load: { incoming in
+            XCTAssertEqual(incoming.page, 2)
+            return try await gate.load()
+        }, cache: cache, request: request)
+        let link = DuplicatePDFPageLink()
+        link.attach(preview, for: request)
+        let firstContent = preview.contentID
+        link.move(request, to: 2)
+        await gate.waitUntilStarted()
+        XCTAssertTrue(preview.isLoading)
+        XCTAssertEqual(preview.pageNumber, 1)
+        XCTAssertEqual(preview.contentID, firstContent)
+        XCTAssertEqual(link.page(for: request), 2)
+        link.move(request, to: 1)
+        XCTAssertFalse(preview.isLoading)
+        XCTAssertEqual(preview.pageNumber, 1)
+        XCTAssertEqual(preview.contentID, firstContent)
+        link.move(request, to: 3)
+        XCTAssertEqual(preview.pageNumber, 3)
+        XCTAssertNotEqual(preview.contentID, firstContent)
+        await gate.release(.init(image: try pixels(bitmap), detail: "Page 2 of 3", pageCount: 3))
+        XCTAssertNil(cache.preview(for: request.selectingPage(2)))
+    }
+
     func testPendingPageKeepsTheVisibleImageAndOnlyCommitsItsNumberOnSuccess() async throws {
         let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), first = try image()
         cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)

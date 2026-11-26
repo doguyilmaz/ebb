@@ -119,22 +119,9 @@ struct DuplicateComparisonWorkspace: View {
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
                     if hasPreview {
-                        HStack(alignment: .top, spacing: 41) {
-                            ForEach(copies) { copy in
-                                if DuplicatePreviewCard.offersPreview(copy) {
-                                    let request = DuplicatePreviewRequest(path: copy.path, logicalBytes: group.size, modified: copy.mtime,
-                                        resultTime: result.time, stamp: copy.stamp)
-                                    DuplicatePreviewCard(request: request, kept: copy.path == keeper.path,
-                                        previewHeight: previewHeight, cache: choices.previews)
-                                        .frame(width: previewWidth).id(request)
-                                } else {
-                                    Text("Preview unavailable for this file")
-                                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                                        .frame(width: previewWidth, height: previewHeight)
-                                }
-                            }
-                        }
-                        .padding(.top, spacing)
+                        DuplicateComparisonPreviews(keeper: keeper, compared: other, bytes: group.size, resultTime: result.time,
+                            width: previewWidth, height: previewHeight, cache: choices.previews)
+                            .padding(.top, spacing)
                     }
                 }.padding(.horizontal, 20).padding(.vertical, inset).frame(width: detailWidth, height: geometry.size.height, alignment: .topLeading)
             } else {
