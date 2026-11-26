@@ -218,7 +218,7 @@ struct ExploreView: View {
             state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
         }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
             showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query),
-            allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
+            allowsLiveFileActions: { store.currentSavedLocationIssue == nil }, directoryQuery: query)
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {

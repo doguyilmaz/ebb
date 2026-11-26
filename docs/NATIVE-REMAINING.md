@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.352 /598** carries the departed folder into the returning Browse List as a native row highlight. The list scrolls only as far as needed to reveal the row and keeps the cleanup draft separate. [Verification](qa/native-browse-list-parent-598.md).
+
 Checkpoint **0.8.351 /597** indexes ranked visual results once so preview membership checks can find a candidate directly. The app still compares the full recorded identity and validates each file around the actual preview read. [Measurements and verification](qa/native-visual-preview-membership-597.md).
 
 Checkpoint **0.8.350 /596** retains the native visual candidate list through a recheck of the same source. A reverified PDF keeps its open page when its identity and page count agree. Changed references start at page one and page actions wait for an active inventory. [Verification](qa/native-pdf-reading-continuity-596.md).

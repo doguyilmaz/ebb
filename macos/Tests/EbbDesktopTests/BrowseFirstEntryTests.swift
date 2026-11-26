@@ -914,6 +914,49 @@ final class BrowseFirstEntryTests: XCTestCase {
         }
     }
 
+    func testListRoundTripHighlightsTheExactChildWithTheSameMountedTable() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/scan", child = root + "/Client Work"
+        let folder = FileItem(path: child, name: "Client Work", kind: "dir", alloc: 20, bytes: 20, files: 1, modified: 1)
+        let siblings = (0..<70).map { index in
+            FileItem(path: root + "/sibling-\(index)", name: "sibling-\(index)", kind: "file",
+                     alloc: UInt64(index), bytes: UInt64(index), files: 1, modified: 1)
+        }
+        await DesktopTransport.shared.listDirectory(root, items: siblings + [folder])
+        let store = try fixture(path: root)
+        let suite = "ebb.browse-parent-return." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740))
+        defer { window.contentView = nil }
+
+        await store.openFolder(child)
+        await waitForLayout(in: host) { store.browsePath == child && self.table(in: host)?.numberOfRows == 1 }
+        let table = try XCTUnwrap(table(in: host))
+        XCTAssertEqual(table.numberOfRows, 1)
+        store.selectedPaths = [child + "/small"]
+        await store.openFolder(try XCTUnwrap(store.browseParentPath))
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 71 }
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(table === self.table(in: host))
+        XCTAssertEqual(table.numberOfRows, 71)
+        let row = table.selectedRow
+        guard row >= 0 else { return XCTFail("The returned folder was not highlighted.") }
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: row)))
+        XCTAssertEqual((table.view(atColumn: 0, row: row, makeIfNecessary: true) as? NativeFileCell)?.check.filePath, child)
+        XCTAssertEqual(store.selectedPaths, [child + "/small"])
+
+        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        XCTAssertEqual(table.keyHandler?(enter), true)
+        await waitForLayout(in: host) { store.browsePath == child && table.numberOfRows == 1 }
+        XCTAssertEqual(store.browsePath, child)
+        XCTAssertEqual(store.selectedPaths, [child + "/small"])
+        await store.stop()
+    }
+
     private func table(in host: NSView) -> NativeFileTableView? {
         AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first
     }

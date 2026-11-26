@@ -30,11 +30,12 @@ actor DesktopTransport {
     private var failedFilesPath: String?
     private var filesResponsePath: String?
     private var emptyDirectoryPath: String?
+    private var directoryItems: [String: [FileItem]] = [:]
     private var failedListingPath: String?
     private var listingFailureCode: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
@@ -43,6 +44,7 @@ actor DesktopTransport {
     func failFiles(at path: String?) { failedFilesPath = path }
     func reportFiles(at path: String?) { filesResponsePath = path }
     func emptyDirectory(at path: String?) { emptyDirectoryPath = path }
+    func listDirectory(_ path: String, items: [FileItem]) { directoryItems[path] = items }
     func failListing(at path: String?, code: String? = nil) { failedListingPath = path; listingFailureCode = code }
     func reportListing(at path: String?) { listingResponsePath = path }
     func rejectScan(status: Int = 409, code: String = "operation-busy") { scanFailure = (status, code) }
@@ -156,8 +158,13 @@ actor DesktopTransport {
             object = health
         case "children", "files": object = ["path": path, "items": [["path": path + "/item", "name": path, "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]
         case "directory":
-            let items: [[String: Any]] = path == emptyDirectoryPath ? [] :
-                [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]]
+            let items: [[String: Any]]
+            if let fixture = directoryItems[path] {
+                items = try JSONSerialization.jsonObject(with: JSONEncoder().encode(fixture)) as? [[String: Any]] ?? []
+            } else {
+                items = path == emptyDirectoryPath ? [] :
+                    [["path": path + "/small", "name": "small", "kind": "file", "alloc": 4096, "bytes": 4096, "files": 1, "modified": 1]]
+            }
             object = ["path": path, "items": items, "total": items.count, "matched": items.count, "truncated": false, "unreadable": 0, "changed": 0]
         case "search":
             object = ["items": [["path": "/scan/" + term + ".bin", "name": term + ".bin", "kind": "file", "alloc": 100, "bytes": 100, "files": 1, "modified": 1]]]

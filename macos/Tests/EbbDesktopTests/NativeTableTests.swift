@@ -70,6 +70,53 @@ final class NativeTableTests: XCTestCase {
         XCTAssertEqual(state.tablePositions["/scan|list"] ?? -1, 1200, accuracy: 1)
     }
 
+    func testParentReturnRevealsTheDepartedFolderAndPreservesCleanupSelection() throws {
+        let state = ExploreState()
+        var selected: Set<String> = ["/other/keep"]
+        let (container, coordinator, table) = try scrollFixture(state: state, selection: Binding(get: { selected }, set: { selected = $0 }))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        let client = NSObject()
+        func query(_ path: String, scan: String = "saved") -> DirectoryQuery {
+            DirectoryQuery(path: path, scanID: scan, revision: 0, client: ObjectIdentifier(client), source: .scanned)
+        }
+        let folder = FileItem(path: "/scan/child", name: "child", kind: "dir", alloc: 39, bytes: 39, files: 1, modified: 1)
+        let siblings = (0..<100).map { item("item-\($0)", size: UInt64($0)) }
+        let child = query(folder.path)
+        let parent = query("/scan")
+        coordinator.update(items: siblings + [folder], key: "/scan|list", directory: parent)
+        window.layoutIfNeeded()
+        container.layoutSubtreeIfNeeded()
+        coordinator.update(items: [], key: "/scan/child|list", directory: child)
+        container.layoutSubtreeIfNeeded()
+
+        coordinator.update(items: siblings + [folder], key: "/scan|list", directory: parent)
+        coordinator.update(items: Array(siblings.dropLast(3)) + [folder], key: "/scan|list", directory: parent)
+        container.layoutSubtreeIfNeeded()
+        let departedRow = table.selectedRow
+        XCTAssertGreaterThan(departedRow, 0)
+        let row = table.rect(ofRow: departedRow)
+        let viewport = container.scroll.contentView.bounds
+        XCTAssertEqual(viewport.maxY, row.maxY, accuracy: 1)
+        XCTAssertLessThanOrEqual(viewport.minY, row.minY)
+        XCTAssertEqual(selected, ["/other/keep"])
+        var opened: String?
+        coordinator.open = { opened = $0 }
+        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        XCTAssertTrue(coordinator.handleKey(enter))
+        XCTAssertEqual(opened, folder.path)
+
+        coordinator.update(items: [], key: "/scan/child|list", directory: child)
+        container.layoutSubtreeIfNeeded()
+        coordinator.update(items: siblings + [folder], key: "/scan|list", directory: query("/scan", scan: "replacement"))
+        container.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.selectedRow, -1)
+        XCTAssertEqual(container.scroll.contentView.bounds.minY, viewport.minY, accuracy: 1)
+        XCTAssertEqual(selected, ["/other/keep"])
+    }
+
     func testShortenedDataClampsThePositionWithoutDroppingCleanupSelections() throws {
         let state = ExploreState()
         var selected: Set<String> = ["/scan/item-199", "/another-folder/keep"]

@@ -15,6 +15,7 @@ struct NativeFileTable: NSViewRepresentable {
     var isUpdating = false
     var showsRows = true
     var allowsLiveFileActions: () -> Bool = { true }
+    var directoryQuery: DirectoryQuery?
 
     func makeCoordinator() -> NativeFileTableCoordinator { NativeFileTableCoordinator(state: state, selection: $selection) }
 
@@ -43,6 +44,6 @@ struct NativeFileTable: NSViewRepresentable {
         context.coordinator.open = open
         context.coordinator.inspect = inspect
         context.coordinator.reveal = reveal
-        context.coordinator.update(items: items, key: contextKey)
+        context.coordinator.update(items: items, key: contextKey, directory: directoryQuery)
     }
 }

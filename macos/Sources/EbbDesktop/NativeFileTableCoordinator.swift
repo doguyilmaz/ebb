@@ -50,6 +50,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var source: [FileItem] = []
     private var key = ""
     private var displayedBasePath = ""
+    private var displayedDirectory: DirectoryQuery?
+    private var pendingParentHighlight: String?
     private var listedBytes = 0.0
     private var showsCountColumn = false
     private var updating = false
@@ -62,28 +64,40 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
 
     init(state: ExploreState, selection: Binding<Set<String>>) { self.state = state; self.selection = selection }
 
-    func update(items: [FileItem], key: String) {
+    func update(items: [FileItem], key: String, directory: DirectoryQuery? = nil) {
         let countsVisible = table?.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("files"))?.isHidden == false
         if !countsVisible && state.tableSortColumn == "files" {
             state.tableSortColumn = "size"
             state.tableSortAscending = false
         }
         let columnsChanged = showsCountColumn != countsVisible
-        if self.key != key || displayedBasePath != basePath || columnsChanged || source != items {
+        let sameDirectoryOwner = displayedDirectory?.scanID == directory?.scanID && displayedDirectory?.client == directory?.client
+        let sameContext = self.key == key && sameDirectoryOwner
+        if !sameContext || displayedBasePath != basePath || columnsChanged || source != items {
             let position = self.key == key ? (scroll?.retainedPosition ?? 0) : (state.tablePositions[key] ?? 0)
+            if !sameContext {
+                pendingParentHighlight = nil
+                if sameDirectoryOwner, let previous = displayedDirectory, let directory,
+                   FolderBreadcrumb.parent(path: previous.path, root: directory.path) == directory.path {
+                    pendingParentHighlight = previous.path
+                }
+            }
             menuRevision &+= 1
             rowPaths = Set(items.lazy.map(\.path))
             protectedPaths = Set(items.lazy.filter { $0.cleanupProtection != nil }.map(\.path))
-            highlightedPaths = self.key == key ? highlightedPaths.intersection(rowPaths) : []
+            highlightedPaths = sameContext ? highlightedPaths.intersection(rowPaths) : []
             updating = true
             source = items
             displayedBasePath = basePath
+            displayedDirectory = directory
             showsCountColumn = countsVisible
             listedBytes = items.reduce(0.0) { $0 + Double($1.alloc) }
             self.key = key
             rows = sorted(items)
             table?.reloadData()
-            scroll?.restore(to: position)
+            let departedRow = pendingParentHighlight.flatMap { path in rows.firstIndex { $0.path == path && $0.kind == "dir" } }
+            if let departedRow { highlightedPaths = [rows[departedRow].path] }
+            scroll?.restore(to: position, revealing: departedRow.flatMap { table?.rect(ofRow: $0) })
             updating = false
             restoreHighlight()
             refreshChecks(force: true)
@@ -94,7 +108,11 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         header?.showSort(state.tableSortColumn, ascending: state.tableSortAscending)
     }
 
-    func didScroll(_ y: CGFloat) { if !updating && !key.isEmpty { state.tablePositions[key] = y } }
+    func didScroll(_ y: CGFloat) {
+        guard !updating, !key.isEmpty else { return }
+        pendingParentHighlight = nil
+        state.tablePositions[key] = y
+    }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
