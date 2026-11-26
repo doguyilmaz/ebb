@@ -1,6 +1,6 @@
 import EbbCore
 
-enum PlanReviewAction: String, CaseIterable {
+enum PlanReviewAction: String, CaseIterable, Sendable {
     case trash, permanent, tool, other, kept
 
     init(item: PlanItem) {

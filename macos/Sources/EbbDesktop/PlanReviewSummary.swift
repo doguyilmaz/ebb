@@ -6,6 +6,7 @@ struct PlanReviewSummary: View {
     let completed: Bool
     var jump: ((PlanReviewAction) -> Void)?
     var jumpDisabled = false
+    var unavailableActions: Set<PlanReviewAction> = []
     @FocusState private var focusedAction: PlanReviewAction?
 
     var body: some View {
@@ -49,9 +50,9 @@ struct PlanReviewSummary: View {
             }
             .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: focusedAction == action))
             .focused($focusedAction, equals: action)
-            .disabled(jumpDisabled)
+            .disabled(jumpDisabled || unavailableActions.contains(action))
             .accessibilityLabel(label)
-            .accessibilityHint("Show these items in the list below.")
+            .accessibilityHint(unavailableActions.contains(action) ? "No matches in this group." : "Show these items in the list below.")
             .accessibilityIdentifier("review.action.\(action.rawValue)")
         } else {
             tallyLabel(tally, navigates: false)

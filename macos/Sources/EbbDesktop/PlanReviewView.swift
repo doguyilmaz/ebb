@@ -25,6 +25,8 @@ struct PlanReviewView: View {
     @State private var resultClient: EbbClient?
     @State private var error: String?
     @State private var details: Details?
+    @State private var itemQuery = ""
+    @State private var backgroundFilter: PlanReviewFilter?
     @FocusState private var focusedDetailButton: Int?
     @FocusState private var focusedTrashResult: String?
     @FocusState private var keptCopiesFocused: Bool
@@ -68,6 +70,7 @@ struct PlanReviewView: View {
             !sourceChanged && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
     }
     private var groupsActions: Bool { actions.tallies.count > 1 }
+    private var showsItemSearch: Bool { !finished && plan.items.count > 12 }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
         let appEvidence: CGFloat = plan.appReview != nil && plan.items.count == 1 && !approveOnly ? 24 : 0
@@ -117,7 +120,15 @@ struct PlanReviewView: View {
     }
 
     private func review(using scroll: ScrollViewProxy) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let query = showsItemSearch ? itemQuery.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let backgroundQuery = plan.items.count >= PlanReviewFilter.backgroundThreshold && !query.isEmpty ? query : nil
+        let filter = backgroundQuery == nil ? PlanReviewFilter(query: query, items: plan.items) :
+            (backgroundFilter?.query == backgroundQuery ? backgroundFilter : nil)
+        let searching = backgroundQuery != nil && filter == nil
+        let unavailableActions = filter.map { filtered in
+            Set(actions.itemIndices.keys.filter { filtered.groups[$0] == nil })
+        } ?? []
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(title).font(EbbTheme.display).tracking(-0.65).accessibilityAddTraits(.isHeader)
                 Group {
@@ -153,12 +164,12 @@ struct PlanReviewView: View {
                               bytes: result?.freed ?? plan.bytes, completed: result != nil,
                               jump: groupsActions && result == nil ? { action in
                                   EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
-                              } : nil, jumpDisabled: busy || readingDetails)
+                              } : nil, jumpDisabled: busy || readingDetails, unavailableActions: unavailableActions)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
             VStack(spacing: 0) {
-                items
-                reviewFooter
+                items(matching: filter, searching: searching, scroll: scroll)
+                reviewFooter(filtering: !query.isEmpty)
             }
             .opacity(readingDetails ? 0 : 1)
             .allowsHitTesting(!readingDetails)
@@ -180,10 +191,18 @@ struct PlanReviewView: View {
                     EmptyView()
                 }
             }
+        }.task(id: backgroundQuery) {
+            guard let backgroundQuery else {
+                backgroundFilter = nil
+                return
+            }
+            if let result = await PlanReviewFilter.searchInBackground(query: backgroundQuery, items: plan.items), !Task.isCancelled {
+                backgroundFilter = result
+            }
         }
     }
 
-    @ViewBuilder private var reviewFooter: some View {
+    @ViewBuilder private func reviewFooter(filtering: Bool) -> some View {
         WorkspaceDivider()
         VStack(alignment: .leading, spacing: 12) {
             Group {
@@ -251,7 +270,7 @@ struct PlanReviewView: View {
                         .disabled(store.client !== resultClient)
                 }
                 if !finished && !approvedElsewhere {
-                    if actions.movesToTrash && !approveOnly {
+                    if actions.movesToTrash && !approveOnly && !filtering {
                         confirmButton(actions).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(actions)
@@ -291,11 +310,18 @@ struct PlanReviewView: View {
         }
     }
 
-    private var items: some View {
+    private func items(matching filter: PlanReviewFilter?, searching: Bool, scroll: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
+            if showsItemSearch {
+                Group {
+                    if readingDetails { Color.clear.accessibilityHidden(true) }
+                    else { itemSearchBar(matching: filter, searching: searching) }
+                }.frame(height: 38)
+            }
             columnHeadings(showingResult: result != nil)
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if showsItemSearch { Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true) }
                     if let result {
                         ForEach(result.ops) { operation in
                             if let outcome = operation.trashOutcome {
@@ -315,9 +341,12 @@ struct PlanReviewView: View {
                         }
                     } else if plan.items.isEmpty {
                         Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+                    } else if let filter, filter.indices.isEmpty {
+                        Text("No matching files or locations").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
                     } else if groupsActions {
+                        let groups = filter?.groups ?? actions.itemIndices
                         ForEach(PlanReviewAction.allCases, id: \.self) { action in
-                            if let indices = actions.itemIndices[action] {
+                            if let indices = groups[action] {
                                 Section {
                                     ForEach(indices, id: \.self) { index in
                                         itemRow(index, showsSafety: actions.uniformSafety == nil)
@@ -326,6 +355,10 @@ struct PlanReviewView: View {
                                     actionHeading(action).id(action)
                                 }
                             }
+                        }
+                    } else if let filter {
+                        ForEach(filter.indices, id: \.self) { index in
+                            itemRow(index, showsSafety: actions.uniformSafety == nil)
                         }
                     } else {
                         ForEach(plan.items.indices, id: \.self) { index in
@@ -336,7 +369,22 @@ struct PlanReviewView: View {
                 .padding(.horizontal, 24)
                 .background(RetainedScrollVisibility(visible: !readingDetails).frame(width: 0, height: 0))
             }.frame(maxHeight: .infinity)
+                .onChange(of: filter?.query) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
         }
+    }
+
+    private func itemSearchBar(matching filter: PlanReviewFilter?, searching: Bool) -> some View {
+        let total = plan.items.count.formatted()
+        let scope = "All \(total) remain in this review"
+        let state = searching ? "Searching… · \(scope)" :
+            filter.map { "\($0.indices.count.formatted()) shown · \(scope)" } ?? "\(total) items in review"
+        return HStack(spacing: 16) {
+            EbbSearchField(prompt: "Find a file or location", text: $itemQuery)
+                .frame(width: 248).disabled(busy)
+            Spacer(minLength: 0)
+            Text(state)
+                .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary).lineLimit(1)
+        }.padding(.horizontal, 24)
     }
 
     private func actionHeading(_ action: PlanReviewAction) -> some View {
