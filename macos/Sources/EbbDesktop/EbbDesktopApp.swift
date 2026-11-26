@@ -1,8 +1,7 @@
 import SwiftUI
 
-@main
 @MainActor
-struct EbbDesktopApp: App {
+struct EbbDesktopApp<Placement: WorkspaceWindowPlacement>: App {
     @AppStorage("appearance") private var appearance = "system"
     @StateObject private var store = EbbStore()
     @NSApplicationDelegateAdaptor(EbbAppDelegate.self) private var delegate
@@ -10,18 +9,7 @@ struct EbbDesktopApp: App {
     init() { StartupTiming.mark(.appInitialized) }
 
     var body: some Scene {
-        WindowGroup("ebb") {
-            DesktopView(store: store)
-                .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
-                .tint(EbbTheme.tide)
-                .frame(minWidth: 1200, idealWidth: 1380, minHeight: 740, idealHeight: 900)
-                .background(WorkspaceWindowAnchor(store: store).frame(width: 0, height: 0))
-                .onAppear { delegate.configure(store: store) }
-                .onOpenURL { store.openApplication($0) }
-                .task { await store.connect() }
-        }
-        .windowStyle(.hiddenTitleBar)
-        .windowToolbarStyle(.unified)
+        Placement.apply(to: WorkspaceWindowScene(store: store, appearance: appearance, delegate: delegate))
         .commands {
             CommandGroup(replacing: .help) {
                 Button("ebb Help") {

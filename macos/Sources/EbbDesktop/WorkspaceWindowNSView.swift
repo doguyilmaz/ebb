@@ -8,6 +8,8 @@ final class WorkspaceWindowNSView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window else { return }
+        // Resizing from this callback re-enters the layout that attaches the anchor.
+        // SwiftUI owns the window's initial placement and restoration.
         store?.workspaceWindow = window
         if scanAccessory == nil, let store {
             let accessory = NSTitlebarAccessoryViewController()
@@ -17,10 +19,5 @@ final class WorkspaceWindowNSView: NSView {
             window.addTitlebarAccessoryViewController(accessory)
             scanAccessory = accessory
         }
-        guard !UserDefaults.standard.bool(forKey: "workspace.readableSizeApplied") else { return }
-        let available = window.screen?.visibleFrame.size ?? CGSize(width: 1440, height: 960)
-        window.setContentSize(CGSize(width: min(1380, available.width - 40), height: min(900, available.height - 60)))
-        window.center()
-        UserDefaults.standard.set(true, forKey: "workspace.readableSizeApplied")
     }
 }
