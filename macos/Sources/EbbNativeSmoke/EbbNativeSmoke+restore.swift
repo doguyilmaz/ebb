@@ -2,7 +2,7 @@ import EbbCore
 import Foundation
 
 extension EbbNativeSmoke {
-    static func checkRestoreAttention(client: EbbClient, root: URL, path: String) async throws {
+    static func checkRestoreAttention(client: EbbClient, root: URL, scanRoot: String, path: String) async throws {
         let manager = FileManager.default
         let original = try Data(contentsOf: URL(fileURLWithPath: path))
         let state = root.appendingPathComponent(".local/state/ebb")
@@ -29,7 +29,7 @@ extension EbbNativeSmoke {
             let ops: OpsResponse = try await client.get("/ops")
             try check(ops.ops.contains { $0.id == restored.operation.id && $0.result == "done" }, "Completed restore vanished from session history")
         }
-        let _: ScanState = try await client.post("/scans", body: ScanRequest(root: root.path, full: true))
+        let _: ScanState = try await client.post("/scans", body: ScanRequest(root: scanRoot, full: true))
         _ = try await waitForScan(client)
         print("ok    completed restore survives receipt/scan-save failures, exact bytes and temporary history")
     }

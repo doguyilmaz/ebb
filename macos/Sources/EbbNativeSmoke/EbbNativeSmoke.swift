@@ -37,8 +37,9 @@ struct EbbNativeSmoke {
             throw failure("A separate EBB_HOME, EBB_SANDBOX=1 and EBB_PORT are required")
         }
         let root = URL(fileURLWithPath: home).resolvingSymlinksInPath()
-        let temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
-        try check(root.path.hasPrefix(temp + "/") || root.path.hasPrefix("/private/tmp/"), "The fixture must be in a temporary directory")
+        let temporaryRoots = [FileManager.default.temporaryDirectory, URL(fileURLWithPath: "/private/tmp", isDirectory: true)]
+        try check(temporaryRoots.contains { root.path.hasPrefix($0.resolvingSymlinksInPath().path + "/") },
+                  "The fixture must be in a temporary directory")
         let token = try String(contentsOf: root.appendingPathComponent(".local/state/ebb/ui-token"), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:\(port)/api/v1")!, token: token)
@@ -71,6 +72,7 @@ struct EbbNativeSmoke {
         let _: ScanState = try await client.post("/scans", body: ScanRequest(root: home, full: true))
         status = try await waitForScan(client)
         try check((status.last?.files ?? 0) > 0, "The scan did not return files")
+        guard let scanRoot = status.last?.root else { throw failure("The recorded scan root is missing") }
         print("ok    native scan request and completed status")
 
         let findings: FindingsResponse = try await client.get("/findings")
@@ -86,7 +88,11 @@ struct EbbNativeSmoke {
         query.queryItems = [URLQueryItem(name: "path", value: unusual.path)]
         query.percentEncodedQuery = query.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         let children: ChildrenResponse = try await client.get(query.string!)
-        try check(children.items.contains { $0.name == "report#1.bin" }, "Special characters did not survive the request")
+        let recordedFolder = URL(fileURLWithPath: children.path, isDirectory: true).resolvingSymlinksInPath()
+        try check(recordedFolder == unusual.resolvingSymlinksInPath(), "The folder listing points outside the fixture location")
+        guard let report = children.items.first(where: { $0.name == "report#1.bin" }) else {
+            throw failure("Special characters did not survive the request")
+        }
         print("ok    findings, volume, apps, history and escaped folder requests")
 
         let tree: DiskSlice = try await client.get("/tree?depth=4&maxNodes=250&minShare=0.005")
@@ -104,8 +110,8 @@ struct EbbNativeSmoke {
         explain.queryItems = [URLQueryItem(name: "path", value: unusual.path)]
         explain.percentEncodedQuery = explain.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         let details: PathExplanation = try await client.get(explain.string!)
-        try check(details.item.path == unusual.path, "Path details returned a different folder")
-        let key = "path:" + unusual.path
+        try check(details.item.path == children.path, "Path details returned a different recorded folder")
+        let key = "path:" + children.path
         let _: EmptyResponse = try await client.post("/notes", body: ["key": key, "text": "Native smoke note"])
         let notes: [String: String] = try await client.get("/notes")
         try check(notes[key] == "Native smoke note", "The note was not saved")
@@ -116,8 +122,13 @@ struct EbbNativeSmoke {
         if history.snapshots.count > 1 { let _: DiffResponse = try await client.get("/history/diff") }
         print("ok    native charts, sources, packages, file search, details, notes, history diff and service settings")
 
-        let installer = root.appendingPathComponent("Downloads/Setup-2.3.dmg").path
+        let fixtureInstaller = root.appendingPathComponent("Downloads/Setup-2.3.dmg").resolvingSymlinksInPath()
+        guard let installer = findings.findings.first(where: { $0.ruleId == "installers" })?.targets.first(where: {
+            URL(fileURLWithPath: $0.path).resolvingSymlinksInPath() == fixtureInstaller
+        })?.path else { throw failure("The scanned installer fixture is missing") }
         let plan: Plan = try await client.post("/plans", body: PlanRequest(paths: [installer], source: "ui"))
+        try check(plan.items.map(\.path) == [installer] && plan.items.allSatisfy { $0.blocked == nil },
+                  "The installer review did not accept the recorded target")
         try check(plan.needsApproval, "Personal files must need approval")
         try check(FileManager.default.fileExists(atPath: installer), "Planning changed the fixture")
         do {
@@ -136,10 +147,10 @@ struct EbbNativeSmoke {
         let _: EmptyResponse = try await client.post("/ops/\(operation.id)/undo")
         try check(FileManager.default.fileExists(atPath: installer), "Undo did not restore the file")
         print("ok    plan, approval boundary, Trash, operation log and undo")
-        try await checkRestoreAttention(client: client, root: root, path: installer)
+        try await checkRestoreAttention(client: client, root: root, scanRoot: scanRoot, path: installer)
 
         try await checkReviewLifecycle(client: client, path: installer)
-        try await checkPartialExecution(client: client, root: root, paths: [installer, unusual.appendingPathComponent("report#1.bin").path])
+        try await checkPartialExecution(client: client, root: root, scanRoot: scanRoot, paths: [installer, report.path])
 
         try await checkAppDataRemoval(client: client, apps: apps.apps, root: root)
 
