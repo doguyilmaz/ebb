@@ -8,8 +8,20 @@ final class InstalledAppsState: ObservableObject {
     @Published var choosingApplication = false
     @Published var layout: AppLibraryLayout { didSet { preferences.set(layout.rawValue, forKey: "apps.layout") } }
     @Published var selectedPath: String?
-    @Published var filter: String { didSet { if filter != oldValue { preferences.set(filter, forKey: "apps.filter"); listContext = UUID(); rebuild() } } }
-    @Published var sort: String { didSet { if sort != oldValue { preferences.set(sort, forKey: "apps.sort"); listContext = UUID(); rebuild() } } }
+    @Published var filter: String {
+        didSet {
+            guard filter != oldValue else { return }
+            preferences.set(filter, forKey: "apps.filter")
+            publishMatches()
+        }
+    }
+    @Published var sort: String {
+        didSet {
+            guard sort != oldValue else { return }
+            preferences.set(sort, forKey: "apps.sort")
+            if !usesLiveCatalogue { listContext = UUID(); rebuild() }
+        }
+    }
     @Published private(set) var listing = InstalledAppsListing(apps: [])
     @Published private(set) var catalogue: ApplicationCatalogue?
     @Published private(set) var catalogueReadID = UUID()
@@ -18,17 +30,18 @@ final class InstalledAppsState: ObservableObject {
             guard showsDiskScan != oldValue else { return }
             listContext = UUID()
             rebuild()
-            if listing.row(for: selectedPath) == nil { selectedPath = listing.entries.first?.path }
+            if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
         }
     }
     @Published private(set) var chosenPaths: [String] = []
     var pendingURL: URL?
     var sourceRequest = UUID()
     private(set) var listContext = UUID()
+    private var orderedListing = InstalledAppsListing(apps: [])
     private var inventory: [InstalledApp] = []
+    private var inventoryRows: [String: Int] = [:]
     private var catalogueRows: [String: ApplicationMetadata] = [:]
     private var removalChoices: [String: Set<String>] = [:]
-    private var inventoryPaths: Set<String> = []
     private let preferences: UserDefaults
     var usesLiveCatalogue: Bool { catalogue != nil && !showsDiskScan }
 
@@ -44,22 +57,22 @@ final class InstalledAppsState: ObservableObject {
     func entry(at path: String?) -> ApplicationLibraryEntry? {
         guard let path else { return nil }
         if usesLiveCatalogue { return catalogueRows[path].map(ApplicationLibraryEntry.live) }
-        return inventory.first { $0.path == path }.map(ApplicationLibraryEntry.scanned)
+        return inventoryRows[path].map { .scanned(inventory[$0]) }
     }
     func rememberRemovalChoice(_ paths: Set<String>, for app: String) {
-        guard inventoryPaths.contains(app) else { return }
+        guard inventoryRows[app] != nil else { return }
         removalChoices[app] = paths
     }
     func replaceInventory(_ apps: [InstalledApp]) {
         guard inventory != apps else { return }
         inventory = apps
+        inventoryRows = [:]
+        inventoryRows.reserveCapacity(apps.count)
+        for (index, app) in apps.enumerated() where inventoryRows[app.path] == nil { inventoryRows[app.path] = index }
+        removalChoices = removalChoices.filter { inventoryRows[$0.key] != nil }
         guard !usesLiveCatalogue else { return }
-        let paths = Set(apps.map(\.path))
-        inventoryPaths = paths
-        removalChoices = removalChoices.filter { paths.contains($0.key) }
-        if let selectedPath, !paths.contains(selectedPath) { self.selectedPath = nil }
         rebuild()
-        if selectedPath == nil { selectedPath = listing.apps.first?.path }
+        if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
     }
 
     func includeChosenPath(_ path: String) -> Bool {
@@ -71,31 +84,37 @@ final class InstalledAppsState: ObservableObject {
 
     func replaceCatalogue(_ catalogue: ApplicationCatalogue) {
         catalogueReadID = UUID()
-        guard self.catalogue != catalogue else { return }
+        let previous = self.catalogue
+        guard previous != catalogue else { return }
         self.catalogue = catalogue
+        guard previous?.apps != catalogue.apps else { return }
         catalogueRows = catalogue.apps.reduce(into: [:]) { if $0[$1.path] == nil { $0[$1.path] = $1 } }
         guard !showsDiskScan else { return }
-        inventoryPaths = Set(catalogue.apps.map(\.path))
-        if let selectedPath, !inventoryPaths.contains(selectedPath) { self.selectedPath = nil }
         rebuild()
-        if selectedPath == nil { selectedPath = listing.entries.first?.path }
+        if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
     }
 
     func resetConnection() {
-        catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryPaths = []; showsDiskScan = false
-        removalChoices = [:]; selectedPath = nil; listing = InstalledAppsListing(apps: [])
+        catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryRows = [:]; showsDiskScan = false
+        removalChoices = [:]; selectedPath = nil
+        orderedListing = InstalledAppsListing(apps: []); listing = orderedListing
         sourceRequest = UUID()
     }
 
     private func rebuild() {
         if let catalogue, !showsDiskScan {
-            let visible = catalogue.apps.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) || $0.bundleId.localizedCaseInsensitiveContains(filter) }.sorted {
-                let order = $0.name.localizedStandardCompare($1.name)
-                return order == .orderedSame ? $0.path < $1.path : order == .orderedAscending
-            }
-            listing = InstalledAppsListing(catalogue: visible)
-            return
+            orderedListing = InstalledAppsListing(catalogue: InstalledAppsOrdering.ordered(catalogue.apps))
+        } else {
+            orderedListing = InstalledAppsListing(apps: InstalledAppsOrdering.ordered(inventory, sort: sort))
         }
-        listing = InstalledAppsListing(apps: InstalledAppsOrdering.visible(inventory, filter: filter, sort: sort))
+        listing = orderedListing.matching(filter)
+    }
+
+    private func publishMatches() {
+        let matches = orderedListing.matching(filter)
+        guard listing !== matches else { return }
+        listContext = UUID()
+        listing = matches
+        if selectedPath == nil { selectedPath = matches.paths.first }
     }
 }

@@ -29,7 +29,7 @@ extension EbbStore {
         await appInspection.stop()
         guard section == .apps, appsState.page == .library, !Task.isCancelled else { return }
         await load(force: true)
-        if let selected = appsState.listing.entry(at: appsState.selectedPath), case .live(let app) = selected { inspectApplication(app) }
+        if case .live(let app) = appsState.entry(at: appsState.selectedPath) { inspectApplication(app) }
     }
 
     func showScannedAppInventory() async {
@@ -40,8 +40,8 @@ extension EbbStore {
         do {
             let response: AppsResponse = try await client.get("/apps")
             guard self.client === client, section == .apps, appsState.page == .library, appsState.sourceRequest == request, !Task.isCancelled else { return }
-            appsState.showsDiskScan = true
             apps = response.apps
+            appsState.showsDiskScan = true
             supportsAppRemovalSelection = engineCapabilities.contains("selective-app-removal-v1")
         } catch { if self.client === client, appsState.sourceRequest == request, !Task.isCancelled { self.error = error.localizedDescription } }
     }
@@ -50,6 +50,6 @@ extension EbbStore {
         appsState.sourceRequest = UUID()
         appsState.showsDiskScan = false
         if appsState.catalogue == nil { Task { await load(force: true) }; return }
-        if let selected = appsState.listing.entry(at: appsState.selectedPath), case .live(let app) = selected { inspectApplication(app) }
+        if case .live(let app) = appsState.entry(at: appsState.selectedPath) { inspectApplication(app) }
     }
 }

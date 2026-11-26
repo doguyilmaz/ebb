@@ -63,6 +63,9 @@ final class AppLibraryFreshnessTests: XCTestCase {
         state.replaceCatalogue(catalogue)
         XCTAssertTrue(state.listing === listing); XCTAssertNotEqual(state.catalogueReadID, read)
         XCTAssertEqual(state.listContext, context)
-        state.filter = "Studio"; XCTAssertNotEqual(state.listContext, context)
+        state.filter = "Studio"
+        XCTAssertTrue(state.listing === listing); XCTAssertEqual(state.listContext, context)
+        state.filter = "Missing"
+        XCTAssertTrue(state.listing.entries.isEmpty); XCTAssertNotEqual(state.listContext, context)
     }
 }

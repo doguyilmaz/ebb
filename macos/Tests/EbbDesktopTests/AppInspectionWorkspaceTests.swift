@@ -195,6 +195,61 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertEqual(state.listing.entries.first?.path, app.path); XCTAssertNil(state.listing.entries.first?.measuredBytes)
     }
 
+    func testSwitchingToDiskInventoryKeepsTheExactOpenAppAndItsOwnDraftOutsideSearch() async throws {
+        let token = "app-scan-source-" + UUID().uuidString
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+        let preferences = try XCTUnwrap(UserDefaults(suiteName: "ebb.app-selection-test.\(UUID().uuidString)"))
+        let state = InstalledAppsState(preferences: preferences)
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let store = EbbStore(appsState: state); store.connection = .ready(client); store.section = .apps
+        store.engineCapabilities = ["direct-app-inspection-v1", "selective-app-removal-v1"]
+        store.status = Status(version: "0.8.342", scan: .init(running: false), last: .init(id: "scan", time: Date().ISO8601Format(), root: "/SampleDisk"), defaultRoot: "/SampleDisk", fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+        let other = ApplicationMetadata(name: "Browser", bundleId: "com.example.Browser", path: "/Applications/Browser.app")
+        let scannedApp = InstalledApp(name: app.name, bundleId: app.bundleId, path: app.path, bytes: 1024, alloc: 1024, apple: false, rootOwned: false, executable: "Studio")
+        let scannedOther = InstalledApp(name: other.name, bundleId: other.bundleId, path: other.path, bytes: 4096, alloc: 4096, apple: false, rootOwned: false, executable: "Browser")
+        state.replaceCatalogue(.init(apps: [other, app], complete: true))
+        state.selectedPath = app.path
+        state.filter = "Browser"
+        await ReviewFixtureTransport.shared.register(token, reviews: [])
+        await ReviewFixtureTransport.shared.respondWith(token, path: "/apps", data: try JSONEncoder().encode(AppsResponse(apps: [scannedOther, scannedApp])))
+
+        await store.showScannedAppInventory()
+
+        XCTAssertTrue(state.showsDiskScan)
+        XCTAssertEqual(state.listing.paths, [other.path])
+        XCTAssertEqual(state.selectedPath, app.path)
+        XCTAssertEqual(state.entry(at: state.selectedPath), .scanned(scannedApp))
+        state.rememberRemovalChoice([], for: app.path)
+        state.showsDiskScan = false
+        state.replaceCatalogue(.init(apps: [other], complete: true))
+        XCTAssertEqual(state.removalChoice(for: app.path), [])
+        state.replaceInventory([scannedOther])
+        XCTAssertNil(state.removalChoice(for: app.path))
+        await store.stop()
+        await ReviewFixtureTransport.shared.unregister(token)
+    }
+
+    func testChoosingAnUnavailableAppDoesNotRestartThePreviouslyOpenCheck() throws {
+        let store = EbbStore()
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config); defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "unavailable-app", session: session)
+        store.connection = .ready(client)
+        store.section = .apps
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.appsState.replaceCatalogue(.init(apps: [app], complete: true))
+        store.appsState.selectedPath = app.path
+        store.appsState.pendingURL = URL(fileURLWithPath: "/Applications/Missing.app")
+
+        store.resolvePendingApplication()
+
+        XCTAssertNil(store.appsState.pendingURL)
+        XCTAssertEqual(store.appsState.selectedPath, app.path)
+        XCTAssertNil(store.appInspection.phase.path)
+        XCTAssertNotNil(store.error)
+    }
+
     func testSwitchingTheOpenAppRetiresItsReviewDuringBothServiceReads() async throws {
         let transport = ReviewFixtureTransport.shared
         let next = ApplicationMetadata(name: "Other Studio", bundleId: "com.example.Other", path: "/Applications/Other Studio.app")

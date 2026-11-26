@@ -8,24 +8,33 @@ final class InstalledAppsListing: Sendable {
     let paths: [String]
     private let rows: [String: Int]
 
-    init(apps: [InstalledApp]) {
+    convenience init(apps: [InstalledApp]) {
+        self.init(apps: apps, entries: apps.map(ApplicationLibraryEntry.scanned))
+    }
+
+    convenience init(catalogue: [ApplicationMetadata]) {
+        self.init(apps: [], entries: catalogue.map(ApplicationLibraryEntry.live))
+    }
+
+    private init(apps: [InstalledApp], entries: [ApplicationLibraryEntry]) {
         self.apps = apps
-        entries = apps.map(ApplicationLibraryEntry.scanned)
-        paths = apps.map(\.path)
+        self.entries = entries
+        paths = entries.map(\.path)
         var positions: [String: Int] = [:]
-        positions.reserveCapacity(apps.count)
-        for (index, app) in apps.enumerated() where positions[app.path] == nil { positions[app.path] = index }
+        positions.reserveCapacity(paths.count)
+        for (index, path) in paths.enumerated() where positions[path] == nil { positions[path] = index }
         rows = positions
     }
 
-    init(catalogue: [ApplicationMetadata]) {
-        apps = []
-        entries = catalogue.map(ApplicationLibraryEntry.live)
-        paths = catalogue.map(\.path)
-        var positions: [String: Int] = [:]
-        positions.reserveCapacity(catalogue.count)
-        for (index, app) in catalogue.enumerated() where positions[app.path] == nil { positions[app.path] = index }
-        rows = positions
+    func matching(_ query: String) -> InstalledAppsListing {
+        guard !query.isEmpty else { return self }
+        let matches = entries.filter { $0.name.localizedCaseInsensitiveContains(query) || $0.bundleId.localizedCaseInsensitiveContains(query) }
+        guard matches.count != entries.count else { return self }
+        let scanned = apps.isEmpty ? [] : matches.compactMap { entry -> InstalledApp? in
+            guard case .scanned(let app) = entry else { return nil }
+            return app
+        }
+        return InstalledAppsListing(apps: scanned, entries: matches)
     }
 
     func row(for path: String?) -> Int? { path.flatMap { rows[$0] } }
@@ -33,5 +42,4 @@ final class InstalledAppsListing: Sendable {
         guard let row = row(for: path), case .scanned(let app) = entries[row] else { return nil }
         return app
     }
-    func entry(at path: String?) -> ApplicationLibraryEntry? { row(for: path).map { entries[$0] } }
 }

@@ -45,12 +45,13 @@ extension EbbStore {
         guard let url = appsState.pendingURL else { return }
         appsState.pendingURL = nil
         if supportsDirectAppInspection {
-            if let entry = appsState.listing.entries.first(where: { $0.path == url.standardizedFileURL.path }) {
-                appsState.filter = ""; appsState.selectedPath = entry.path
-            } else if let app = appsState.catalogue?.apps.first(where: { $0.path == url.standardizedFileURL.path }) {
-                appsState.filter = ""; appsState.selectedPath = app.path
-            } else { error = "This app couldn’t be read. Check its location and permissions, then choose it again." }
-            if let app = appsState.catalogue?.apps.first(where: { $0.path == appsState.selectedPath }) { inspectApplication(app, force: true) }
+            guard case .live(let app) = appsState.entry(at: url.standardizedFileURL.path) else {
+                error = "This app couldn’t be read. Check its location and permissions, then choose it again."
+                return
+            }
+            appsState.filter = ""
+            appsState.selectedPath = app.path
+            inspectApplication(app, force: true)
             return
         }
         switch ApplicationIntake.match(url, apps: apps) {

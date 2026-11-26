@@ -68,6 +68,70 @@ struct AppLibraryListingTests {
         #expect(listing.row(for: nil) == nil && listing.row(for: "/missing") == nil)
     }
 
+    @Test func liveSearchKeepsNaturalOrderingAndReusesItsUnfilteredListing() throws {
+        let suite = "ebb.app-listing-test.\(UUID().uuidString)", preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let state = InstalledAppsState(preferences: preferences)
+        let a = ApplicationMetadata(name: "Studio 10", bundleId: "com.example.archive", path: "/Apps/Z.app")
+        let b = ApplicationMetadata(name: "Studio 2", bundleId: "com.example.browser", path: "/Apps/B.app")
+        let c = ApplicationMetadata(name: "Studio 2", bundleId: "com.example.viewer", path: "/Other/A.app")
+        state.replaceCatalogue(.init(apps: [c, a, b], complete: true, revision: "first"))
+        let full = state.listing, context = state.listContext
+        #expect(full.paths == [b.path, c.path, a.path])
+        state.selectedPath = a.path
+        state.filter = "STUDIO"
+        #expect(state.listing === full && state.listContext == context)
+        state.filter = "viewer"
+        #expect(state.listing.paths == [c.path] && state.entry(at: state.selectedPath) == .live(a))
+        let filtered = state.listing
+        state.replaceCatalogue(.init(apps: [c, a, b], complete: false, revision: "other"))
+        #expect(state.listing === filtered && state.catalogue?.complete == false)
+        state.filter = ""
+        #expect(state.listing === full && state.selectedPath == a.path)
+        let revised = ApplicationMetadata(name: "Archive", bundleId: a.bundleId, path: a.path)
+        state.replaceCatalogue(.init(apps: [c, revised, b], complete: true))
+        #expect(state.listing.paths == [a.path, b.path, c.path])
+        #expect(state.entry(at: state.selectedPath) == .live(revised))
+        state.resetConnection()
+        #expect(state.listing.paths.isEmpty && state.entry(at: a.path) == nil)
+        state.filter = "No result"
+        state.replaceCatalogue(.init(apps: [b, c], complete: true))
+        #expect(state.listing.paths.isEmpty && state.selectedPath == nil)
+        state.filter = "viewer"
+        #expect(state.listing.paths == [c.path] && state.selectedPath == c.path)
+    }
+
+    @Test func broadLiveSearchReusesOrderingAcrossSuccessiveKeystrokes() throws {
+        let suite = "ebb.app-listing-benchmark.\(UUID().uuidString)", preferences = try #require(UserDefaults(suiteName: suite))
+        defer { preferences.removePersistentDomain(forName: suite) }
+        let state = InstalledAppsState(preferences: preferences)
+        let apps = (0..<2000).map { index in
+            let name = index.isMultiple(of: 3) ? "Archive \(index)" : "Studio \(index)"
+            return ApplicationMetadata(name: name, bundleId: "com.example.studio\(index)", path: "/Apps/\(index).app")
+        }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+        let queries = ["s", "st", "stu", "studio", "studio 1", "studio 10", "viewer", ""]
+        state.replaceCatalogue(.init(apps: apps, complete: true))
+        func previous(_ query: String) -> InstalledAppsListing {
+            let visible = apps.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) || $0.bundleId.localizedCaseInsensitiveContains(query) }
+            return InstalledAppsListing(catalogue: InstalledAppsOrdering.ordered(visible))
+        }
+        for query in queries {
+            state.filter = query
+            #expect(state.listing.paths == previous(query).paths)
+        }
+        var old: [Double] = [], updated: [Double] = [], oldRows = 0, updatedRows = 0
+        for _ in 0..<5 {
+            let start = ProcessInfo.processInfo.systemUptime
+            for query in queries { oldRows += previous(query).entries.count }
+            let midpoint = ProcessInfo.processInfo.systemUptime
+            for query in queries { state.filter = query; updatedRows += state.listing.entries.count }
+            old.append((midpoint - start) * 1000)
+            updated.append((ProcessInfo.processInfo.systemUptime - midpoint) * 1000)
+        }
+        #expect(oldRows == updatedRows && updatedRows > 0)
+        print("APP_LIBRARY_SEARCH apps=\(apps.count) queries=\(queries.count) priorMs=\(old) currentMs=\(updated) rowChecksum=\(updatedRows)")
+    }
+
     @Test func nativeTableReusesTheSnapshotForStatusUpdatesAndReleasesItOnDetach() throws {
         let apps = (0..<1000).map { AppLibraryFixture.app($0) }
         let table = AppListReloadRecorder(), coordinator = InstalledAppsListCoordinator(selection: .constant(apps[700].path))
@@ -101,7 +165,7 @@ struct AppLibraryListingTests {
         for _ in 0..<7 {
             let oldStart = ProcessInfo.processInfo.systemUptime
             for index in 0..<20 {
-                let ordered = InstalledAppsOrdering.visible(apps, filter: "", sort: "name")
+                let ordered = InstalledAppsOrdering.ordered(apps, sort: "name")
                 checksum += ordered.firstIndex { $0.path == expected[index] } ?? 0
             }
             baseline.append((ProcessInfo.processInfo.systemUptime - oldStart) * 1000)
@@ -113,7 +177,7 @@ struct AppLibraryListingTests {
             cached.append((ProcessInfo.processInfo.systemUptime - newStart) * 1000)
         }
         #expect(checksum == 2660 && state.listing === listing)
-        #expect(listing.paths == InstalledAppsOrdering.visible(apps, filter: "", sort: "name").map(\.path))
+        #expect(listing.paths == InstalledAppsOrdering.ordered(apps, sort: "name").map(\.path))
         print("APP_LIBRARY_ORDERING_BENCHMARK apps=2000 updatesPerRun=20 runs=7 buildMs=\(buildMs) baselineMs=\(baseline) cachedNavigationMs=\(cached) checksum=\(checksum)")
     }
 }
