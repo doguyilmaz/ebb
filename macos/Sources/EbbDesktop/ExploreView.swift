@@ -166,7 +166,7 @@ struct ExploreView: View {
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider(axis: .vertical)
             let folder = path, revision = store.resultsRevision
-            ExploreFolderList(store: store, state: state, root: root, unique: unique, age: age, now: scanTime,
+            ExploreFolderList(store: store, state: state, root: root, mode: mode, unique: unique, age: age, now: scanTime,
                               allowsLiveFileActions: sourceIssue == nil) { destination in
                 Task { if store.canUseBrowseChart(at: folder, revision: revision) { await store.openFolder(destination) } }
             }

@@ -45,14 +45,14 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
                     for field in [caption.name, caption.location, caption.size, caption.modified] {
                         XCTAssertTrue(caption.bounds.contains(field.frame), "Metadata must stay within its own preview")
                     }
-                    XCTAssertGreaterThanOrEqual(caption.modified.frame.width, DuplicateCaptionView.textWidth(caption.modified))
+                    XCTAssertGreaterThanOrEqual(caption.modified.frame.width, caption.modified.singleLineWidth())
                     XCTAssertEqual(caption.name.frame.width, caption.bounds.width, accuracy: 0.5)
                     XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingHead)
                     XCTAssertEqual(caption.modified.frame.midY, caption.size.frame.midY, accuracy: 0.5)
                     if caption.size.isHidden {
                         XCTAssertEqual(caption.modified.frame.width, caption.bounds.width, accuracy: 0.5)
                     } else {
-                        XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
+                        XCTAssertGreaterThanOrEqual(caption.size.frame.width, caption.size.singleLineWidth())
                         XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 12, caption.size.frame.minX + 0.5)
                     }
                     XCTAssertEqual(caption.toolTip, caption.path)
@@ -71,8 +71,8 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         let copy = DuplicateCopy(path: "/scan/Copies/Landscape.png", mtime: 1_700_000_000, bytes: 4_000_000)
         caption.configure(copy: copy, root: "/scan", kept: false)
         caption.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThanOrEqual(caption.size.frame.width, DuplicateCaptionView.textWidth(caption.size))
-        XCTAssertGreaterThanOrEqual(caption.modified.frame.width, DuplicateCaptionView.textWidth(caption.modified))
+        XCTAssertGreaterThanOrEqual(caption.size.frame.width, caption.size.singleLineWidth())
+        XCTAssertGreaterThanOrEqual(caption.modified.frame.width, caption.modified.singleLineWidth())
         XCTAssertEqual(caption.size.frame.maxX, caption.bounds.maxX)
         XCTAssertLessThanOrEqual(caption.modified.frame.maxX + 6, caption.size.frame.minX)
     }

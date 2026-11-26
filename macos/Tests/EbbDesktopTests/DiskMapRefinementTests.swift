@@ -17,6 +17,26 @@ struct DiskMapRefinementTests {
         }
     }
 
+    @Test func rectangularMapsKeepTwelveDistinctBranchColorsInBothAppearances() throws {
+        for dark in [false, true] {
+            for mode in [ExplorerMode.treemap, .icicle] {
+                let configuration = try DenseDiskMapFixture.configuration(mode: mode)
+                let regions = DiskMapGeometry.regions(configuration, size: CGSize(width: 1000, height: 800))
+                let folders = regions.filter { $0.part.depth == 1 }
+                let listing = ExploreFolderEntry.listing(root: configuration.root, base: configuration.base, query: "", unique: false, order: .name)
+                #expect(folders.count == 12)
+                let rowSlots = Dictionary(uniqueKeysWithValues: listing.map { ($0.path, $0.paletteIndex) })
+                let swatches = folders.map { region in
+                    #expect(rowSlots[region.part.path] == region.part.colorIndex)
+                    return EbbTheme.resolved(EbbTheme.nativeMapBranchColor(region.part.colorIndex, mode: mode), dark: dark)
+                }
+                #expect(Set(swatches).count == folders.count)
+            }
+            #expect(EbbTheme.resolved(EbbTheme.nativeMapBranchColor(0, mode: .sunburst), dark: dark) ==
+                    EbbTheme.resolved(EbbTheme.nativeMapBranchColor(8, mode: .sunburst), dark: dark))
+        }
+    }
+
     @Test func appearanceOnlyConfigurationChangesKeepGeometryAndHover() throws {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.configure(try DiskMapRefinementFixture.configuration())

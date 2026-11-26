@@ -33,6 +33,7 @@ enum EbbTheme {
     static let rose = color(0xcc667f, 0xf18fa6)
     static let nativePalette = [native(0x5d8be9, 0x79abff), native(0x37a99d, 0x58cdb9), native(0x9380d7, 0xb09beb), native(0xd7a15b, 0xeab878), native(0xd77e94, 0xf19bb0), native(0x64a7bc, 0x81c6d9), native(0x89ad73, 0xadc993), native(0x8193b0, 0xa2b2ce)]
     static let palette = nativePalette.map { Color(nsColor: $0) }
+    private static let rectangularMapPalette = nativePalette + [native(0xc56854, 0xf69780), native(0x998535, 0xcbbd67), native(0x447d9c, 0x72a6cd), native(0xa568a8, 0xd192d3)]
     static let display = Font.system(size: 28, weight: .medium)
     static let title = Font.system(size: 22, weight: .semibold)
     static let heading = Font.system(size: 16, weight: .semibold)
@@ -40,6 +41,11 @@ enum EbbTheme {
     static let caption = Font.system(size: 13)
     static let mono = Font.system(size: 13, design: .monospaced)
     static let number = Font.system(size: 24, weight: .medium).monospacedDigit()
+
+    static func nativeMapBranchColor(_ index: Int, mode: ExplorerMode) -> NSColor {
+        let colors = mode == .treemap || mode == .icicle ? rectangularMapPalette : nativePalette
+        return colors[index % colors.count]
+    }
 
     static func ageColor(modified: Int64?, now: Double) -> Color { Color(nsColor: nativeAgeColor(modified: modified, now: now)) }
     static func nativeAgeColor(modified: Int64?, now: Double) -> NSColor {

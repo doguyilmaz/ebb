@@ -52,6 +52,32 @@ final class DiskMapHitTestingTests: XCTestCase {
         XCTAssertFalse(dense.contains(CGPoint(x: 780, y: 525)))
     }
 
+    func testBlocksShowsTheFolderSizeWhenItsChildrenHaveNoDrawableWeight() throws {
+        let json = #"{"id":1,"name":"Projects","kind":0,"alloc":2000000,"unique":1000000,"files":1,"children":[{"id":2,"name":"Design","kind":0,"alloc":2000000,"unique":1000000,"files":1,"children":[{"id":3,"name":"Shared.pdf","kind":1,"alloc":1000000,"unique":0,"files":1}]}]}"#
+        let root = try JSONDecoder().decode(DiskNode.self, from: Data(json.utf8))
+        let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+        defer { view.detach() }
+        for unique in [false, true] {
+            view.configure(.init(root: root, base: "/Projects", mode: .treemap, unique: unique, age: false, now: 0,
+                                 canGoUp: false, reduceMotion: true))
+            view.layoutSubtreeIfNeeded()
+            XCTAssertEqual(view.regions.count, unique ? 1 : 2)
+            let folder = try XCTUnwrap(view.regions.first)
+            XCTAssertEqual(folder.part.path, "/Projects/Design")
+            XCTAssertEqual(folder.isBranch, !unique)
+            XCTAssertEqual(folder.showsSize, unique)
+            if unique {
+                XCTAssertEqual(view.regionLayers[0].sizeText?.string as? String, DiskFormat.bytes(1_000_000))
+                let center = CGPoint(x: folder.shapeBounds.midX, y: folder.shapeBounds.midY)
+                let hit = try XCTUnwrap(view.region(at: center))
+                var opened: String?
+                view.open = { opened = $0 }
+                view.perform(.init(generation: view.generation, key: view.regions[hit].part.layerKey), keyboard: false)
+                XCTAssertEqual(opened, "/Projects/Design")
+            }
+        }
+    }
+
     private func columnConfiguration(_ root: DiskNode) -> DiskMapConfiguration {
         .init(root: root, base: "/DenseMap", mode: .icicle, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true)
     }

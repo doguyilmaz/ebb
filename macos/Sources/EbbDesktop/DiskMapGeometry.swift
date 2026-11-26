@@ -7,9 +7,8 @@ enum DiskMapGeometry {
         guard min(size.width, size.height) >= 48 else { return [] }
         let bounds = CGRect(origin: .zero, size: size)
         if configuration.mode == .treemap {
-            return NestedTreemapLayout.tiles(root: configuration.root, base: configuration.base, unique: configuration.unique, bounds: bounds.insetBy(dx: 4, dy: 4)).compactMap { tile in
-                let rect = tile.rect.insetBy(dx: 0.75, dy: 0.75)
-                guard rect.width > 1, rect.height > 1 else { return nil }
+            return NestedTreemapLayout.tiles(root: configuration.root, base: configuration.base, unique: configuration.unique, bounds: bounds.insetBy(dx: 4, dy: 4)).map { tile in
+                let rect = tile.rect
                 let label = tile.hasChildren ? CGRect(x: rect.minX + 8, y: rect.minY + 5, width: max(0, rect.width - 16), height: 20) : rect.insetBy(dx: 10, dy: 9)
                 return DiskMapRegion(part: tile.part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: label, showsSize: !tile.hasChildren, isBranch: tile.hasChildren)
             }

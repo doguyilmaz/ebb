@@ -13,7 +13,7 @@ enum SunburstLayout {
             for (index, child) in children {
                 let next = angle + (end - start) * Double(unique ? child.unique : child.alloc) / total
                 let childPath = (path.hasSuffix("/") ? path : path + "/") + child.name
-                let slot = depth == 1 ? index % 8 : color
+                let slot = depth == 1 ? index : color
                 result.append(DiskChartPart(node: child, path: childPath, start: angle, end: next, depth: depth, colorIndex: slot))
                 walk(child, path: childPath, start: angle, end: next, depth: depth + 1, color: slot)
                 angle = next

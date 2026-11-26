@@ -5,6 +5,7 @@ struct ExploreFolderList: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: ExploreState
     let root: DiskNode?
+    var mode: ExplorerMode = .sunburst
     let unique: Bool
     let age: Bool
     let now: Double
@@ -46,8 +47,8 @@ struct ExploreFolderList: View {
                         let node = entry.node, path = entry.path
                         let value = unique ? node.unique : node.alloc
                         let fraction = Double(value) / Double(max(1, total))
-                        let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : EbbTheme.palette[entry.paletteIndex % EbbTheme.palette.count]
-                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
+                        let color = age ? EbbTheme.ageColor(modified: node.modified, now: now) : Color(nsColor: EbbTheme.nativeMapBranchColor(entry.paletteIndex, mode: mode))
+                        ExploreFolderListRow(node: node, path: path, value: value, fraction: fraction, color: node.isMapSummary || value == 0 ? EbbTheme.muted : color, hoverState: state.mapHover, hoverContext: hoverContext, selected: Binding(get: { store.selectedPaths.contains(path) }, set: { _ in
                             guard store.canUseBrowseChart(at: base, revision: revision) else { return }
                             store.togglePath(path, isProtected: node.cleanupProtection != nil)
                         }), allowsLiveFileActions: allowsLiveFileActions) {

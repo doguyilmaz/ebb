@@ -11,15 +11,17 @@ enum NestedTreemapLayout {
             for (rectangleIndex, entry) in entries.enumerated() {
                 let (index, node) = entry
                 let rect = rectangles[rectangleIndex].insetBy(dx: 1, dy: 1)
-                guard rect.width > 0, rect.height > 0 else { continue }
+                let drawableRect = rect.insetBy(dx: 0.75, dy: 0.75)
+                guard drawableRect.width > 1, drawableRect.height > 1 else { continue }
                 let path = (base.hasSuffix("/") ? base : base + "/") + node.name
-                let slot = depth == 1 ? index % 8 : color
-                let nested = depth < 4 && !(node.children ?? []).isEmpty && rect.width > 90 && rect.height > 70
+                let slot = depth == 1 ? index : color
                 let part = DiskChartPart(node: node, path: path, start: 0, end: 0, depth: depth, colorIndex: slot)
-                result.append(TreemapTile(part: part, rect: rect, hasChildren: nested))
-                if nested {
+                let tileIndex = result.count
+                result.append(TreemapTile(part: part, rect: drawableRect, hasChildren: false))
+                if depth < 4, let children = node.children, !children.isEmpty, rect.width > 90, rect.height > 70 {
                     let inside = CGRect(x: rect.minX + 3, y: rect.minY + 25, width: rect.width - 6, height: rect.height - 28)
                     layout(node, base: path, bounds: inside, depth: depth + 1, color: slot)
+                    result[tileIndex].hasChildren = result.count > tileIndex + 1
                 }
             }
         }

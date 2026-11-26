@@ -105,6 +105,7 @@ final class DiskMapCaptionTests: XCTestCase {
             let unique = DiskMapConfiguration(root: root, base: slice.path, mode: mode, unique: true, age: false, now: 0, canGoUp: false, reduceMotion: true)
             caption.configure(unique, state: state, enabled: true)
             XCTAssertEqual(caption.value.stringValue, DiskFormat.bytes(0), "Unique mode must not repeat allocated size")
+            XCTAssertTrue(caption.detail.stringValue.contains("No unique space to draw"))
             row.endHover()
             XCTAssertEqual(caption.title.stringValue, "Explore this folder")
             XCTAssertTrue(caption.value.stringValue.isEmpty)
@@ -112,6 +113,65 @@ final class DiskMapCaptionTests: XCTestCase {
             XCTAssertEqual(map.geometryBuilds, builds); XCTAssertEqual(actions, 0)
             caption.detach(); row.detach(); map.detach()
             XCTAssertEqual(state.retainedReceiverCount(), 0)
+        }
+    }
+
+    func testAnEmptyContentsRowNamesItselfEvenAtTheScanRoot() throws {
+        let root = try XCTUnwrap(DiskMapHoverTestFixture.slice().root)
+        let empty = try XCTUnwrap(root.children?.first { $0.name == "Empty" })
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let config = DiskMapConfiguration(root: root, base: "/", mode: mode, unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true)
+            let state = DiskMapHoverState()
+            state.configure(root: root, base: config.base)
+            let caption = DiskMapCaptionView()
+            let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            let row = DiskMapRowHighlightView()
+            defer { row.detach(); map.detach(); caption.detach() }
+            caption.configure(config, state: state, enabled: true)
+            map.configure(config); map.connectHover(state); map.layoutSubtreeIfNeeded()
+            let item = DiskMapHoverItem(node: empty, path: "/Empty")
+            row.configure(item: item, state: state, context: state.contextID(root: root, base: config.base), selected: false, color: .secondaryLabelColor, enabled: true)
+            map.highlight(0, animated: false)
+
+            row.beginHover()
+            XCTAssertEqual(state.current?.part.hoverItem, item)
+            XCTAssertTrue(row.linkedHighlight)
+            XCTAssertNil(map.hovered)
+            XCTAssertEqual(caption.title.stringValue, "Empty")
+            XCTAssertEqual(caption.detail.stringValue, "This Mac · No on-disk space to draw")
+            XCTAssertEqual(caption.value.stringValue, DiskFormat.bytes(0))
+            XCTAssertEqual(caption.toolTip, "/Empty")
+            row.endHover()
+            XCTAssertNil(state.current)
+            XCTAssertEqual(caption.title.stringValue, "Explore this folder")
+        }
+    }
+
+    func testMountedCaptionRendersTheFullAmountAndUnitAfterAZeroByteRow() throws {
+        let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
+        let empty = try XCTUnwrap(root.children?.first { $0.name == "Empty" })
+        let work = try XCTUnwrap(root.children?.first { $0.name == "Work" })
+        for dark in [false, true] {
+            let state = DiskMapHoverState()
+            state.configure(slice)
+            let receiver = DiskMapHoverTestReceiver()
+            let context = try XCTUnwrap(state.contextID(root: root, base: slice.path))
+            let lease = try XCTUnwrap(state.register(owner: UUID(), context: context, source: .row, receiver: receiver))
+            let footer = ExplorerChartFooter(root: root, path: slice.path, mode: .treemap, unique: false,
+                age: false, now: 0, parent: nil, hover: state, open: { _ in })
+            let (host, window) = AppLibraryFixture.mount(footer.background(EbbTheme.paper), size: CGSize(width: 620, height: 50),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let caption = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? DiskMapCaptionView }.first)
+            let frame = caption.convert(caption.bounds, to: host)
+            state.focus(.init(node: empty, path: slice.path + "/Empty"), from: lease)
+            host.layoutSubtreeIfNeeded()
+            state.focus(.init(node: work, path: slice.path + "/Work"), from: lease)
+            host.layoutSubtreeIfNeeded()
+            let amount = DiskFormat.bytes(500)
+            let rendered = try RenderedViewText.frames(in: host, labels: [amount], region: frame)
+            XCTAssertNotNil(rendered[amount], "The full measure should be visible, including its unit")
+            XCTAssertEqual(caption.convert(caption.bounds, to: host), frame)
         }
     }
 

@@ -49,13 +49,21 @@ final class DiskMapCaptionView: NSView, DiskMapHoverReceiver {
         }
         let part = focus.part
         let bytes = configuration.unique ? part.node.unique : part.node.alloc
-        let total = configuration.unique ? configuration.root.unique : configuration.root.alloc
-        let fraction = (Double(bytes) / Double(max(1, total))).formatted(.percent.precision(.fractionLength(0...1)))
         let base = configuration.base.hasSuffix("/") ? configuration.base : configuration.base + "/"
         let parent = part.owningFolder
-        let relative = parent.hasPrefix(base) ? String(parent.dropFirst(base.count)).replacingOccurrences(of: "/", with: " › ") : DiskFormat.locationName(configuration.base)
+        let relative = parent != base && parent.hasPrefix(base)
+            ? String(parent.dropFirst(base.count)).replacingOccurrences(of: "/", with: " › ")
+            : DiskFormat.locationName(configuration.base)
         title.stringValue = part.node.mapTitle
-        detail.stringValue = part.node.isMapSummary ? relative + " · Browse contents for individual files" : relative + " · " + fraction + " of this folder"
+        if bytes == 0 {
+            detail.stringValue = relative + (configuration.unique ? " · No unique space to draw" : " · No on-disk space to draw")
+        } else if part.node.isMapSummary {
+            detail.stringValue = relative + " · Browse contents for individual files"
+        } else {
+            let total = configuration.unique ? configuration.root.unique : configuration.root.alloc
+            let fraction = (Double(bytes) / Double(max(1, total))).formatted(.percent.precision(.fractionLength(0...1)))
+            detail.stringValue = relative + " · " + fraction + " of this folder"
+        }
         value.stringValue = DiskFormat.bytes(bytes)
         toolTip = part.node.isMapSummary ? part.owningFolder : part.path
         setAccessibilityLabel(title.stringValue + ", " + value.stringValue + ". " + detail.stringValue)
@@ -65,7 +73,7 @@ final class DiskMapCaptionView: NSView, DiskMapHoverReceiver {
     override func layout() {
         super.layout()
         let width = max(0, bounds.width)
-        let valueWidth = value.stringValue.isEmpty ? 0 : min(width * 0.35, max(64, value.intrinsicContentSize.width))
+        let valueWidth = value.stringValue.isEmpty ? 0 : min(width * 0.35, max(64, value.singleLineWidth()))
         title.frame = CGRect(x: 0, y: 0, width: max(0, width - valueWidth - (valueWidth > 0 ? 12 : 0)), height: 18)
         value.frame = CGRect(x: width - valueWidth, y: 0, width: valueWidth, height: 18)
         detail.frame = CGRect(x: 0, y: 20, width: width, height: 16)

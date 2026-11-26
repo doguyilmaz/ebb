@@ -231,7 +231,7 @@ final class DiskMapNSView: NSView {
     private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
         let part = region.part
         // Shape fills must be opaque: label contrast is calculated against this color.
-        let branch = EbbTheme.nativePalette[part.colorIndex % EbbTheme.nativePalette.count]
+        let branch = EbbTheme.nativeMapBranchColor(part.colorIndex, mode: configuration.mode)
         guard part.node.kind < 3 else {
             if configuration.mode != .sunburst, !configuration.age, part.depth > 1, part.node.isMapSummary {
                 return branch.blended(withFraction: 0.62, of: EbbTheme.nativePanel) ?? branch

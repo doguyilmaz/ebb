@@ -51,22 +51,16 @@ final class DuplicateCaptionView: NSView {
         needsLayout = true
     }
 
-    static func textWidth(_ field: NSTextField, text: String? = nil) -> CGFloat {
-        // A truncating NSTextField's intrinsic width can reflect its previous
-        // constrained frame. Measure the complete string before placing it.
-        ceil(((text ?? field.stringValue) as NSString).size(withAttributes: [.font: field.font ?? NSFont.systemFont(ofSize: 12)]).width) + 6
-    }
-
     override func layout() {
         super.layout()
         let width = max(0, bounds.width)
         if let locationText = sharedFolderLocation {
-            let fits = Self.textWidth(location, text: locationText.summary) <= width
+            let fits = location.singleLineWidth(for: locationText.summary) <= width
             let text = fits ? locationText.summary : locationText.branch
             if location.stringValue != text { location.stringValue = text }
         }
-        let dateTextWidth = Self.textWidth(modified)
-        let sizeTextWidth = size.isHidden ? 0 : Self.textWidth(size)
+        let dateTextWidth = modified.singleLineWidth()
+        let sizeTextWidth = size.isHidden ? 0 : size.singleLineWidth()
         let gap = size.isHidden ? 0 : min(12, max(6, width - dateTextWidth - sizeTextWidth))
         let dateWidth = min(dateTextWidth, max(0, (width - gap) / 2))
         let sizeWidth = min(sizeTextWidth, max(0, width - dateWidth - gap))
