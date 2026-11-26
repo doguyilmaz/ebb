@@ -26,10 +26,13 @@ struct StorageLocationPicker: View {
             .onChange(of: store.client.map(ObjectIdentifier.init)) { _ in
                 state.invalidate(); reload = UUID()
             }
-            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)
-                .receive(on: DispatchQueue.main)
-                .compactMap { $0.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL }
-                .filter(\.isFileURL).map(\.path)) { state.volumeUnmounted(at: $0) }
+            .onReceive(StorageVolumeEvent.publisher(in: NSWorkspace.shared.notificationCenter)) { event in
+                switch event {
+                case .unmounted(let mount): state.volumeUnmounted(at: mount)
+                case .mounted(let mount):
+                    if state.shouldRefreshAfterMount(at: mount) { reload = UUID() }
+                }
+            }
             .onDisappear { state.invalidate() }
     }
 }

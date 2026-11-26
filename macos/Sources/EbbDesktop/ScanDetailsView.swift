@@ -27,15 +27,25 @@ struct ScanDetailsView: View {
                     Text(progress.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
                 }
             } else if let notice = live.displayedNotice {
-                Text(notice.title).font(EbbTheme.heading)
+                let issue = store.currentSavedLocationIssue.flatMap { notice == .locationUnavailable($0.root) ? $0 : nil }
+                Text(issue?.title ?? notice.title).font(EbbTheme.heading)
                 if case .locationUnavailable(let path?) = notice, path != root {
                     Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
                 }
-                Text(notice.detail).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+                Text(issue?.canRecheck == true
+                     ? "Your saved scan is available. Reconnect this location and check its connection."
+                     : notice.detail)
+                    .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 if notice.needsLocationChoice {
-                    Button("Choose a location…", action: chooseLocation)
-                        .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working)
+                    HStack(spacing: 10) {
+                        if issue?.canRecheck == true,
+                           store.engineCapabilities.contains("bound-scan-root-v1") {
+                            SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation)
+                        }
+                        Button("Choose a location…", action: chooseLocation)
+                            .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working)
+                    }
                 }
             } else if live.stopped {
                 Text("Scan stopped").font(EbbTheme.heading)

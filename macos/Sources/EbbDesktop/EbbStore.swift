@@ -166,7 +166,7 @@ final class EbbStore: ObservableObject {
     @Published var showStoragePicker = false
     var pendingStorageAction: StoragePickerAction?
     weak var reviewLocationOwner: EbbClient?
-    var volumeUnmounts: AnyCancellable?
+    var storageVolumes: AnyCancellable?
     var unmountedScanVolumes: Set<String> = []
     var savedLocationCheck: Task<Void, Never>?
     @Published var resultsRevision = 0
@@ -213,7 +213,7 @@ final class EbbStore: ObservableObject {
         imageSearchChanges = self.imageSearch.objectWillChange.merge(with: pdfSearch.objectWillChange)
             .sink { [weak self] _ in self?.objectWillChange.send() }
         bindApplicationObservation()
-        observeVolumeUnmounts(NSWorkspace.shared.notificationCenter)
+        observeStorageVolumes(NSWorkspace.shared.notificationCenter)
     }
 
     var client: EbbClient? {

@@ -249,10 +249,15 @@ struct ExploreView: View {
         } else if liveDirectoryIssue != nil || state.directory.sourceChanged(for: directoryQuery) {
             VStack(spacing: 12) {
                 Text(liveDirectoryIssue?.title ?? "Scan location changed").font(EbbTheme.heading)
-                Text("You can still browse the saved map. Choose the location again to read its current files.")
+                Text(liveDirectoryIssue?.canRecheck == true
+                     ? "The saved map is available. Reconnect the location to read its current files."
+                     : "You can still browse the saved map. Choose the location again to read its current files.")
                     .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
                 HStack(spacing: 12) {
                     Button("View saved map") { mode = .sunburst }
+                    if liveDirectoryIssue?.canRecheck == true, store.engineCapabilities.contains("bound-scan-root-v1") {
+                        SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation)
+                    }
                     if liveDirectoryIssue == nil {
                         Button("Choose location…") { store.showStoragePicker = true }
                             .buttonStyle(EbbButtonStyle(tone: .primary))

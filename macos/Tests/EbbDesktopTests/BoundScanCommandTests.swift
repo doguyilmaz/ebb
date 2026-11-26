@@ -230,7 +230,7 @@ struct BoundScanCommandTests {
             }
             store.accept(status(saved))
             let notifications = NotificationCenter()
-            store.observeVolumeUnmounts(notifications)
+            store.observeStorageVolumes(notifications)
             await notify(NSWorkspace.didUnmountNotification, mount: "/Volumes/Field", on: notifications)
             #expect(!store.savedLocationNeedsChoice)
             await notify(NSWorkspace.willUnmountNotification, mount: "/Volumes/Field Disk", on: notifications)
@@ -283,7 +283,7 @@ struct BoundScanCommandTests {
                 store.accept(status(past))
                 store.engineCapabilities.insert("bound-scan-root-v1")
                 let notifications = NotificationCenter()
-                store.observeVolumeUnmounts(notifications)
+                store.observeStorageVolumes(notifications)
                 await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 202,
                     data: try JSONEncoder().encode(ScanState(running: true, root: root)))
                 await ReviewFixtureTransport.shared.respondWith(token, path: "/status", data: try JSONEncoder().encode(status(saved)))
@@ -322,7 +322,7 @@ struct BoundScanCommandTests {
             store.accept(status("original"))
             store.engineCapabilities.insert("bound-scan-root-v1")
             let notifications = NotificationCenter()
-            store.observeVolumeUnmounts(notifications)
+            store.observeStorageVolumes(notifications)
             await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
             await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
                 data: Data(#"{"path":"/Volumes/Field Disk/Projects","identity":"field-identity"}"#.utf8))
@@ -352,6 +352,88 @@ struct BoundScanCommandTests {
             await store.scanCurrentLocation()
             #expect(!store.showStoragePicker)
             #expect(await ReviewFixtureTransport.shared.requests(token).map(\.path) == ["/api/v1/storage/scans"])
+        }
+    }
+
+    @Test func aRemountVerifiesOnlyTheSavedSourceAndNeverStartsAScan() async throws {
+        for reply in ["same", "different", "absent"] {
+            try await fixture { store, _, token in
+                let transport = ReviewFixtureTransport.shared
+                let initial = try #require(store.status)
+                let mount = "/Volumes/Archive"
+                let root = mount + "/Projects"
+                let saved = Meta(id: "archive", time: "", root: root, rootIdentity: "archive-identity")
+                store.engineCapabilities.insert("bound-scan-root-v1")
+                store.accept(Status(version: initial.version, scan: ScanState(running: false), last: saved,
+                    defaultRoot: initial.defaultRoot, fullDiskAccess: initial.fullDiskAccess,
+                    access: initial.access, askAvailable: false, sandboxed: true))
+                let directoryRevision = store.exploreState.directoryRevision
+                let checked = root + "/checked.txt"
+                store.selectedPaths.insert(checked)
+                let notifications = NotificationCenter()
+                store.observeStorageVolumes(notifications)
+                await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+                await notify(NSWorkspace.didMountNotification, mount: "/Volumes/Arch", on: notifications)
+                #expect(await transport.requests(token).isEmpty)
+
+                let (status, body, expectedIssue): (Int, String, SavedLocationIssue?) = switch reply {
+                case "same": (200, #"{"path":"/Volumes/Archive/Projects","identity":"archive-identity"}"#, nil)
+                case "different": (409, #"{"code":"scan-location-changed","error":"Another volume is mounted"}"#, .changed(root))
+                default: (409, #"{"code":"scan-location-unavailable","error":"Still unavailable"}"#, .unmounted(root))
+                }
+                await transport.respondWith(token, method: "POST", path: "/storage/selection", status: status, data: Data(body.utf8))
+                await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
+                await (try #require(store.savedLocationCheck)).value
+                #expect(!store.liveScan.checkingSavedLocation && !store.showStoragePicker && store.status?.last == saved)
+                #expect(store.selectedPaths == [checked])
+                #expect(store.currentSavedLocationIssue == expectedIssue)
+                #expect(store.exploreState.directoryRevision == directoryRevision + (reply == "same" ? 1 : 0))
+                let requests = await transport.requests(token)
+                #expect(requests.map(\.path) == ["/api/v1/storage/selection"])
+                let request = try #require(requests.first)
+                let selection = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: String])
+                #expect(selection == ["path": root, "expectedRootIdentity": "archive-identity"])
+                if reply == "different" {
+                    store.recheckSavedLocation()
+                    await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
+                    #expect(await transport.requests(token).count == 1)
+                }
+            }
+        }
+    }
+
+    @Test func manualConnectionCheckCanRecoverAnUnavailableFolderAndMountSupersedesIt() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.liveScan.savedLocationIssue = .unavailable("/chosen")
+            store.liveScan.notice = .locationUnavailable("/chosen")
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+            let gate = await transport.hold(token, endpoint: "selection")
+            store.recheckSavedLocation()
+            let first = try #require(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+            #expect(store.liveScan.checkingSavedLocation && store.savedLocationNeedsChoice)
+            store.recheckSavedLocation()
+            #expect(await transport.requests(token).count == 1)
+            let notifications = NotificationCenter()
+            store.observeStorageVolumes(notifications)
+            await notify(NSWorkspace.didMountNotification, mount: "/chosen", on: notifications)
+            #expect(first.isCancelled)
+            await gate.release()
+            await first.value
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.liveScan.displayedNotice == nil && !store.liveScan.checkingSavedLocation)
+            #expect(await transport.requests(token).map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
+
+            // A provider folder may become readable again without a mount event.
+            store.liveScan.savedLocationIssue = .unavailable("/chosen")
+            store.recheckSavedLocation()
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == nil && !store.liveScan.checkingSavedLocation)
+            let requests = await transport.requests(token)
+            #expect(requests.count == 3 && requests.allSatisfy { $0.path == "/api/v1/storage/selection" })
         }
     }
 

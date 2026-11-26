@@ -16,4 +16,11 @@ enum SavedLocationIssue: Equatable {
         case .changed: "Scan location changed"
         }
     }
+
+    var canRecheck: Bool {
+        switch self {
+        case .unmounted, .unavailable: true
+        case .changed: false
+        }
+    }
 }

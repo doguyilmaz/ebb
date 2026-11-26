@@ -112,6 +112,10 @@ final class StoragePickerState: ObservableObject {
         }
     }
 
+    func shouldRefreshAfterMount(at mount: String) -> Bool {
+        unmountedVolumes.contains(mount) || unmountedDuringRead.contains(mount)
+    }
+
     func invalidate() { request = UUID(); selectionRequest = UUID(); checking = false; refreshing = false; prepared = nil }
 
     private func read(_ client: EbbClient) async throws -> StoragePickerPhase {

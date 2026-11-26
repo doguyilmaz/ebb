@@ -39,14 +39,20 @@ extension EbbStore {
     func resetSavedLocationCheck(keeping issue: SavedLocationIssue? = nil) {
         savedLocationCheck?.cancel()
         savedLocationCheck = nil
+        if liveScan.checkingSavedLocation { liveScan.checkingSavedLocation = false }
         if liveScan.savedLocationIssue != issue { liveScan.savedLocationIssue = issue }
     }
 
-    func checkSavedLocation(on owner: EbbClient, recheckingUnmount: Bool = false) {
-        guard engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
+    func checkSavedLocation(on owner: EbbClient, recovering earlierIssue: SavedLocationIssue? = nil) {
+        guard client === owner, engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
               let identity = saved.rootIdentity, !identity.isEmpty else { return }
         savedLocationCheck?.cancel()
+        let recovering = earlierIssue != nil
+        if liveScan.checkingSavedLocation != recovering { liveScan.checkingSavedLocation = recovering }
         savedLocationCheck = Task { [weak self] in
+            defer {
+                if !Task.isCancelled, recovering { self?.liveScan.checkingSavedLocation = false }
+            }
             let issue: SavedLocationIssue?
             do {
                 let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity)
@@ -63,23 +69,39 @@ extension EbbStore {
             // A detached disk or a replacement snapshot may have arrived while
             // the service was checking the original snapshot's metadata.
             guard !Task.isCancelled, let self, client === owner, status?.last == saved else { return }
-            if recheckingUnmount {
-                guard issue == nil, liveScan.savedLocationIssue == .unmounted(saved.root) else { return }
-                unmountedScanVolumes = unmountedScanVolumes.filter { !contains(saved.root, inVolume: $0) }
-                liveScan.savedLocationIssue = nil
+            if let earlierIssue {
+                guard liveScan.savedLocationIssue == earlierIssue else { return }
+                if issue == nil {
+                    unmountedScanVolumes = unmountedScanVolumes.filter { !contains(saved.root, inVolume: $0) }
+                    exploreState.invalidateDirectory()
+                    if liveScan.notice == .locationUnavailable(saved.root) { liveScan.notice = nil }
+                    liveScan.savedLocationIssue = nil
+                } else if issue == .changed(saved.root) {
+                    liveScan.savedLocationIssue = issue
+                }
             } else if liveScan.savedLocationIssue == nil, let issue {
                 liveScan.savedLocationIssue = issue
             }
         }
     }
 
-    func observeVolumeUnmounts(_ center: NotificationCenter) {
-        volumeUnmounts = center.publisher(for: NSWorkspace.didUnmountNotification)
-            .receive(on: DispatchQueue.main)
-            .compactMap { $0.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL }
-            .filter(\.isFileURL)
-            .map(\.path)
-            .sink { [weak self] in self?.volumeUnmounted(at: $0) }
+    func recheckSavedLocation() {
+        guard let client, let issue = currentSavedLocationIssue, issue.canRecheck,
+              !liveScan.checkingSavedLocation else { return }
+        checkSavedLocation(on: client, recovering: issue)
+    }
+
+    func observeStorageVolumes(_ center: NotificationCenter) {
+        storageVolumes = StorageVolumeEvent.publisher(in: center).sink { [weak self] event in
+            switch event {
+            case .unmounted(let mount): self?.volumeUnmounted(at: mount)
+            case .mounted(let mount):
+                guard let self, let client, let issue = currentSavedLocationIssue,
+                      issue.canRecheck, contains(issue.root, inVolume: mount) else { return }
+                // A manual check begun before this mount may still report it absent.
+                checkSavedLocation(on: client, recovering: issue)
+            }
+        }
     }
 
     private func volumeUnmounted(at mount: String) {

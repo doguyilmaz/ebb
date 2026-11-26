@@ -7,6 +7,7 @@ final class LiveScanState: ObservableObject {
     @Published var command: ScanCommand = .idle
     @Published var notice: ScanNotice?
     @Published var savedLocationIssue: SavedLocationIssue?
+    @Published var checkingSavedLocation = false
     @Published var stopped = false
     @Published var firstScanLocation: FirstScanLocation?
     var stopRequested = false

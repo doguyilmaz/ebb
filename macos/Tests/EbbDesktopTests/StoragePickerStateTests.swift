@@ -313,6 +313,8 @@ final class StoragePickerStateTests: XCTestCase {
         state.volumeUnmounted(at: mount)
         XCTAssertEqual(state.selected, disk)
         XCTAssertEqual(state.unmountedVolumes, [mount])
+        XCTAssertTrue(state.shouldRefreshAfterMount(at: mount))
+        XCTAssertFalse(state.shouldRefreshAfterMount(at: "/Volumes/Studio"))
         XCTAssertNil(state.preparedSelection(client: client))
         await state.inspectSelection(client: client)
         let writesAfterUnmount = await transport.writes(token)
@@ -320,6 +322,7 @@ final class StoragePickerStateTests: XCTestCase {
 
         await state.load(client: client)
         XCTAssertTrue(state.unmountedVolumes.isEmpty)
+        XCTAssertFalse(state.shouldRefreshAfterMount(at: mount))
         XCTAssertNil(state.preparedSelection(client: client), "Refreshing still requires a fresh capture")
         let folder = try XCTUnwrap(state.phase.sources.last)
         state.selectedID = folder.id

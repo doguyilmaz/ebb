@@ -61,8 +61,8 @@ extension EbbStore {
         }
         if status != newStatus { status = newStatus }
         else { observationReadiness.setBusy(.scan, newStatus.scan.running) }
-        if snapshotChanged, unmount != nil, let client {
-            checkSavedLocation(on: client, recheckingUnmount: true)
+        if snapshotChanged, let unmount, let client {
+            checkSavedLocation(on: client, recovering: unmount)
         }
     }
 }

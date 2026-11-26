@@ -21,7 +21,7 @@ struct StoragePickerPanel: View {
     private var status: String {
         if checking { return "Checking this location…" }
         if refreshing { return "Refreshing locations…" }
-        if selectedDisconnected { return "Disk disconnected. Reconnect it and refresh, or choose another location." }
+        if selectedDisconnected { return "Disk disconnected. Reconnect it or choose another location." }
         return actionMessage ?? phase.status
     }
 
