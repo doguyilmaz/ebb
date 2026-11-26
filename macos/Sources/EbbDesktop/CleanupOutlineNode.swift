@@ -1,6 +1,14 @@
 import EbbCore
 
 final class CleanupOutlineNode {
+    struct Subtitle {
+        let action: String
+        var context: String?
+        var warns = false
+
+        var text: String { context.map { action + " · " + $0 } ?? action }
+    }
+
     let key: String
     let content: CleanupOutlineContent
     let children: [CleanupOutlineNode]
@@ -23,15 +31,21 @@ final class CleanupOutlineNode {
     var title: String {
         switch content { case .category(let group): EbbCategory.title(group.category); case .finding(let finding): finding.title }
     }
-    var detail: String {
+    func subtitle(checked: Bool = false) -> Subtitle {
         switch content {
         case .category(let group):
-            if group.findings.count == 1, let finding = group.findings.first { return "1 item · " + finding.cleanupActionTitle }
+            if group.findings.count == 1, let finding = group.findings.first {
+                return Subtitle(action: finding.cleanupActionTitle, context: "1 item",
+                                warns: CleanupFindingOutcome(finding: finding) == .permanent)
+            }
             let count = "\(group.findings.count.formatted()) items"
-            return eligibleIDs.count < group.findings.count ? "\(count) · \(eligibleIDs.count.formatted()) to review" : count
+            return Subtitle(action: count, context: eligibleIDs.count < group.findings.count ? "\(eligibleIDs.count.formatted()) to review" : nil)
         case .finding(let finding):
-            if finding.canReview && finding.keptLocations > 0 { return "\(finding.cleanupActionTitle) · \(finding.keptLocations.formatted()) kept" }
-            return finding.canReview ? "\(finding.cleanupActionTitle) · \(finding.cleanupSafetyTitle)" : finding.cleanupActionTitle
+            let context: String?
+            if finding.canReview && finding.keptLocations > 0 { context = "\(finding.keptLocations.formatted()) kept" }
+            else { context = finding.canReview && !checked ? finding.cleanupSafetyTitle : nil }
+            return Subtitle(action: finding.cleanupActionTitle, context: context,
+                            warns: CleanupFindingOutcome(finding: finding) == .permanent)
         }
     }
     var bytes: UInt64 {

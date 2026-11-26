@@ -12,7 +12,8 @@ final class AppInitialSelectionTests: XCTestCase {
     private func report(missing: Bool = false, sharedName: Bool = false) -> ApplicationInspectionReport {
         ApplicationInspectionReport(application: app, locations: [
             .init(path: app.path, role: "application", state: "measured", bytes: 100, alloc: 100),
-            .init(path: named, relation: "name", shared: sharedName, role: "data", state: "measured", bytes: 50, alloc: 50),
+            .init(path: named, relation: "name", shared: sharedName, role: "data", state: "measured", bytes: 50, alloc: 50,
+                  observationRevision: "measured-archive-support"),
             .init(path: identified, relation: "identifier", role: "data", state: "measured", bytes: 10, alloc: 10),
             .init(path: "/Users/sample/Library/Application Support/Known/Archive", relation: "documented", role: "data", state: "measured", bytes: 20, alloc: 20),
             .init(path: "/Users/sample/Library/Caches/Unknown", relation: "future-rule", role: "data", state: "measured", bytes: 30, alloc: 30),

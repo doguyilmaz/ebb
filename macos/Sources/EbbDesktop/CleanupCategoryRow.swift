@@ -16,6 +16,7 @@ struct CleanupCategoryRow: View {
                         HStack(spacing: 8) {
                             Text(finding.cleanupActionTitle)
                                 .foregroundStyle(finding.canReview && FindingRemovalPresentation(finding: finding).permanent ? EbbTheme.warning : EbbTheme.secondary)
+                                .fixedSize(horizontal: true, vertical: false)
                             if finding.canReview {
                                 Text(finding.cleanupSafetyTitle).foregroundStyle(finding.safetyColor)
                             }

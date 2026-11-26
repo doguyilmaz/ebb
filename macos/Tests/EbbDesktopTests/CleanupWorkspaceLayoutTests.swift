@@ -151,6 +151,11 @@ struct CleanupWorkspaceLayoutTests {
             #expect(outline.numberOfRows == 1)
             #expect((outline.item(atRow: 0) as? CleanupOutlineNode)?.key == "finding:" + build.id)
             #expect(outlineScroll.frame == before)
+            let row = outline.convert(outline.rect(ofRow: 0), to: host)
+            let inRow = try RenderedViewText.frames(in: host, labels: ["Delete permanently", "App-generated", "Old build output"], region: row)
+            for label in ["Delete permanently", "App-generated", "Old build output"] {
+                #expect(inRow[label] != nil, "Complete \(label) must fit within the \(appearance) outline row")
+            }
             let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "Includes permanent deletion"]
             let filtered = try RenderedViewText.frames(in: host, labels: filteredLabels)
             for label in filteredLabels { #expect(filtered[label] != nil, "\(label) · \(appearance)") }

@@ -38,7 +38,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         let changedOutcome = reviewScope.outcome != scope.outcome
         let isFlat = showsSelection || scope.outcome != nil
         let wasFlat = wasShowingSelection || reviewScope.outcome != nil
-        let changed = previous != input || isFlat != wasFlat
+        let changed = previous != input || isFlat != wasFlat || changedMode
         let interactive = canChangeSelection()
         if changed || reviewScope != scope || wasInteractive != interactive { menuRevision += 1 }
         wasInteractive = interactive
@@ -96,18 +96,14 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             cell.name.textColor = .labelColor
             let category = !node.children.isEmpty
             cell.name.font = .systemFont(ofSize: category ? 15 : 14, weight: category ? .semibold : .medium)
-            if reviewScope.selectedIDs != nil, case .finding(let finding) = node.content, finding.keptLocations == 0 {
-                cell.detail.stringValue = finding.cleanupActionTitle
-            } else {
-                cell.detail.stringValue = node.detail
-            }
-            cell.detail.textColor = .secondaryLabelColor
+            let checked = reviewScope.selectedIDs != nil
+            let subtitle = node.subtitle(checked: checked)
+            cell.updateSubtitle(subtitle)
             let symbol = category ? EbbCategory.symbol(node.category) : node.isKept ? CleanupProtection.symbol : nil
             cell.symbol.isHidden = symbol == nil
             cell.symbol.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
             cell.symbol.contentTintColor = node.isKept ? .secondaryLabelColor : EbbTheme.nativeTide
-            cell.needsLayout = true
-            cell.toolTip = node.title + "\n" + node.detail
+            cell.toolTip = node.title + "\n" + (checked ? node.subtitle().text : subtitle.text)
             configure(cell.check, node: node)
             cell.check.target = self; cell.check.action = #selector(toggleCheck(_:))
             return cell

@@ -29,25 +29,80 @@ struct CleanupOutlineTests {
         let sizeColumn = try #require(table.tableColumns.last)
         let size = try #require(owner.outlineView(table, viewFor: sizeColumn, item: selected) as? NativeFileValueCell)
         #expect(size.value.stringValue == DiskFormat.bytes(mixed.targets[1].bytes))
-        #expect(selected.detail == "Trash · 1 kept")
+        #expect(selected.subtitle(checked: true).text == "Trash · 1 kept")
     }
 
     @Test func categorySummaryStaysConciseWhileTheItemRetainsItsFullTitle() throws {
         let finding = try #require(CleanupWorkspaceFixture.findings(long: true).first)
         let category = CleanupOutlineNode(group: CleanupGroup(category: finding.category, findings: [finding]))
-        #expect(category.detail == "1 item · Trash")
+        #expect(category.subtitle().text == "Trash · 1 item")
         #expect(category.children.first?.title == finding.title)
-        #expect(category.children.first?.detail == "Trash · App-generated")
+        #expect(category.children.first?.subtitle().text == "Trash · App-generated")
         let ignored = try #require(CleanupWorkspaceFixture.findings().first { $0.ignored })
-        #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).detail == "1 item · Ignored")
+        #expect(CleanupOutlineNode(group: CleanupGroup(category: ignored.category, findings: [ignored])).subtitle().text == "Ignored · 1 item")
         let manual = try #require(CleanupWorkspaceFixture.findings().first { $0.id == "system" })
-        #expect(CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual])).detail == "1 item · Guidance only")
+        #expect(CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual])).subtitle().text == "Guidance only · 1 item")
         let system = FindingView(id: "system-delete", ruleId: "system", title: "System cache", category: manual.category,
             safety: "system", bytes: 4096, alloc: 4096, why: "Managed by macOS", impact: "Use system controls", actions: [.init(kind: "delete")])
         let managed = CleanupOutlineNode(group: CleanupGroup(category: manual.category, findings: [manual, system]))
         #expect(managed.eligibleIDs.isEmpty)
-        #expect(managed.detail == "2 items · 0 to review")
-        #expect(managed.children.allSatisfy { $0.detail == "Guidance only" })
+        #expect(managed.subtitle().text == "2 items · 0 to review")
+        #expect(managed.children.allSatisfy { $0.subtitle().text == "Guidance only" && !$0.subtitle().warns })
+    }
+
+    @Test func permanentCaptionKeepsItsFullWidthAndBaselineAsSafetyContextMoves() {
+        let cell = CleanupNameCell(frame: CGRect(x: 0, y: 0, width: 208, height: 60))
+        cell.symbol.isHidden = true
+        cell.name.stringValue = "Archive Studio — Müşteri arşivi 東京 — Staging outputs"
+        cell.updateSubtitle(.init(action: "Delete permanently", context: "App-generated", warns: true))
+        cell.layoutSubtreeIfNeeded()
+        let narrow = cell.detail.frame
+        #expect(cell.detail.textColor == EbbTheme.nativeWarning)
+        #expect(narrow.width >= cell.detail.singleLineWidth())
+        #expect(cell.context.frame.width >= cell.context.singleLineWidth())
+        #expect(cell.context.frame.maxY <= narrow.minY)
+        #expect(cell.bounds.contains(cell.context.frame))
+
+        cell.setFrameSize(CGSize(width: 338, height: 60))
+        cell.layoutSubtreeIfNeeded()
+        #expect(cell.detail.frame == narrow)
+        #expect(cell.context.frame.minX > narrow.maxX)
+        #expect(cell.context.frame.intersects(CGRect(x: cell.context.frame.minX, y: narrow.minY,
+                                                   width: cell.context.frame.width, height: narrow.height)))
+        cell.updateSubtitle(.init(action: "Kept in place"))
+        cell.layoutSubtreeIfNeeded()
+        #expect(cell.context.isHidden && cell.context.stringValue.isEmpty)
+        #expect(cell.detail.textColor == .secondaryLabelColor)
+    }
+
+    @Test func movingBetweenFlatActionAndCheckedRowsRefreshesTheReviewableSize() throws {
+        let (finding, _) = CleanupWorkspaceFixture.protectedFindings()
+        let owner = CleanupOutlineCoordinator(selection: .constant([finding.id]), expanded: .constant([]))
+        let scroll = CleanupOutline.makeScrollView(coordinator: owner)
+        defer { CleanupOutline.dismantleNSView(scroll, coordinator: owner) }
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 420, height: 240),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let table = try #require(owner.table)
+        let groups = CleanupGroup.grouped([finding])
+        owner.update(groups, highlightedKey: "finding:" + finding.id, scope: .init(outcome: .trash))
+        window.layoutIfNeeded()
+        scroll.layoutSubtreeIfNeeded()
+        let before = try #require(table.view(atColumn: 1, row: 0, makeIfNecessary: true) as? NativeFileValueCell)
+        #expect(before.value.stringValue == DiskFormat.bytes(finding.bytes))
+
+        owner.update(groups, highlightedKey: "finding:" + finding.id, scope: .init(selectedIDs: [finding.id]))
+        scroll.layoutSubtreeIfNeeded()
+        let after = try #require(table.view(atColumn: 1, row: 0, makeIfNecessary: true) as? NativeFileValueCell)
+        #expect(after.value.stringValue == DiskFormat.bytes(finding.reviewBytes))
+        #expect(table.numberOfRows == 1 && table.selectedRow == 0)
+
+        owner.update(groups, highlightedKey: "finding:" + finding.id, scope: .init(outcome: .trash))
+        scroll.layoutSubtreeIfNeeded()
+        let restored = try #require(table.view(atColumn: 1, row: 0, makeIfNecessary: true) as? NativeFileValueCell)
+        #expect(restored.value.stringValue == DiskFormat.bytes(finding.bytes))
+        #expect(table.numberOfRows == 1 && table.selectedRow == 0)
     }
 
     @Test func inspectionAndCheckboxSelectionAreIndependentAndCategoryChecksSkipKeptItems() throws {
