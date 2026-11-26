@@ -288,6 +288,74 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testEveryMixedConsequenceIsVisibleWithoutMovingTheConfirmation() throws {
+        let items = [
+            PlanItem(path: "/Fixture/installer.dmg", bytes: 8192, safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Fixture/cache", bytes: 4096, safety: "caution", action: .init(kind: "delete")),
+            PlanItem(path: "/Fixture/.Trash", bytes: 2048, safety: "caution", action: .init(kind: "empty-trash")),
+            PlanItem(path: "/Fixture/tool", safety: "caution", action: .init(kind: "command")),
+            PlanItem(path: "/Fixture/other", safety: "caution", action: .init(kind: "future-action")),
+        ]
+        let size = CGSize(width: 820, height: 640)
+        let effects = ["Existing Trash contents are permanently deleted first", "1 item will be permanently deleted",
+                       "Newly trashed files are restorable and still use space", "Cleanup tools and other actions have no Undo in ebb"]
+        let action = "Run 5 actions"
+        for scheme in [ColorScheme.light, .dark] {
+            var confirmationY: CGFloat?
+            var listHeight: CGFloat?
+            for expired in [false, true] {
+                let plan = Plan(id: "mixed", created: "", expires: expired ? "2000-01-01T00:00:00Z" : "2100-01-01T00:00:00Z",
+                                source: "ui", items: items, bytes: 14336, needsApproval: true)
+                let (host, window) = AppLibraryFixture.mount(
+                    PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                    size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                if !expired, let directory = ProcessInfo.processInfo.environment["EBB_QA_MIXED_REVIEW_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let file = "mixed-review-\(scheme == .dark ? "dark" : "light").png"
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                        to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+                }
+                let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+                let labels = expired ? ["Review expired", action] : effects + [action]
+                let footerHeight: CGFloat = 160
+                let region = CGRect(x: 0, y: host.isFlipped ? size.height - footerHeight : 0, width: size.width, height: footerHeight)
+                let frames = try RenderedViewText.frames(in: host, labels: labels, region: region)
+                let button = try XCTUnwrap(frames[action])
+                for effect in labels.dropLast() {
+                    guard let text = frames[effect] else {
+                        XCTFail("Missing footer text: \(effect) (\(scheme))")
+                        continue
+                    }
+                    XCTAssertTrue(host.isFlipped ? text.maxY < button.minY : text.minY > button.maxY, effect)
+                }
+                if !expired {
+                    let first = try XCTUnwrap(frames[effects[0]])
+                    let second = try XCTUnwrap(frames[effects[1]])
+                    let third = try XCTUnwrap(frames[effects[2]])
+                    let fourth = try XCTUnwrap(frames[effects[3]])
+                    // Vision reports glyph bounds. Different ascenders and descenders can shift their midpoint.
+                    XCTAssertEqual(first.midY, second.midY, accuracy: 3)
+                    XCTAssertEqual(third.midY, fourth.midY, accuracy: 3)
+                    XCTAssertGreaterThan(abs(first.midY - third.midY), 13)
+                    XCTAssertEqual(first.minX, third.minX, accuracy: 2)
+                    XCTAssertEqual(second.minX, fourth.minX, accuracy: 2)
+                    XCTAssertLessThan(first.maxX, second.minX - 8)
+                    XCTAssertLessThan(third.maxX, fourth.minX - 8)
+                    XCTAssertLessThan(fourth.maxX, size.width - 20)
+                }
+                if let confirmationY, let listHeight {
+                    XCTAssertEqual(button.midY, confirmationY, accuracy: 2)
+                    XCTAssertEqual(scroll.frame.height, listHeight, accuracy: 1)
+                } else {
+                    confirmationY = button.midY
+                    listHeight = scroll.frame.height
+                }
+            }
+        }
+    }
+
     func testTrashDetailsShowKeptAndPlannedBranches() throws {
         let kept = "Personal Archive"
         let reason = "Contains a protected document"

@@ -51,8 +51,7 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(recoverable.runnableCount, 1)
         XCTAssertTrue(recoverable.movesToTrash)
         XCTAssertEqual(recoverable.actionTitle, "Move 1 item to Trash")
-        XCTAssertTrue(recoverable.recoveryNote.contains("still use disk space"))
-        XCTAssertFalse(recoverable.recoveryNote.contains("Permanent deletion"))
+        XCTAssertEqual(recoverable.recoveryNote, "Files in Trash still use disk space. Check Removed files for restore options.")
         for (kind, consequence) in [
             ("delete", "1 item will be permanently deleted."),
             ("empty-trash", "Existing Trash contents are permanently deleted first."),
@@ -62,8 +61,9 @@ final class PlanActionSummaryTests: XCTestCase {
             let mixed = summary([trash, PlanItem(path: "/dummy/other", safety: "caution", action: FindingAction(kind: kind))])
             XCTAssertFalse(mixed.movesToTrash)
             XCTAssertTrue(mixed.needsCaution)
-            XCTAssertTrue(mixed.recoveryNote.contains(consequence))
-            XCTAssertTrue(mixed.recoveryNote.contains("Newly trashed files are restorable and still use space."))
+            XCTAssertNil(mixed.recoveryNote)
+            XCTAssertEqual(Set(mixed.mixedRecoveryEffects.map(\.message)),
+                           Set([consequence, "Newly trashed files are restorable and still use space."]))
             XCTAssertEqual(mixed.actionTitle, "Run 2 actions")
         }
         let kept = summary([manual, blocked])
@@ -73,8 +73,11 @@ final class PlanActionSummaryTests: XCTestCase {
         XCTAssertEqual(summary([]).runnableCount, 0)
         let deleted = PlanItem(path: "/dummy/previews", safety: "regenerable", action: FindingAction(kind: "delete"))
         let mixedWithKept = summary([trash, deleted, deleted, blocked, manual])
-        XCTAssertTrue(mixedWithKept.recoveryNote.contains("2 items will be permanently deleted."))
+        XCTAssertEqual(mixedWithKept.mixedRecoveryEffects.first?.message, "2 items will be permanently deleted.")
         XCTAssertEqual(mixedWithKept.acknowledgement, "I understand that ebb cannot undo permanent deletion.")
+        let unknown = summary([PlanItem(path: "/dummy/other", safety: "caution", action: .init(kind: "unknown"))])
+        XCTAssertEqual(unknown.recoveryNote, "Other actions have no Undo in ebb.")
+        XCTAssertEqual(unknown.actionTitle, "Run 1 action")
     }
 
     func testCompletionDescribesWhatActuallyHappenedAndChecksRestoreReceipts() {
@@ -114,7 +117,7 @@ final class PlanActionSummaryTests: XCTestCase {
             let summary = PlanActionSummary(plan: plan)
             XCTAssertTrue(summary.needsCaution)
             XCTAssertEqual(summary.actionTitle, title)
-            XCTAssertTrue(summary.recoveryNote.contains(warning))
+            XCTAssertEqual(summary.recoveryNote?.contains(warning), true)
         }
     }
 }

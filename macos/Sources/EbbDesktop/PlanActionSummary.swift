@@ -25,6 +25,12 @@ struct PlanReviewTally: Equatable {
 }
 
 struct PlanActionSummary {
+    struct RecoveryEffect {
+        let message: String
+        let symbol: String
+        var caution = true
+    }
+
     let runnableCount: Int
     let tallies: [PlanReviewTally]
     let itemIndices: [PlanReviewAction: [Int]]
@@ -70,11 +76,11 @@ struct PlanActionSummary {
         case ["empty-trash"]: return "Empty Trash"
         case ["command"]: return "Run cleanup tools"
         case []: return "No actions to run"
-        default: return "Run \(runnableCount.formatted()) actions"
+        default: return "Run \(runnableCount.formatted()) \(runnableCount == 1 ? "action" : "actions")"
         }
     }
 
-    var recoveryNote: String {
+    var recoveryNote: String? {
         switch kinds {
         case ["trash"]:
             return "Files in Trash still use disk space. Check Removed files for restore options."
@@ -87,18 +93,35 @@ struct PlanActionSummary {
         case []:
             return "This review has no actions that ebb can run."
         default:
-            var consequences: [String] = []
-            if deleteCount == 1 { consequences.append("1 item will be permanently deleted.") }
-            else if deleteCount > 1 { consequences.append("\(deleteCount.formatted()) items will be permanently deleted.") }
-            if kinds.contains("empty-trash") {
-                consequences.append(kinds.contains("trash") ? "Existing Trash contents are permanently deleted first." : "Emptying Trash is permanent.")
-            }
-            if kinds.contains("trash") { consequences.append("Newly trashed files are restorable and still use space.") }
-            let remaining = kinds.subtracting(["delete", "empty-trash", "trash"])
-            if remaining == ["command"] { consequences.append("Cleanup tools have no Undo in ebb.") }
-            else if !remaining.isEmpty { consequences.append("Other actions have no Undo in ebb.") }
-            return consequences.joined(separator: " ")
+            return kinds.count == 1 ? "Other actions have no Undo in ebb." : nil
         }
+    }
+
+    var mixedRecoveryEffects: [RecoveryEffect] {
+        guard kinds.count > 1 else { return [] }
+        var effects: [RecoveryEffect] = []
+        if kinds.contains("empty-trash") {
+            let message = kinds.contains("trash") ? "Existing Trash contents are permanently deleted first." : "Emptying Trash is permanent."
+            effects.append(.init(message: message, symbol: "trash"))
+        }
+        if deleteCount > 0 {
+            let subject = deleteCount == 1 ? "1 item" : "\(deleteCount.formatted()) items"
+            effects.append(.init(message: "\(subject) will be permanently deleted.", symbol: "exclamationmark.triangle"))
+        }
+        if kinds.contains("trash") {
+            effects.append(.init(message: "Newly trashed files are restorable and still use space.",
+                                 symbol: "arrow.uturn.backward", caution: false))
+        }
+        switch kinds.subtracting(["delete", "empty-trash", "trash"]) {
+        case []: break
+        case ["command"]:
+            effects.append(.init(message: "Cleanup tools have no Undo in ebb.", symbol: "wrench.and.screwdriver"))
+        case let remaining where remaining.contains("command"):
+            effects.append(.init(message: "Cleanup tools and other actions have no Undo in ebb.", symbol: "wrench.and.screwdriver"))
+        default:
+            effects.append(.init(message: "Other actions have no Undo in ebb.", symbol: "exclamationmark.circle"))
+        }
+        return effects
     }
 
     var acknowledgement: String {

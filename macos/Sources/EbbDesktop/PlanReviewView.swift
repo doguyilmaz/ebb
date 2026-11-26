@@ -245,8 +245,10 @@ struct PlanReviewView: View {
                         .foregroundStyle(EbbTheme.warning).help(locationIssue.root)
                 } else if approvedElsewhere || (finished && approveOnly) {
                     Text("No files changed here. The requesting client can run the approved review.")
+                } else if let note = actions.recoveryNote {
+                    Text(note).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                 } else {
-                    Text(actions.recoveryNote).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
+                    PlanReviewConsequences(effects: actions.mixedRecoveryEffects)
                 }
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 .lineLimit(2).frame(height: 36, alignment: .leading)
