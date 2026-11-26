@@ -5,6 +5,44 @@ import Testing
 
 @MainActor
 struct CleanupAnnotationTests {
+    @Test func inspectorSelectionUsesTheCurrentFindingAndPreservesTheRestOfTheDraft() async throws {
+        try await fixture { store, newer, _, _ in
+            let client = try #require(store.client)
+            let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+            let other = try #require(store.findings.first { $0.id == "installers" })
+            let read = FindingsResponse(findings: [mixed, kept, other], scanId: store.status?.last?.id)
+            store.acceptCleanupFindings(read, includesIgnored: false)
+            let key = "finding:" + mixed.id
+            store.findingsState.inspect(key)
+            store.selectedFindings = [other.id]
+            let scope = store.cleanupReviewScope
+
+            store.setCleanupFinding(mixed.id, selected: true, inspection: key, scope: scope, client: client)
+            #expect(store.selectedFindings == [mixed.id, other.id])
+            #expect(CleanupReviewSelection([mixed]).findingIDs == [mixed.id])
+            #expect(CleanupReviewSelection(store.findingsState.selectedItems(store.findings, ids: store.selectedFindings)).findingIDs == [other.id, mixed.id])
+
+            store.findingsState.inspect("finding:" + kept.id)
+            store.setCleanupFinding(mixed.id, selected: false, inspection: key, scope: scope, client: client)
+            store.setCleanupFinding(kept.id, selected: true, inspection: "finding:" + kept.id, scope: scope, client: client)
+            #expect(store.selectedFindings == [mixed.id, other.id])
+
+            store.findingsState.inspect(key)
+            store.acceptCleanupFindings(read, includesIgnored: false)
+            store.setCleanupFinding(mixed.id, selected: false, inspection: key, scope: scope, client: client)
+            let current = store.cleanupReviewScope
+            store.setCleanupFinding(mixed.id, selected: false, inspection: key, scope: current, client: newer)
+            store.liveScan.savedLocationIssue = .unmounted("/scan")
+            store.setCleanupFinding(mixed.id, selected: false, inspection: key, scope: current, client: client)
+            #expect(store.selectedFindings == [mixed.id, other.id])
+
+            store.liveScan.savedLocationIssue = nil
+            store.setCleanupFinding(mixed.id, selected: false, inspection: key, scope: current, client: client)
+            #expect(store.selectedFindings == [other.id])
+            #expect(store.findingsState.inspectedKey == key)
+        }
+    }
+
     @Test func protectionChangeRetiresOnlyTheFullyProtectedSelection() async throws {
         try await fixture { store, _, token, _ in
             let (mixed, protected) = CleanupWorkspaceFixture.protectedFindings()

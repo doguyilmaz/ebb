@@ -8,17 +8,20 @@ struct FindingInspectorView: View {
     let locationsState: FindingLocationsState
     let scope: CleanupReviewScope
     let sourceUnavailable: Bool
+    let inspectionKey: String?
     let showSummary: (() -> Void)?
     @State private var ignoring = false
     @State private var showsNote = false
     @State private var locationScope: FindingLocationsScope = .all
 
     init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState,
-         scope: CleanupReviewScope? = nil, sourceUnavailable: Bool = false, showSummary: (() -> Void)? = nil) {
+         scope: CleanupReviewScope? = nil, sourceUnavailable: Bool = false, inspectionKey: String? = nil,
+         showSummary: (() -> Void)? = nil) {
         self.store = store; self.finding = finding; _page = page
         self.locationsState = locationsState
         self.scope = scope ?? store.cleanupReviewScope
         self.sourceUnavailable = sourceUnavailable
+        self.inspectionKey = inspectionKey
         self.showSummary = showSummary
     }
     private var ignored: Bool { finding.ignored }
@@ -77,6 +80,18 @@ struct FindingInspectorView: View {
             WorkspaceDivider()
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
+                    if finding.canReview, let inspectionKey {
+                        Toggle("Select for review", isOn: Binding(
+                            get: { store.selectedFindings.contains(finding.id) },
+                            set: { selected in
+                                guard let client, !sourceUnavailable, !ignoring else { return }
+                                store.setCleanupFinding(finding.id, selected: selected, inspection: inspectionKey, scope: scope, client: client)
+                            }))
+                            .toggleStyle(.checkbox).font(EbbTheme.caption)
+                            .disabled(!store.canReviewCleanupFindings || store.working || sourceUnavailable || ignoring)
+                            .help("Include this item in the shared cleanup selection.")
+                            .accessibilityIdentifier("cleanup.inspector.selection")
+                    }
                     Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
                         let undo = ignored
                         Task {

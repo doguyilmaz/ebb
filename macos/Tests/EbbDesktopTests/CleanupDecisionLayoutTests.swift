@@ -6,6 +6,44 @@ import XCTest
 
 @MainActor
 final class CleanupDecisionLayoutTests: XCTestCase {
+    func testInspectorSelectionAndSingleItemReviewFitTogetherAtMinimumWidth() throws {
+        let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "owned-cleanup-inspector"))
+        store.section = .findings
+        store.acceptCleanupFindings(.init(findings: [mixed, kept]), includesIgnored: false)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            for finding in [mixed, kept] {
+                let key = "finding:" + finding.id
+                store.findingsState.inspect(key)
+                let (host, window) = AppLibraryFixture.mount(
+                    FindingInspectorView(store: store, finding: finding, page: .constant(.overview), locationsState: .init(),
+                                         inspectionKey: key, showSummary: {})
+                        .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+                    size: CGSize(width: 524, height: 490), appearance: NSAppearance(named: appearance))
+                defer { window.contentView = nil }
+                try render(host, name: "decision-selection-\(finding.id)-\(appearance.rawValue)")
+                let labels = ["Select for review", "Ignore this item", "Note", "Review this item", "Kept in place"]
+                let y = host.isFlipped ? host.bounds.height - 80 : 0
+                let footer = CGRect(x: 0, y: y, width: host.bounds.width, height: 80)
+                let frames = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+                XCTAssertNotNil(frames["Ignore this item"])
+                XCTAssertNotNil(frames["Note"])
+                if finding.canReview {
+                    let check = try XCTUnwrap(frames["Select for review"])
+                    let review = try XCTUnwrap(frames["Review this item"])
+                    XCTAssertTrue(footer.contains(check))
+                    XCTAssertTrue(footer.contains(review))
+                    XCTAssertLessThan(check.maxX, review.minX)
+                } else {
+                    XCTAssertNil(frames["Select for review"])
+                    XCTAssertNil(frames["Review this item"])
+                    XCTAssertNotNil(frames["Kept in place"])
+                }
+            }
+        }
+    }
+
     func testProtectedDecisionFitsAndKeepsTheAvailableActionDistinct() throws {
         let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {

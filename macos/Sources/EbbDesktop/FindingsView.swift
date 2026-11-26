@@ -74,11 +74,13 @@ struct FindingsView: View {
                     switch inspected.content {
                     case .finding(let finding):
                         FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
-                            locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil, showSummary: showSummary).id(finding.id)
+                            locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil,
+                            inspectionKey: inspected.key, showSummary: showSummary).id(finding.id)
                     case .category(let group):
                         if group.findings.count == 1, let finding = group.findings.first {
                             FindingInspectorView(store: store, finding: finding, page: $state.inspectorPage,
-                                locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil, showSummary: showSummary).id(finding.id)
+                                locationsState: state.locations, scope: scope, sourceUnavailable: sourceIssue != nil,
+                                inspectionKey: inspected.key, showSummary: showSummary).id(finding.id)
                         } else {
                             CleanupCategoryInspector(store: store, group: group, scope: scope, showSummary: showSummary) { key in
                                 state.expandedGroups.insert(group.category); state.inspect(key)

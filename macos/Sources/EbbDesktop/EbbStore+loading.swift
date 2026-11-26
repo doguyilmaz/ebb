@@ -23,6 +23,14 @@ extension EbbStore {
         cleanupFindingsAreCurrent && findingsState.read.error == nil && client != nil
     }
 
+    func setCleanupFinding(_ id: String, selected: Bool, inspection: String, scope: CleanupReviewScope, client: EbbClient) {
+        guard section == .findings, findingsState.inspectedKey == inspection, self.client === client,
+              cleanupReviewScope == scope, canReviewCleanupFindings, !working,
+              findings.contains(where: { $0.id == id && $0.canReview }) else { return }
+        if selected { selectedFindings.insert(id) }
+        else { selectedFindings.remove(id) }
+    }
+
     func acceptCleanupFindings(_ response: FindingsResponse, includesIgnored: Bool) {
         findingsState.all = response.findings
         findings = response.findings.filter { !$0.ignored }
