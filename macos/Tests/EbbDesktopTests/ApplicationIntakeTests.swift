@@ -56,4 +56,33 @@ final class ApplicationIntakeTests: XCTestCase {
         store.section = .overview
         XCTAssertNil(store.appsState.pendingURL)
     }
+
+    func testInstallerSuggestionRequiresTheSamePathAndBundleMetadata() {
+        let path = "/opt/Example.app"
+        let expected = ApplicationMetadata(name: "Example", bundleId: "com.example.app", version: "1.0.0", path: path, executable: "Main")
+        let same = ApplicationMetadata(name: "Example", bundleId: expected.bundleId, version: expected.version, path: path, executable: "Main", metadataRevision: "fresh")
+        XCTAssertTrue(ApplicationIntake.matchesInstallerIdentity(expected, same))
+        for replaced in [
+            ApplicationMetadata(name: "Example", bundleId: "com.example.else", version: "1.0.0", path: path, executable: "Main"),
+            ApplicationMetadata(name: "Example", bundleId: expected.bundleId, version: "2.0.0", path: path, executable: "Main"),
+            ApplicationMetadata(name: "Example", bundleId: expected.bundleId, version: "1.0.0", path: path, executable: "Different"),
+            ApplicationMetadata(name: "Example", bundleId: expected.bundleId, version: "1.0.0", path: path + ".app", executable: "Main")
+        ] {
+            XCTAssertFalse(ApplicationIntake.matchesInstallerIdentity(expected, replaced))
+        }
+    }
+
+    func testConnectionResetRetiresOnlyPendingInstallerSuggestions() {
+        let state = InstalledAppsState()
+        let path = "/opt/Example.app"
+        let url = URL(fileURLWithPath: path)
+        state.pendingURL = url
+        state.resetConnection()
+        XCTAssertEqual(state.pendingURL, url)
+
+        state.pendingInstallerIdentity = ApplicationMetadata(name: "Example", bundleId: "com.example.app", path: path)
+        state.resetConnection()
+        XCTAssertNil(state.pendingURL)
+        XCTAssertNil(state.pendingInstallerIdentity)
+    }
 }

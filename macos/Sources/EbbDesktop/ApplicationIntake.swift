@@ -16,4 +16,9 @@ enum ApplicationIntake: Equatable {
         if let app = apps.first(where: { URL(fileURLWithPath: $0.path).standardizedFileURL.path == path }) { return .found(app.path) }
         return .notScanned
     }
+
+    static func matchesInstallerIdentity(_ expected: ApplicationMetadata, _ current: ApplicationMetadata) -> Bool {
+        expected.path == current.path && expected.bundleId == current.bundleId && expected.version == current.version
+            && expected.executable == current.executable
+    }
 }

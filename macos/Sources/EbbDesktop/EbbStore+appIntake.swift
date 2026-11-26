@@ -1,4 +1,5 @@
 import AppKit
+import EbbCore
 import UniformTypeIdentifiers
 
 extension EbbStore {
@@ -18,13 +19,14 @@ extension EbbStore {
         if await panel.begin() == .OK, let url = panel.url { openApplication(url) }
     }
 
-    func openApplication(_ url: URL) {
+    func openApplication(_ url: URL, expectedInstallerIdentity: ApplicationMetadata? = nil) {
         guard ApplicationIntake.accepts(url) else {
             error = "Choose one local application bundle (.app)."
             return
         }
         let alreadyOpen = section == .apps && appsState.page == .library
         appsState.pendingURL = url
+        appsState.pendingInstallerIdentity = expectedInstallerIdentity
         showAppsPage(.library)
         if supportsDirectAppInspection {
             appsState.sourceRequest = UUID()
@@ -43,10 +45,15 @@ extension EbbStore {
 
     func resolvePendingApplication() {
         guard let url = appsState.pendingURL else { return }
+        let expected = appsState.pendingInstallerIdentity
         appsState.pendingURL = nil
         if supportsDirectAppInspection {
             guard case .live(let app) = appsState.entry(at: url.standardizedFileURL.path) else {
                 error = "This app couldn’t be read. Check its location and permissions, then choose it again."
+                return
+            }
+            if let expected, !ApplicationIntake.matchesInstallerIdentity(expected, app) {
+                error = "The app at this location changed. Check the installer records again before opening its details."
                 return
             }
             appsState.filter = ""
@@ -54,6 +61,7 @@ extension EbbStore {
             inspectApplication(app, force: true)
             return
         }
+        if expected != nil { return }
         switch ApplicationIntake.match(url, apps: apps) {
         case .found(let path):
             appsState.filter = ""

@@ -9,6 +9,7 @@ struct InstalledAppsLibraryPane: View {
     let exporting: Bool
     let export: (AppExportFormat, [ApplicationLibraryEntry], Bool) -> Void
     @State private var showsLibraryDetails = false
+    @State private var showsInstallerSearch = false
     @StateObject private var loadingGate = DelayedLoadingGate()
     var body: some View {
         let listing = state.listing
@@ -44,27 +45,52 @@ struct InstalledAppsLibraryPane: View {
                 libraryControls(listed: listed, outsideResults: outsideResults)
             }.frame(width: AppWorkspaceMetrics.libraryWidth)
             WorkspaceDivider(axis: .vertical)
-            if let selected {
-                switch selected {
-                case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
-                case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
-                }
-            } else if state.filter.isEmpty && store.loading && !loadingGate.isVisible {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                EmptyState(title: state.filter.isEmpty ? (store.loading ? "Reading applications…" : "Choose an app to get started") : "No matching apps",
-                    message: state.filter.isEmpty ? "Choose an app or drop it into this window to review its files. Apps in the last disk scan are also available from the library menu." : "Try a different name or bundle identifier.", symbol: "square.grid.2x2") {
-                    if !store.supportsDirectAppInspection || state.showsDiskScan {
-                        Button("Scan this Mac") { Task { await store.scan(full: true) } }.disabled(store.working)
+            Group {
+                if let selected {
+                    switch selected {
+                    case .scanned(let app): InstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
+                    case .live(let app): LiveInstalledAppDetail(store: store, activity: activity, app: app).id(app.path)
+                    }
+                } else if state.filter.isEmpty && store.loading && !loadingGate.isVisible {
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    EmptyState(title: state.filter.isEmpty ? (store.loading ? "Reading applications…" : "Choose an app to get started") : "No matching apps",
+                        message: state.filter.isEmpty ? "Choose an app or drop it into this window to review its files. Apps in the last disk scan are also available from the library menu." : "Try a different name or bundle identifier.", symbol: "square.grid.2x2") {
+                        if !store.supportsDirectAppInspection || state.showsDiskScan {
+                            Button("Scan this Mac") { Task { await store.scan(full: true) } }.disabled(store.working)
+                        }
                     }
                 }
-            }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .disabled(installerSearchVisible).accessibilityHidden(installerSearchVisible)
+                .overlay {
+                    if installerSearchVisible {
+                        AppInstallerDiscoveryPanel(known: Set(state.catalogue?.apps.map(\.path) ?? [])) {
+                            showsInstallerSearch = false
+                        } open: { app in
+                            showsInstallerSearch = false
+                            guard canFindInstallerApps else { return }
+                            store.openApplication(URL(fileURLWithPath: app.path), expectedInstallerIdentity: app)
+                        }
+                    }
+                }
         }
-            .onChange(of: state.page) { _ in showsLibraryDetails = false }
+            .onChange(of: state.page) { _ in
+                showsLibraryDetails = false
+                showsInstallerSearch = false
+            }
+            .onChange(of: state.selectedPath) { _ in showsInstallerSearch = false }
+            .onChange(of: store.client.map(ObjectIdentifier.init)) { _ in showsInstallerSearch = false }
             .onAppear { loadingGate.update(loading: store.loading && listed.isEmpty) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0 && listed.isEmpty) }
             .onChange(of: listed.isEmpty) { loadingGate.update(loading: store.loading && $0) }
     }
+
+    private var canFindInstallerApps: Bool {
+        store.supportsDirectAppInspection && store.status?.sandboxed == false && store.client != nil
+    }
+
+    private var installerSearchVisible: Bool { showsInstallerSearch && canFindInstallerApps && state.page == .library }
 
     @ViewBuilder private var librarySource: some View {
         if store.supportsDirectAppInspection {
@@ -72,6 +98,10 @@ struct InstalledAppsLibraryPane: View {
                 Button("Live app library") { store.showLiveAppLibrary() }
                 Button("Disk scan · size inventory") { Task { await store.showScannedAppInventory() } }
                     .disabled(store.status?.last == nil || store.working)
+                if canFindInstallerApps {
+                    Divider()
+                    Button("Find apps from installers…") { showsInstallerSearch = true }
+                }
             } label: {
                 Text(state.usesLiveCatalogue ? "Live library" : "Disk scan")
             }.menuStyle(.borderlessButton).fixedSize().font(.system(size: 13)).foregroundStyle(EbbTheme.muted)

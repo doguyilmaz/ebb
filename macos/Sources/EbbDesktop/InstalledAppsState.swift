@@ -34,7 +34,8 @@ final class InstalledAppsState: ObservableObject {
         }
     }
     @Published private(set) var chosenPaths: [String] = []
-    var pendingURL: URL?
+    var pendingURL: URL? { didSet { pendingInstallerIdentity = nil } }
+    var pendingInstallerIdentity: ApplicationMetadata?
     var sourceRequest = UUID()
     private(set) var listContext = UUID()
     private var orderedListing = InstalledAppsListing(apps: [])
@@ -95,6 +96,7 @@ final class InstalledAppsState: ObservableObject {
     }
 
     func resetConnection() {
+        if pendingInstallerIdentity != nil { pendingURL = nil }
         catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryRows = [:]; showsDiskScan = false
         removalChoices = [:]; selectedPath = nil
         orderedListing = InstalledAppsListing(apps: []); listing = orderedListing

@@ -250,6 +250,30 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertNotNil(store.error)
     }
 
+    func testInstallerIntakeDoesNotOpenAReplacementFromTheFreshCatalogue() {
+        let store = EbbStore()
+        store.section = .apps
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        let path = "/opt/Vendor/Suggested.app"
+        let suggestion = ApplicationMetadata(name: "Suggested", bundleId: "com.example.original", version: "1.0.0",
+            path: path, executable: "Main")
+        let replacement = ApplicationMetadata(name: "Replacement", bundleId: "com.example.replacement", version: "1.0.0",
+            path: path, executable: "Main")
+        store.appsState.replaceCatalogue(.init(apps: [app, replacement], complete: true))
+        store.appsState.selectedPath = app.path
+        store.appsState.pendingURL = URL(fileURLWithPath: path)
+        store.appsState.pendingInstallerIdentity = suggestion
+
+        store.resolvePendingApplication()
+
+        XCTAssertNil(store.appsState.pendingURL)
+        XCTAssertNil(store.appsState.pendingInstallerIdentity)
+        XCTAssertEqual(store.appsState.selectedPath, app.path)
+        XCTAssertNil(store.appInspection.phase.path)
+        XCTAssertNil(store.reviewPlan)
+        XCTAssertTrue(store.error?.contains("changed") == true)
+    }
+
     func testSwitchingTheOpenAppRetiresItsReviewDuringBothServiceReads() async throws {
         let transport = ReviewFixtureTransport.shared
         let next = ApplicationMetadata(name: "Other Studio", bundleId: "com.example.Other", path: "/Applications/Other Studio.app")
