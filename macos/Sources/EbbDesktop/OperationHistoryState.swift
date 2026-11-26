@@ -31,24 +31,24 @@ final class OperationHistoryState: ObservableObject {
         if resultPlanID == nil, filter == .all, query.isEmpty { return receipts }
         return receipts.filter {
             (resultPlanID == nil || $0.operation.planId == resultPlanID) && filter.includes($0) &&
-                (query.isEmpty || $0.operation.path.localizedStandardContains(query) || $0.name.localizedStandardContains(query) ||
-                 $0.appSummary?.localizedStandardContains(query) == true || $0.actionTitle.localizedStandardContains(query))
+                (query.isEmpty || $0.matches(query))
         }
     }
     var selection: OperationReceipt? { listing.first { $0.id == selectedID } }
     var contextKey: String { "\(session)|\(source)|\(resultPlanID ?? "")|\(query)|\(filter.rawValue)" }
 
-    func showResult(_ result: PlanResult, client: EbbClient) {
-        guard let preferred = result.ops.first(where: {
-            $0.planId == result.planId && OperationReceipt(operation: $0, restored: false).canRestore
-        }), !result.planId.isEmpty else { return }
+    @discardableResult
+    func showResult(_ result: PlanResult, client: EbbClient) -> Bool {
+        guard let preferred = OperationReceipt.preferredResult(in: result) else { return false }
         use(client)
+        cancel()
         if fullHistory == nil { fullHistory = (query, filter, selectedID, position, positionContext) }
         resultClient = client
         resultPlanID = result.planId
         query = ""
         filter = .all
         selectedID = preferred.id
+        return true
     }
 
     func showAllHistory() {

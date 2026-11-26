@@ -38,7 +38,7 @@ struct OperationReceiptInspector: View {
                             }
                             Spacer(minLength: 4)
                             VStack(alignment: .trailing, spacing: 6) {
-                                Text(receipt.operation.trashOutcome != nil || receipt.operation.retainedPath != nil ? "Reviewed size" : "Size").foregroundStyle(EbbTheme.muted)
+                                Text(receipt.showsReviewedSize ? "Reviewed size" : "Size").foregroundStyle(EbbTheme.muted)
                                 Text(DiskFormat.bytes(receipt.operation.bytes)).monospacedDigit()
                             }
                         }.font(EbbTheme.caption)
@@ -98,7 +98,7 @@ struct OperationReceiptInspector: View {
             if let error = receipt.operation.error, !error.isEmpty {
                 Text(error).font(EbbTheme.body).foregroundStyle(EbbTheme.orange).lineLimit(3).help(error).textSelection(.enabled)
             }
-            if let path = receipt.operation.retainedPath, !path.isEmpty {
+            if let path = receipt.remainderLocation {
                 detail("Recorded remainder location", path)
             }
             if receipt.hasReceiptWarning {
@@ -143,7 +143,7 @@ struct OperationReceiptInspector: View {
             if let receipt {
                 if receipt.restored && !receipt.operation.path.isEmpty {
                     Button("Show file") { store.reveal(receipt.operation.path) }
-                } else if let remaining = receipt.operation.retainedPath, !remaining.isEmpty {
+                } else if let remaining = receipt.remainderLocation {
                     Button("Show remainder in Finder") { store.reveal(remaining) }
                         .accessibilityHint(remaining)
                 } else if let trash = receipt.trashLocation {

@@ -11,6 +11,8 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
     var copy: (String) -> Void = { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string) }
     private var rows: [OperationReceipt] = []
     private var context = ""
+    private var shownResult: String?
+    private var revealResultSelection = false
     private var updating = false
     private var interactive = true
     private(set) var generation = UUID()
@@ -19,6 +21,10 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
 
     func update(rows: [OperationReceipt], context: String) {
         guard !isDetached else { return }
+        if shownResult != state.resultPlanID {
+            shownResult = state.resultPlanID
+            revealResultSelection = shownResult != nil
+        }
         if self.rows != rows || self.context != context {
             let same = self.context == context
             let position = state.positionContext == context ? state.position : 0
@@ -34,6 +40,13 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
         let selected = rows.firstIndex { $0.id == state.selectedID }
         let indexes = selected.map { IndexSet(integer: $0) } ?? []
         if table?.selectedRowIndexes != indexes { updating = true; table?.selectRowIndexes(indexes, byExtendingSelection: false); updating = false }
+        if revealResultSelection, let selected, let table, let scroll {
+            revealResultSelection = false
+            let row = table.rect(ofRow: selected)
+            if row.maxY > scroll.contentSize.height {
+                scroll.restore(to: table.rect(ofRow: max(0, selected - 1)).minY)
+            }
+        }
     }
     func didScroll(_ position: CGFloat) { if !updating && !isDetached { state.position = position } }
     func setInteractive(_ value: Bool) { if !isDetached && interactive != value { interactive = value; generation = UUID(); table?.isEnabled = value } }
@@ -65,7 +78,9 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
         cell.trailingInset = 16
         cell.value.font = .monospacedDigitSystemFont(ofSize: 14, weight: .regular)
         cell.value.textColor = .secondaryLabelColor; cell.value.alignment = .right
-        cell.value.stringValue = DiskFormat.bytes(receipt.operation.bytes); cell.toolTip = cell.value.stringValue
+        let size = DiskFormat.bytes(receipt.operation.bytes)
+        cell.value.stringValue = receipt.operation.result == "done" ? size : "—"
+        cell.toolTip = receipt.showsReviewedSize ? "Reviewed size: \(size)" : size
         return cell
     }
     func action(row: Int) -> OperationHistoryAction? {
@@ -81,8 +96,9 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
     func menu(row: Int) -> NSMenu? {
         guard let action = action(row: row), let receipt = receipt(for: action) else { return nil }
         let menu = NSMenu()
-        if receipt.restored && !receipt.operation.path.isEmpty || receipt.trashLocation != nil {
-            let item = NSMenuItem(title: receipt.restored ? "Show restored file" : "Show in Trash", action: #selector(revealItem(_:)), keyEquivalent: "")
+        if receipt.restored && !receipt.operation.path.isEmpty || receipt.remainderLocation != nil || receipt.trashLocation != nil {
+            let title = receipt.restored ? "Show restored file" : receipt.remainderLocation != nil ? "Show remainder in Finder" : "Show in Trash"
+            let item = NSMenuItem(title: title, action: #selector(revealItem(_:)), keyEquivalent: "")
             item.target = self; item.representedObject = action; menu.addItem(item)
         }
         if !receipt.operation.path.isEmpty {
@@ -93,7 +109,8 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
     }
     @objc private func revealItem(_ item: NSMenuItem) {
         guard let action = item.representedObject as? OperationHistoryAction, let receipt = receipt(for: action) else { return }
-        if receipt.restored { reveal(receipt.operation.path) } else if let trash = receipt.trashLocation { reveal(trash) }
+        if receipt.restored { reveal(receipt.operation.path) }
+        else if let path = receipt.remainderLocation ?? receipt.trashLocation { reveal(path) }
     }
     @objc private func copyItem(_ item: NSMenuItem) { if let action = item.representedObject as? OperationHistoryAction, let receipt = receipt(for: action) { copy(receipt.operation.path) } }
     func tableViewColumnDidResize(_ notification: Notification) { header?.needsLayout = true }

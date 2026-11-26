@@ -58,6 +58,44 @@ struct OperationHistoryStateTests {
             #expect(!state.canRestore(selected, client: client))
         }
     }
+    @Test func permanentCleanupOpensItsSavedRemainderAndKeepsUnrelatedHistoryOut() async throws {
+        try await fixture { state, client, token in
+            let unrelated = OperationHistoryFixture.operation("older", planID: "older-review")
+            let deleted = OperationHistoryFixture.operation("deleted", action: "delete")
+            let remainder = EbbCore.Operation(id: "interrupted", planId: deleted.planId,
+                path: "/SampleDisk/cache", action: "delete", time: deleted.time, result: "failed",
+                retainedPath: "/SampleDisk/.ebb-delete-aabbccddeeff")
+            let unsaved = OperationHistoryFixture.operation("unsaved", action: "delete", logError: "Could not save")
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [unrelated])
+            await state.load(client: client, paged: false)
+            state.query = "Archive-older"
+            state.selectedID = unrelated.id
+
+            #expect(!state.showResult(.init(planId: deleted.planId, ops: [unsaved, unrelated]), client: client))
+            #expect(state.resultPlanID == nil && state.selection?.id == unrelated.id)
+            #expect(state.showResult(.init(planId: deleted.planId, ops: [deleted, remainder, unsaved]), client: client))
+            #expect(state.selectedID == remainder.id)
+
+            await ReviewFixtureTransport.shared.setOperations(token, operations: [remainder, unrelated, deleted])
+            await state.load(client: client, paged: false)
+            #expect(state.listing.map(\.id) == [remainder.id, deleted.id])
+            let selected = try #require(state.selection)
+            #expect(!state.canRestore(selected, client: client))
+            state.query = "aabbccddeeff"
+            #expect(state.listing.map(\.id) == [remainder.id])
+            state.query = "archive-older"
+            #expect(state.listing.isEmpty)
+            state.showAllHistory()
+            #expect(state.query == "Archive-older" && state.selection?.id == unrelated.id)
+        }
+    }
+
+    @Test func completedPermanentCleanupCanOpenHistoryWithoutARestoreAction() {
+        let deleted = OperationHistoryFixture.operation("permanent", action: "delete")
+        let result = PlanResult(planId: deleted.planId, ops: [deleted])
+        let receipt = OperationReceipt.preferredResult(in: result)
+        #expect(receipt?.id == deleted.id && receipt?.canRestore == false)
+    }
     @Test func refreshReadsUntilThePreviouslyLoadedTailAndKeepsSelection() async throws {
         try await fixture { state, client, token in
             await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "old", source: "log"), "old": .init(ops: [OperationHistoryFixture.operation("a")], source: "log")])

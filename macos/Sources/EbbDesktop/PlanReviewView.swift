@@ -282,10 +282,10 @@ struct PlanReviewView: View {
                     }
                     .disabled(busy || store.working)
                 }
-                if let result, let resultClient, PlanActionSummary.hasRestorableItems(in: result) {
-                    Button("Open Removed files") {
+                if let result, let resultClient, let receipt = OperationReceipt.preferredResult(in: result) {
+                    Button(receipt.canRestore ? "Open Removed files" : "Open cleanup history") {
                         dismiss()
-                        store.openRemovedFiles(for: result, from: resultClient)
+                        store.openCleanupHistory(for: result, from: resultClient)
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
                         .disabled(store.client !== resultClient)
                 }

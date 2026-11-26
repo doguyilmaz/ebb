@@ -6,9 +6,8 @@ extension EbbStore {
         guard let client, let notice = restoreNotice, notice.client === client else { return nil }
         return notice
     }
-    func openRemovedFiles(for result: PlanResult, from client: EbbClient) {
-        guard self.client === client else { return }
-        operationHistory.showResult(result, client: client)
+    func openCleanupHistory(for result: PlanResult, from client: EbbClient) {
+        guard self.client === client, operationHistory.showResult(result, client: client) else { return }
         pages.loadedSections.remove(.activity)
         if section == .activity {
             Task { [weak self] in

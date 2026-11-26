@@ -10,7 +10,9 @@ struct ActivityView: View {
         let rows = store.client == nil ? [] : state.listing
         VStack(spacing: 0) {
             HStack(spacing: 16) {
-                EbbPageHeading(title: "Removed files", subtitle: "See what changed and put files back from the Trash.")
+                EbbPageHeading(title: "Removed files", subtitle: state.resultPlanID == nil
+                    ? "See what changed and put files back from the Trash."
+                    : "See which files moved, were deleted, or still need attention.")
                 if state.resultPlanID != nil {
                     Label("This cleanup", systemImage: "clock.arrow.circlepath")
                         .font(EbbTheme.body.weight(.medium)).foregroundStyle(EbbTheme.tide)
@@ -70,7 +72,7 @@ struct ActivityView: View {
             } else if state.resultPlanID != nil {
                 EmptyState(title: "No records from this cleanup loaded", message: "Refresh history or load older records if available.", symbol: "clock", background: .clear) { EmptyView() }
             } else {
-                EmptyState(title: "Nothing cleaned yet", message: "Completed cleanups will appear here.", symbol: "trash", background: .clear) { EmptyView() }
+                EmptyState(title: "No cleanup records yet", message: "Cleanup outcomes will appear here after you run a review.", symbol: "trash", background: .clear) { EmptyView() }
             }
         }
     }

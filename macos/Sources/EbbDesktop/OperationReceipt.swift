@@ -20,6 +20,11 @@ struct OperationReceipt: Identifiable, Equatable {
     var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
     var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }
     var canRestore: Bool { operation.action == "trash" && operation.result == "done" && !restored && !hasReceiptWarning && !operation.path.isEmpty && !(operation.trashIdentity ?? "").isEmpty && !(operation.trashUrl ?? "").isEmpty }
+    var showsReviewedSize: Bool { operation.result != "done" || operation.trashOutcome != nil || remainderLocation != nil }
+    var remainderLocation: String? {
+        guard let path = operation.retainedPath, !path.isEmpty else { return nil }
+        return path
+    }
     var trashLocation: String? {
         guard operation.action == "trash", operation.result == "done", !restored, let path = operation.trashUrl, !path.isEmpty else { return nil }
         return path
@@ -49,5 +54,19 @@ struct OperationReceipt: Identifiable, Equatable {
         case "command": return "gearshape.fill"
         default: return "doc.fill"
         }
+    }
+
+    func matches(_ query: String) -> Bool {
+        operation.path.localizedStandardContains(query) || name.localizedStandardContains(query) ||
+            appSummary?.localizedStandardContains(query) == true || actionTitle.localizedStandardContains(query) ||
+            statusTitle.localizedStandardContains(query) || remainderLocation?.localizedStandardContains(query) == true
+    }
+
+    static func preferredResult(in result: PlanResult) -> OperationReceipt? {
+        guard !result.planId.isEmpty else { return nil }
+        let saved = result.ops.reversed().lazy.filter { $0.planId == result.planId && !$0.id.isEmpty }
+            .map { OperationReceipt(operation: $0, restored: false) }.filter { !$0.hasReceiptWarning }
+        return saved.first(where: \.canRestore) ?? saved.first { $0.remainderLocation != nil } ??
+            saved.first(where: \.needsAttention) ?? saved.first
     }
 }

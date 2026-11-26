@@ -6,6 +6,46 @@ import XCTest
 
 @MainActor
 final class OperationHistoryTransitionLayoutTests: XCTestCase {
+    func testOpeningCleanupHistoryScrollsToTheInitialReceiptOnlyOnce() throws {
+        let state = OperationHistoryState()
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "scoped-history-layout")
+        let target = EbbCore.Operation(id: "remainder", planId: "new", path: "/SampleDisk/cache", action: "delete",
+            time: "2026-11-26T12:00:00Z", bytes: 32, result: "failed", retainedPath: "/SampleDisk/.ebb-delete-aabbccddeeff")
+        let coordinator = OperationHistoryCoordinator(state: state)
+        let container = OperationHistoryContainer(coordinator: coordinator)
+        container.frame = CGRect(x: 0, y: 0, width: 730, height: 370)
+        let window = NSWindow(contentRect: container.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        defer { window.contentView = nil }
+        window.contentView = container
+        container.layoutSubtreeIfNeeded()
+        XCTAssertTrue(state.showResult(PlanResult(planId: target.planId, ops: [target]), client: client))
+        coordinator.update(rows: [], context: state.contextKey)
+        state.operations = (0..<30).map { OperationHistoryFixture.operation("\($0)", action: "delete", planID: "new") } + [target]
+        coordinator.update(rows: state.listing, context: state.contextKey)
+        container.layoutSubtreeIfNeeded()
+        let selected = container.table.selectedRow
+        XCTAssertEqual(selected, 30)
+        XCTAssertTrue(container.scroll.documentVisibleRect.intersects(container.table.rect(ofRow: selected)))
+        let sizeCell = try XCTUnwrap(container.table.view(atColumn: 2, row: selected, makeIfNecessary: true) as? NativeFileValueCell)
+        XCTAssertEqual(sizeCell.value.stringValue, "—")
+        XCTAssertEqual(sizeCell.toolTip, "Reviewed size: \(DiskFormat.bytes(target.bytes))")
+        let menu = try XCTUnwrap(coordinator.menu(row: selected))
+        let action = try XCTUnwrap(menu.items.first { $0.title == "Show remainder in Finder" })
+        var revealed: [String] = []
+        coordinator.reveal = { revealed.append($0) }
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(action.action), to: action.target, from: action))
+        XCTAssertEqual(revealed, [target.retainedPath])
+
+        container.scroll.restore(to: 0)
+        container.layoutSubtreeIfNeeded()
+        coordinator.update(rows: state.listing, context: state.contextKey)
+        XCTAssertEqual(container.scroll.documentVisibleRect.minY, 0, accuracy: 2)
+        state.query = "archive-0"
+        coordinator.update(rows: state.listing, context: state.contextKey)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(action.action), to: action.target, from: action))
+        XCTAssertEqual(revealed, [target.retainedPath])
+    }
+
     func testRefreshingKeepsFooterTextAndTheNativeTableInPlace() async throws {
         let token = "history-transition-" + UUID().uuidString
         await ReviewFixtureTransport.shared.register(token, reviews: [])
