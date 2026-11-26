@@ -38,7 +38,8 @@ struct ExactDuplicatesView: View {
                     ForEach([(true, "Compare"), (false, "Groups")], id: \.0) { value, label in
                         Button {
                             if comparison && !value {
-                                choices.handoffToGroups(visible, revision: resultRevision)
+                                let ready = ownsProjection(presentation.reviewRequest) ? visible : []
+                                choices.handoffToGroups(ready, filterHits: current.filterHits, revision: resultRevision)
                             }
                             comparison = value
                         } label: {
@@ -128,9 +129,9 @@ struct ExactDuplicatesView: View {
                     HStack(spacing: 14) {
                         if result?.referencePath == nil { DuplicateResultControls(choices: choices, horizontal: true) }
                         else { Spacer(minLength: 0) }
-                        Button("Compare selected match") { comparison = true }
+                        Button("Compare selected match") { _ = openComparison(presentation.reviewRequest) }
                             .buttonStyle(EbbButtonStyle(tone: .secondary))
-                            .disabled(!visible.contains { $0.id == choices.selectedGroupID })
+                            .disabled(presentation.updating || !visible.contains { $0.id == choices.selectedGroupID })
                             .help("Open the selected group and its copies in Compare. Press Return from a group or copy row.")
                     }.padding(18)
                     WorkspaceDivider()
@@ -141,7 +142,7 @@ struct ExactDuplicatesView: View {
                     } else {
                         DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal,
                             startsCollapsed: request?.usesBackgroundFiltering == true, root: result?.root,
-                            openComparison: { comparison = true }, filterHits: current.filterHits,
+                            openComparison: { openComparison(presentation.reviewRequest) }, filterHits: current.filterHits,
                             supportsCopyReview: store.supportsDuplicateCopySelection,
                             canChangeCopyReview: !presentation.updating && !store.working)
                     }
@@ -221,9 +222,19 @@ struct ExactDuplicatesView: View {
     }
 
     private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>) {
-        guard let request, !groups.isEmpty, let shown = store.displayedDuplicates?.result, projectionRequest(shown) == request,
-              projection.isCurrent(request) else { return }
+        guard let request, !groups.isEmpty, ownsProjection(request) else { return }
         let keepers = choices.kept
         Task { await store.reviewDuplicateMatches(request.result, groups: groups, keeping: keepers) }
+    }
+
+    private func openComparison(_ request: DuplicateProjectionRequest?) -> Bool {
+        guard ownsProjection(request) else { return false }
+        comparison = true
+        return true
+    }
+
+    private func ownsProjection(_ request: DuplicateProjectionRequest?) -> Bool {
+        guard let request, let shown = store.displayedDuplicates?.result else { return false }
+        return projectionRequest(shown) == request && projection.isCurrent(request)
     }
 }

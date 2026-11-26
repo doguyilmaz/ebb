@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.393 /639** carries the exact compared copy into Groups, gives it a visible marker and temporarily opens its group for inspection. The group-to-Compare command checks the current result projection. [Verification and limits](qa/native-duplicate-copy-handoff-639.md).
+
 Checkpoint **0.8.392 /638** builds the recorded child path from the parent already resolved by Browse. Wide directory requests allocate less memory while retaining the displayed path as the exact tie breaker. [Paired measurements and verification](qa/native-directory-path-ranking-638.md).
 
 Checkpoint **0.8.391 /637** keeps the Storage heading, map and summaries on the same scan while new results load. The outgoing map stays in place and its callbacks retire with its scan and results revision. [Verification and limits](qa/native-storage-scan-handoff-637.md).

@@ -6,7 +6,7 @@ import EbbCore
 final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
     let choices: DuplicateChoices
     var reveal: (String) -> Void = { _ in }
-    var openComparison: (() -> Void)?
+    var openComparison: (() -> Bool)?
     weak var table: DuplicateOutlineView?
     weak var scroll: DuplicateOutlineScrollView?
     private var roots: [DuplicateOutlineNode] = []
@@ -24,7 +24,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var presentedCollapsedDefault = false
     private var presentedRevision: Int?
     private var keptPaths: [String: String] = [:]
-    private var comparisonPath: String?
+    private var comparisonRow: DuplicateOutlineNode.RowIdentity?
+    private var handoffExpansion: String?
     private var updating = false
     private var choiceObservations: Set<AnyCancellable> = []
 
@@ -41,9 +42,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             refreshVisibleChoices()
         }.store(in: &choiceObservations)
         choices.$compared.sink { [weak self] compared in
-            guard let self, !presentedGroups else { return }
-            // Pager changes come from SwiftUI without an outline selection event.
-            refreshVisibleChoices(comparing: compared)
+            self?.refreshVisibleChoices(comparing: compared)
         }.store(in: &choiceObservations)
         choices.$leftCopies.sink { [weak self] paths in
             guard let self else { return }
@@ -59,11 +58,17 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         self.root = root
         self.filterHits = filterHits
         skippedGroups = choices.skippedGroups
+        let handoff = showsGroups ? choices.takeGroupHandoff().flatMap { transfer in
+            transfer.groupID == choices.selectedGroupID && groups.contains { $0.id == transfer.groupID } ? transfer : nil
+        } : nil
         if self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
-            presentedRevision != choices.resultRevision {
+            presentedRevision != choices.resultRevision || handoff != nil {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
             let anchor = mountedGroups ? readingAnchor() : nil
             let selection = mountedGroups ? selectedNode?.rowIdentity : nil
+            if !showsGroups || presentedRevision != choices.resultRevision { handoffExpansion = nil }
+            if let handoff { handoffExpansion = handoff.copyPath == nil ? nil : handoff.groupID }
+            if let handoffExpansion, !groups.contains(where: { $0.id == handoffExpansion }) { self.handoffExpansion = nil }
             updating = true
             self.groups = groups
             keptPaths = groups.reduce(into: [:]) { paths, group in
@@ -72,7 +77,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             presentedGroups = showsGroups
             presentedCollapsedDefault = startsCollapsed
             presentedRevision = choices.resultRevision
-            updateComparisonPath()
+            updateComparisonRow()
             table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : "Copies of the selected file")
             table?.setAccessibilityHelp(showsGroups
                 ? "Expand a group to see its files. Return opens the selected match in Compare. Space keeps the selected copy."
@@ -95,19 +100,25 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 }
             }
             if showsGroups {
-                let handoff = choices.takeGroupHandoff().map { $0 == choices.selectedGroupID } ?? false
+                // Open the inspection's group in this outline without rewriting its saved disclosure choice.
+                if let handoffExpansion, let node = roots.first(where: { $0.rowIdentity == .group(handoffExpansion) }) {
+                    table?.expandItem(node)
+                }
+                let handedOffRow = handoff.flatMap { transfer in
+                    transfer.copyPath.flatMap { row(for: .copy(group: transfer.groupID, path: $0)) }
+                }
                 let groupRow = choices.selectedGroupID.flatMap { row(for: .group($0)) }
-                let selectedRow = (handoff ? nil : selection.flatMap(row(for:))) ?? groupRow
+                let selectedRow = handoff == nil ? selection.flatMap(row(for:)) ?? groupRow : handedOffRow ?? groupRow
                 table?.selectRowIndexes(selectedRow.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
                 if let anchor, let row = row(for: anchor.id), let table {
                     scroll?.restorePosition = table.rect(ofRow: row).minY + anchor.offset
                 } else if !mountedGroups {
                     scroll?.restorePosition = choices.scrollPosition
                 }
-                if handoff { scroll?.revealRow = selectedRow }
+                if handoff != nil { scroll?.revealRow = selectedRow }
             } else {
                 scroll?.restorePosition = groups.first.flatMap { choices.comparisonScrollPositions[$0.id] } ?? 0
-                if revealComparisonOnMount, let comparisonPath, let group = groups.first,
+                if revealComparisonOnMount, case let .copy(_, comparisonPath)? = comparisonRow, let group = groups.first,
                    let row = group.copies.firstIndex(where: { $0.path == comparisonPath }) {
                     table?.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
                     scroll?.revealRow = row
@@ -154,6 +165,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func outlineViewSelectionDidChange(_ notification: Notification) {
         guard !updating, let node = selectedNode, let (group, copy) = currentSelection(node) else { return }
         choices.focus(group, copy: copy?.path)
+        if presentedGroups { refreshVisibleChoices(comparing: choices.compared) }
     }
 
     private var selectedNode: DuplicateOutlineNode? {
@@ -200,9 +212,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     func compareCurrent() -> Bool {
         guard presentedGroups, let openComparison, let node = selectedNode,
-              let (group, copy) = currentSelection(node) else { return false }
+              let (group, copy) = currentSelection(node), openComparison() else { return false }
         choices.focus(group, copy: copy?.path)
-        openComparison()
         return true
     }
 
@@ -239,7 +250,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             name.toolTip = copy.path
             cell.toolTip = copy.path
             cell.metadataCell.configure(copy, disposition: disposition(for: copy, in: groupID))
-            cell.comparisonMarker.isHidden = copy.path != comparisonPath
+            cell.comparisonMarker.isHidden = node.rowIdentity != comparisonRow
             for button in [cell.keepCell.button, cell.finderCell.button] {
                 button.node = node
                 button.isBordered = false
@@ -270,6 +281,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
               case let .group(_, group) = node.content else { return }
         choices.collapsedGroups.insert(group.id)
         choices.expandedGroups.remove(group.id)
+        if handoffExpansion == group.id { handoffExpansion = nil }
     }
 
     func outlineViewItemDidExpand(_ notification: Notification) {
@@ -345,8 +357,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     private func refreshVisibleChoices(comparing compared: [String: String]? = nil) {
-        updateComparisonPath(comparing: compared)
-        guard let table else { return }
+        let previousComparison = comparisonRow
+        updateComparisonRow(comparing: compared)
+        guard compared == nil || previousComparison != comparisonRow, let table else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound {
@@ -357,7 +370,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 configureReview(cell, node: node)
                 cell.metadataCell.updateSavings(for: copy, disposition: disposition(for: copy, in: groupID))
             }
-            cell.comparisonMarker.isHidden = copy.path != comparisonPath
+            cell.comparisonMarker.isHidden = node.rowIdentity != comparisonRow
         }
     }
 
@@ -366,9 +379,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                                  matchSkipped: skippedGroups.contains(groupID))
     }
 
-    private func updateComparisonPath(comparing compared: [String: String]? = nil) {
-        comparisonPath = presentedGroups ? nil : groups.first.flatMap { group in
-            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared, filterHit: filterHits[group.id])?.path
+    private func updateComparisonRow(comparing compared: [String: String]? = nil) {
+        let group = presentedGroups ? groups.first { $0.id == choices.selectedGroupID } : groups.first
+        comparisonRow = group.flatMap { group in
+            choices.comparison(in: group, keeping: keptPaths[group.id], comparing: compared, filterHit: filterHits[group.id])
+                .map { .copy(group: group.id, path: $0.path) }
         }
     }
 

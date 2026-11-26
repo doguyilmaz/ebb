@@ -13,7 +13,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     var startsCollapsed = false
     var revealComparisonOnMount = false
     var root: String?
-    var openComparison: (() -> Void)?
+    var openComparison: (() -> Bool)?
     var filterHits: [String: DuplicateFilterHit] = [:]
     var supportsCopyReview = false
     var canChangeCopyReview = false

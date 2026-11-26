@@ -4,6 +4,11 @@ import Foundation
 
 @MainActor
 final class DuplicateChoices: ObservableObject {
+    struct GroupHandoff {
+        let groupID: String
+        let copyPath: String?
+    }
+
     @Published var kept: [String: String] = [:]
     @Published private(set) var skippedGroups: Set<String> = []
     @Published private(set) var leftCopies: [String: Set<String>] = [:]
@@ -31,7 +36,7 @@ final class DuplicateChoices: ObservableObject {
     var expandedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
-    private var groupHandoff: String?
+    private var groupHandoff: GroupHandoff?
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
 
@@ -65,14 +70,16 @@ final class DuplicateChoices: ObservableObject {
         return matches.firstIndex { $0.id == selectedGroupID } ?? 0
     }
 
-    func handoffToGroups(_ matches: [DuplicateGroup], revision: Int) {
-        guard revision == resultRevision, let index = visibleMatchIndex(in: matches) else { return }
+    func handoffToGroups(_ matches: [DuplicateGroup], filterHits: [String: DuplicateFilterHit] = [:], revision: Int) {
+        guard revision == resultRevision else { return }
+        groupHandoff = nil
+        guard let index = visibleMatchIndex(in: matches) else { return }
         let group = matches[index]
-        groupHandoff = group.id
+        groupHandoff = .init(groupID: group.id, copyPath: comparison(in: group, filterHit: filterHits[group.id])?.path)
         focus(group)
     }
 
-    func takeGroupHandoff() -> String? {
+    func takeGroupHandoff() -> GroupHandoff? {
         defer { groupHandoff = nil }
         return groupHandoff
     }
