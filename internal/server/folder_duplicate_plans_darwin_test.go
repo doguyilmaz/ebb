@@ -9,6 +9,7 @@ import (
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/clean"
+	"github.com/doguyilmaz/ebb/internal/dupes"
 )
 
 func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t *testing.T) {
@@ -22,8 +23,8 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 	if err := os.MkdirAll(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	keep, extra := filepath.Join(root, "keep.pdf"), filepath.Join(root, "extra.pdf")
-	for _, path := range []string{keep, extra} {
+	keep, extra, left := filepath.Join(root, "keep.pdf"), filepath.Join(root, "extra.pdf"), filepath.Join(root, "left.pdf")
+	for _, path := range []string{keep, extra, left} {
 		if err := os.WriteFile(path, make([]byte, 2<<20), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -37,14 +38,16 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 		t.Fatalf("result: %d %+v", code, ready)
 	}
 	paired := pairedToken(t, c)
-	request := clean.Request{FolderSearch: id, Duplicates: &clean.DuplicateSelection{ResultTime: ready.Result.Time, KeepPaths: []string{keep}}, Source: "mcp"}
+	request := clean.Request{FolderSearch: id, Duplicates: &clean.DuplicateSelection{
+		ResultTime: ready.Result.Time, CopyGroups: &[]dupes.ReviewMatch{{KeepPath: keep, TargetPaths: []string{extra}}},
+	}, Source: "mcp"}
 	if code := appInspectionHTTP(t, c, "POST", "/api/v1/plans", paired, request, nil); code != 403 {
 		t.Fatal("paired result acquired review", code)
 	}
 	var plan clean.Plan
 	if code := appInspectionHTTP(t, c, "POST", "/api/v1/plans", "secret", request, &plan); code != 200 ||
 		len(plan.Items) != 1 || plan.Items[0].Path != extra || !plan.NeedsApproval ||
-		!slices.Equal(plan.DuplicateKeepPaths, []string{keep}) || plan.ScanLocation != nil {
+		!slices.Equal(plan.DuplicateKeepPaths, []string{keep, left}) || plan.ScanLocation != nil {
 		t.Fatalf("review: %d %+v", code, plan)
 	}
 	if len(c.app.Pending()) != 0 {
@@ -68,6 +71,9 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 	}
 	if _, err := os.Stat(keep); err != nil {
 		t.Fatal("keeper removed", err)
+	}
+	if _, err := os.Stat(left); err != nil {
+		t.Fatal("unselected copy removed", err)
 	}
 	if _, err := os.Lstat(extra); !os.IsNotExist(err) {
 		t.Fatal("extra remains", err)

@@ -29,20 +29,23 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         guard status.sandboxed, URL(fileURLWithPath: status.defaultRoot).resolvingSymlinksInPath() == root,
               status.last == nil, !status.scan.running else { XCTFail("Refusing a live or scanned helper"); return }
         let health: Health = try await client.get("/health")
-        guard health.capabilities?.contains("independent-folder-duplicate-removal-v1") == true else {
+        guard health.capabilities?.contains("independent-folder-duplicate-removal-v1") == true,
+              health.capabilities?.contains("duplicate-copy-selection-v1") == true else {
             XCTFail("Helper lacks private folder review"); return
         }
         let selected = root.appendingPathComponent("Documents/Selected"), outside = root.appendingPathComponent("Documents/Outside")
         for directory in [selected, outside, root.appendingPathComponent(".Trash")] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
-        var expected: [String: Data] = [:], originals = Set<String>(), copies = Set<String>()
+        var expected: [String: Data] = [:], originals = Set<String>(), copies = Set<String>(), archives = Set<String>()
         for (extensionName, data) in try FolderIntegrationMedia.files() {
             XCTAssertGreaterThan(data.count, 1 << 20, "The real media must cross the private inventory threshold")
-            for name in ["Original", "Copy"] {
+            for name in ["Original", "Copy", "Archive"] {
                 let file = selected.appendingPathComponent(name + "." + extensionName)
                 try data.write(to: file); expected[file.path] = data
-                if name == "Original" { originals.insert(file.path) } else { copies.insert(file.path) }
+                if name == "Original" { originals.insert(file.path) }
+                else if name == "Copy" { copies.insert(file.path) }
+                else { archives.insert(file.path) }
             }
             let other = outside.appendingPathComponent("Same content." + extensionName)
             try data.write(to: other); expected[other.path] = data
@@ -54,7 +57,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         addTeardownBlock { await store.stop() }
         let ready = try await search(store)
         XCTAssertEqual(ready.result.groups.count, 2)
-        XCTAssertTrue(ready.result.groups.allSatisfy { $0.copies.count == 2 })
+        XCTAssertTrue(ready.result.groups.allSatisfy { $0.copies.count == 3 })
         XCTAssertEqual(ready.inventory.problems, 0)
         let loader = DuplicatePreviewLoader()
         for group in ready.result.groups {
@@ -71,16 +74,19 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
                 XCTAssertNotEqual(first.image.dataProvider?.data as Data?, second.image.dataProvider?.data as Data?)
             } else { XCTAssertEqual(first.detail, "768 × 768") }
             store.duplicateChoices.kept[group.id] = keeper.path
+            let archive = try XCTUnwrap(group.copies.first { archives.contains($0.path) })
+            store.duplicateChoices.includeCopy(false, path: archive.path, in: group, revision: store.duplicateChoices.resultRevision)
         }
         let choices = store.duplicateChoices
         let filter = DuplicateResultFilter(query: "Original", category: .all, order: .name)
         let projection = DuplicateResultProjectionCache().project(ready.result, filter: filter, keeping: choices.kept)
         let skipped = try XCTUnwrap(projection.groups.first { $0.id.hasSuffix(".png") })
         choices.include(false, group: skipped, revision: choices.resultRevision)
-        let scope = DuplicateReviewScope(projection, skipping: choices.skippedGroups, keeping: choices.kept)
+        let scope = DuplicateReviewScope(projection, skipping: choices.skippedGroups, keeping: choices.kept, leaving: choices.leftCopies)
         let included = try XCTUnwrap(scope.groups.first)
         let keeper = try XCTUnwrap(choices.kept[included.id])
-        let extra = try XCTUnwrap(included.copies.first { $0.path != keeper })
+        let extra = try XCTUnwrap(included.copies.first { copies.contains($0.path) })
+        let archive = try XCTUnwrap(included.copies.first { archives.contains($0.path) })
         XCTAssertEqual(scope.skippedCount, 1)
         XCTAssertEqual(scope.extraCopyCount, 1)
         XCTAssertEqual(scope.extraBytes, extra.bytes)
@@ -89,7 +95,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         await store.reviewDuplicateMatches(ready.result, groups: Set(scope.groups.map(\.id)), keeping: choices.kept)
         let filteredPlan = try XCTUnwrap(store.reviewPlan)
         XCTAssertEqual(filteredPlan.items.map(\.path), [extra.path])
-        XCTAssertEqual(filteredPlan.duplicateKeepPaths, [keeper])
+        XCTAssertEqual(filteredPlan.duplicateKeepPaths, [keeper, archive.path])
         try await store.discardReview(filteredPlan)
         XCTAssertNil(store.reviewPlan)
         choices.include(true, group: skipped, revision: choices.resultRevision)
@@ -99,8 +105,8 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         let plan = try XCTUnwrap(store.reviewPlan)
         XCTAssertTrue(plan.needsApproval)
         XCTAssertEqual(Set(plan.items.map(\.path)), copies)
-        XCTAssertEqual(plan.duplicateKeepPaths.count, originals.count)
-        XCTAssertEqual(Set(plan.duplicateKeepPaths), originals)
+        XCTAssertEqual(plan.duplicateKeepPaths.count, originals.count + archives.count)
+        XCTAssertEqual(Set(plan.duplicateKeepPaths), originals.union(archives))
         XCTAssertTrue(plan.items.allSatisfy { $0.blocked == nil || $0.blocked == "" })
         do {
             let _: PlanResult = try await client.post("/plans/\(plan.id)/execute")
@@ -115,7 +121,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertFalse(outcome.requiresAttention)
         XCTAssertNil(store.folderDuplicateSearch.phase.ready)
         for path in copies { XCTAssertFalse(FileManager.default.fileExists(atPath: path)) }
-        for path in originals { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), expected[path]) }
+        for path in originals.union(archives) { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), expected[path]) }
         for operation in outcome.result.ops { _ = try await client.restoreOperation(operation) }
         for (path, data) in expected { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), data) }
         store.reviewPlan = nil

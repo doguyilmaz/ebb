@@ -802,9 +802,15 @@ export interface Packages {
   cacheBytes: number;
 }
 
+export interface ReviewMatch {
+  keepPath: string;
+  targetPaths: string[] | null;
+}
+
 export interface DuplicateSelection {
   resultTime: string;
   keepPaths: string[] | null;
+  copyGroups?: ReviewMatch[] | null | null;
 }
 
 export interface PlanRequest {

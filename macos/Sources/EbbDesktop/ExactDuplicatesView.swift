@@ -26,7 +26,7 @@ struct ExactDuplicatesView: View {
         let current = presentation.projection
         let visible = current.groups
         let resultRevision = choices.resultRevision
-        let scope = DuplicateReviewScope(current, skipping: choices.skippedGroups, keeping: choices.kept)
+        let scope = DuplicateReviewScope(current, skipping: choices.skippedGroups, keeping: choices.kept, leaving: choices.leftCopies)
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
@@ -116,7 +116,7 @@ struct ExactDuplicatesView: View {
                     canReview: !presentation.updating && !store.working && review.canReview,
                     canChangeReviewScope: !presentation.updating && !store.working,
                     updatingMatches: presentation.updating, filterHits: current.filterHits,
-                    scanDetails: store.scanDetailsPresentation) { group in
+                    scanDetails: store.scanDetailsPresentation, supportsCopyReview: store.supportsDuplicateCopySelection) { group in
                         requestReview(presentation.reviewRequest, groups: [group.id])
                     }
                     // Keep the copies viewport alive when the matches sidebar
@@ -141,7 +141,9 @@ struct ExactDuplicatesView: View {
                     } else {
                         DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal,
                             startsCollapsed: request?.usesBackgroundFiltering == true, root: result?.root,
-                            openComparison: { comparison = true }, filterHits: current.filterHits)
+                            openComparison: { comparison = true }, filterHits: current.filterHits,
+                            supportsCopyReview: store.supportsDuplicateCopySelection,
+                            canChangeCopyReview: !presentation.updating && !store.working)
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -183,7 +185,7 @@ struct ExactDuplicatesView: View {
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                     .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
-                    .help("Review every extra copy in the included matches. Skipped matches stay in place.")
+                    .help("Review the selected extra copies in the included matches.")
             }.padding(.horizontal, 24).frame(height: 60).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.task(id: request) {
@@ -195,6 +197,11 @@ struct ExactDuplicatesView: View {
 
     private func scopeNote(_ scope: DuplicateReviewScope, filtered: Bool, readiness: DuplicateReviewReadiness) -> String {
         guard readiness.canReview else { return readiness.message }
+        if scope.leftCopyCount > 0 {
+            let count = scope.leftCopyCount.formatted()
+            let extras = scope.leftCopyCount == 1 ? "extra copy stays" : "extra copies stay"
+            return "\(count) \(extras) in place by choice."
+        }
         if scope.skippedCount > 0 {
             if filtered && scope.hasExtras {
                 let matches = scope.skippedCount == 1 ? "match" : "matches"

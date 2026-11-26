@@ -36,7 +36,7 @@ func BenchmarkFolderDuplicateReviewScope(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	proof, err := matches.Selection(context.Background(), matches.Snapshot().Time, paths[:1])
+	proof, err := matches.Selection(context.Background(), matches.Snapshot().Time, paths[:1], nil)
 	if err != nil {
 		b.Fatal(err)
 	}

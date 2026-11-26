@@ -118,6 +118,33 @@ func TestDuplicatePlanRejectsChangedTargetOrKeepBeforeReview(t *testing.T) {
 	}
 }
 
+func TestExplicitDuplicateReviewLeavesUnselectedCopyInPlace(t *testing.T) {
+	pl, env, paths := duplicatePlanner(t)
+	request := Request{Source: "ui", Duplicates: &DuplicateSelection{
+		ResultTime: pl.DuplicateResult.Time,
+		CopyGroups: &[]dupes.ReviewMatch{{KeepPath: paths[0], TargetPaths: []string{paths[2]}}},
+	}}
+	plan, err := pl.Plan(request)
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Path != paths[2] || !plan.NeedsApproval ||
+		!slices.Equal(plan.DuplicateKeepPaths, paths[:2]) {
+		t.Fatalf("selected target review: %+v %v", plan, err)
+	}
+	plan.Approved = true
+	ex := executor(env)
+	result, err := ex.Execute(context.Background(), plan, nil)
+	if err != nil || result.Done != 1 || len(result.Ops) != 1 || !exists(paths[0]) || !exists(paths[1]) || exists(paths[2]) {
+		t.Fatalf("selected target execution: %+v %v", result, err)
+	}
+	if err := Undo(env, ex.Log, result.Ops[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if data, err := os.ReadFile(path); err != nil || len(data) != 1<<20 || slices.ContainsFunc(data, func(b byte) bool { return b != 0 }) {
+			t.Fatalf("copy not preserved byte for byte: %s %v", path, err)
+		}
+	}
+}
+
 func TestDuplicateExecutionRefusesEditedCopyAfterReview(t *testing.T) {
 	pl, env, paths := duplicatePlanner(t)
 	plan, err := pl.Plan(duplicateRequest(pl, paths[1]))

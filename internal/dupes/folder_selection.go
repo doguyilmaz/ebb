@@ -20,20 +20,22 @@ type FolderRemoval struct {
 }
 
 type FolderSelection struct {
-	root    walk.InspectionLocation
-	parents map[string]walk.InspectionLocation
-	targets []FolderRemoval
-	index   map[string]int
-	owner   func() error
+	root     walk.InspectionLocation
+	parents  map[string]walk.InspectionLocation
+	targets  []FolderRemoval
+	retained []string
+	index    map[string]int
+	owner    func() error
 }
 
 // Selection derives every extra from exact keeper choices. It keeps only the
 // selected pairs/proofs, never the full inventory or unrelated match groups.
-func (m *FolderMatches) Selection(ctx context.Context, resultTime time.Time, keepPaths []string) (*FolderSelection, error) {
+func (m *FolderMatches) Selection(ctx context.Context, resultTime time.Time, keepPaths []string, explicit []ReviewMatch) (*FolderSelection, error) {
 	if m == nil || !m.result.Time.Equal(resultTime) {
 		return nil, errors.New("folder result changed; search again before reviewing removal")
 	}
-	if err := m.RevalidateSelection(ctx, keepPaths); err != nil {
+	matches, err := m.revalidateReview(ctx, keepPaths, explicit)
+	if err != nil {
 		return nil, err
 	}
 	// Removing a selected child changes directory timestamps. Retain namespace
@@ -45,29 +47,30 @@ func (m *FolderMatches) Selection(ctx context.Context, resultTime time.Time, kee
 	if !root.SameObject(m.location) || root.ResolvedPath() != m.location.ResolvedPath() {
 		return nil, errChanged
 	}
-	keeps := make(map[string]bool, len(keepPaths))
-	for _, path := range keepPaths {
-		keeps[path] = true
-	}
 	proof := &FolderSelection{root: root, parents: map[string]walk.InspectionLocation{}, index: map[string]int{}}
-	for _, group := range m.result.Groups {
+	for _, match := range matches {
+		group := match.Group
 		var keep *Copy
 		for n := range group.Copies {
-			if keeps[group.Copies[n].Path] {
+			if group.Copies[n].Path == match.Keep {
 				keep = &group.Copies[n]
 				break
 			}
 		}
-		if keep == nil {
-			continue
-		}
+		proof.retained = append(proof.retained, keep.Path)
+		keepParent := filepath.Dir(keep.Path)
+		proof.parents[keepParent] = m.parents[keepParent]
 		for _, copy := range group.Copies {
+			if !match.Includes(copy.Path) {
+				if copy.Path != keep.Path {
+					proof.retained = append(proof.retained, copy.Path)
+				}
+				continue
+			}
 			parent := filepath.Dir(copy.Path)
 			proof.parents[parent] = m.parents[parent]
-			if copy.Path != keep.Path {
-				proof.index[copy.Path] = len(proof.targets)
-				proof.targets = append(proof.targets, FolderRemoval{Path: copy.Path, Keep: keep.Path, Bytes: copy.Bytes, Stamp: *copy.Stamp, Kept: *keep.Stamp})
-			}
+			proof.index[copy.Path] = len(proof.targets)
+			proof.targets = append(proof.targets, FolderRemoval{Path: copy.Path, Keep: keep.Path, Bytes: copy.Bytes, Stamp: *copy.Stamp, Kept: *keep.Stamp})
 		}
 	}
 	return proof, nil
@@ -98,6 +101,7 @@ func (p *FolderSelection) CheckOwner(ctx context.Context) error {
 }
 
 func (p *FolderSelection) Targets() []FolderRemoval { return slices.Clone(p.targets) }
+func (p *FolderSelection) RetainedPaths() []string  { return slices.Clone(p.retained) }
 
 // RootPath is a guard scope, not target authority. CheckTarget still admits
 // only the derived extras and independently verifies their selected keepers.
@@ -154,6 +158,9 @@ func (p *FolderSelection) RetainedBytes() uint64 {
 	bytes := p.root.RetainedBytes() + uint64(cap(p.targets))*192 + 256
 	for _, target := range p.targets {
 		bytes += uint64(len(target.Path)+len(target.Keep)) + 64
+	}
+	for _, path := range p.retained {
+		bytes += uint64(len(path)) + 16
 	}
 	for parent, proof := range p.parents {
 		bytes += uint64(len(parent)) + proof.RetainedBytes() + 128

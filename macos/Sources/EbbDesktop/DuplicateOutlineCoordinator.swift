@@ -14,6 +14,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var root: String?
     private var filterHits: [String: DuplicateFilterHit] = [:]
     private var skippedGroups: Set<String> = []
+    private var leftCopies: [String: Set<String>] = [:]
+    var supportsCopyReview = false
+    var canChangeCopyReview = false
     var showsGroups = true
     var startsCollapsed = false
     var revealComparisonOnMount = false
@@ -41,6 +44,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             guard let self, !presentedGroups else { return }
             // Pager changes come from SwiftUI without an outline selection event.
             refreshVisibleChoices(comparing: compared)
+        }.store(in: &choiceObservations)
+        choices.$leftCopies.sink { [weak self] paths in
+            guard let self else { return }
+            leftCopies = paths
+            refreshVisibleChoices()
         }.store(in: &choiceObservations)
     }
 
@@ -230,7 +238,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             name.symbol.contentTintColor = .secondaryLabelColor
             name.toolTip = copy.path
             cell.toolTip = copy.path
-            cell.metadataCell.configure(copy, kept: keptPaths[groupID] == copy.path)
+            cell.metadataCell.configure(copy, kept: keptPaths[groupID] == copy.path || leftCopies[groupID]?.contains(copy.path) == true)
             cell.comparisonMarker.isHidden = copy.path != comparisonPath
             for button in [cell.keepCell.button, cell.finderCell.button] {
                 button.node = node
@@ -243,6 +251,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             keep.alignment = .left
             keep.action = #selector(keepCopy(_:))
             configure(keep, node: node)
+            configureReview(cell, node: node)
             let finder = cell.finderCell.button
             finder.title = ""
             finder.imagePosition = .imageOnly
@@ -311,6 +320,29 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         button.toolTip = kept ? "This copy stays on your Mac" : "Keep this copy instead"
     }
 
+    private func configureReview(_ cell: DuplicateCopyRowCell, node: DuplicateOutlineNode) {
+        guard case let .copy(groupID, copy) = node.content else { return }
+        let hidden = !supportsCopyReview
+        if cell.reviewCell.isHidden != hidden {
+            cell.reviewCell.isHidden = hidden
+            cell.needsLayout = true
+        }
+        guard !hidden else { return }
+        let button = cell.reviewCell.button
+        button.node = node
+        button.target = self
+        button.action = #selector(includeCopy(_:))
+        button.setButtonType(.switch)
+        button.font = .systemFont(ofSize: 12)
+        button.title = "Review"
+        let allowed = keptPaths[groupID] != copy.path && !skippedGroups.contains(groupID)
+        button.state = allowed && leftCopies[groupID]?.contains(copy.path) != true ? .on : .off
+        button.isEnabled = canChangeCopyReview && allowed
+        button.setAccessibilityLabel("Include copy in review: \(copy.path)")
+        button.setAccessibilityIdentifier("duplicates.review-copy:" + copy.path)
+        button.toolTip = "Clear to leave this copy in place."
+    }
+
     private func refreshVisibleChoices(comparing compared: [String: String]? = nil) {
         updateComparisonPath(comparing: compared)
         guard let table else { return }
@@ -321,7 +353,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                   let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
             if compared == nil {
                 configure(cell.keepCell.button, node: node)
-                cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path)
+                configureReview(cell, node: node)
+                cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path || leftCopies[groupID]?.contains(copy.path) == true)
             }
             cell.comparisonMarker.isHidden = copy.path != comparisonPath
         }
@@ -340,6 +373,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     @objc private func keepCopy(_ sender: DuplicateFileButton) { if let node = sender.node { keep(node) } }
+    @objc private func includeCopy(_ sender: DuplicateFileButton) {
+        guard supportsCopyReview, canChangeCopyReview, let node = sender.node,
+              let (group, copy) = currentSelection(node), let copy, let revision = presentedRevision else { return }
+        choices.includeCopy(sender.state == .on, path: copy.path, in: group, revision: revision)
+    }
     @objc private func revealCopy(_ sender: DuplicateFileButton) {
         if let node = sender.node, let (_, copy) = currentSelection(node), let copy { reveal(copy.path) }
     }

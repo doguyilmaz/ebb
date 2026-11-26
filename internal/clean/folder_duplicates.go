@@ -24,6 +24,7 @@ func (p *Planner) PlanFolderDuplicates(ctx context.Context, proof *dupes.FolderS
 	plan, err := p.planItems(ctx, items, source)
 	if err == nil {
 		plan.NeedsApproval = true
+		plan.DuplicateKeepPaths = proof.RetainedPaths()
 	}
 	return plan, err
 }

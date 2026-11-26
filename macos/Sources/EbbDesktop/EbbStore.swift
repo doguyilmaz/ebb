@@ -537,6 +537,10 @@ final class EbbStore: ObservableObject {
                     error = "Duplicate removal needs the updated ebb engine. Update the running ebb, then reconnect and search again."
                     return
                 }
+                if duplicateSelection.copyGroups != nil, health.capabilities?.contains("duplicate-copy-selection-v1") != true {
+                    error = "Reviewing selected copies needs the updated ebb engine. Reconnect and try again."
+                    return
+                }
             }
             reviewOnly = false
             let prepared: Plan = try await client.post("/plans", body: request)
@@ -544,8 +548,12 @@ final class EbbStore: ObservableObject {
             let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
             let ownsFindingScan = request.findingScanId.map { status?.last?.id == $0 } ?? true
             let ownsDuplicates = request.duplicates == nil || duplicateRevision == duplicateChoices.resultRevision
+            let agreesWithCopies = request.duplicates?.copyGroups.map { groups in
+                let paths = Set(groups.flatMap(\.targetPaths))
+                return prepared.needsApproval && prepared.items.count == paths.count && Set(prepared.items.map(\.path)) == paths
+            } ?? true
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
-            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, locationAvailable,
+            guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,
                   ownsAppReview(request, entry: appEntry) else {
                 if request.pathScanId != nil || request.findingScanId != nil || request.duplicates != nil || request.folderSearch != nil ||
                     appEntry != nil || request.appInspection != nil || !locationAvailable {
@@ -557,6 +565,9 @@ final class EbbStore: ObservableObject {
                 }
                 if !ownsBrowseScan, self.client === client, !Task.isCancelled { error = refreshBrowseSelection }
                 else if !ownsFindingScan, self.client === client, !Task.isCancelled { error = refreshFindingSelection }
+                else if !agreesWithCopies, self.client === client, !Task.isCancelled {
+                    error = "The cleanup review didn’t match the selected copies. Select them again before reviewing."
+                }
                 return
             }
             reviewPlan = prepared

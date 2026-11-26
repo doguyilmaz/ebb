@@ -9,7 +9,7 @@ import (
 
 func TestFolderSelectionOnlyOriginalProofCanBindAndUseAnOwner(t *testing.T) {
 	_, matches, paths := matchedFolder(t)
-	proof, err := matches.Selection(context.Background(), matches.Snapshot().Time, []string{paths[0]})
+	proof, err := matches.Selection(context.Background(), matches.Snapshot().Time, []string{paths[0]}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

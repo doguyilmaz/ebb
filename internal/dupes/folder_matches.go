@@ -116,48 +116,42 @@ func (m *FolderMatches) RetainedBytes() uint64 {
 // no execution authority: a future review owner must derive targets itself and
 // repeat these checks at execution, with existing approval/Trash safeguards.
 func (m *FolderMatches) RevalidateSelection(ctx context.Context, keepPaths []string) error {
+	_, err := m.revalidateReview(ctx, keepPaths, nil)
+	return err
+}
+
+func (m *FolderMatches) revalidateReview(ctx context.Context, keepPaths []string, explicit []ReviewMatch) ([]ReviewGroup, error) {
 	if m == nil || m.result.Verification != OwnedFolderVerification {
-		return errors.New("folder search is no longer available; search again")
-	}
-	if len(keepPaths) == 0 {
-		return errors.New("choose a matching group to review")
+		return nil, errors.New("folder search is no longer available; search again")
 	}
 	if err := m.location.Revalidate(ctx); err != nil {
-		return err
+		return nil, err
 	}
-	index := map[string]int{}
-	for n, group := range m.result.Groups {
-		for _, copy := range group.Copies {
-			index[copy.Path] = n
-		}
+	groups, err := ResolveReviewGroups(ctx, m.result.Groups, keepPaths, explicit)
+	if err != nil {
+		return nil, err
 	}
-	groups := map[int]bool{}
 	parents := map[string]bool{}
-	for _, keep := range keepPaths {
-		n, ok := index[keep]
-		if !ok || groups[n] {
-			return errors.New("choose exactly one copy to keep in each selected match")
-		}
-		groups[n] = true
-		for _, copy := range m.result.Groups[n].Copies {
+	for _, group := range groups {
+		for _, copy := range group.Group.Copies {
 			if err := ctx.Err(); err != nil {
-				return err
+				return nil, err
 			}
 			parent := filepath.Dir(copy.Path)
 			if !parents[parent] {
 				proof, ok := m.parents[parent]
 				if !ok {
-					return errChanged
+					return nil, errChanged
 				}
 				if err := proof.Revalidate(ctx); err != nil {
-					return err
+					return nil, err
 				}
 				parents[parent] = true
 			}
 			if copy.Stamp == nil || copy.Stamp.Check(copy.Path) != nil {
-				return fmt.Errorf("%w: %s", errChanged, copy.Path)
+				return nil, fmt.Errorf("%w: %s", errChanged, copy.Path)
 			}
 		}
 	}
-	return nil
+	return groups, nil
 }

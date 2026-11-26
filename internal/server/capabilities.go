@@ -8,7 +8,7 @@ import (
 )
 
 func engineCapabilities() []string {
-	capabilities := []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "duplicate-reference-search-v1", "shared-heavy-operations-v1", "idle-engine-handoff-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", "directory-list-v1", "operation-pages-v1", state.ServiceTransitionCapability}
+	capabilities := []string{"selective-app-removal-v1", "verified-duplicate-removal-v1", "duplicate-copy-selection-v1", "duplicate-reference-search-v1", "shared-heavy-operations-v1", "idle-engine-handoff-v1", "engine-owner-v1", "review-lifecycle-v1", "cleanup-results-v1", "directory-list-v1", "operation-pages-v1", state.ServiceTransitionCapability}
 	capabilities = append(capabilities, "current-volume-capacity-v1")
 	capabilities = append(capabilities, "settings-compare-v1", "literal-protection-folders-v1", "protected-scan-settings-v1")
 	capabilities = append(capabilities, "browse-review-scan-v1")

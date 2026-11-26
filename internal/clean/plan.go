@@ -135,12 +135,13 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 		return nil, errors.New("appPaths requires an application identity")
 	}
 	var items []Item
+	var duplicateKeepPaths []string
 	if req.Duplicates != nil {
 		if len(req.Paths) > 0 || len(req.FindingIDs) > 0 || req.Preset != "" || req.App != "" || req.AppPaths != nil {
 			return nil, errors.New("duplicate removal cannot be combined with other cleanup selections")
 		}
 		var err error
-		items, err = p.duplicateItems(*req.Duplicates)
+		items, duplicateKeepPaths, err = p.duplicateItems(ctx, *req.Duplicates)
 		if err != nil {
 			return nil, err
 		}
@@ -177,7 +178,11 @@ func (p *Planner) PlanContext(ctx context.Context, req Request) (*Plan, error) {
 		}
 		items = append(items, its...)
 	}
-	return p.planItems(ctx, items, req.Source)
+	plan, err := p.planItems(ctx, items, req.Source)
+	if err == nil {
+		plan.DuplicateKeepPaths = duplicateKeepPaths
+	}
+	return plan, err
 }
 
 func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*Plan, error) {
@@ -218,19 +223,8 @@ func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*
 	if err := p.sizeSmallItems(ctx, items); err != nil {
 		return nil, err
 	}
-	var duplicateKeepers map[string]struct{}
 	for i := range items {
 		it := items[i]
-		if it.duplicate != nil {
-			if duplicateKeepers == nil {
-				duplicateKeepers = make(map[string]struct{})
-			}
-			keep := it.duplicate.keepPath
-			if _, exists := duplicateKeepers[keep]; !exists {
-				duplicateKeepers[keep] = struct{}{}
-				plan.DuplicateKeepPaths = append(plan.DuplicateKeepPaths, keep)
-			}
-		}
 		if it.Blocked == "" && it.Action.Kind != "manual" {
 			plan.Bytes += it.Bytes
 			if it.Safety.Rank() > finding.Regenerable.Rank() || it.Action.Kind == "empty-trash" {

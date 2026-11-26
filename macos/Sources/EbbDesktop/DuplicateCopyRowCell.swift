@@ -6,6 +6,7 @@ final class DuplicateCopyRowCell: NSTableCellView {
     let nameCell = DuplicateFileNameCell()
     let metadataCell = DuplicateCopyMetadataCell()
     let keepCell = DuplicateActionCell()
+    let reviewCell = DuplicateActionCell()
     let finderCell = DuplicateActionCell()
     let comparisonMarker = NSTextField(labelWithString: "Compared")
 
@@ -15,7 +16,8 @@ final class DuplicateCopyRowCell: NSTableCellView {
         comparisonMarker.textColor = EbbTheme.nativeTide
         comparisonMarker.isHidden = true
         comparisonMarker.toolTip = "This extra copy appears beside the kept copy."
-        for view in [nameCell, metadataCell, keepCell, finderCell, comparisonMarker] { addSubview(view) }
+        reviewCell.isHidden = true
+        for view in [nameCell, metadataCell, keepCell, reviewCell, finderCell, comparisonMarker] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -27,12 +29,15 @@ final class DuplicateCopyRowCell: NSTableCellView {
         let metadataWidth = min(140, width * 0.24)
         let keepWidth = min(112, width * 0.20)
         let finderWidth = min(38, width * 0.07)
-        let nameWidth = max(0, width - metadataWidth - keepWidth - finderWidth - gap * 3)
+        let reviewWidth = reviewCell.isHidden ? 0 : min(84, width * 0.16)
+        let reviewGap = reviewCell.isHidden ? 0 : gap
+        let nameWidth = max(0, width - metadataWidth - keepWidth - reviewWidth - finderWidth - gap * 3 - reviewGap)
         var x: CGFloat = 0
-        for (view, width) in [(nameCell, nameWidth), (metadataCell, metadataWidth), (keepCell, keepWidth), (finderCell, finderWidth)] {
+        for (view, width) in [(nameCell, nameWidth), (metadataCell, metadataWidth), (keepCell, keepWidth),
+                              (reviewCell, reviewWidth), (finderCell, finderWidth)] {
             let bottomInset: CGFloat = view === keepCell ? min(16, bounds.height) : 0
             view.frame = CGRect(x: x, y: bottomInset, width: width, height: bounds.height - bottomInset)
-            x += width + gap
+            x += width + (view === reviewCell ? reviewGap : gap)
         }
         comparisonMarker.frame = CGRect(x: keepCell.frame.minX + 4, y: 2, width: max(0, keepWidth - 8), height: 17)
     }

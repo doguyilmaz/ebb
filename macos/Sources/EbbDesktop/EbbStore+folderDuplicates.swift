@@ -4,6 +4,7 @@ import Foundation
 extension EbbStore {
     var supportsFolderDuplicates: Bool { engineCapabilities.contains("independent-folder-duplicates-v1") }
     var supportsFolderDuplicateRemoval: Bool { engineCapabilities.contains("independent-folder-duplicate-removal-v1") }
+    var supportsDuplicateCopySelection: Bool { engineCapabilities.contains("duplicate-copy-selection-v1") }
     var duplicateContextRoot: String? { duplicateChoices.independentFolder ?? status?.last?.root }
     var duplicateSearchPath: String? { duplicateChoices.independentFolder ?? duplicateChoices.scope(for: status?.last?.root) ?? status?.last?.root }
     var displayedDuplicates: DuplicatesState? {
@@ -65,8 +66,9 @@ extension EbbStore {
     func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>, keeping keepers: [String: String]) async {
         guard !Task.isCancelled, !working, displayedDuplicates?.result == result,
               staleDuplicateResultTime != result.time else { return }
-        let selection = result.removalSelection(keeping: keepers, including: groups.subtracting(duplicateChoices.skippedGroups))
-        guard !selection.keepPaths.isEmpty else { return }
+        let selection = result.removalSelection(keeping: keepers, including: groups.subtracting(duplicateChoices.skippedGroups),
+            leaving: duplicateChoices.leftCopies)
+        guard selection.hasTargets else { return }
         if duplicateChoices.independentFolder != nil {
             guard let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
             await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection))

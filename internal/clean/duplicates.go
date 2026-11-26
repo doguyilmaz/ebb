@@ -1,6 +1,7 @@
 package clean
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -14,8 +15,19 @@ import (
 // DuplicateSelection names the search shown to the person and the copy to
 // keep in each selected group. The engine derives all removal paths itself.
 type DuplicateSelection struct {
-	ResultTime time.Time `json:"resultTime"`
-	KeepPaths  []string  `json:"keepPaths"`
+	ResultTime time.Time            `json:"resultTime"`
+	KeepPaths  []string             `json:"keepPaths"`
+	CopyGroups *[]dupes.ReviewMatch `json:"copyGroups,omitempty"`
+}
+
+func (s DuplicateSelection) ExplicitCopyGroups() []dupes.ReviewMatch {
+	if s.CopyGroups == nil {
+		return nil
+	}
+	if groups := *s.CopyGroups; groups != nil {
+		return groups
+	}
+	return []dupes.ReviewMatch{}
 }
 
 type duplicateProof struct {
@@ -26,77 +38,66 @@ type duplicateProof struct {
 
 var ErrDuplicateResultChanged = errors.New("duplicate results are no longer current; search again before reviewing removal")
 
-func (p *Planner) duplicateItems(selection DuplicateSelection) ([]Item, error) {
+func (p *Planner) duplicateItems(ctx context.Context, selection DuplicateSelection) ([]Item, []string, error) {
 	result := p.DuplicateResult
 	if result == nil || !selection.ResultTime.Equal(result.Time) || result.Verification != dupes.StableFilesVerification {
-		return nil, ErrDuplicateResultChanged
+		return nil, nil, ErrDuplicateResultChanged
 	}
-	if len(selection.KeepPaths) == 0 {
-		return nil, ErrEmptyPlan
+	if selection.CopyGroups == nil && len(selection.KeepPaths) == 0 {
+		return nil, nil, ErrEmptyPlan
 	}
-	byPath := make(map[string]int)
-	for index, group := range result.Groups {
-		for _, copy := range group.Copies {
-			if _, exists := byPath[copy.Path]; exists {
-				return nil, ErrDuplicateResultChanged
-			}
-			byPath[copy.Path] = index
-		}
-	}
-	keeps, selectedGroups := map[string]bool{}, map[int]bool{}
-	for _, keep := range selection.KeepPaths {
-		index, ok := byPath[keep]
-		if !ok || selectedGroups[index] {
-			return nil, errors.New("choose exactly one copy to keep in each selected duplicate group")
-		}
-		selectedGroups[index], keeps[keep] = true, true
+	selected, err := dupes.ResolveReviewGroups(ctx, result.Groups, selection.KeepPaths, selection.ExplicitCopyGroups())
+	if err != nil {
+		return nil, nil, err
 	}
 	var items []Item
-	for _, keepPath := range selection.KeepPaths {
-		group := result.Groups[byPath[keepPath]]
-		if len(group.Copies) < 2 || len(group.Hash) != 64 {
-			return nil, ErrDuplicateResultChanged
+	var retained []string
+	for _, match := range selected {
+		group, keepPath := match.Group, match.Keep
+		if len(group.Hash) != 64 {
+			return nil, nil, ErrDuplicateResultChanged
 		}
 		var kept *dupes.FileStamp
 		for _, copy := range group.Copies {
+			if err := ctx.Err(); err != nil {
+				return nil, nil, err
+			}
 			if !filepath.IsAbs(copy.Path) || filepath.Clean(copy.Path) != copy.Path || copy.Stamp == nil || !copy.Stamp.Verifiable() {
-				return nil, ErrDuplicateResultChanged
+				return nil, nil, ErrDuplicateResultChanged
 			}
 			real := p.Links.Real(copy.Path)
 			// Results persisted by older versions may have been searched from
 			// inside an excluded directory. Fresh stamps do not make app-owned
 			// files appropriate duplicate-removal candidates.
 			if err := dupes.CheckSearchFolder(filepath.Dir(real)); err != nil {
-				return nil, fmt.Errorf("%w: %w", ErrDuplicateResultChanged, err)
+				return nil, nil, fmt.Errorf("%w: %w", ErrDuplicateResultChanged, err)
 			}
 			if p.Tree == nil {
-				return nil, ErrDuplicateResultChanged
+				return nil, nil, ErrDuplicateResultChanged
 			}
 			id, ok := p.Tree.Lookup(real)
 			if !ok || p.Tree.Node(id).Kind != tree.KindFile {
-				return nil, ErrDuplicateResultChanged
+				return nil, nil, ErrDuplicateResultChanged
 			}
 			if err := copy.Stamp.Check(real); err != nil {
-				return nil, fmt.Errorf("%w: %s changed or is no longer available", ErrDuplicateResultChanged, copy.Path)
+				return nil, nil, fmt.Errorf("%w: %s changed or is no longer available", ErrDuplicateResultChanged, copy.Path)
 			}
 			if copy.Path == keepPath {
 				kept = copy.Stamp
 			}
 		}
-		if kept == nil {
-			return nil, ErrDuplicateResultChanged
-		}
+		retained = append(retained, keepPath)
 		for _, copy := range group.Copies {
-			if copy.Path == keepPath {
+			if !match.Includes(copy.Path) {
+				if copy.Path != keepPath {
+					retained = append(retained, copy.Path)
+				}
 				continue
-			}
-			if keeps[copy.Path] {
-				return nil, errors.New("a copy selected to stay cannot also be removed")
 			}
 			items = append(items, Item{Path: copy.Path, Title: filepath.Base(copy.Path), Bytes: copy.Bytes,
 				Safety: finding.Caution, Action: finding.Action{Kind: "trash"},
 				duplicate: &duplicateProof{keepPath: keepPath, keep: *kept, target: *copy.Stamp}})
 		}
 	}
-	return items, nil
+	return items, retained, nil
 }

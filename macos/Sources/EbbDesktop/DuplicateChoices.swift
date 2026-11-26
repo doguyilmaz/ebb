@@ -6,6 +6,7 @@ import Foundation
 final class DuplicateChoices: ObservableObject {
     @Published var kept: [String: String] = [:]
     @Published private(set) var skippedGroups: Set<String> = []
+    @Published private(set) var leftCopies: [String: Set<String>] = [:]
     @Published var selectedGroupID: String?
     @Published var compared: [String: String] = [:]
     @Published var filter = ""
@@ -41,6 +42,7 @@ final class DuplicateChoices: ObservableObject {
         groupHandoff = nil
         if !kept.isEmpty { kept.removeAll() }
         if !skippedGroups.isEmpty { skippedGroups.removeAll() }
+        if !leftCopies.isEmpty { leftCopies.removeAll() }
         if !compared.isEmpty { compared.removeAll() }
         if showingExpandedCopies { showingExpandedCopies = false }
         comparisonScrollPositions.removeAll()
@@ -81,6 +83,19 @@ final class DuplicateChoices: ObservableObject {
         if included { skippedGroups.remove(group.id) }
         else { skippedGroups.insert(group.id) }
         focus(group)
+    }
+
+    func includeCopy(_ included: Bool, path: String, in group: DuplicateGroup, revision: Int) {
+        guard resultRevision == revision, !skippedGroups.contains(group.id),
+              group.copyToKeep(preferred: kept[group.id])?.path != path,
+              group.copies.contains(where: { $0.path == path }) else { return }
+        var leaving = leftCopies[group.id] ?? []
+        if included {
+            guard leaving.remove(path) != nil else { return }
+        } else {
+            guard leaving.insert(path).inserted else { return }
+        }
+        leftCopies[group.id] = leaving.isEmpty ? nil : leaving
     }
 
     func scope(for root: String?) -> String? { root == scopeRoot ? scopePath : nil }

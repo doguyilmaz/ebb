@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.366 /612** allows a review to include individual extra copies while the other exact copies stay in place. Compare, Groups and the match rail carry the selection. The helper checks its exact membership before preparing the Trash review. [Verification](qa/native-exact-copy-review-612.md).
+
 Checkpoint **0.8.365 /611** keeps installer search results available when returning from an app. Selecting a discovered app includes other verified copies with the same bundle identifier in the current file check. [Verification](qa/native-installer-discovery-session-611.md).
 
 Checkpoint **0.8.364 /610** finds live app bundles recorded by third-party installers in `/opt` and `/usr/local`. It opens only the chosen candidate in the app library after checking the current identity. [Verification and measurements](qa/native-installer-app-discovery-610.md).
@@ -587,6 +589,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 612 allows individual copies to stay in place while other extras enter review. The packaged folder fixture verifies one selected PNG and one selected PDF, both exact retained paths per match, and byte-for-byte Undo. The previous helper refuses the new request shape. [Verification and scope](qa/native-exact-copy-review-612.md).
 
 - [x] Prepared 404 supports ordered visual comparison of local PDFs with at most 12 pages and an equal page count. Both panes advance together. The largest visual change opens its page directly. Exact-copy review remains independent. Varied PDF libraries, OCR and text-aware comparison, live input and physical frame pacing remain open. [Evidence and limits](qa/native-pdf-comparison.md).
 

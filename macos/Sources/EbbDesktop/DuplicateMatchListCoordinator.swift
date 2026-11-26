@@ -10,6 +10,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
     private var root: String?
     private var keeps: [String: String] = [:]
     private var skippedGroups: Set<String> = []
+    private var leftCopies: [String: Set<String>] = [:]
     private var updating = false
     init(choices: DuplicateChoices) { self.choices = choices }
     func update(_ groups: [DuplicateGroup], filterHits: [String: DuplicateFilterHit] = [:], root: String? = nil) {
@@ -19,6 +20,7 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         let revealSelectedMatch = self.groups.isEmpty && choices.selectedGroupID != nil
         let rootChanged = self.root != root
         let skipped = choices.skippedGroups
+        let leaving = choices.leftCopies
         self.root = root
         if self.groups != groups {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
@@ -28,11 +30,12 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
             self.filterHits = filterHits
             keeps = choices.kept
             skippedGroups = skipped
+            leftCopies = leaving
             table.reloadData()
             if let anchor, let index = groups.firstIndex(where: { $0.id == anchor }) {
                 table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
             } else { table.scroll(.zero) }
-        } else if keeps != choices.kept || self.filterHits != filterHits || skippedGroups != skipped || rootChanged {
+        } else if keeps != choices.kept || self.filterHits != filterHits || skippedGroups != skipped || leftCopies != leaving || rootChanged {
             let updated = choices.kept
             let changedRows = IndexSet(groups.indices.filter { index in
                 let group = groups[index]
@@ -40,10 +43,14 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
                 if self.filterHits[group.id]?.first != hit || (rootChanged && hit != nil) { return true }
                 if skippedGroups.contains(group.id) != skipped.contains(group.id) { return true }
                 let previous = keeps[group.id], current = updated[group.id]
-                return previous != current && group.extraBytes(keeping: previous) != group.extraBytes(keeping: current)
+                let priorCopies = leftCopies[group.id] ?? [], newCopies = leaving[group.id] ?? []
+                guard previous != current || priorCopies != newCopies else { return false }
+                return group.extraBytes(keeping: previous, leaving: priorCopies)
+                    != group.extraBytes(keeping: current, leaving: newCopies)
             })
             keeps = updated
             skippedGroups = skipped
+            leftCopies = leaving
             self.filterHits = filterHits
             if !changedRows.isEmpty {
                 table.reloadData(forRowIndexes: changedRows, columnIndexes: IndexSet(integer: 0))
@@ -72,7 +79,8 @@ final class DuplicateMatchListCoordinator: NSObject, NSTableViewDataSource, NSTa
         } else {
             cell.folder.stringValue = parent.lastPathComponent.isEmpty ? parent.path : parent.lastPathComponent
         }
-        let status = skippedGroups.contains(group.id) ? "Skipped" : "\(DiskFormat.bytes(group.extraBytes(keeping: keeps[group.id]))) extra"
+        let extra = group.extraBytes(keeping: keeps[group.id], leaving: leftCopies[group.id] ?? [])
+        let status = skippedGroups.contains(group.id) ? "Skipped" : "\(DiskFormat.bytes(extra)) extra"
         cell.summary.stringValue = "\(group.copies.count.formatted()) copies · \(status)"
         let category = DuplicateFileCategory.category(path: path)
         cell.symbol.image = NSImage(systemSymbolName: category.symbol, accessibilityDescription: nil)

@@ -12,6 +12,7 @@ struct DuplicateComparisonWorkspace: View {
     var updatingMatches = false
     var filterHits: [String: DuplicateFilterHit] = [:]
     @ObservedObject var scanDetails = ScanDetailsPresentation()
+    var supportsCopyReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
     @State private var location: CopyLocation?
     private struct CopyLocation: Identifiable {
@@ -45,6 +46,8 @@ struct DuplicateComparisonWorkspace: View {
                 let extraCount = pair.extraCount
                 let keeper = pair.kept
                 let other = pair.compared
+                let left = choices.leftCopies[group.id] ?? []
+                let reviewCount = extraCount - left.subtracting([keeper.path]).count
                 let copies = [keeper, other]
                 let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
                 let showLocations = enlarged && !hasPreview
@@ -77,10 +80,10 @@ struct DuplicateComparisonWorkspace: View {
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
                         }
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                        Button("Review \(extraCount.formatted()) \(extraCount == 1 ? "extra copy" : "extra copies")…") { reviewMatch(group) }
-                            .disabled(!canReview || choices.skippedGroups.contains(group.id))
+                        Button("Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…") { reviewMatch(group) }
+                            .disabled(!canReview || reviewCount == 0 || choices.skippedGroups.contains(group.id))
                             .help(choices.skippedGroups.contains(group.id) ? "Include this match first to review its extra copies."
-                                  : "Review all extra copies of this match, including copies outside the comparison.")
+                                  : "Review the selected extra copies in this match, including selections outside the comparison.")
                         comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 41) {
@@ -88,7 +91,7 @@ struct DuplicateComparisonWorkspace: View {
                             let kept = copy.path == keeper.path
                             DuplicateComparisonCopy(copy: copy, root: result.root, kept: kept,
                                 comparedWith: copy.path == keeper.path ? other.path : keeper.path,
-                                showsFullLocation: showLocations, reveal: reveal, showLocation: {
+                                showsFullLocation: showLocations, leftInPlace: left.contains(copy.path), reveal: reveal, showLocation: {
                                     if revision == choices.resultRevision { location = CopyLocation(path: copy.path, kept: kept) }
                                 }) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group, filterHit: filterHit) }
@@ -119,7 +122,8 @@ struct DuplicateComparisonWorkspace: View {
                     }.frame(width: contentWidth, height: 20).padding(.top, spacing)
                     if showsOutline {
                         DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                            root: result.root, filterHits: filterHits)
+                            root: result.root, filterHits: filterHits, supportsCopyReview: supportsCopyReview,
+                            canChangeCopyReview: canChangeReviewScope)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
                     if hasPreview {
@@ -132,7 +136,8 @@ struct DuplicateComparisonWorkspace: View {
                                 .accessibilityHidden(showsExpandedCopies)
                             if showsExpandedCopies {
                                 DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                                    revealComparisonOnMount: true, root: result.root, filterHits: filterHits)
+                                    revealComparisonOnMount: true, root: result.root, filterHits: filterHits,
+                                    supportsCopyReview: supportsCopyReview, canChangeCopyReview: canChangeReviewScope)
                                     .frame(width: contentWidth, height: previewHeight)
                             }
                         }.frame(width: contentWidth, height: previewHeight).padding(.top, spacing)

@@ -7,6 +7,7 @@ struct DuplicateComparisonCopy: View {
     let kept: Bool
     let comparedWith: String
     let showsFullLocation: Bool
+    var leftInPlace = false
     let reveal: (String) -> Void
     let showLocation: () -> Void
     let keep: () -> Void
@@ -19,7 +20,7 @@ struct DuplicateComparisonCopy: View {
                         .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
                         .frame(width: 14, height: 16, alignment: .leading)
                         .accessibilityHidden(true)
-                    Text(kept ? "Kept copy" : "Compare with")
+                    Text(kept ? "Kept copy" : leftInPlace ? "Stays in place" : "Compare with")
                 }.font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(EbbTheme.ink)
                     .accessibilityElement(children: .combine)
@@ -45,7 +46,7 @@ struct DuplicateComparisonCopy: View {
                     .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
                     .frame(width: 24, height: 30)
                     .accessibilityHidden(true)
-                DuplicatePreviewCaption(copy: copy, root: root, kept: kept, comparedWith: comparedWith).frame(height: 58)
+                DuplicatePreviewCaption(copy: copy, root: root, kept: kept || leftInPlace, comparedWith: comparedWith).frame(height: 58)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)

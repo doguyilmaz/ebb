@@ -33,7 +33,7 @@ func (a *App) planFolderDuplicates(ctx context.Context, req clean.Request) (*cle
 		return nil, err
 	}
 	defer finish()
-	proof, err := matches.Selection(ctx, selection.ResultTime, selection.KeepPaths)
+	proof, err := matches.Selection(ctx, selection.ResultTime, selection.KeepPaths, selection.ExplicitCopyGroups())
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFolderDuplicatesChanged, err)
 	}
