@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -76,6 +77,28 @@ func TestSearchLoweringMatchesBytesToLower(t *testing.T) {
 			t.Fatalf("name %q: got %q, want %q", name, buffer, want)
 		}
 	}
+}
+
+func FuzzPlainSearchContainsMatchesBytesToLower(f *testing.F) {
+	for _, seed := range [][2]string{
+		{"part-cache-tail", "cache"}, {"part-CACHE-tail", "CACHE"}, {"name.HEIC", "zip"},
+		{"notes-Kelvin", "kelvin"}, {"AİLE-İSTANBUL", "istanbul"}, {"UPPER東京.bin", "東京"},
+		{"archive-\xff.bin", "\ufffd.bin"}, {"archive-\xc0\x80.bin", "\xc0"}, {"", ""},
+	} {
+		f.Add(seed[0], seed[1])
+	}
+	f.Fuzz(func(t *testing.T, name, query string) {
+		if len(name) > 1024 || len(query) > 1024 {
+			return
+		}
+		needle := []byte(strings.ToLower(query))
+		input := []byte(name)
+		folded := []byte("buffer left by a previous match")
+		got := searchNameContains(input, needle, isSearchASCII(needle), &folded)
+		if want := bytes.Contains(bytes.ToLower(input), needle); got != want || string(input) != name {
+			t.Fatalf("name %q, query %q: got %v, want %v; input %q", name, query, got, want, input)
+		}
+	})
 }
 
 type cancelSearchContext struct {

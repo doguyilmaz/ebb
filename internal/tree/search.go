@@ -25,6 +25,7 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 	glob := strings.ContainsAny(pattern, "*?[")
 	var matcher searchGlob
 	var needle []byte
+	var asciiNeedle bool
 	if glob {
 		var valid bool
 		matcher, valid = compileSearchGlob(pattern)
@@ -33,6 +34,7 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 		}
 	} else {
 		needle = []byte(strings.ToLower(pattern))
+		asciiNeedle = isSearchASCII(needle)
 	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
@@ -55,8 +57,7 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 		if glob {
 			match = matcher.matches(name)
 		} else {
-			folded = appendLowerName(folded[:0], name)
-			match = bytes.Contains(folded, needle)
+			match = searchNameContains(name, needle, asciiNeedle, &folded)
 		}
 		if !match {
 			continue
@@ -81,6 +82,30 @@ func (t *Tree) FindLargest(ctx context.Context, pattern string, limit int) ([]ID
 		return nil, err
 	}
 	return h.ids, nil
+}
+
+func searchNameContains(name, needle []byte, asciiNeedle bool, folded *[]byte) bool {
+	if len(needle) == 0 {
+		return true
+	}
+	// A verbatim lowercase ASCII match survives Unicode lowercasing.
+	// Skip this probe when the first byte already calls for folding.
+	if asciiNeedle && len(name) > 0 && !searchByteNeedsFolding(name[0]) && bytes.Contains(name, needle) {
+		return true
+	}
+	for i, c := range name {
+		if searchByteNeedsFolding(c) {
+			prefix := append((*folded)[:0], name[:i]...)
+			*folded = appendLowerName(prefix, name[i:])
+			return bytes.Contains(*folded, needle)
+		}
+	}
+	// A name containing only unchanged ASCII cannot match a non-ASCII needle.
+	return false
+}
+
+func searchByteNeedsFolding(c byte) bool {
+	return c >= utf8.RuneSelf || ('A' <= c && c <= 'Z')
 }
 
 type searchGlob struct {
