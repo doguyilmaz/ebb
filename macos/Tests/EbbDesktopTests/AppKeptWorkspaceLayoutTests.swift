@@ -18,13 +18,15 @@ final class AppKeptWorkspaceLayoutTests: XCTestCase {
         var selection = inventory.initialSelection
         let binding = Binding(get: { selection }, set: { selection = $0 })
         let size = CGSize(width: 610, height: 540)
-        func workspace(showingKept: Bool) -> AnyView {
-            AnyView(AppInspectionDetailSurface(keptReport: showingKept ? report : nil, isCurrent: true, onClose: {}) {
+        let changes = [AppReviewLocation(path: files[0].path, reason: "The latest check did not list this location.")]
+        func workspace(_ page: AppInspectionEvidencePage? = nil) -> AnyView {
+            AnyView(AppInspectionDetailSurface(keptReport: page == nil ? nil : report, evidencePage: page,
+                clearedSelections: changes, isCurrent: true, onClose: {}) {
                 AppFilesOutline(inventory: inventory, selection: binding, reveal: { _ in })
             }.frame(width: size.width, height: size.height))
         }
 
-        let host = NSHostingView(rootView: workspace(showingKept: false))
+        let host = NSHostingView(rootView: workspace())
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.contentView = host
         defer { window.contentView = nil }
@@ -39,22 +41,85 @@ final class AppKeptWorkspaceLayoutTests: XCTestCase {
         let frame = scroll.convert(scroll.bounds, to: host)
         XCTAssertGreaterThan(position, 0)
 
-        host.rootView = workspace(showingKept: true)
-        host.layoutSubtreeIfNeeded()
-        XCTAssertFalse(coordinator.selectionEnabled)
-        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 is NativeFileTableView && $0 !== outline })
-        coordinator.toggleCurrent()
-        XCTAssertEqual(selection, inventory.initialSelection)
+        for page: AppInspectionEvidencePage in [.files, .selectionChanges] {
+            host.rootView = workspace(page)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertFalse(coordinator.selectionEnabled)
+            if page == .files {
+                XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 is NativeFileTableView && $0 !== outline })
+            } else {
+                let labels = ["Back to files", "Selections cleared", changes[0].path, changes[0].reason, "Copy location"]
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertNotNil(frames[label], label) }
+            }
+            coordinator.toggleCurrent()
+            XCTAssertEqual(selection, inventory.initialSelection)
 
-        host.rootView = workspace(showingKept: false)
-        host.layoutSubtreeIfNeeded()
+            host.rootView = workspace()
+            host.layoutSubtreeIfNeeded()
 
-        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === outline })
-        XCTAssertTrue(coordinator.selectionEnabled)
-        XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
-        XCTAssertEqual(scroll.contentView.bounds.minY, position, accuracy: 1)
-        XCTAssertEqual(outline.selectedRow, 16)
-        XCTAssertEqual(selection, inventory.initialSelection)
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === outline })
+            XCTAssertTrue(coordinator.selectionEnabled)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
+            XCTAssertEqual(scroll.contentView.bounds.minY, position, accuracy: 1)
+            XCTAssertEqual(outline.selectedRow, 16)
+            XCTAssertEqual(selection, inventory.initialSelection)
+        }
+    }
+
+    func testChangesFitTheNarrowLeftBehindPaneWithLongLocations() throws {
+        let directory = "/OwnedFixture/Library/Application Support/Northwind Studio 編集・記録/Shared Production Workspace"
+        let first = AppReviewLocation(path: directory + "/Customer Archive/Harbor Shared Settings.plist",
+                                      reason: "Another installed copy uses this location.")
+        let second = AppReviewLocation(path: directory + "/Internal Archive/Harbor Shared Settings.plist",
+                                       reason: "The latest check did not list this location.")
+        for scheme in [ColorScheme.light, .dark] {
+            let size = CGSize(width: 569, height: 540)
+            let (host, window) = AppLibraryFixture.mount(PlanKeptLocationsView(appLocations: [first, second],
+                mode: .selectionChanges, onClose: {}).environment(\.colorScheme, scheme), size: size,
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let search = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let searchFrame = host.convert(search.bounds, from: search)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
+                    .appendingPathComponent("app-selection-changes-\(scheme == .dark ? "dark" : "light").png"))
+            }
+            let controls = ["Back to files", "Selections cleared", "2 locations"]
+            let header = CGRect(x: 0, y: host.isFlipped ? 0 : size.height - 46, width: searchFrame.minX.rounded(.down), height: 46)
+            let headerFrames = try RenderedViewText.frames(in: host, labels: controls, region: header)
+            for control in controls { XCTAssertTrue(header.contains(try XCTUnwrap(headerFrames[control], control))) }
+            XCTAssertTrue(host.bounds.contains(searchFrame))
+            let labels = ["Customer Archive", "Internal Archive", first.reason, second.reason]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)), label) }
+        }
+    }
+
+    func testSelectionChangesKeepSearchAndCountsInPlaceAtTheInspectionLimit() throws {
+        let locations = (0..<513).map { index in
+            AppReviewLocation(path: "/OwnedFixture/Library/Preferences/ByHost/org.fixture.Harbor.\(index).plist",
+                              reason: index < 256 ? "Another installed copy uses this location." : "The latest check did not list this location.")
+        }
+        let size = CGSize(width: 569, height: 540)
+        let (host, window) = AppLibraryFixture.mount(PlanKeptLocationsView(appLocations: locations, mode: .selectionChanges, onClose: {}), size: size)
+        defer { window.contentView = nil }
+        let search = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+        let initial = host.convert(search.bounds, from: search)
+        XCTAssertTrue(host.bounds.contains(initial))
+        let action = try XCTUnwrap(search.action)
+        let header = CGRect(x: 0, y: host.isFlipped ? 0 : size.height - 46, width: initial.minX.rounded(.down), height: 46)
+        for (query, count) in [("", "513 locations"), ("installed copy", "256 of 513"), ("not present", "0 of 513")] {
+            search.stringValue = query
+            XCTAssertTrue(NSApp.sendAction(action, to: search.target, from: search))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(host.convert(search.bounds, from: search), initial)
+            let labels = ["Back to files", "Selections cleared", count]
+            let frames = try RenderedViewText.frames(in: host, labels: labels, region: header)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+        }
     }
 
     func testEmbeddedHistoryUsesTheAvailablePaneWithoutOverflow() throws {

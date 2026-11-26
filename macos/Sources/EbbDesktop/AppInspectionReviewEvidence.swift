@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum AppInspectionEvidencePage: Hashable {
-    case files, notes
+    case files, notes, selectionChanges
 }
 
 struct AppInspectionReviewEvidence: View {

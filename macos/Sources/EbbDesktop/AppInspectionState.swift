@@ -25,6 +25,29 @@ final class AppInspectionState: ObservableObject {
                     checked.inventory.removablePaths.contains(location.path)
             }.map(\.path))
         }
+
+        func cleared(in checked: AppInspectionReady, keeping retained: Set<String>) -> [AppReviewLocation] {
+            guard retained.count < locations.count else { return [] }
+            let current = Dictionary(checked.report.locations.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+            return locations.values.filter { !retained.contains($0.path) }.sorted { $0.path < $1.path }.map { earlier in
+                let reason: String
+                if let observed = current[earlier.path] {
+                    if !checked.inventory.removablePaths.contains(earlier.path) {
+                        reason = [observed.keptBecause, observed.reason].compactMap { $0 }.first { !$0.isEmpty }
+                            ?? "This location is no longer available for removal."
+                    } else if checked.report.application != application {
+                        reason = "The app’s recorded details changed. Choose this file again if you want to include it."
+                    } else if earlier.observationRevision?.isEmpty != false || observed.observationRevision?.isEmpty != false {
+                        reason = "The two checks could not verify that this is the same file."
+                    } else {
+                        reason = "The file or its recorded relationship to the app changed."
+                    }
+                } else {
+                    reason = "The latest check did not list this location."
+                }
+                return AppReviewLocation(path: earlier.path, reason: reason, disposition: "unselected")
+            }
+        }
     }
 
     @Published private(set) var phase: AppInspectionPhase = .idle
@@ -182,7 +205,7 @@ final class AppInspectionState: ObservableObject {
         var ready = ready
         if let draft = choices[choiceKey] {
             let retained = draft.restored(in: ready)
-            ready.clearedSelectionCount = draft.locations.count - retained.count
+            ready.clearedSelections = draft.cleared(in: ready, keeping: retained)
             selected = retained
         } else {
             selected = ready.inventory.initialSelection

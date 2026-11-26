@@ -82,6 +82,8 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         let preferences = "/Users/sample/Library/Preferences/com.example.Studio.plist"
         let support = "/Users/sample/Library/Application Support/com.example.Studio"
         let legacy = "/Users/sample/Library/Logs/com.example.Studio"
+        let missing = "/Users/sample/Library/Saved Application State/com.example.Studio.savedState"
+        let shared = "/Users/sample/Library/Preferences/ByHost/com.example.Studio.plist"
         let bundle = ApplicationInspectionLocation(path: app.path, role: "application", state: "measured",
                                                    bytes: 4096, alloc: 4096, observationRevision: "bundle")
         func item(_ path: String, revision: String?, relation: String = "identifier") -> ApplicationInspectionLocation {
@@ -91,7 +93,8 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         let stable = item(cache, revision: "cache")
         let legacyItem = item(legacy, revision: nil)
         let client = AppInspectionFixtureClient(report: .init(application: app, locations: [
-            bundle, stable, item(preferences, revision: "old"), item(support, revision: "support"), legacyItem
+            bundle, stable, item(preferences, revision: "old"), item(support, revision: "support"), legacyItem,
+            item(missing, revision: "old-state"), item(shared, revision: "old-prefs")
         ], complete: true))
         func recheck(_ name: String) async {
             state.inspect(app, client: client, paths: [])
@@ -102,8 +105,9 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         }
 
         await recheck("First observation")
-        XCTAssertEqual(state.selected, [app.path, cache, preferences, support, legacy])
-        state.selected.remove(app.path)
+        let earlierChoices: Set<String> = [cache, preferences, support, legacy, missing, shared]
+        XCTAssertEqual(state.phase.ready?.inventory.removablePaths, earlierChoices.union([app.path]))
+        state.selected = earlierChoices
         let (host, window) = AppLibraryFixture.mount(
             LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: app)
                 .background(EbbTheme.paper), size: CGSize(width: 610, height: 540))
@@ -111,17 +115,27 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         let table = try XCTUnwrap(outline(in: host))
         let viewport = try XCTUnwrap(table.enclosingScrollView)
         let frame = viewport.convert(viewport.bounds, to: host)
+        let keepReason = "Another installed copy uses this location."
         let updated = [bundle, stable, item(preferences, revision: "new"),
-                       item(support, revision: "support", relation: "documented"), legacyItem]
+                       item(support, revision: "support", relation: "documented"), legacyItem,
+                       .init(path: shared, shared: true, keptBecause: keepReason, role: "data", state: "kept")]
         await client.setReport(.init(application: app, locations: updated, complete: true))
         await recheck("Same application, changed observations")
         XCTAssertEqual(state.selected, [cache])
-        XCTAssertEqual(state.phase.ready?.selectionChangeNotice, "3 earlier selections cleared")
+        let checked = try XCTUnwrap(state.phase.ready)
+        XCTAssertEqual(checked.selectionChangeNotice, "5 earlier selections cleared")
+        XCTAssertEqual(checked.clearedSelections.map(\.path), [preferences, support, legacy, missing, shared].sorted())
+        let reasons = Dictionary(uniqueKeysWithValues: checked.clearedSelections.map { ($0.path, $0.reason) })
+        XCTAssertEqual(reasons[preferences], "The file or its recorded relationship to the app changed.")
+        XCTAssertEqual(reasons[support], reasons[preferences])
+        XCTAssertEqual(reasons[legacy], "The two checks could not verify that this is the same file.")
+        XCTAssertEqual(reasons[missing], "The latest check did not list this location.")
+        XCTAssertEqual(reasons[shared], keepReason)
         XCTAssertEqual(state.phase.ready?.inventory.removablePaths, [app.path, cache, preferences, support, legacy])
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(outline(in: host) === table)
         XCTAssertEqual(viewport.convert(viewport.bounds, to: host), frame)
-        let labels = ["3 earlier selections cleared", "Last check", "1 selected"]
+        let labels = ["5 earlier selections cleared", "Last check", "1 selected"]
         let rendered = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(rendered[label], label) }
 
@@ -131,6 +145,9 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await recheck("Changed application with identical locations")
         XCTAssertTrue(state.selected.isEmpty)
         XCTAssertEqual(state.phase.ready?.selectionChangeNotice, "1 earlier selection cleared")
+        XCTAssertEqual(state.phase.ready?.clearedSelections.map(\.path), [cache])
+        XCTAssertEqual(state.phase.ready?.clearedSelections.first?.reason,
+                       "The app’s recorded details changed. Choose this file again if you want to include it.")
         await store.stop()
     }
 

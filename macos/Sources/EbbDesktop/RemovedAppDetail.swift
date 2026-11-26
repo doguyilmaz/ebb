@@ -25,6 +25,7 @@ struct RemovedAppDetail: View {
 
     var body: some View {
         AppInspectionDetailSurface(keptReport: evidencePage == nil ? nil : phase.displayed?.report, evidencePage: evidencePage,
+                                   clearedSelections: phase.displayed?.clearedSelections ?? [],
                                    isCurrent: current && phase.ready != nil, onClose: {
             let page = evidencePage
             showEvidence(nil)
@@ -36,6 +37,9 @@ struct RemovedAppDetail: View {
                 files: fileWorkspace)
         }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
+            .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
+                if missing, evidencePage == .selectionChanges { showEvidence(nil) }
+            }
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
@@ -144,8 +148,8 @@ struct RemovedAppDetail: View {
             }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
             VStack(alignment: .leading, spacing: 2) {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
-                if let notice = phase.ready?.selectionChangeNotice {
-                    Text(notice).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(notice)
+                if let notice = phase.displayed?.selectionChangeNotice {
+                    AppSelectionChangesLink(title: notice, focus: $evidenceFocus) { showEvidence(.selectionChanges) }
                 }
             }
             Spacer(minLength: 8)

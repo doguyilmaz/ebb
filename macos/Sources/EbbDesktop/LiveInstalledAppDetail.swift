@@ -31,7 +31,8 @@ struct LiveInstalledAppDetail: View {
 
     var body: some View {
         AppInspectionDetailSurface(keptReport: evidencePage == nil ? nil : phase.displayed?.report,
-                                   evidencePage: evidencePage, isCurrent: phase.ready != nil, onClose: {
+                                   evidencePage: evidencePage, clearedSelections: phase.displayed?.clearedSelections ?? [],
+                                   isCurrent: phase.ready != nil, onClose: {
             let page = evidencePage
             showEvidence(nil)
             evidenceFocus = page
@@ -40,6 +41,9 @@ struct LiveInstalledAppDetail: View {
                 helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), files: fileWorkspace)
         }.onChange(of: app.path) { _ in showsIdentity = false; evidencePage = nil }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
+            .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
+                if missing, evidencePage == .selectionChanges { showEvidence(nil) }
+            }
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
@@ -109,7 +113,12 @@ struct LiveInstalledAppDetail: View {
             }.frame(width: 18, height: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(statusTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(statusColor).lineLimit(1)
-                Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
+                HStack(spacing: 10) {
+                    if let notice = phase.displayed?.selectionChangeNotice {
+                        AppSelectionChangesLink(title: notice, focus: $evidenceFocus) { showEvidence(.selectionChanges) }
+                    }
+                    Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
+                }
             }
             Spacer(minLength: 8)
             if let message = phase.failureDetails { AppInspectionFailureDetails(message: message) }
@@ -194,7 +203,6 @@ struct LiveInstalledAppDetail: View {
         if let displayed = phase.displayed {
             let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
             if phase.ready == nil { return "Previous check · " + date }
-            if let notice = displayed.selectionChangeNotice { return notice + " · Last check " + date }
             return "Last check · " + date
         }
         return "Checks this app directly · no disk scan needed"

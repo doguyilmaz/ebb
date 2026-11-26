@@ -9,11 +9,12 @@ struct AppInspectionReady {
     let observation: ApplicationInspection
     let receivedAt: Date
     let keptCount: Int
-    var clearedSelectionCount = 0
+    var clearedSelections: [AppReviewLocation] = []
 
     var selectionChangeNotice: String? {
-        guard clearedSelectionCount > 0 else { return nil }
-        return "\(clearedSelectionCount.formatted()) earlier \(clearedSelectionCount == 1 ? "selection" : "selections") cleared"
+        guard !clearedSelections.isEmpty else { return nil }
+        let count = clearedSelections.count
+        return "\(count.formatted()) earlier \(count == 1 ? "selection" : "selections") cleared"
     }
 
     init?(_ inspection: ApplicationInspection, receivedAt: Date = Date()) {

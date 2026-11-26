@@ -2,6 +2,8 @@ import EbbCore
 import SwiftUI
 
 struct PlanKeptLocationsView: View {
+    enum Mode { case outsideReview, selectionChanges }
+
     private enum AppGroup: String, CaseIterable {
         case kept = "Kept by ebb"
         case unselected = "Not selected"
@@ -17,6 +19,7 @@ struct PlanKeptLocationsView: View {
     }
 
     let appLocations: [AppReviewLocation]
+    var mode: Mode = .outsideReview
     let onClose: () -> Void
     @State private var query = ""
     @FocusState private var backFocused: Bool
@@ -27,42 +30,54 @@ struct PlanKeptLocationsView: View {
             $0.path.localizedStandardContains(term) || $0.reason.localizedStandardContains(term)
         }
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 14) {
+            HStack(spacing: mode == .outsideReview ? 14 : 9) {
                 Button(action: onClose) {
-                    Label("Back to items", systemImage: "chevron.left")
+                    Label(mode == .outsideReview ? "Back to items" : "Back to files", systemImage: "chevron.left")
                         .foregroundStyle(EbbTheme.tide)
                         .padding(.horizontal, 7).frame(height: 26)
                 }
                 .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: backFocused))
                 .focused($backFocused).modifier(QuietFocusStyle())
-                Text("Outside this review").font(EbbTheme.heading)
+                .fixedSize(horizontal: mode == .selectionChanges, vertical: false)
+                Text(mode == .outsideReview ? "Outside this review" : "Selections cleared").font(EbbTheme.heading)
+                    .lineLimit(1).fixedSize(horizontal: mode == .selectionChanges, vertical: false)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 let count = appLocations.count.formatted()
-                Text(term.isEmpty ? "\(count) \(appLocations.count == 1 ? "location" : "locations")" : "\(visible.count.formatted()) of \(count) locations")
+                let locationCount = term.isEmpty ? "\(count) \(appLocations.count == 1 ? "location" : "locations")" : "\(visible.count.formatted()) of \(count) locations"
+                let shortCount = "\(visible.count.formatted()) of \(count)"
+                Text(mode == .selectionChanges && !term.isEmpty ? shortCount : locationCount)
                     .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
                     .fixedSize()
-                EbbSearchField(prompt: "Find location or reason", text: $query).frame(width: 218)
+                    .accessibilityLabel(locationCount)
+                EbbSearchField(prompt: mode == .outsideReview ? "Find location or reason" : "Find locations", text: $query)
+                    .frame(width: mode == .outsideReview ? 218 : 148)
             }.padding(.horizontal, 24).frame(height: 46)
             WorkspaceDivider()
             ScrollViewReader { scroll in
                 WorkspaceScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         Color.clear.frame(height: 0).id("outsideReviewTop").accessibilityHidden(true)
-                        let groups = Dictionary(grouping: visible) { AppGroup(disposition: $0.disposition) }
-                        ForEach(AppGroup.allCases, id: \.self) { group in
-                            if let locations = groups[group] {
-                                Section {
-                                    ForEach(locations, id: \.path) { location in
-                                        row(location.path, reason: location.reason, symbol: group == .kept ? "lock" : "minus.circle")
+                        if mode == .selectionChanges {
+                            ForEach(visible, id: \.path) { location in
+                                row(location.path, reason: location.reason, symbol: "minus.circle")
+                            }
+                        } else {
+                            let groups = Dictionary(grouping: visible) { AppGroup(disposition: $0.disposition) }
+                            ForEach(AppGroup.allCases, id: \.self) { group in
+                                if let locations = groups[group] {
+                                    Section {
+                                        ForEach(locations, id: \.path) { location in
+                                            row(location.path, reason: location.reason, symbol: group == .kept ? "lock" : "minus.circle")
+                                        }
+                                    } header: {
+                                        groupHeading(group.rawValue, count: locations.count)
                                     }
-                                } header: {
-                                    groupHeading(group.rawValue, count: locations.count)
                                 }
                             }
                         }
                         if visible.isEmpty {
-                            Text(term.isEmpty ? "No recorded locations outside this review" : "No matching locations or reasons")
+                            Text(term.isEmpty ? (mode == .outsideReview ? "No recorded locations outside this review" : "No selections cleared") : "No matching locations or reasons")
                                 .foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
                         }
                     }.padding(.horizontal, 24)
