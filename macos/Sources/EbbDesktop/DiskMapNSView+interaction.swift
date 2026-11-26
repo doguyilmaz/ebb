@@ -11,6 +11,11 @@ extension DiskMapNSView {
     func highlight(_ index: Int?, animated: Bool = true, broadcast: Bool = true, controlsCursor: Bool = true) {
         guard readyForInteraction else { return }
         let index = index.flatMap { regions.indices.contains($0) ? $0 : nil }
+        if broadcast, index == nil, let binding = hoverBinding, let current = binding.state.current,
+           current.lease != binding.lease {
+            if controlsCursor { NSCursor.arrow.set() }
+            return
+        }
         let part = index.map { regions[$0].part }
         let token = generation
         if !animated {

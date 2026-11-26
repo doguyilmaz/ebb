@@ -4,21 +4,24 @@ import SwiftUI
 struct ContentsScrollAnchor: NSViewRepresentable {
     let store: EbbStore
     let path: String
+    let filter: String
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
-    func updateNSView(_ view: Anchor, context: Context) { view.configure(store: store, path: path) }
+    func updateNSView(_ view: Anchor, context: Context) { view.configure(store: store, path: path, filter: filter) }
 
     final class Anchor: NSView {
         private weak var store: EbbStore?
         private weak var scroll: NSScrollView?
         private var path = ""
+        private var filter = ""
         private var pending = true
         private var restoreScheduled = false
 
-        func configure(store: EbbStore, path: String) {
-            if self.store !== store || self.path != path { pending = true }
+        func configure(store: EbbStore, path: String, filter: String) {
+            if self.store !== store || self.path != path || self.filter != filter { pending = true }
             self.store = store
             self.path = path
+            self.filter = filter
             attach()
         }
 
@@ -48,12 +51,12 @@ struct ContentsScrollAnchor: NSViewRepresentable {
 
         private func restore() {
             restoreScheduled = false
-            guard pending, let store, store.browsePath == path, let scroll, scroll.documentView != nil else { return }
+            guard pending, let store, ownsViewport(in: store), let scroll, scroll.documentView != nil else { return }
             scroll.layoutSubtreeIfNeeded()
-            guard store.browsePath == path, self.scroll === scroll else { return }
+            guard ownsViewport(in: store), self.scroll === scroll else { return }
             let clip = scroll.contentView
             var proposed = clip.bounds
-            proposed.origin.y = store.exploreState.contentsPosition(for: path)
+            proposed.origin.y = filter.isEmpty ? store.exploreState.contentsPosition(for: path) : 0
             clip.scroll(to: clip.constrainBoundsRect(proposed).origin)
             scroll.reflectScrolledClipView(clip)
             pending = false
@@ -61,8 +64,12 @@ struct ContentsScrollAnchor: NSViewRepresentable {
         }
 
         @objc private func scrolled() {
-            guard !pending, let store, store.browsePath == path, let clip = scroll?.contentView else { return }
+            guard !pending, filter.isEmpty, let store, ownsViewport(in: store), let clip = scroll?.contentView else { return }
             store.exploreState.rememberContentsPosition(clip.bounds.minY, at: path)
+        }
+
+        private func ownsViewport(in store: EbbStore) -> Bool {
+            store.browsePath == path && store.exploreState.filter == filter
         }
     }
 }

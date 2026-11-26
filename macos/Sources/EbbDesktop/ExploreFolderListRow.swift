@@ -12,7 +12,10 @@ struct ExploreFolderListRow: View {
     @Binding var selected: Bool
     var allowsLiveFileActions = true
     let open: () -> Void
+    @FocusState private var focusedControl: Control?
     private var protection: CleanupProtection? { node.cleanupProtection }
+
+    private enum Control { case open, cleanup }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -39,17 +42,22 @@ struct ExploreFolderListRow: View {
                         }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     }
                 }.frame(maxWidth: .infinity).contentShape(Rectangle())
-            }.buttonStyle(.plain).help(node.isMapSummary ? "Chart summary · browse the real folder contents" : path)
+            }.buttonStyle(.plain).focused($focusedControl, equals: .open).modifier(QuietFocusStyle())
+                .help(node.isMapSummary ? "Chart summary · browse the real folder contents" : path)
             if let protection, !selected {
                 Image(systemName: CleanupProtection.symbol).foregroundStyle(EbbTheme.secondary).frame(width: 18, height: 18)
                     .accessibilityLabel(protection.title).help(protection.explanation)
             } else if !node.isMapSummary {
                 EbbCheckBox(title: (protection != nil ? "Remove from cleanup selection: " : "Select ") + node.name, isOn: $selected).frame(width: 18)
                     .disabled(!allowsLiveFileActions && !selected)
+                    .focused($focusedControl, equals: .cleanup)
             }
             else { Color.clear.frame(width: 18, height: 18).accessibilityHidden(true) }
         }.padding(.horizontal, 8).padding(.vertical, 10).frame(minHeight: 64)
-            .background { DiskMapRowHighlight(item: DiskMapHoverItem(node: node, path: path), state: hoverState, context: hoverContext, selected: selected && !node.isMapSummary, color: color) }
+            .background {
+                DiskMapRowHighlight(item: DiskMapHoverItem(node: node, path: path), state: hoverState, context: hoverContext,
+                    selected: selected && !node.isMapSummary, color: color, keyboardFocused: focusedControl != nil)
+            }
             .contentShape(Rectangle())
     }
 }

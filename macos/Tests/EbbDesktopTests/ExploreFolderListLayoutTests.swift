@@ -35,6 +35,18 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         clip.scroll(to: CGPoint(x: 0, y: 370)); contents.reflectScrolledClipView(clip)
         XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1)
 
+        store.exploreState.filter = "File 2"
+        await settle()
+        XCTAssertTrue(try scroll() === contents)
+        XCTAssertEqual(clip.bounds.minY, 0, accuracy: 1, "Start each filter at its first result")
+        clip.scroll(to: CGPoint(x: 0, y: 155)); contents.reflectScrolledClipView(clip)
+        store.exploreState.filter = "No matching filename"
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 0, accuracy: 1)
+        store.exploreState.filter = ""
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1, "Filtering should preserve the full list's viewport")
+
         store.slice = childTree
         await settle()
         XCTAssertTrue(try scroll() === contents, "Reuse the same viewport across folder navigation")

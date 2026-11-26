@@ -8,6 +8,7 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
     private var admittedContext: UUID?
     private var tracking: NSTrackingArea?
     private var localHover = false
+    private var keyboardFocused = false
     private var selected = false
     private var color = NSColor.secondaryLabelColor
     private var enabled = true
@@ -17,14 +18,28 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func configure(item: DiskMapHoverItem, state: DiskMapHoverState, context: UUID?, selected: Bool, color: NSColor, enabled: Bool) {
+    func configure(item: DiskMapHoverItem, state: DiskMapHoverState, context: UUID?, selected: Bool, color: NSColor,
+                   enabled: Bool, keyboardFocused: Bool = false) {
         guard !isDetached else { return }
+        let previouslyFocused = self.keyboardFocused
+        self.keyboardFocused = keyboardFocused
         self.selected = selected; self.color = color; self.enabled = enabled
         let changed = self.item != item || admittedContext != context || binding?.state !== state
         if changed || !enabled { disconnect(); localHover = false }
         self.item = item; admittedContext = context
+        let needsBinding = binding == nil
         if enabled, binding == nil, let context, let lease = state.register(owner: owner, context: context, source: .row, receiver: self) {
             binding = DiskMapHoverBinding(state: state, lease: lease)
+        }
+        if let binding {
+            if keyboardFocused && (!previouslyFocused || needsBinding) {
+                state.focusFromKeyboard(item, from: binding.lease)
+            } else if previouslyFocused && !keyboardFocused {
+                if localHover, state.current?.lease == binding.lease, state.current?.fromKeyboard == true {
+                    state.focus(item, from: binding.lease)
+                }
+                state.clearKeyboardFocus(from: binding.lease)
+            }
         }
         needsDisplay = true
     }
@@ -45,11 +60,14 @@ final class DiskMapRowHighlightView: NSView, DiskMapHoverReceiver {
         if let binding { binding.state.clear(from: binding.lease) }
     }
     override func draw(_ dirtyRect: NSRect) {
-        let active = enabled && (linkedHighlight || localHover)
+        let active = enabled && (linkedHighlight || localHover || keyboardFocused)
         let rect = bounds.insetBy(dx: 0.5, dy: 0.5), shape = NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8)
         if selected { NSColor(EbbTheme.tide).withAlphaComponent(0.08).setFill(); shape.fill() }
         else if active { color.withAlphaComponent(0.10).setFill(); shape.fill() }
-        if active { color.withAlphaComponent(0.35).setStroke(); shape.lineWidth = 1; shape.stroke() }
+        if active {
+            (keyboardFocused ? NSColor(EbbTheme.tide) : color.withAlphaComponent(0.35)).setStroke()
+            shape.lineWidth = 1; shape.stroke()
+        }
     }
     override func updateTrackingAreas() {
         if let tracking { removeTrackingArea(tracking) }; tracking = nil

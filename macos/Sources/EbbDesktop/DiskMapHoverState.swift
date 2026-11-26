@@ -8,10 +8,12 @@ final class DiskMapHoverState {
     private var context: DiskMapHoverContext?
     private var registrations: [UUID: DiskMapHoverRegistration] = [:]
     private var focused: DiskMapHoverFocus?
+    private var keyboardFocus: DiskMapHoverFocus?
     private(set) var publications = 0
     var current: DiskMapHoverFocus? {
-        guard let focused, valid(focused.lease) else { return nil }
-        return focused
+        if let focused, valid(focused.lease) { return focused }
+        if let keyboardFocus, valid(keyboardFocus.lease) { return keyboardFocus }
+        return nil
     }
     func retainedReceiverCount() -> Int { prune(); return registrations.count }
 
@@ -21,7 +23,7 @@ final class DiskMapHoverState {
     func configure(root: DiskNode?, base: String) {
         if let root, context?.base == base, context?.root == root { return }
         let retired = Array(registrations.values)
-        registrations.removeAll(); focused = nil
+        registrations.removeAll(); focused = nil; keyboardFocus = nil
         context = root.map { DiskMapHoverContext(root: $0, base: base) }
         for registration in retired { registration.receiver?.receiveHover(nil) }
     }
@@ -40,7 +42,11 @@ final class DiskMapHoverState {
     func unregister(_ lease: DiskMapHoverLease) {
         guard registrations[lease.owner]?.lease == lease else { return }
         registrations.removeValue(forKey: lease.owner)
-        if focused?.lease == lease { focused = nil; publish() }
+        let clearedPointer = focused?.lease == lease
+        let clearedKeyboard = keyboardFocus?.lease == lease
+        if clearedPointer { focused = nil }
+        if clearedKeyboard { keyboardFocus = nil }
+        if clearedPointer || (clearedKeyboard && focused == nil) { publish() }
     }
     func focus(_ item: DiskMapHoverItem, from lease: DiskMapHoverLease) {
         if valid(lease), focused?.lease == lease, focused?.part.hoverItem == item { return }
@@ -57,13 +63,31 @@ final class DiskMapHoverState {
         guard valid(lease), focused?.lease == lease else { return }
         focused = nil; publish()
     }
+
+    func focusFromKeyboard(_ item: DiskMapHoverItem, from lease: DiskMapHoverLease) {
+        guard valid(lease), lease.source == .row, let part = context?.parts[item],
+              keyboardFocus?.lease != lease || keyboardFocus?.part.hoverItem != item else { return }
+        keyboardFocus = DiskMapHoverFocus(part: part, lease: lease, fromKeyboard: true)
+        focused = nil
+        publish()
+    }
+
+    func clearKeyboardFocus(from lease: DiskMapHoverLease) {
+        guard keyboardFocus?.lease == lease else { return }
+        keyboardFocus = nil
+        if focused == nil { publish() }
+    }
     private func valid(_ lease: DiskMapHoverLease) -> Bool {
         context?.id == lease.context && registrations[lease.owner]?.lease == lease && registrations[lease.owner]?.receiver != nil
     }
     private func prune() {
         let expired = registrations.filter { $0.value.receiver == nil }.map(\.key)
         for owner in expired { registrations.removeValue(forKey: owner) }
-        if let focused, !valid(focused.lease) { self.focused = nil; publish() }
+        let previous = focused ?? keyboardFocus
+        if let focused, !valid(focused.lease) { self.focused = nil }
+        if let keyboardFocus, !valid(keyboardFocus.lease) { self.keyboardFocus = nil }
+        let remaining = focused ?? keyboardFocus
+        if previous?.lease != remaining?.lease || previous?.fromKeyboard != remaining?.fromKeyboard { publish() }
     }
     private func publish() {
         publications += 1

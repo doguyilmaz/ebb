@@ -67,7 +67,7 @@ struct ExploreFolderList: View {
                     }
                 }.padding(.trailing, 12).padding(.bottom, 24)
                     .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel, bottomPadding: 24))
-                    .background(ContentsScrollAnchor(store: store, path: base).frame(width: 0, height: 0))
+                    .background(ContentsScrollAnchor(store: store, path: base, filter: filter).frame(width: 0, height: 0))
             }
         }
     }

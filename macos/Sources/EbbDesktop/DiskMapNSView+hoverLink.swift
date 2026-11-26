@@ -16,14 +16,17 @@ extension DiskMapNSView: DiskMapHoverReceiver {
         if let previous { previous.state.unregister(previous.lease) }
     }
     func receiveHover(_ focus: DiskMapHoverFocus?) {
+        let animated = focus?.fromKeyboard != true && linkedFocus?.fromKeyboard != true
         linkedFocus = focus
-        applyLinkedHover()
+        applyLinkedHover(animated: animated)
     }
-    func applyLinkedHover() {
+    func applyLinkedHover(animated: Bool = true) {
         guard readyForInteraction, hoverBinding != nil else { return }
         let item = linkedFocus?.part.hoverItem
         let index = item.flatMap { hoverIndices[$0] }
-        highlight(index, broadcast: false, controlsCursor: false)
+        if hovered != index {
+            highlight(index, animated: animated && linkedFocus?.fromKeyboard != true, broadcast: false, controlsCursor: false)
+        }
     }
     func updateCenterReadout() {
         guard let configuration, !isDetached else { centerReadout.clear(); return }

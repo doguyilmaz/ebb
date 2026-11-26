@@ -6,6 +6,53 @@ import XCTest
 
 @MainActor
 final class NativeMapHoverTests: XCTestCase {
+    func testContentsKeyboardFocusSurvivesPointerExitAndKeepsReviewSelectionIndependent() throws {
+        let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
+        let node = try XCTUnwrap(root.children?.first { $0.name == "Work" })
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let state = DiskMapHoverState(); state.configure(slice)
+            let context = try XCTUnwrap(state.contextID(root: root, base: slice.path))
+            let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            let configuration = DiskMapConfiguration(root: root, base: slice.path, mode: mode, unique: false,
+                age: false, now: 0, canGoUp: false, reduceMotion: false)
+            map.configure(configuration); map.connectHover(state); map.layoutSubtreeIfNeeded()
+            let caption = DiskMapCaptionView()
+            caption.configure(configuration, state: state, enabled: true)
+            let row = DiskMapRowHighlightView()
+            let item = DiskMapHoverItem(node: node, path: "/SampleDisk/Work")
+            let index = try XCTUnwrap(map.hoverIndices[item])
+            let other = try XCTUnwrap(map.regions.firstIndex { $0.part.path == "/SampleDisk/Shared.dat" })
+            let builds = map.geometryBuilds
+            defer { row.detach(); caption.detach(); map.detach() }
+            map.open = { _ in XCTFail("Focus must not navigate") }
+            map.cleanupSelection = Binding(get: { [] }, set: { _ in XCTFail("Focus must not change cleanup selection") })
+
+            map.highlight(other, animated: false, controlsCursor: false)
+            row.configure(item: item, state: state, context: context, selected: false, color: .systemBlue,
+                          enabled: true, keyboardFocused: true)
+            XCTAssertTrue(row.linkedHighlight)
+            XCTAssertEqual(map.hovered, index)
+            XCTAssertEqual(caption.title.stringValue, "Work")
+            XCTAssertTrue(map.regionLayers.allSatisfy { $0.animation(forKey: "opacity") == nil })
+            map.highlight(nil, controlsCursor: false) // A late pointer exit from the chart.
+            XCTAssertEqual(map.hovered, index)
+
+            map.highlight(other, controlsCursor: false)
+            XCTAssertEqual(caption.title.stringValue, "Shared.dat")
+            map.highlight(nil, controlsCursor: false)
+            XCTAssertEqual(map.hovered, index)
+            XCTAssertEqual(caption.title.stringValue, "Work")
+
+            row.beginHover(); row.endHover()
+            XCTAssertEqual(map.hovered, index)
+            row.configure(item: item, state: state, context: context, selected: false, color: .systemBlue,
+                          enabled: true, keyboardFocused: false)
+            XCTAssertNil(state.current)
+            XCTAssertNil(map.hovered)
+            XCTAssertEqual(map.geometryBuilds, builds)
+        }
+    }
+
     func testFolderNavigationRetiresThePreviousHoverFadeOnReusedLayers() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let configuration = try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: false)
