@@ -56,12 +56,16 @@ func (a *App) Scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	return res, err
 }
 
-func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Progress)) (*ScanResult, error) {
+func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Progress)) (result *ScanResult, err error) {
+	ctx, timing := a.beginScanTiming(ctx)
+	if timing != nil {
+		defer func() { timing.finish(result) }()
+	}
 	root := opt.Root
 	if root == "" {
 		root = a.DefaultRoot()
 	}
-	root, err := filepath.Abs(a.Links.Real(root))
+	root, err = filepath.Abs(a.Links.Real(root))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +74,9 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		threads = a.Config().Scan.Threads
 	}
 	if !opt.Full && ctx.Err() == nil {
+		start := timing.begin()
 		last, err := a.refreshWorkSnapshot()
+		timing.record("refreshSnapshot", start)
 		if err != nil {
 			opt.Full = true
 		} else if opt.ExpectedRootIdentity == "" && last.Tree.RootPath() == root {
@@ -97,7 +103,9 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if progress != nil {
 		progress(walk.Progress{Phase: "reading-files", Path: root})
 	}
+	start := timing.begin()
 	res, err := walk.Scan(ctx, wopt, 100*time.Millisecond, progress)
+	timing.record("fullWalk", start)
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +126,7 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 // ok is false when that is not known or not worth it; then the caller scans
 // everything.
 func (a *App) update(ctx context.Context, root string, opt walk.Options, progress func(walk.Progress)) (*ScanResult, bool, error) {
+	timing := timingForScan(ctx)
 	last, err := a.Last()
 	if err != nil || last.Tree.RootPath() != root {
 		return nil, false, nil
@@ -148,10 +157,14 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 	started := a.Env.Now()
 	working := last.Tree
 	if len(set.dirs)+len(set.subtrees) > 0 {
+		start := timing.begin()
 		working = last.Tree.Copy()
+		timing.record("copyTree", start)
 	}
 	out, err := func() (*ScanResult, error) {
+		start := timing.begin()
 		res, err := walk.UpdateWith(ctx, working, set.dirs, set.subtrees, opt, 100*time.Millisecond, progress)
+		timing.record("incrementalWalk", start)
 		if err != nil {
 			return nil, err
 		}
@@ -177,10 +190,13 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 // conclude turns a finished tree into a scan result: what the volume holds,
 // the findings, a history snapshot and the saved last scan.
 func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems []walk.Problem, started time.Time, meta history.Meta, expectedRoot string, boundRefreshSafe bool, previous *ScanResult) (*ScanResult, error) {
+	timing := timingForScan(ctx)
 	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
+	start := timing.begin()
 	vol, _ := volume.Inspect(ctx, a.Env, root)
+	timing.record("inspectVolume", start)
 	rootNode := t.Node(t.Root())
 	scanned := rootNode.Alloc
 	// Attribution uses unique bytes: allocated sizes count every clone copy,
@@ -190,7 +206,9 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	} else {
 		vol.Scanned = rootNode.Unique
 	}
+	start = timing.begin()
 	findings, errs := a.inspectFindings(ctx, t, vol, started, expectedRoot)
+	timing.record("inspectFindings", start)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -209,15 +227,22 @@ func (a *App) conclude(ctx context.Context, root string, t *tree.Tree, problems 
 	if len(out.Problems) > keepProblems {
 		out.Problems = out.Problems[:keepProblems]
 	}
+	start = timing.begin()
 	snap := &history.Snapshot{Meta: out.Meta, Volume: vol, Dirs: history.FromTree(t, 10<<20, a.Links.Display)}
+	timing.record("buildHistory", start)
 	if err := revalidateScanRoot(ctx, root, expectedRoot); err != nil {
 		return nil, err
 	}
-	if err := a.History.Save(snap); err != nil {
+	start = timing.begin()
+	err := a.History.Save(snap)
+	timing.record("saveHistory", start)
+	if err != nil {
 		return nil, err
 	}
 	out.Meta.ID = snap.Meta.ID
+	start = timing.begin()
 	saved, err := a.saveLastWithTree(out, previous)
+	timing.record("saveLast", start)
 	if err != nil {
 		return nil, err
 	}

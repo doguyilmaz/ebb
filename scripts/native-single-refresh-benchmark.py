@@ -110,12 +110,25 @@ def pending(call, folders):
                        "expected journal state did not arrive")
 
 
+def scan_stages(home, scan_ids):
+    prefix = "ebb scan timing "
+    stages = {}
+    for line in (home / "scan-timing.log").read_text().splitlines():
+        _, found, sample = line.partition(prefix)
+        if found:
+            observed = json.loads(sample)
+            if observed.get("published"):
+                stages[observed["scanId"]] = observed["stageMs"]
+    return [stages[scan_id] for scan_id in scan_ids]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("helper", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--folders", type=int, default=24_000)
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--scan-timing", action="store_true", help="read optional stage timing from the helper")
     args = parser.parse_args()
     if args.folders < 32 or args.runs < 3:
         parser.error("use at least 32 folders and three measured runs")
@@ -135,7 +148,7 @@ def main():
             state = home / ".local/state/ebb"
             tree = state / "last.tree"
             with ExitStack() as helper:
-                call, pid = bound.helper(helper, binary, home)
+                call, pid = bound.helper(helper, binary, home, scan_timing=args.scan_timing)
                 selection = call("storage/selection", {"path": str(root)})
                 full, _ = bound.scan(call, selection, None, full=True)
                 warmed, _ = bound.scan(call, selection, full["id"])
@@ -159,7 +172,7 @@ def main():
                     raise RuntimeError("edited refresh did not publish the current file allocation")
                 edited_tree = subprocess.check_output([str(fingerprint), str(tree)], timeout=30)
             with ExitStack() as helper:
-                call, pid = bound.helper(helper, binary, home)
+                call, pid = bound.helper(helper, binary, home, scan_timing=args.scan_timing)
                 if call("status")["last"]["id"] != edited["id"]:
                     raise RuntimeError("reopened helper lost the saved result")
                 reopened, reopened_row = observe(call, pid, sample, state, selection, edited["id"])
@@ -168,6 +181,10 @@ def main():
                         hashlib.sha256(file.read_bytes()).digest() != hashlib.sha256(content).digest()):
                     raise RuntimeError("reopened full check disagreed with the edited refresh or fixture bytes")
             if index:
+                if args.scan_timing:
+                    stages = scan_stages(home, (quiet["id"], edited["id"], reopened["id"]))
+                    for row, stage_ms in zip((quiet_row, edited_row, reopened_row), stages, strict=True):
+                        row["helperStageMs"] = stage_ms
                 for name, row in zip(rows, (quiet_row, edited_row, reopened_row), strict=True):
                     rows[name].append(row)
                     print(json.dumps({"scenario": name, "run": index, **row}), flush=True)

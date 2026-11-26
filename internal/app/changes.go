@@ -464,6 +464,7 @@ func (a *App) rewatch(r *ScanResult) {
 // when one runs, otherwise by replaying the history once. ok is false when
 // only a full scan can be trusted. pulse is called while it waits.
 func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, pulse func(time.Duration)) (changeSet, *changes, bool) {
+	timing := timingForScan(ctx)
 	root := last.Tree.RootPath()
 	if last.Meta.EventID == 0 || last.Meta.FSEvents == "" {
 		a.fullScanNeeded("the last scan did not record where the volume's change history stood")
@@ -485,10 +486,10 @@ func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, p
 	for {
 		var why string
 		switch {
-		case !waitReplay(ctx, set, gentle, started, &limit):
+		case !timing.check("waitForHistory", func() bool { return waitReplay(ctx, set, gentle, started, &limit) }):
 			why = "the change history replay did not finish in time"
 		case set.report().Lost:
-		case !w.sync(ctx):
+		case !timing.check("confirmDelivery", func() bool { return w.sync(ctx) }):
 			why = "the change stream did not confirm it was caught up"
 		default:
 			s, ok, again := set.takeSettled()

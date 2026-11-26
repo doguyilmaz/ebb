@@ -26,7 +26,7 @@ def until(probe, accepts, failure):
     raise RuntimeError(failure)
 
 
-def helper(stack, binary, home, physical_home=False):
+def helper(stack, binary, home, physical_home=False, scan_timing=False):
     home.mkdir(exist_ok=True)
     helper_home = home
     if physical_home:
@@ -36,9 +36,14 @@ def helper(stack, binary, home, physical_home=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
-    log = stack.enter_context(tempfile.TemporaryFile())
+    env = os.environ | {"EBB_HOME": str(helper_home), "EBB_SANDBOX": "1"}
+    if scan_timing:
+        env["EBB_SCAN_TIMING"] = "1"
+        log = stack.enter_context((home / "scan-timing.log").open("ab"))
+    else:
+        log = stack.enter_context(tempfile.TemporaryFile())
     process = subprocess.Popen([str(binary), "serve", "--port", str(port)], stdin=subprocess.DEVNULL,
-                               stdout=log, stderr=log, env=os.environ | {"EBB_HOME": str(helper_home), "EBB_SANDBOX": "1"})
+                               stdout=log, stderr=log, env=env)
 
     def close():
         if process.poll() is None:

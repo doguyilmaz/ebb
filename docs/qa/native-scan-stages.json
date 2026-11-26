@@ -1,0 +1,649 @@
+{
+  "folders": 24000,
+  "runs": {
+    "quiet": [
+      {
+        "acceptedMs": 0.3752089978661388,
+        "observedSavedFileMs": 77.6045839957078,
+        "observedResultMs": 78.03479199355934,
+        "firstObservedPhaseMs": {
+          "checking-changes": 0.7764999973005615,
+          "analyzing": 62.57670899503864
+        },
+        "walkMs": 0.120292,
+        "incremental": true,
+        "foldersRelisted": 0,
+        "operation": {
+          "cpu_ns": 12879375,
+          "read_bytes": 0,
+          "written_bytes": 16384,
+          "wakeups": 80
+        },
+        "nextSecond": {
+          "cpu_ns": 52042,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 3
+        },
+        "rssBefore": 43483136,
+        "rssAfterSettling": 43614208,
+        "peakSampledRSS": 43614208,
+        "footprintBefore": 25510728,
+        "footprintAfterSettling": 25936712,
+        "lifetimePeakFootprint": 26002248,
+        "helperStageMs": {
+          "buildHistory": 0.000166,
+          "confirmDelivery": 61.226459,
+          "incrementalWalk": 0.171584,
+          "inspectFindings": 1.361917,
+          "inspectVolume": 8.112875,
+          "refreshSnapshot": 0.005625,
+          "saveHistory": 2.707792,
+          "saveLast": 2.996167,
+          "total": 76.995542,
+          "waitForHistory": 0.002917
+        }
+      },
+      {
+        "acceptedMs": 0.37199999496806413,
+        "observedSavedFileMs": 90.28337500058115,
+        "observedResultMs": 90.73324999917531,
+        "firstObservedPhaseMs": {
+          "checking-changes": 0.6778749957447872,
+          "analyzing": 59.691249996831175
+        },
+        "walkMs": 0.179958,
+        "incremental": true,
+        "foldersRelisted": 0,
+        "operation": {
+          "cpu_ns": 16107041,
+          "read_bytes": 0,
+          "written_bytes": 16384,
+          "wakeups": 173
+        },
+        "nextSecond": {
+          "cpu_ns": 55500,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 1
+        },
+        "rssBefore": 44089344,
+        "rssAfterSettling": 44695552,
+        "peakSampledRSS": 44695552,
+        "footprintBefore": 24298240,
+        "footprintAfterSettling": 25477888,
+        "lifetimePeakFootprint": 25543424,
+        "helperStageMs": {
+          "buildHistory": 0.000334,
+          "confirmDelivery": 56.795208,
+          "incrementalWalk": 0.257125,
+          "inspectFindings": 1.282083,
+          "inspectVolume": 10.763375,
+          "refreshSnapshot": 0.003042,
+          "saveHistory": 4.462292,
+          "saveLast": 2.104875,
+          "total": 76.076208,
+          "waitForHistory": 0.00425
+        }
+      },
+      {
+        "acceptedMs": 0.39887499588076025,
+        "observedSavedFileMs": 46.37654099497013,
+        "observedResultMs": 46.85445799987065,
+        "firstObservedPhaseMs": {
+          "checking-changes": 0.8069159957813099,
+          "analyzing": 31.33041600085562
+        },
+        "walkMs": 0.114083,
+        "incremental": true,
+        "foldersRelisted": 0,
+        "operation": {
+          "cpu_ns": 12099167,
+          "read_bytes": 0,
+          "written_bytes": 16384,
+          "wakeups": 156
+        },
+        "nextSecond": {
+          "cpu_ns": 80875,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 1
+        },
+        "rssBefore": 44171264,
+        "rssAfterSettling": 44220416,
+        "peakSampledRSS": 44220416,
+        "footprintBefore": 22528840,
+        "footprintAfterSettling": 22577992,
+        "lifetimePeakFootprint": 26461000,
+        "helperStageMs": {
+          "buildHistory": 0.000125,
+          "confirmDelivery": 29.333333,
+          "incrementalWalk": 0.159375,
+          "inspectFindings": 1.288542,
+          "inspectVolume": 7.583708,
+          "refreshSnapshot": 0.003583,
+          "saveHistory": 4.198625,
+          "saveLast": 2.966541,
+          "total": 45.925584,
+          "waitForHistory": 0.003292
+        }
+      },
+      {
+        "acceptedMs": 0.3691669990075752,
+        "observedSavedFileMs": 80.47104199795285,
+        "observedResultMs": 80.88537499861559,
+        "firstObservedPhaseMs": {
+          "checking-changes": 0.6594169972231612,
+          "analyzing": 65.43170799704967
+        },
+        "walkMs": 0.106459,
+        "incremental": true,
+        "foldersRelisted": 0,
+        "operation": {
+          "cpu_ns": 12712916,
+          "read_bytes": 0,
+          "written_bytes": 16384,
+          "wakeups": 96
+        },
+        "nextSecond": {
+          "cpu_ns": 205417,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 59
+        },
+        "rssBefore": 45154304,
+        "rssAfterSettling": 45219840,
+        "peakSampledRSS": 45219840,
+        "footprintBefore": 26592072,
+        "footprintAfterSettling": 24953672,
+        "lifetimePeakFootprint": 26657608,
+        "helperStageMs": {
+          "buildHistory": 0.000125,
+          "confirmDelivery": 59.220458,
+          "incrementalWalk": 0.133209,
+          "inspectFindings": 1.288917,
+          "inspectVolume": 7.8925,
+          "refreshSnapshot": 0.003083,
+          "saveHistory": 2.259,
+          "saveLast": 2.801625,
+          "total": 73.950125,
+          "waitForHistory": 0.003084
+        }
+      },
+      {
+        "acceptedMs": 0.39166599890450016,
+        "observedSavedFileMs": 71.43404099770123,
+        "observedResultMs": 71.81224999658298,
+        "firstObservedPhaseMs": {
+          "checking-changes": 0.7464579975930974,
+          "analyzing": 57.85595799534349
+        },
+        "walkMs": 0.114417,
+        "incremental": true,
+        "foldersRelisted": 0,
+        "operation": {
+          "cpu_ns": 11950333,
+          "read_bytes": 0,
+          "written_bytes": 16384,
+          "wakeups": 161
+        },
+        "nextSecond": {
+          "cpu_ns": 188000,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 59
+        },
+        "rssBefore": 43089920,
+        "rssAfterSettling": 43597824,
+        "peakSampledRSS": 43597824,
+        "footprintBefore": 24412976,
+        "footprintAfterSettling": 25264944,
+        "lifetimePeakFootprint": 25330480,
+        "helperStageMs": {
+          "buildHistory": 0.000167,
+          "confirmDelivery": 49.132125,
+          "incrementalWalk": 0.152125,
+          "inspectFindings": 1.351042,
+          "inspectVolume": 7.15075,
+          "refreshSnapshot": 0.00275,
+          "saveHistory": 4.212209,
+          "saveLast": 2.678292,
+          "total": 65.161583,
+          "waitForHistory": 0.00875
+        }
+      }
+    ],
+    "edited": [
+      {
+        "acceptedMs": 0.9076669957721606,
+        "observedSavedFileMs": 157.02374999818858,
+        "observedResultMs": 157.46699999726843,
+        "firstObservedPhaseMs": {
+          "checking-changes": 1.5034999960334972,
+          "analyzing": 110.84412499621976
+        },
+        "walkMs": 0.568,
+        "incremental": true,
+        "foldersRelisted": 1,
+        "operation": {
+          "cpu_ns": 33676833,
+          "read_bytes": 0,
+          "written_bytes": 163840,
+          "wakeups": 258
+        },
+        "nextSecond": {
+          "cpu_ns": 430334,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 68
+        },
+        "rssBefore": 43614208,
+        "rssAfterSettling": 45498368,
+        "peakSampledRSS": 45498368,
+        "footprintBefore": 25936712,
+        "footprintAfterSettling": 21070664,
+        "lifetimePeakFootprint": 27706184,
+        "observedJournalAfterWriteMs": 12.923707996378653,
+        "helperStageMs": {
+          "buildHistory": 0.000708,
+          "confirmDelivery": 97.83925,
+          "copyTree": 1.128334,
+          "incrementalWalk": 0.664709,
+          "inspectFindings": 1.598667,
+          "inspectVolume": 14.14625,
+          "refreshSnapshot": 0.009375,
+          "saveHistory": 15.182875,
+          "saveLast": 9.913958,
+          "total": 141.291084,
+          "waitForHistory": 0.014
+        }
+      },
+      {
+        "acceptedMs": 0.5596250048256479,
+        "observedSavedFileMs": 113.47762500372482,
+        "observedResultMs": 114.0429170045536,
+        "firstObservedPhaseMs": {
+          "checking-changes": 0.9575000003678724,
+          "analyzing": 85.93733399902703
+        },
+        "walkMs": 0.225375,
+        "incremental": true,
+        "foldersRelisted": 1,
+        "operation": {
+          "cpu_ns": 23520166,
+          "read_bytes": 0,
+          "written_bytes": 163840,
+          "wakeups": 169
+        },
+        "nextSecond": {
+          "cpu_ns": 147792,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 12
+        },
+        "rssBefore": 44695552,
+        "rssAfterSettling": 45793280,
+        "peakSampledRSS": 45793280,
+        "footprintBefore": 25477888,
+        "footprintAfterSettling": 21742336,
+        "lifetimePeakFootprint": 28115712,
+        "observedJournalAfterWriteMs": 0.6377079989761114,
+        "helperStageMs": {
+          "buildHistory": 0.000125,
+          "confirmDelivery": 77.777167,
+          "copyTree": 0.408375,
+          "incrementalWalk": 0.3825,
+          "inspectFindings": 1.650666,
+          "inspectVolume": 8.518083,
+          "refreshSnapshot": 0.011333,
+          "saveHistory": 5.978959,
+          "saveLast": 12.418708,
+          "total": 107.777875,
+          "waitForHistory": 0.00775
+        }
+      },
+      {
+        "acceptedMs": 0.9374169967486523,
+        "observedSavedFileMs": 142.58724999672268,
+        "observedResultMs": 143.17187500273576,
+        "firstObservedPhaseMs": {
+          "checking-changes": 1.63237500237301,
+          "analyzing": 104.12999999971362
+        },
+        "walkMs": 0.955542,
+        "incremental": true,
+        "foldersRelisted": 1,
+        "operation": {
+          "cpu_ns": 31873792,
+          "read_bytes": 0,
+          "written_bytes": 163840,
+          "wakeups": 257
+        },
+        "nextSecond": {
+          "cpu_ns": 336708,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 65
+        },
+        "rssBefore": 44236800,
+        "rssAfterSettling": 44433408,
+        "peakSampledRSS": 44433408,
+        "footprintBefore": 22594376,
+        "footprintAfterSettling": 24003400,
+        "lifetimePeakFootprint": 26461000,
+        "observedJournalAfterWriteMs": 15.147167003306095,
+        "helperStageMs": {
+          "buildHistory": 0.000166,
+          "confirmDelivery": 93.771334,
+          "copyTree": 1.200958,
+          "incrementalWalk": 1.129375,
+          "inspectFindings": 1.753125,
+          "inspectVolume": 15.214125,
+          "refreshSnapshot": 0.013334,
+          "saveHistory": 6.009208,
+          "saveLast": 18.333625,
+          "total": 138.2345,
+          "waitForHistory": 0.0075
+        }
+      },
+      {
+        "acceptedMs": 0.8172080051735975,
+        "observedSavedFileMs": 134.77495800179895,
+        "observedResultMs": 135.29812500200933,
+        "firstObservedPhaseMs": {
+          "checking-changes": 1.3523750021704473,
+          "analyzing": 106.03470800560899
+        },
+        "walkMs": 0.571375,
+        "incremental": true,
+        "foldersRelisted": 1,
+        "operation": {
+          "cpu_ns": 31201666,
+          "read_bytes": 0,
+          "written_bytes": 163840,
+          "wakeups": 266
+        },
+        "nextSecond": {
+          "cpu_ns": 697417,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 64
+        },
+        "rssBefore": 45219840,
+        "rssAfterSettling": 45907968,
+        "peakSampledRSS": 45907968,
+        "footprintBefore": 24953672,
+        "footprintAfterSettling": 23200584,
+        "lifetimePeakFootprint": 26657608,
+        "observedJournalAfterWriteMs": 14.13637500081677,
+        "helperStageMs": {
+          "buildHistory": 0.000166,
+          "confirmDelivery": 94.023458,
+          "copyTree": 0.781209,
+          "incrementalWalk": 0.681417,
+          "inspectFindings": 1.300875,
+          "inspectVolume": 12.105416,
+          "refreshSnapshot": 0.011959,
+          "saveHistory": 5.751542,
+          "saveLast": 11.725958,
+          "total": 127.189166,
+          "waitForHistory": 0.00875
+        }
+      },
+      {
+        "acceptedMs": 0.9601670026313514,
+        "observedSavedFileMs": 147.48729200073285,
+        "observedResultMs": 148.03908400062937,
+        "firstObservedPhaseMs": {
+          "checking-changes": 1.5897089979262091,
+          "analyzing": 105.0894590007374
+        },
+        "walkMs": 0.370917,
+        "incremental": true,
+        "foldersRelisted": 1,
+        "operation": {
+          "cpu_ns": 25338916,
+          "read_bytes": 0,
+          "written_bytes": 163840,
+          "wakeups": 190
+        },
+        "nextSecond": {
+          "cpu_ns": 290667,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 60
+        },
+        "rssBefore": 43597824,
+        "rssAfterSettling": 43728896,
+        "peakSampledRSS": 43728896,
+        "footprintBefore": 25281328,
+        "footprintAfterSettling": 20038448,
+        "lifetimePeakFootprint": 25330480,
+        "observedJournalAfterWriteMs": 13.797249994240701,
+        "helperStageMs": {
+          "buildHistory": 0.000375,
+          "confirmDelivery": 93.322375,
+          "copyTree": 0.631375,
+          "incrementalWalk": 0.411292,
+          "inspectFindings": 1.5885,
+          "inspectVolume": 7.508292,
+          "refreshSnapshot": 0.010417,
+          "saveHistory": 4.696417,
+          "saveLast": 30.591,
+          "total": 139.545666,
+          "waitForHistory": 0.006542
+        }
+      }
+    ],
+    "reopened": [
+      {
+        "acceptedMs": 0.44062500091968104,
+        "observedSavedFileMs": 455.6695840001339,
+        "observedResultMs": 471.2629170026048,
+        "firstObservedPhaseMs": {
+          "reading-files": 1.0457500029588118,
+          "analyzing": 381.8677090021083
+        },
+        "walkMs": 370.731208,
+        "incremental": false,
+        "foldersRelisted": 24101,
+        "operation": {
+          "cpu_ns": 1659772041,
+          "read_bytes": 4096,
+          "written_bytes": 159744,
+          "wakeups": 2489
+        },
+        "nextSecond": {
+          "cpu_ns": 194959,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 9
+        },
+        "rssBefore": 24723456,
+        "rssAfterSettling": 44662784,
+        "peakSampledRSS": 44662784,
+        "footprintBefore": 10273488,
+        "footprintAfterSettling": 24167240,
+        "lifetimePeakFootprint": 27247432,
+        "helperStageMs": {
+          "buildHistory": 0.000333,
+          "fullWalk": 370.802042,
+          "inspectFindings": 1.35325,
+          "inspectVolume": 23.776667,
+          "refreshSnapshot": 0.0065,
+          "saveHistory": 20.153208,
+          "saveLast": 39.362291,
+          "total": 455.972375
+        }
+      },
+      {
+        "acceptedMs": 0.43083299533464015,
+        "observedSavedFileMs": 436.82866699964507,
+        "observedResultMs": 437.3359579985845,
+        "firstObservedPhaseMs": {
+          "reading-files": 1.0168329972657375,
+          "analyzing": 399.0731669982779
+        },
+        "walkMs": 387.326167,
+        "incremental": false,
+        "foldersRelisted": 24101,
+        "operation": {
+          "cpu_ns": 1684540500,
+          "read_bytes": 0,
+          "written_bytes": 159744,
+          "wakeups": 2288
+        },
+        "nextSecond": {
+          "cpu_ns": 427959,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 4
+        },
+        "rssBefore": 24576000,
+        "rssAfterSettling": 43106304,
+        "peakSampledRSS": 43106304,
+        "footprintBefore": 10011320,
+        "footprintAfterSettling": 24888088,
+        "lifetimePeakFootprint": 24953624,
+        "helperStageMs": {
+          "buildHistory": 0.001166,
+          "fullWalk": 387.405875,
+          "inspectFindings": 1.829459,
+          "inspectVolume": 23.495666,
+          "refreshSnapshot": 0.009958,
+          "saveHistory": 5.834167,
+          "saveLast": 11.815167,
+          "total": 430.766666
+        }
+      },
+      {
+        "acceptedMs": 0.45979199785506353,
+        "observedSavedFileMs": 426.5382919984404,
+        "observedResultMs": 427.0350000006147,
+        "firstObservedPhaseMs": {
+          "reading-files": 1.0918339976342395,
+          "analyzing": 381.6339170007268
+        },
+        "walkMs": 373.489834,
+        "incremental": false,
+        "foldersRelisted": 24101,
+        "operation": {
+          "cpu_ns": 1666040542,
+          "read_bytes": 0,
+          "written_bytes": 159744,
+          "wakeups": 2468
+        },
+        "nextSecond": {
+          "cpu_ns": 326167,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 13
+        },
+        "rssBefore": 24592384,
+        "rssAfterSettling": 42762240,
+        "peakSampledRSS": 42762240,
+        "footprintBefore": 10093264,
+        "footprintAfterSettling": 24445720,
+        "lifetimePeakFootprint": 24511256,
+        "helperStageMs": {
+          "buildHistory": 0.000125,
+          "fullWalk": 373.570541,
+          "inspectFindings": 1.850542,
+          "inspectVolume": 24.190334,
+          "refreshSnapshot": 0.00625,
+          "saveHistory": 2.814,
+          "saveLast": 14.512459,
+          "total": 417.284
+        }
+      },
+      {
+        "acceptedMs": 0.530459001311101,
+        "observedSavedFileMs": 447.5492089986801,
+        "observedResultMs": 448.1176250046701,
+        "firstObservedPhaseMs": {
+          "reading-files": 1.225792002514936,
+          "analyzing": 391.52129200374475
+        },
+        "walkMs": 390.393166,
+        "incremental": false,
+        "foldersRelisted": 24101,
+        "operation": {
+          "cpu_ns": 1670943750,
+          "read_bytes": 0,
+          "written_bytes": 159744,
+          "wakeups": 2193
+        },
+        "nextSecond": {
+          "cpu_ns": 1085208,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 84
+        },
+        "rssBefore": 24461312,
+        "rssAfterSettling": 43728896,
+        "peakSampledRSS": 43663360,
+        "footprintBefore": 9945784,
+        "footprintAfterSettling": 25084744,
+        "lifetimePeakFootprint": 26084168,
+        "helperStageMs": {
+          "buildHistory": 0.000291,
+          "fullWalk": 390.483792,
+          "inspectFindings": 1.962167,
+          "inspectVolume": 34.077291,
+          "refreshSnapshot": 0.008708,
+          "saveHistory": 4.1495,
+          "saveLast": 11.059208,
+          "total": 442.110875
+        }
+      },
+      {
+        "acceptedMs": 0.48483300633961335,
+        "observedSavedFileMs": 437.2482079998008,
+        "observedResultMs": 437.8327500016894,
+        "firstObservedPhaseMs": {
+          "reading-files": 1.0944160021608695,
+          "analyzing": 384.2995000013616
+        },
+        "walkMs": 377.733291,
+        "incremental": false,
+        "foldersRelisted": 24101,
+        "operation": {
+          "cpu_ns": 1672142625,
+          "read_bytes": 0,
+          "written_bytes": 159744,
+          "wakeups": 2367
+        },
+        "nextSecond": {
+          "cpu_ns": 99792,
+          "read_bytes": 0,
+          "written_bytes": 0,
+          "wakeups": 3
+        },
+        "rssBefore": 24756224,
+        "rssAfterSettling": 43712512,
+        "peakSampledRSS": 43712512,
+        "footprintBefore": 10257128,
+        "footprintAfterSettling": 26346336,
+        "lifetimePeakFootprint": 26411872,
+        "helperStageMs": {
+          "buildHistory": 0.00025,
+          "fullWalk": 377.8905,
+          "inspectFindings": 1.74275,
+          "inspectVolume": 22.80425,
+          "refreshSnapshot": 0.004417,
+          "saveHistory": 2.865084,
+          "saveLast": 20.974209,
+          "total": 426.618584
+        }
+      }
+    ]
+  },
+  "medianResultMs": {
+    "quiet": 78.03479199355934,
+    "edited": 143.17187500273576,
+    "reopened": 437.8327500016894
+  },
+  "machine": "Mac14,9",
+  "macOS": "26.7.1",
+  "helper": "diagnostic build of the 660 scan path"
+}
