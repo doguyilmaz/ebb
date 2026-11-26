@@ -32,7 +32,7 @@ struct PaletteResultsList: NSViewRepresentable {
         table.cancel = { [weak coordinator] in coordinator?.cancel() }
         table.setAccessibilityLabel("Tasks, pages and scanned files")
         table.setAccessibilityHelp("Use arrow keys to choose a result, then press Return to open it.")
-        let scroll = NSScrollView()
+        let scroll = NativeFileScrollView()
         scroll.borderType = .noBorder
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true

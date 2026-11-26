@@ -13,6 +13,73 @@ final class PaletteSearchTests: XCTestCase {
 
     private let scan = Meta(id: "initial-scan", time: "2026-11-12T10:00:00Z", root: "/scan")
 
+    private func status(for scan: Meta) -> Status {
+        Status(version: "0.8.344", scan: .init(running: false), last: scan, defaultRoot: scan.root,
+               fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true)
+    }
+
+    func testReopeningKeepsTheExactFileSearchAndDoesNotRepeatItsRead() async throws {
+        await DesktopTransport.shared.reset()
+        let store = EbbStore()
+        store.connection = .ready(try client())
+        store.status = status(for: scan)
+        let state = store.paletteSearch
+        store.showCommands = true
+        state.scope = .files
+        state.query = "archive"
+        await state.search(source: SavedScanSource(store: store))
+        state.selectedID = "path:/scan/archive.bin"
+
+        store.showCommands = false
+        store.showCommands = true
+        await state.search(source: SavedScanSource(store: store))
+        XCTAssertEqual(state.query, "archive")
+        XCTAssertEqual(state.scope, .files)
+        XCTAssertEqual(state.selectedID, "path:/scan/archive.bin")
+        XCTAssertEqual(state.files.map(\.path), ["/scan/archive.bin"])
+        let reads = await DesktopTransport.shared.count("search")
+        XCTAssertEqual(reads, 1)
+
+        store.connection = .ready(try client())
+        XCTAssertTrue(state.files.isEmpty)
+        XCTAssertNil(state.selectedID)
+        XCTAssertEqual(state.query, "archive")
+        XCTAssertEqual(state.scope, .files)
+        await state.search(source: SavedScanSource(store: store))
+        let updatedReads = await DesktopTransport.shared.count("search")
+        XCTAssertEqual(updatedReads, 2)
+        await store.stop()
+        XCTAssertTrue(state.query.isEmpty)
+        XCTAssertEqual(state.scope, .all)
+    }
+
+    func testScanChangeWhileClosedRetiresTheOldSearchBeforeReopening() async throws {
+        await DesktopTransport.shared.reset()
+        let store = EbbStore()
+        store.connection = .ready(try client())
+        store.status = status(for: scan)
+        let state = store.paletteSearch
+        state.scope = .files
+        state.query = "slow"
+        let previous = SavedScanSource(store: store)
+        await DesktopTransport.shared.holdPaletteSearch()
+        let prior = Task { await state.search(source: previous) }
+        await DesktopTransport.shared.waitUntilHeld()
+        store.showCommands = false
+        store.status = status(for: .init(id: "later-scan", time: scan.time, root: scan.root))
+        await DesktopTransport.shared.release(); await prior.value
+
+        XCTAssertTrue(state.files.isEmpty)
+        XCTAssertNil(state.selectedID)
+        XCTAssertEqual(state.query, "slow")
+        XCTAssertEqual(state.scope, .files)
+        store.showCommands = true
+        await state.search(source: SavedScanSource(store: store))
+        XCTAssertEqual(state.files.map(\.path), ["/scan/slow.bin"])
+        XCTAssertTrue(state.files(from: previous).isEmpty)
+        await store.stop()
+    }
+
     func testQueryChangesImmediatelyRemovePreviouslySelectableFiles() async throws {
         await DesktopTransport.shared.reset()
         let state = PaletteSearchState()

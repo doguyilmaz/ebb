@@ -11,6 +11,7 @@ struct PaletteSearchInput: NSViewRepresentable {
     func makeCoordinator() -> PaletteSearchInputCoordinator { PaletteSearchInputCoordinator(input: self) }
     func makeNSView(context: Context) -> PaletteSearchField {
         let field = PaletteSearchField()
+        field.stringValue = text
         field.font = .systemFont(ofSize: 16)
         field.placeholderString = placeholder
         field.isBordered = false

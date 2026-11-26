@@ -15,7 +15,10 @@ final class CommandSearchPanel: NSPanel {
 
     func focusSearch() {
         contentView?.layoutSubtreeIfNeeded()
-        if let field = contentView?.paletteSearchField() { makeFirstResponder(field) }
+        if let field = contentView?.paletteSearchField() {
+            makeFirstResponder(field)
+            if !field.stringValue.isEmpty { field.selectText(nil) }
+        }
     }
 
     static func origin(size: NSSize, parent: NSRect, screen: NSRect) -> NSPoint {

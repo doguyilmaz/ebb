@@ -23,7 +23,15 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         self.selectedID = selectedID
         if let row = rows.firstIndex(where: { if case .command(let entry) = $0 { entry.id == selectedID } else { false } }) {
             table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-            if moved, table.visibleRect.height > 0 { table.scrollRowToVisible(row) }
+            if moved {
+                let scroll = table.enclosingScrollView as? NativeFileScrollView
+                if table.visibleRect.height > 0 {
+                    scroll?.cancelRestoration()
+                    table.scrollRowToVisible(row)
+                } else {
+                    scroll?.restore(to: table.rect(ofRow: max(0, row - 1)).minY)
+                }
+            }
         } else { table.deselectAll(nil) }
         applying = false
         refreshShortcuts()

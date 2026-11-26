@@ -11,6 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
+                paletteSearch.retireConnection()
                 unmountedScanVolumes.removeAll()
                 resetSavedLocationCheck()
                 exploreState.invalidateLargeFiles()
@@ -57,7 +58,9 @@ final class EbbStore: ObservableObject {
             }
         }
     }
-    @Published var status: Status?
+    @Published var status: Status? {
+        didSet { if oldValue?.last != status?.last { paletteSearch.retireFileResults() } }
+    }
     @Published var volume: StorageBreakdown?
     let capacityState = DiskCapacityState()
     @Published var findings: [FindingView] = []
@@ -159,6 +162,7 @@ final class EbbStore: ObservableObject {
     @Published var packagePhase: InsightsReadPhase = .unloaded
     @Published var findingCategory: String?
     @Published var showCommands = false
+    let paletteSearch = PaletteSearchState()
     weak var commandSearchOwner: NSWindow?
     var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false
@@ -316,6 +320,7 @@ final class EbbStore: ObservableObject {
         pendingPaletteDestination = nil
         commandSearchOwner = nil
         showCommands = false
+        paletteSearch.reset()
         reviewAfterPopover = nil
         showReviews = false
         reviewQueueOwner = nil

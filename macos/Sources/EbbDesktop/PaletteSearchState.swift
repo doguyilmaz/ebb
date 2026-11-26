@@ -25,12 +25,32 @@ final class PaletteSearchState: ObservableObject {
     private var diskRequest = UUID()
 
     private func invalidateSearch() {
+        retireFileResults()
+        selectedID = nil
+        searching = scope.searchesFiles && query.trimmingCharacters(in: .whitespacesAndNewlines).count > 1
+    }
+
+    func retireFileResults() {
         request = UUID()
         files = []
         resultSource = nil
-        selectedID = nil
-        searching = scope.searchesFiles && query.trimmingCharacters(in: .whitespacesAndNewlines).count > 1
+        if selectedID?.hasPrefix("path:") == true { selectedID = nil }
+        searching = false
         error = nil
+    }
+
+    func retireConnection() {
+        retireFileResults()
+        diskRequest = UUID()
+        disks = nil
+        if selectedID?.hasPrefix("disk:") == true { selectedID = nil }
+    }
+
+    func reset() {
+        retireConnection()
+        query = ""
+        scope = .all
+        selectedID = nil
     }
 
     func selection(in commands: [PaletteCommand]) -> String? {
@@ -49,6 +69,9 @@ final class PaletteSearchState: ObservableObject {
 
     func search(source: SavedScanSource) async {
         guard !Task.isCancelled else { return }
+        // A completed search describes the immutable saved scan. Keep its
+        // exact rows and selection when a new panel opens over the same scan.
+        if resultSource == source { return }
         let current = UUID()
         request = current
         if resultSource != source, selectedID?.hasPrefix("path:") == true { selectedID = nil }

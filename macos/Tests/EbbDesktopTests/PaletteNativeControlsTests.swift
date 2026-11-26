@@ -56,6 +56,42 @@ final class PaletteNativeControlsTests: XCTestCase {
         XCTAssertEqual(chosen, [second.id])
     }
 
+    func testRestoredSelectionBelowTheFoldIsRevealedOnFirstLayout() throws {
+        let coordinator = PaletteResultsCoordinator()
+        let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        let commands = (0..<24).map { index in
+            PaletteCommand(id: "open-\(index)", title: "Item \(index)", symbol: "doc", destination: .help)
+        }
+        coordinator.update(commands, selectedID: commands[18].id)
+        let frame = CGRect(x: 0, y: 0, width: 640, height: 420)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        defer { window.contentView = nil }
+        window.contentView = scroll
+        scroll.frame = frame
+        window.layoutIfNeeded(); scroll.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(table.selectedRow, 19)
+        XCTAssertTrue(scroll.documentVisibleRect.intersects(table.rect(ofRow: 19)))
+        var chosen: String?
+        coordinator.choose = { chosen = $0 }
+        coordinator.chooseSelected()
+        XCTAssertEqual(chosen, commands[18].id)
+    }
+
+    func testRecreatingTheNativePaletteRetainsTheSearchField() throws {
+        let store = EbbStore()
+        store.paletteSearch.query = "Archive Studio"
+        store.paletteSearch.scope = .files
+        for _ in 0..<2 {
+            let (host, window) = AppLibraryFixture.mount(EbbCommandPalette(store: store), size: CommandSearchPanel.contentSize)
+            defer { window.contentView = nil }
+            let field = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? PaletteSearchField }.first)
+            XCTAssertEqual(field.stringValue, "Archive Studio")
+            XCTAssertEqual(field.placeholderString, PaletteScope.files.placeholder)
+        }
+    }
+
     func testSameNamedFilesShowDifferentLocationsAndRetainTheExactPaths() throws {
         let coordinator = PaletteResultsCoordinator()
         let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)

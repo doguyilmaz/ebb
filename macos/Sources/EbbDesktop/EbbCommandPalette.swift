@@ -3,12 +3,12 @@ import SwiftUI
 
 struct EbbCommandPalette: View {
     @ObservedObject var store: EbbStore
-    @StateObject private var state: PaletteSearchState
+    @ObservedObject private var state: PaletteSearchState
     @State private var retryID = UUID()
 
-    init(store: EbbStore, state: PaletteSearchState = PaletteSearchState()) {
+    init(store: EbbStore, state: PaletteSearchState? = nil) {
         self.store = store
-        _state = StateObject(wrappedValue: state)
+        self.state = state ?? store.paletteSearch
     }
 
     private var commands: [PaletteCommand] {
@@ -144,6 +144,7 @@ struct EbbCommandPalette: View {
     }
     private func choose(_ id: String, in choices: [PaletteCommand]) {
         guard let command = choices.first(where: { $0.id == id }) else { return }
+        state.selectedID = id
         store.choosePaletteCommand(command.destination)
     }
 }
