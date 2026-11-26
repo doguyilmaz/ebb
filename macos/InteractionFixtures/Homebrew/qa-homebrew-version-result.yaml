@@ -133,6 +133,6 @@ steps:
   - await: { idle: true }
   - await:
       visible:
-        text: /owned-fixture/brew
+        text: /opt/homebrew/bin/brew
         role: AXStaticText
       timeout: 6500

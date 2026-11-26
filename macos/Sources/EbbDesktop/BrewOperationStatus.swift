@@ -17,12 +17,16 @@ struct BrewOperationStatus: View {
                 let title = state.work == nil ? unavailable ?? state.statusTitle : state.statusTitle
                 Text(title).font(EbbTheme.body.weight(state.work == nil ? .regular : .semibold))
                     .lineLimit(1).truncationMode(.middle).help(title)
-                Text(state.statusDetail)
+                Text(detail)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(state.statusDetail)
+                    .accessibilityLabel(state.statusDetail)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if let package = state.operationPackage, state.selected?.id != package.id {
                 Button("View package", action: showPackage).buttonStyle(.borderless)
                     .foregroundStyle(EbbTheme.tide).help(package.name)
+            }
+            if let phase = state.phase {
+                BrewExecutionSteps(phase: phase, stopping: state.work == .stopping)
             }
             ZStack(alignment: .trailing) {
                 if state.error != nil {
@@ -36,6 +40,17 @@ struct BrewOperationStatus: View {
         }.padding(.horizontal, 18).frame(height: 62)
             .background(tint.opacity(state.work == nil ? 0 : 0.035))
             .accessibilityElement(children: .contain)
+    }
+    private var detail: String {
+        guard let phase = state.phase else { return state.statusDetail }
+        if state.work == .stopping {
+            return phase == .validating ? "Stopping before changes." : "Completed changes may remain."
+        }
+        switch phase {
+        case .validating: return "Checking the package and setup."
+        case .applying: return "Installed inventory checked next."
+        case .checkingInventory: return "Showing the previous inventory."
+        }
     }
     private var symbol: String {
         if state.error != nil { return "exclamationmark.circle" }

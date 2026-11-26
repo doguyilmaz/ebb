@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.353 /599** shows the observed Homebrew command phases beside the operation status. Package identity, stage and the Stop control remain accessible while looking at another package. The result uses the existing status area. [Verification](qa/native-homebrew-execution-steps-599.md).
+
 Checkpoint **0.8.352 /598** carries the departed folder into the returning Browse List as a native row highlight. The list scrolls only as far as needed to reveal the row and keeps the cleanup draft separate. [Verification](qa/native-browse-list-parent-598.md).
 
 Checkpoint **0.8.351 /597** indexes ranked visual results once so preview membership checks can find a candidate directly. The app still compares the full recorded identity and validates each file around the actual preview read. [Measurements and verification](qa/native-visual-preview-membership-597.md).
