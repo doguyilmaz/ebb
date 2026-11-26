@@ -1,9 +1,11 @@
 import SwiftUI
 
 struct WorkspaceNavigation: View {
+    private enum Control: Hashable { case section(SidebarSection), more, back }
+
     @Binding var selection: SidebarSection
-    @FocusState private var focused: SidebarSection?
-    @FocusState private var toolsSwitchFocused: Bool
+    @FocusState private var focused: Control?
+    @State private var usesKeyboard = false
     @StateObject private var state: WorkspaceNavigationState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,18 +21,20 @@ struct WorkspaceNavigation: View {
                     Text("Tools").font(.system(size: 13, weight: .semibold))
                 }.frame(height: 30).padding(.top, 8).padding(.bottom, 2)
                 Button {
+                    let transferFocus = usesKeyboard && focused == .back
                     EbbMotion.fade(reduceMotion: reduceMotion) {
                         let destination = state.returnToMain()
                         selection = destination
-                        focused = destination
+                        focused = transferFocus ? .section(destination) : nil
                     }
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                         Text("Back").font(.system(size: 12, weight: .medium))
                     }.foregroundStyle(EbbTheme.ink).frame(width: 74, height: 28)
-                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: toolsSwitchFocused))
-                    .focused($toolsSwitchFocused).modifier(QuietFocusStyle())
+                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: usesKeyboard && focused == .back))
+                    .focused($focused, equals: .back).modifier(QuietFocusStyle())
+                    .accessibilityIdentifier("workspace.navigation.back")
                     .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
                     .padding(.bottom, 4)
             } else {
@@ -45,25 +49,29 @@ struct WorkspaceNavigation: View {
             Spacer(minLength: 8)
             if !state.showsTools {
                 item(nil, symbol: "ellipsis.circle", title: "More", height: 52) {
+                    let transferFocus = usesKeyboard && focused == .more
                     EbbMotion.fade(reduceMotion: reduceMotion) {
                         state.showTools(from: selection)
-                        toolsSwitchFocused = false
-                        focused = nil
+                        focused = transferFocus ? .back : nil
                     }
-                }.focused($toolsSwitchFocused).help("Show all tools in navigation").accessibilityLabel("More tools")
+                }.help("Show all tools in navigation").accessibilityLabel("More tools")
+                    .accessibilityIdentifier("workspace.navigation.more")
             }
             item(.settings, symbol: SidebarSection.settings.symbol, title: SidebarSection.settings.navigationTitle, height: 52) { selection = .settings }
                 .padding(.bottom, 12)
         }.frame(width: 88).frame(maxHeight: .infinity)
             .background(SidebarMaterial().ignoresSafeArea())
+            .background(WorkspaceNavigationInput(usesKeyboard: $usesKeyboard).frame(width: 0, height: 0).accessibilityHidden(true))
             .overlay(alignment: .trailing) { WorkspaceDivider(axis: .vertical) }
             .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: state.showsTools)
             .onAppear { state.selectionChanged(selection) }
-            .onChange(of: selection) { value in state.selectionChanged(value); focused = value }
+            .onChange(of: selection, perform: state.selectionChanged)
+            .onMoveCommand(perform: moveFocus)
     }
 
     @ViewBuilder private func item(_ section: SidebarSection?, symbol: String, title: String, height: CGFloat, action: @escaping () -> Void) -> some View {
         let selected = section == selection
+        let control = section.map(Control.section) ?? .more
         let button = Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 18)).imageScale(.medium)
@@ -72,14 +80,23 @@ struct WorkspaceNavigation: View {
                 Text(title).font(.system(size: 12, weight: selected ? .semibold : .medium)).lineLimit(1)
             }.foregroundStyle(EbbTheme.ink)
                 .frame(width: 74, height: height)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: section.map { focused == $0 && !selected } ?? toolsSwitchFocused))
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: usesKeyboard && focused == control))
+            .focused($focused, equals: control)
             .modifier(QuietFocusStyle())
         if let section {
-            button.focused($focused, equals: section)
-                .help(section.rawValue).accessibilityLabel(section.rawValue)
+            button.help(section.rawValue).accessibilityLabel(section.rawValue)
                 .accessibilityValue(selected ? "Selected" : "")
         } else {
             button
         }
+    }
+
+    private func moveFocus(_ direction: MoveCommandDirection) {
+        guard let focused, direction == .up || direction == .down else { return }
+        let pages = (state.showsTools ? WorkspaceNavigationState.tools : WorkspaceNavigationState.primary).map(Control.section)
+        let controls = (state.showsTools ? [.back] + pages : pages + [.more]) + [.section(.settings)]
+        guard let index = controls.firstIndex(of: focused) else { return }
+        let destination = index + (direction == .up ? -1 : 1)
+        if controls.indices.contains(destination) { self.focused = controls[destination] }
     }
 }

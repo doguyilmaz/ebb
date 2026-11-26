@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.372 /618** separates the selected sidebar page from keyboard focus. The rail supports Up and Down, keyboard More opens on Back, and keyboard Back restores focus to the returned page. [Verification and limits](qa/native-sidebar-focus-618.md).
+
 Checkpoint **0.8.371 /617** gives each proposed Clean up action its own count and matching ring segment. **Show selected** opens the checked scope, and **Back to filters** restores the earlier item and inspector tab. [Verification and limits](qa/native-cleanup-decision-summary-617.md).
 
 Checkpoint **0.8.370 /616** opens recorded rows directly from an unreadable Browse List. The current filter and cleanup draft follow the switch. Saved files open their recorded details, and live file actions wait for the current folder to load. [Verification and limits](qa/native-browse-saved-list-616.md).
@@ -472,6 +474,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
 
 ## 2. Stable layout and interaction — active
+
+- [x] Build 618 removes the initial Storage focus outline while another page is selected. Real keyboard focus still draws its outline. A mounted window keeps the same field editor and text selection across page changes from outside the rail. [Evidence](qa/native-sidebar-focus-618.md).
 
 - [x] Build 616 keeps the native List table and the panel edges in place between a failed live read, the recorded rows and a recovered live read. A mounted regression holds both responses, and a foreground run uses Return and Escape to open and close saved file details. [Evidence](qa/native-browse-saved-list-616.md).
 
