@@ -1,4 +1,5 @@
 import AppKit
+import EbbCore
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
@@ -197,11 +198,34 @@ final class OverviewWindowLayoutTests: XCTestCase {
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
     }
 
-    func testExpandedOptionalScanDetailsStillHaveAScroller() throws {
-        let host = NSHostingView(rootView: OverviewView(store: try OverviewFixture.store(), showDetails: true).frame(width: 1112, height: 704))
-        host.frame.size = CGSize(width: 1112, height: 704)
-        let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.contentView = host
-        defer { window.contentView = nil }; host.layoutSubtreeIfNeeded()
-        XCTAssertTrue(SourcesFixture.views(host).contains { $0 is NSScrollView })
+    func testScanDetailsShowTheirFirstResultAndKeepLongComparisonsInTheirOwnScroller() throws {
+        let size = CGSize(width: 1112, height: 704)
+        for scheme in [ColorScheme.light, .dark] {
+            let store = try OverviewFixture.store()
+            let scan = try XCTUnwrap(store.status?.last)
+            let prior = Meta(id: "earlier", time: "2026-11-14T12:00:00Z", root: scan.root)
+            store.latestDiff = DiffResponse(from: prior, to: scan, changes: (1...40).map { row in
+                let folder = row == 1 ? "First changed folder" : row == 2 ? "Second changed folder" : "Archive folder \(row)"
+                return Change(path: scan.root + "/" + folder, after: 50_000_000, delta: 50_000_000)
+            })
+            let (host, window) = AppLibraryFixture.mount(OverviewView(store: store, showDetails: true)
+                .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme),
+                size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Back to Storage", "Scan details", "Cleanup by kind", "Since the previous scan",
+                          "Open History", "First changed folder", "Second changed folder"]
+            let words = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(words[label], label))) }
+            XCTAssertLessThan(try XCTUnwrap(words["Cleanup by kind"]).maxX, try XCTUnwrap(words["Since the previous scan"]).minX)
+            XCTAssertLessThan(try XCTUnwrap(words["Since the previous scan"]).maxY, try XCTUnwrap(words["First changed folder"]).minY)
+            XCTAssertLessThan(try XCTUnwrap(words["First changed folder"]).maxY, try XCTUnwrap(words["Second changed folder"]).minY)
+            let scroll = try XCTUnwrap(SourcesFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+            let frame = scroll.convert(scroll.bounds, to: host)
+            XCTAssertLessThan(frame.width, host.bounds.width)
+            XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).frame.height, scroll.contentSize.height)
+            XCTAssertTrue(SourcesFixture.views(host).contains { $0 is OverviewMapNSView }, "The map stays mounted behind details")
+            XCTAssertEqual(window.contentView?.bounds.size, size)
+            try capture(host, name: "storage-scan-details-\(scheme == .dark ? "dark" : "light")")
+        }
     }
 }

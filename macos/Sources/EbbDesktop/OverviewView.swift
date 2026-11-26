@@ -1,8 +1,11 @@
+import AppKit
 import Combine
 import EbbCore
 import SwiftUI
 
 struct OverviewView: View {
+    private enum DetailsFocus { case open, back }
+
     private struct ComparisonLoad: Equatable {
         let source: SavedScanSource
         let revision: Int
@@ -16,6 +19,7 @@ struct OverviewView: View {
     @State private var savedLocationIssue: SavedLocationIssue?
     @State private var scanCommandPending: Bool
     @State private var holdExpired = false
+    @FocusState private var detailsFocus: DetailsFocus?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: EbbStore, showDetails: Bool = false) {
@@ -35,7 +39,7 @@ struct OverviewView: View {
     }
 
     private var comparisonLoad: ComparisonLoad? {
-        guard showDetails, store.section == .overview, let activeSnapshot, activeSnapshot == store.status?.last else { return nil }
+        guard showDetails, store.section == .overview, store.status?.last != nil else { return nil }
         return ComparisonLoad(source: SavedScanSource(store: store), revision: store.resultsRevision,
                               attempt: store.overviewComparisonAttempt)
     }
@@ -44,11 +48,23 @@ struct OverviewView: View {
         Group {
             if let snapshot = activeSnapshot {
                 GeometryReader { geometry in
-                    Group {
-                        if showDetails {
-                            WorkspaceScrollView { dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height))) }
-                        } else {
-                            dashboard(snapshot: snapshot, width: geometry.size.width, workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
+                    dashboard(snapshot: snapshot, width: geometry.size.width,
+                              workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .opacity(showDetails ? 0 : 1)
+                    .allowsHitTesting(!showDetails)
+                    .disabled(showDetails)
+                    .accessibilityHidden(showDetails)
+                    .overlay {
+                        if showDetails, let latest = store.status?.last {
+                            StorageScanDetailsPane(store: store, snapshot: latest, close: closeDetails) {
+                                TogglePaneButton(title: "Back to Storage", symbol: "chevron.left", focused: detailsFocus == .back,
+                                                 action: closeDetails)
+                                    .focused($detailsFocus, equals: .back)
+                                    .accessibilityIdentifier("storage.close-scan-details")
+                                    .keyboardShortcut(.cancelAction)
+                            }
+                            .transition(.opacity)
                         }
                     }
                 }
@@ -64,12 +80,19 @@ struct OverviewView: View {
         }
         .onChange(of: store.status?.last) { latest in
             if latest == nil {
+                showDetails = false
                 presentedSnapshot = nil
                 holdExpired = false
             } else if store.client == nil || store.isOverviewInitialReady {
                 presentedSnapshot = latest
             } else {
                 holdExpired = false
+            }
+        }
+        .onChange(of: store.section) { section in
+            if section != .overview {
+                showDetails = false
+                detailsFocus = nil
             }
         }
         .onChange(of: store.isOverviewInitialReady) { ready in
@@ -121,40 +144,27 @@ struct OverviewView: View {
                     AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
             }.frame(height: workspaceHeight).modifier(StorageWorkspacePanel())
-            DisclosureGroup(isExpanded: Binding(get: { showDetails }, set: { next in EbbMotion.disclose(reduceMotion: reduceMotion) { showDetails = next } })) {
-                HStack(alignment: .top, spacing: 18) {
-                    DashboardCategoriesView(store: store)
-                    EbbCard {
-                        HStack {
-                            Text("Since the previous scan").font(.system(size: 14, weight: .semibold))
-                            Spacer()
-                            Button("History") { store.section = .history }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                        }
-                        switch store.overviewPhase(.comparison) {
-                        case .pending: Text("Comparing scans…").foregroundStyle(EbbTheme.muted)
-                        case .failed:
-                            HStack {
-                                Text("Scan comparison unavailable.").foregroundStyle(EbbTheme.muted)
-                                Spacer()
-                                Button("Retry comparison", action: store.retryOverviewComparison)
-                                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                            }
-                        case .ready:
-                            if let diff = store.latestDiff, diff.from != nil {
-                                HistoryChanges(diff: diff, open: { path in Task { await store.openFolder(path) } })
-                            } else {
-                                Text("Scan again to see what grew and what shrank.").foregroundStyle(EbbTheme.muted)
-                            }
-                        }
-                    }
-                }.padding(.top, 14)
-            } label: {
-                Text("More about this scan").font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)
-                    .frame(height: StorageWorkspaceLayout.footerHeight)
-            }.tint(EbbTheme.tide).overlay(alignment: .topTrailing) {
+            HStack {
+                TogglePaneButton(title: "More about this scan", symbol: "chevron.right", focused: detailsFocus == .open,
+                                 action: openDetails)
+                    .focused($detailsFocus, equals: .open)
+                    .accessibilityIdentifier("storage.open-scan-details")
+                Spacer(minLength: 12)
                 retryDetails
-            }
+            }.frame(height: StorageWorkspaceLayout.footerHeight)
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
+    }
+
+    private func openDetails() {
+        let fromKeyboard = detailsFocus == .open || NSApp.currentEvent?.type == .keyDown
+        EbbMotion.disclose(reduceMotion: reduceMotion || fromKeyboard) { showDetails = true }
+        if fromKeyboard { detailsFocus = .back }
+    }
+
+    private func closeDetails() {
+        let fromKeyboard = detailsFocus == .back || NSApp.currentEvent?.type == .keyDown
+        EbbMotion.disclose(reduceMotion: reduceMotion || fromKeyboard) { showDetails = false }
+        if fromKeyboard { detailsFocus = .open }
     }
 
     private func showsSavedScan(_ snapshot: Meta, needsLocationChoice: Bool) -> Bool {
