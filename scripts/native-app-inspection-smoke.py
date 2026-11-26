@@ -375,6 +375,25 @@ def run_owned(engine, scratch, owner):
                 for receipt_id in [operation["id"], "undo-" + operation["id"]]:
                     check(by_id.get(receipt_id, {}).get("appContext") == operation["appContext"], "saved cleanup or restore receipt lost app context")
             result["checks"].append("execution, saved paged history and restore preserve exact recorded app relationships")
+            second = home / "Applications/Second Inspection Fixture.app"
+            shutil.copytree(app, second)
+            identifier = uuid.uuid4().hex
+            code, _ = request(base, token, "POST", "/apps/inspections", {"id": identifier, "path": str(app)})
+            check(code == 202, "shared-file inspection did not start")
+            code, checked = request(base, token, "GET", "/apps/inspections/" + identifier + "?wait=1")
+            check(code == 200 and checked.get("state") == "ready", "shared-file inspection did not complete")
+            locations = {item["path"]: item for item in checked["report"]["locations"]}
+            match = {"name": "Ebb Inspection Fixture", "bundleId": "com.example.ebbInspectionFixture",
+                     "path": str(second), "kind": "same-identifier"}
+            for shared in [preferences, container, registration]:
+                item = locations.get(str(shared), {})
+                check(item.get("state") == "kept" and item.get("shared") is True and item.get("otherApplication") == match,
+                      "shared location did not name the exact other installation")
+                code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier,
+                                  "appPaths": [str(shared)], "source": "native-app-smoke"})
+                check(code == 400, "a shared location with matching-application evidence entered a review")
+            check(all(path.read_bytes() == data for path, data in expected.items()), "shared inspection changed fixture contents")
+            result["checks"].append("named the other installation for preferences, container and browser registration; all three remained kept")
             code, status = request(base, token, "GET", "/status")
             check(code == 200 and status.get("last") is None and not status["scan"]["running"], "app operations created a global disk scan")
             result["checks"].append("global disk scan remains absent")

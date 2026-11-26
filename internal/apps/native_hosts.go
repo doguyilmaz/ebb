@@ -111,7 +111,8 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 			if seen[path] {
 				continue
 			}
-			if len(out.Locations) >= 512 || *retained+len(path)+len(program) > 1<<20 {
+			cost := len(path) + len(program)
+			if len(out.Locations) >= 512 || *retained+cost > 1<<20 {
 				issue(display, "App-data discovery reached its result budget.")
 				return parent.Err()
 			}
@@ -127,14 +128,22 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 				location.KeptBecause = "The registration points inside this app, but its program could not be verified. This connection stays kept."
 			}
 			for _, sibling := range catalogue.Bundles {
-				if sibling.stamp.directory.device == out.bundle.stamp.directory.device && sibling.stamp.directory.inode == out.bundle.stamp.directory.inode {
+				if sameBundleDirectory(sibling, out.bundle) {
 					continue
 				}
-				if strings.EqualFold(sibling.BundleID, out.bundle.BundleID) || relatedWithin(filepath.Join(out.bundle.stamp.resolved, relative), sibling.stamp.resolved) {
-					location.Shared = true
-					location.KeptBecause = "Another installed app may use this browser connection. It stays kept."
-					break
+				kind := ""
+				switch {
+				case strings.EqualFold(sibling.BundleID, out.bundle.BundleID):
+					kind = "same-identifier"
+				case relatedWithin(filepath.Join(out.bundle.stamp.resolved, relative), sibling.stamp.resolved):
+					kind = "program-location"
 				}
+				if kind == "" {
+					continue
+				}
+				out.recordSharedMatch(&location, applicationMatch(sibling, kind))
+				location.KeptBecause = "Another installed app may use this browser connection. It stays kept."
+				break
 			}
 			if location.Uncertain && location.KeptBecause == "" {
 				location.KeptBecause = "The app catalogue is incomplete; this browser connection stays kept."
@@ -150,7 +159,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 			}
 			retainedProofBytes += charge
 			seen[path] = true
-			*retained += len(path) + len(program)
+			*retained += cost
 			out.Locations = append(out.Locations, location)
 			out.nativeHosts = append(out.nativeHosts, record)
 		}

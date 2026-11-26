@@ -19,6 +19,36 @@ final class AppKeptFilesTests: XCTestCase {
         }
     }
 
+    func testMatchingAppIsSearchableAndStaysInReadOnlyEvidence() throws {
+        let match = ApplicationRelatedMatch(name: "Archive Studio 東京", path: "/Applications/Old Versions/Archive Studio.app",
+            bundleId: "org.example.archive", kind: "same-identifier")
+        let shared = ApplicationInspectionLocation(path: "/Owned/Library/Preferences/org.example.archive.plist",
+            relation: "identifier", shared: true, keptBecause: "Another installed app also matches this location.",
+            role: "data", state: "kept", otherApplication: match)
+        let report = ApplicationInspectionReport(application: app, locations: [shared], complete: true)
+        let decoded = try JSONDecoder().decode(ApplicationInspectionReport.self, from: JSONEncoder().encode(report))
+        let labels = ["Matching app", "Same bundle identifier", "Old Versions"]
+        for query in ["東京", "Old Versions", "org.example.archive"] {
+            let shown = AppKeptFilesPresentation(report: decoded, query: query)
+            XCTAssertEqual(shown.visible, [shared])
+            let node = shown.node(for: shared)
+            XCTAssertEqual(node.evidence.otherApplication, match)
+            XCTAssertTrue(node.removablePaths.isEmpty)
+        }
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let node = AppKeptFilesPresentation(report: decoded, query: "").node(for: shared)
+            let view = AppFileEvidenceView(node: node, embedded: true).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 400, height: 370),
+                appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)))
+            }
+            XCTAssertLessThan(try XCTUnwrap(frames["Matching app"]).maxY, host.bounds.height)
+        }
+    }
+
     func testVisitingNotesKeepsTheNativeListSelectionAndViewport() throws {
         let locations = (0..<40).map { ApplicationInspectionLocation(path: "/Users/sample/Library/Group Containers/group.org.example.\($0)", relation: "entitlement", shared: true, role: "data", state: "kept") }
         let report = ApplicationInspectionReport(application: app, locations: locations, complete: false, issues: [.init(path: "/Users/sample/Library", message: "Partial check")])

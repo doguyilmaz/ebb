@@ -261,6 +261,10 @@ func (i *Inspection) Summary() InspectionSummary {
 			reference := *location.LaunchAgent
 			location.LaunchAgent = &reference
 		}
+		if location.OtherApplication != nil {
+			match := *location.OtherApplication
+			location.OtherApplication = &match
+		}
 		if location.Bytes != nil {
 			value := *location.Bytes
 			location.Bytes = &value
@@ -380,7 +384,7 @@ func (i *Inspection) RetainedBytes() uint64 {
 		}
 	}
 	for _, location := range i.report.Locations {
-		bytes += uint64(512 + len(location.Path) + len(location.Reason))
+		bytes += uint64(512 + len(location.Path) + len(location.Reason) + location.OtherApplication.textBytes())
 	}
 	if components := i.report.Components; components != nil {
 		for _, item := range components.Items {

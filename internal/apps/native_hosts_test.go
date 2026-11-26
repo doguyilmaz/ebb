@@ -127,6 +127,11 @@ func TestNativeHostDiscoveryKeepsUnverifiedAndSharedPrograms(t *testing.T) {
 			if i < 0 || (!got.Locations[i].Uncertain && !got.Locations[i].Shared) || got.Locations[i].KeptBecause == "" {
 				t.Fatalf("unverified connection eligible: %+v", got)
 			}
+			match := got.Locations[i].OtherApplication
+			if change == "duplicate-app" && (match == nil || filepath.Base(match.Path) != "Second.app" || match.Kind != "same-identifier") ||
+				change != "duplicate-app" && match != nil {
+				t.Fatalf("browser registration association: %+v", match)
+			}
 		})
 	}
 }

@@ -1,4 +1,5 @@
 import AppKit
+import EbbCore
 import SwiftUI
 
 struct AppFileEvidenceView: View {
@@ -23,6 +24,7 @@ struct AppFileEvidenceView: View {
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let reason = node.keptReason { AppFileKeptReason(text: reason) }
+                    if let match = node.evidence.otherApplication { matchingApplication(match) }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(node.evidence.title).font(EbbTheme.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
                         Text(node.evidence.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
@@ -96,8 +98,37 @@ struct AppFileEvidenceView: View {
         }
     }
 
+    private func matchingApplication(_ match: ApplicationRelatedMatch) -> some View {
+        let label: String
+        switch match.kind {
+        case "same-identifier": label = "Same bundle identifier"
+        case "location-rule": label = "Also matches this location"
+        case "documented-overlap": label = "Known app location overlaps"
+        case "program-location": label = "Contains the configured program"
+        default: label = "Also associated with this location"
+        }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text("Matching app").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if showsCopyAction {
+                    Button("Copy app path") { copyPath(match.path, to: .general) }
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                }
+            }.font(EbbTheme.caption)
+            Text(match.name).font(EbbTheme.body.weight(.medium)).lineLimit(2).truncationMode(.middle).help(match.name)
+            Text(label + " · " + match.bundleId).lineLimit(2).truncationMode(.middle)
+                .accessibilityLabel(label + ", " + match.bundleId).help(match.bundleId)
+            Text(match.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(match.path)
+        }.font(EbbTheme.caption)
+    }
+
     func copyLocation(to pasteboard: NSPasteboard) {
         guard let path = node.path else { return }
+        copyPath(path, to: pasteboard)
+    }
+
+    private func copyPath(_ path: String, to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
         pasteboard.setString(path, forType: .string)
     }

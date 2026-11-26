@@ -367,6 +367,13 @@ export interface LaunchAgentReference {
   scope?: string;
 }
 
+export interface RelatedApplicationMatch {
+  name: string;
+  path: string;
+  bundleId: string;
+  kind: string;
+}
+
 export interface InspectedLocation {
   path: string;
   relation: string;
@@ -376,6 +383,7 @@ export interface InspectedLocation {
   nativeHost?: NativeHostReference | null;
   containerMetadata?: ContainerMetadataReference | null;
   launchAgent?: LaunchAgentReference | null;
+  otherApplication?: RelatedApplicationMatch | null;
   role: string;
   state: string;
   bytes?: number | null;

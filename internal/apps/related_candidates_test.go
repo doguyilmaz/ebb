@@ -87,19 +87,22 @@ func TestRelatedDiscoveryPreservesDuplicateAppAndOverlappingClaims(t *testing.T)
 		t.Run(kind, func(t *testing.T) {
 			home := t.TempDir()
 			applications := filepath.Join(home, "Applications")
-			var path, target string
+			var path, target, other string
+			matchKind := "same-identifier"
 			switch kind {
 			case "duplicate-id":
 				path = catalogueBundle(t, applications, "Notely.app", "com.example.Notely")
-				catalogueBundle(t, applications, "Copy.app", "com.example.Notely")
+				other = catalogueBundle(t, applications, "Copy.app", "com.example.Notely")
 				target = filepath.Join(home, "Library/Application Support/Notely")
 			case "known-child":
 				path = catalogueBundle(t, applications, "Google.app", "com.example.Vendor")
-				catalogueBundle(t, applications, "Browser.app", "com.google.Chrome")
+				other = catalogueBundle(t, applications, "Browser.app", "com.google.Chrome")
+				matchKind = "documented-overlap"
 				target = filepath.Join(home, "Library/Application Support/Google")
 			case "known-parent":
 				path = catalogueBundle(t, applications, "Browser.app", "com.google.Chrome")
-				catalogueBundle(t, applications, "Google.app", "com.example.Vendor")
+				other = catalogueBundle(t, applications, "Google.app", "com.example.Vendor")
+				matchKind = "location-rule"
 				target = filepath.Join(home, "Library/Application Support/Google/Chrome")
 			}
 			put(t, filepath.Join(target, "data"), 512)
@@ -112,7 +115,20 @@ func TestRelatedDiscoveryPreservesDuplicateAppAndOverlappingClaims(t *testing.T)
 			if !got.Complete || index < 0 || !got.Locations[index].Shared || got.Locations[index].KeptBecause == "" {
 				t.Fatalf("overlap not kept: %+v", got)
 			}
+			match := got.Locations[index].OtherApplication
+			if match == nil || *match != *applicationMatch(relatedBundle(t, c, other), matchKind) {
+				t.Fatalf("overlapping app evidence: %+v", match)
+			}
 		})
+	}
+}
+
+func TestSharedMatchBudgetNeverDropsProtection(t *testing.T) {
+	out := RelatedCandidates{matchEvidenceBytes: 128 << 10}
+	location := RelatedLocation{}
+	out.recordSharedMatch(&location, &RelatedApplicationMatch{Name: "Other copy", Path: "/Other.app", Kind: "same-identifier"})
+	if !location.Shared || location.OtherApplication != nil {
+		t.Fatalf("oversized optional evidence changed protection: %+v", location)
 	}
 }
 
@@ -353,7 +369,7 @@ func BenchmarkRelatedClaimCheck(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		shared, err := claimedByAnother(ctx, home, path, claims)
-		if err != nil || shared {
+		if err != nil || shared != nil {
 			b.Fatalf("claim check: %v %v", shared, err)
 		}
 	}

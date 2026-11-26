@@ -12,7 +12,8 @@ struct AppKeptFilesPresentation {
             let presentation = InspectedAppFilePresentation(location: location)
             let evidence = AppFileEvidence(location: location)
             return [location.path, presentation.title, presentation.detail, presentation.group.rawValue,
-             location.reason ?? "", location.keptBecause ?? "", evidence.title, evidence.target ?? "", evidence.identifier ?? "", evidence.serviceLabel ?? "", evidence.conflictingConfiguration ?? ""]
+             location.reason ?? "", location.keptBecause ?? "", evidence.title, evidence.target ?? "", evidence.identifier ?? "", evidence.serviceLabel ?? "", evidence.conflictingConfiguration ?? "",
+             location.otherApplication?.name ?? "", location.otherApplication?.path ?? "", location.otherApplication?.bundleId ?? ""]
                 .contains { $0.localizedStandardContains(term) }
         }
     }

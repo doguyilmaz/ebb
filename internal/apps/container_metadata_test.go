@@ -86,6 +86,11 @@ func TestContainerMetadataKeepsSharedAndIncompleteCatalogues(t *testing.T) {
 			if index < 0 || (!got.Locations[index].Shared && !got.Locations[index].Uncertain) || got.Locations[index].KeptBecause == "" {
 				t.Fatalf("unsafe candidate: %+v", got)
 			}
+			match := got.Locations[index].OtherApplication
+			if variant == "duplicate" && (match == nil || filepath.Base(match.Path) != "Second.app" || match.Kind != "same-identifier") ||
+				variant == "incomplete" && match != nil {
+				t.Fatalf("container association: %+v", match)
+			}
 		})
 	}
 }

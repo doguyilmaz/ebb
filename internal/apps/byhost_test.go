@@ -190,7 +190,7 @@ func BenchmarkRelatedByHostClaimCheck(b *testing.B) {
 	b.ResetTimer()
 	for range b.N {
 		shared, err := claimedByAnother(context.Background(), home, path, claims)
-		if err != nil || shared {
+		if err != nil || shared != nil {
 			b.Fatalf("claim check: %v %v", shared, err)
 		}
 	}

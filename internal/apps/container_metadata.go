@@ -150,17 +150,18 @@ func discoverContainerMetadata(parent context.Context, out *RelatedCandidates, c
 		if identifier != out.bundle.BundleID {
 			continue
 		}
-		if len(out.Locations) >= 512 || *retained+len(path)+len(metadataPath)+len(identifier) > 1<<20 {
+		cost := len(path) + len(metadataPath) + len(identifier)
+		if len(out.Locations) >= 512 || *retained+cost > 1<<20 {
 			issue(display, "App-data discovery reached its result budget.")
 			break
 		}
 		location := RelatedLocation{Path: path, Relation: "container-metadata", ContainerMetadata: &ContainerMetadataReference{Identifier: identifier, MetadataPath: metadataPath}, Uncertain: !catalogue.Complete || out.absent != nil}
 		for _, sibling := range catalogue.Bundles {
-			if sibling.stamp.directory.device == out.bundle.stamp.directory.device && sibling.stamp.directory.inode == out.bundle.stamp.directory.inode {
+			if sameBundleDirectory(sibling, out.bundle) {
 				continue
 			}
 			if strings.EqualFold(sibling.BundleID, identifier) {
-				location.Shared = true
+				out.recordSharedMatch(&location, applicationMatch(sibling, "same-identifier"))
 				break
 			}
 		}
@@ -186,7 +187,7 @@ func discoverContainerMetadata(parent context.Context, out *RelatedCandidates, c
 			break
 		}
 		proofBytes += charge
-		*retained += len(path) + len(metadataPath) + len(identifier)
+		*retained += cost
 		seen[path] = true
 		out.Locations = append(out.Locations, location)
 		out.containers = append(out.containers, record)

@@ -24,6 +24,19 @@ type RelatedLocation struct {
 	NativeHost        *NativeHostReference        `json:"nativeHost,omitempty"`
 	ContainerMetadata *ContainerMetadataReference `json:"containerMetadata,omitempty"`
 	LaunchAgent       *LaunchAgentReference       `json:"launchAgent,omitempty"`
+	OtherApplication  *RelatedApplicationMatch    `json:"otherApplication,omitempty"`
+}
+
+// Keep the protection even when the optional explanation exceeds the report budget.
+func (c *RelatedCandidates) recordSharedMatch(location *RelatedLocation, match *RelatedApplicationMatch) {
+	if match == nil {
+		return
+	}
+	location.Shared = true
+	if size := match.textBytes(); c.matchEvidenceBytes+size <= 128<<10 {
+		location.OtherApplication = match
+		c.matchEvidenceBytes += size
+	}
 }
 
 type RelatedCandidates struct {
@@ -37,6 +50,7 @@ type RelatedCandidates struct {
 	bundle                 Bundle
 	catalogue              CatalogueProof
 	signature              AppSignature
+	matchEvidenceBytes     int
 	absent                 *AbsentApplication
 	nativeHosts            []nativeHostProof
 	containers             []containerMetadataProof
@@ -249,11 +263,11 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 		historicalUncertain := absent != nil && (relation != "identifier" || relatedWithin(path, filepath.Join(home, "Library", "Application Scripts")) || relatedWithin(path, filepath.Join(home, "Library", "LaunchAgents")))
 		location := RelatedLocation{Path: path, Relation: relation, Shared: shared, Uncertain: !catalogue.Complete || historicalUncertain || unrecognizedHost, LaunchAgent: agent.reference}
 		if !location.Shared {
-			var err error
-			location.Shared, err = claimedByAnother(ctx, home, path, claims)
+			match, err := claimedByAnother(ctx, home, path, claims)
 			if err != nil {
 				return err
 			}
+			out.recordSharedMatch(&location, match)
 		}
 		switch {
 		case shared:
