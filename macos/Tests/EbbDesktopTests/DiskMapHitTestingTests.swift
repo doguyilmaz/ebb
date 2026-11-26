@@ -25,9 +25,16 @@ final class DiskMapHitTestingTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         XCTAssertEqual(view.regions.count, 240)
         let parent = try XCTUnwrap(view.regions.first)
-        XCTAssertEqual(parent.shapeBounds.maxX, 398.5)
         XCTAssertTrue(parent.isBranch)
+        XCTAssertLessThan(parent.shapeBounds.width, view.bounds.width * 0.3)
+        let parentHit = try XCTUnwrap(view.region(at: CGPoint(x: parent.shapeBounds.midX, y: parent.shapeBounds.midY)))
+        opened = nil
+        view.perform(.init(generation: view.generation, key: view.regions[parentHit].part.layerKey), keyboard: false)
+        XCTAssertEqual(opened, "/DenseMap/Workspace-1")
         let leaf = try XCTUnwrap(view.regions.first { $0.part.path == "/DenseMap/Workspace-1/Project-1.bin" })
+        XCTAssertGreaterThan(leaf.shapeBounds.width, view.bounds.width * 0.7)
+        XCTAssertEqual(leaf.shapeBounds.minY, parent.shapeBounds.minY, accuracy: 0.001)
+        XCTAssertEqual(leaf.shapeBounds.height, view.bounds.height / 228 - 3, accuracy: 0.001)
         let file = try XCTUnwrap(view.region(at: CGPoint(x: leaf.shapeBounds.midX, y: leaf.shapeBounds.midY)))
         var inspected: String?
         view.inspect = { inspected = $0 }
@@ -46,9 +53,10 @@ final class DiskMapHitTestingTests: XCTestCase {
         XCTAssertTrue(dense.contains(CGPoint(x: 780, y: 150)))
         let readable = try XCTUnwrap(regions.first { $0.part.path == "/DenseMap/Readable" })
         XCTAssertTrue(readable.isBranch)
-        XCTAssertEqual(readable.shapeBounds.maxX, 398.5)
+        XCTAssertLessThan(readable.shapeBounds.width, 240)
         let last = try XCTUnwrap(regions.last)
         XCTAssertTrue(last.contains(CGPoint(x: 780, y: 525)))
+        XCTAssertEqual(last.shapeBounds.height, 147, accuracy: 0.001)
         XCTAssertFalse(dense.contains(CGPoint(x: 780, y: 525)))
     }
 

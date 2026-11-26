@@ -45,6 +45,26 @@ final class BrowseHierarchyLayoutTests: XCTestCase {
                     XCTAssertTrue(layers.allSatisfy { $0.opacity == 1 })
                     XCTAssertEqual(layers[0].nameText?.truncationMode, .middle)
                     XCTAssertTrue(row.linkedHighlight)
+                    if mode == .icicle {
+                        let parent = try XCTUnwrap(map.regions.first { $0.isBranch })
+                        XCTAssertLessThan(parent.shapeBounds.width, map.bounds.width / 3)
+                        let names = try layers.map { try XCTUnwrap($0.nameText) }
+                        let values = layers.map(\.sizeText)
+                        XCTAssertEqual(values.compactMap { $0 }.count, paths.count)
+                        for ((path, name), amount) in zip(zip(paths, names), values) {
+                            guard let amount else { continue }
+                            let region = try XCTUnwrap(map.regions.first { $0.part.path == path })
+                            XCTAssertFalse(amount.isHidden)
+                            XCTAssertEqual(amount.string as? String, DiskFormat.bytes(region.part.node.alloc))
+                            XCTAssertEqual(amount.alignmentMode, .right)
+                            XCTAssertEqual(amount.frame.minY, name.frame.minY, accuracy: 0.001)
+                            XCTAssertGreaterThan(amount.frame.minX, name.frame.maxX)
+                            XCTAssertTrue(region.labelRect.contains(amount.frame))
+                        }
+                        if let first = values.first ?? nil, let last = values.last ?? nil {
+                            XCTAssertEqual(first.frame.maxX, last.frame.maxX, accuracy: 0.001)
+                        }
+                    }
                 }
             }
         }

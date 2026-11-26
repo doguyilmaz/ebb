@@ -52,14 +52,16 @@ enum DiskMapGeometry {
         }
         guard deepest > 0 else { return [] }
 
-        let columnWidth = bounds.width / CGFloat(deepest)
+        // Leave the widest lane to terminal items. Byte share still maps to
+        // height, and short branches can fill the remaining width.
+        let ancestorWidth = min(204, bounds.width / CGFloat(deepest + 1))
         return visible.indices.map { index in
             let (part, y, height) = visible[index]
             let next = index + 1
             // Parts are in preorder and a child cannot be taller than its parent.
             let isBranch = next < visible.endIndex && visible[next].part.depth > part.depth
-            let left = CGFloat(part.depth - 1) * columnWidth
-            let right = isBranch ? CGFloat(part.depth) * columnWidth : bounds.maxX
+            let left = CGFloat(part.depth - 1) * ancestorWidth
+            let right = isBranch ? CGFloat(part.depth) * ancestorWidth : bounds.maxX
             let rect = CGRect(x: left, y: y, width: right - left, height: height).insetBy(dx: inset, dy: inset)
             let labelInset: CGFloat = rect.height < 36 ? 2 : 8
             return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil),

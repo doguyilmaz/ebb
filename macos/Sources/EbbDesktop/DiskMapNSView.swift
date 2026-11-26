@@ -298,7 +298,9 @@ final class DiskMapNSView: NSView {
         let rectangular = configuration.mode != .sunburst
         let fontSize: CGFloat = compact ? 12 : rectangular ? 14 : 13
         let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
-        let wraps = rectangular && rect.width >= 140 && rect.height >= 70
+        let inline = inlineColumnSize(region, configuration: configuration, fontSize: fontSize)
+        let nameWidth = inline.map { rect.width - $0.width - 10 } ?? rect.width
+        let wraps = inline == nil && rectangular && rect.width >= 140 && rect.height >= 70
         let measured = wraps ? (region.part.node.mapTitle as NSString).boundingRect(
             with: CGSize(width: rect.width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
@@ -309,18 +311,38 @@ final class DiskMapNSView: NSView {
         label.isWrapped = wraps
         label.truncationMode = rectangular ? .middle : .end
         label.foregroundColor = ink; label.contentsScale = scale; label.setAffineTransform(.identity)
-        label.frame = CGRect(x: rect.minX, y: compact ? rect.midY - nameHeight / 2 : rect.minY, width: rect.width, height: nameHeight)
+        let y = compact ? rect.midY - nameHeight / 2 : rect.minY
+        label.frame = CGRect(x: rect.minX, y: y, width: nameWidth, height: nameHeight)
         label.alignmentMode = configuration.mode == .sunburst ? .center : .left
         if configuration.mode == .sunburst { label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation)) }
-        guard region.showsSize, rect.height >= nameHeight + 4 + 19 else {
+        guard inline != nil || (region.showsSize && rect.height >= nameHeight + 4 + 19) else {
             shape.sizeText?.isHidden = true
             return
         }
         let value = shape.showSizeText()
-        value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
-        value.font = NSFont.systemFont(ofSize: rectangular ? 13 : 12); value.fontSize = rectangular ? 13 : 12
         value.foregroundColor = ink; value.contentsScale = scale
-        value.frame = CGRect(x: rect.minX, y: rect.minY + nameHeight + 4, width: rect.width, height: 19)
+        if let inline {
+            value.string = inline.text
+            value.font = inline.font; value.fontSize = inline.font.pointSize
+            value.alignmentMode = .right
+            value.frame = CGRect(x: rect.maxX - inline.width, y: y, width: inline.width, height: nameHeight)
+        } else {
+            value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
+            let font = NSFont.systemFont(ofSize: rectangular ? 13 : 12)
+            value.font = font; value.fontSize = font.pointSize
+            value.alignmentMode = .left
+            value.frame = CGRect(x: rect.minX, y: rect.minY + nameHeight + 4, width: rect.width, height: 19)
+        }
+    }
+
+    private func inlineColumnSize(_ region: DiskMapRegion, configuration: DiskMapConfiguration, fontSize: CGFloat)
+        -> (text: String, font: NSFont, width: CGFloat)? {
+        guard configuration.mode == .icicle, !region.isBranch, region.labelRect.width >= 152 else { return nil }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
+        let text = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
+        let width = ceil((text as NSString).size(withAttributes: [.font: font]).width) + 4
+        guard region.labelRect.width - width >= 100 else { return nil }
+        return (text, font, width)
     }
 
     override func updateTrackingAreas() {

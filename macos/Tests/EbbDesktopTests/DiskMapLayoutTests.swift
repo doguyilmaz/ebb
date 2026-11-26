@@ -36,12 +36,18 @@ struct DiskMapLayoutTests {
                             let layer = native.regionLayers[index]
                             if let label = layer.nameText, !label.isHidden {
                                 #expect(region.labelRect.insetBy(dx: -0.1, dy: -0.1).contains(label.frame))
-                                #expect(label.fontSize == 14)
+                                let compact = mode == .icicle && region.labelRect.height < 24
+                                #expect(label.fontSize == (compact ? 12 : 14))
                             }
                             if let size = layer.sizeText, !size.isHidden {
                                 let label = try #require(layer.nameText)
                                 #expect(region.labelRect.insetBy(dx: -0.1, dy: -0.1).contains(size.frame))
-                                #expect(size.frame.minY > label.frame.maxY)
+                                if size.alignmentMode == .right {
+                                    #expect(mode == .icicle && !region.isBranch)
+                                    #expect(size.frame.minY == label.frame.minY && size.frame.minX > label.frame.maxX)
+                                } else {
+                                    #expect(size.frame.minY > label.frame.maxY)
+                                }
                             }
                         }
                     }
