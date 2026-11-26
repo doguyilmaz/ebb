@@ -6,6 +6,7 @@ struct DashboardScanHeader: View {
     let showsSavedScan: Bool
     let canChooseLocation: Bool
     var chooseLocation: (() -> Void)?
+    var retry: SavedLocationRetryButton? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -15,6 +16,10 @@ struct DashboardScanHeader: View {
                 if let chooseLocation {
                     Button("Choose a location…", action: chooseLocation)
                         .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        .fixedSize().disabled(!canChooseLocation)
+                }
+                if let retry {
+                    retry.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
                         .fixedSize().disabled(!canChooseLocation)
                 }
             }.font(.system(size: 13, weight: .medium)).frame(height: 19)

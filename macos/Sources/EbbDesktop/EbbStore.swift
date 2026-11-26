@@ -418,7 +418,12 @@ final class EbbStore: ObservableObject {
         } catch EbbClientError.http(let status, _, _) where requiresBinding && (status == 404 || status == 405) {
             if self.client === client, !Task.isCancelled { error = "Update the background service before scanning this location. Your previous results are still available." }
         } catch EbbClientError.http(_, _, let code) where requiresBinding && (code == "scan-location-changed" || code == "scan-location-unavailable") {
-            if self.client === client, !Task.isCancelled { liveScan.notice = .locationUnavailable(location) }
+            guard self.client === client, !Task.isCancelled else { return }
+            liveScan.notice = .locationUnavailable(location)
+            if let saved = status?.last, saved.root == location, markSavedLocationUnavailable(saved),
+               saved != previous || saved.rootIdentity != identity {
+                checkSavedLocation(on: client, recovering: .unavailable(saved.root))
+            }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
             if self.client === client, !Task.isCancelled { liveScan.notice = .operationBusy }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "engine-updating" {

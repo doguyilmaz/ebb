@@ -148,7 +148,7 @@ final class OverviewWindowLayoutTests: XCTestCase {
         defer { recoveryWindow.contentView = nil }
         let anchors = ["SampleDisk", "scanned", "Largest items", "Cleanup review", "More about this scan"]
         let before = try RenderedViewText.frames(in: normal, labels: anchors)
-        let after = try RenderedViewText.frames(in: recovery, labels: anchors + ["Showing saved scan", "Choose a location"])
+        let after = try RenderedViewText.frames(in: recovery, labels: anchors + ["Showing saved scan", "Choose a location", "Browse files", "Browse saved map", "Check connection"])
         for anchor in anchors {
             let original = try XCTUnwrap(before[anchor], anchor)
             let final = try XCTUnwrap(after[anchor], anchor)
@@ -156,6 +156,9 @@ final class OverviewWindowLayoutTests: XCTestCase {
             XCTAssertEqual(original.minY, final.minY, accuracy: 1, anchor)
         }
         XCTAssertNotNil(after["Showing saved scan"])
+        XCTAssertNotNil(after["Browse files"])
+        XCTAssertNil(after["Browse saved map"])
+        XCTAssertNil(after["Check connection"])
         XCTAssertLessThan(try XCTUnwrap(after["Choose a location"]).maxY, try XCTUnwrap(after["SampleDisk"]).minY)
         XCTAssertFalse(SourcesFixture.views(recovery).contains { $0 is NSScrollView })
     }
@@ -164,17 +167,22 @@ final class OverviewWindowLayoutTests: XCTestCase {
         let longName = "Studio Archive – Original deliverables 東京 " + String(repeating: "ProjectArchive", count: 10) + " Final 2026"
         for scheme in [ColorScheme.light, .dark] {
             let store = try OverviewFixture.store(slice: DenseDiskMapFixture.slice(rootName: longName))
-            store.liveScan.notice = .locationUnavailable(try XCTUnwrap(store.status?.last?.root))
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.liveScan.savedLocationIssue = .unavailable(try XCTUnwrap(store.status?.last?.root))
             let (host, window) = AppLibraryFixture.mount(OverviewView(store: store)
                 .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme),
                 size: CGSize(width: 1112, height: 704), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             try capture(host, name: "storage-long-saved-\(scheme == .dark ? "dark" : "light")")
-            let words = try RenderedViewText.frames(in: host, labels: ["Showing saved scan", "Choose a location", "scanned", "free on disk at last scan", "Disk details"])
+            let words = try RenderedViewText.frames(in: host, labels: ["Showing saved scan", "Choose a location", "Check connection", "Browse saved map", "scanned", "free on disk at last scan", "Disk details"])
             let scope = try XCTUnwrap(words["scanned"])
             let capacity = try XCTUnwrap(words["free on disk at last scan"])
             XCTAssertLessThan(scope.maxX, capacity.minX)
             XCTAssertLessThan(try XCTUnwrap(words["Choose a location"]).maxX, capacity.minX)
+            let retry = try XCTUnwrap(words["Check connection"])
+            XCTAssertLessThan(try XCTUnwrap(words["Choose a location"]).maxX, retry.minX)
+            XCTAssertLessThan(retry.maxX, capacity.minX)
+            XCTAssertNotNil(words["Browse saved map"])
             XCTAssertNotNil(words["Disk details"])
             XCTAssertNotNil(words["Showing saved scan"])
             XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })

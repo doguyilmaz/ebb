@@ -120,6 +120,60 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test func rejectedSavedScanDisablesLiveActionsUntilTheSameIdentityIsVerified() async throws {
+        for matches in [true, false] {
+            try await fixture { store, _, token in
+                let saved = try #require(store.status?.last)
+                store.engineCapabilities.insert("bound-scan-root-v1")
+                store.selectedPaths = ["/chosen/old-file"]
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/scans", status: 409,
+                    data: Data(#"{"error":"missing or replaced","code":"scan-location-changed"}"#.utf8))
+                await store.scanSavedLocation(full: true)
+                #expect(store.currentSavedLocationIssue == .unavailable(saved.root))
+                #expect(store.status?.last == saved)
+                #expect(store.selectedPaths == ["/chosen/old-file"])
+
+                let response = matches ? #"{"path":"/chosen","identity":"saved-identity"}"#
+                    : #"{"error":"replacement","code":"scan-location-changed"}"#
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                    status: matches ? 200 : 409, data: Data(response.utf8))
+                store.recheckSavedLocation()
+                await store.savedLocationCheck?.value
+                #expect(store.currentSavedLocationIssue == (matches ? nil : .changed(saved.root)))
+                #expect(store.savedLocationNeedsChoice != matches)
+                #expect(store.status?.last == saved && store.selectedPaths == ["/chosen/old-file"])
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(requests.map(\.path) == ["/api/v1/storage/scans", "/api/v1/storage/selection"])
+                let probe = try JSONDecoder().decode([String: String].self, from: #require(requests.last).body)
+                #expect(probe["path"] == saved.root && probe["expectedRootIdentity"] == saved.rootIdentity)
+            }
+        }
+    }
+
+    @Test func failedScanStatusAtTheSamePathRechecksTheSavedIdentity() async throws {
+        try await fixture { store, _, token in
+            let original = try #require(store.status)
+            let saved = try #require(original.last)
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
+            store.accept(Status(version: original.version, scan: ScanState(running: false, root: saved.root,
+                error: "a scan at this path was refused", errorCode: "scan-location-changed"), last: saved,
+                defaultRoot: original.defaultRoot, fullDiskAccess: original.fullDiskAccess, access: original.access,
+                askAvailable: false, sandboxed: true))
+            let verification = try #require(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+            #expect(store.currentSavedLocationIssue == .unavailable(saved.root))
+            #expect(store.liveScan.checkingSavedLocation)
+            await gate.release()
+            await verification.value
+            #expect(store.currentSavedLocationIssue == nil && store.liveScan.notice == nil)
+            #expect(!store.savedLocationNeedsChoice && store.status?.last == saved)
+            #expect(await ReviewFixtureTransport.shared.requests(token).map(\.path) == ["/api/v1/storage/selection"])
+        }
+    }
+
     @Test func repeatedlyUnavailableBoundScanKeepsTheSavedResultAndSelection() async throws {
         try await fixture { store, _, token in
             let previous = try #require(store.status?.last)
@@ -133,6 +187,7 @@ struct BoundScanCommandTests {
             for _ in 0..<2 {
                 await store.scan(root: folder, expectedRootIdentity: "travel-identity")
                 #expect(store.liveScan.notice == .locationUnavailable(folder))
+                #expect(store.currentSavedLocationIssue == nil && !store.savedLocationNeedsChoice)
                 #expect(store.status?.last == previous && store.resultsRevision == revision)
                 #expect(store.selectedPaths == selection && store.error == nil)
                 #expect(store.busyAction == nil && store.liveScan.command == .idle)

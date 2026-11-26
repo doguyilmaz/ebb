@@ -43,11 +43,19 @@ extension EbbStore {
         if liveScan.savedLocationIssue != issue { liveScan.savedLocationIssue = issue }
     }
 
+    @discardableResult
+    func markSavedLocationUnavailable(_ saved: Meta) -> Bool {
+        guard status?.last == saved, saved.rootIdentity?.isEmpty == false, currentSavedLocationIssue == nil else { return false }
+        resetSavedLocationCheck(keeping: .unavailable(saved.root))
+        return true
+    }
+
     func checkSavedLocation(on owner: EbbClient, recovering earlierIssue: SavedLocationIssue? = nil) {
         guard client === owner, engineCapabilities.contains("bound-scan-root-v1"), let saved = status?.last,
               let identity = saved.rootIdentity, !identity.isEmpty else { return }
         savedLocationCheck?.cancel()
         let recovering = earlierIssue != nil
+        let earlierNotice = liveScan.notice
         if liveScan.checkingSavedLocation != recovering { liveScan.checkingSavedLocation = recovering }
         savedLocationCheck = Task { [weak self] in
             defer {
@@ -81,6 +89,9 @@ extension EbbStore {
                 }
             } else if liveScan.savedLocationIssue == nil, let issue {
                 liveScan.savedLocationIssue = issue
+            } else if issue == nil, liveScan.savedLocationIssue == nil,
+                      earlierNotice == .locationUnavailable(saved.root), liveScan.notice == earlierNotice {
+                liveScan.notice = nil
             }
         }
     }

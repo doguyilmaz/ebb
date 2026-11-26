@@ -119,9 +119,21 @@ min_target = "1MiB"
             print("ok    home-relative findings retained through canonical bound scan and rescan")
             moved = home / "Documents.original"
             folder.rename(moved)
+            probe = {"path": str(folder), "expectedRootIdentity": identity}
+            code, unavailable = request(base, token, "POST", "/storage/selection", probe)
+            check(code == 409 and unavailable.get("code") == "scan-location-unavailable", "missing saved folder reported as available")
+            moved.rename(folder)
+            code, returned = request(base, token, "POST", "/storage/selection", probe)
+            check(code == 200 and returned.get("identity") == identity, "same folder failed the saved identity check on return")
+            check(settled(base, token).get("last") == previous, "connection check changed the saved scan")
+            print("ok    missing folder and matching return distinguished without rescanning")
+
+            folder.rename(moved)
             folder.mkdir()
             replacement = b"replacement must not become the selected result"
             (folder / "replacement.bin").write_bytes(replacement)
+            code, changed = request(base, token, "POST", "/storage/selection", probe)
+            check(code == 409 and changed.get("code") == "scan-location-changed", "connection check accepted the replacement")
             code, _ = request(base, token, "POST", "/storage/scans", {"root": str(folder), "expectedRootIdentity": identity, "full": False})
             check(code == 202, "stale selection admission failed unexpectedly")
             rejected = settled(base, token)
