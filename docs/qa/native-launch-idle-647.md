@@ -27,3 +27,5 @@ The idle interval started three seconds after the folder map was observed and la
 Both processes recorded zero attributed idle writes on every run. Desktop reads reached 280 KiB on 646 and 16 KiB on 647. The helper recorded zero reads during the idle intervals. The median interrupt wakeup counts were 9 → 8 for the desktop and 26 → 21 for the helper. The fixture files and saved snapshots matched their original fingerprints, the helper and its server record were gone after all 12 launches, and both original packages passed strict signature verification.
 
 This measurement covers saved-workspace launch and short idle. Sustained CPU and memory, frame pacing, leak attribution and actual scan or file operation time need their own measurements. [Raw samples](native-launch-idle-647.json).
+
+The larger twelve-pair launch follow-up did not reproduce the startup difference. Build 648 now records startup phases inside the app. [Follow-up measurements](native-launch-timing-648.md).

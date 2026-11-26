@@ -51,6 +51,7 @@ struct DashboardMapView: View {
                         SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: enter, cleanupSelection: $store.selectedPaths, inspect: details, escape: { store.expandedChart = nil }, showContents: contents, allowsLiveFileActions: allowsFiles)
                     } else {
                         OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: enter, cleanupSelection: $store.selectedPaths, inspect: details, showContents: contents, allowsLiveFileActions: allowsFiles)
+                            .onAppear { StartupTiming.mark(.folderMapAppeared) }
                     }
                 }.disabled(!current).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if phase == .pending {

@@ -7,6 +7,8 @@ struct EbbDesktopApp: App {
     @StateObject private var store = EbbStore()
     @NSApplicationDelegateAdaptor(EbbAppDelegate.self) private var delegate
 
+    init() { StartupTiming.mark(.appInitialized) }
+
     var body: some Scene {
         WindowGroup("ebb") {
             DesktopView(store: store)

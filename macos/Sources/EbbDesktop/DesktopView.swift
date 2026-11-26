@@ -18,14 +18,16 @@ struct DesktopView: View {
         Group {
             switch store.connection {
             case .opening:
-                EbbOpeningView()
+                EbbOpeningView().onAppear { StartupTiming.mark(.openingAppeared) }
             case .failed(let message):
                 EmptyState(title: "ebb could not open", message: message, symbol: "exclamationmark.triangle") {
                     Button("Try again") { Task { await store.connect() } }.buttonStyle(EbbButtonStyle(tone: .primary))
                     Button("Background service…") { store.showServiceSettings = true }.disabled(store.reviewPlan != nil)
                 }
             case .ready:
-                EbbWorkspaceView(store: store).task(id: store.section) { await store.load() }
+                EbbWorkspaceView(store: store)
+                    .onAppear { StartupTiming.mark(.workspaceAppeared) }
+                    .task(id: store.section) { await store.load() }
                     .task(id: "\(store.status?.last?.id ?? "")|\(activation)") { await store.refreshCapacity() }
                     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                         store.capacityState.invalidate()

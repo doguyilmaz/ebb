@@ -16,6 +16,7 @@ struct NativeLaunchProbe {
         var idle: [IdleObservation]?
         var cpuTimebase: CPUTimebase?
         var navigation: [NativeNavigationProbe.Observation]?
+        var appTimingMS: [String: Double]?
     }
 
     private struct WindowObservation: Encodable {
@@ -99,6 +100,7 @@ struct NativeLaunchProbe {
         case usage, accessibilityUnavailable, helperAlreadyRunning
         case missingMilestone, unexpectedWorkspace, appDidNotExit, helperDidNotExit
         case cpuTimebaseUnavailable, processCountersUnavailable(Int32), processChangedDuringSampling
+        case invalidAppTiming, missingAppTiming(String)
     }
 
     static func main() async {
@@ -111,11 +113,12 @@ struct NativeLaunchProbe {
 
     private static func run() async throws {
         let args = CommandLine.arguments
-        guard (6...8).contains(args.count),
+        let recordAppTiming = args.count == 9 && args[8] == "app-timing"
+        guard ((6...8).contains(args.count) || recordAppTiming),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
-              let navigationCycles = args.count == 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
-              navigationCycles == 0 || (idleSeconds == 0 && args[4] == "saved")
+              let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
+              navigationCycles == 0 || (!recordAppTiming && idleSeconds == 0 && args[4] == "saved")
         else { throw Failure.usage }
         guard AXIsProcessTrusted(), !NSScreen.screens.isEmpty else { throw Failure.accessibilityUnavailable }
 
@@ -126,9 +129,11 @@ struct NativeLaunchProbe {
 
         let arguments = ["-ApplePersistenceIgnoreState", "YES"]
         let environment = ProcessInfo.processInfo.environment.merging([
-            "EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": String(port), "TMPDIR": args[5]
+            "EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": String(port), "TMPDIR": args[5],
+            "EBB_STARTUP_TIMING": recordAppTiming ? "1" : "0"
         ]) { _, value in value }
         let saved = args[4] == "saved"
+        let appOutput = recordAppTiming ? Pipe() : nil
         let start = ProcessInfo.processInfo.systemUptime
         let process: DesktopProcess
         if navigationCycles > 0 {
@@ -145,7 +150,7 @@ struct NativeLaunchProbe {
             direct.arguments = arguments
             direct.environment = environment
             direct.standardInput = FileHandle.nullDevice
-            direct.standardOutput = FileHandle.standardError
+            direct.standardOutput = appOutput.map { $0 as Any } ?? FileHandle.standardError
             try direct.run()
             process = .direct(direct)
         }
@@ -216,8 +221,35 @@ struct NativeLaunchProbe {
         guard finished else { throw Failure.appDidNotExit }
         guard kill(helperPID, 0) == -1, errno == ESRCH,
               !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperDidNotExit }
+        if let appOutput {
+            sample.appTimingMS = try appTiming(try appOutput.fileHandleForReading.readToEnd() ?? Data(),
+                                               startedAt: start, saved: saved)
+        }
         let data = try JSONEncoder().encode(sample)
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    private static func appTiming(_ data: Data, startedAt: Double, saved: Bool) throws -> [String: Double] {
+        var timings: [String: Double] = [:]
+        let stoppedAt = ProcessInfo.processInfo.systemUptime
+        for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) {
+            guard line.hasPrefix("ebb-startup ") else { continue }
+            let fields = line.split(separator: " ")
+            guard fields.count == 3, let uptime = Double(fields[2]),
+                  uptime >= startedAt, uptime <= stoppedAt, timings[String(fields[1])] == nil
+            else { throw Failure.invalidAppTiming }
+            timings[String(fields[1])] = (uptime - startedAt) * 1000
+        }
+        var ordered = ["appInitialized", "connectionStarted", "engineConnected", "statusDecoded", "connectionReady", "workspaceAppeared"]
+        if saved { ordered.append("folderMapAppeared") }
+        var previous = 0.0
+        for milestone in ordered {
+            guard let time = timings[milestone] else { throw Failure.missingAppTiming(milestone) }
+            guard time >= previous else { throw Failure.invalidAppTiming }
+            previous = time
+        }
+        guard saved || timings["folderMapAppeared"] == nil else { throw Failure.invalidAppTiming }
+        return timings
     }
 
     private static func sampleIdle(_ process: DesktopProcess, helperPID: Int32, startAt: Double,

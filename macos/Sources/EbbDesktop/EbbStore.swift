@@ -260,6 +260,7 @@ final class EbbStore: ObservableObject {
     }
 
     private func openConnection() async {
+        StartupTiming.mark(.connectionStarted)
         connection = .opening
         do {
             await stopConnectionReads()
@@ -267,7 +268,9 @@ final class EbbStore: ObservableObject {
             let client: EbbClient
             if let connectionProvider { client = try await connectionProvider() }
             else { client = try await launcher.connect() }
+            StartupTiming.mark(.engineConnected)
             let initial: Status = try await client.get("/status?connection=1")
+            StartupTiming.mark(.statusDecoded)
             let currentDuplicates: DuplicatesState?
             let capabilities: Set<String>
             if let snapshot = initial.connection {
@@ -302,6 +305,7 @@ final class EbbStore: ObservableObject {
             accept(initial)
             duplicates = currentDuplicates
             connection = .ready(client)
+            StartupTiming.mark(.connectionReady)
             checkSavedLocation(on: client)
             if watchesRemovedApps, supportsAppObservation, applicationObservationMayRead { removedApps.start(client: client, paths: appsState.chosenPaths) }
             observe(client)

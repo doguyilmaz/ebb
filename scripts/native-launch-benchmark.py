@@ -99,6 +99,23 @@ def sample_summary(samples):
     }
 
 
+def app_timing_summary(samples):
+    phases = (
+        ("initialization", None, "appInitialized"),
+        ("startConnection", "appInitialized", "connectionStarted"),
+        ("connectEngine", "connectionStarted", "engineConnected"),
+        ("fetchAndDecodeStatus", "engineConnected", "statusDecoded"),
+        ("publishConnection", "statusDecoded", "connectionReady"),
+        ("mountWorkspace", "connectionReady", "workspaceAppeared"),
+        ("mountFolderMap", "workspaceAppeared", "folderMapAppeared"),
+    )
+    timings = [sample["appTimingMS"] for sample in samples]
+    return {
+        phase: distribution([timing[end] - (timing[start] if start is not None else 0) for timing in timings])
+        for phase, start, end in phases if end in timings[0]
+    }
+
+
 def idle_summary(samples):
     observations = [sample["idle"] for sample in samples]
     timebases = [sample["cpuTimebase"] for sample in samples]
@@ -151,7 +168,7 @@ def stage_app(app, scratch, bundle_id, scenarios):
     }
 
 
-def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0):
+def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, app_timing=False):
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
@@ -175,8 +192,9 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     mode = "empty" if scenario == "empty" else "saved"
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
+                        timing_args = ("app-timing",) if app_timing and fixture_app == staged[0][0] else ()
                         sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch,
-                                                        str(idle_seconds), str(navigation_cycles)))
+                                                        str(idle_seconds), str(navigation_cycles), *timing_args))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations")
                         result = build["scenarios"][scenario]
@@ -194,6 +212,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
             for _, build in staged:
                 for result in build["scenarios"].values():
                     result["summary"] = sample_summary(result["samples"])
+                    if "appTimingMS" in result["samples"][0]:
+                        result["appTimingSummaryMS"] = app_timing_summary(result["samples"])
                     if idle_seconds:
                         result["idleSummary"] = idle_summary(result["samples"])
         finally:
@@ -219,6 +239,7 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
     parser.add_argument("--idle-seconds", type=int, default=0, help="sample both processes after startup settles")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible Storage/Browse round trips per launch")
+    parser.add_argument("--app-timing", action="store_true", help="record in-process startup phases for the first app")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least one")
@@ -232,4 +253,6 @@ if __name__ == "__main__":
         parser.error("--navigation-cycles must be between zero and 20")
     if args.navigation_cycles and (args.idle_seconds or "empty" in scenarios):
         parser.error("foreground navigation requires saved --scenario small or wide, without idle sampling")
-    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles), indent=2))
+    if args.navigation_cycles and args.app_timing:
+        parser.error("in-process startup timing requires direct process launch, without --navigation-cycles")
+    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, args.app_timing), indent=2))
