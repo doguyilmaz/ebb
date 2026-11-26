@@ -70,10 +70,11 @@ struct PlanReviewView: View {
         if case .outsideAppReview = details { return true }
         return false
     }
-    private var canConfirm: Bool {
+    private var canOfferConfirmation: Bool {
         !busy && !finished && !approvedElsewhere && !readingDetails && !showingKeptCopies && !store.cleaning && !invalidReview &&
-            !sourceChanged && locationIssue == nil && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
+            !sourceChanged && locationIssue == nil && !reviewExpired && actions.runnableCount > 0
     }
+    private var canConfirm: Bool { canOfferConfirmation && (!plan.needsApproval || confirmed) }
     private var showsDuplicateScopes: Bool {
         !plan.duplicateKeepPaths.isEmpty && ((!finished && !approvedElsewhere) || result != nil)
     }
@@ -214,7 +215,7 @@ struct PlanReviewView: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
-                reviewFooter(filtering: !query.isEmpty)
+                reviewFooter(filter: filter, searchIsActive: !query.isEmpty)
             }
             .opacity(readingDetails ? 0 : 1)
             .allowsHitTesting(!readingDetails)
@@ -244,7 +245,7 @@ struct PlanReviewView: View {
         }
     }
 
-    @ViewBuilder private func reviewFooter(filtering: Bool) -> some View {
+    @ViewBuilder private func reviewFooter(filter: PlanReviewFilter?, searchIsActive: Bool) -> some View {
         WorkspaceDivider()
         VStack(alignment: .leading, spacing: 12) {
             Group {
@@ -305,6 +306,13 @@ struct PlanReviewView: View {
                         .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
                         .help("Forget this review. Files and your selections stay unchanged.")
                 }
+                if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
+                    Text(scope.message).font(EbbTheme.caption).lineLimit(1)
+                        .foregroundStyle(scope.hasPermanentDeletion ? EbbTheme.warning : EbbTheme.secondary)
+                    Button("Show all") { itemQuery = "" }
+                        .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        .accessibilityLabel("Show all items in the review")
+                }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
                 if locationIssue != nil && !finished {
@@ -328,7 +336,7 @@ struct PlanReviewView: View {
                         .disabled(store.client !== resultClient)
                 }
                 if !finished && !approvedElsewhere {
-                    if actions.movesToTrash && !approveOnly && !filtering && !showingKeptCopies {
+                    if actions.movesToTrash && !approveOnly && !searchIsActive && !showingKeptCopies {
                         confirmButton(actions).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(actions)
@@ -336,6 +344,18 @@ struct PlanReviewView: View {
                 }
             }
         }.padding(20).background(EbbTheme.panel)
+    }
+
+    private func actionsOutsideSearch(_ filter: PlanReviewFilter) -> (message: String, hasPermanentDeletion: Bool)? {
+        let visibleActions = filter.indices.count - (filter.groups[.kept]?.count ?? 0)
+        let hiddenActions = actions.runnableCount - visibleActions
+        guard hiddenActions > 0 else { return nil }
+
+        let hiddenPermanent = (actions.itemIndices[.permanent]?.count ?? 0) - (filter.groups[.permanent]?.count ?? 0)
+        let actionCount = "\(hiddenActions.formatted()) \(hiddenActions == 1 ? "action" : "actions") outside search"
+        guard hiddenPermanent > 0 else { return (actionCount, false) }
+        let permanentCount = "\(hiddenPermanent.formatted()) permanent \(hiddenPermanent == 1 ? "deletion" : "deletions")"
+        return (actionCount + " · " + permanentCount, true)
     }
 
     private func items(matching filter: PlanReviewFilter?, searching: Bool, scroll: ScrollViewProxy) -> some View {

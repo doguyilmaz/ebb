@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.386 /632** shows how many actions a cleanup review search hides, including permanent deletions, beside the original confirmation. **Show all** clears the search from the footer. [Verification and limits](qa/native-review-filter-scope-632.md).
+
 Checkpoint **0.8.385 /631** keeps the main and Tools sidebar controls from painting over each other during a bank switch. Direct pixel checks resolve the reported Browse, PDF and cleanup review measurements from build 630. [Verification and limits](qa/native-sidebar-bank-switch-631.md).
 
 Checkpoint **0.8.384 /630** keeps the current Homebrew action readable beside long package names. **View package** opens the inspector and brings a matching row into the native list’s viewport. [Verification and limits](qa/native-homebrew-package-progress-630.md).

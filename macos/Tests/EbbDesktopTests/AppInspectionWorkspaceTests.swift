@@ -511,7 +511,14 @@ final class AppInspectionWorkspaceTests: XCTestCase {
                                         "stopping": "Stopping check", "stopped": "Check stopped"]
                         let heading = try XCTUnwrap(headings[state])
                         let action = ["refreshing", "stopping"].contains(state) ? "Stop" : "Check again"
-                        let labels = [heading, action, "App details", "Review removal"]
+                        var labels = [action, "App details", "Review removal"]
+                        if state == "stopping" {
+                            // The changing spinner frame can affect recognition of an unchanged title in the full render.
+                            let title = CGRect(x: 44, y: host.isFlipped ? 119 : host.bounds.height - 144, width: 240, height: 25)
+                            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: [heading], region: title)[heading])
+                        } else {
+                            labels.append(heading)
+                        }
                         let text = try RenderedViewText.frames(in: host, labels: labels)
                         for label in labels { XCTAssertNotNil(text[label], "\(state): \(label)") }
                     }
