@@ -125,7 +125,10 @@ struct PreferencesView: View {
                 }.frame(height: 18, alignment: .leading)
                 Text(footerHint)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 30, alignment: .topLeading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: 36, alignment: .topLeading)
+                    .help(footerHint)
             }.frame(maxWidth: .infinity, alignment: .leading)
             ZStack {
                 if let invalidPage = state.firstInvalidPage {

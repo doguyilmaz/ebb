@@ -41,8 +41,10 @@ final class PlanReviewSearchTests: XCTestCase {
     }
 
     func testFilteredItemsKeepTheFullScopeAndFooterInPlace() async throws {
-        let items = (0..<12).map {
-            PlanItem(path: "/Studio/Outtakes/Take \($0).mov", bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        let firstTitle = "Opening Shot.mov"
+        let items = (0..<12).map { index in
+            let title = index == 0 ? firstTitle : "Take \(index).mov"
+            return PlanItem(path: "/Studio/Outtakes/\(title)", bytes: 4096, safety: "caution", action: .init(kind: "trash"))
         } + [PlanItem(path: "/Studio/Render Cache/Proxy-Target.mov", bytes: 4096, safety: "regenerable", action: .init(kind: "delete"))]
         let plan = Plan(id: "searchable", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
                         items: items, bytes: 53_248, needsApproval: true)
@@ -54,19 +56,19 @@ final class PlanReviewSearchTests: XCTestCase {
             let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
             let action = try XCTUnwrap(field.action)
             let controls = ["File and location", "Run 13 actions", "Review later"]
-            let before = try RenderedViewText.frames(in: host, labels: controls + ["13 items in review", "Take 0.mov"])
+            let before = try RenderedViewText.frames(in: host, labels: controls + ["13 items in review", firstTitle])
             XCTAssertNotNil(before["13 items in review"])
-            XCTAssertNotNil(before["Take 0.mov"])
+            XCTAssertNotNil(before[firstTitle])
 
             field.stringValue = "Render Cache"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
             let shown = "remain in this review"
-            let filtered = try RenderedViewText.frames(in: host, labels: controls + [shown, "Proxy-Target.mov", "Delete permanently", "Take 0.mov"])
+            let filtered = try RenderedViewText.frames(in: host, labels: controls + [shown, "Proxy-Target.mov", "Delete permanently", firstTitle])
             XCTAssertNotNil(filtered[shown])
             XCTAssertNotNil(filtered["Proxy-Target.mov"])
             XCTAssertNotNil(filtered["Delete permanently"])
-            XCTAssertNil(filtered["Take 0.mov"])
+            XCTAssertNil(filtered[firstTitle])
             for label in controls {
                 let initial = try XCTUnwrap(before[label], label)
                 let current = try XCTUnwrap(filtered[label], label)
@@ -84,9 +86,9 @@ final class PlanReviewSearchTests: XCTestCase {
             field.stringValue = ""
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
-            let restored = try RenderedViewText.frames(in: host, labels: ["13 items in review", "Take 0.mov"])
+            let restored = try RenderedViewText.frames(in: host, labels: ["13 items in review", firstTitle])
             XCTAssertNotNil(restored["13 items in review"])
-            XCTAssertNotNil(restored["Take 0.mov"])
+            XCTAssertNotNil(restored[firstTitle])
         }
     }
 }

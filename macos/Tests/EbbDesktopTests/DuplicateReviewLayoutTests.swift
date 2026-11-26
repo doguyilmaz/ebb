@@ -71,7 +71,8 @@ final class DuplicateReviewLayoutTests: XCTestCase {
                             needsApproval: true, duplicateKeepPaths: [keeper])
             let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
                 .environment(\.colorScheme, scheme)
-            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 450))
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 450),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
             let summaryArea = CGRect(x: 0, y: host.isFlipped ? 48 : host.bounds.height - 104, width: 820, height: 56)
             let frames = try RenderedViewText.frames(in: host, labels: ["Stays in place", "Originals", "Full path"], region: summaryArea)
@@ -81,9 +82,12 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             let path = try XCTUnwrap(frames["Originals"], "\(scheme): \(frames)")
             let action = try XCTUnwrap(frames["Full path"], "\(scheme): \(frames)")
             let items = try XCTUnwrap(table["File and location"])
-            let following = host.isFlipped ? [status.maxY, path.minY, path.maxY, items.minY]
-                : [-status.minY, -path.maxY, -path.minY, -items.maxY]
+            let following = host.isFlipped ? [status.midY, path.midY, path.maxY, items.minY]
+                : [-status.midY, -path.midY, -path.minY, -items.maxY]
             XCTAssertLessThan(following[0], following[1])
+            let textArea = status.union(path).insetBy(dx: -2, dy: -2)
+            XCTAssertEqual(try RenderedHeadingPixels.paintedBands(in: host, region: textArea), 2,
+                "The heading and the recorded path must paint on separate rows")
             XCTAssertLessThan(path.maxX, action.minX)
             XCTAssertLessThan(following[2], following[3])
             XCTAssertTrue(host.bounds.contains(path))

@@ -34,8 +34,8 @@ final class DuplicateRefreshLayoutTests: XCTestCase {
                     XCTAssertTrue(views.contains { $0 === viewport })
                     XCTAssertEqual(viewport.convert(viewport.bounds, to: host), viewportFrame)
                     let current = try captions(in: host)
-                    let currentRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: current)
-                    let currentTop = try RenderedHeadingPixels.topEdges(in: host, headings: current)
+                    let currentRight = try RenderedHeadingPixels.trailingEdges(in: host, headings: original)
+                    let currentTop = try RenderedHeadingPixels.topEdges(in: host, headings: original)
                     for (index, after) in current.enumerated() {
                         XCTAssertEqual(currentRight[index], originalRight[index], accuracy: 1, "width=\(width) dark=\(dark) caption=\(index) OCR before=\(original[index]) after=\(after)")
                         XCTAssertEqual(currentTop[index], originalTop[index], accuracy: 1)

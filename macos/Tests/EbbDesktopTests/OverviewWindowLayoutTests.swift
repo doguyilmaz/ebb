@@ -77,36 +77,48 @@ final class OverviewWindowLayoutTests: XCTestCase {
         for scheme in [ColorScheme.light, .dark] {
             for size in [CGSize(width: 1112, height: 704), CGSize(width: 1292, height: 864)] {
                 let store = try OverviewFixture.store()
-                func frames(for labels: [String]) throws -> [String: CGRect] {
-                    let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).environment(\.colorScheme, scheme), size: size)
+                let heading = "Cleanup review"
+                func measure(_ browse: String, other labels: [String], estimate: Bool = false) throws -> (text: [String: CGRect], browseTop: CGFloat) {
+                    let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).environment(\.colorScheme, scheme),
+                        size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                     defer { window.contentView = nil }
+                    let labels = [heading, browse] + labels
                     let frames = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
                     XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })
-                    return frames
+                    let header = try XCTUnwrap(frames[heading])
+                    if estimate {
+                        let estimateArea = CGRect(x: header.minX - 4, y: header.maxY,
+                            width: host.bounds.maxX - header.minX - 8, height: 56)
+                        let estimateText = try RenderedViewText.frames(in: host, labels: ["estimated"], region: estimateArea)
+                        XCTAssertTrue(estimateArea.contains(try XCTUnwrap(estimateText["estimated"])))
+                    }
+                    let button = try XCTUnwrap(frames[browse])
+                    let firstWord = CGRect(x: button.minX + 2, y: button.minY, width: 38, height: button.height)
+                    let top = try XCTUnwrap(RenderedHeadingPixels.topEdges(in: host, headings: [firstWord]).first)
+                    return (frames, top)
                 }
-                let heading = "Cleanup review"
-                let suggestions = try frames(for: [heading, "Browse files", "Review suggestions", "estimated"])
+                let suggestions = try measure("Browse files", other: ["Review suggestions"], estimate: true)
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")
-                let savedSuggestions = try frames(for: [heading, "Browse saved map", "View suggestions"])
+                let savedSuggestions = try measure("Browse saved map", other: ["View suggestions"]).text
                 XCTAssertLessThan(try XCTUnwrap(savedSuggestions["Browse saved map"]).maxX,
                                   try XCTUnwrap(savedSuggestions["View suggestions"]).minX)
                 store.liveScan.notice = nil
                 store.findings = []
                 store.reclaimable = 0
-                let manual = try frames(for: [heading, "Browse files", "No suggestions", "review individual files"])
+                let manual = try measure("Browse files", other: ["No suggestions", "review individual files"])
                 store.overviewReads[.findings] = .pending
-                let pending = try frames(for: [heading, "Browse files", "Checking suggestions"])
+                let pending = try measure("Browse files", other: ["Checking suggestions"])
                 store.overviewReads[.findings] = .failed("Fixture read error")
-                let failed = try frames(for: [heading, "Browse files", "Suggestions unavailable", "review individual files"])
+                let failed = try measure("Browse files", other: ["Suggestions unavailable", "review individual files"])
                 store.liveScan.notice = .locationUnavailable("/SampleDisk")
-                let saved = try frames(for: [heading, "Browse saved map", "Choose a location"])
-                let original = try XCTUnwrap(suggestions["Browse files"])
-                XCTAssertLessThan(original.maxX, try XCTUnwrap(suggestions["Review suggestions"]).minX)
+                let saved = try measure("Browse saved map", other: ["Choose a location"])
+                let original = try XCTUnwrap(suggestions.text["Browse files"])
+                XCTAssertLessThan(original.maxX, try XCTUnwrap(suggestions.text["Review suggestions"]).minX)
                 for (result, label) in [(manual, "Browse files"), (pending, "Browse files"), (failed, "Browse files"), (saved, "Browse saved map")] {
-                    let action = try XCTUnwrap(result[label])
-                    XCTAssertEqual(try XCTUnwrap(result[heading]).minX, try XCTUnwrap(suggestions[heading]).minX, accuracy: 1)
-                    XCTAssertEqual(action.minY, original.minY, accuracy: 1)
+                    let action = try XCTUnwrap(result.text[label])
+                    XCTAssertEqual(try XCTUnwrap(result.text[heading]).minX, try XCTUnwrap(suggestions.text[heading]).minX, accuracy: 1)
+                    XCTAssertEqual(result.browseTop, suggestions.browseTop, accuracy: 1)
                     if label == "Browse files" { XCTAssertEqual(action.minX, original.minX, accuracy: 1) }
                 }
             }

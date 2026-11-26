@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.346 /592** gives narrow Settings feedback two lines inside the fixed footer, so save progress and failure text stay readable. The five visual checks identified in 591 now distinguish painted placement from OCR bounds and verify the full feedback. [Verification](qa/native-settings-feedback-592.md).
+
 Checkpoint **0.8.345 /591** waits for native connection reads to end on quit and reconnect. The event producer releases backpressure before exit, and replaced review reads remain tracked until they finish. [Verification](qa/native-connection-shutdown-591.md).
 
 Checkpoint **0.8.324 /570** separates the amount and time of the saved scan from disk capacity in Storage. Browse stays available while suggestions load. The first-scan fixture verifies exact file review, discard and switching to the saved map after ejecting the disk. [Verification](qa/native-storage-scope-and-actions-570.md).

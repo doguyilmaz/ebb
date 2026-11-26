@@ -3,6 +3,28 @@ import XCTest
 
 @MainActor
 enum RenderedHeadingPixels {
+    static func paintedBands(in view: NSView, region: CGRect) throws -> Int {
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: region))
+        view.cacheDisplay(in: region, to: bitmap)
+        let background = try XCTUnwrap(bitmap.colorAt(x: 0, y: 0)?.usingColorSpace(.deviceRGB))
+        var bands = 0
+        var previousRow = -3
+        for row in 0..<bitmap.pixelsHigh {
+            var ink = 0
+            for column in 0..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: column, y: row)?.usingColorSpace(.deviceRGB) else { continue }
+                let contrast = max(abs(color.redComponent - background.redComponent),
+                    abs(color.greenComponent - background.greenComponent), abs(color.blueComponent - background.blueComponent))
+                if contrast > 0.2 { ink += 1 }
+            }
+            if ink >= 6 {
+                if row - previousRow > 2 { bands += 1 }
+                previousRow = row
+            }
+        }
+        return bands
+    }
+
     /// Compare painted text edges, rather than Vision's approximate word boxes.
     static func leadingEdges(in view: NSView, headings: [CGRect], minimumContrast: CGFloat = 0.25) throws -> [CGFloat] {
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))

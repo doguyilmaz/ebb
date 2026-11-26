@@ -51,13 +51,18 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                 host.layoutSubtreeIfNeeded()
                 let region = CGRect(x: 0, y: 652, width: width, height: 76)
                 let labels = ["Discard changes", "Save all edits together"]
-                let initial = try RenderedViewText.frames(in: host, labels: labels, region: region)
+                let initial = try RenderedViewText.frames(in: host, labels: labels + ["Review changes"], region: region)
                 let boxes = try labels.map { try XCTUnwrap(initial[$0]) }
                 // Disabled AppKit labels are intentionally lower contrast.
                 // OCR locates the words; painted pixels establish movement.
                 let left = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)
                 let buttonTop = try RenderedHeadingPixels.topEdges(in: host, headings: [boxes[0]], minimumContrast: 0.08)[0]
-                let feedbackTop = boxes[1].minY
+                let feedbackAnchor = CGRect(x: boxes[1].minX, y: boxes[1].minY, width: 58, height: boxes[1].height)
+                let feedbackTop = try RenderedHeadingPixels.topEdges(in: host, headings: [feedbackAnchor], minimumContrast: 0.2)[0]
+                let feedbackLeft = boxes[1].minX - 4
+                let feedbackRight = try XCTUnwrap(initial["Review changes"]).minX - 4
+                let feedbackArea = CGRect(x: feedbackLeft, y: feedbackTop - 2,
+                    width: feedbackRight - feedbackLeft, height: region.maxY - feedbackTop + 2)
                 for phase in ["saving", "failed", "retry", "dirty"] {
                     state.saving = phase == "saving" || phase == "retry"
                     state.saveError = phase == "failed" ? "Could not save these preferences." : nil
@@ -68,7 +73,11 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
                     let currentLeft = try RenderedHeadingPixels.leadingEdges(in: host, headings: boxes, minimumContrast: 0.08)
                     let currentTop = try RenderedHeadingPixels.topEdges(in: host, headings: [boxes[0]], minimumContrast: 0.08)[0]
                     XCTAssertEqual(currentTop, buttonTop, accuracy: 2, "\(phase) moves Discard changes vertically")
-                    XCTAssertEqual(boxes[1].minY, feedbackTop, accuracy: 2, "\(phase) moves footer feedback vertically")
+                    let paintedFeedback = try RenderedHeadingPixels.topEdges(in: host, headings: [feedbackAnchor], minimumContrast: 0.2)[0]
+                    XCTAssertEqual(paintedFeedback, feedbackTop, accuracy: 2, "\(phase) moves footer feedback vertically")
+                    let ending = state.saving ? "changes" : state.saveError != nil ? "details" : "together"
+                    let rendered = try RenderedViewText.frames(in: host, labels: [ending], region: feedbackArea)
+                    XCTAssertNotNil(rendered[ending], "\(phase) must show all of the feedback at \(width) points")
                     for index in labels.indices {
                         XCTAssertEqual(currentLeft[index], left[index], accuracy: 1, "\(phase) moves \(labels[index]) horizontally")
                         XCTAssertTrue(region.contains(boxes[index]), "Footer text must stay inside its pane")
