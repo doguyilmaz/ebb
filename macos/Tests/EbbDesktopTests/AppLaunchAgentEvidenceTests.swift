@@ -99,12 +99,13 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         let group = try XCTUnwrap(inventory.roots.first)
         XCTAssertEqual(group.title, "Background helpers")
         let node = try XCTUnwrap(group.children.first)
+        XCTAssertTrue(node.evidence.effect?.contains("Undo restores the file.") == true)
         XCTAssertTrue(node.evidence.effect?.contains("registration is checked again") == true)
         XCTAssertTrue(node.evidence.selectionNote?.contains("individually") == true)
         let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true), size: CGSize(width: 410, height: 535),
                                                      appearance: NSAppearance(named: .aqua))
         defer { window.contentView = nil }
-        let labels = ["Available for review", "Undo restores the file", "Verified before removal", "Service label"]
+        let labels = ["Available for review", "If removed", "Undo restores", "service registration is checked again", "Verified before removal", "Service label"]
         let visible = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(visible[label], label) }
         if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {

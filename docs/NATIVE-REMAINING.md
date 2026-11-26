@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.379 /625** puts the consequence first in Apps file details and makes the recorded identity and configuration fields directly copyable. The in-pane inspector also keeps the matched installation’s copy action. [Verification and limits](qa/native-app-file-evidence-625.md).
+
 Checkpoint **0.8.378 /624** gives proposed actions their own readable label in narrow Clean up rows. The checked view refreshes the row size to exclude protected locations. [Verification and limits](qa/native-cleanup-row-caption-624.md).
 
 Checkpoint **0.8.377 /623** opens exact Clean up findings from the proposed-action summary. The review button names the full checked count when other checked findings sit outside the filter. Back to filters restores the original action. [Verification and limits](qa/native-cleanup-action-filter-623.md).

@@ -10,8 +10,11 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
     func testRetiringTheEvidenceRestoresTheSameOutlineAndDraft() throws {
         let app = ApplicationMetadata(name: "Harbor Studio", bundleId: "org.fixture.Harbor", path: "/Owned/Applications/Harbor Studio.app")
         let path = "/Owned/Library/Containers/12345678-ABCD-1234-ABCD-123456789ABC"
+        let metadata = ApplicationContainerMetadata(identifier: "org.fixture." + String(repeating: "HarborArchive.", count: 12) + "Studio",
+                                                    metadataPath: path + "/.com.apple.containermanagerd.metadata.plist")
         let rows = [ApplicationInspectionLocation(path: app.path, role: "application", state: "measured", bytes: 100, alloc: 100),
-                    ApplicationInspectionLocation(path: path, relation: "container-metadata", role: "data", state: "measured", bytes: 30, alloc: 30)] +
+                    ApplicationInspectionLocation(path: path, relation: "container-metadata", role: "data", state: "measured",
+                                                  bytes: 30, alloc: 30, containerMetadata: metadata)] +
             (0..<30).map { index in
                 ApplicationInspectionLocation(path: "/Owned/Library/Application Support/Harbor/file-\(index)", relation: "identifier",
                                               role: "data", state: "measured", bytes: 8, alloc: 8)
@@ -46,9 +49,14 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden)
         XCTAssertFalse(coordinator.selectionEnabled)
-        let labels = ["App files", "File details", "Copy location", "Container identity match", "Available for review"]
+        let labels = ["App files", "File details", "Copy location", "Container identity match", "Available for review",
+                      "If removed", "documents and settings", "Recorded identifier", "Identity metadata"]
         let painted = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(painted[label], label))) }
+        let effect = try XCTUnwrap(painted["documents and settings"])
+        let relationship = try XCTUnwrap(painted["Container identity match"])
+        if host.isFlipped { XCTAssertLessThan(effect.maxY, relationship.minY) }
+        else { XCTAssertGreaterThan(effect.minY, relationship.maxY) }
         coordinator.toggleCurrent()
         XCTAssertEqual(selection, checked)
 

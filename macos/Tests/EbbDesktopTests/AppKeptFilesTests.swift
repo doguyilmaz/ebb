@@ -27,7 +27,7 @@ final class AppKeptFilesTests: XCTestCase {
             role: "data", state: "kept", otherApplication: match)
         let report = ApplicationInspectionReport(application: app, locations: [shared], complete: true)
         let decoded = try JSONDecoder().decode(ApplicationInspectionReport.self, from: JSONEncoder().encode(report))
-        let labels = ["Matching app", "Same bundle identifier", "Old Versions"]
+        let labels = ["Matching app", "Same bundle identifier", "Old Versions", "Copy app path"]
         for query in ["東京", "Old Versions", "org.example.archive"] {
             let shown = AppKeptFilesPresentation(report: decoded, query: query)
             XCTAssertEqual(shown.visible, [shared])
@@ -37,11 +37,12 @@ final class AppKeptFilesTests: XCTestCase {
         }
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let node = AppKeptFilesPresentation(report: decoded, query: "").node(for: shared)
-            let view = AppFileEvidenceView(node: node, embedded: true).background(EbbTheme.paper)
+            let view = AppFileEvidenceView(node: node, embedded: true, showsLocationCopyAction: false).background(EbbTheme.paper)
             let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 400, height: 370),
                 appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            let frames = try RenderedViewText.frames(in: host, labels: labels + ["Copy location"])
+            XCTAssertNil(frames["Copy location"], "The inspector already owns the selected file's copy action")
             for label in labels {
                 XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label)))
             }

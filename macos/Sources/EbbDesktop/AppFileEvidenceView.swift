@@ -6,7 +6,7 @@ struct AppFileEvidenceView: View {
     let node: AppFileNode
     var isCurrent = true
     var embedded = false
-    var showsCopyAction = true
+    var showsLocationCopyAction = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -24,51 +24,30 @@ struct AppFileEvidenceView: View {
             WorkspaceScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if let reason = node.keptReason { AppFileKeptReason(text: reason) }
-                    if let match = node.evidence.otherApplication { matchingApplication(match) }
+                    if node.keptReason == nil { removalEffect }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(node.evidence.title).font(EbbTheme.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
                         Text(node.evidence.explanation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if let effect = node.evidence.effect {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("If removed").font(EbbTheme.caption.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                            Text(effect).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                    if node.keptReason != nil { removalEffect }
                     if node.keptReason == nil, let note = node.evidence.selectionNote {
                         Text(note).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if let match = node.evidence.otherApplication { matchingApplication(match) }
                     if let label = node.evidence.serviceLabel {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Service label").font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
-                            Text(label).font(EbbTheme.caption).textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(label)
-                        }
+                        recordedValue("Service label", value: label, copyTitle: "Copy service label")
                     }
                     if let identifier = node.evidence.identifier {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Recorded identifier").font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
-                                .help(node.evidence.target.map { "Identity metadata: " + $0 } ?? "Container metadata")
-                                .accessibilityHint(node.evidence.target.map { "Identity metadata: " + $0 } ?? "Container metadata")
-                            Text(identifier).font(EbbTheme.caption).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                                .fixedSize(horizontal: false, vertical: true).help(identifier)
-                        }
+                        recordedValue("Recorded identifier", value: identifier, copyTitle: "Copy recorded identifier")
                     }
-                    if let target = node.evidence.target, node.evidence.identifier == nil {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(node.evidence.targetTitle).font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
-                            Text(target).font(EbbTheme.caption).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                                .fixedSize(horizontal: false, vertical: true).help(target)
-                        }
+                    if let target = node.evidence.target {
+                        recordedValue(node.evidence.targetTitle, value: target,
+                                      copyTitle: node.evidence.identifier == nil ? "Copy program path" : "Copy metadata path")
                     }
                     if let path = node.evidence.conflictingConfiguration {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Other plist with this label").font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
-                            Text(path).font(EbbTheme.caption).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                                .fixedSize(horizontal: false, vertical: true).help(path)
-                        }
+                        recordedValue("Other plist with this label", value: path, copyTitle: "Copy other plist path")
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 12)
             }.id(node.path).frame(maxHeight: embedded ? .infinity : 230)
@@ -82,12 +61,38 @@ struct AppFileEvidenceView: View {
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
     }
 
+    @ViewBuilder private var removalEffect: some View {
+        if let effect = node.evidence.effect {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("If removed").font(EbbTheme.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(effect).font(EbbTheme.body).foregroundStyle(EbbTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func recordedValue(_ title: String, value: String, copyTitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(title).fontWeight(.medium).foregroundStyle(EbbTheme.secondary)
+                Spacer(minLength: 4)
+                Button { copy(value, to: .general) } label: {
+                    Image(systemName: "document.on.document").frame(width: 22, height: 20).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                .accessibilityLabel(copyTitle).help(copyTitle)
+            }
+            Text(value).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                .fixedSize(horizontal: false, vertical: true).help(value)
+        }.font(EbbTheme.caption)
+    }
+
     private func location(_ path: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("Location").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                if showsCopyAction {
+                if showsLocationCopyAction {
                     Button { copyLocation(to: .general) } label: {
                         Text("Copy location").foregroundStyle(EbbTheme.tide)
                     }.buttonStyle(.borderless).help("Copy the full recorded path")
@@ -111,10 +116,8 @@ struct AppFileEvidenceView: View {
             HStack(spacing: 8) {
                 Text("Matching app").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if showsCopyAction {
-                    Button("Copy app path") { copyPath(match.path, to: .general) }
-                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                }
+                Button("Copy app path") { copy(match.path, to: .general) }
+                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
             }.font(EbbTheme.caption)
             Text(match.name).font(EbbTheme.body.weight(.medium)).lineLimit(2).truncationMode(.middle).help(match.name)
             Text(label + " · " + match.bundleId).lineLimit(2).truncationMode(.middle)
@@ -125,12 +128,12 @@ struct AppFileEvidenceView: View {
 
     func copyLocation(to pasteboard: NSPasteboard) {
         guard let path = node.path else { return }
-        copyPath(path, to: pasteboard)
+        copy(path, to: pasteboard)
     }
 
-    private func copyPath(_ path: String, to pasteboard: NSPasteboard) {
+    private func copy(_ value: String, to pasteboard: NSPasteboard) {
         pasteboard.clearContents()
-        pasteboard.setString(path, forType: .string)
+        pasteboard.setString(value, forType: .string)
     }
 }
 

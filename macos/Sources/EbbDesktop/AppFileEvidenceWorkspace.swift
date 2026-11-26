@@ -51,7 +51,7 @@ struct AppFileEvidenceWorkspace<Files: View>: View {
     }
 
     private func inspector(_ details: AppFileEvidenceRoute) -> some View {
-        let evidence = AppFileEvidenceView(node: details.node, isCurrent: isCurrent, embedded: true, showsCopyAction: false)
+        let evidence = AppFileEvidenceView(node: details.node, isCurrent: isCurrent, embedded: true, showsLocationCopyAction: false)
         return VStack(spacing: 0) {
             HStack(spacing: 16) {
                 headerAction("App files", symbol: "chevron.left", target: .back) {
