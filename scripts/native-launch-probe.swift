@@ -113,14 +113,16 @@ struct NativeLaunchProbe {
 
     private static func run() async throws {
         let args = CommandLine.arguments
-        let recordAppTiming = args.count == 9 && args[8] == "app-timing"
+        let timingOnly = args.count == 9 && args[8] == "app-timing-only"
+        let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
         guard ((6...8).contains(args.count) || recordAppTiming),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
+              !timingOnly || idleSeconds == 0,
               navigationCycles == 0 || (!recordAppTiming && idleSeconds == 0 && args[4] == "saved")
         else { throw Failure.usage }
-        guard AXIsProcessTrusted(), !NSScreen.screens.isEmpty else { throw Failure.accessibilityUnavailable }
+        guard timingOnly || (AXIsProcessTrusted() && !NSScreen.screens.isEmpty) else { throw Failure.accessibilityUnavailable }
 
         let app = URL(fileURLWithPath: args[1], isDirectory: true)
         let home = URL(fileURLWithPath: args[2], isDirectory: true)
@@ -157,18 +159,20 @@ struct NativeLaunchProbe {
         var finished = false
         defer { if !finished { _ = stop(process) } }
 
-        let accessibility = AXUIElementCreateApplication(process.pid)
-        AXUIElementSetMessagingTimeout(accessibility, 0.1)
+        let accessibility = timingOnly ? nil : AXUIElementCreateApplication(process.pid)
+        if let accessibility { AXUIElementSetMessagingTimeout(accessibility, 0.1) }
         let deadline = start + 12
         var nextAccessibilityRead = start
         var sample = Sample()
         var helperPID: Int32?
         var completeAt: Double?
-        while process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
-            if helperPID == nil,
-               let data = try? Data(contentsOf: record),
-               let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               value["port"] as? Int == port, let pid = value["pid"] as? Int32, pid > 1 {
+        if timingOnly {
+            // Let the app report its milestones without requesting AX or window state during startup.
+            try await Task.sleep(for: .seconds(3))
+            helperPID = recordedHelper(at: record, port: port)
+        }
+        while let accessibility, process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
+            if helperPID == nil, let pid = recordedHelper(at: record, port: port) {
                 helperPID = pid
                 sample.helperRecordMS = elapsed(since: start)
             }
@@ -207,8 +211,8 @@ struct NativeLaunchProbe {
             }
             try await Task.sleep(for: .milliseconds(12))
         }
-        guard let helperPID, let completeAt, process.isRunning else { throw Failure.missingMilestone }
-        if idleSeconds > 0 {
+        guard let helperPID, process.isRunning, timingOnly || completeAt != nil else { throw Failure.missingMilestone }
+        if idleSeconds > 0, let completeAt {
             sample.cpuTimebase = try CPUTimebase()
             sample.idle = try sampleIdle(process, helperPID: helperPID, startAt: completeAt + 3,
                                          seconds: idleSeconds, launchAt: start)
@@ -229,6 +233,13 @@ struct NativeLaunchProbe {
         print(String(decoding: data, as: UTF8.self))
     }
 
+    private static func recordedHelper(at record: URL, port: Int) -> Int32? {
+        guard let data = try? Data(contentsOf: record),
+              let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              value["port"] as? Int == port, let pid = value["pid"] as? Int32, pid > 1 else { return nil }
+        return pid
+    }
+
     private static func appTiming(_ data: Data, startedAt: Double, saved: Bool) throws -> [String: Double] {
         var timings: [String: Double] = [:]
         let stoppedAt = ProcessInfo.processInfo.systemUptime
@@ -240,15 +251,27 @@ struct NativeLaunchProbe {
             else { throw Failure.invalidAppTiming }
             timings[String(fields[1])] = (uptime - startedAt) * 1000
         }
-        var ordered = ["appInitialized", "connectionStarted", "engineConnected", "statusDecoded", "connectionReady", "workspaceAppeared"]
-        if saved { ordered.append("folderMapAppeared") }
-        var previous = 0.0
-        for milestone in ordered {
-            guard let time = timings[milestone] else { throw Failure.missingAppTiming(milestone) }
-            guard time >= previous else { throw Failure.invalidAppTiming }
-            previous = time
+        let ordered = ["appInitialized", "connectionStarted", "engineConnected", "statusDecoded", "connectionReady", "workspaceAppeared"]
+        func validateOrder(_ milestones: [String]) throws {
+            var previous = 0.0
+            for milestone in milestones {
+                guard let time = timings[milestone] else { throw Failure.missingAppTiming(milestone) }
+                guard time >= previous else { throw Failure.invalidAppTiming }
+                previous = time
+            }
         }
-        guard saved || timings["folderMapAppeared"] == nil else { throw Failure.invalidAppTiming }
+        let mapRead = ["overviewReadsStarted", "folderMapReceived", "folderMapReady"]
+        if saved {
+            try validateOrder(ordered)
+            if mapRead.contains(where: { timings[$0] != nil }) {
+                try validateOrder(["connectionReady"] + mapRead + ["folderMapAppeared"])
+            } else {
+                try validateOrder(ordered + ["folderMapAppeared"])
+            }
+        } else {
+            try validateOrder(ordered)
+            guard (mapRead + ["folderMapAppeared"]).allSatisfy({ timings[$0] == nil }) else { throw Failure.invalidAppTiming }
+        }
         return timings
     }
 

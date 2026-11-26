@@ -6,6 +6,7 @@ enum StartupTiming {
     enum Milestone: String, Hashable {
         case appInitialized, openingAppeared, connectionStarted, engineConnected
         case statusDecoded, connectionReady, workspaceAppeared, folderMapAppeared
+        case overviewReadsStarted, folderMapReceived, folderMapReady
     }
 
     private static let enabled = getenv("EBB_STARTUP_TIMING").map { String(cString: $0) == "1" } == true

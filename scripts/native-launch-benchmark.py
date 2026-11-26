@@ -108,11 +108,15 @@ def app_timing_summary(samples):
         ("publishConnection", "statusDecoded", "connectionReady"),
         ("mountWorkspace", "connectionReady", "workspaceAppeared"),
         ("mountFolderMap", "workspaceAppeared", "folderMapAppeared"),
+        ("startOverviewReads", "connectionReady", "overviewReadsStarted"),
+        ("readFolderMap", "overviewReadsStarted", "folderMapReceived"),
+        ("publishFolderMap", "folderMapReceived", "folderMapReady"),
+        ("mountPublishedFolderMap", "folderMapReady", "folderMapAppeared"),
     )
     timings = [sample["appTimingMS"] for sample in samples]
     return {
         phase: distribution([timing[end] - (timing[start] if start is not None else 0) for timing in timings])
-        for phase, start, end in phases if end in timings[0]
+        for phase, start, end in phases if end in timings[0] and (start is None or start in timings[0])
     }
 
 
@@ -168,11 +172,14 @@ def stage_app(app, scratch, bundle_id, scenarios):
     }
 
 
-def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, app_timing=False):
+def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
+            without_accessibility=False):
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
         staged = [stage_app(app, scratch, bundle_id, scenarios) for app, bundle_id in zip(apps, bundle_ids)]
+        timed_copies = {app for app, _ in staged[:timed_apps]}
+        timing_mode = "app-timing-only" if without_accessibility else "app-timing"
         helper = staged[0][0] / "Contents/Helpers/ebb"
         probe = scratch / "launch-probe"
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
@@ -192,7 +199,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     mode = "empty" if scenario == "empty" else "saved"
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
-                        timing_args = ("app-timing",) if app_timing and fixture_app == staged[0][0] else ()
+                        timing_args = (timing_mode,) if fixture_app in timed_copies else ()
                         sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch,
                                                         str(idle_seconds), str(navigation_cycles), *timing_args))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
@@ -202,8 +209,12 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                             result["warmup"] = sample
                         else:
                             result["samples"].append(sample)
-                        print(f"{build['build']} {scenario} {'warmup' if index == 0 else index} "
-                              f"window {sample['windowMS']:.1f} ms, workspace {sample['workspaceAccessibilityMS']:.1f} ms",
+                        if without_accessibility:
+                            milestone = f"workspace mounted {sample['appTimingMS']['workspaceAppeared']:.1f} ms"
+                        else:
+                            milestone = (f"window {sample['windowMS']:.1f} ms, "
+                                         f"workspace {sample['workspaceAccessibilityMS']:.1f} ms")
+                        print(f"{build['build']} {scenario} {'warmup' if index == 0 else index} {milestone}",
                               file=sys.stderr, flush=True)
             if fingerprint(baseline) != baseline:
                 raise RuntimeError("launch changed a generated file or saved snapshot")
@@ -225,6 +236,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         "machine": run_command("/usr/sbin/sysctl", "-n", "hw.model").decode().strip(),
         "macOS": run_command("/usr/bin/sw_vers", "-productVersion").decode().strip(),
         "launch": "fresh app and helper processes with warm OS caches",
+        "accessibilityPolling": not without_accessibility,
         "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
         "idleSampling": {"seconds": idle_seconds, "settleSeconds": 3, "intervalSeconds": 1} if idle_seconds else None,
         "builds": [build for _, build in staged],
@@ -239,7 +251,13 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
     parser.add_argument("--idle-seconds", type=int, default=0, help="sample both processes after startup settles")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible Storage/Browse round trips per launch")
-    parser.add_argument("--app-timing", action="store_true", help="record in-process startup phases for the first app")
+    timing = parser.add_mutually_exclusive_group()
+    timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
+                        help="record in-process startup phases for the first app")
+    timing.add_argument("--app-timing-both", action="store_const", const=2, dest="timed_apps",
+                        help="record in-process startup phases for both prepared apps")
+    parser.add_argument("--without-accessibility", action="store_true",
+                        help="use in-process startup timing without polling Accessibility or window state")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least one")
@@ -253,6 +271,12 @@ if __name__ == "__main__":
         parser.error("--navigation-cycles must be between zero and 20")
     if args.navigation_cycles and (args.idle_seconds or "empty" in scenarios):
         parser.error("foreground navigation requires saved --scenario small or wide, without idle sampling")
-    if args.navigation_cycles and args.app_timing:
+    timed_apps = args.timed_apps or 0
+    if timed_apps > len(apps):
+        parser.error("--app-timing-both requires --against")
+    if args.navigation_cycles and timed_apps:
         parser.error("in-process startup timing requires direct process launch, without --navigation-cycles")
-    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, args.app_timing), indent=2))
+    if args.without_accessibility and (timed_apps != len(apps) or args.idle_seconds):
+        parser.error("--without-accessibility requires in-process timing for all apps and no --idle-seconds")
+    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, timed_apps,
+                             args.without_accessibility), indent=2))

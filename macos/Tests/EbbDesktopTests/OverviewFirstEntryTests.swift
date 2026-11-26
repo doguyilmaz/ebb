@@ -37,17 +37,20 @@ final class OverviewFirstEntryTests: XCTestCase {
         XCTAssertNotNil(store.volume)
         XCTAssertNotNil(store.overviewSlice)
         XCTAssertNil(store.ages)
+        XCTAssertEqual(store.overviewPhase(.map), .ready)
+        XCTAssertEqual(store.overviewPhase(.ages), .pending)
         let pending = try? capture(host, labels: labels, stage: "age-held")
-        let map = AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first
-        let mapFrame = map.map { $0.convert($0.bounds, to: host) }
+        let surface = AppLibraryFixture.views(host).compactMap { $0 as? OverviewMapNSView }.first
+        let mapFrame = surface.map { $0.convert($0.bounds, to: host) }
+        XCTAssertEqual(surface?.map.isInteractive, true)
         await DesktopTransport.shared.release()
         await page.value
         let complete = try capture(host, labels: labels, stage: "completed")
         XCTAssertNotNil(store.ages)
-        XCTAssertNotNil(map)
-        if let map {
-            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === map })
-            XCTAssertEqual(map.convert(map.bounds, to: host), mapFrame)
+        if let surface {
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === surface })
+            XCTAssertEqual(surface.convert(surface.bounds, to: host), mapFrame)
+            XCTAssertTrue(surface.map.isInteractive)
         }
         for label in labels {
             if initial.labels[label] != nil, let pending, pending.labels[label] != nil, let finished = complete.labels[label] {

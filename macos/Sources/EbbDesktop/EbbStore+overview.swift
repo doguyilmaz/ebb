@@ -42,6 +42,7 @@ extension EbbStore {
             revealDisplayedSectionIfReady()
             return true
         }
+        StartupTiming.mark(.overviewReadsStarted)
         return await withTaskGroup(of: OverviewGroupEvent.self, returning: Bool.self) { group in
             for part in parts {
                 group.addTask { .part(part, await OverviewReadResult.read(part, client: client, snapshotID: snapshot.id)) }
@@ -65,6 +66,7 @@ extension EbbStore {
                 }
                 switch event {
                 case .part(let part, let result):
+                    if part == .map { StartupTiming.mark(.folderMapReceived) }
                     receivedCount += 1
                     if !flushed {
                         buffered.append((part, result))
@@ -114,5 +116,6 @@ extension EbbStore {
             return
         }
         overviewReads[part] = .ready
+        if part == .map { StartupTiming.mark(.folderMapReady) }
     }
 }
