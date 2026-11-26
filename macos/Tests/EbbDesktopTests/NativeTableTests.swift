@@ -170,4 +170,105 @@ final class NativeTableTests: XCTestCase {
         XCTAssertEqual(table.selectedRow, 0)
         XCTAssertEqual(selected, ["/scan/A large"])
     }
+
+    func testSteadyLargeTableUpdatesRetainAccessibilityFocusAndHighlight() throws {
+        let state = ExploreState()
+        let (container, coordinator, table) = try scrollFixture(state: state)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1120, height: 620),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        let items = (0..<5000).map { item("item-\($0).pdf", size: UInt64($0)) }
+        let context = "/scan|list"
+        coordinator.update(items: items, key: context)
+        window.layoutIfNeeded()
+        container.layoutSubtreeIfNeeded()
+        table.selectRowIndexes(IndexSet(integer: 4), byExtendingSelection: false)
+        coordinator.tableViewSelectionDidChange(Notification(name: NSTableView.selectionDidChangeNotification))
+        func sizeHeader() throws -> DiskMapAccessibilityElement {
+            try XCTUnwrap(container.header.accessibilityChildren()?.compactMap { $0 as? DiskMapAccessibilityElement }
+                .first(where: { $0.accessibilityLabel() == "Sort by Size" }))
+        }
+        let originalHeader = try sizeHeader()
+        let iterations = 100
+        let samples = (0..<7).map { _ in
+            let start = ProcessInfo.processInfo.systemUptime
+            for _ in 0..<iterations {
+                coordinator.update(items: items, key: context)
+                container.layoutSubtreeIfNeeded()
+            }
+            return (ProcessInfo.processInfo.systemUptime - start) * 1_000_000 / Double(iterations)
+        }.sorted()
+        print("Native file table steady updates: \(items.count) rows, \(samples[samples.count / 2]) µs median per update")
+        XCTAssertTrue(try sizeHeader() === originalHeader)
+        XCTAssertEqual(table.selectedRowIndexes, IndexSet(integer: 4))
+        let size = try XCTUnwrap(table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("size")))
+        coordinator.tableView(table, didClick: size)
+        container.layoutSubtreeIfNeeded()
+        XCTAssertTrue(try sizeHeader() === originalHeader)
+        XCTAssertEqual(originalHeader.accessibilityValue() as? String, "Ascending")
+        XCTAssertEqual(table.selectedRowIndexes, IndexSet(integer: items.count - 5))
+        coordinator.setInteractive(false)
+        container.layoutSubtreeIfNeeded()
+        XCTAssertFalse(originalHeader.isAccessibilityEnabled())
+        coordinator.close()
+        XCTAssertNil(originalHeader.accessibilityParent())
+        XCTAssertTrue(container.header.accessibilityChildren()?.isEmpty ?? true)
+    }
+
+    func testReusedRowsUpdateCleanupAndFinderWhenOnlyTheActionPolicyChanges() throws {
+        let state = ExploreState()
+        var picked: Set<String> = []
+        var live = true
+        let (container, coordinator, table) = try scrollFixture(state: state,
+            selection: Binding(get: { picked }, set: { picked = $0 }))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1120, height: 620),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        coordinator.allowsLiveFileActions = { live }
+        let file = item("report.pdf", size: 400)
+        coordinator.update(items: [file], key: "/scan|list")
+        window.layoutIfNeeded()
+        container.layoutSubtreeIfNeeded()
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)
+        let finder = try XCTUnwrap(table.view(atColumn: table.numberOfColumns - 1, row: 0, makeIfNecessary: true) as? NativeFileActionButton)
+        XCTAssertTrue(cell.check.isEnabled)
+        XCTAssertTrue(finder.isEnabled)
+
+        live = false
+        coordinator.update(items: [file], key: "/scan|list")
+        XCTAssertFalse(cell.check.isEnabled)
+        XCTAssertFalse(finder.isEnabled)
+
+        picked = [file.path]
+        coordinator.update(items: [file], key: "/scan|list")
+        XCTAssertEqual(cell.check.state, .on)
+        XCTAssertTrue(cell.check.isEnabled, "An existing cleanup selection can still be removed")
+        XCTAssertFalse(finder.isEnabled)
+        coordinator.setInteractive(false)
+        XCTAssertFalse(cell.check.isEnabled)
+    }
+
+    func testChangingTheLocationCaptionRefreshesRowsInTheSameContext() throws {
+        let (container, coordinator, table) = try scrollFixture(state: ExploreState())
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 1120, height: 620),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = container
+        defer { window.contentView = nil }
+        let file = FileItem(path: "/scan/Work/report.pdf", name: "report.pdf", kind: "file",
+                            alloc: 400, bytes: 400, files: 1, modified: 1)
+        func caption() throws -> String {
+            try XCTUnwrap(table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell).detail.stringValue
+        }
+        coordinator.basePath = "/scan"
+        coordinator.update(items: [file], key: "list")
+        window.layoutIfNeeded()
+        container.layoutSubtreeIfNeeded()
+        XCTAssertEqual(try caption(), "Work")
+        coordinator.basePath = "/other"
+        coordinator.update(items: [file], key: "list")
+        container.layoutSubtreeIfNeeded()
+        XCTAssertEqual(try caption(), "/scan/Work")
+    }
 }

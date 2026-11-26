@@ -49,10 +49,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     private var protectedPaths: Set<String> = []
     private var source: [FileItem] = []
     private var key = ""
+    private var displayedBasePath = ""
     private var listedBytes = 0.0
     private var showsCountColumn = false
     private var updating = false
     private var highlightedPaths: Set<String> = []
+    private var displayedCleanupSelection: Set<String>?
+    private var displayedLiveActions = false
     private var isInteractive = true
     private var menuRevision = 0
     var displayedContext: String { key }
@@ -65,7 +68,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             state.tableSortColumn = "size"
             state.tableSortAscending = false
         }
-        if source != items || self.key != key || showsCountColumn != countsVisible {
+        let columnsChanged = showsCountColumn != countsVisible
+        if self.key != key || displayedBasePath != basePath || columnsChanged || source != items {
             let position = self.key == key ? (scroll?.retainedPosition ?? 0) : (state.tablePositions[key] ?? 0)
             menuRevision &+= 1
             rowPaths = Set(items.lazy.map(\.path))
@@ -73,6 +77,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             highlightedPaths = self.key == key ? highlightedPaths.intersection(rowPaths) : []
             updating = true
             source = items
+            displayedBasePath = basePath
             showsCountColumn = countsVisible
             listedBytes = items.reduce(0.0) { $0 + Double($1.alloc) }
             self.key = key
@@ -80,14 +85,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             table?.reloadData()
             scroll?.restore(to: position)
             updating = false
+            restoreHighlight()
+            refreshChecks(force: true)
+        } else {
+            refreshChecks()
         }
-        syncHighlight()
-        if let header {
-            header.sortColumn = state.tableSortColumn
-            header.ascending = state.tableSortAscending
-            header.needsDisplay = true
-            header.needsLayout = true
-        }
+        if columnsChanged { header?.invalidateColumns() }
+        header?.showSort(state.tableSortColumn, ascending: state.tableSortAscending)
     }
 
     func didScroll(_ y: CGFloat) { if !updating && !key.isEmpty { state.tablePositions[key] = y } }
@@ -133,7 +137,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             cell.check.setAccessibilityLabel(protection == nil ? "Include \(item.name) in cleanup" : "Remove \(item.name) from cleanup selection")
             cell.protectedMark.toolTip = protection?.explanation
             cell.protectedMark.setAccessibilityLabel(protection?.title)
-            updateCheck(cell, item: item)
+            updateCheck(cell, item: item, selected: selection.wrappedValue.contains(item.path),
+                        canAdd: isInteractive && allowsLiveFileActions())
             cell.toolTip = protection.map { item.path + "\n" + $0.explanation } ?? item.path
             if isNew || hadDetail != !cell.detail.stringValue.isEmpty { cell.needsLayout = true }
             return cell
@@ -175,36 +180,47 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         highlightedPaths = Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].path : nil })
     }
 
-    private func syncHighlight() {
+    private func restoreHighlight() {
         guard let table else { return }
-        let wanted = IndexSet(rows.indices.filter { highlightedPaths.contains(rows[$0].path) })
+        let wanted = highlightedPaths.isEmpty ? IndexSet()
+            : IndexSet(rows.indices.filter { highlightedPaths.contains(rows[$0].path) })
         if wanted != table.selectedRowIndexes {
             updating = true
             table.selectRowIndexes(wanted, byExtendingSelection: false)
             updating = false
         }
-        refreshChecks()
     }
 
-    private func refreshChecks() {
+    private func refreshChecks(force: Bool = false) {
         guard let table else { return }
-        let visible = table.rows(in: table.visibleRect)
-        guard visible.location != NSNotFound else { return }
-        for row in visible.location..<visible.upperBound where rows.indices.contains(row) {
+        let picked = selection.wrappedValue
+        let canAdd = isInteractive && allowsLiveFileActions()
+        guard force || displayedCleanupSelection != picked || displayedLiveActions != canAdd else { return }
+        displayedCleanupSelection = picked
+        displayedLiveActions = canAdd
+        let finderColumn = table.numberOfColumns - 1
+        guard finderColumn >= 0 else { return }
+        table.enumerateAvailableRowViews { _, row in
+            guard rows.indices.contains(row) else { return }
+            let item = rows[row]
             if let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NativeFileCell {
-                updateCheck(cell, item: rows[row])
+                updateCheck(cell, item: item, selected: picked.contains(item.path), canAdd: canAdd)
             }
-            (table.view(atColumn: table.numberOfColumns - 1, row: row, makeIfNecessary: false) as? NativeFileActionButton)?.isEnabled = isInteractive && allowsLiveFileActions()
+            if let finder = table.view(atColumn: finderColumn, row: row, makeIfNecessary: false) as? NativeFileActionButton,
+               finder.isEnabled != canAdd {
+                finder.isEnabled = canAdd
+            }
         }
     }
 
-    private func updateCheck(_ cell: NativeFileCell, item: FileItem) {
-        let selected = selection.wrappedValue.contains(item.path)
+    private func updateCheck(_ cell: NativeFileCell, item: FileItem, selected: Bool, canAdd: Bool) {
         let showsProtection = item.cleanupProtection != nil && !selected
-        cell.check.state = selected ? .on : .off
-        cell.check.isHidden = showsProtection
-        cell.check.isEnabled = isInteractive && !showsProtection && (selected || allowsLiveFileActions())
-        cell.protectedMark.isHidden = !showsProtection
+        let state: NSControl.StateValue = selected ? .on : .off
+        let enabled = isInteractive && !showsProtection && (selected || canAdd)
+        if cell.check.state != state { cell.check.state = state }
+        if cell.check.isHidden != showsProtection { cell.check.isHidden = showsProtection }
+        if cell.check.isEnabled != enabled { cell.check.isEnabled = enabled }
+        if cell.protectedMark.isHidden == showsProtection { cell.protectedMark.isHidden = !showsProtection }
     }
 
     func tableView(_ tableView: NSTableView, didClick tableColumn: NSTableColumn) {
@@ -217,18 +233,13 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         rows = sorted(source)
         tableView.reloadData()
         updating = false
-        syncHighlight()
-        if let header {
-            header.sortColumn = column
-            header.ascending = state.tableSortAscending
-            header.needsDisplay = true
-            header.needsLayout = true
-        }
+        restoreHighlight()
+        refreshChecks(force: true)
+        header?.showSort(column, ascending: state.tableSortAscending)
     }
 
     func tableViewColumnDidResize(_ notification: Notification) {
-        header?.needsDisplay = true
-        header?.needsLayout = true
+        header?.invalidateColumns()
     }
 
     private func sorted(_ items: [FileItem]) -> [FileItem] {
@@ -341,11 +352,12 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         table?.target = nil
         table?.contextMenuProvider = nil
         table?.keyHandler = nil
-        header?.onSort = { _ in }
+        header?.close()
         scroll?.didScroll = nil
         selection = .constant([])
         open = { _ in }; inspect = { _ in }; reveal = { _ in }
         allowsLiveFileActions = { false }
+        displayedCleanupSelection = nil
         rows = []; rowPaths = []; protectedPaths = []; source = []; highlightedPaths = []
     }
 
@@ -355,7 +367,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         if !enabled { menuRevision &+= 1 }
         table?.isEnabled = enabled
         header?.needsLayout = true
-        refreshChecks()
+        refreshChecks(force: true)
     }
     private func parentPath(of path: String) -> String {
         var bytes = path.utf8[...]

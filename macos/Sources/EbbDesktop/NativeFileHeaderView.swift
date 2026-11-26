@@ -3,9 +3,35 @@ import AppKit
 final class NativeFileHeaderView: NSView {
     weak var table: NSTableView?
     var onSort: (NSTableColumn) -> Void = { _ in }
-    var sortColumn = "size"
-    var ascending = false
+    private var sortColumn = "size"
+    private var ascending = false
+    private var sortControls: [NSUserInterfaceItemIdentifier: DiskMapAccessibilityElement] = [:]
+    private var exposedColumns: [NSUserInterfaceItemIdentifier] = []
     override var isFlipped: Bool { true }
+
+    func showSort(_ column: String, ascending: Bool) {
+        guard sortColumn != column || self.ascending != ascending else { return }
+        sortColumn = column
+        self.ascending = ascending
+        invalidateColumns()
+    }
+
+    func invalidateColumns() {
+        needsDisplay = true
+        needsLayout = true
+    }
+
+    func close() {
+        for element in sortControls.values {
+            element.setAccessibilityEnabled(false)
+            element.setAccessibilityParent(nil)
+        }
+        setAccessibilityChildren(nil)
+        sortControls.removeAll()
+        exposedColumns.removeAll()
+        onSort = { _ in }
+        table = nil
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let table else { return }
@@ -38,21 +64,38 @@ final class NativeFileHeaderView: NSView {
     override func layout() {
         super.layout()
         guard let table else { return }
-        let elements: [DiskMapAccessibilityElement] = table.tableColumns.enumerated().compactMap { index, column in
-            guard !column.title.isEmpty && !column.isHidden else { return nil }
-            let element = DiskMapAccessibilityElement { [weak self, id = column.identifier] in
-                guard let self, let column = self.table?.tableColumns.first(where: { $0.identifier == id }) else { return }
-                self.onSort(column)
-            }
-            element.setAccessibilityRole(.button)
+        var identifiers: [NSUserInterfaceItemIdentifier] = []
+        var elements: [DiskMapAccessibilityElement] = []
+        for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty && !column.isHidden {
+            let id = column.identifier
+            let element = sortControl(for: id)
             element.setAccessibilityLabel("Sort by " + column.title)
-            element.setAccessibilityValue(column.identifier.rawValue == sortColumn ? (ascending ? "Ascending" : "Descending") : "Not sorted")
+            element.setAccessibilityValue(id.rawValue == sortColumn ? (ascending ? "Ascending" : "Descending") : "Not sorted")
             element.setAccessibilityEnabled(table.isEnabled)
-            element.setAccessibilityParent(self)
             let rect = convert(table.rect(ofColumn: index), from: table)
             element.setAccessibilityFrameInParentSpace(CGRect(x: rect.minX, y: 0, width: rect.width, height: 38))
-            return element
+            identifiers.append(id)
+            elements.append(element)
         }
-        setAccessibilityChildren(elements)
+        if exposedColumns != identifiers {
+            for hidden in exposedColumns where !identifiers.contains(hidden) {
+                sortControls[hidden]?.setAccessibilityEnabled(false)
+            }
+            exposedColumns = identifiers
+            setAccessibilityChildren(elements)
+        }
+    }
+
+    private func sortControl(for id: NSUserInterfaceItemIdentifier) -> DiskMapAccessibilityElement {
+        if let existing = sortControls[id] { return existing }
+        let element = DiskMapAccessibilityElement { [weak self] in
+            guard let self, let table = self.table, table.isEnabled,
+                  let column = table.tableColumn(withIdentifier: id), !column.isHidden else { return }
+            self.onSort(column)
+        }
+        element.setAccessibilityRole(.button)
+        element.setAccessibilityParent(self)
+        sortControls[id] = element
+        return element
     }
 }
