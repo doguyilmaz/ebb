@@ -30,15 +30,50 @@ final class PaletteCatalogTests: XCTestCase {
             ("quick look", "action:maintenance"), ("permissions", "help"),
             ("déveloper", "action:developer"), ("restore", "page:Removed files"),
             ("see what's busy", "action:systemActivity"),
+            ("How do I remove an app?", "action:apps"),
+            ("I want to find exact copies", "action:duplicates"),
+            ("Where is the Trash?", "page:Removed files"),
+            ("How do I get my files back?", "page:Removed files"),
+            ("Please compare my photos", "similar-images"),
+            ("Can I compare PDFs?", "similar-pdfs"),
+            ("How can I compare PDF pages?", "similar-pdfs"),
+            ("where can i find files left behind by apps?", "app-left-behind"),
+            ("update my Homebrew packages", "homebrew-updates"),
         ] {
             XCTAssertEqual(PaletteCatalog.commands(in: store, disks: nil, query: query).first?.id, expected, query)
         }
     }
 
     func testUnrelatedOrUnimplementedTasksAndLiteralFileNamesAreNotInvented() {
-        for query in ["dns", "fan control", "boost speed", "uninstall banana", "/scan/cleanup.log", "cleanup.log", "stall"] {
+        for query in ["dns", "fan control", "boost speed", "uninstall banana", "/scan/cleanup.log", "cleanup.log", "stall",
+                      "How do I uninstall a banana?", "Where is the /scan/cleanup.log?", "How can I clean up .cache?"] {
             XCTAssertTrue(PaletteCatalog.commands(in: EbbStore(), disks: nil, query: query).isEmpty, query)
         }
+    }
+
+    func testSearchResultsOpenTheSpecificWorkflowAfterDismissal() throws {
+        let store = EbbStore()
+        for (query, mode) in [("similar images", DuplicateMode.images), ("compare PDF pages", .pdfs)] {
+            let command = try XCTUnwrap(PaletteCatalog.commands(in: store, disks: nil, query: query).first)
+            store.showCommands = true
+            store.choosePaletteCommand(command.destination)
+            XCTAssertTrue(store.finishPaletteDismissal())
+            XCTAssertEqual(store.section, .duplicates)
+            XCTAssertEqual(store.duplicateMode, mode)
+        }
+        let leftBehind = try XCTUnwrap(PaletteCatalog.commands(in: store, disks: nil, query: "left behind").first)
+        leftBehind.destination.perform(in: store)
+        XCTAssertEqual(store.section, .apps)
+        XCTAssertEqual(store.appsState.page, .leftovers)
+        store.brewState.filter = .all
+        store.brewState.query = "an old package"
+        let updates = try XCTUnwrap(PaletteCatalog.commands(in: store, disks: nil, query: "Homebrew updates").first)
+        updates.destination.perform(in: store)
+        XCTAssertEqual(store.section, .homebrew)
+        XCTAssertEqual(store.brewState.filter, .updates)
+        XCTAssertEqual(store.brewState.updateScope, .all)
+        XCTAssertTrue(store.brewState.query.isEmpty)
+        XCTAssertFalse(store.brewState.isRunning)
     }
 
     func testExactAndTitleMatchesRankBeforeBroaderKeywords() {

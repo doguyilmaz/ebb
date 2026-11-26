@@ -2,7 +2,7 @@ import Foundation
 
 extension PaletteCommand {
     func matchScore(_ query: String) -> Int? {
-        let query = Self.fold(query)
+        let query = Self.taskPhrase(Self.fold(query))
         guard !query.isEmpty else { return 0 }
         let title = Self.fold(title)
         let terms = query.split(whereSeparator: \.isWhitespace)
@@ -15,6 +15,24 @@ extension PaletteCommand {
         if aliases.contains(query) { return 800 }
         if terms.allSatisfy({ term in titleWords.contains(where: { $0.hasPrefix(term) }) }) { return 700 }
         return 600
+    }
+
+    private static func taskPhrase(_ original: String) -> String {
+        // Keep path- and filename-like queries literal. This normalization
+        // only affects command matching; the file finder still sees the input.
+        guard !original.contains("/"), !original.contains("\\"), !original.contains(".") else { return original }
+        var phrase = original
+        let question = phrase.hasSuffix("?")
+        if question { phrase = String(phrase.dropLast()) }
+        let introductions = ["how do i ", "how can i ", "where can i ", "where is ", "i want to ", "can i ", "please "]
+        let introduction = introductions.first { phrase.hasPrefix($0) }
+        if let introduction { phrase.removeFirst(introduction.count) }
+        let terms = phrase.split(whereSeparator: \.isWhitespace)
+        let meaningful = terms.filter { !["a", "an", "the", "my"].contains($0) }
+        if !meaningful.isEmpty && (meaningful.count >= 2 || question || introduction != nil) {
+            return meaningful.joined(separator: " ")
+        }
+        return original
     }
 
     private static func fold(_ value: String) -> String {

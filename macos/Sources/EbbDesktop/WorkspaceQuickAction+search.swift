@@ -6,7 +6,7 @@ extension WorkspaceQuickAction {
         case .largeFiles: ["big files", "largest", "large", "size", "disk space"]
         case .developer: ["developer", "build", "node modules", "node_modules", "npm", "bun", "xcode", "sdk"]
         case .leftovers: ["orphan", "orphaned", "leftover", "uninstalled", "app remains"]
-        case .duplicates: ["duplicate", "identical", "matching copies", "keep one"]
+        case .duplicates: ["duplicate", "identical", "exact copies", "exact duplicates", "matching copies", "keep one"]
         case .background: ["startup", "start up", "login items", "launch agents", "daemon", "helpers"]
         case .maintenance: ["thumbnail", "thumbnails", "preview", "quick look", "finder", "spotlight", "indexing"]
         case .systemActivity: ["cpu", "memory", "ram", "process", "slow", "performance", "network", "disk activity"]
@@ -20,7 +20,7 @@ extension WorkspaceQuickAction {
         case .largeFiles: "Browse the biggest files from your scan"
         case .developer: "Build artifacts, packages and developer tools"
         case .leftovers: "Data left behind by removed apps"
-        case .duplicates: "Compare content and choose a copy to keep"
+        case .duplicates: "Compare identical files and choose what to keep"
         case .background: "Launch agents and app helpers"
         case .maintenance: "Finder previews · Folder search"
         case .systemActivity: "Live CPU, memory, disk and network activity"

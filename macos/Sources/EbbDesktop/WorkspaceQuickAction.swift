@@ -33,11 +33,11 @@ enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
     @MainActor func perform(in store: EbbStore) {
         switch self {
         case .cleanup: store.showCleanup()
-        case .apps: store.section = .apps
+        case .apps: store.showAppsPage(.library)
         case .largeFiles: store.showLargeFiles()
         case .developer: store.showCleanup(category: "developer")
         case .leftovers: store.showCleanup(category: "leftover")
-        case .duplicates: store.section = .duplicates
+        case .duplicates: store.showDuplicates(.exact)
         case .background: store.section = .background
         case .maintenance: store.section = .maintenance
         case .systemActivity: store.section = .systemActivity

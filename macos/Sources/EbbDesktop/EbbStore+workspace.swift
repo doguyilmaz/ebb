@@ -35,6 +35,11 @@ extension EbbStore {
         section = .findings
     }
 
+    func showDuplicates(_ mode: DuplicateMode) {
+        if duplicateMode != mode { duplicateMode = mode }
+        section = .duplicates
+    }
+
     func showFolderContents(_ path: String, matching filter: String = "", defaults: UserDefaults = .standard) async {
         defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
         if exploreState.filter != filter { exploreState.filter = filter }

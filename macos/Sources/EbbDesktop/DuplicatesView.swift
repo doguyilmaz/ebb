@@ -10,9 +10,9 @@ struct DuplicatesView: View {
                     Text("Duplicates").font(EbbTheme.title)
                     Spacer(minLength: 16)
                     Picker("Comparison kind", selection: $store.duplicateMode) {
-                        Text("Exact copies").tag(DuplicateMode.exact)
-                        Text("Similar images").tag(DuplicateMode.images)
-                        Text("Similar PDFs").tag(DuplicateMode.pdfs)
+                        ForEach(DuplicateMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
+                        }
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 366)
                 }.frame(height: 32)
                 Text(store.duplicateMode.detail)

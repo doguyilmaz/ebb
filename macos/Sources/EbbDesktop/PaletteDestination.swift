@@ -3,6 +3,7 @@ import EbbCore
 enum PaletteDestination {
     case page(SidebarSection), task(WorkspaceQuickAction), help, changes(SavedScanSource), fullScan(SavedScanSource), chooseFolder
     case disk(MountedDisk, DiskShortcuts), preset(String), file(FileItem, SavedScanSource), appUpdates
+    case appLeftBehind, duplicateMode(DuplicateMode), brewUpdates
 
     @MainActor func perform(in store: EbbStore) {
         switch self {
@@ -24,6 +25,12 @@ enum PaletteDestination {
             }
         case .chooseFolder: store.showStoragePicker = true
         case .appUpdates: store.showAppsPage(.updates)
+        case .appLeftBehind: store.showAppsPage(.leftovers)
+        case .duplicateMode(let mode): store.showDuplicates(mode)
+        case .brewUpdates:
+            store.brewState.query = ""
+            store.brewState.showUpdates(.all)
+            store.section = .homebrew
         case .disk(let disk, let shortcuts): Task { await shortcuts.activate(disk, in: store) }
         case .preset(let id): Task { await store.plan(.init(preset: id, source: "ui")) }
         case .file(let item, let source):

@@ -1,4 +1,5 @@
 import EbbCore
+import Foundation
 
 @MainActor
 enum PaletteCatalog {
@@ -20,6 +21,22 @@ enum PaletteCatalog {
             PaletteCommand(id: "choose", title: "Choose a scan location…", symbol: "externaldrive.badge.plus", keywords: ["choose folder", "location", "directory", "cloud", "disk"], destination: .chooseFolder),
             PaletteCommand(id: "help", title: "Help and Full Disk Access", symbol: "questionmark.circle", keywords: ["permissions", "privacy", "access", "support"], destination: .help),
         ]
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            result += [
+                PaletteCommand(id: "similar-images", title: DuplicateMode.images.title, symbol: "photo.on.rectangle",
+                    hint: "Compare photos against a reference image",
+                    keywords: ["compare photos", "similar photos", "visual image comparison"], destination: .duplicateMode(.images)),
+                PaletteCommand(id: "similar-pdfs", title: DuplicateMode.pdfs.title, symbol: "doc.on.doc",
+                    hint: "Compare PDF pages against a reference file",
+                    keywords: ["compare pdfs", "compare pdf pages", "similar pdf documents"], destination: .duplicateMode(.pdfs)),
+                PaletteCommand(id: "app-left-behind", title: "Files left behind by apps", symbol: "shippingbox",
+                    hint: "Review files from earlier installations",
+                    keywords: ["removed apps", "uninstalled apps", "left behind", "find files left behind", "earlier app files"], destination: .appLeftBehind),
+                PaletteCommand(id: "homebrew-updates", title: "Homebrew updates", symbol: "shippingbox",
+                    hint: "See which installed packages have updates",
+                    keywords: ["brew updates", "update homebrew packages", "upgrade brew packages"], destination: .brewUpdates),
+            ]
+        }
         result += store.presets.filter { $0.bytes > 0 }.map { preset in
             PaletteCommand(id: "preset:" + preset.id, title: "Review: " + preset.title, symbol: "checklist", hint: DiskFormat.bytes(preset.bytes), destination: .preset(preset.id))
         }
