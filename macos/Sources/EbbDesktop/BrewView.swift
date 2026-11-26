@@ -24,9 +24,7 @@ struct BrewView: View {
                     .disabled(!allowed || state.inventoryNeedsRefresh)
             }.padding(.horizontal, 24).frame(height: 78)
             VStack(spacing: 0) {
-                BrewOperationStatus(state: state, unavailable: unavailable, showPackage: {
-                    if let package = state.operationPackage { state.selectedID = package.id }
-                })
+                BrewOperationStatus(state: state, unavailable: unavailable, showPackage: showOperationPackage)
                 WorkspaceDivider()
                 HStack(spacing: 0) {
                     packageList.frame(width: 345)
@@ -44,6 +42,14 @@ struct BrewView: View {
                 await state.loadInstallations()
             }
             .onChange(of: state.hasUnreadResult) { if $0 { state.acknowledgeResult() } }
+    }
+
+    private func showOperationPackage() {
+        guard let package = state.operationPackage else { return }
+        state.selectedID = package.id
+        if state.listing.contains(where: { $0.id == package.id }) {
+            listRevealRequest = UUID()
+        }
     }
 
     private var packageList: some View {

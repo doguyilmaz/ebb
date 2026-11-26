@@ -1,6 +1,21 @@
 import EbbRuntime
 
 extension BrewState {
+    var packageStatusHeading: String? {
+        guard activePackageName != nil, let work else { return nil }
+        if work == .stopping { return "Stopping Homebrew" }
+        if isVerifyingResult || phase == .checkingInventory { return "Verifying result" }
+        if phase == .validating { return "Checking setup" }
+        switch work {
+        case .preparing: return "Preparing review"
+        case .upgrading: return "Updating"
+        case .pinning: return "Pinning version"
+        case .unpinning: return "Unpinning version"
+        case .removing: return "Removing"
+        default: return nil
+        }
+    }
+
     var statusTitle: String {
         guard let work else { return notice }
         if work == .stopping { return activePackageName.map { "Stopping Homebrew · \($0)…" } ?? work.title }

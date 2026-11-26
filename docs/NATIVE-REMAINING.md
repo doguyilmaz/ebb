@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.384 /630** keeps the current Homebrew action readable beside long package names. **View package** opens the inspector and brings a matching row into the native list’s viewport. [Verification and limits](qa/native-homebrew-package-progress-630.md).
+
 Checkpoint **0.8.383 /629** keeps the scan path visible when a listed source is unavailable and refreshes the catalog when a previously ejected disk returns. A replacement requires explicit selection and a fresh capture. [Verification and limits](qa/native-storage-picker-recovery-629.md).
 
 Checkpoint **0.8.382 /628** lets the previewed extra copy stay in place directly from Compare. The draft counts and estimates follow the chosen scope across Compare and Groups. [Verification and limits](qa/native-duplicate-copy-draft-628.md).

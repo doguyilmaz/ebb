@@ -14,9 +14,7 @@ struct BrewOperationStatus: View {
                 else { Image(systemName: symbol).foregroundStyle(tint) }
             }.frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 4) {
-                let title = state.work == nil ? unavailable ?? state.statusTitle : state.statusTitle
-                Text(title).font(EbbTheme.body.weight(state.work == nil ? .regular : .semibold))
-                    .lineLimit(1).truncationMode(.middle).help(title)
+                statusHeading
                 Text(detail)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(state.statusDetail)
                     .accessibilityLabel(state.statusDetail)
@@ -41,6 +39,26 @@ struct BrewOperationStatus: View {
             .background(tint.opacity(state.work == nil ? 0 : 0.035))
             .accessibilityElement(children: .contain)
     }
+
+    private var statusHeading: some View {
+        let title = state.work == nil ? unavailable ?? state.statusTitle : state.statusTitle
+        return Group {
+            if let action = state.packageStatusHeading, let package = state.activePackageName {
+                HStack(spacing: 7) {
+                    Text(action).fixedSize()
+                    Text("·").foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
+                    Text(verbatim: package).lineLimit(1).truncationMode(.middle)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(title)
+            } else {
+                Text(title).lineLimit(1).truncationMode(.middle)
+            }
+        }
+        .font(EbbTheme.body.weight(state.work == nil ? .regular : .semibold))
+        .help(title)
+    }
+
     private var detail: String {
         guard let phase = state.phase else { return state.statusDetail }
         if state.work == .stopping {

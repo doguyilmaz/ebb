@@ -8,9 +8,10 @@ import XCTest
 @MainActor
 final class BrewProgressLayoutTests: XCTestCase {
     func testSameWorkspaceKeepsItsListDuringRealPhaseChangesAndFollowUpFailure() async throws {
-        for width in [900.0, 1112.0] {
+        for (width, long) in [(900.0, false), (900.0, true), (1112.0, false)] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-                let inventory = try BrewFixture.inventory(count: 60)
+                let inventory = try BrewFixture.inventory(count: 60, long: long)
+                let fixture = "\(name)-\(Int(width))" + (long ? "-long" : "")
                 let gates = (0..<3).map { _ in ReviewResponseGate(endpoint: "phase") }
                 let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, performWithProgress: { _, progress in
                     for (index, phase) in [BrewExecutionPhase.validating, .applying, .checkingInventory].enumerated() {
@@ -19,29 +20,36 @@ final class BrewProgressLayoutTests: XCTestCase {
                     throw BrewError.followUpFailed("Owned inventory read failed.")
                 })
                 let store = BrewFixture.store(state); await state.read()
-                let package = try XCTUnwrap(state.listing.first(where: \.canUpgrade))
+                let package = try XCTUnwrap(state.listing.first { $0.canUpgrade && (!long || $0.name.count > 100) })
                 state.selectedID = package.id
                 let (host, window) = AppLibraryFixture.mount(BrewView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: width, height: 704))
                 window.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
                 let table = try XCTUnwrap(scroll.documentView as? NSTableView)
                 let frame = host.convert(scroll.bounds, from: scroll)
-                try capture(host, name: "brew-progress-idle-\(name)-\(Int(width))")
+                try capture(host, name: "brew-progress-idle-\(fixture)")
                 await state.prepare(package); let review = try XCTUnwrap(state.review)
                 let task = Task { await state.perform(review) }
                 do {
                     let steps = ["Check setup", "Run command", "Verify result", "Stop"]
                     let captions = ["Checking the package and setup", "Installed inventory checked next", "Showing the previous inventory"]
-                    for (index, label) in ["Checking \(package.name) before the change", "Updating \(package.name)", "Checking the result for \(package.name)"].enumerated() {
+                    for (index, label) in ["Checking setup", "Updating", "Verifying result"].enumerated() {
                         await gates[index].waitUntilHeld(); host.layoutSubtreeIfNeeded()
                         XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
                         XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
                         XCTAssertEqual(table.numberOfRows, state.listing.count)
                         let caption = captions[index]
-                        let painted = try RenderedViewText.frames(in: host, labels: [label, caption] + steps)
+                        let identity = long ? "archive" : package.name
+                        XCTAssertTrue(state.statusTitle.contains(package.name), "The help and accessibility label include the full name")
+                        let statusY = host.isFlipped ? 78.0 : host.bounds.height - 140
+                        let message = CGRect(x: 0, y: statusY, width: width - 475, height: 62)
+                        let track = CGRect(x: width - 480, y: statusY, width: 480, height: 62)
+                        let painted = try RenderedViewText.frames(in: host, labels: [label, caption, identity], region: message)
                         XCTAssertNotNil(painted[label], "Visible phase: \(label), \(name), \(width)")
                         XCTAssertNotNil(painted[caption], "Visible status detail: \(caption), \(name), \(width)")
-                        let frames = try steps.map { try XCTUnwrap(painted[$0], "\($0), \(name), \(width)") }
+                        XCTAssertNotNil(painted[identity], "Visible package identity, \(fixture)")
+                        let trackText = try RenderedViewText.frames(in: host, labels: steps, region: track)
+                        let frames = try steps.map { try XCTUnwrap(trackText[$0], "\($0), \(name), \(width)") }
                         for (left, right) in zip(frames, frames.dropFirst()) { XCTAssertLessThan(left.maxX, right.minX) }
                         if index == 1 {
                             let other = try XCTUnwrap(state.listing.first { $0.id != package.id })
@@ -52,18 +60,19 @@ final class BrewProgressLayoutTests: XCTestCase {
                             let before = try pixels(in: host, topRect: topRect)
                             state.selectedID = other.id
                             host.layoutSubtreeIfNeeded()
-                            let whileBrowsing = try RenderedViewText.frames(in: host, labels: [label, caption, "View package"] + steps)
+                            let whileBrowsing = try RenderedViewText.frames(in: host, labels: [label, caption, identity, "View package"], region: message)
                             XCTAssertNotNil(whileBrowsing[label])
                             XCTAssertNotNil(whileBrowsing[caption])
-                            let link = try XCTUnwrap(whileBrowsing["View package"])
-                            XCTAssertLessThan(link.maxX, try XCTUnwrap(whileBrowsing["Check setup"]).minX)
+                            XCTAssertNotNil(whileBrowsing[identity], "Package stays identifiable when the link appears, \(fixture)")
+                            let link = try XCTUnwrap(whileBrowsing["View package"], fixture)
+                            XCTAssertLessThan(link.maxX, frames[0].minX)
                             XCTAssertTrue(try pixels(in: host, topRect: topRect) == before,
                                           "The steps and Stop stay anchored when the package link appears")
-                            try capture(host, name: "brew-progress-other-package-\(name)-\(Int(width))")
+                            try capture(host, name: "brew-progress-other-package-\(fixture)")
                             state.selectedID = package.id
                             host.layoutSubtreeIfNeeded()
                         }
-                        try capture(host, name: "brew-progress-\(index)-\(name)-\(Int(width))")
+                        try capture(host, name: "brew-progress-\(index)-\(fixture)")
                         await gates[index].release()
                     }
                     await task.value; host.layoutSubtreeIfNeeded()
@@ -74,7 +83,7 @@ final class BrewProgressLayoutTests: XCTestCase {
                     let visible = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(visible[label], "Failure feedback: \(label)") }
                     XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["Run command"])["Run command"])
-                    try capture(host, name: "brew-progress-follow-up-\(name)-\(Int(width))")
+                    try capture(host, name: "brew-progress-follow-up-\(fixture)")
                 } catch {
                     state.requestStop(); for gate in gates { await gate.release() }; await task.value
                     window.contentView = nil; throw error
