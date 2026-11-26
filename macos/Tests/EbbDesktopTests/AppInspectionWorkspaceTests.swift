@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import EbbCore
+import EbbRuntime
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
@@ -272,6 +273,50 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertNil(store.appInspection.phase.path)
         XCTAssertNil(store.reviewPlan)
         XCTAssertTrue(store.error?.contains("changed") == true)
+    }
+
+    func testInstallerIntakeSendsOutsideCopiesToTheCatalogueAndFileCheck() async throws {
+        let selected = ApplicationMetadata(name: "Studio", bundleId: "com.example.studio", path: "/opt/vendor/Studio.app")
+        let sibling = ApplicationMetadata(name: "Studio Beta", bundleId: "com.example.Studio", path: "/usr/local/beta/Studio Beta.app")
+        let unrelated = ApplicationMetadata(name: "Viewer", bundleId: "com.example.viewer", path: "/opt/viewer/Viewer.app")
+        let report = ApplicationInstallerDiscoveryResult(apps: [selected, sibling, unrelated], checkedReceipts: 3,
+            totalReceipts: 4, uncheckedPaths: 0, checkedAt: Date(), isComplete: false)
+        let transport = ReviewFixtureTransport.shared
+        let token = "installer-peers-" + UUID().uuidString
+        await transport.register(token, reviews: [])
+        let catalogue = ApplicationCatalogue(apps: [selected, sibling], complete: true)
+        await transport.respondWith(token, method: "POST", path: "/apps/catalogue", data: try JSONEncoder().encode(catalogue))
+        await transport.respondWith(token, method: "POST", path: "/apps/inspections", status: 503,
+            data: Data(#"{"error":"Fixture stops after capturing the inspection request"}"#.utf8))
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReviewURLProtocol.self]
+        let connection = URLSession(configuration: config)
+        defer { connection.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: connection)
+        let store = EbbStore()
+        store.connection = .ready(client)
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.status = Status(version: "0.8.365", scan: .init(running: false), defaultRoot: "/", fullDiskAccess: true,
+            access: .init(kind: "app"), askAvailable: false, sandboxed: false)
+        await store.appsState.installerDiscovery.read(force: false) { _ in report }
+        let submitted = expectation(description: "Fixture receives the combined inspection")
+        let observer = store.appInspection.$phase.sink { if case .failed = $0 { submitted.fulfill() } }
+        XCTAssertTrue(store.openInstallerApplication(selected))
+        await fulfillment(of: [submitted], timeout: 3)
+        observer.cancel()
+
+        let requests = await transport.requests(token)
+        let loaded = try XCTUnwrap(requests.first { $0.path.hasSuffix("/apps/catalogue") })
+        let inspected = try XCTUnwrap(requests.first { $0.path.hasSuffix("/apps/inspections") && $0.method == "POST" })
+        let expected = [selected.path, sibling.path]
+        XCTAssertEqual(try JSONDecoder().decode(ApplicationCatalogueRequest.self, from: loaded.body).paths, expected)
+        let inspection = try JSONDecoder().decode(ApplicationInspectionRequest.self, from: inspected.body)
+        XCTAssertEqual(inspection.path, selected.path)
+        XCTAssertEqual(inspection.paths, expected)
+        XCTAssertEqual(store.appsState.selectedPath, selected.path)
+        XCTAssertNil(store.reviewPlan)
+        await store.stop()
+        await transport.unregister(token)
     }
 
     func testSwitchingTheOpenAppRetiresItsReviewDuringBothServiceReads() async throws {

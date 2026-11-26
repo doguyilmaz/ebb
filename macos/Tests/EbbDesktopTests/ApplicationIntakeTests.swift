@@ -85,4 +85,14 @@ final class ApplicationIntakeTests: XCTestCase {
         XCTAssertNil(state.pendingURL)
         XCTAssertNil(state.pendingInstallerIdentity)
     }
+
+    func testChoosingMultiplePathsReservesTheWholeGroupOrLeavesItAlone() {
+        let state = InstalledAppsState()
+        let first = (0..<30).map { "/opt/Existing\($0).app" }
+        XCTAssertTrue(state.includeChosenPaths(first))
+        XCTAssertFalse(state.includeChosenPaths(["/opt/Selected.app", "/usr/local/Other.app"]))
+        XCTAssertEqual(state.chosenPaths, first)
+        XCTAssertTrue(state.includeChosenPaths([first[0], "/opt/Selected.app", "/opt/Selected.app"]))
+        XCTAssertEqual(state.chosenPaths, first + ["/opt/Selected.app"])
+    }
 }

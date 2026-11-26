@@ -10,18 +10,20 @@ final class AppInstallerDiscoveryLayoutTests: XCTestCase {
     func testPartialResultsKeepActionsVisibleAndHideAppsAlreadyInTheLibrary() async throws {
         let studio = ApplicationMetadata(name: "Studio Archive 東京", bundleId: "com.example.studio",
             path: "/opt/Long Publisher Folder/Products/Studio Archive 東京.app")
-        let known = ApplicationMetadata(name: "Already Listed App", bundleId: "com.example.known", path: "/opt/Already Listed App.app")
+        let known = ApplicationMetadata(name: "Already Listed App", bundleId: "com.example.Studio", path: "/opt/Already Listed App.app")
         let report = ApplicationInstallerDiscoveryResult(apps: [studio, known], checkedReceipts: 3, totalReceipts: 7,
             uncheckedPaths: 1, checkedAt: Date(timeIntervalSince1970: 1_795_000_000), isComplete: false)
         let size = CGSize(width: 605, height: 360)
         for dark in [false, true] {
-            let view = AppInstallerDiscoveryPanel(known: [known.path], close: {}, open: { _ in }) { update in
-                await update(4, 7)
-                return report
+            let session = AppInstallerDiscoverySession()
+            await session.read(force: false) { _ in report }
+            let view = AppInstallerDiscoveryPanel(session: session, known: [known.path], close: {}, open: { _ in }) { _ in
+                throw CancellationError()
             }.environment(\.colorScheme, dark ? .dark : .light)
             let (host, window) = AppLibraryFixture.mount(view, size: size, appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let labels = ["Apps outside Applications", "Partial check", "Studio Archive", "Open details", "Already Listed App", "Check again", "Done"]
+            let labels = ["Apps outside Applications", "Partial check", "Studio Archive", "2 copies", "Open details",
+                "Already Listed App", "Check again", "Done"]
             var frames: [String: CGRect] = [:]
             let deadline = ContinuousClock.now + .seconds(2)
             repeat {

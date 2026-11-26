@@ -38,7 +38,10 @@ struct InstalledAppsLibraryPane: View {
                             }.labelsHidden().frame(width: 110)
                         }
                     }.font(.system(size: 13)).padding(.horizontal, 18)
-                    InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: { state.selectedPath = $0 }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout)
+                    InspectedAppsBrowser(inspection: store.appInspection, listing: listing, running: activity.runningPaths, selection: Binding(get: { selected?.path }, set: {
+                        showsInstallerSearch = false
+                        state.selectedPath = $0
+                    }), context: state.listContext, isLive: state.usesLiveCatalogue, layout: state.layout)
                         .disabled(store.loading)
                 }.frame(maxHeight: .infinity)
                 WorkspaceDivider()
@@ -65,12 +68,10 @@ struct InstalledAppsLibraryPane: View {
                 .disabled(installerSearchVisible).accessibilityHidden(installerSearchVisible)
                 .overlay {
                     if installerSearchVisible {
-                        AppInstallerDiscoveryPanel(known: Set(state.catalogue?.apps.map(\.path) ?? [])) {
+                        AppInstallerDiscoveryPanel(session: state.installerDiscovery, known: Set(state.catalogue?.apps.map(\.path) ?? [])) {
                             showsInstallerSearch = false
                         } open: { app in
-                            showsInstallerSearch = false
-                            guard canFindInstallerApps else { return }
-                            store.openApplication(URL(fileURLWithPath: app.path), expectedInstallerIdentity: app)
+                            if store.openInstallerApplication(app) { showsInstallerSearch = false }
                         }
                     }
                 }
@@ -79,7 +80,6 @@ struct InstalledAppsLibraryPane: View {
                 showsLibraryDetails = false
                 showsInstallerSearch = false
             }
-            .onChange(of: state.selectedPath) { _ in showsInstallerSearch = false }
             .onChange(of: store.client.map(ObjectIdentifier.init)) { _ in showsInstallerSearch = false }
             .onAppear { loadingGate.update(loading: store.loading && listed.isEmpty) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0 && listed.isEmpty) }

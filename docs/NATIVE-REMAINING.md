@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.365 /611** keeps installer search results available when returning from an app. Selecting a discovered app includes other verified copies with the same bundle identifier in the current file check. [Verification](qa/native-installer-discovery-session-611.md).
+
 Checkpoint **0.8.364 /610** finds live app bundles recorded by third-party installers in `/opt` and `/usr/local`. It opens only the chosen candidate in the app library after checking the current identity. [Verification and measurements](qa/native-installer-app-discovery-610.md).
 
 Checkpoint **0.8.363 /609** adds an optional, exact-path macOS installer receipt check to App details. Complete, partial and unavailable results have distinct text. [Verification and measurements](qa/native-app-installer-receipts-609.md).
@@ -531,6 +533,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 611 carries discovered copies with the same identifier into the selected app's catalogue and file inspection. The bundled helper's owned test names the other copy and keeps preferences, container and registration files. The retained search was reopened, refreshed and dismissed with Escape in two native panel replays. [Verification and scope](qa/native-installer-discovery-session-611.md).
 
 - [x] Build 610 adds on-demand installer-based discovery alongside the current app library. It names partial outcomes, validates live bundle metadata and sends the chosen app into the usual inspection. Other custom roots, volumes and combined shared-file coverage remain open. [Verification and measurements](qa/native-installer-app-discovery-610.md).
 

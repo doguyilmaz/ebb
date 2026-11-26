@@ -12,6 +12,8 @@ Installer follow-up, prepared **0.8.363 /609**: App details can check whether ma
 
 Installer discovery, prepared **0.8.364 /610**: an Apps library command checks third-party installer records for live bundles in `/opt` and `/usr/local`. A user-selected candidate enters the normal catalogue and inspection flow with a fresh identity check. Discovery on additional roots and volumes, plus using discovered sibling installations in shared-file checks, remain open. [Verification and scope](qa/native-installer-app-discovery-610.md).
 
+Installer discovery session, prepared **0.8.365 /611**: closing discovery retains the last result and its date within the connection. Opening a result carries the matching observed copies into the live catalogue and inspection. The helper rechecks their identifiers before assigning kept-file reasons. [Verification and limits](qa/native-installer-discovery-session-611.md).
+
 ## Reference revisions and review boundary
 
 GitHub's `main` commit and complete tree responses were read directly. Pearcleaner is still `7724df7111bff82ae243301cf701992ef05ecf19`; Mole is now `ee7be609c70a568d7bc386b1442963f47c6a33ed`, 24 commits after the earlier `4abf105` review. In the compared uninstall/protection/receipt paths, only `lib/core/app_protection.sh` changed. Its added rule protects Claude conversation/file-history data; it is not a newly added uninstall discovery mechanism. The gaps below were present at the reference revision even when the earlier ebb matrix did not itemize them.

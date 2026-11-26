@@ -19,10 +19,33 @@ extension EbbStore {
         if await panel.begin() == .OK, let url = panel.url { openApplication(url) }
     }
 
-    func openApplication(_ url: URL, expectedInstallerIdentity: ApplicationMetadata? = nil) {
+    func openApplication(_ url: URL) {
+        _ = openApplication(url, expectedInstallerIdentity: nil, peerPaths: [])
+    }
+
+    func openInstallerApplication(_ selected: ApplicationMetadata) -> Bool {
+        guard client != nil, supportsDirectAppInspection, status?.sandboxed == false,
+              let report = appsState.installerDiscovery.report else { return false }
+        let copies = report.copies(of: selected)
+        guard copies.contains(where: { ApplicationIntake.matchesInstallerIdentity(selected, $0) }) else {
+            error = "The installer result changed. Choose a current result to open its details."
+            return false
+        }
+        let known = Set(appsState.catalogue?.apps.map(\.path) ?? [])
+        let peerPaths = copies.map(\.path).filter { $0 != selected.path && !known.contains($0) }
+        return openApplication(URL(fileURLWithPath: selected.path), expectedInstallerIdentity: selected, peerPaths: peerPaths)
+    }
+
+    private func openApplication(_ url: URL, expectedInstallerIdentity: ApplicationMetadata?, peerPaths: [String]) -> Bool {
         guard ApplicationIntake.accepts(url) else {
             error = "Choose one local application bundle (.app)."
-            return
+            return false
+        }
+        if supportsDirectAppInspection && !appsState.includeChosenPaths([url.standardizedFileURL.path] + peerPaths) {
+            error = expectedInstallerIdentity == nil
+                ? "This session already includes 31 chosen locations. Reconnect to start a new app review session."
+                : "This session has room for up to 31 additional apps. Reconnect to check these copies together."
+            return false
         }
         let alreadyOpen = section == .apps && appsState.page == .library
         appsState.pendingURL = url
@@ -31,16 +54,12 @@ extension EbbStore {
         if supportsDirectAppInspection {
             appsState.sourceRequest = UUID()
             appsState.showsDiskScan = false
-            guard appsState.includeChosenPath(url.standardizedFileURL.path) else {
-                appsState.pendingURL = nil
-                error = "This session already includes 31 chosen locations. Reconnect to start a new app review session."
-                return
-            }
             Task { await load(force: true) }
-            return
+            return true
         }
         if pages.loadedSections.contains(.apps) { resolvePendingApplication() }
         else if alreadyOpen, client != nil, pages.task == nil { Task { await load() } }
+        return true
     }
 
     func resolvePendingApplication() {

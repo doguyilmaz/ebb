@@ -34,6 +34,7 @@ final class InstalledAppsState: ObservableObject {
         }
     }
     @Published private(set) var chosenPaths: [String] = []
+    let installerDiscovery = AppInstallerDiscoverySession()
     var pendingURL: URL? { didSet { pendingInstallerIdentity = nil } }
     var pendingInstallerIdentity: ApplicationMetadata?
     var sourceRequest = UUID()
@@ -76,10 +77,11 @@ final class InstalledAppsState: ObservableObject {
         if entry(at: selectedPath) == nil { selectedPath = listing.paths.first }
     }
 
-    func includeChosenPath(_ path: String) -> Bool {
-        if chosenPaths.contains(path) { return true }
-        guard chosenPaths.count < 31 else { return false }
-        chosenPaths.append(path)
+    func includeChosenPaths(_ paths: [String]) -> Bool {
+        var known = Set(chosenPaths)
+        let additions = paths.filter { known.insert($0).inserted }
+        guard chosenPaths.count + additions.count <= 31 else { return false }
+        if !additions.isEmpty { chosenPaths.append(contentsOf: additions) }
         return true
     }
 
@@ -97,6 +99,7 @@ final class InstalledAppsState: ObservableObject {
 
     func resetConnection() {
         if pendingInstallerIdentity != nil { pendingURL = nil }
+        installerDiscovery.reset()
         catalogue = nil; catalogueRows = [:]; chosenPaths = []; inventory = []; inventoryRows = [:]; showsDiskScan = false
         removalChoices = [:]; selectedPath = nil
         orderedListing = InstalledAppsListing(apps: []); listing = orderedListing
