@@ -22,15 +22,17 @@ final class MaintenanceProcessTests: XCTestCase {
         let marker = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-maintenance-timeout-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: marker) }
         let runner = BoundedMaintenanceProcess()
-        let start = Date()
+        let start = ProcessInfo.processInfo.systemUptime
         do {
             // This shell exists only in the test fixture and execs the sleeper:
             // it creates no grandchild. Production tasks never run a shell.
-            try await runner.run(.init(executable: "/bin/sh", arguments: ["-c", "trap '' TERM; echo $$ > \"$1\"; exec /bin/sleep 30", "fixture", marker.path], timeoutSeconds: 0.2))
+            try await runner.run(.init(executable: "/bin/sh", arguments: ["-c", "trap '' TERM; echo $$ > \"$1\"; exec /bin/sleep 30", "fixture", marker.path], timeoutSeconds: 2))
             XCTFail("A stuck child must not complete successfully")
         } catch let error as MaintenanceError { XCTAssertEqual(error, .timedOut) }
-        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
-        let pid = try XCTUnwrap(Int32(String(contentsOf: marker).trimmingCharacters(in: .whitespacesAndNewlines)))
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 8)
+        let recorded = try XCTUnwrap(try? String(contentsOf: marker, encoding: .utf8),
+                                     "The fixture must install its TERM handler before the deadline")
+        let pid = try XCTUnwrap(Int32(recorded.trimmingCharacters(in: .whitespacesAndNewlines)))
         XCTAssertEqual(Darwin.kill(pid, 0), -1, "The owned child must be gone before the runner completes")
         try await runner.run(.init(executable: "/usr/bin/true", arguments: []))
     }

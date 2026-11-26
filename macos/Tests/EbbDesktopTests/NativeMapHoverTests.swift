@@ -141,7 +141,7 @@ final class NativeMapHoverTests: XCTestCase {
         XCTAssertEqual(center.convert(center.value.frame, to: map), value)
     }
 
-    func testHighlightOnlyChangesOpacityForTheCurrentBranchAndItsAncestors() throws {
+    func testHighlightDimsUnrelatedRingsAndOutlinesTheExactBlockOrColumn() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let configuration = try DenseDiskMapFixture.configuration(mode: mode)
             let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
@@ -153,11 +153,16 @@ final class NativeMapHoverTests: XCTestCase {
                 map.highlight(index, controlsCursor: false)
                 for (layerIndex, layer) in map.regionLayers.enumerated() {
                     let path = map.regions[layerIndex].part.path
-                    let related = index.map { index in
-                        let focus = map.regions[index].part.path
-                        return path == focus || path.hasPrefix(focus + "/") || focus.hasPrefix(path + "/")
-                    } ?? true
-                    XCTAssertEqual(layer.opacity, related ? 1 : 0.4, "\(mode) \(path)")
+                    if mode == .sunburst {
+                        let related = index.map { index in
+                            let focus = map.regions[index].part.path
+                            return path == focus || path.hasPrefix(focus + "/") || focus.hasPrefix(path + "/")
+                        } ?? true
+                        XCTAssertEqual(layer.opacity, related ? 1 : 0.4, path)
+                    } else {
+                        XCTAssertEqual(layer.opacity, 1, "\(mode) \(path)")
+                        XCTAssertEqual(layer.lineWidth, index == layerIndex ? 2 : 0.6, accuracy: 0.001, "\(mode) \(path)")
+                    }
                 }
             }
         }
