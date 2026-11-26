@@ -6,6 +6,53 @@ import XCTest
 
 @MainActor
 final class StoragePickerLayoutTests: XCTestCase {
+    func testAnOpenPickerListsANewlyMountedDiskWithoutStartingAScan() async throws {
+        let token = "ebb.storage-live-mount.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let address = try XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1"))
+        let store = EbbStore()
+        store.connection = .ready(try EbbClient(baseURL: address, token: token, session: session))
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(count: 0, includeExternalDisk: false))
+        let (host, window) = AppLibraryFixture.mount(StorageLocationPicker(store: store), size: CGSize(width: 740, height: 548))
+        defer { window.contentView = nil }
+
+        func waitForLabel(_ label: String) async throws -> [String: CGRect] {
+            let deadline = ProcessInfo.processInfo.systemUptime + 2
+            repeat {
+                host.layoutSubtreeIfNeeded()
+                let labels = try RenderedViewText.frames(in: host, labels: ["Locations loaded", "Studio Archive", "Scan location", "Cancel"])
+                if labels[label] != nil { return labels }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            } while ProcessInfo.processInfo.systemUptime < deadline
+            return [:]
+        }
+
+        let initial = try await waitForLabel("Locations loaded")
+        XCTAssertNotNil(initial["Locations loaded"])
+        XCTAssertNil(initial["Studio Archive"])
+        let frame = window.frame
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(count: 0))
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didMountNotification, object: nil,
+            userInfo: [NSWorkspace.volumeURLUserInfoKey: URL(fileURLWithPath: "/Volumes/Studio Archive")])
+        let updated = try await waitForLabel("Studio Archive")
+        XCTAssertNotNil(updated["Studio Archive"], "The open picker needs to list the new disk")
+        XCTAssertEqual(window.frame, frame)
+        if let before = initial["Cancel"], let after = updated["Cancel"] {
+            XCTAssertEqual(before.midY, after.midY, accuracy: 1)
+        }
+        let requests = await transport.requests(token)
+        XCTAssertEqual(requests.map(\.path), ["/api/v1/storage/locations", "/api/v1/storage/locations"])
+        XCTAssertTrue(requests.allSatisfy { $0.method == "GET" })
+        XCTAssertNil(store.pendingStorageAction)
+        await store.stop()
+        await transport.unregister(token)
+    }
+
     func testCustomFolderProtectionAccessoryFitsAndStartsUnchecked() throws {
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             let accessory = ScanFolderProtectionView()

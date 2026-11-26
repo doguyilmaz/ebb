@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.389 /635** refreshes the open location picker when a new disk is mounted. Earlier catalog and selection responses retire before the refresh, and the current choice is checked again when its identity matches. [Verification and limits](qa/native-new-disk-picker-635.md).
+
 Checkpoint **0.8.388 /634** keeps the distinguishing folders visible for same-named files in the visual comparison. Each card can open and copy its exact recorded path during a preview failure. [Verification and limits](qa/native-visual-comparison-locations-634.md).
 
 Checkpoint **0.8.387 /633** reuses local Browse matches across list, footer and detail reads. A replacement listing still updates exact size and protection information. [Release measurements and verification](qa/native-browse-filter-reuse-633.md).

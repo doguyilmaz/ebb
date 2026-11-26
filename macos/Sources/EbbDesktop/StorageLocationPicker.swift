@@ -31,7 +31,7 @@ struct StorageLocationPicker: View {
                 switch event {
                 case .unmounted(let mount): state.volumeUnmounted(at: mount)
                 case .mounted(let mount):
-                    if state.shouldRefreshAfterMount(at: mount) { reload = UUID() }
+                    if state.volumeMounted(at: mount) { reload = UUID() }
                 }
             }
             .onDisappear { state.invalidate() }

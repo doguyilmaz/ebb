@@ -131,7 +131,21 @@ final class StoragePickerState: ObservableObject {
     }
 
     func shouldRefreshAfterMount(at mount: String) -> Bool {
-        unmountedVolumes.contains(mount) || unmountedDuringRead.contains(mount)
+        guard mount.hasPrefix("/"), mount != "/" else { return false }
+        if unmountedVolumes.contains(mount) || unmountedDuringRead.contains(mount) { return true }
+        if phase.catalog?.disks.contains(where: { $0.path == mount }) != true { return true }
+        return phase.sources.contains { unavailableIDs.contains($0.id) && $0.isOnVolume(mount) }
+    }
+
+    func volumeMounted(at mount: String) -> Bool {
+        guard shouldRefreshAfterMount(at: mount) else { return false }
+        // Retire older reads and verification before the new SwiftUI task starts.
+        request = UUID()
+        selectionRequest = UUID()
+        prepared = nil
+        checking = false
+        refreshing = true
+        return true
     }
 
     func invalidate() { request = UUID(); selectionRequest = UUID(); checking = false; refreshing = false; prepared = nil }

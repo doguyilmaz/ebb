@@ -395,7 +395,9 @@ final class StoragePickerStateTests: XCTestCase {
         XCTAssertEqual(state.selected, disk)
         XCTAssertEqual(state.unmountedVolumes, [mount])
         XCTAssertTrue(state.shouldRefreshAfterMount(at: mount))
-        XCTAssertFalse(state.shouldRefreshAfterMount(at: "/Volumes/Studio"))
+        XCTAssertFalse(state.unmountedVolumes.contains("/Volumes/Studio"))
+        XCTAssertTrue(state.shouldRefreshAfterMount(at: "/Volumes/Studio"), "A newly mounted sibling changes the catalog as a separate disk")
+        XCTAssertFalse(state.shouldRefreshAfterMount(at: "/System/Volumes/Data"))
         XCTAssertNil(state.preparedSelection(client: client))
         await state.inspectSelection(client: client)
         let writesAfterUnmount = await transport.writes(token)
@@ -449,6 +451,53 @@ final class StoragePickerStateTests: XCTestCase {
         XCTAssertNil(state.selectedID)
         XCTAssertTrue(state.unmountedVolumes.isEmpty)
         XCTAssertTrue(state.actionMessage?.contains("changed") == true)
+        await transport.unregister(token)
+    }
+
+    func testNewMountRetiresAnEarlierCatalogReadAndRevalidatesTheCurrentChoice() async throws {
+        let token = "ebb.storage-read-before-mount.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        let mount = "/Volumes/Studio Archive"
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(count: 0, includeExternalDisk: false))
+        await state.load(client: client)
+        let current = try XCTUnwrap(state.phase.sources.first)
+        let identity = try XCTUnwrap(current.rootIdentity)
+        state.selectedID = current.id
+        let capture = try JSONSerialization.data(withJSONObject: ["path": current.path, "identity": identity])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: capture)
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.preparedSelection(client: client)?.identity, identity)
+        XCTAssertFalse(state.volumeMounted(at: "/"))
+        XCTAssertFalse(state.volumeMounted(at: current.path))
+
+        let previous = state.phase
+        await transport.respondWith(token, path: "/storage/locations",
+            data: try StoragePickerFixture.data(count: 0, diskIdentity: "stale-catalog", includeExternalDisk: false))
+        let gate = await transport.hold(token, endpoint: "locations")
+        let olderRead = Task { await state.load(client: client) }
+        await gate.waitUntilHeld()
+        XCTAssertTrue(state.volumeMounted(at: mount))
+        XCTAssertNil(state.preparedSelection(client: client))
+        await gate.release(); await olderRead.value
+        XCTAssertEqual(state.phase, previous)
+        XCTAssertEqual(state.selected, current)
+        XCTAssertTrue(state.refreshing)
+        await state.inspectSelection(client: client)
+        let writesBeforeRefresh = await transport.writes(token)
+        XCTAssertEqual(writesBeforeRefresh, ["selection"])
+
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(count: 0))
+        await state.load(client: client)
+        XCTAssertEqual(state.selected, current)
+        XCTAssertTrue(state.phase.sources.contains { $0.path == mount })
+        XCTAssertNil(state.preparedSelection(client: client))
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.preparedSelection(client: client)?.identity, identity)
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["selection", "selection"])
         await transport.unregister(token)
     }
 
