@@ -7,7 +7,6 @@ struct WorkspaceNavigation: View {
     @FocusState private var focused: Control?
     @StateObject private var input = WindowKeyboardInput.State()
     @StateObject private var state: WorkspaceNavigationState
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(selection: Binding<SidebarSection>, state: WorkspaceNavigationState = .init()) {
         _selection = selection; _state = StateObject(wrappedValue: state)
@@ -22,11 +21,9 @@ struct WorkspaceNavigation: View {
                 }.frame(height: 30).padding(.top, 8).padding(.bottom, 2)
                 Button {
                     let transferFocus = input.usesKeyboard && focused == .back
-                    EbbMotion.fade(reduceMotion: reduceMotion) {
-                        let destination = state.returnToMain()
-                        selection = destination
-                        focused = transferFocus ? .section(destination) : nil
-                    }
+                    let destination = state.returnToMain()
+                    selection = destination
+                    focused = transferFocus ? .section(destination) : nil
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
@@ -50,10 +47,8 @@ struct WorkspaceNavigation: View {
             if !state.showsTools {
                 item(nil, symbol: "ellipsis.circle", title: "More", height: 52) {
                     let transferFocus = input.usesKeyboard && focused == .more
-                    EbbMotion.fade(reduceMotion: reduceMotion) {
-                        state.showTools(from: selection)
-                        focused = transferFocus ? .back : nil
-                    }
+                    state.showTools(from: selection)
+                    focused = transferFocus ? .back : nil
                 }.help("Show all tools in navigation").accessibilityLabel("More tools")
                     .accessibilityIdentifier("workspace.navigation.more")
             }
@@ -63,7 +58,7 @@ struct WorkspaceNavigation: View {
             .background(SidebarMaterial().ignoresSafeArea())
             .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
             .overlay(alignment: .trailing) { WorkspaceDivider(axis: .vertical) }
-            .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: state.showsTools)
+            .animation(nil, value: state.showsTools)
             .onAppear { state.selectionChanged(selection) }
             .onChange(of: selection, perform: state.selectionChanged)
             .onMoveCommand(perform: moveFocus)

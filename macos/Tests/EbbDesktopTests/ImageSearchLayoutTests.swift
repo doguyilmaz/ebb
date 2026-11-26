@@ -144,6 +144,8 @@ final class ImageSearchLayoutTests: XCTestCase {
             defer { window.contentView = nil }
             let first = try RenderedViewText.frames(in: host, labels: ["Candidate", "Candidate 1 of 2", "Page 1 of 12"])
             XCTAssertNotNil(first["Candidate 1 of 2"])
+            let pageRegion = try XCTUnwrap(first["Page 1 of 12"]).insetBy(dx: -3, dy: -3)
+            let originalPage = try RenderedViewPixels.bytes(in: host, region: pageRegion)
             choices.stepCandidate(forward: true, in: projection)
             host.layoutSubtreeIfNeeded()
             let next = try RenderedViewText.frames(in: host, labels: ["Candidate", "Candidate 2 of 2", "Page 1 of 12"])
@@ -152,7 +154,8 @@ final class ImageSearchLayoutTests: XCTestCase {
             XCTAssertLessThan(candidate.maxX, page.minX)
             // Compare a fixed word's painted origin across the two ordinals.
             XCTAssertEqual(try XCTUnwrap(next["Candidate"]).minX, try XCTUnwrap(first["Candidate"]).minX, accuracy: 2)
-            XCTAssertEqual(page.midX, try XCTUnwrap(first["Page 1 of 12"]).midX, accuracy: 2)
+            XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: pageRegion) == originalPage,
+                          "The page readout must not move when the largest-change shortcut appears")
             XCTAssertTrue(host.bounds.contains(page))
         }
     }

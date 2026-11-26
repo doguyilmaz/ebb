@@ -31,11 +31,13 @@ final class WorkspaceNavigationTests: XCTestCase {
         let selection = NSRange(location: 3, length: 4)
         editor.setSelectedRange(selection)
 
-        for (page, label) in [(SidebarSection.maintenance, "Maintain"), (.apps, "Apps")] {
+        for (page, label, retired) in [(SidebarSection.maintenance, "Maintain", "More"), (.apps, "Apps", "Back")] {
             store.section = page
             for _ in 0..<4 { await Task.yield(); host.layoutSubtreeIfNeeded() }
-            let labels = try RenderedViewText.frames(in: host, labels: [label, "Persistent search"])
+            let labels = try RenderedViewText.frames(in: host, labels: [label, retired],
+                                                    region: CGRect(x: 0, y: 0, width: 88, height: host.bounds.height))
             XCTAssertNotNil(labels[label], "The sidebar must have switched pages")
+            XCTAssertNil(labels[retired], "Both sets of controls must never paint at once")
             XCTAssertTrue(window.firstResponder === editor)
             XCTAssertEqual(editor.selectedRange(), selection)
         }

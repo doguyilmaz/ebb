@@ -390,8 +390,13 @@ final class AppReviewPresentationTests: XCTestCase {
                     XCTAssertEqual(first.midY, second.midY, accuracy: 3)
                     XCTAssertEqual(third.midY, fourth.midY, accuracy: 3)
                     XCTAssertGreaterThan(abs(first.midY - third.midY), 13)
-                    XCTAssertEqual(first.minX, third.minX, accuracy: 2)
-                    XCTAssertEqual(second.minX, fourth.minX, accuracy: 2)
+                    func paintedLeadingEdge(_ label: CGRect) throws -> CGFloat {
+                        try RenderedViewPixels.inkBounds(in: host,
+                            region: CGRect(x: label.minX - 4, y: label.midY - 8, width: 18, height: 16)).minX
+                    }
+                    // The first letters have different side bearings. Measure the painted edges, not OCR's word boxes.
+                    XCTAssertEqual(try paintedLeadingEdge(first), try paintedLeadingEdge(third), accuracy: 1)
+                    XCTAssertEqual(try paintedLeadingEdge(second), try paintedLeadingEdge(fourth), accuracy: 1)
                     XCTAssertLessThan(first.maxX, second.minX - 8)
                     XCTAssertLessThan(third.maxX, fourth.minX - 8)
                     XCTAssertLessThan(fourth.maxX, size.width - 20)

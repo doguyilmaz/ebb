@@ -3,6 +3,47 @@ import XCTest
 
 @MainActor
 enum RenderedViewPixels {
+    static func bytes(in view: NSView, region: CGRect) throws -> Data {
+        try bytes(in: render(view), pointSize: view.bounds.size, topRect: bitmapRect(region, in: view))
+    }
+
+    static func inkBounds(in view: NSView, region: CGRect) throws -> CGRect {
+        let bitmap = try render(view)
+        let visible = region.intersection(view.bounds)
+        guard !visible.isEmpty else { throw NSError(domain: "RenderedViewPixels", code: 2) }
+        let rect = bitmapRect(visible, in: view)
+        let scaleX = CGFloat(bitmap.pixelsWide) / view.bounds.width
+        let scaleY = CGFloat(bitmap.pixelsHigh) / view.bounds.height
+        let left = Int(rect.minX * scaleX), right = Int(rect.maxX * scaleX)
+        let top = Int(rect.minY * scaleY), bottom = Int(rect.maxY * scaleY)
+        let background = try XCTUnwrap(bitmap.colorAt(x: left, y: top)?.usingColorSpace(.deviceRGB))
+        var ink = CGRect.null
+        for y in top..<bottom {
+            for x in left..<right {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                let difference = max(abs(color.redComponent - background.redComponent),
+                                     abs(color.greenComponent - background.greenComponent),
+                                     abs(color.blueComponent - background.blueComponent))
+                if difference > 0.25 { ink = ink.union(CGRect(x: x, y: y, width: 1, height: 1)) }
+            }
+        }
+        guard !ink.isNull else {
+            throw NSError(domain: "RenderedViewPixels", code: 1, userInfo: [NSLocalizedDescriptionKey: "No visible ink in the render region"])
+        }
+        let measured = CGRect(x: ink.minX / scaleX, y: ink.minY / scaleY, width: ink.width / scaleX, height: ink.height / scaleY)
+        return bitmapRect(measured, in: view)
+    }
+
+    private static func render(_ view: NSView) throws -> NSBitmapImageRep {
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap
+    }
+
+    private static func bitmapRect(_ rect: CGRect, in view: NSView) -> CGRect {
+        view.isFlipped ? rect : CGRect(x: rect.minX, y: view.bounds.height - rect.maxY, width: rect.width, height: rect.height)
+    }
+
     static func bytes(in bitmap: NSBitmapImageRep, pointSize: CGSize, topRect: CGRect) throws -> Data {
         let source = try XCTUnwrap(bitmap.bitmapData)
         XCTAssertFalse(bitmap.isPlanar); XCTAssertEqual(bitmap.bitsPerPixel % 8, 0)

@@ -39,7 +39,8 @@ final class BrowsePathWorkspaceTests: XCTestCase {
         XCTAssertFalse(table.isEnabled)
         XCTAssertEqual(table.keyHandler?(try key(in: window, code: 49, text: " ")), false)
         let loading = try RenderedViewText.frames(in: host, labels: ["Back to Browse", "Reading details"])
-        let back = try XCTUnwrap(loading["Back to Browse"])
+        let back = try XCTUnwrap(loading["Back to Browse"]).insetBy(dx: -9, dy: -3)
+        let backWhileReading = try RenderedViewPixels.bytes(in: host, region: back)
         XCTAssertNotNil(loading["Reading details"])
         XCTAssertEqual(window.frame, windowFrame)
 
@@ -50,9 +51,9 @@ final class BrowsePathWorkspaceTests: XCTestCase {
         }
         let loaded = try RenderedViewText.frames(in: host,
             labels: ["Back to Browse", "Location", "Copy location", "Last modified", "Review 2 selected"])
-        let loadedBack = try XCTUnwrap(loaded["Back to Browse"])
-        XCTAssertEqual(loadedBack.midX, back.midX, accuracy: 1)
-        XCTAssertEqual(loadedBack.midY, back.midY, accuracy: 1)
+        XCTAssertNotNil(loaded["Back to Browse"])
+        XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: back) == backWhileReading,
+                      "The Back label should retain its painted position when details arrive")
         for name in ["Location", "Copy location", "Last modified", "Review 2 selected"] {
             XCTAssertTrue(host.bounds.contains(try XCTUnwrap(loaded[name], name)))
         }

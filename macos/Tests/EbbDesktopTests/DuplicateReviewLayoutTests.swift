@@ -84,11 +84,16 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             let path = try XCTUnwrap(frames["Originals"], "\(scheme): \(frames)")
             let size = try XCTUnwrap(frames["Size going to Trash"], "\(scheme): \(frames)")
             let items = try XCTUnwrap(table["File and location"])
-            let following = host.isFlipped ? [status.maxY, path.minY, path.maxY, items.minY]
-                : [-status.minY, -path.maxY, -path.minY, -items.maxY]
-            XCTAssertLessThan(following[0], following[1])
+            XCTAssertTrue(host.isFlipped ? status.midY < path.midY : status.midY > path.midY)
+            let inset = min(status.minX, path.minX) - 4
+            let boundary = floor((status.midY + path.midY) / 2)
+            let lower = try RenderedViewPixels.inkBounds(in: host,
+                region: CGRect(x: inset, y: boundary - 17, width: 100, height: 17))
+            let upper = try RenderedViewPixels.inkBounds(in: host,
+                region: CGRect(x: inset, y: boundary, width: 100, height: 17))
+            XCTAssertGreaterThanOrEqual(upper.minY - lower.maxY, 2, "The keeper label and its path must have a visible gap")
             XCTAssertLessThan(path.maxX, size.minX)
-            XCTAssertLessThan(following[2], following[3])
+            XCTAssertTrue(host.isFlipped ? path.maxY < items.minY : path.minY > items.maxY)
             XCTAssertTrue(host.bounds.contains(path))
         }
     }
