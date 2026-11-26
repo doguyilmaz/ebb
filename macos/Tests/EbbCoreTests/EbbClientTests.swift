@@ -8,6 +8,10 @@ final class EbbClientTests: XCTestCase {
         super.tearDown()
     }
 
+    func testDefaultEngineSessionHasNoHTTPResponseCache() {
+        XCTAssertNil(EbbClient.engineSession.configuration.urlCache)
+    }
+
     func testRejectsNonLoopbackEndpointAndBlankToken() throws {
         XCTAssertThrowsError(try EbbClient(baseURL: URL(string: "https://example.com/api/v1")!, token: "token")) { error in
             XCTAssertEqual(error as? EbbClientError, .invalidEndpoint)

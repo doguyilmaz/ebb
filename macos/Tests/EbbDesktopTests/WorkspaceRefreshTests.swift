@@ -283,9 +283,18 @@ final class WorkspaceRefreshTests: XCTestCase {
             try await respond(token, path: "/status", value: original)
             let current = VolumeCapacity(scanId: snapshot.id, root: snapshot.root, checkedAt: "2026-11-16T12:00:00.123456Z", capacity: 100, used: 45, free: 55)
             try await respond(token, path: "/volume/current", value: current)
+            var progressUpdates: [EbbCore.Progress?] = []
+            let observation = store.liveScan.$progress.dropFirst().sink { progressUpdates.append($0) }
+            defer { observation.cancel() }
             await store.pollConnection(old)
             XCTAssertEqual(store.capacityState.reading, current)
             XCTAssertEqual(store.status?.last, snapshot)
+            XCTAssertTrue(progressUpdates.isEmpty)
+            let live = EbbCore.Progress(files: 10)
+            store.progress = live
+            await store.pollConnection(old)
+            await store.pollConnection(old)
+            XCTAssertEqual(progressUpdates, [live, nil])
             let reads = await ReviewFixtureTransport.shared.reads(token)
             XCTAssertTrue(reads.contains("current"))
         }

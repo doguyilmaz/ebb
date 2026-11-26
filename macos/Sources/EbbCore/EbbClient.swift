@@ -1,11 +1,22 @@
 import Foundation
 
 public actor EbbClient {
+    static let engineSession: URLSession = {
+        // Authenticated engine reads contain current filesystem state.
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
+
     private let baseURL: URL
     private let token: String
     private let session: URLSession
 
-    public init(baseURL: URL, token: String, session: URLSession = .shared) throws {
+    public init(baseURL: URL, token: String) throws {
+        try self.init(baseURL: baseURL, token: token, session: Self.engineSession)
+    }
+
+    public init(baseURL: URL, token: String, session: URLSession) throws {
         guard Self.isValidBaseURL(baseURL) else {
             throw EbbClientError.invalidEndpoint
         }

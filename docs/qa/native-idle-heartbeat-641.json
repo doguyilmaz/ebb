@@ -1,0 +1,174 @@
+{
+  "641": {
+    "workspace": {
+      "observed": 4,
+      "median": 592.6388749976468,
+      "min": 560.8879999999772,
+      "max": 753.4907500012196
+    },
+    "runs": [
+      {
+        "duration": 20.000423333331128,
+        "desktop": {
+          "cpuMS": 61.04075,
+          "readsKiB": 16.0,
+          "writesKiB": 128.0,
+          "wakeups": 25,
+          "footprintMiB": 40.172767639160156,
+          "firstHeartbeatBandCPUMS": 16.17716666666667
+        },
+        "helper": {
+          "cpuMS": 1.124125,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 37,
+          "footprintMiB": 10.766334533691406,
+          "firstHeartbeatBandCPUMS": 0.44729166666666664
+        }
+      },
+      {
+        "duration": 20.004252250000718,
+        "desktop": {
+          "cpuMS": 78.73908333333334,
+          "readsKiB": 0.0,
+          "writesKiB": 128.0,
+          "wakeups": 15,
+          "footprintMiB": 40.01654052734375,
+          "firstHeartbeatBandCPUMS": 41.30416666666667
+        },
+        "helper": {
+          "cpuMS": 3.581541666666667,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 82,
+          "footprintMiB": 10.781936645507812,
+          "firstHeartbeatBandCPUMS": 1.73725
+        }
+      },
+      {
+        "duration": 20.001323916672845,
+        "desktop": {
+          "cpuMS": 46.013333333333335,
+          "readsKiB": 0.0,
+          "writesKiB": 128.0,
+          "wakeups": 12,
+          "footprintMiB": 40.21961975097656,
+          "firstHeartbeatBandCPUMS": 17.001583333333333
+        },
+        "helper": {
+          "cpuMS": 1.1127916666666666,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 33,
+          "footprintMiB": 11.438209533691406,
+          "firstHeartbeatBandCPUMS": 0.6127083333333333
+        }
+      },
+      {
+        "duration": 19.999622833332978,
+        "desktop": {
+          "cpuMS": 50.41941666666666,
+          "readsKiB": 0.0,
+          "writesKiB": 128.0,
+          "wakeups": 14,
+          "footprintMiB": 40.110267639160156,
+          "firstHeartbeatBandCPUMS": 19.757875
+        },
+        "helper": {
+          "cpuMS": 1.592375,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 52,
+          "footprintMiB": 10.938255310058594,
+          "firstHeartbeatBandCPUMS": 0.5229583333333333
+        }
+      }
+    ]
+  },
+  "640": {
+    "workspace": {
+      "observed": 4,
+      "median": 633.8511458307039,
+      "min": 563.409333335585,
+      "max": 726.052541664103
+    },
+    "runs": [
+      {
+        "duration": 20.001847583334893,
+        "desktop": {
+          "cpuMS": 63.8045,
+          "readsKiB": 96.0,
+          "writesKiB": 128.0,
+          "wakeups": 35,
+          "footprintMiB": 39.750892639160156,
+          "firstHeartbeatBandCPUMS": 17.200375
+        },
+        "helper": {
+          "cpuMS": 1.1633333333333333,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 38,
+          "footprintMiB": 11.203857421875,
+          "firstHeartbeatBandCPUMS": 0.607625
+        }
+      },
+      {
+        "duration": 19.999131749995286,
+        "desktop": {
+          "cpuMS": 67.94704166666666,
+          "readsKiB": 80.0,
+          "writesKiB": 128.0,
+          "wakeups": 16,
+          "footprintMiB": 40.06336975097656,
+          "firstHeartbeatBandCPUMS": 21.579208333333334
+        },
+        "helper": {
+          "cpuMS": 2.5517916666666665,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 72,
+          "footprintMiB": 11.172653198242188,
+          "firstHeartbeatBandCPUMS": 0.5977083333333333
+        }
+      },
+      {
+        "duration": 20.001089291668904,
+        "desktop": {
+          "cpuMS": 75.60583333333334,
+          "readsKiB": 8.0,
+          "writesKiB": 128.0,
+          "wakeups": 18,
+          "footprintMiB": 40.31336975097656,
+          "firstHeartbeatBandCPUMS": 34.62979166666667
+        },
+        "helper": {
+          "cpuMS": 1.8584583333333333,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 47,
+          "footprintMiB": 11.094459533691406,
+          "firstHeartbeatBandCPUMS": 1.2469166666666667
+        }
+      },
+      {
+        "duration": 20.000041583334678,
+        "desktop": {
+          "cpuMS": 72.578375,
+          "readsKiB": 104.0,
+          "writesKiB": 128.0,
+          "wakeups": 18,
+          "footprintMiB": 40.329017639160156,
+          "firstHeartbeatBandCPUMS": 20.597291666666667
+        },
+        "helper": {
+          "cpuMS": 3.1181666666666668,
+          "readsKiB": 0.0,
+          "writesKiB": 0.0,
+          "wakeups": 48,
+          "footprintMiB": 10.985084533691406,
+          "firstHeartbeatBandCPUMS": 0.797875
+        }
+      }
+    ]
+  }
+}
