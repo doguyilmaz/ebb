@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.388 /634** keeps the distinguishing folders visible for same-named files in the visual comparison. Each card can open and copy its exact recorded path during a preview failure. [Verification and limits](qa/native-visual-comparison-locations-634.md).
+
 Checkpoint **0.8.387 /633** reuses local Browse matches across list, footer and detail reads. A replacement listing still updates exact size and protection information. [Release measurements and verification](qa/native-browse-filter-reuse-633.md).
 
 Checkpoint **0.8.386 /632** shows how many actions a cleanup review search hides, including permanent deletions, beside the original confirmation. **Show all** clears the search from the footer. [Verification and limits](qa/native-review-filter-scope-632.md).

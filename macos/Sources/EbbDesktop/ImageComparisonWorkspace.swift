@@ -1,3 +1,4 @@
+import AppKit
 import EbbRuntime
 import SwiftUI
 
@@ -8,6 +9,7 @@ struct ImageComparisonWorkspace: View {
     let owner: ImageSearch
     let reveal: (String) -> Void
     @State private var linkedCandidate: DuplicatePreviewRequest?
+    @State private var location: DuplicateLocationSheet.Selection?
     @StateObject private var inspection = DuplicateImageViewportLink()
     private var isPDF: Bool { result.comparison.pdfPageCount != nil }
     private var items: String { isPDF ? "PDFs" : "images" }
@@ -18,7 +20,6 @@ struct ImageComparisonWorkspace: View {
         let selected = selection.map { rows[$0] }
         let reference = result.comparison.reference.selectingPage(page)
         let candidate = selected?.candidate.selectingPage(page)
-        let inspectTogether = !isPDF && candidate != nil
         GeometryReader { geometry in
             let listWidth = choices.expanded ? 0.0 : floor(min(300, max(240, geometry.size.width * 0.27)))
             let detailWidth = max(0, geometry.size.width - listWidth - (choices.expanded ? 0 : 1))
@@ -55,13 +56,9 @@ struct ImageComparisonWorkspace: View {
                         else { resizeButton }
                     }.frame(height: 24)
                     HStack(spacing: 16) {
-                        ImageSearchPreviewCard(request: reference, role: "Reference", root: result.summary.root, cache: choices.previews, owner: owner,
-                            resultID: result.id, reveal: reveal, viewportLink: inspectTogether ? inspection : nil)
-                            .frame(width: cardWidth).id(result.id + result.comparison.reference.path)
+                        previewCard(reference, role: "Reference", comparedWith: candidate?.path, width: cardWidth)
                         if let candidate {
-                            ImageSearchPreviewCard(request: candidate, role: "Comparison", root: result.summary.root, cache: choices.previews, owner: owner,
-                                resultID: result.id, reveal: reveal, viewportLink: inspectTogether ? inspection : nil)
-                                .frame(width: cardWidth).id(result.id + candidate.path)
+                            previewCard(candidate, role: "Comparison", comparedWith: reference.path, width: cardWidth)
                         } else {
                             VStack(spacing: 10) {
                                 Image(systemName: isPDF ? "doc.on.doc" : "photo.on.rectangle").font(.system(size: 28, weight: .light))
@@ -73,7 +70,12 @@ struct ImageComparisonWorkspace: View {
                 }.padding(20).frame(width: detailWidth)
             }.frame(width: geometry.size.width, height: geometry.size.height)
                 .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
-        }.onExitCommand { choices.expanded = false }
+        }.sheet(item: $location) { value in
+            DuplicateLocationSheet(selection: value) { location = nil }
+        }.onExitCommand {
+            if location != nil { location = nil }
+            else { choices.expanded = false }
+        }
             .onChange(of: candidate) { incoming in
                 if linkedCandidate != incoming { unlinkInspection() }
             }
@@ -82,6 +84,21 @@ struct ImageComparisonWorkspace: View {
                 choices.reconcilePDFPage(in: result)
                 unlinkInspection()
             }
+    }
+
+    private func previewCard(_ request: DuplicatePreviewRequest, role: String, comparedWith: String?, width: CGFloat) -> some View {
+        let folder: String
+        if let comparedWith, let distinct = DiskFormat.comparisonFolder(for: request.path, comparedWith: comparedWith) {
+            let summaryWidth = (distinct.summary as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width
+            folder = ceil(summaryWidth) <= width ? distinct.summary : distinct.branch
+        } else {
+            folder = DiskFormat.parentLocation(request.path, relativeTo: result.summary.root)
+        }
+        return ImageSearchPreviewCard(request: request, role: role, folder: folder, cache: choices.previews, owner: owner,
+            resultID: result.id, reveal: reveal, showLocation: {
+                location = .init(path: request.path, title: role + " file")
+            }, viewportLink: !isPDF && comparedWith != nil ? inspection : nil)
+            .frame(width: width).id(result.id + request.path)
     }
 
     private func unlinkInspection() {

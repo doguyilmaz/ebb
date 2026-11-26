@@ -4,13 +4,16 @@ import SwiftUI
 struct ImageSearchPreviewCard: View {
     let request: DuplicatePreviewRequest
     let role: String
-    let root: String
+    let folder: String
     let reveal: (String) -> Void
+    let showLocation: () -> Void
     let viewportLink: DuplicateImageViewportLink?
     @StateObject private var preview: DuplicatePreviewState
-    init(request: DuplicatePreviewRequest, role: String, root: String, cache: DuplicatePreviewCache, owner: ImageSearch, resultID: String, reveal: @escaping (String) -> Void,
+    init(request: DuplicatePreviewRequest, role: String, folder: String, cache: DuplicatePreviewCache, owner: ImageSearch,
+         resultID: String, reveal: @escaping (String) -> Void, showLocation: @escaping () -> Void,
          viewportLink: DuplicateImageViewportLink? = nil) {
-        self.request = request; self.role = role; self.root = root; self.reveal = reveal
+        self.request = request; self.role = role; self.folder = folder; self.reveal = reveal
+        self.showLocation = showLocation
         self.viewportLink = viewportLink
         _preview = StateObject(wrappedValue: DuplicatePreviewState(load: { [weak owner] request in
             guard let owner else { throw CancellationError() }
@@ -19,9 +22,13 @@ struct ImageSearchPreviewCard: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(role).font(.system(size: 14, weight: .semibold)).foregroundStyle(role == "Reference" ? EbbTheme.tide : EbbTheme.ink)
                 Spacer(minLength: 4)
+                Button("Location", action: showLocation)
+                    .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.secondary)
+                    .help("Show the full recorded path")
+                    .accessibilityLabel("Show recorded location of \(role.lowercased()) file")
                 Button { reveal(request.path) } label: { Image(systemName: "arrow.up.forward.square") }
                     .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(role.lowercased()) file in Finder")
             }.frame(height: 24)
@@ -52,7 +59,8 @@ struct ImageSearchPreviewCard: View {
                 }
             VStack(alignment: .leading, spacing: 5) {
                 Text(URL(fileURLWithPath: request.path).lastPathComponent).font(.system(size: 14, weight: .medium)).lineLimit(1).truncationMode(.middle)
-                Text(DiskFormat.parentLocation(request.path, relativeTo: root)).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                Text(folder).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
+                    .accessibilityLabel((request.path as NSString).deletingLastPathComponent)
                 HStack {
                     Text(DiskFormat.bytes(request.logicalBytes)).monospacedDigit()
                     Spacer(minLength: 8)

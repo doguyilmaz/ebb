@@ -35,7 +35,7 @@ final class DuplicateCaptionView: NSView {
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
-        sharedFolderLocation = comparedWith.flatMap { Self.sharedFolderLocation(for: copy.path, comparedWith: $0) }
+        sharedFolderLocation = comparedWith.flatMap { DiskFormat.comparisonFolder(for: copy.path, comparedWith: $0) }
         location.stringValue = sharedFolderLocation?.summary ?? DiskFormat.parentLocation(copy.path, relativeTo: root)
         location.lineBreakMode = sharedFolderLocation == nil ? .byTruncatingHead : .byTruncatingMiddle
         if disposition.showsSavings { size.stringValue = DiskFormat.bytes(copy.bytes) + " recoverable" }
@@ -69,20 +69,5 @@ final class DuplicateCaptionView: NSView {
         location.place(x: 0, baseline: 26, width: width, height: 16)
         modified.place(x: 0, baseline: 6, width: size.isHidden ? width : max(0, width - sizeWidth - gap), height: 16)
         size.place(x: width - sizeWidth, baseline: 6, width: sizeWidth, height: 16)
-    }
-
-    private static func sharedFolderLocation(for path: String, comparedWith otherPath: String) -> (summary: String, branch: String)? {
-        let folders = (path as NSString).deletingLastPathComponent.split(separator: "/")
-        let otherFolders = (otherPath as NSString).deletingLastPathComponent.split(separator: "/")
-        guard folders != otherFolders, let last = folders.last else { return nil }
-        var equalTail = 0
-        for (folder, other) in zip(folders.reversed(), otherFolders.reversed()) {
-            guard folder == other else { break }
-            equalTail += 1
-        }
-        guard equalTail > 0, equalTail < folders.count else { return nil }
-        let branch = String(folders[folders.count - equalTail - 1])
-        let separator = equalTail == 1 ? " › " : " › … › "
-        return (branch + separator + String(last), branch)
     }
 }

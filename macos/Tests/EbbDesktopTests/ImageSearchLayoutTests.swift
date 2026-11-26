@@ -3,9 +3,49 @@ import EbbCore
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
+@testable import EbbRuntime
 
 @MainActor
 final class ImageSearchLayoutTests: XCTestCase {
+    func testSameNamedVisualFilesKeepTheirFolderIdentityWhenOnePreviewIsUnavailable() async throws {
+        let request = ImageCatalogRequest(id: "paired-locations", path: ImageSearchLayoutFixture.folder)
+        let initial = ImageSearchLayoutFixture.result(request, count: 1)
+        let shared = request.path + "/Client Archive for Coastal Documentary/International Production Files/Colour and Mastering Review 2026"
+        let suffix = "/Approved Artwork/Quarterly Print and Digital Delivery/Coast Final.png"
+        let reference = ImageSearchLayoutFixture.preview(shared + "/Archive North" + suffix, index: 0, time: initial.summary.time)
+        let candidate = ImageSearchLayoutFixture.preview(shared + "/Archive South" + suffix, index: 1, time: initial.summary.time)
+        let result = ImageCatalogComparisonResult(id: initial.id, summary: initial.summary, expires: initial.expires,
+            completedAt: initial.completedAt, catalogSkipped: [], comparison: .init(reference: reference, visionRevision: 2,
+                ranked: [.init(candidate: candidate, distance: 0.01)], skipped: []))
+        for (dark, scheme) in [(false, ColorScheme.light), (true, ColorScheme.dark)] {
+            let choices = ImageSearchChoices()
+            choices.previews.insert(try ImageSearchLayoutFixture.image(0), detail: "512 × 384", for: reference)
+            let owner = ImageSearch()
+            let (host, window) = AppLibraryFixture.mount(
+                ImageComparisonWorkspace(result: result, projection: choices.projection(for: result), choices: choices,
+                                         owner: owner, reveal: { _ in }).buttonStyle(EbbButtonStyle())
+                    .environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                size: CGSize(width: 852, height: 470), appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let failure = "Search again to preview"
+            for _ in 0..<12 { await Task.yield(); host.layoutSubtreeIfNeeded() }
+            let labels = ["Archive North", "Archive South", failure]
+            let painted = try RenderedViewText.frames(in: host, labels: labels)
+            try render(host, "image-comparison-recorded-locations-\(dark)")
+            for label in labels { XCTAssertNotNil(painted[label], label) }
+            if let north = painted["Archive North"], let south = painted["Archive South"] {
+                XCTAssertLessThan(north.maxX, south.minX)
+                XCTAssertEqual(north.midY, south.midY, accuracy: 2)
+            }
+            XCTAssertEqual(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }.count, 1)
+            for x in [261.0, 554.0] {
+                let header = CGRect(x: x, y: host.isFlipped ? 52 : host.bounds.height - 91, width: 275, height: 39)
+                let controls = try RenderedViewText.frames(in: host, labels: ["Location"], region: header)
+                XCTAssertNotNil(controls["Location"], "Each preview has its own recorded location")
+            }
+        }
+    }
+
     func testReusedRankLabelsFitThroughTheCatalogLimit() throws {
         let request = ImageCatalogRequest(id: String(repeating: "a", count: 32), path: ImageSearchLayoutFixture.folder)
         let item = try XCTUnwrap(ImageSearchLayoutFixture.result(request).comparison.ranked.first)

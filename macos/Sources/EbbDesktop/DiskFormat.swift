@@ -153,6 +153,17 @@ enum DiskFormat {
         return String(parent.dropFirst(prefix.count)).replacingOccurrences(of: "/", with: " › ")
     }
 
+    static func comparisonFolder(for path: String, comparedWith otherPath: String) -> (summary: String, branch: String)? {
+        let folders = (path as NSString).deletingLastPathComponent.split(separator: "/")
+        let otherFolders = (otherPath as NSString).deletingLastPathComponent.split(separator: "/")
+        guard folders != otherFolders, let last = folders.last else { return nil }
+        let equalTail = zip(folders.reversed(), otherFolders.reversed()).prefix { $0.0 == $0.1 }.count
+        guard equalTail > 0, equalTail < folders.count else { return nil }
+        let branch = String(folders[folders.count - equalTail - 1])
+        let separator = equalTail == 1 ? " › " : " › … › "
+        return (branch + separator + String(last), branch)
+    }
+
     static func fileDate(_ value: Int64) -> String {
         value > 0 ? fileDisplay.string(from: Date(timeIntervalSince1970: Double(value))) : "—"
     }

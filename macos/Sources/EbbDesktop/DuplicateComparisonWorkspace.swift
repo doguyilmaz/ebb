@@ -14,12 +14,7 @@ struct DuplicateComparisonWorkspace: View {
     @ObservedObject var scanDetails = ScanDetailsPresentation()
     var supportsCopyReview = false
     var reviewMatch: (DuplicateGroup) -> Void = { _ in }
-    @State private var location: CopyLocation?
-    private struct CopyLocation: Identifiable {
-        let path: String
-        let kept: Bool
-        var id: String { path }
-    }
+    @State private var location: DuplicateLocationSheet.Selection?
     private var enlarged: Bool { choices.comparisonExpanded }
     private let railWidth: CGFloat = 300
 
@@ -99,7 +94,9 @@ struct DuplicateComparisonWorkspace: View {
                                 showsFullLocation: showLocations,
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
                                 canChangeReview: canChangeReviewScope, reveal: reveal, showLocation: {
-                                    if revision == choices.resultRevision { location = CopyLocation(path: copy.path, kept: kept) }
+                                    if revision == choices.resultRevision {
+                                        location = .init(path: copy.path, title: kept ? "Kept copy" : "Comparison copy")
+                                    }
                                 }) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group, filterHit: filterHit) }
                                 }.frame(width: previewWidth)
@@ -166,14 +163,7 @@ struct DuplicateComparisonWorkspace: View {
         }.frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
             .modifier(StorageWorkspacePanel())
         }.sheet(item: $location) { value in
-            VStack(alignment: .leading, spacing: 16) {
-                Text(value.kept ? "Kept copy" : "Comparison copy").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
-                PathDetailLocation(path: value.path, showsFullPath: true)
-                HStack {
-                    Spacer(minLength: 0)
-                    Button("Done") { location = nil }.keyboardShortcut(.cancelAction)
-                }
-            }.padding(22).frame(width: 420, alignment: .leading)
+            DuplicateLocationSheet(selection: value) { location = nil }
         }
     }
 
