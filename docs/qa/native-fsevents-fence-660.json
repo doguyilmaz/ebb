@@ -1,0 +1,182 @@
+{
+  "machine": "Mac14,9",
+  "macOS": "26.7.1",
+  "builds": {
+    "before": "0.8.413 / 659",
+    "after": "0.8.414 / 660"
+  },
+  "physical": {
+    "folders": 24000,
+    "bothIncremental": false,
+    "physicalHelperHome": true,
+    "runs": {
+      "before": [
+        {
+          "iteration": 1,
+          "position": 1,
+          "wallMs": 5462.039417005144,
+          "walkMs": 409.896667,
+          "changed": 0,
+          "incremental": false
+        },
+        {
+          "iteration": 2,
+          "position": 2,
+          "wallMs": 5435.010125002009,
+          "walkMs": 397.852709,
+          "changed": 0,
+          "incremental": false
+        },
+        {
+          "iteration": 3,
+          "position": 1,
+          "wallMs": 5473.611417000939,
+          "walkMs": 435.674209,
+          "changed": 0,
+          "incremental": false
+        },
+        {
+          "iteration": 4,
+          "position": 2,
+          "wallMs": 5505.110792000778,
+          "walkMs": 465.052917,
+          "changed": 0,
+          "incremental": false
+        }
+      ],
+      "after": [
+        {
+          "iteration": 1,
+          "position": 2,
+          "wallMs": 52.09233400091762,
+          "walkMs": 0.598834,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 2,
+          "position": 1,
+          "wallMs": 99.65812500013271,
+          "walkMs": 0.421959,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 3,
+          "position": 2,
+          "wallMs": 57.73437500465661,
+          "walkMs": 0.896459,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 4,
+          "position": 1,
+          "wallMs": 147.97470899793552,
+          "walkMs": 0.614708,
+          "changed": 1,
+          "incremental": true
+        }
+      ]
+    },
+    "median": {
+      "before": {
+        "wallMs": 5467.825417003041,
+        "walkMs": 422.785438,
+        "changed": 0.0
+      },
+      "after": {
+        "wallMs": 78.69625000239466,
+        "walkMs": 0.606771,
+        "changed": 1.0
+      }
+    }
+  },
+  "visible": {
+    "folders": 24000,
+    "bothIncremental": true,
+    "physicalHelperHome": false,
+    "runs": {
+      "before": [
+        {
+          "iteration": 1,
+          "position": 1,
+          "wallMs": 135.13391699962085,
+          "walkMs": 0.287292,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 2,
+          "position": 2,
+          "wallMs": 65.45962499512825,
+          "walkMs": 3.154041,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 3,
+          "position": 1,
+          "wallMs": 87.78320900455583,
+          "walkMs": 0.812166,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 4,
+          "position": 2,
+          "wallMs": 61.53962499956833,
+          "walkMs": 1.501917,
+          "changed": 1,
+          "incremental": true
+        }
+      ],
+      "after": [
+        {
+          "iteration": 1,
+          "position": 2,
+          "wallMs": 42.31220799556468,
+          "walkMs": 0.321833,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 2,
+          "position": 1,
+          "wallMs": 136.59508300042944,
+          "walkMs": 2.913875,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 3,
+          "position": 2,
+          "wallMs": 68.98499999806518,
+          "walkMs": 0.21225,
+          "changed": 1,
+          "incremental": true
+        },
+        {
+          "iteration": 4,
+          "position": 1,
+          "wallMs": 81.98720899963519,
+          "walkMs": 0.609125,
+          "changed": 1,
+          "incremental": true
+        }
+      ]
+    },
+    "median": {
+      "before": {
+        "wallMs": 76.62141699984204,
+        "walkMs": 1.1570415,
+        "changed": 1.0
+      },
+      "after": {
+        "wallMs": 75.48610449885018,
+        "walkMs": 0.465479,
+        "changed": 1.0
+      }
+    }
+  }
+}

@@ -26,14 +26,19 @@ def until(probe, accepts, failure):
     raise RuntimeError(failure)
 
 
-def helper(stack, binary, home):
+def helper(stack, binary, home, physical_home):
     home.mkdir()
+    helper_home = home
+    if physical_home:
+        helper_home = Path("/System/Volumes/Data") / home.relative_to("/")
+        if not helper_home.is_dir() or not helper_home.samefile(home):
+            raise RuntimeError("fixture home has no equivalent APFS data-volume path")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     log = stack.enter_context(tempfile.TemporaryFile())
     process = subprocess.Popen([str(binary), "serve", "--port", str(port)], stdin=subprocess.DEVNULL,
-                               stdout=log, stderr=log, env=os.environ | {"EBB_HOME": str(home), "EBB_SANDBOX": "1"})
+                               stdout=log, stderr=log, env=os.environ | {"EBB_HOME": str(helper_home), "EBB_SANDBOX": "1"})
 
     def close():
         if process.poll() is None:
@@ -58,7 +63,7 @@ def helper(stack, binary, home):
             return json.load(response)
 
     status = call("status")
-    if not status["sandboxed"] or Path(status["defaultRoot"]).resolve() != home:
+    if not status["sandboxed"] or not Path(status["defaultRoot"]).samefile(home):
         raise RuntimeError("helper scope differs from the owned fixture")
     return call
 
@@ -85,6 +90,8 @@ def main():
     parser.add_argument("--repetitions", type=int, default=5)
     parser.add_argument("--both-incremental", action="store_true",
                         help="require a live incremental refresh from both helpers")
+    parser.add_argument("--physical-helper-home", action="store_true",
+                        help="supply each helper's state directory through its APFS data-volume path")
     args = parser.parse_args()
     if args.folders < 32 or args.repetitions < 3:
         parser.error("use at least 32 folders and three repetitions")
@@ -99,7 +106,7 @@ def main():
             (folder / "Notes.txt").touch()
         sample = root / "set-0000/project-000/render.dat"
         sample.write_bytes(b"a" * (1 << 20))
-        calls = {name: helper(stack, binary, scratch / name) for name, binary in binaries.items()}
+        calls = {name: helper(stack, binary, scratch / name, args.physical_helper_home) for name, binary in binaries.items()}
         selections = {name: call("storage/selection", {"path": str(root)}) for name, call in calls.items()}
         last = {name: scan(call, selections[name], None, full=True)[0] for name, call in calls.items()}
         for iteration in range(args.repetitions + 1):
@@ -137,6 +144,7 @@ def main():
     median = {name: {key: statistics.median(row[key] for row in samples) for key in ("wallMs", "walkMs", "changed")}
               for name, samples in rows.items()}
     args.output.write_text(json.dumps({"folders": args.folders, "bothIncremental": args.both_incremental,
+                                       "physicalHelperHome": args.physical_helper_home,
                                        "runs": rows, "median": median}, indent=2) + "\n")
     print(json.dumps(median))
 

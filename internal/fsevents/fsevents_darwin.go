@@ -84,6 +84,15 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 	if err != nil {
 		return err
 	}
+	// FSEvents names firmlinked directories through their visible paths.
+	// Change the stream spelling only when both paths identify our directory.
+	fenceEventDir := fenceDir
+	if relative, ok := strings.CutPrefix(fenceDir, "/System/Volumes/Data/"); ok {
+		display := "/" + relative
+		if info, err := os.Stat(display); err == nil && os.SameFile(fenceInfo, info) {
+			fenceEventDir = display
+		}
+	}
 	sameVolume := rootInfo.Sys().(*syscall.Stat_t).Dev == fenceInfo.Sys().(*syscall.Stat_t).Dev
 	var pending atomic.Pointer[deliveryFence]
 	var delivery sync.Mutex
@@ -96,8 +105,8 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 		seen := false
 		visible := evs[:0]
 		for _, e := range evs {
-			if e.Path == fenceDir || strings.HasPrefix(e.Path, fenceDir+"/") {
-				seen = seen || (active != nil && e.Path == active.path)
+			if e.Path == fenceEventDir || strings.HasPrefix(e.Path, fenceEventDir+"/") {
+				seen = seen || (active != nil && e.Path == active.eventPath)
 				if e.Flags&HistoryDone == 0 && !Lost(e.Flags) {
 					continue
 				}
@@ -118,7 +127,7 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 	defer h.Delete()
 	croot := C.CString(root)
 	defer C.free(unsafe.Pointer(croot))
-	cfence := C.CString(fenceDir)
+	cfence := C.CString(fenceEventDir)
 	defer C.free(unsafe.Pointer(cfence))
 	w := C.ebb_watch_start(croot, cfence, C.uint64_t(since), C.double(latency.Seconds()), C.uintptr_t(h))
 	if w == nil {
@@ -168,11 +177,13 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 				continue
 			}
 			sequence++
-			fence := &deliveryFence{path: filepath.Join(fenceDir, fmt.Sprintf("boundary-%d", sequence)), seen: make(chan struct{})}
+			name := fmt.Sprintf("boundary-%d", sequence)
+			markerPath := filepath.Join(fenceDir, name)
+			fence := &deliveryFence{eventPath: filepath.Join(fenceEventDir, name), seen: make(chan struct{})}
 			pending.Store(fence)
 			err := request.Context.Err()
 			if err == nil && sameVolume {
-				err = os.WriteFile(fence.path, []byte{0}, 0600)
+				err = os.WriteFile(markerPath, []byte{0}, 0600)
 			}
 			verified := false
 			if err == nil && sameVolume {
@@ -186,7 +197,7 @@ func WatchWithFence(ctx context.Context, root string, since uint64, latency time
 				}
 			}
 			pending.CompareAndSwap(fence, nil)
-			removeErr := os.Remove(fence.path)
+			removeErr := os.Remove(markerPath)
 			select {
 			case request.Done <- verified:
 			case <-request.Context.Done():

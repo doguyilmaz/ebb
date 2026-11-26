@@ -131,3 +131,93 @@ func TestCancelledFenceDoesNotPreventTheNextFlushOrLeaveMarkers(t *testing.T) {
 		t.Fatalf("private delivery directories survived normal stop: %v %v", entries, err)
 	}
 }
+
+func TestFenceConfirmsTheDataVolumeSpelling(t *testing.T) {
+	display, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const dataVolume = "/System/Volumes/Data"
+	display = strings.TrimPrefix(display, dataVolume+"/")
+	display = "/" + strings.TrimPrefix(display, "/")
+	physical := dataVolume + display
+	visibleInfo, visibleErr := os.Stat(display)
+	physicalInfo, physicalErr := os.Stat(physical)
+	if visibleErr != nil || physicalErr != nil || !os.SameFile(visibleInfo, physicalInfo) {
+		t.Skip("temporary directory has no matching APFS data-volume spelling")
+	}
+	for _, fixture := range []struct{ name, rootBase, fenceBase string }{
+		{"physical marker", display, physical},
+		{"physical root", physical, display},
+		{"both physical", physical, physical},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			root := filepath.Join(fixture.rootBase, fixture.name, "source")
+			parent := filepath.Join(fixture.fenceBase, fixture.name, "state")
+			if err := os.MkdirAll(root, 0700); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			flush := make(chan FlushRequest)
+			ended := make(chan error, 1)
+			var mu sync.Mutex
+			var paths []string
+			go func() {
+				ended <- WatchWithFence(ctx, root, Current(), 100*time.Millisecond, func(events []Event) {
+					mu.Lock()
+					defer mu.Unlock()
+					for _, event := range events {
+						if event.Flags&HistoryDone == 0 && !Lost(event.Flags) {
+							paths = append(paths, event.Path)
+						}
+					}
+				}, flush, parent)
+			}()
+			defer func() {
+				cancel()
+				if err := <-ended; err != nil {
+					t.Error(err)
+				}
+			}()
+			confirm := func() {
+				t.Helper()
+				request, stop := context.WithTimeout(ctx, 3*time.Second)
+				defer stop()
+				done := make(chan bool, 1)
+				select {
+				case flush <- FlushRequest{Context: request, Done: done}:
+				case <-request.Done():
+					t.Fatal("flush was not accepted")
+				}
+				select {
+				case verified := <-done:
+					if verified {
+						return
+					}
+				case <-request.Done():
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				t.Fatalf("delivery boundary unconfirmed; visible events: %v", paths)
+			}
+			confirm()
+			changed := filepath.Join(root, "changed")
+			if err := os.Mkdir(changed, 0700); err != nil {
+				t.Fatal(err)
+			}
+			confirm()
+			mu.Lock()
+			defer mu.Unlock()
+			seen := false
+			for _, path := range paths {
+				if strings.Contains(path, "/ebb-fsevents-") {
+					t.Fatalf("private marker reached the consumer: %v", paths)
+				}
+				seen = seen || strings.TrimPrefix(path, dataVolume) == strings.TrimPrefix(changed, dataVolume)
+			}
+			if !seen {
+				t.Fatalf("delivery was confirmed before the source change: %v", paths)
+			}
+		})
+	}
+}

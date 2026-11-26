@@ -1,6 +1,6 @@
 package fsevents
 
 type deliveryFence struct {
-	path string
-	seen chan struct{}
+	eventPath string
+	seen      chan struct{}
 }
