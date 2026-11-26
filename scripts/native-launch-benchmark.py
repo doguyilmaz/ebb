@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Measure a prepared macOS app from process spawn through an accessible workspace."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+
+SCENARIOS = {"empty": 0, "small": 4, "wide": 2400}
+STATE = Path(".local/state/ebb")
+MILESTONES = ("windowMS", "openingAccessibilityMS", "helperRecordMS",
+              "workspaceAccessibilityMS", "folderMapAccessibilityMS")
+
+
+def run_command(*args, **kwargs):
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE, **kwargs).stdout
+
+
+def sha(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(128 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def fingerprint(paths):
+    return {path: (sha(path), path.stat().st_mtime_ns) for path in paths}
+
+
+def available_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return str(listener.getsockname()[1])
+
+
+def seed_fixture(home, leaves, helper, scratch):
+    home.mkdir(mode=0o700)
+    if not leaves:
+        return []
+    source = home / "Launch fixture"
+    files = []
+    for branch_index in range(7):
+        branch = source / f"Fixture branch {branch_index}"
+        branch.mkdir(parents=True)
+        for leaf_index in range(leaves):
+            leaf = branch / f"Sample {leaf_index:04}"
+            leaf.mkdir()
+            file = leaf / "sample.txt"
+            file.write_bytes(f"ebb launch fixture {branch_index} {leaf_index}\n".encode())
+            files.append(file)
+
+    def scan():
+        result = json.loads(run_command(
+            helper, "--json", "scan", source, "--full", stderr=subprocess.DEVNULL, timeout=120,
+            env=dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1", TMPDIR=str(scratch)),
+        ))
+        if result["meta"]["files"] != len(files) or result["problems"] != 0:
+            raise RuntimeError("saved fixture did not include all generated files")
+        return result["meta"]["id"]
+
+    previous = scan()
+    with files[-1].open("wb") as growth:
+        block = b"ebb launch history fixture\n".ljust(1024 * 1024, b" ")
+        for _ in range(12):
+            growth.write(block)
+    # The helper's history ID has one-second precision. Space the fixture
+    # scans so they cannot replace one another in the history store.
+    time.sleep(1.05)
+    if scan() == previous:
+        raise RuntimeError("second fixture scan did not produce a new snapshot")
+    state = home / STATE
+    history = list((state / "snapshots").glob("*.snap"))
+    if len(history) != 2:
+        raise RuntimeError("expected two comparable saved snapshots")
+    return files + [state / "last.json", state / "last.tree", *history]
+
+
+def sample_summary(samples):
+    summary = {}
+    for metric in MILESTONES:
+        values = [sample[metric] for sample in samples if metric in sample]
+        if values:
+            summary[metric] = {
+                "observed": len(values), "median": statistics.median(values),
+                "min": min(values), "max": max(values),
+            }
+    return summary
+
+
+def stage_app(app, scratch, bundle_id):
+    fixture_app = scratch / (bundle_id + ".app")
+    run_command("/usr/bin/codesign", "--verify", "--deep", "--strict", app)
+    run_command("/usr/bin/ditto", app, fixture_app)
+    info = fixture_app / "Contents/Info.plist"
+    metadata = plistlib.loads(info.read_bytes())
+    info.write_bytes(plistlib.dumps(dict(metadata, CFBundleIdentifier=bundle_id)))
+    run_command("/usr/bin/codesign", "--force", "--sign", "-", fixture_app)
+    run_command("/usr/bin/codesign", "--verify", "--deep", "--strict", fixture_app)
+    helper = Path("Contents/Helpers/ebb")
+    if sha(fixture_app / helper) != sha(app / helper):
+        raise RuntimeError("isolated app helper differs from the prepared helper")
+    return fixture_app, {
+        "version": metadata["CFBundleShortVersionString"], "build": metadata["CFBundleVersion"],
+        "scenarios": {
+            scenario: {"files": SCENARIOS[scenario] * 7, "historySnapshots": 0 if scenario == "empty" else 2, "samples": []}
+            for scenario in SCENARIOS
+        },
+    }
+
+
+def measure(apps, runs):
+    with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
+        scratch = Path(directory).resolve()
+        bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
+        staged = [stage_app(app, scratch, bundle_id) for app, bundle_id in zip(apps, bundle_ids)]
+        helper = staged[0][0] / "Contents/Helpers/ebb"
+        probe = scratch / "launch-probe"
+        run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
+                    Path(__file__).with_name("native-launch-probe.swift"), "-o", probe, timeout=120)
+
+        homes = {scenario: scratch / scenario for scenario in SCENARIOS}
+        baseline = {}
+        for scenario, leaves in SCENARIOS.items():
+            baseline.update(fingerprint(seed_fixture(homes[scenario], leaves, helper, scratch)))
+
+        try:
+            scenarios = list(SCENARIOS)
+            for index in range(runs + 1):
+                shift = index % len(scenarios)
+                for scenario in scenarios[shift:] + scenarios[:shift]:
+                    home = homes[scenario]
+                    mode = "empty" if scenario == "empty" else "saved"
+                    order = staged if index % 2 == 0 else reversed(staged)
+                    for fixture_app, build in order:
+                        sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch))
+                        result = build["scenarios"][scenario]
+                        if index == 0:
+                            result["warmup"] = sample
+                        else:
+                            result["samples"].append(sample)
+                        print(f"{build['build']} {scenario} {'warmup' if index == 0 else index} "
+                              f"window {sample['windowMS']:.1f} ms, workspace {sample['workspaceAccessibilityMS']:.1f} ms",
+                              file=sys.stderr, flush=True)
+            if fingerprint(baseline) != baseline:
+                raise RuntimeError("launch changed a generated file or saved snapshot")
+            if (homes["empty"] / STATE / "last.json").exists():
+                raise RuntimeError("opening the empty home created a scan")
+            for _, build in staged:
+                for result in build["scenarios"].values():
+                    result["summary"] = sample_summary(result["samples"])
+        finally:
+            for bundle_id in bundle_ids:
+                subprocess.run(["/usr/bin/defaults", "delete", bundle_id],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    return {
+        "machine": run_command("/usr/sbin/sysctl", "-n", "hw.model").decode().strip(),
+        "macOS": run_command("/usr/bin/sw_vers", "-productVersion").decode().strip(),
+        "launch": "fresh app and helper processes with warm OS caches",
+        "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
+        "builds": [build for _, build in staged],
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("app", type=Path)
+    parser.add_argument("--against", type=Path, help="alternate with a second prepared app using the same saved fixtures")
+    parser.add_argument("--runs", type=int, default=5, help="measured launches per scenario after one warm-up")
+    args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be at least one")
+    if not shutil.which("xcrun"):
+        parser.error("the macOS Swift toolchain is required")
+    apps = [path.resolve(strict=True) for path in [args.app, args.against] if path is not None]
+    print(json.dumps(measure(apps, args.runs), indent=2))

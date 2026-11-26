@@ -8,6 +8,7 @@ actor DesktopTransport {
     private var started: CheckedContinuation<Void, Never>?
     private var isHeld = false
     private var holdsComparison = false
+    private var comparisonFailure = false
     private var scanRequest: ScanRequest?
     private var planRequest: PlanRequest?
     private var duplicateRequest: DuplicatesRequest?
@@ -35,10 +36,11 @@ actor DesktopTransport {
     private var listingFailureCode: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
     func failAges(_ value: Bool) { ageFailure = value }
+    func failComparison(_ value: Bool) { comparisonFailure = value }
     func failTree(_ value: Bool) { treeFailure = value }
     func reportTree(at path: String?) { treeResponsePath = path }
     func failFiles(at path: String?) { failedFilesPath = path }
@@ -61,6 +63,7 @@ actor DesktopTransport {
     func rejectStalePlan(code: String = "duplicates-changed") { stalePlan = true; stalePlanCode = code }
     func holdPlan() { holdsPlan = true }
     func statusCode(for request: URLRequest) -> Int {
+        if request.url?.lastPathComponent == "diff", comparisonFailure { return 503 }
         if request.url?.lastPathComponent == "ages", ageFailure { return 503 }
         if request.url?.lastPathComponent == "tree", treeFailure { return 503 }
         if let url = request.url, url.lastPathComponent == "files", let failedFilesPath,

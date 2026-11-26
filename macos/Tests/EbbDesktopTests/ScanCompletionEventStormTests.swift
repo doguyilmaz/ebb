@@ -86,7 +86,6 @@ private actor EventStormTransport {
         case "/api/v1/findings": body = #"{"findings":[],"reclaimable":0}"#
         case "/api/v1/ages": body = #"{"path":"/SampleDisk","buckets":[]}"#
         case "/api/v1/presets": body = "[]"
-        case "/api/v1/history/diff": body = #"{"to":{"id":"scan-2","time":"2026-11-20T12:00:00Z","root":"/SampleDisk"},"changes":[]}"#
         case "/api/v1/tree": body = #"{"path":"/SampleDisk","root":{"id":0,"name":"SampleDisk","kind":0,"alloc":100,"unique":100,"files":1}}"#
         case "/api/v1/volume/current": body = #"{"scanId":"scan-2","root":"/SampleDisk","checkedAt":"2026-11-20T12:00:00Z","capacity":1000,"used":500,"free":500}"#
         default: return (404, Data("{}".utf8))
@@ -194,8 +193,10 @@ struct ScanCompletionEventStormTests {
         if let failure { throw failure }
     }
 
-    private func refreshCounts(_ token: String) async -> [String: Int] {
-        Dictionary(grouping: await transport.requests(token), by: { $0 }).mapValues(\.count)
+    private func checkRefreshes(_ token: String, times: Int) async {
+        let requests = Dictionary(grouping: await transport.requests(token), by: { $0 }).mapValues(\.count)
+        let reads = ["status", "reviews", "volume", "findings", "ages", "presets", "tree", "volume/current"]
+        #expect(requests == Dictionary(uniqueKeysWithValues: reads.map { ("/api/v1/" + $0, times) }))
     }
 
     @Test func scanCompletionBurstTriggersOneRefresh() async throws {
@@ -209,8 +210,7 @@ struct ScanCompletionEventStormTests {
 
             #expect(store.progress == nil)
             #expect(store.status?.last?.id == "scan-2")
-            #expect(await transport.requests(token).count == 9)
-            #expect(await refreshCounts(token).values.allSatisfy { $0 == 1 })
+            await checkRefreshes(token, times: 1)
         }
     }
 
@@ -223,7 +223,7 @@ struct ScanCompletionEventStormTests {
             try await scanDone
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
             #expect(store.progress == nil)
-            #expect(await transport.requests(token).count == 9)
+            await checkRefreshes(token, times: 1)
 
             store.progress = Progress(files: 7)
             store.liveOperations.duplicates = DuplicateProgress(phase: "hashing", done: 3, total: 10)
@@ -234,7 +234,7 @@ struct ScanCompletionEventStormTests {
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
             #expect(store.progress == nil)
             #expect(store.liveOperations.duplicates == nil)
-            #expect(await transport.requests(token).count == 9)
+            await checkRefreshes(token, times: 1)
         }
     }
 
@@ -253,8 +253,7 @@ struct ScanCompletionEventStormTests {
             try await bounded("review refresh") { await store.reviewRefreshTask?.value }
 
             #expect(store.status?.last?.id == "scan-3")
-            #expect(await transport.requests(token).count == 18)
-            #expect(await refreshCounts(token).values.allSatisfy { $0 == 2 })
+            await checkRefreshes(token, times: 2)
         }
     }
 }

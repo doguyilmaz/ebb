@@ -155,6 +155,7 @@ final class EbbStore: ObservableObject {
     private(set) var browseSliceRevision = 0
     @Published var ages: AgeDistribution?
     @Published var latestDiff: DiffResponse?
+    @Published var overviewComparisonAttempt = UUID()
     @Published var presets: [CleanupPreset] = []
     @Published var sources: SourceGraph? { didSet { sourceFlowState.replace(sources) } }
     @Published var packages: PackageInventory? { didSet { packageBrowser.replace(packages) } }

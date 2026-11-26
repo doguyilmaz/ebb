@@ -195,6 +195,7 @@ extension EbbStore {
         do {
             switch requested {
             case .overview:
+                if force { retryOverviewComparison() }
                 // A forced refresh with a partial failure must also retire the older cache entry.
                 pages.loadedSections.remove(.overview)
                 guard await loadOverview(client: client, request: request, force: force) else { return }

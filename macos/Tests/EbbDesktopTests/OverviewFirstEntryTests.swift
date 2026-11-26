@@ -117,6 +117,54 @@ final class OverviewFirstEntryTests: XCTestCase {
         XCTAssertNil(store.ages)
         await store.load()
         XCTAssertEqual(store.overviewPhase(.ages), .ready)
+        XCTAssertNil(store.latestDiff)
+        await store.loadOverviewComparison()
+        XCTAssertEqual(store.latestDiff?.to.id, "replacement")
+        await store.stop()
+    }
+
+    func testDisclosedStorageLoadsAndRetriesTheExactScanComparison() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.failComparison(true)
+        let store = try fixture()
+        await store.load()
+        let before = await DesktopTransport.shared.count("diff")
+        XCTAssertEqual(before, 0)
+
+        let unavailable = expectation(description: "The opened comparison reports its own failure")
+        let failure = store.$overviewReads.first { $0[.comparison]?.error != nil }.sink { _ in unavailable.fulfill() }
+        let (_, window) = AppLibraryFixture.mount(OverviewView(store: store, showDetails: true))
+        defer { window.contentView = nil }
+        await fulfillment(of: [unavailable], timeout: 3)
+        XCTAssertNil(store.latestDiff)
+        XCTAssertNotNil(store.overviewSlice)
+
+        await DesktopTransport.shared.failComparison(false)
+        let published = expectation(description: "Retry publishes the requested comparison")
+        let success = store.$latestDiff.first { $0?.to.id == "owned" }.sink { _ in published.fulfill() }
+        store.retryOverviewComparison()
+        await fulfillment(of: [published], timeout: 3)
+        XCTAssertEqual(store.overviewPhase(.comparison), .ready)
+        let after = await DesktopTransport.shared.count("diff")
+        XCTAssertEqual(after, 2)
+        withExtendedLifetime((failure, success)) {}
+        await store.stop()
+    }
+
+    func testDisclosureDoesNotPublishAnInFlightComparisonForAReplacedScan() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.holdComparison()
+        let store = try fixture()
+        let comparison = Task { await store.loadOverviewComparison() }
+        await DesktopTransport.shared.waitUntilHeld()
+        store.accept(Status(version: "1.0.0", scan: .init(running: false),
+                            last: Meta(id: "replacement", time: "2026-11-16T12:00:00Z", root: "/scan"),
+                            defaultRoot: "/scan", fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true))
+        await DesktopTransport.shared.release()
+        await comparison.value
+        XCTAssertNil(store.latestDiff)
+        XCTAssertEqual(store.overviewPhase(.comparison), .pending)
+        await store.loadOverviewComparison()
         XCTAssertEqual(store.latestDiff?.to.id, "replacement")
         await store.stop()
     }

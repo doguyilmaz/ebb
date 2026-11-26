@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.357 /603** reads the previous scan comparison when Storage details open. The main workspace completes independently, and a comparison error has its own retry. An external launch probe measures fresh app and helper processes in three isolated workspaces. [Measurements and verification](qa/native-launch-603.md).
+
 Checkpoint **0.8.356 /602** opens the native copy list inside an enlarged exact photo or PDF comparison. It reveals the compared row, keeps the selected keeper and retains zoom when returning to the same photo pair. [Verification](qa/native-expanded-exact-copies-602.md).
 
 Checkpoint **0.8.355 /601** keeps Browse available for the saved source after a failed scan of another location. Storage offers a connection check for a saved source that may have disconnected. The same volume can recover its live rows without a new scan, while a different volume at the same path requires a new selection. [Verification](qa/native-saved-source-recovery-601.md).
@@ -489,6 +491,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 603 avoids reading and comparing history at startup while Storage details are closed. The packaged launch benchmark separates the window, helper discovery, workspace and folder map. [Measurements and limits](qa/native-launch-603.md).
+- [ ] At the default Storage viewport, opening **More about this scan** can put the newly revealed comparison below the fold. Preserve the no-scroll opening layout and verify how the details surface after activation with pointer and keyboard. [Observed path](qa/native-launch-603.md#verification).
 - [x] Build 568 reduces scan allocations by releasing leaf descriptors as soon as their listing finishes and reusing a native output slot. Checked three signed helper workloads and the exact recorded trees. [Measured allocation and process results](qa/native-scan-leaf-descriptors-568.md).
 - [x] Build 554 reduces peak helper memory during a full scan of 46,000 sibling folders. The paired measurements include two denser controls, process CPU and elapsed time. Bound and unbound saved trees match in the wide fixture. [Measurements and limits](qa/native-wide-scan-memory-554.md).
 - [x] Build 553 indexes recorded names once per Browse directory request and defers stored-row evidence until after ranking. The paired packaged helper checks cover ordinary and wide directories on both bound and unbound scans. [Measurements and limits](qa/native-browse-directory-553.md).

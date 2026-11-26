@@ -3,6 +3,12 @@ import EbbCore
 import SwiftUI
 
 struct OverviewView: View {
+    private struct ComparisonLoad: Equatable {
+        let source: SavedScanSource
+        let revision: Int
+        let attempt: UUID
+    }
+
     @ObservedObject var store: EbbStore
     @State private var showDetails: Bool
     @State private var presentedSnapshot: Meta?
@@ -26,6 +32,12 @@ struct OverviewView: View {
         guard let latest = store.status?.last else { return nil }
         if store.client == nil || store.isOverviewInitialReady || holdExpired { return latest }
         return presentedSnapshot
+    }
+
+    private var comparisonLoad: ComparisonLoad? {
+        guard showDetails, store.section == .overview, let activeSnapshot, activeSnapshot == store.status?.last else { return nil }
+        return ComparisonLoad(source: SavedScanSource(store: store), revision: store.resultsRevision,
+                              attempt: store.overviewComparisonAttempt)
     }
 
     var body: some View {
@@ -66,6 +78,9 @@ struct OverviewView: View {
                     presentedSnapshot = store.status?.last
                 }
             }
+        }
+        .task(id: comparisonLoad) {
+            if comparisonLoad != nil { await store.loadOverviewComparison() }
         }
         .task(id: store.status?.last?.id) {
             guard let latest = store.status?.last else { return }
@@ -117,7 +132,13 @@ struct OverviewView: View {
                         }
                         switch store.overviewPhase(.comparison) {
                         case .pending: Text("Comparing scans…").foregroundStyle(EbbTheme.muted)
-                        case .failed: Text("Scan comparison unavailable.").foregroundStyle(EbbTheme.muted)
+                        case .failed:
+                            HStack {
+                                Text("Scan comparison unavailable.").foregroundStyle(EbbTheme.muted)
+                                Spacer()
+                                Button("Retry comparison", action: store.retryOverviewComparison)
+                                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                            }
                         case .ready:
                             if let diff = store.latestDiff, diff.from != nil {
                                 HistoryChanges(diff: diff, open: { path in Task { await store.openFolder(path) } })
@@ -141,7 +162,7 @@ struct OverviewView: View {
     }
 
     @ViewBuilder private var retryDetails: some View {
-        let failed = OverviewReadPart.allCases.filter { store.overviewPhase($0).error != nil }
+        let failed = OverviewReadPart.allCases.filter { $0 != .comparison && store.overviewPhase($0).error != nil }
         if let first = failed.first {
             Button {
                 Task { await store.load() }

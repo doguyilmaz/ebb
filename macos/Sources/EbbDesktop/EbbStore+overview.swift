@@ -15,9 +15,26 @@ extension EbbStore {
 
     func overviewPhase(_ part: OverviewReadPart) -> OverviewReadPhase { overviewReads[part] ?? .pending }
 
+    func retryOverviewComparison() {
+        overviewReads[.comparison] = .pending
+        overviewComparisonAttempt = UUID()
+    }
+
+    func loadOverviewComparison() async {
+        guard !Task.isCancelled, section == .overview, overviewPhase(.comparison) != .ready else { return }
+        let source = SavedScanSource(store: self)
+        guard let client = source.client, let scan = source.scan else { return }
+        let attempt = overviewComparisonAttempt
+        let revision = resultsRevision
+        let result = await OverviewReadResult.read(.comparison, client: client, snapshotID: scan.id)
+        guard !Task.isCancelled, section == .overview, source.owns(self),
+              attempt == overviewComparisonAttempt, revision == resultsRevision else { return }
+        publishOverview(result, for: .comparison)
+    }
+
     func loadOverview(client: EbbClient, request: UUID, force: Bool) async -> Bool {
         guard let snapshot = status?.last else { return false }
-        let parts = OverviewReadPart.allCases.filter { force || overviewPhase($0) != .ready }
+        let parts = OverviewReadPart.allCases.filter { $0 != .comparison && (force || overviewPhase($0) != .ready) }
         for part in parts where overviewPhase(part).error != nil {
             overviewReads[part] = .pending
         }
@@ -66,7 +83,7 @@ extension EbbStore {
                     }
                     if receivedCount == parts.count {
                         group.cancelAll()
-                        return OverviewReadPart.allCases.allSatisfy { overviewPhase($0) == .ready }
+                        return parts.allSatisfy { overviewPhase($0) == .ready }
                     }
                 case .flushInitial:
                     if !flushed {
@@ -79,7 +96,7 @@ extension EbbStore {
                     }
                 }
             }
-            return OverviewReadPart.allCases.allSatisfy { overviewPhase($0) == .ready }
+            return parts.allSatisfy { overviewPhase($0) == .ready }
         }
     }
 

@@ -91,25 +91,30 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertNil(store.error)
     }
 
-    func testOverviewBecomesUsableBeforeOptionalHistoryComparisonFinishes() async throws {
+    func testOverviewDoesNotRequestHistoryUntilComparisonIsOpened() async throws {
         await DesktopTransport.shared.reset()
-        await DesktopTransport.shared.holdComparison()
         let store = try store()
         store.section = .overview
-        let ready = expectation(description: "Overview storage is published")
-        let subscription = Publishers.CombineLatest3(store.$volume, store.$overviewSlice, store.$ages)
-            .first { $0.0 != nil && $0.1 != nil && $0.2 != nil }.sink { _ in ready.fulfill() }
-        let page = Task { await store.load() }
-        await DesktopTransport.shared.waitUntilHeld()
-        await fulfillment(of: [ready], timeout: 1)
+        await store.load()
         XCTAssertNotNil(store.overviewSlice)
         XCTAssertNotNil(store.ages)
         XCTAssertNil(store.latestDiff)
-        await DesktopTransport.shared.release()
-        await page.value
-        XCTAssertNotNil(store.latestDiff)
         XCTAssertFalse(store.loading)
-        withExtendedLifetime(subscription) {}
+        XCTAssertTrue(store.pages.loadedSections.contains(.overview))
+        let before = await DesktopTransport.shared.count("diff")
+        XCTAssertEqual(before, 0)
+
+        await DesktopTransport.shared.holdComparison()
+        let comparison = Task { await store.loadOverviewComparison() }
+        await DesktopTransport.shared.waitUntilHeld()
+        XCTAssertNil(store.latestDiff)
+        XCTAssertFalse(store.loading)
+        await DesktopTransport.shared.release()
+        await comparison.value
+        XCTAssertNotNil(store.latestDiff)
+        await store.loadOverviewComparison()
+        let after = await DesktopTransport.shared.count("diff")
+        XCTAssertEqual(after, 1)
     }
 
     func testCancelledLargeFileFilterDoesNotLeaveTheCachedTableDisabled() async throws {
