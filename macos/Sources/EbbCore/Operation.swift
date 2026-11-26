@@ -14,8 +14,9 @@ public struct Operation: Codable, Sendable, Equatable, Identifiable {
     public let logError: String?
     public let appContext: AppReviewContext?
     public let trashOutcome: TrashOutcome?
+    public let retainedPath: String?
 
-    public init(id: String, planId: String, path: String, action: String, time: String, bytes: UInt64 = 0, result: String, error: String? = nil, trashUrl: String? = nil, trashIdentity: String? = nil, logError: String? = nil, appContext: AppReviewContext? = nil, trashOutcome: TrashOutcome? = nil) {
+    public init(id: String, planId: String, path: String, action: String, time: String, bytes: UInt64 = 0, result: String, error: String? = nil, trashUrl: String? = nil, trashIdentity: String? = nil, logError: String? = nil, appContext: AppReviewContext? = nil, trashOutcome: TrashOutcome? = nil, retainedPath: String? = nil) {
         self.id = id
         self.planId = planId
         self.path = path
@@ -29,5 +30,6 @@ public struct Operation: Codable, Sendable, Equatable, Identifiable {
         self.logError = logError
         self.appContext = appContext
         self.trashOutcome = trashOutcome
+        self.retainedPath = retainedPath
     }
 }

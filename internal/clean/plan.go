@@ -505,6 +505,10 @@ func (p *Planner) check(ctx context.Context, it *Item, snapshot *appProcessSnaps
 		}
 	}
 	real := p.Links.Real(it.Path)
+	if it.Action.Kind == "delete" && isDeleteStagePath(real) {
+		it.Blocked = stagedDeleteExplanation
+		return
+	}
 	fi, err := os.Lstat(real)
 	if err != nil {
 		it.Blocked = "no longer exists"

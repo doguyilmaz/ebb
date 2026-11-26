@@ -826,6 +826,7 @@ export interface PlanEvent {
   state: string;
   bytes?: number;
   err?: string;
+  retainedPath?: string;
 }
 
 export interface TrashOutcomeEntry {
@@ -855,6 +856,7 @@ export interface Op {
   result: string;
   error?: string;
   trashUrl?: string;
+  retainedPath?: string;
   trashIdentity?: string;
   logError?: string;
   appContext?: AppReviewContext | null;

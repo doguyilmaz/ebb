@@ -72,6 +72,11 @@ func newOpsCmd(g *globals) *cobra.Command {
 				rows = append(rows, []string{op.Time.Local().Format("2006-01-02 15:04"), op.Action, op.Result, units.Bytes(op.Bytes), op.Path, op.ID})
 			}
 			printTable(cmd.OutOrStdout(), []string{"TIME", "ACTION", "RESULT", "SIZE", "PATH", "ID"}, rows)
+			for _, op := range ops {
+				if op.RetainedPath != "" {
+					fmt.Fprintf(cmd.OutOrStdout(), "%s remainder: %s\n", op.ID, units.Printable(op.RetainedPath))
+				}
+			}
 			return nil
 		},
 	}

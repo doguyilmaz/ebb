@@ -15,6 +15,12 @@ type operationPageCursor struct {
 }
 
 func (a *App) OpsPage(ctx context.Context, cursor string, limit int) (api.OperationPageResponse, error) {
+	log := a.OpLog()
+	if cursor == "" {
+		if err := a.recordInterruptedDeletion(log); err != nil {
+			return api.OperationPageResponse{}, err
+		}
+	}
 	a.mu.Lock()
 	revision := a.restoreReceiptRevision
 	entries := append([]restoreReceipt(nil), a.restoreReceipts...)
@@ -29,7 +35,7 @@ func (a *App) OpsPage(ctx context.Context, cursor string, limit int) (api.Operat
 			return api.OperationPageResponse{}, clean.ErrHistoryCursor
 		}
 	}
-	page, err := a.OpLog().Page(ctx, decoded.Log, limit)
+	page, err := log.Page(ctx, decoded.Log, limit)
 	if err != nil {
 		return api.OperationPageResponse{}, err
 	}

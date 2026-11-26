@@ -470,8 +470,14 @@ func TestExecuteDeleteRechecksAfterRename(t *testing.T) {
 	env, home := sandboxEnv(t)
 	target := filepath.Join(home, "w", "cache")
 	mkfile(t, filepath.Join(target, "f"), 1<<20)
-	res, err := executor(env).Execute(context.Background(), planFor(t, env, target, finding.Regenerable), nil)
-	if err != nil || res.Done != 1 || exists(target) {
+	ex := executor(env)
+	var intentBeforeReceipt bool
+	res, err := ex.Execute(context.Background(), planFor(t, env, target, finding.Regenerable), func(event Event) {
+		if event.State == "done" {
+			intentBeforeReceipt = ex.Log.HasPendingDeletion()
+		}
+	})
+	if err != nil || res.Done != 1 || exists(target) || !intentBeforeReceipt || ex.Log.HasPendingDeletion() {
 		t.Fatalf("%+v %v", res, err)
 	}
 	des, _ := os.ReadDir(filepath.Join(home, "w"))

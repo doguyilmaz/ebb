@@ -80,6 +80,9 @@ func runPlan(cmd *cobra.Command, a *app.App, req clean.Request, dry, yes bool) e
 			fmt.Fprintf(out, "  done     %s\n", units.Printable(e.Path))
 		case "refused", "failed":
 			fmt.Fprintf(out, "  %-8s %s: %s\n", e.State, units.Printable(e.Path), units.Printable(e.Err))
+			if e.RetainedPath != "" {
+				fmt.Fprintf(out, "           Recorded remainder: %s\n", units.Printable(e.RetainedPath))
+			}
 		}
 	})
 	if err != nil {

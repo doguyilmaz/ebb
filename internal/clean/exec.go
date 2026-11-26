@@ -25,11 +25,12 @@ type Trasher interface {
 }
 
 type Event struct {
-	Item  int    `json:"item"`
-	Path  string `json:"path"`
-	State string `json:"state"` // running | done | refused | failed | manual
-	Bytes uint64 `json:"bytes,omitempty"`
-	Err   string `json:"err,omitempty"`
+	Item         int    `json:"item"`
+	Path         string `json:"path"`
+	State        string `json:"state"` // running | done | refused | failed | manual
+	Bytes        uint64 `json:"bytes,omitempty"`
+	Err          string `json:"err,omitempty"`
+	RetainedPath string `json:"retainedPath,omitempty"`
 }
 
 type Result struct {
@@ -73,6 +74,9 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 	case p.NeedsApproval && !p.Approved:
 		return res, ErrNeedsApproval
 	}
+	if err := e.Log.RecordInterruptedDeletion(); err != nil {
+		return res, fmt.Errorf("cleanup could not record the previous interrupted deletion: %w", err)
+	}
 	if fn == nil {
 		fn = func(Event) {}
 	}
@@ -103,7 +107,7 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			it.Blocked = "The selected background helper was kept. Review it again before removing the app or its data."
 		}
 		op.TrashOutcome = newTrashOutcome(it)
-		trashURL, err := e.runWithApplications(ctx, it, appSnapshot, op.TrashOutcome)
+		trashURL, err := e.runWithApplications(ctx, it, appSnapshot, &op)
 		op.TrashOutcome.tally()
 		if it.installedLaunchAgentCheck != nil && it.application != nil && err != nil {
 			if keptForService == nil {
@@ -116,11 +120,11 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 		case errors.As(err, &refused):
 			res.Refused++
 			op.Result, op.Error = "refused", err.Error()
-			fn(Event{Item: i, Path: it.Path, State: "refused", Err: err.Error()})
+			fn(Event{Item: i, Path: it.Path, State: "refused", Err: err.Error(), RetainedPath: op.RetainedPath})
 		case err != nil:
 			res.Failed++
 			op.Result, op.Error = "failed", err.Error()
-			fn(Event{Item: i, Path: it.Path, State: "failed", Err: err.Error()})
+			fn(Event{Item: i, Path: it.Path, State: "failed", Err: err.Error(), RetainedPath: op.RetainedPath})
 		default:
 			res.Done++
 			res.Freed += it.Bytes
@@ -138,6 +142,10 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			res.Ops[len(res.Ops)-1].LogError = err.Error()
 			return res, fmt.Errorf("cleanup stopped because its history could not be saved: %w", err)
 		}
+		if it.Action.Kind == "delete" {
+			// A completed receipt takes precedence if clearing its intent fails.
+			_ = e.Log.clearPendingDeletion()
+		}
 	}
 	return res, nil
 }
@@ -149,10 +157,10 @@ func (r *refusal) Error() string { return r.msg }
 func refuse(format string, args ...any) error { return &refusal{fmt.Sprintf(format, args...)} }
 
 func (e *Executor) run(ctx context.Context, it Item) (string, error) {
-	return e.runWithApplications(ctx, it, nil, nil)
+	return e.runWithApplications(ctx, it, nil, &Op{})
 }
 
-func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot *appProcessSnapshot, trashOutcome *TrashOutcome) (string, error) {
+func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot *appProcessSnapshot, op *Op) (string, error) {
 	if it.Blocked != "" {
 		return "", refuse("%s", it.Blocked)
 	}
@@ -266,31 +274,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 	}
 	switch it.Action.Kind {
 	case "delete":
-		// Move the verified entry to a private name first, then check that
-		// what moved is still the planned object: nothing swapped in after
-		// the check above can be deleted by mistake.
-		tmp := ".ebb-delete-" + newID()
-		if err := parent.Rename(name, tmp); err != nil {
-			return "", err
-		}
-		moved, err := parent.Lstat(tmp)
-		if err != nil || !same(moved, it) {
-			_ = parent.Rename(tmp, name)
-			return "", refuse("changed while being removed")
-		}
-		if err := parent.RemoveAll(tmp); err != nil {
-			// What is left goes back under its own name: under the private one
-			// neither the person nor a rule would find it again.
-			if parent.Rename(tmp, name) != nil {
-				return "", fmt.Errorf("%w (what is left is in %s)", err, filepath.Join(dir, tmp))
-			}
-			var pe *os.PathError
-			if errors.As(err, &pe) {
-				err = pe.Err
-			}
-			return "", fmt.Errorf("could not remove all of it: %w", err)
-		}
-		return "", nil
+		return "", e.deleteReviewed(ctx, parent, dir, name, it, op)
 	case "trash":
 		url, err := e.Trash.Trash(filepath.Join(dir, name))
 		if err != nil && serviceMayHaveStopped {
@@ -298,7 +282,7 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		}
 		return url, err
 	case "empty-trash":
-		return "", e.emptyReviewedTrash(ctx, parent, name, fi, it, trashOutcome)
+		return "", e.emptyReviewedTrash(ctx, parent, name, fi, it, op.TrashOutcome)
 	case "command":
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 		defer cancel()

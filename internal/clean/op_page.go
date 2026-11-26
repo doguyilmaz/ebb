@@ -112,6 +112,7 @@ func (l *OpLog) Page(ctx context.Context, cursor string, limit int) (OpPage, err
 			page.NextCursor = base64.RawURLEncoding.EncodeToString(data)
 			break
 		}
+		op.readLegacyRetainedPath()
 		page.Ops = append(page.Ops, op)
 	}
 	return page, nil

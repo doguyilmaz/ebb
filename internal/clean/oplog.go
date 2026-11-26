@@ -22,6 +22,8 @@ type Op struct {
 	Result   string    `json:"result"` // done | failed | refused
 	Error    string    `json:"error,omitempty"`
 	TrashURL string    `json:"trashUrl,omitempty"`
+	// RetainedPath is the recorded location left by an incomplete deletion.
+	RetainedPath string `json:"retainedPath,omitempty"`
 	// Identity belongs to the final Trash entry, including cross-volume moves.
 	// Older receipts deliberately cannot authorize an automatic restore.
 	TrashIdentity string `json:"trashIdentity,omitempty"`
@@ -114,6 +116,7 @@ func (l *OpLog) List(limit int) ([]Op, error) {
 	for sc.Scan() {
 		var op Op
 		if json.Unmarshal(sc.Bytes(), &op) == nil {
+			op.readLegacyRetainedPath()
 			ops = append(ops, op)
 		}
 	}

@@ -453,7 +453,11 @@ func refreshTrashTargets(t *tree.Tree, targets []finding.Target, real func(strin
 }
 
 func (a *App) Ops(limit int) ([]clean.Op, error) {
-	ops, err := a.OpLog().List(limit)
+	log := a.OpLog()
+	if err := a.recordInterruptedDeletion(log); err != nil {
+		return nil, err
+	}
+	ops, err := log.List(limit)
 	if err != nil {
 		return nil, err
 	}

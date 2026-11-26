@@ -26,7 +26,9 @@ export default function Activity() {
             <span className="faint">{ago(op.time)}</span>
             <span className={op.result === "done" ? "" : "error"}>{op.result === "done" ? verbs[op.action] ?? op.action : `${op.result}: ${op.error ?? ""}`}{op.logError && <small className="faint" title={op.logError}> · history not saved</small>}</span>
             <span className="num">{bytes(op.bytes)}</span>
-            <span className="mono ellipsis" title={op.path}>{op.path}</span>
+            <span className="mono ellipsis" title={op.retainedPath ? `${op.path}\nRecorded remainder location ${op.retainedPath}` : op.path}>
+              {op.path}{op.retainedPath && <><br />Remainder at {op.retainedPath}</>}
+            </span>
             {op.trashUrl && op.trashIdentity && op.result === "done" && !undone.has(op.id) && (
               <button className="btn small" disabled={undo.isPending} onClick={() => undo.mutate(op.id)} data-tip="Moves it back from the Trash to where it was.">
                 <Undo2 size={13} aria-hidden /> Put back

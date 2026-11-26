@@ -1,0 +1,80 @@
+package clean
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+const deleteStagePrefix = ".ebb-delete-"
+const stagedDeleteExplanation = "This location is named like a cleanup remainder. Inspect it in a separate Trash review."
+
+func isDeleteStageName(name string) bool {
+	id, ok := strings.CutPrefix(strings.ToLower(name), deleteStagePrefix)
+	if !ok || len(id) != 12 {
+		return false
+	}
+	_, err := hex.DecodeString(id)
+	return err == nil
+}
+
+func isDeleteStagePath(path string) bool {
+	for part := range strings.SplitSeq(path, string(os.PathSeparator)) {
+		if isDeleteStageName(part) {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Executor) deleteReviewed(ctx context.Context, parent *os.Root, dir, name string, it Item, op *Op) error {
+	if isDeleteStagePath(filepath.Join(dir, name)) {
+		return refuse("%s", stagedDeleteExplanation)
+	}
+	folder, err := parent.Open(".")
+	if err != nil {
+		return err
+	}
+	defer folder.Close()
+	fd := int(folder.Fd())
+	stage := deleteStagePrefix + newID()
+	stagePath := filepath.Join(dir, stage)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := e.Log.startDeletion(*op, stagePath, it); err != nil {
+		return fmt.Errorf("could not record this deletion before removing it: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := renameNoReplaceAt(fd, name, stage); err != nil {
+		return fmt.Errorf("could not set aside the reviewed item: %w", err)
+	}
+	moved, err := parent.Lstat(stage)
+	if err != nil || !same(moved, it) {
+		if err == nil && renameNoReplaceAt(fd, stage, name) != nil {
+			op.RetainedPath = stagePath
+		}
+		return refuse("changed while being removed")
+	}
+	if err := parent.RemoveAll(stage); err != nil {
+		// The original name may be in use again. Keep the remainder in place
+		// and record its location when it cannot be moved back safely.
+		if info, lookup := parent.Lstat(stage); lookup == nil && same(info, it) {
+			if err := renameNoReplaceAt(fd, stage, name); err != nil {
+				op.RetainedPath = stagePath
+			}
+		}
+		var pathError *os.PathError
+		if errors.As(err, &pathError) {
+			err = pathError.Err
+		}
+		return fmt.Errorf("could not remove all of it: %w", err)
+	}
+	return nil
+}

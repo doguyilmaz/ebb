@@ -42,6 +42,12 @@ struct PlanResultRow: View {
                 if let error = operation.error, !error.isEmpty, seeTrashResults == nil {
                     Text(error).font(.system(size: 13)).foregroundStyle(EbbTheme.orange)
                 }
+                if let path = operation.retainedPath, !path.isEmpty {
+                    Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
+                    Button("Show remainder in Finder") { reveal(path) }
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityHint(path)
+                }
                 if let outcome = operation.trashOutcome {
                     Text(TrashResultDetails.summary(outcome)).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     if let seeTrashResults, let trashResultsFocus {
@@ -67,7 +73,7 @@ struct PlanResultRow: View {
                     Text(recovery).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 }
             }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
-            Text(operation.trashOutcome != nil && operation.result != "done" ? "—" : DiskFormat.bytes(operation.bytes))
+            Text(operation.retainedPath != nil || (operation.trashOutcome != nil && operation.result != "done") ? "—" : DiskFormat.bytes(operation.bytes))
                 .font(.system(size: 14, weight: .medium)).monospacedDigit()
                 .frame(width: PlanReviewColumns.sizeWidth, alignment: .trailing)
         }.padding(.vertical, 14).overlay(alignment: .bottom) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }

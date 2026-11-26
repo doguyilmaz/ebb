@@ -151,6 +151,7 @@ export function CleanupSheet({ request, onClose, onDone }: { request: SheetReque
                     {op.trashUrl && !op.trashIdentity && <span className="pi-note">Restore this item in the Trash using your system file manager.</span>}
                     <span className="mono pi-path">{op.path}</span>
                     {op.error && <span className="pi-note error">{op.error}</span>}
+                    {op.retainedPath && <span className="pi-note">Recorded remainder location <code>{op.retainedPath}</code></span>}
                     {op.logError && <span className="pi-note error">History could not be saved. {op.trashUrl ? <>Restore this item using your system file manager: <code>{op.trashUrl}</code></> : "This action has no saved cleanup receipt."}</span>}
                   </li>
                 ))}
