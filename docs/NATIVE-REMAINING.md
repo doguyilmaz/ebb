@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.363 /609** adds an optional, exact-path macOS installer receipt check to App details. Complete, partial and unavailable results have distinct text. [Verification and measurements](qa/native-app-installer-receipts-609.md).
+
 Checkpoint **0.8.362 /608** opens Browse details in the current window. The covered List and expanded chart retain their layout. Escape returns to the same row or chart branch, and the detail stays available behind the shared cleanup review. [Verification and limits](qa/native-browse-detail-608.md).
 
 Checkpoint **0.8.361 /607** returns Browse to its exact list position when a file filter is cleared. Live List, recorded List and Large files keep their native table, panel and cleanup draft. [Verification and limits](qa/native-browse-filter-607.md).
@@ -527,6 +529,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 609 checks the selected bundle and its metadata file for macOS installer receipts. App details reports the observed paths, date, package entries and check completeness. Package-wide catalogue discovery remains open. [Verification and measurements](qa/native-app-installer-receipts-609.md).
 
 - [x] Build 556 keeps the live inspection scope beside the final removal decision. The native fixture verifies complete excluded paths and reasons, confirmation isolation and focus return. [Verification](qa/native-app-review-scope-556.md).
 

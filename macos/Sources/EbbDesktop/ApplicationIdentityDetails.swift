@@ -8,10 +8,13 @@ struct ApplicationIdentityDetails: View {
     @State private var section: ApplicationIdentitySection
     private let architectureState: ApplicationArchitectureState?
     private let loadsArchitectures: Bool
+    private let isDemo: Bool
 
-    init(observation: ApplicationIdentityObservation, section: ApplicationIdentitySection = .details, architectureState: ApplicationArchitectureState? = nil, loadsArchitectures: Bool = true) {
+    init(observation: ApplicationIdentityObservation, section: ApplicationIdentitySection = .details,
+         architectureState: ApplicationArchitectureState? = nil, loadsArchitectures: Bool = true, isDemo: Bool = false) {
         self.observation = observation; _section = State(initialValue: section)
         self.architectureState = architectureState; self.loadsArchitectures = loadsArchitectures
+        self.isDemo = isDemo
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -71,6 +74,9 @@ struct ApplicationIdentityDetails: View {
         }
     }
     @ViewBuilder private var details: some View {
+        AppInstallerReceiptDetails(app: app, previous: observation.isPrevious, isDemo: isDemo)
+            .id(ApplicationArchitectureReadKey(app, previous: observation.isPrevious))
+        Divider()
         VStack(alignment: .leading, spacing: 10) {
             Text("Signing information").font(EbbTheme.heading)
             if let signature {

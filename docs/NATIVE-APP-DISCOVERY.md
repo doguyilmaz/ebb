@@ -8,6 +8,8 @@ Container follow-up: source `c3e17c5`, prepared **0.8.112 /358**, adds bounded U
 
 Personal-history follow-up, prepared **0.8.147 /393**: exact per-app recent-document lists have initially unchecked native presentation, explicit selection and readable kept/review/history labels.41 native functions, Darwin measurement/race checks, exact packaged-helper Trash/Undo and scoped live selection/review/recovery pass. Fixture documents/unrelated lists stay unchanged; duplicate app identities retain all histories. [Evidence and limitations](qa/native-personal-history.md). This does not close reference parity or other discovery gates.
 
+Installer follow-up, prepared **0.8.363 /609**: App details can check whether macOS installer receipts refer to the selected bundle and its metadata file. It reports when each successful search was made. Catalogue-wide receipt discovery, additional volumes and removal association remain open. [Verification and scope](qa/native-app-installer-receipts-609.md).
+
 ## Reference revisions and review boundary
 
 GitHub's `main` commit and complete tree responses were read directly. Pearcleaner is still `7724df7111bff82ae243301cf701992ef05ecf19`; Mole is now `ee7be609c70a568d7bc386b1442963f47c6a33ed`, 24 commits after the earlier `4abf105` review. In the compared uninstall/protection/receipt paths, only `lib/core/app_protection.sh` changed. Its added rule protects Claude conversation/file-history data; it is not a newly added uninstall discovery mechanism. The gaps below were present at the reference revision even when the earlier ebb matrix did not itemize them.

@@ -74,7 +74,9 @@ struct LiveInstalledAppDetail: View {
             Button("Show in Finder") { store.reveal(app.path) }
             AppUpdateLink(store: store, path: app.path)
             Button("App details") { showsIdentity = true }
-                .popover(isPresented: $showsIdentity) { ApplicationIdentityDetails(observation: phase.identity(for: app)) }
+                .popover(isPresented: $showsIdentity) {
+                    ApplicationIdentityDetails(observation: phase.identity(for: app), isDemo: store.status?.sandboxed == true)
+                }
             AppBackgroundHelpersButton(open: openHelpers)
             if let ready = phase.ready, !ready.inventory.resetPaths.isEmpty {
                 Button("Reset app…") {
