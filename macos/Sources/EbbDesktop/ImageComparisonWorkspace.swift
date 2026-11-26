@@ -8,12 +8,17 @@ struct ImageComparisonWorkspace: View {
     let owner: ImageSearch
     let reveal: (String) -> Void
     @State private var page = 1
+    @State private var linkedCandidate: DuplicatePreviewRequest?
+    @StateObject private var inspection = DuplicateImageViewportLink()
     private var isPDF: Bool { result.comparison.pdfPageCount != nil }
     private var items: String { isPDF ? "PDFs" : "images" }
     var body: some View {
         let rows = projection.rows
         let selection = projection.selectedIndex(for: choices.selectedPath)
         let selected = selection.map { rows[$0] }
+        let reference = result.comparison.reference.selectingPage(page)
+        let candidate = selected?.candidate.selectingPage(page)
+        let inspectTogether = !isPDF && candidate != nil
         GeometryReader { geometry in
             let listWidth = choices.expanded ? 0.0 : floor(min(300, max(240, geometry.size.width * 0.27)))
             let detailWidth = max(0, geometry.size.width - listWidth - (choices.expanded ? 0 : 1))
@@ -37,15 +42,26 @@ struct ImageComparisonWorkspace: View {
                             }
                         }
                         if let count = result.comparison.pdfPageCount { pageControls(count: count, largestChange: selected?.largestDifferencePage) }
+                        else if let candidate {
+                            ComparisonLinkButton(linked: linkedCandidate == candidate) {
+                                if linkedCandidate == candidate { unlinkInspection() }
+                                else {
+                                    linkedCandidate = candidate
+                                    inspection.link(keeping: reference, compared: candidate)
+                                }
+                            }
+                        }
                         if choices.expanded { resizeButton.keyboardShortcut(.cancelAction) }
                         else { resizeButton }
                     }.frame(height: 24)
                     HStack(spacing: 16) {
-                        ImageSearchPreviewCard(request: result.comparison.reference.selectingPage(page), role: "Reference", root: result.summary.root, cache: choices.previews, owner: owner, resultID: result.id, reveal: reveal)
+                        ImageSearchPreviewCard(request: reference, role: "Reference", root: result.summary.root, cache: choices.previews, owner: owner,
+                            resultID: result.id, reveal: reveal, viewportLink: inspectTogether ? inspection : nil)
                             .frame(width: cardWidth).id(result.id + result.comparison.reference.path)
-                        if let selected {
-                            ImageSearchPreviewCard(request: selected.candidate.selectingPage(page), role: "Comparison", root: result.summary.root, cache: choices.previews, owner: owner, resultID: result.id, reveal: reveal)
-                                .frame(width: cardWidth).id(result.id + selected.candidate.path)
+                        if let candidate {
+                            ImageSearchPreviewCard(request: candidate, role: "Comparison", root: result.summary.root, cache: choices.previews, owner: owner,
+                                resultID: result.id, reveal: reveal, viewportLink: inspectTogether ? inspection : nil)
+                                .frame(width: cardWidth).id(result.id + candidate.path)
                         } else {
                             VStack(spacing: 10) {
                                 Image(systemName: isPDF ? "doc.on.doc" : "photo.on.rectangle").font(.system(size: 28, weight: .light))
@@ -58,6 +74,15 @@ struct ImageComparisonWorkspace: View {
             }.frame(width: geometry.size.width, height: geometry.size.height)
                 .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
         }.onExitCommand { choices.expanded = false }
+            .onChange(of: candidate) { incoming in
+                if linkedCandidate != incoming { unlinkInspection() }
+            }
+            .onChange(of: result.id) { _ in unlinkInspection() }
+    }
+
+    private func unlinkInspection() {
+        linkedCandidate = nil
+        inspection.unlink()
     }
     private func pageControls(count: Int, largestChange: Int?) -> some View {
         HStack(spacing: 8) {

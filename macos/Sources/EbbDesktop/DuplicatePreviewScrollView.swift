@@ -5,6 +5,12 @@ final class DuplicatePreviewScrollView: NSScrollView {
     private(set) var isFitted = true
     var changed: (() -> Void)?
     var inspect: (() -> Void)?
+    var inspectionChanged: ((DuplicatePreviewPosition) -> Void)? {
+        didSet { lastReportedPosition = nil }
+    }
+    private var lastReportedPosition: DuplicatePreviewPosition?
+    private var pendingLinkedPosition: DuplicatePreviewPosition?
+    private var isAdjustingPosition = false
     private var contentID: UUID?
     private var lastViewportSize = NSSize.zero
     private var centerBeforeResize: NSPoint?
@@ -36,28 +42,33 @@ final class DuplicatePreviewScrollView: NSScrollView {
     func configure(image: NSImage, contentID: UUID? = nil) {
         guard previewImage.image !== image || self.contentID != contentID else { return }
         let upgrading = contentID != nil && self.contentID == contentID && previewImage.image != nil
-        self.contentID = contentID
-        previewImage.image = image
-        // A higher-resolution bitmap paints into the same logical document.
-        // Neither the zoom nor the inspected point moves as detail arrives.
-        if upgrading { previewImage.needsDisplay = true; return }
-        let size = image.size
-        let factor = min(1, 768 / max(1, size.width, size.height))
-        previewImage.frame = NSRect(origin: .zero, size: NSSize(
-            width: size.width.isFinite ? max(1, size.width * factor) : 1,
-            height: size.height.isFinite ? max(1, size.height * factor) : 1))
-        isFitted = true
-        needsLayout = true
+        adjustPosition(notify: false) {
+            self.contentID = contentID
+            previewImage.image = image
+            // Higher-resolution detail paints into the same logical document.
+            if upgrading { previewImage.needsDisplay = true; return }
+            lastReportedPosition = nil
+            let size = image.size
+            let factor = min(1, 768 / max(1, size.width, size.height))
+            previewImage.frame = NSRect(origin: .zero, size: NSSize(
+                width: size.width.isFinite ? max(1, size.width * factor) : 1,
+                height: size.height.isFinite ? max(1, size.height * factor) : 1))
+            isFitted = true
+            needsLayout = true
+        }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         if newSize != frame.size, centerBeforeResize == nil {
             centerBeforeResize = NSPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
         }
-        super.setFrameSize(newSize)
+        adjustPosition(notify: false) { super.setFrameSize(newSize) }
     }
 
     override func layout() {
+        let wasAdjusting = isAdjustingPosition
+        isAdjustingPosition = true
+        defer { isAdjustingPosition = wasAdjusting }
         let previousSize = lastViewportSize
         let center = centerBeforeResize ?? NSPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
         centerBeforeResize = nil
@@ -65,8 +76,10 @@ final class DuplicatePreviewScrollView: NSScrollView {
         let size = contentSize
         guard size.width > 0, size.height > 0 else { return }
         lastViewportSize = size
-        if isFitted || magnification < fittedMagnification {
-            fitPreview()
+        if let pendingLinkedPosition {
+            applyLinkedPosition(pendingLinkedPosition)
+        } else if isFitted || magnification < fittedMagnification {
+            fitPosition()
         } else if previousSize != size {
             scrollWithinImage(to: NSPoint(x: center.x - contentView.bounds.width / 2,
                                          y: center.y - contentView.bounds.height / 2))
@@ -75,6 +88,12 @@ final class DuplicatePreviewScrollView: NSScrollView {
     }
 
     func fitPreview() {
+        adjustPosition {
+            fitPosition()
+        }
+    }
+
+    private func fitPosition() {
         isFitted = true
         let scale = fittedMagnification
         if abs(magnification - scale) > 0.00001 { magnification = scale }
@@ -89,11 +108,13 @@ final class DuplicatePreviewScrollView: NSScrollView {
         let value = min(maxMagnification, max(fittedMagnification, magnification * factor))
         guard value.isFinite else { return }
         if abs(value - fittedMagnification) < 0.00001 { fitPreview(); return }
-        isFitted = false
-        let center = point ?? NSPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
-        setMagnification(value, centeredAt: center)
-        reflectScrolledClipView(contentView)
-        window?.invalidateCursorRects(for: previewImage)
+        adjustPosition {
+            isFitted = false
+            let center = point ?? NSPoint(x: contentView.bounds.midX, y: contentView.bounds.midY)
+            setMagnification(value, centeredAt: center)
+            reflectScrolledClipView(contentView)
+            window?.invalidateCursorRects(for: previewImage)
+        }
         inspect?()
     }
 
@@ -107,6 +128,59 @@ final class DuplicatePreviewScrollView: NSScrollView {
         let origin = contentView.bounds.origin
         scrollWithinImage(to: NSPoint(x: origin.x + delta.width, y: origin.y + delta.height))
         reflectScrolledClipView(contentView)
+    }
+
+    var inspectionPosition: DuplicatePreviewPosition? {
+        let size = previewImage.frame.size
+        guard previewImage.image != nil, size.width > 0, size.height > 0,
+              contentSize.width > 0, contentSize.height > 0 else { return nil }
+        if isFitted { return DuplicatePreviewPosition(zoom: 1, center: CGPoint(x: 0.5, y: 0.5)) }
+        let bounds = contentView.bounds
+        let center = CGPoint(x: min(1, max(0, bounds.midX / size.width)),
+                             y: min(1, max(0, bounds.midY / size.height)))
+        return DuplicatePreviewPosition(zoom: magnification / fittedMagnification, center: center)
+    }
+
+    func applyLinkedPosition(_ position: DuplicatePreviewPosition, improveDetail: Bool = false) {
+        guard let previous = inspectionPosition else { pendingLinkedPosition = position; return }
+        pendingLinkedPosition = nil
+        let target = min(maxMagnification, max(fittedMagnification, position.zoom * fittedMagnification))
+        if previous == position { return }
+        let increasesZoom = target - magnification > 0.00001
+        let wasFitted = isFitted
+        adjustPosition(notify: false) {
+            if target <= fittedMagnification + 0.00001 {
+                fitPosition()
+            } else {
+                isFitted = false
+                let size = previewImage.frame.size
+                let center = NSPoint(x: position.center.x * size.width, y: position.center.y * size.height)
+                if abs(target - magnification) > 0.00001 { setMagnification(target, centeredAt: center) }
+                scrollWithinImage(to: NSPoint(x: center.x - contentView.bounds.width / 2,
+                                             y: center.y - contentView.bounds.height / 2))
+                reflectScrolledClipView(contentView)
+                if wasFitted { window?.invalidateCursorRects(for: previewImage) }
+            }
+        }
+        lastReportedPosition = inspectionPosition
+        if improveDetail && increasesZoom { inspect?() }
+    }
+
+    func clearPendingLinkedPosition() { pendingLinkedPosition = nil }
+
+    private func adjustPosition(notify: Bool = true, _ update: () -> Void) {
+        let wasAdjusting = isAdjustingPosition
+        isAdjustingPosition = true
+        update()
+        isAdjustingPosition = wasAdjusting
+        if notify { reportPosition() }
+    }
+
+    private func reportPosition() {
+        guard !isAdjustingPosition, let inspectionChanged, let position = inspectionPosition,
+              position != lastReportedPosition else { return }
+        lastReportedPosition = position
+        inspectionChanged(position)
     }
 
     private func scrollWithinImage(to origin: NSPoint) {
@@ -138,5 +212,6 @@ final class DuplicatePreviewScrollView: NSScrollView {
     override func reflectScrolledClipView(_ clipView: NSClipView) {
         super.reflectScrolledClipView(clipView)
         changed?()
+        reportPosition()
     }
 }

@@ -8,14 +8,17 @@ struct DuplicatePreviewCard: View {
     let previewHeight: CGFloat
     let pdfPages: DuplicatePDFPageLink?
     let linkedPeer: DuplicatePreviewRequest?
+    let viewportLink: DuplicateImageViewportLink?
     @StateObject private var preview: DuplicatePreviewState
     init(request: DuplicatePreviewRequest, kept: Bool, previewHeight: CGFloat, cache: DuplicatePreviewCache,
-         pdfPages: DuplicatePDFPageLink? = nil, linkedPeer: DuplicatePreviewRequest? = nil) {
+         pdfPages: DuplicatePDFPageLink? = nil, linkedPeer: DuplicatePreviewRequest? = nil,
+         viewportLink: DuplicateImageViewportLink? = nil) {
         self.request = request
         self.kept = kept
         self.previewHeight = previewHeight
         self.pdfPages = pdfPages
         self.linkedPeer = linkedPeer
+        self.viewportLink = viewportLink
         _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request))
     }
     static func offersPreview(_ copy: DuplicateCopy) -> Bool {
@@ -48,7 +51,8 @@ struct DuplicatePreviewCard: View {
             case let .ready(image, detail):
                 VStack(spacing: 4) {
                     DuplicatePreviewCanvas(image: image, role: kept ? "Kept copy" : "Comparison copy",
-                                           contentID: preview.contentID, inspect: { preview.improveDetail() })
+                                           contentID: preview.contentID, inspect: { preview.improveDetail() },
+                                           viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request)
                         .overlay(alignment: .topTrailing) {
                             if preview.isLoading {
                                 ProgressView().controlSize(.small).padding(5)

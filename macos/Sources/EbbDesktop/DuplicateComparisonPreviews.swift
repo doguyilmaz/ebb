@@ -11,21 +11,24 @@ struct DuplicateComparisonPreviews: View {
     let height: CGFloat
     let cache: DuplicatePreviewCache
     @StateObject private var pages = DuplicatePDFPageLink()
+    @StateObject private var inspection = DuplicateImageViewportLink()
     @State private var linked: Set<DuplicatePreviewRequest> = []
 
     var body: some View {
         let keptRequest = request(for: keeper)
         let comparedRequest = request(for: compared)
-        let pdfs = [keptRequest, comparedRequest].compactMap { $0 }.filter(\.isPDF)
-        let pair = Set(pdfs)
-        let isLinked = pair.count == 2 && linked == pair
+        let pair = Set([keptRequest, comparedRequest].compactMap { $0 })
+        let showsPDFLink = pair.count == 2 && pair.allSatisfy(\.isPDF)
+        let showsPhotoLink = pair.count == 2 && pair.allSatisfy { !$0.isPDF }
+        let isLinked = (showsPDFLink || showsPhotoLink) && linked == pair
         HStack(alignment: .top, spacing: 41) {
             ForEach([keeper, compared]) { copy in
                 let kept = copy.path == keeper.path
                 if let request = kept ? keptRequest : comparedRequest {
                     DuplicatePreviewCard(request: request, kept: kept, previewHeight: height, cache: cache,
                         pdfPages: request.isPDF ? pages : nil,
-                        linkedPeer: isLinked ? (kept ? comparedRequest : keptRequest) : nil)
+                        linkedPeer: isLinked && showsPDFLink ? (kept ? comparedRequest : keptRequest) : nil,
+                        viewportLink: showsPhotoLink ? inspection : nil)
                         .frame(width: width).id(request)
                 } else {
                     Text(DuplicatePreviewRequest.supports(path: copy.path)
@@ -37,30 +40,21 @@ struct DuplicateComparisonPreviews: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if pair.count == 2, let keptRequest, let comparedRequest {
-                Button {
-                    if isLinked { linked = [] }
-                    else {
+            if showsPDFLink || showsPhotoLink, let keptRequest, let comparedRequest {
+                ComparisonLinkButton(linked: isLinked, pdfPages: showsPDFLink) {
+                    if isLinked {
+                        linked = []
+                        inspection.unlink()
+                    } else {
                         linked = pair
-                        pages.align(keeping: keptRequest, compared: comparedRequest)
+                        if showsPDFLink { pages.align(keeping: keptRequest, compared: comparedRequest) }
+                        else { inspection.link(keeping: keptRequest, compared: comparedRequest) }
                     }
-                } label: {
-                    Image(systemName: isLinked ? "link.circle.fill" : "link")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(isLinked ? EbbTheme.tide : EbbTheme.secondary)
-                        .frame(width: 26, height: 24)
-                        .background(isLinked ? EbbTheme.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-                        .contentShape(Rectangle())
-                }.buttonStyle(.borderless)
-                    .accessibilityLabel("Link PDF pages")
-                    .accessibilityValue(isLinked ? "On" : "Off")
-                    .accessibilityIdentifier("duplicates.link-pdf-pages")
-                    .help(isLinked ? "Unlink PDF pages to inspect them independently" : "Link PDF pages to turn them together")
-                    .padding(.bottom, 8)
+                }.padding(.bottom, 8)
             }
         }
         .onChange(of: pair) { updated in
-            if updated != linked && !linked.isEmpty { linked = [] }
+            if updated != linked && !linked.isEmpty { linked = []; inspection.unlink() }
         }
     }
 

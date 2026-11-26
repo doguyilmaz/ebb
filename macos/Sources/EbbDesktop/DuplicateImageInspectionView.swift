@@ -1,4 +1,5 @@
 import AppKit
+import EbbRuntime
 
 /// Stable native viewport and compact overlay controls. Zooming changes only
 /// the document transform, never the comparison card or surrounding layout.
@@ -8,6 +9,8 @@ final class DuplicateImageInspectionView: NSView {
     let zoomIn = NSButton()
     let fit = NSButton(title: "Fit", target: nil, action: nil)
     private let controls = NSView()
+    private weak var viewportLink: DuplicateImageViewportLink?
+    private var viewportRequest: DuplicatePreviewRequest?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -46,6 +49,14 @@ final class DuplicateImageInspectionView: NSView {
         scroll.inspect = inspect
         scroll.configure(image: image, contentID: contentID)
         refreshControls()
+    }
+
+    func bindViewport(_ link: DuplicateImageViewportLink?, request: DuplicatePreviewRequest? = nil) {
+        guard viewportLink !== link || viewportRequest != request else { return }
+        if let viewportRequest { viewportLink?.detach(scroll, for: viewportRequest) }
+        viewportLink = link
+        viewportRequest = request
+        if let request { link?.attach(scroll, for: request) }
     }
 
     override func layout() {

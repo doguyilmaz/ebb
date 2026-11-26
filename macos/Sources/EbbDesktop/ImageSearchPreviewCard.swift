@@ -6,9 +6,12 @@ struct ImageSearchPreviewCard: View {
     let role: String
     let root: String
     let reveal: (String) -> Void
+    let viewportLink: DuplicateImageViewportLink?
     @StateObject private var preview: DuplicatePreviewState
-    init(request: DuplicatePreviewRequest, role: String, root: String, cache: DuplicatePreviewCache, owner: ImageSearch, resultID: String, reveal: @escaping (String) -> Void) {
+    init(request: DuplicatePreviewRequest, role: String, root: String, cache: DuplicatePreviewCache, owner: ImageSearch, resultID: String, reveal: @escaping (String) -> Void,
+         viewportLink: DuplicateImageViewportLink? = nil) {
         self.request = request; self.role = role; self.root = root; self.reveal = reveal
+        self.viewportLink = viewportLink
         _preview = StateObject(wrappedValue: DuplicatePreviewState(load: { [weak owner] request in
             guard let owner else { throw CancellationError() }
             return try await owner.loadPreview(request, resultID: resultID)
@@ -27,7 +30,8 @@ struct ImageSearchPreviewCard: View {
                 switch preview.phase {
                 case .idle, .loading: ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) preview")
                 case .ready(let image, _) where preview.pageNumber == request.page:
-                    DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: { preview.improveDetail() }).padding(8)
+                    DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: { preview.improveDetail() },
+                        viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request).padding(8)
                 case .ready:
                     ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) page \(request.page)")
                 case let .failed(message, retry):

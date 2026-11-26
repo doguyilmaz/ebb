@@ -1,4 +1,5 @@
 import AppKit
+import EbbRuntime
 import SwiftUI
 import XCTest
 @testable import EbbDesktop
@@ -61,6 +62,97 @@ final class DuplicateImageInspectionTests: XCTestCase {
         XCTAssertEqual(view.fit.frame, controls)
         XCTAssertTrue(view.zoomOut.isEnabled)
         XCTAssertNotEqual(view.fit.title, "Fit")
+    }
+
+    func testLinkedPhotoInspectionFollowsEitherPaneWithoutMovingItsFrame() throws {
+        let photo = try image()
+        let (kept, keptWindow) = mount(photo)
+        let (compared, comparedWindow) = mount(photo)
+        defer { keptWindow.contentView = nil; comparedWindow.contentView = nil }
+        let a = DuplicatePreviewRequest(path: "/fixture/kept.png", logicalBytes: 100, modified: 1, resultTime: "scan")
+        let b = DuplicatePreviewRequest(path: "/fixture/copied.png", logicalBytes: 100, modified: 1, resultTime: "scan")
+        let link = DuplicateImageViewportLink()
+        kept.bindViewport(link, request: a); compared.bindViewport(link, request: b)
+        var detailRequests = 0
+        compared.scroll.inspect = { detailRequests += 1 }
+        let frames = [kept.frame, compared.frame, kept.fit.frame, compared.fit.frame]
+        link.link(keeping: a, compared: b)
+        XCTAssertEqual(detailRequests, 0)
+        kept.scroll.zoom(by: 3)
+        kept.scroll.pan(by: NSSize(width: 80, height: -40))
+        try assertSamePosition(kept, compared)
+        XCTAssertEqual(detailRequests, 1, "Panning should not request a second detailed preview")
+        XCTAssertFalse(compared.scroll.isFitted)
+        compared.scroll.pan(by: NSSize(width: -50, height: 65))
+        try assertSamePosition(compared, kept)
+        kept.layoutSubtreeIfNeeded(); compared.layoutSubtreeIfNeeded()
+        XCTAssertEqual([kept.frame, compared.frame, kept.fit.frame, compared.fit.frame], frames)
+        compared.scroll.fitPreview()
+        XCTAssertTrue(kept.scroll.isFitted && compared.scroll.isFitted)
+        link.unlink()
+        kept.scroll.zoom(by: 2)
+        XCTAssertFalse(kept.scroll.isFitted)
+        XCTAssertTrue(compared.scroll.isFitted)
+    }
+
+    func testLateAndReplacedViewportsOnlyReceiveTheActivePairsPosition() throws {
+        let photo = try image()
+        let size = NSSize(width: 400, height: 240)
+        let (kept, window) = mount(photo)
+        defer { window.contentView = nil }
+        let a = DuplicatePreviewRequest(path: "/fixture/kept.png", logicalBytes: 100, modified: 1, resultTime: "scan")
+        let b = DuplicatePreviewRequest(path: "/fixture/copied.png", logicalBytes: 100, modified: 1, resultTime: "scan")
+        let c = DuplicatePreviewRequest(path: "/fixture/third.png", logicalBytes: 100, modified: 1, resultTime: "scan")
+        let link = DuplicateImageViewportLink()
+        kept.bindViewport(link, request: a)
+        link.link(keeping: a, compared: b)
+        kept.scroll.zoom(by: 3)
+        kept.scroll.pan(by: NSSize(width: 60, height: 40))
+
+        let late = DuplicateImageInspectionView(frame: .zero)
+        late.configure(image: photo, role: "Comparison copy")
+        late.bindViewport(link, request: b)
+        late.setFrameSize(size); late.layoutSubtreeIfNeeded()
+        try assertSamePosition(kept, late)
+
+        let (replacement, replacementWindow) = mount(photo)
+        defer { replacementWindow.contentView = nil }
+        replacement.bindViewport(link, request: b)
+        late.bindViewport(nil)
+        kept.scroll.pan(by: NSSize(width: -20, height: -30))
+        try assertSamePosition(kept, replacement)
+        let previous = replacement.scroll.inspectionPosition
+
+        link.link(keeping: a, compared: c)
+        kept.scroll.fitPreview()
+        XCTAssertEqual(replacement.scroll.inspectionPosition, previous)
+        replacement.bindViewport(nil)
+        XCTAssertNil(replacement.scroll.inspectionChanged)
+    }
+
+    func testDifferentImageShapesUseRelativeZoomAndCenter() throws {
+        let (reference, referenceWindow) = mount(try image(768, 512))
+        let (candidate, candidateWindow) = mount(try image(512, 768))
+        defer { referenceWindow.contentView = nil; candidateWindow.contentView = nil }
+        let first = DuplicatePreviewRequest(path: "/fixture/reference.png", logicalBytes: 100, modified: 1, resultTime: "search")
+        let second = DuplicatePreviewRequest(path: "/fixture/candidate.png", logicalBytes: 200, modified: 1, resultTime: "search")
+        let link = DuplicateImageViewportLink()
+        reference.bindViewport(link, request: first)
+        candidate.bindViewport(link, request: second)
+        link.link(keeping: first, compared: second)
+        reference.scroll.zoom(by: 4)
+        reference.scroll.pan(by: NSSize(width: 65, height: 80))
+        try assertSamePosition(reference, candidate)
+        XCTAssertNotEqual(reference.scroll.magnification, candidate.scroll.magnification)
+    }
+
+    private func assertSamePosition(_ first: DuplicateImageInspectionView, _ second: DuplicateImageInspectionView,
+                                    file: StaticString = #filePath, line: UInt = #line) throws {
+        let a = try XCTUnwrap(first.scroll.inspectionPosition, file: file, line: line)
+        let b = try XCTUnwrap(second.scroll.inspectionPosition, file: file, line: line)
+        XCTAssertEqual(a.zoom, b.zoom, accuracy: 0.0001, file: file, line: line)
+        XCTAssertEqual(a.center.x, b.center.x, accuracy: 0.002, file: file, line: line)
+        XCTAssertEqual(a.center.y, b.center.y, accuracy: 0.002, file: file, line: line)
     }
 
     func testFitAfterInspectionRestoresCenterAndRepeatedUpdatesRetainInspection() throws {
