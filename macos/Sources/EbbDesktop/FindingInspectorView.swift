@@ -54,7 +54,8 @@ struct FindingInspectorView: View {
                 }.pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
                 if let showSummary {
-                    Button("Cleanup summary", action: showSummary).buttonStyle(.borderless)
+                    Button(scope.selectedIDs == nil ? "Cleanup summary" : "Selection summary", action: showSummary)
+                        .buttonStyle(.borderless)
                 }
             }.padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset).frame(height: CleanupWorkspaceMetrics.inspectorNavigationHeight)
             WorkspaceDivider()

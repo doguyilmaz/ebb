@@ -89,20 +89,28 @@ struct CleanupWorkspaceLayoutTests {
                 actions: [.init(kind: "delete")])
             store.findings.insert(build, at: 0)
             store.findingsState.all.insert(build, at: 0)
+            let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+            let supplemental = [mixed, kept, FindingView(id: "tool", ruleId: "app-tool", title: "Index cleanup", category: "app-cache",
+                safety: "caution", bytes: 4096, alloc: 4096, why: "Generated index.", impact: "It can be rebuilt.", actions: [.init(kind: "command")])]
+            store.findings.append(contentsOf: supplemental)
+            store.findingsState.all.append(contentsOf: supplemental)
             let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).buttonStyle(EbbButtonStyle())
                 .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper), appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
 
             let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
             let area = CGRect(x: 435, y: 112, width: 670, height: 582)
-            let labels = ["Cleanup summary", "Available to review", "Guidance only", "Ignored", "Delete permanently", "Review this item"]
-            let actionLabels = ["3 to Trash", "1 permanent deletion"]
+            let labels = ["Cleanup summary", "Available to review", "Guidance only", "Ignored", "Review this item"]
+            let actionLabels = ["Delete permanently", "Move to Trash", "Use an app cleanup tool", "Kept in place", "Protected locations within"]
             let initial = try RenderedViewText.frames(in: host, labels: labels + actionLabels, region: area)
             #expect(outline.selectedRow == -1)
             #expect(store.selectedFindings.isEmpty)
             for label in labels.prefix(4) { #expect(initial[label] != nil, "\(label) · \(appearance)") }
             for label in actionLabels { #expect(initial[label] != nil, "\(label) · \(appearance)") }
-            #expect(initial["Delete permanently"] == nil)
+            let permanent = try #require(initial["Delete permanently"])
+            let trash = try #require(initial["Move to Trash"])
+            #expect(permanent.maxY < trash.minY)
+            #expect(area.contains(permanent) && area.contains(trash))
             #expect(initial["Review this item"] == nil)
             let outlineScroll = try #require(outline.enclosingScrollView)
             let before = outlineScroll.frame
@@ -114,7 +122,7 @@ struct CleanupWorkspaceLayoutTests {
             #expect(store.selectedFindings.isEmpty)
             await Task.yield()
             host.layoutSubtreeIfNeeded()
-            let inspected = try RenderedViewText.frames(in: host, labels: labels, region: area)
+            let inspected = try RenderedViewText.frames(in: host, labels: labels + ["Delete permanently"], region: area)
             #expect(inspected["Delete permanently"] != nil)
             #expect(inspected["Review this item"] != nil)
             #expect(inspected["Available to review"] == nil)

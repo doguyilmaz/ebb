@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.371 /617** gives each proposed Clean up action its own count and matching ring segment. **Show selected** opens the checked scope, and **Back to filters** restores the earlier item and inspector tab. [Verification and limits](qa/native-cleanup-decision-summary-617.md).
+
 Checkpoint **0.8.370 /616** opens recorded rows directly from an unreadable Browse List. The current filter and cleanup draft follow the switch. Saved files open their recorded details, and live file actions wait for the current folder to load. [Verification and limits](qa/native-browse-saved-list-616.md).
 
 Checkpoint **0.8.369 /615** speeds up plain filename searches on warm recorded scans by bypassing case conversion when the stored name already matches. Paired benchmarks cover a million lowercase names and a million mixed names. [Measurements and limits](qa/native-plain-search-615.md).
@@ -395,6 +397,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 1. UI and UX — open
 
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
+- [x] Build 617 displays permanent deletion, Trash and app-tool proposals as distinct rows in Clean up. The mounted mixed-finding fixture fits both appearances. Two native runs inspect another checked item and return to the original recorded path and Locations tab. [Evidence](qa/native-cleanup-decision-summary-617.md).
 - [x] Build 570 shows the scanned amount and time with the location, keeps Browse files in place while suggestions read, and offers the saved map after unmount. A default-size dark first-use run verifies folder navigation, exact review, discard and recovery. Mounted light and dark checks cover both workspace sizes. [Evidence](qa/native-storage-scope-and-actions-570.md).
 - [x] Build 533 gives Storage a manual browse route when automatic suggestions are empty or unavailable. Two fresh signed-helper sessions on the same nearly full APFS image verified the route in light and dark, including exact review scope and return. [Evidence](qa/native-first-use-manual-review-533.md).
 - [x] Build 539 keeps the review action at a fixed place beneath Browse results and distinguishes the paths from cleanup suggestions in the shared draft. Two foreground walkthroughs verify exact item review and discard, and the scoped layout checks cover both appearances. [Evidence](qa/native-browse-review-action-539.md).

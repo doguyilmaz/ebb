@@ -36,7 +36,7 @@ struct FindingsView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
                         DiskFormat.bytes(listed.reduce(0) { $0 + (state.showsSelection ? $1.reviewBytes : $1.bytes) })).font(EbbTheme.number)
-                    Text(state.showsSelection ? "Estimated size for review" : "Estimated size shown").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    Text(state.showsSelection ? "Estimated size for review" : "Recorded size shown").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {

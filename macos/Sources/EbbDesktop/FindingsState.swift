@@ -29,10 +29,23 @@ final class FindingsState: ObservableObject {
     @Published var filter = ""
     @Published var expandedGroups: Set<String> = []
     @Published var showIgnored = false
-    @Published var showsSelection = false
+    @Published var showsSelection = false {
+        didSet {
+            guard showsSelection != oldValue else { return }
+            if showsSelection {
+                filteredInspection = (inspectedKey, inspectorPage)
+                inspect(nil)
+            } else if let saved = filteredInspection {
+                filteredInspection = nil
+                inspectedKey = saved.key
+                inspectorPage = saved.page
+            }
+        }
+    }
     @Published var safety = "all"
     @Published var inspectedKey: String?
     @Published var inspectorPage: FindingInspectorPage = .overview
+    private var filteredInspection: (key: String?, page: FindingInspectorPage)?
 
     func inspect(_ key: String?) {
         if key == nil || (key != inspectedKey && inspectorPage == .details) { inspectorPage = .overview }

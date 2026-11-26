@@ -47,20 +47,28 @@ struct CleanupFilterTests {
         state.filter = "Archive"
         state.safety = "regenerable"
         store.findingCategory = "app-cache"
+        state.inspect("finding:cache-previews")
+        state.inspectorPage = .locations
         store.selectedFindings = ["cache-previews", "installers", "cache-ignored", "system", "missing"]
         let filtered = state.visible(state.all, category: store.findingCategory)
         let initialScope = store.cleanupReviewScope
 
         state.showsSelection = true
+        #expect(state.inspectedKey == nil)
+        #expect(state.inspectorPage == .overview)
         let checked = state.selectedItems(state.all, ids: store.selectedFindings)
         #expect(Set(checked.map(\.id)) == ["cache-previews", "installers"])
         #expect(CleanupReviewSelection(checked).request().findingIds == ["cache-previews", "installers"])
         let checkedScope = store.cleanupReviewScope
         #expect(checkedScope != initialScope)
+        state.inspect("finding:installers")
+        state.inspectorPage = .details
         store.selectedFindings.remove("installers")
         #expect(store.cleanupReviewScope != checkedScope)
 
         state.showsSelection = false
+        #expect(state.inspectedKey == "finding:cache-previews")
+        #expect(state.inspectorPage == .locations)
         #expect(store.cleanupReviewScope == initialScope)
         #expect(state.visible(state.all, category: store.findingCategory) == filtered)
         #expect(store.selectedFindings == ["cache-previews", "cache-ignored", "system", "missing"])
