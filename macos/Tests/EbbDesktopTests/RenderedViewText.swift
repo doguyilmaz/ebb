@@ -4,7 +4,7 @@ import XCTest
 
 @MainActor
 enum RenderedViewText {
-    static func frames(in view: NSView, labels: [String], region: CGRect? = nil) throws -> [String: CGRect] {
+    static func frames(in view: NSView, labels: [String], region: CGRect? = nil, exact: Bool = false) throws -> [String: CGRect] {
         let bounds = region ?? view.bounds
         let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: bounds))
         view.cacheDisplay(in: bounds, to: bitmap)
@@ -19,7 +19,8 @@ enum RenderedViewText {
         for observation in request.results ?? [] {
             guard let text = observation.topCandidates(1).first else { continue }
             for label in labels {
-                let pattern = label.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
+                let words = label.split(separator: " ").map { NSRegularExpression.escapedPattern(for: String($0)) }.joined(separator: "\\s*")
+                let pattern = exact ? "^" + words + "$" : words
                 guard let range = text.string.range(of: pattern, options: [.caseInsensitive, .regularExpression]),
                       let rectangle = try text.boundingBox(for: range) else { continue }
                 let box = rectangle.boundingBox

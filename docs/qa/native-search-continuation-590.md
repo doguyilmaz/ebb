@@ -13,4 +13,6 @@ The query and selection live in the workspace and are cleared when its session s
 - The fixture kept all three file hashes and ended with zero pending reviews and operations. The packaged helper passed the bound-scan, replacement refusal and explicit recovery checks. The 589 and 590 signatures verified.
 - The 36 focused XCTest cases include a recreated native palette, a restored selection below the visible area, reuse of one completed file search without a second service request, retirement of a held response when the scan changes, and a fresh read after reconnecting.
 
+The first full XCTest run stopped after a background request tried to use an invalidated test session. The second finished 1,013 cases with seven skips and one failure. The Connections layout test sometimes measured the loading message because it contains the heading “Available disks.” The corrected test measures the whole heading and waits for the independent disk read. A final targeted run passed 36 XCTest cases and all three scan-event cases that had timed out during the second full run. The first full Swift Testing run passed all 317 cases.
+
 The live walkthrough uses a local folder. Below-fold restoration is covered by a mounted AppKit test. Spoken VoiceOver traversal and physical frame timing remain open.
