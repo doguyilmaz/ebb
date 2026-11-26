@@ -139,7 +139,24 @@ final class WorkspaceRefreshTests: XCTestCase {
             XCTAssertNil(store.reviewRefreshTask)
             XCTAssertEqual(store.reviewQueuePhase, .unloaded)
             XCTAssertNil(store.reviewQueueError)
+            XCTAssertTrue(store.reviewRefreshTasks.isEmpty)
             await gate.release()
+        }
+    }
+    func testReconnectDrainsEarlierReviewReadsBeforeOpeningTheReplacement() async throws {
+        try await fixture { store, _, newer, token, _ in
+            let held = await ReviewFixtureTransport.shared.hold(token, endpoint: "reviews")
+            store.startReviewRefresh()
+            await held.waitUntilHeld()
+            let first = store.reviewRefreshID
+            store.startReviewRefresh()
+            let second = store.reviewRefreshID
+            await store.reconnect()
+
+            XCTAssertTrue(store.client === newer)
+            XCTAssertNil(store.reviewRefreshTasks[first])
+            XCTAssertNil(store.reviewRefreshTasks[second])
+            await held.release()
         }
     }
     func testSameConnectionRefreshesCoalesceAndFinishTheRequestedRepeat() async throws {

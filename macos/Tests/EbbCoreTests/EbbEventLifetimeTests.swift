@@ -57,6 +57,24 @@ final class EbbEventLifetimeTests: XCTestCase {
         let empty = await queue.snapshot(); XCTAssertEqual(empty.count, 0)
     }
 
+    func testCloseJoinsTheProducerAfterReleasingBackpressure() async throws {
+        let productionExited = expectation(description: "Producer exited")
+        let queue = EbbEventQueue(countLimit: 1)
+        let sending = expectation(description: "Producer reached queue limit")
+        let stream = EbbEventStream(queue: queue) { queue in
+            defer { productionExited.fulfill() }
+            try await queue.send(EbbEvent(name: "hello", data: Data()))
+            sending.fulfill()
+            try await queue.send(EbbEvent(name: "plans.changed", data: Data()))
+        }
+        await fulfillment(of: [sending], timeout: 3)
+        await stream.close()
+        await fulfillment(of: [productionExited], timeout: 0)
+        let empty = await queue.snapshot()
+        XCTAssertEqual(empty.count, 0)
+        XCTAssertFalse(empty.senderWaiting)
+    }
+
     private func makeClient(started: XCTestExpectation, stopped: XCTestExpectation) throws -> (EbbClient, URLSession) {
         EventStreamURLProtocol.configure(started: { started.fulfill() }, stopped: { stopped.fulfill() })
         let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [EventStreamURLProtocol.self]

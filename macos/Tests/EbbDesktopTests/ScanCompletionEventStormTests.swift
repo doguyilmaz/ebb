@@ -179,13 +179,16 @@ struct ScanCompletionEventStormTests {
         let client = try EbbClient(baseURL: #require(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
         let store = EbbStore(connectionProvider: { client })
         store.section = .overview
-        try await bounded("connection") { await store.connect() }
-        try await bounded("review refresh") { await store.reviewRefreshTask?.value }
-        try await transport.waitForStream(token)
-        await transport.resetRequests(token)
         var failure: Error?
-        do { try await body(store, token) } catch { failure = error }
-        do { try await bounded("stop") { await store.stop() } } catch { if failure == nil { failure = error } }
+        do {
+            try await bounded("connection") { await store.connect() }
+            try await bounded("review refresh") { await store.reviewRefreshTask?.value }
+            try await transport.waitForStream(token)
+            await transport.resetRequests(token)
+            try await body(store, token)
+        } catch { failure = error }
+        await transport.release(token)
+        await store.stop()
         session.invalidateAndCancel()
         await transport.unregister(token)
         if let failure { throw failure }

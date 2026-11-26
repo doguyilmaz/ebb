@@ -11,7 +11,11 @@ public final class EbbEventStream: AsyncSequence, Sendable {
     init(queue: EbbEventQueue = EbbEventQueue(), produce: @escaping @Sendable (EbbEventQueue) async throws -> Void) {
         self.queue = queue
         producer = Task {
-            do { try await produce(queue); await queue.finish() }
+            do {
+                try Task.checkCancellation()
+                try await produce(queue)
+                await queue.finish()
+            }
             catch is CancellationError { await queue.cancel() }
             catch { await queue.finish(throwing: error) }
         }
@@ -19,6 +23,13 @@ public final class EbbEventStream: AsyncSequence, Sendable {
     deinit { producer.cancel(); let queue = queue; Task { await queue.cancel() } }
 
     public func makeAsyncIterator() -> EbbEventIterator { EbbEventIterator(stream: self) }
+
+    /// Cancels both sides of the subscription and waits for the HTTP reader to exit.
+    public func close() async {
+        producer.cancel()
+        await queue.cancel()
+        await producer.value
+    }
 
     public func coalescePendingRefresh(_ event: EbbEvent) async throws -> EbbEvent {
         guard EbbEventQueue.refreshRank(event) != nil else { return event }

@@ -32,15 +32,15 @@ extension EbbStore {
         guard client != nil else { return }
         reviewRefreshTask?.cancel()
         let id = UUID(); reviewRefreshID = id
-        reviewRefreshTask = Task { [weak self] in
+        reviewRefreshTasks[id] = Task { [weak self] in
             guard let self else { return }
-            defer { if reviewRefreshID == id { reviewRefreshTask = nil } }
+            defer { reviewRefreshTasks[id] = nil }
             await refreshReviews()
         }
     }
 
     func cancelReviewRefresh() {
-        reviewRefreshTask?.cancel(); reviewRefreshTask = nil
+        reviewRefreshTask?.cancel()
         reviewRefreshID = UUID(); reviewQueueReadID = UUID()
         reviewQueuePhase = .unloaded
     }

@@ -86,6 +86,7 @@ public actor EbbClient {
     }
 
     func send(path: String, method: String, body: Data?, timeout: TimeInterval? = nil) async throws -> (Data, HTTPURLResponse) {
+        try Task.checkCancellation()
         let request = try makeRequest(path: path, method: method, body: body, timeout: timeout ?? (method == "GET" ? 30 : 660))
         let data: Data
         let response: URLResponse

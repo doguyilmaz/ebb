@@ -180,7 +180,8 @@ final class EbbStore: ObservableObject {
     private var pollingTask: Task<Void, Never>?
     let pages = PageLoadState()
     var workspaceRefresh: WorkspaceRefreshRequest?
-    var reviewRefreshTask: Task<Void, Never>?
+    var reviewRefreshTasks: [UUID: Task<Void, Never>] = [:]
+    var reviewRefreshTask: Task<Void, Never>? { reviewRefreshTasks[reviewRefreshID] }
     var reviewRefreshID = UUID()
     var reviewQueueReadID = UUID()
     private var connectionTask: Task<Void, Never>?
@@ -220,6 +221,11 @@ final class EbbStore: ObservableObject {
         observeStorageVolumes(NSWorkspace.shared.notificationCenter)
     }
 
+    deinit {
+        eventsTask?.cancel()
+        pollingTask?.cancel()
+    }
+
     var client: EbbClient? {
         if case .ready(let client) = connection { return client }
         return nil
@@ -249,6 +255,8 @@ final class EbbStore: ObservableObject {
     private func openConnection() async {
         connection = .opening
         do {
+            await stopConnectionReads()
+            try Task.checkCancellation()
             let client: EbbClient
             if let connectionProvider { client = try await connectionProvider() }
             else { client = try await launcher.connect() }
@@ -271,6 +279,7 @@ final class EbbStore: ObservableObject {
             await folderDuplicateSearch.stop()
             await imageSearch.stop()
             await pdfSearch.stop()
+            try Task.checkCancellation()
             appsState.resetConnection()
             engineCapabilities = capabilities
             supportsAppRemovalSelection = false
@@ -311,8 +320,6 @@ final class EbbStore: ObservableObject {
         liveScan.command = .idle
         liveScan.stopRequested = false
         liveScan.firstScanLocation = nil
-        cancelRefresh()
-        cancelReviewRefresh()
         showServiceSettings = false
         pendingStorageAction = nil
         reviewLocationOwner = nil
@@ -324,16 +331,13 @@ final class EbbStore: ObservableObject {
         reviewAfterPopover = nil
         showReviews = false
         reviewQueueOwner = nil
-        eventsTask?.cancel()
-        pollingTask?.cancel()
-        operationHistory.cancel()
-        cancelPageLoad()
         sectionHoldTask?.cancel()
         sectionHoldTask = nil
         displayedSection = section
         let connecting = connectionTask
         connecting?.cancel()
         await connecting?.value
+        await stopConnectionReads()
         await removedApps.stop()
         await maintenanceState.stop()
         await brewState.stop()
@@ -700,54 +704,71 @@ final class EbbStore: ObservableObject {
     }
 
     private func observe(_ client: EbbClient) {
-        eventsTask?.cancel()
-        pollingTask?.cancel()
-        eventsTask = Task {
+        eventsTask = Task { [weak self] in
             for attempt in 0..<5 {
                 do {
+                    guard self?.client === client, !Task.isCancelled else { return }
                     let events = try await client.events()
-                    guard self.client === client, !Task.isCancelled else { return }
-                    for try await event in events {
-                        try Task.checkCancellation()
-                        guard self.client === client else { return }
-                        if eventWarning != nil { eventWarning = nil }
-                        let effective = attempt > 0 && event.name == "hello"
-                            ? EbbEvent(name: "sync.required", data: Data())
-                            : event
-                        let coalesced = try await events.coalescePendingRefresh(effective)
-                        try await receive(coalesced, from: client)
+                    do {
+                        for try await event in events {
+                            guard self?.client === client, !Task.isCancelled else { break }
+                            if self?.eventWarning != nil { self?.eventWarning = nil }
+                            let effective = attempt > 0 && event.name == "hello"
+                                ? EbbEvent(name: "sync.required", data: Data())
+                                : event
+                            let coalesced = try await events.coalescePendingRefresh(effective)
+                            try await self?.receive(coalesced, from: client)
+                        }
+                    } catch {
+                        await events.close()
+                        throw error
                     }
+                    await events.close()
                 } catch is CancellationError {
                     return
                 } catch {
-                    if Task.isCancelled { return }
-                    guard self.client === client else { return }
-                    eventWarning = "Live updates disconnected. Reconnecting…"
+                    guard self?.client === client, !Task.isCancelled else { return }
+                    self?.eventWarning = "Live updates disconnected. Reconnecting…"
                 }
                 do { try await Task.sleep(nanoseconds: UInt64(1 << attempt) * 1_000_000_000) }
                 catch { return }
             }
-            if self.client === client { eventWarning = "Live updates are unavailable. Reconnect to restore them." }
+            if self?.client === client { self?.eventWarning = "Live updates are unavailable. Reconnect to restore them." }
         }
-        pollingTask = Task {
+        pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(nanoseconds: 10_000_000_000)
-                    guard self.client === client else { return }
-                    await pollConnection(client)
+                    guard self?.client === client else { return }
+                    await self?.pollConnection(client)
                 } catch { return }
             }
         }
     }
 
-    func reconnect() async {
-        guard canReconnect else { return }
-        brewState.cancelReview()
-        eventsTask?.cancel()
-        pollingTask?.cancel()
+    private func stopConnectionReads() async {
+        let events = eventsTask
+        let polling = pollingTask
+        let refresh = workspaceRefresh?.task
+        let reviewReads = Array(reviewRefreshTasks.values)
+        let page = pages.task
+        events?.cancel()
+        polling?.cancel()
         cancelRefresh()
         cancelReviewRefresh()
         cancelPageLoad()
+        await events?.value
+        await polling?.value
+        await refresh?.value
+        await page?.value
+        for read in reviewReads { await read.value }
+        eventsTask = nil
+        pollingTask = nil
+    }
+
+    func reconnect() async {
+        guard canReconnect else { return }
+        brewState.cancelReview()
         connection = .opening
         await connect()
     }

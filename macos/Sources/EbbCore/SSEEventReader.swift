@@ -3,7 +3,9 @@ import Foundation
 enum SSEEventReader {
     static func read(_ request: URLRequest, session: URLSession, into queue: EbbEventQueue) async throws {
         do {
+            try Task.checkCancellation()
             let (bytes, response) = try await session.bytes(for: request)
+            defer { bytes.task.cancel() }
             guard let http = response as? HTTPURLResponse else { throw EbbClientError.invalidResponse }
             guard (200..<300).contains(http.statusCode) else { throw EbbClient.httpError(status: http.statusCode, data: nil) }
             var parser = SSEParser(), lineBytes: [UInt8] = []
