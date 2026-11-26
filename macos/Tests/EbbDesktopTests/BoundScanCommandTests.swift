@@ -351,8 +351,7 @@ struct BoundScanCommandTests {
                 #expect(store.savedLocationNeedsChoice == (previousRoot == root))
                 await gate.release()
                 await scan.value
-                let check = try #require(store.savedLocationCheck)
-                await check.value
+                await store.savedLocationCheck?.value
                 #expect(store.status?.last == saved)
                 #expect(store.liveScan.savedLocationIssue == .unmounted(root))
                 #expect(store.error == nil)
@@ -438,7 +437,7 @@ struct BoundScanCommandTests {
                 }
                 await transport.respondWith(token, method: "POST", path: "/storage/selection", status: status, data: Data(body.utf8))
                 await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
-                await (try #require(store.savedLocationCheck)).value
+                await store.savedLocationCheck?.value
                 #expect(!store.liveScan.checkingSavedLocation && !store.showStoragePicker && store.status?.last == saved)
                 #expect(store.selectedPaths == [checked])
                 #expect(store.currentSavedLocationIssue == expectedIssue)
@@ -478,7 +477,7 @@ struct BoundScanCommandTests {
             #expect(first.isCancelled)
             await gate.release()
             await first.value
-            await (try #require(store.savedLocationCheck)).value
+            await store.savedLocationCheck?.value
             #expect(store.liveScan.displayedNotice == nil && !store.liveScan.checkingSavedLocation)
             #expect(await transport.requests(token).map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
 
@@ -489,6 +488,72 @@ struct BoundScanCommandTests {
             #expect(store.currentSavedLocationIssue == nil && !store.liveScan.checkingSavedLocation)
             let requests = await transport.requests(token)
             #expect(requests.count == 3 && requests.allSatisfy { $0.path == "/api/v1/storage/selection" })
+        }
+    }
+
+    @Test func activationRechecksAProviderFolderWithoutMountEventsAndPreservesTheDraft() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            let saved = try #require(store.status?.last)
+            let checked = saved.root + "/checked.txt"
+            store.selectedPaths.insert(checked)
+            let originalDirectoryRevision = store.exploreState.directoryRevision
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                data: Data(#"{"code":"scan-location-unavailable","error":"Folder is offline"}"#.utf8))
+
+            let gate = await transport.hold(token, endpoint: "selection")
+            store.revalidateSavedLocationOnActivation()
+            let offline = try #require(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+            store.revalidateSavedLocationOnActivation()
+            #expect(await transport.requests(token).count == 1)
+            #expect(!offline.isCancelled)
+            await gate.release()
+            await offline.value
+            #expect(store.savedLocationCheck == nil)
+            #expect(store.currentSavedLocationIssue == .unavailable(saved.root))
+            #expect(!store.canReviewCleanupFindings)
+
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+            store.revalidateSavedLocationOnActivation()
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == nil)
+            #expect(store.exploreState.directoryRevision == originalDirectoryRevision + 1)
+            #expect(store.status?.last == saved && store.selectedPaths == [checked])
+            #expect(!store.showStoragePicker && store.error == nil && !store.liveScan.checkingSavedLocation)
+            let requests = await transport.requests(token)
+            #expect(requests.map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
+            for request in requests {
+                let selection = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: String])
+                #expect(selection == ["path": saved.root, "expectedRootIdentity": "saved-identity"])
+            }
+        }
+    }
+
+    @Test func activationDoesNotAcceptAReplacementOrMarkATransientFailureAsDisconnected() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 503,
+                data: Data(#"{"error":"Service temporarily unavailable"}"#.utf8))
+            store.revalidateSavedLocationOnActivation()
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == nil)
+            #expect(store.error == nil)
+
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                data: Data(#"{"code":"scan-location-changed","error":"Another folder occupies this path"}"#.utf8))
+            store.revalidateSavedLocationOnActivation()
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == .changed("/chosen"))
+            store.revalidateSavedLocationOnActivation()
+            #expect(store.savedLocationCheck == nil)
+            #expect(await transport.requests(token).count == 2)
+            await store.scanSavedLocation(full: false)
+            #expect(store.showStoragePicker)
+            #expect(await transport.requests(token).count == 2)
         }
     }
 

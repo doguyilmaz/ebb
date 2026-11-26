@@ -59,7 +59,10 @@ extension EbbStore {
         if liveScan.checkingSavedLocation != recovering { liveScan.checkingSavedLocation = recovering }
         savedLocationCheck = Task { [weak self] in
             defer {
-                if !Task.isCancelled, recovering { self?.liveScan.checkingSavedLocation = false }
+                if !Task.isCancelled {
+                    self?.savedLocationCheck = nil
+                    if recovering { self?.liveScan.checkingSavedLocation = false }
+                }
             }
             let issue: SavedLocationIssue?
             do {
@@ -99,6 +102,12 @@ extension EbbStore {
     func recheckSavedLocation() {
         guard let client, let issue = currentSavedLocationIssue, issue.canRecheck,
               !liveScan.checkingSavedLocation else { return }
+        checkSavedLocation(on: client, recovering: issue)
+    }
+
+    func revalidateSavedLocationOnActivation() {
+        let issue = currentSavedLocationIssue
+        guard let client, savedLocationCheck == nil, issue?.canRecheck != false else { return }
         checkSavedLocation(on: client, recovering: issue)
     }
 

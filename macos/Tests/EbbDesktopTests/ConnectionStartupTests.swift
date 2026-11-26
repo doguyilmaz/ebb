@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import Foundation
 import XCTest
@@ -140,8 +141,9 @@ final class ConnectionStartupTests: XCTestCase {
                 await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", status: response,
                     data: Data(payload.utf8))
                 await store.connect()
-                let check = try XCTUnwrap(store.savedLocationCheck)
-                await check.value
+                await store.savedLocationCheck?.value
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                XCTAssertEqual(requests.filter { $0.path == "/api/v1/storage/selection" }.count, 1)
                 XCTAssertEqual(store.liveScan.savedLocationIssue, expected, payload)
                 XCTAssertNil(store.error)
             }
@@ -178,6 +180,33 @@ final class ConnectionStartupTests: XCTestCase {
                 let requests = await ReviewFixtureTransport.shared.requests(token)
                 XCTAssertFalse(requests.contains { $0.path == "/api/v1/storage/selection" })
             }
+        }
+    }
+
+    func testTheMountedDesktopRechecksAnUnavailableBoundLocationOnActivation() async throws {
+        try await fixture { store, client, token in
+            store.status = status(rootIdentity: "saved-identity")
+            store.connection = .ready(client)
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            store.liveScan.savedLocationIssue = .unavailable("/SampleDisk")
+            // Mount the window with its saved reads ready, so only activation
+            // can initiate the metadata check.
+            store.overviewReads = Dictionary(uniqueKeysWithValues: OverviewReadPart.allCases.map { ($0, .ready) })
+            let (_, window) = AppLibraryFixture.mount(DesktopView(store: store))
+            defer { window.contentView = nil }
+            await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/SampleDisk","identity":"saved-identity"}"#.utf8))
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "selection")
+            NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApplication.shared)
+            let check = try XCTUnwrap(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+            XCTAssertTrue(store.liveScan.checkingSavedLocation)
+            await gate.release()
+            await check.value
+            XCTAssertNil(store.currentSavedLocationIssue)
+            XCTAssertEqual(store.status?.last?.id, "saved")
+            let writes = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
+            XCTAssertEqual(writes.map(\.path), ["/api/v1/storage/selection"])
         }
     }
 }

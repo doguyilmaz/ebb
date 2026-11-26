@@ -30,6 +30,7 @@ struct DesktopView: View {
                     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                         store.capacityState.invalidate()
                         activation += 1
+                        store.revalidateSavedLocationOnActivation()
                     }
             }
         }.animation(EbbMotion.fade(reduceMotion: reduceMotion), value: connectionKey)
