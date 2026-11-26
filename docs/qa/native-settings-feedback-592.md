@@ -11,3 +11,5 @@ The five visual tests identified in [591](native-connection-shutdown-591.md) pas
 - Settings checks the painted position of the feedback and verifies that the final word is visible in the narrow and wide layouts, across both appearances.
 
 The prepared desktop and helper passed strict signature verification. The signed helper passed selected-folder capture, rescan, replacement refusal and explicit reselection. The earlier desktop, helper and Info.plist hashes matched their pre-build values.
+
+The serial full run passed 1,008 XCTest cases with seven environment-dependent skips. All 317 Swift Testing cases passed. The five visual cases passed in this run as well.
