@@ -83,6 +83,8 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--folders", type=int, default=24_000)
     parser.add_argument("--repetitions", type=int, default=5)
+    parser.add_argument("--both-incremental", action="store_true",
+                        help="require a live incremental refresh from both helpers")
     args = parser.parse_args()
     if args.folders < 32 or args.repetitions < 3:
         parser.error("use at least 32 folders and three repetitions")
@@ -103,27 +105,30 @@ def main():
         for iteration in range(args.repetitions + 1):
             content = bytes([65 + iteration % 26]) * ((2 + iteration % 4) << 20)
             sample.write_bytes(content)
+            expected_allocation = sample.stat().st_blocks * 512
             # Require native delivery before timing the saved result refresh.
             for call in calls.values():
                 until(lambda: call("status").get("changes"), lambda c: c and c["ready"] and not c["lost"] and c["folders"] > 0,
                       "the local change journal did not report pending folders")
             evidence = []
-            for name in (calls if iteration % 2 else reversed(calls)):
+            order = calls if iteration % 2 else reversed(calls)
+            for position, name in enumerate(order, start=1):
                 call = calls[name]
                 last[name], wall = scan(call, selections[name], last[name]["id"])
                 meta = last[name]
                 incremental = meta.get("incremental", False)
-                if incremental != (name == "after") or name == "after" and not 0 < meta["changed"] < meta["dirs"]:
+                expected_incremental = name == "after" or args.both_incremental
+                if incremental != expected_incremental or incremental and not 0 < meta["changed"] < meta["dirs"]:
                     raise RuntimeError(f"unexpected scan mode for {name}: {meta}")
                 if meta["files"] != args.folders + 1:
                     raise RuntimeError("file count disagrees with the fixture")
                 child = call("children?" + urlencode({"path": str(sample.parent)}))
                 changed = next((item for item in child["items"] if item["path"] == str(sample)), None)
-                if not changed or changed["alloc"] < len(content):
+                if not changed or changed["kind"] != "file" or changed["alloc"] != expected_allocation:
                     raise RuntimeError("rescanned file did not receive its new allocation")
                 evidence.append((meta["dirs"], meta["files"], meta["scanned"], changed))
                 if iteration:
-                    row = {"iteration": iteration, "wallMs": wall, "walkMs": meta["elapsed"] / 1e6,
+                    row = {"iteration": iteration, "position": position, "wallMs": wall, "walkMs": meta["elapsed"] / 1e6,
                            "changed": meta.get("changed", 0), "incremental": incremental}
                     rows[name].append(row)
                     print(json.dumps({"variant": name, **row}), flush=True)
@@ -131,7 +136,8 @@ def main():
                 raise RuntimeError("incremental and full saved results or fixture bytes differ")
     median = {name: {key: statistics.median(row[key] for row in samples) for key in ("wallMs", "walkMs", "changed")}
               for name, samples in rows.items()}
-    args.output.write_text(json.dumps({"folders": args.folders, "runs": rows, "median": median}, indent=2) + "\n")
+    args.output.write_text(json.dumps({"folders": args.folders, "bothIncremental": args.both_incremental,
+                                       "runs": rows, "median": median}, indent=2) + "\n")
     print(json.dumps(median))
 
 
