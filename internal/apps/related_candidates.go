@@ -46,6 +46,7 @@ type RelatedCandidates struct {
 
 	home, resolvedHome     string
 	sharedLaunchAgents     string
+	systemLaunchDaemons    string
 	homeStamp              fileIdentity
 	bundle                 Bundle
 	catalogue              CatalogueProof
@@ -65,14 +66,14 @@ var errRelatedBudget = errors.New("related-file discovery reached its bounds")
 // DiscoverRelated lists immediate Library entries, documented defaults and bounded
 // browser native-host manifests. It never walks a matched subtree or runs a tool.
 func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue) (RelatedCandidates, error) {
-	return discoverRelated(ctx, home, "", bundle, catalogue, nil)
+	return discoverRelated(ctx, home, "", "", bundle, catalogue, nil)
 }
 
 func DiscoverAbsentRelated(ctx context.Context, home string, absent AbsentApplication, catalogue Catalogue) (RelatedCandidates, error) {
-	return discoverRelated(ctx, home, "", absent.bundle, catalogue, &absent)
+	return discoverRelated(ctx, home, "", "", absent.bundle, catalogue, &absent)
 }
 
-func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
+func discoverRelated(ctx context.Context, home, sharedLaunchAgents, systemLaunchDaemons string, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
 	if err := ctx.Err(); err != nil {
 		return RelatedCandidates{}, err
 	}
@@ -126,7 +127,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 		return RelatedCandidates{}, err
 	}
 	homeStamp.size, homeStamp.modified, homeStamp.changed, homeStamp.links = 0, 0, 0, 0
-	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, sharedLaunchAgents: sharedLaunchAgents,
+	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, sharedLaunchAgents: sharedLaunchAgents, systemLaunchDaemons: systemLaunchDaemons,
 		homeStamp: homeStamp, bundle: bundle, catalogue: proof, absent: absent, valid: true}
 	launchAgentDirectory := filepath.Join("Library", "LaunchAgents")
 	launchAgentRoot := filepath.Join(home, launchAgentDirectory)
@@ -458,6 +459,14 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents string, bundl
 			issue(sharedLaunchAgents, "The shared LaunchAgent folder could only be partly checked.")
 		}
 	}
+	if !limited && systemLaunchDaemons != "" {
+		if err := out.readSystemLaunchDaemons(ctx, &retained); err != nil {
+			if ctx.Err() != nil {
+				return RelatedCandidates{}, ctx.Err()
+			}
+			issue(systemLaunchDaemons, "The LaunchDaemon folder could only be partly checked.")
+		}
+	}
 	after, err := os.Stat(home)
 	if err != nil || !os.SameFile(before, after) || !after.IsDir() {
 		return RelatedCandidates{}, errors.New("home folder changed during app-data discovery")
@@ -491,7 +500,7 @@ func (c *RelatedCandidates) keepAmbiguousLaunchAgents(labels launchAgentLabels, 
 	for i := range c.Locations {
 		location := &c.Locations[i]
 		agent := location.LaunchAgent
-		if agent == nil || agent.Label == "" {
+		if agent == nil || agent.Label == "" || agent.Scope == "system" {
 			continue
 		}
 		if other := labels.other(agent.Label, location.Path); other != "" {

@@ -23,6 +23,7 @@ const SandboxEnv = "EBB_SANDBOX"
 type Env interface {
 	Home() string
 	SharedLaunchAgentDirectory() string
+	SystemLaunchDaemonDirectory() string
 	OS() string
 	Arch() string
 	Hostname() string
@@ -55,6 +56,13 @@ func (r real) SharedLaunchAgentDirectory() string {
 		return ""
 	}
 	return "/Library/LaunchAgents"
+}
+
+func (r real) SystemLaunchDaemonDirectory() string {
+	if r.SharedLaunchAgentDirectory() == "" {
+		return ""
+	}
+	return "/Library/LaunchDaemons"
 }
 
 func (real) Hostname() string {
@@ -139,4 +147,11 @@ func (o overlay) SharedLaunchAgentDirectory() string {
 		return ""
 	}
 	return o.Env.SharedLaunchAgentDirectory()
+}
+
+func (o overlay) SystemLaunchDaemonDirectory() string {
+	if o.OS() != "darwin" || Sandboxed(o) || o.Getenv(HomeEnv) != "" {
+		return ""
+	}
+	return o.Env.SystemLaunchDaemonDirectory()
 }

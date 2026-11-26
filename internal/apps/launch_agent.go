@@ -27,7 +27,7 @@ type LaunchAgentReference struct {
 	ObservedAt   string `json:"observedAt,omitempty"` // earlier verified configuration
 	Registration string `json:"registration,omitempty"`
 	ConflictPath string `json:"conflictPath,omitempty"`
-	Scope        string `json:"scope,omitempty"` // shared when discovered in the all-users directory
+	Scope        string `json:"scope,omitempty"` // shared (all-users agent) | system (daemon)
 }
 
 var errInvalidLaunchAgent = errors.New("invalid LaunchAgent property list")

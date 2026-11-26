@@ -201,6 +201,66 @@ func TestAppInspectionRevalidatesSelectionIdentityAndCurrentProtection(t *testin
 	}
 }
 
+func TestAppInspectionKeepsExactSystemDaemonReferencesOutsideRemoval(t *testing.T) {
+	a, app, _ := inspectionApp(t)
+	env := a.Env.(*sys.Fake)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.SystemLaunchDaemonsDir = root
+	program := filepath.Join(app, "Contents", "MacOS", "Notely")
+	daemon := filepath.Join(root, "different-filename.plist")
+	const reason = "This plist configures a system service. It stays outside app removal."
+	writeDefinition := func(path, label, target string) {
+		t.Helper()
+		text := `<plist version="1.0"><dict><key>Label</key><string>` + label + `</string><key>Program</key><string>` + target + `</string></dict></plist>`
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeDefinition(daemon, "org.fixture.system-service", program)
+	similar := filepath.Join(root, "com.example.Notely.sibling.plist")
+	writeDefinition(similar, "com.example.Notely.sibling", strings.Replace(program, "Notely.app", "NotelyPro.app", 1))
+	id := strings.Repeat("9", 32)
+	state := readyInspection(t, a, app, id)
+	var found bool
+	for _, item := range state.Report.Locations {
+		switch item.Path {
+		case similar:
+			t.Error("similar app path or filename was presented as a system reference")
+		case daemon:
+			found = item.State == "kept" && item.Shared && item.Uncertain && item.Bytes == nil && item.Alloc == nil &&
+				item.Reason == reason && item.Relation == "launch-daemon-reference" &&
+				item.LaunchAgent != nil && item.LaunchAgent.Scope == "system" && item.LaunchAgent.Target == program
+		}
+	}
+	if !found {
+		t.Fatalf("missing exact system service evidence: %+v", state.Report.Locations)
+	}
+	chosen := []string{daemon}
+	if _, err := a.Plan(clean.Request{App: app, AppInspection: id, AppPaths: &chosen}); err == nil {
+		t.Fatal("a system daemon entered the removal plan")
+	}
+	chosen = []string{app}
+	plan, err := a.Plan(clean.Request{App: app, AppInspection: id, AppPaths: &chosen})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.AppReview == nil {
+		t.Fatal("missing app review")
+	}
+	found = false
+	for _, item := range plan.AppReview.Outside {
+		if item.Path == daemon {
+			found = item.Disposition == "kept" && item.Reason == reason
+		}
+	}
+	if !found {
+		t.Fatalf("system exclusion disappeared at review: %+v", plan.AppReview.Outside)
+	}
+}
+
 func TestAppInspectionRechecksSharedLaunchAgentsBeforeUsingAnApprovedReview(t *testing.T) {
 	a, app, _ := inspectionApp(t)
 	ctx := context.Background()

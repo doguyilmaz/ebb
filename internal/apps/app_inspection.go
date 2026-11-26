@@ -17,10 +17,11 @@ import (
 )
 
 type InspectionOptions struct {
-	Home               string
-	Links              volume.Firmlinks
-	Threads            int
-	SharedLaunchAgents string
+	Home                string
+	Links               volume.Firmlinks
+	Threads             int
+	SharedLaunchAgents  string
+	SystemLaunchDaemons string
 }
 
 type InspectedLocation struct {
@@ -60,7 +61,7 @@ func InspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundl
 }
 
 func inspectApplication(ctx context.Context, opt InspectionOptions, bundle Bundle, catalogue Catalogue, selected map[string]bool, progress func(walk.Progress)) (*Inspection, error) {
-	related, err := discoverRelated(ctx, opt.Home, opt.SharedLaunchAgents, bundle, catalogue, nil)
+	related, err := discoverRelated(ctx, opt.Home, opt.SharedLaunchAgents, opt.SystemLaunchDaemons, bundle, catalogue, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +73,7 @@ func InspectAbsentApplication(ctx context.Context, opt InspectionOptions, absent
 }
 
 func inspectAbsentApplication(ctx context.Context, opt InspectionOptions, absent AbsentApplication, catalogue Catalogue, selected map[string]bool, progress func(walk.Progress)) (*Inspection, error) {
-	related, err := discoverRelated(ctx, opt.Home, opt.SharedLaunchAgents, absent.bundle, catalogue, &absent)
+	related, err := discoverRelated(ctx, opt.Home, opt.SharedLaunchAgents, opt.SystemLaunchDaemons, absent.bundle, catalogue, &absent)
 	if err != nil {
 		return nil, err
 	}

@@ -24,6 +24,16 @@ struct AppFileEvidence {
             identifier = nil
             target = agent.target
             targetTitle = agent.targetKind == "bundle-relative" ? "App-relative program" : "Configured program"
+            if agent.scope == "system" {
+                title = "System LaunchDaemon"
+                explanation = agent.match == "earlier-path"
+                    ? "The configured program refers to this app’s earlier location."
+                    : "The configured program refers to a path inside this app."
+                source = "Selected-app check"
+                effect = nil
+                selectionNote = nil
+                return
+            }
             if agent.match == "verified-earlier" {
                 title = "Verified before removal"
                 explanation = agent.registration == "not-registered" && location.canSelectForRemoval

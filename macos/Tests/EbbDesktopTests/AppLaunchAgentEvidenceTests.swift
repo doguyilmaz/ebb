@@ -170,6 +170,35 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
     }
 
+    func testSystemDaemonShowsHistoricalRelationshipAndStaysKept() throws {
+        let data = Data(#"{"path":"/Library/LaunchDaemons/vendor-worker.plist","relation":"launch-daemon-reference","shared":true,"uncertain":true,"keptBecause":"This plist configures a system service. It stays outside app removal.","role":"data","state":"kept","launchAgent":{"label":"org.fixture.worker","target":"/Applications/Studio.app/Contents/MacOS/Worker","targetKind":"program","match":"earlier-path","scope":"system"}}"#.utf8)
+        let item = try JSONDecoder().decode(ApplicationInspectionLocation.self, from: data)
+        let report = ApplicationInspectionReport(application: app, locations: [item], complete: true)
+        let inventory = AppFileInventory(report: report)
+        let group = try XCTUnwrap(inventory.roots.first)
+        let node = try XCTUnwrap(group.children.first)
+        XCTAssertEqual(group.title, "Background helpers")
+        XCTAssertEqual(node.detail, "org.fixture.worker · System service")
+        XCTAssertEqual(node.evidence.title, "System LaunchDaemon")
+        XCTAssertTrue(node.evidence.explanation.contains("earlier location"))
+        XCTAssertNil(node.evidence.effect)
+        XCTAssertNil(node.evidence.selectionNote)
+        XCTAssertTrue(inventory.removablePaths.isEmpty)
+        XCTAssertEqual(AppKeptFilesPresentation(report: report, query: "System service").visible, [item])
+
+        let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true),
+                                                     size: CGSize(width: 414, height: 464), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        let labels = ["System LaunchDaemon", "earlier location", "Service label", "Configured program", "vendor-worker.plist"]
+        let visible = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(visible[label], label) }
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("launch-daemon-kept.png"))
+        }
+    }
+
     private func location(_ agent: ApplicationLaunchAgentReference?, kept: Bool) -> ApplicationInspectionLocation {
         .init(path: path, relation: "identifier", uncertain: kept, keptBecause: kept ? "The current owner and service registration are unverified." : nil,
               role: "data", state: kept ? "kept" : "measured", bytes: kept ? nil : 50, alloc: kept ? nil : 4096, launchAgent: agent)

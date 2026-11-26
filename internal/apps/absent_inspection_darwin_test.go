@@ -177,6 +177,45 @@ func TestAbsentInspectionKeepsAConfigurationFromTheSharedDirectory(t *testing.T)
 	}
 }
 
+func TestAbsentInspectionKeepsABinarySystemDaemonWithAnEarlierProgramPath(t *testing.T) {
+	env, observed, app, _ := absentFixture(t)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "vendor-service.plist")
+	program := filepath.Join(app, "Contents", "MacOS", "Worker")
+	data := fmt.Sprintf(`<plist version="1.0"><dict><key>Label</key><string>org.fixture.worker</string><key>ProgramArguments</key><array><string>%s</string><string>--fixture-value-not-reported</string></array></dict></plist>`, program)
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if output, err := exec.Command("/usr/bin/plutil", "-convert", "binary1", path).CombinedOutput(); err != nil {
+		t.Fatalf("write binary fixture: %s (%v)", output, err)
+	}
+	ctx := context.Background()
+	absent, catalogue, err := observed.VerifyAbsent(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspection, err := InspectAbsentApplication(ctx, InspectionOptions{Home: env.Home(), SystemLaunchDaemons: root}, absent, catalogue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := inspection.Summary()
+	if len(report.Locations) != 1 || !report.Complete {
+		t.Fatalf("missing historical configuration: %+v", report)
+	}
+	item := report.Locations[0]
+	if item.Path != path || !item.Shared || item.State != "kept" || item.Bytes != nil ||
+		item.LaunchAgent == nil || item.LaunchAgent.Scope != "system" ||
+		item.LaunchAgent.Match != "earlier-path" || item.LaunchAgent.Target != program {
+		t.Fatalf("wrong historical system evidence: %+v", item)
+	}
+	if _, _, err := inspection.Selection([]string{path}); err == nil {
+		t.Fatal("historical system configuration acquired removal authority")
+	}
+}
+
 func TestAbsentInspectionMeasuresFreshExactDataAndKeepsHistoricalAndSharedMatches(t *testing.T) {
 	env, observation, app, _ := absentFixture(t)
 	files := map[string]int{

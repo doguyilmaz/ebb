@@ -56,7 +56,7 @@ func (candidates RelatedCandidates) Revalidate(ctx context.Context) error {
 	if catalogue.fingerprint != candidates.catalogue.digest || catalogue.Complete != candidates.catalogue.complete {
 		return errors.New("installed applications changed: inspect the app again")
 	}
-	current, err := discoverRelated(ctx, candidates.home, candidates.sharedLaunchAgents, candidates.bundle, catalogue, candidates.absent)
+	current, err := discoverRelated(ctx, candidates.home, candidates.sharedLaunchAgents, candidates.systemLaunchDaemons, candidates.bundle, catalogue, candidates.absent)
 	if err != nil {
 		return err
 	}

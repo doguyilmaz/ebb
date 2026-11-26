@@ -8,7 +8,7 @@ struct InspectedAppFilePresentation {
         switch location.relation {
         case "native-host": .connections
         case "recent-documents": .personalHistory
-        case "launch-agent-reference": .helpers
+        case "launch-agent-reference", "launch-daemon-reference": .helpers
         default: .containing(location.path)
         }
     }
@@ -26,6 +26,7 @@ struct InspectedAppFilePresentation {
 
     var detail: String {
         if let agent = location.launchAgent, let label = agent.label {
+            if agent.scope == "system" { return label + " · System service" }
             return agent.scope == "shared" ? label + " · All users" : label
         }
         switch location.relation {

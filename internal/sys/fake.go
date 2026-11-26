@@ -11,6 +11,7 @@ import (
 type Fake struct {
 	HomeDir                        string
 	SharedLaunchAgentsDir          string
+	SystemLaunchDaemonsDir         string
 	GOOS                           string
 	GOARCH                         string
 	Host                           string
@@ -27,7 +28,8 @@ type Fake struct {
 
 func (f *Fake) Home() string { return f.HomeDir }
 
-func (f *Fake) SharedLaunchAgentDirectory() string { return f.SharedLaunchAgentsDir }
+func (f *Fake) SharedLaunchAgentDirectory() string  { return f.SharedLaunchAgentsDir }
+func (f *Fake) SystemLaunchDaemonDirectory() string { return f.SystemLaunchDaemonsDir }
 
 func (f *Fake) OS() string {
 	if f.GOOS == "" {
