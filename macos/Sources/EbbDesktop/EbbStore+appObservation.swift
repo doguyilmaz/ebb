@@ -45,7 +45,7 @@ extension EbbStore {
               !scanRunning, !duplicateRunning, !cleaning, busyAction == nil,
               !maintenanceState.isRunning, !brewState.isRunning, !backgroundItemsState.isRunning else { return }
         let selection = ApplicationPresenceSelection(session: session.id, candidate: entry.id)
-        if !force, appInspection.presenceSelection == selection, appInspection.isBusy || appInspection.phase.ready != nil { return }
+        if !force, appInspection.presenceSelection == selection, !appInspection.phase.allowsAutomaticCheck { return }
         appInspection.inspect(entry.application, presence: selection, client: client) { [weak observation = removedApps] in
             guard let observation else { throw CancellationError() }
             try await observation.waitForCurrentRead()

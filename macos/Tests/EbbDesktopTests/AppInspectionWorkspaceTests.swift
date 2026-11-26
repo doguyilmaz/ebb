@@ -340,7 +340,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         observation.cancel(); await store.stop()
     }
 
-    func testReadyAndRefreshingKeepTheOutlineFrameAtNativeWorkspaceWidths() async throws {
+    func testReadyAndEarlierChecksKeepTheOutlineFrameAtNativeWorkspaceWidths() async throws {
         let client = AppInspectionFixtureClient(), store = EbbStore()
         let ready = expectation(description: "Inspection ready for component rendering")
         let observation = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
@@ -351,9 +351,17 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [reviewed], complete: true))
         store.engineCapabilities = ["direct-app-inspection-v1"]
         var frames: [String: CGRect] = [:]
-        for state in ["ready", "expired", "refreshing"] {
+        var stopping: Task<Void, Never>?
+        for state in ["ready", "expired", "refreshing", "stopping", "stopped"] {
             if state == "expired" { store.appInspection.needsRecheck(id: try XCTUnwrap(store.appInspection.phase.ready).id) }
             if state == "refreshing" { await client.holdNextWaits(); store.appInspection.inspect(app, client: client, paths: []) }
+            if state == "stopping" {
+                await client.waitForStarts(2)
+                await client.holdCancellation(refusing: false)
+                stopping = try XCTUnwrap(store.appInspection.stopCheck())
+                await client.waitForCancellations(2)
+            }
+            if state == "stopped" { await client.releaseCancellation(); await stopping?.value }
             for width in [CGFloat(610), 781] {
                 for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                     let host = NSHostingView(rootView: LiveInstalledAppDetail(store: store, activity: activity, app: app).frame(width: width, height: 540).environment(\.colorScheme, scheme).background(EbbTheme.paper))
@@ -371,8 +379,10 @@ final class AppInspectionWorkspaceTests: XCTestCase {
                     XCTAssertEqual(first.check.state, .on, "Previous selection stays visible during refresh and expiry")
                     XCTAssertEqual(first.check.isEnabled, state == "ready", "Old results cannot change the removal selection")
                     if width == 610, appearance == "dark" {
-                        let heading = state == "ready" ? "Ready to review" : state == "expired" ? "Earlier results" : "Checking app and related files"
-                        let action = state == "refreshing" ? "Stop" : "Check again"
+                        let headings = ["ready": "Ready to review", "expired": "Earlier results", "refreshing": "Checking app and related files",
+                                        "stopping": "Stopping check", "stopped": "Check stopped"]
+                        let heading = try XCTUnwrap(headings[state])
+                        let action = ["refreshing", "stopping"].contains(state) ? "Stop" : "Check again"
                         let labels = [heading, action, "App details", "Review removal"]
                         let text = try RenderedViewText.frames(in: host, labels: labels)
                         for label in labels { XCTAssertNotNil(text[label], "\(state): \(label)") }

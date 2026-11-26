@@ -62,4 +62,75 @@ final class AppInspectionRetirementTests: XCTestCase {
         await client.releaseCancellation(); await client.releaseStart(); await stop.value
         XCTAssertNil(state.presenceSelection)
     }
+
+    func testStoppingARecheckKeepsHistoricalFilesReadOnlyThroughConfirmationAndRetry() async throws {
+        let cache = "/Users/sample/Library/Caches/com.example.Studio"
+        for refusesStop in [false, true] {
+            let client = AppInspectionFixtureClient(), state = AppInspectionState()
+            let firstReady = expectation(description: "First check")
+            let initial = state.$phase.sink { if $0.ready != nil { firstReady.fulfill() } }
+            state.inspect(app, client: client, paths: [])
+            await fulfillment(of: [firstReady], timeout: 3); initial.cancel()
+            let previous = try XCTUnwrap(state.phase.ready)
+            state.selected = [cache]
+
+            await client.holdNextWaits()
+            state.inspect(app, client: client, paths: [])
+            await client.waitForStarts(2)
+            await client.holdCancellation(refusing: refusesStop)
+            let interrupt = try XCTUnwrap(state.stopCheck())
+            await client.waitForCancellations(2)
+            XCTAssertTrue(state.phase.isBusy)
+            XCTAssertFalse(state.phase.canStop)
+            XCTAssertNil(state.stopCheck())
+            XCTAssertEqual(state.phase.displayed?.id, previous.id)
+            XCTAssertNil(state.phase.ready)
+            XCTAssertEqual(state.selected, [cache])
+
+            await client.releaseCancellation(); await interrupt.value
+            guard case let .stopped(application, earlier, confirmation) = state.phase else {
+                XCTFail("The user’s stop should stay visible")
+                return
+            }
+            XCTAssertEqual(application.path, app.path)
+            XCTAssertEqual(earlier?.id, previous.id)
+            XCTAssertEqual(confirmation.message != nil, refusesStop)
+            XCTAssertFalse(state.phase.allowsAutomaticCheck)
+            XCTAssertFalse(state.isBusy)
+            XCTAssertNil(state.phase.ready)
+            XCTAssertEqual(state.selected, [cache])
+
+            let retried = expectation(description: "A fresh check")
+            let observation = state.$phase.sink { if $0.ready != nil { retried.fulfill() } }
+            await client.allowCancellation(); await client.releaseWaits()
+            state.inspect(app, client: client, paths: [])
+            await fulfillment(of: [retried], timeout: 3); observation.cancel()
+            XCTAssertNotEqual(state.phase.ready?.id, previous.id)
+            XCTAssertEqual(state.selected, [cache])
+            await state.stop()
+            XCTAssertNil(state.phase.displayed)
+        }
+    }
+
+    func testStoppingTheFirstCheckDoesNotRestartItAutomaticallyOrPublishALateResult() async throws {
+        let fixture = AppInspectionFixtureClient(holdFirstStart: true), store = EbbStore()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: configuration); defer { session.invalidateAndCancel() }
+        let url = try XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1"))
+        store.connection = .ready(try EbbClient(baseURL: url, token: "stop-inspection-test", session: session))
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.section = .apps
+        let state = store.appInspection
+        state.inspect(app, client: fixture, paths: [])
+        await fixture.waitForStarts(1)
+        let stop = try XCTUnwrap(state.stopCheck())
+        await fixture.waitForCancellations(1)
+        await fixture.releaseStart(); await stop.value
+        guard case .stopped(_, nil, .confirmed) = state.phase else { return XCTFail("Expected the stopped first check") }
+        store.inspectApplication(app)
+        guard case .stopped(_, nil, .confirmed) = state.phase else { return XCTFail("Automatic admission restarted the check") }
+        XCTAssertNil(state.phase.ready)
+        await store.stop()
+    }
 }

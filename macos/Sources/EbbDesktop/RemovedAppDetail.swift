@@ -144,9 +144,9 @@ struct RemovedAppDetail: View {
             }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
             Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
             Spacer(minLength: 8)
-            if case .refreshFailed(_, let message) = phase { AppInspectionFailureDetails(message: message) }
+            if let message = phase.failureDetails { AppInspectionFailureDetails(message: message) }
             Group {
-                if phase.isBusy { Button("Stop") { inspection.cancel() } }
+                if phase.isBusy { Button("Stop") { inspection.stopCheck() }.disabled(!phase.canStop) }
                 else { Button("Check again") { store.inspectRemovedApplication(entry, force: true) }.disabled(!current || store.working || store.client == nil) }
             }.frame(width: 98, alignment: .trailing)
             if let ready = phase.displayed, !ready.inventory.removablePaths.isEmpty {
@@ -193,6 +193,7 @@ struct RemovedAppDetail: View {
         case .idle: return "Check current files before removal"
         case .checking, .refreshing: return "Checking remaining files…"
         case .cancelling: return "Stopping check…"
+        case .stopped(_, let previous, let confirmation): return confirmation.title(hasEarlierCheck: previous != nil)
         case .ready(let ready): return ready.report.complete ? "Files checked" : "Some locations are kept"
         case .expired: return "Check again before removal"
         case .refreshFailed: return "Check failed · earlier results"
@@ -206,6 +207,7 @@ struct RemovedAppDetail: View {
     private var placeholderMessage: String {
         if !entry.canCheck { return "Use Check now to read app locations again. Your files are kept." }
         if case .failed(_, let message) = phase { return message }
+        if case .stopped = phase { return "Use Check again when you’re ready to check these files." }
         return "Only current, reviewable files appear here. Shared or uncertain locations stay kept."
     }
 }

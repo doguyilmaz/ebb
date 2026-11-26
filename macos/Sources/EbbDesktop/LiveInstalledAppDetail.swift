@@ -22,7 +22,7 @@ struct LiveInstalledAppDetail: View {
     private var running: Bool { activity.runningPaths.contains(app.path) }
     private var displayedApp: ApplicationMetadata {
         switch phase {
-        case .expired, .refreshFailed: app
+        case .expired, .refreshFailed, .cancelling, .stopped: app
         default: phase.displayed?.report.application ?? app
         }
     }
@@ -110,9 +110,11 @@ struct LiveInstalledAppDetail: View {
                 Text(freshnessDetail).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(freshnessDetail)
             }
             Spacer(minLength: 8)
-            if case .refreshFailed(_, let message) = phase { AppInspectionFailureDetails(message: message) }
-            if phase.isBusy { Button("Stop") { inspection.cancel() } }
-            else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
+            if let message = phase.failureDetails { AppInspectionFailureDetails(message: message) }
+            Group {
+                if phase.isBusy { Button("Stop") { inspection.stopCheck() }.disabled(!phase.canStop) }
+                else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
+            }.frame(width: 98, alignment: .trailing)
         }
     }
 
@@ -149,6 +151,7 @@ struct LiveInstalledAppDetail: View {
         switch phase {
         case .ready(let ready): ready.report.complete ? EbbTheme.tide : EbbTheme.orange
         case .expired, .failed, .refreshFailed: EbbTheme.orange
+        case .stopped(_, _, .unconfirmed): EbbTheme.orange
         default: EbbTheme.ink
         }
     }
@@ -158,6 +161,8 @@ struct LiveInstalledAppDetail: View {
         case .ready(let ready): ready.report.complete ? "checkmark.circle" : "exclamationmark.circle"
         case .expired: "clock"
         case .failed, .refreshFailed: "exclamationmark.circle"
+        case .stopped(_, _, .confirmed): "stop.circle"
+        case .stopped(_, _, .unconfirmed): "exclamationmark.circle"
         default: "doc.text.magnifyingglass"
         }
     }
@@ -176,6 +181,7 @@ struct LiveInstalledAppDetail: View {
         case .idle: "Application files"
         case .checking, .refreshing: "Checking app and related files…"
         case .cancelling: "Stopping check…"
+        case .stopped(_, let previous, let confirmation): confirmation.title(hasEarlierCheck: previous != nil)
         case .ready(let ready): ready.report.complete ? "Ready to review" : "Partial result"
         case .expired: "Earlier results · check again"
         case .refreshFailed: "Check failed · earlier results"
@@ -195,6 +201,7 @@ struct LiveInstalledAppDetail: View {
     }
     private var placeholderMessage: String {
         if case .failed(_, let message) = phase { return message }
+        if case .stopped = phase { return "Use Check again when you’re ready to check these files." }
         return "The app and its related files appear here. A full disk scan isn’t needed."
     }
 }

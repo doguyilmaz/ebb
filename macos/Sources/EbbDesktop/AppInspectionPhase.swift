@@ -1,10 +1,29 @@
 import EbbCore
 
 enum AppInspectionPhase {
+    enum StopConfirmation {
+        case confirmed, unconfirmed
+
+        var message: String? {
+            switch self {
+            case .confirmed: nil
+            case .unconfirmed: "The service hasn’t confirmed that the check stopped. Check again to retry, or reconnect."
+            }
+        }
+
+        func title(hasEarlierCheck: Bool) -> String {
+            switch self {
+            case .confirmed: hasEarlierCheck ? "Check stopped · earlier results" : "Check stopped"
+            case .unconfirmed: hasEarlierCheck ? "Stop unconfirmed · earlier results" : "Stop unconfirmed"
+            }
+        }
+    }
+
     case idle
     case checking(ApplicationMetadata)
     case refreshing(AppInspectionReady)
-    case cancelling(ApplicationMetadata)
+    case cancelling(ApplicationMetadata, previous: AppInspectionReady?)
+    case stopped(ApplicationMetadata, previous: AppInspectionReady?, StopConfirmation)
     case ready(AppInspectionReady)
     case expired(AppInspectionReady)
     case refreshFailed(AppInspectionReady, String)
@@ -13,15 +32,33 @@ enum AppInspectionPhase {
     var isBusy: Bool {
         switch self { case .checking, .refreshing, .cancelling: true; default: false }
     }
-    var path: String? {
+    var canStop: Bool {
+        switch self { case .checking, .refreshing: true; default: false }
+    }
+    var allowsAutomaticCheck: Bool {
+        switch self { case .idle, .expired, .refreshFailed, .failed: true; default: false }
+    }
+    var application: ApplicationMetadata? {
         switch self {
         case .idle: nil
-        case .checking(let app), .cancelling(let app), .failed(let app, _): app.path
-        case .ready(let value), .refreshing(let value), .expired(let value), .refreshFailed(let value, _): value.report.application.path
+        case .checking(let app), .cancelling(let app, _), .stopped(let app, _, _), .failed(let app, _): app
+        case .ready(let value), .refreshing(let value), .expired(let value), .refreshFailed(let value, _): value.report.application
         }
     }
+    var path: String? { application?.path }
     var ready: AppInspectionReady? { if case .ready(let value) = self { value } else { nil } }
     var displayed: AppInspectionReady? {
-        switch self { case .ready(let value), .refreshing(let value), .expired(let value), .refreshFailed(let value, _): value; default: nil }
+        switch self {
+        case .ready(let value), .refreshing(let value), .expired(let value), .refreshFailed(let value, _): value
+        case .cancelling(_, let previous), .stopped(_, let previous, _): previous
+        default: nil
+        }
+    }
+    var failureDetails: String? {
+        switch self {
+        case .refreshFailed(_, let message): message
+        case .stopped(_, _, let confirmation): confirmation.message
+        default: nil
+        }
     }
 }

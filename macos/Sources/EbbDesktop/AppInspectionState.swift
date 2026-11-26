@@ -85,22 +85,38 @@ final class AppInspectionState: ObservableObject {
 
     @discardableResult
     func cancel() -> Task<Void, Never> {
+        cancel(keepingEarlierCheck: false)
+    }
+
+    @discardableResult
+    func stopCheck() -> Task<Void, Never>? {
+        guard phase.canStop else { return nil }
+        return cancel(keepingEarlierCheck: true)
+    }
+
+    private func cancel(keepingEarlierCheck: Bool) -> Task<Void, Never> {
         rememberChoice()
+        let app = phase.application
+        let displayed = keepingEarlierCheck ? phase.displayed : nil
         let request = pendingRetirement ?? job
         let previousWork = worker
         previousWork?.cancel(); expiry?.cancel()
         let token = UUID(); revision = token
-        if let app = metadata { phase = .cancelling(app) }
+        if let app { phase = .cancelling(app, previous: displayed) }
         let task = Task { [weak self] in
             let released = await request?.release() ?? true
             await previousWork?.value
-            guard self?.revision == token else { return }
-            self?.pendingRetirement = released ? nil : request
-            self?.job = nil
-            self?.presenceSelection = nil
-            if !released, let app = self?.metadata {
-                self?.phase = .failed(app, "The check couldn’t be stopped. Reconnect to check its status.")
-            } else { self?.phase = .idle }
+            guard let self, revision == token else { return }
+            pendingRetirement = released ? nil : request
+            job = nil
+            if keepingEarlierCheck, let app {
+                phase = .stopped(app, previous: displayed, released ? .confirmed : .unconfirmed)
+            } else {
+                presenceSelection = nil
+                if !released, let app {
+                    phase = .failed(app, "The check couldn’t be stopped. Reconnect to check its status.")
+                } else { phase = .idle }
+            }
         }
         worker = task
         return task
@@ -116,7 +132,7 @@ final class AppInspectionState: ObservableObject {
     func libraryChanged(path: String) {
         guard phase.path == path else { return }
         if let ready = phase.ready { needsRecheck(id: ready.id) }
-        else if phase.isBusy { cancel() }
+        else if phase.canStop { cancel() }
     }
 
     func reconcileCatalogue(_ catalogue: ApplicationCatalogue, previous: ApplicationMetadata?) {
@@ -129,14 +145,6 @@ final class AppInspectionState: ObservableObject {
         // behavior without treating a UI-supplied token as execution proof.
         if let previous, previous.path == displayed.report.application.path,
            catalogue.apps.first(where: { $0.path == previous.path }) != previous { libraryChanged(path: previous.path) }
-    }
-
-    private var metadata: ApplicationMetadata? {
-        switch phase {
-        case .idle: nil
-        case .checking(let app), .cancelling(let app), .failed(let app, _): app
-        case .ready(let ready), .refreshing(let ready), .expired(let ready), .refreshFailed(let ready, _): ready.report.application
-        }
     }
 
     private func fail(_ app: ApplicationMetadata, message: String) {

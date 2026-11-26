@@ -17,12 +17,13 @@ struct InspectedAppsBrowser: View {
     }
 
     private var captions: [String: String] {
-        guard isLive, let path = inspection.phase.path else { return [:] }
+        guard isLive, inspection.presenceSelection == nil, let path = inspection.phase.path else { return [:] }
         let status: String
         switch inspection.phase {
         case .idle: return [:]
         case .checking, .refreshing: status = "Checking files…"
         case .cancelling: status = "Stopping check…"
+        case .stopped(_, _, let confirmation): status = confirmation.title(hasEarlierCheck: false)
         case .ready(let ready): status = ready.report.complete ? "Ready to review" : "Partial check"
         case .expired: status = "Check again"
         case .failed, .refreshFailed: status = "Check unavailable"

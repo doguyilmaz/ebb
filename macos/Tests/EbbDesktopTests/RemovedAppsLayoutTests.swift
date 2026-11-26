@@ -138,6 +138,43 @@ final class RemovedAppsLayoutTests: XCTestCase {
         await store.stop()
     }
 
+    func testStoppingAnEarlierAppsRecheckRetainsItsObservationAndDisablesSelection() async throws {
+        let (store, _, _, client) = try await fixture()
+        let entry = try XCTUnwrap(store.removedApps.selected)
+        let presence = try XCTUnwrap(store.removedApps.selection)
+        let state = store.appInspection
+        let earlier = try XCTUnwrap(state.phase.ready)
+        let selected = try XCTUnwrap(earlier.inventory.removablePaths.sorted().first)
+        state.selected = [selected]
+        await client.holdNextWaits()
+        state.inspect(entry.application, presence: presence, client: client)
+        await client.waitForStarts(2)
+        await client.holdCancellation(refusing: false)
+        let stop = try XCTUnwrap(state.stopCheck())
+        await client.waitForCancellations(2)
+        let view = RemovedAppDetail(store: store, entry: entry)
+        var frame: CGRect?
+        func checkEarlierFiles(_ host: NSView) throws {
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSOutlineView }.first)
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let bounds = scroll.convert(scroll.bounds, to: host)
+            if let frame { XCTAssertEqual(bounds, frame) } else { frame = bounds }
+            XCTAssertFalse(try XCTUnwrap(table.dataSource as? AppFilesOutlineCoordinator).selectionEnabled)
+            XCTAssertEqual(state.selected, [selected])
+            XCTAssertEqual(state.presenceSelection, presence)
+            XCTAssertEqual(state.phase.displayed?.id, earlier.id)
+            XCTAssertNil(state.phase.ready)
+        }
+        let stoppingLayout = Result { try render(view, width: 610, height: 540, dark: false, name: "earlier-app-stopping", check: checkEarlierFiles) }
+        await client.releaseCancellation(); await stop.value
+        try stoppingLayout.get()
+        store.inspectRemovedApplication(entry)
+        guard case .stopped(_, _, .confirmed) = state.phase else { return XCTFail("Automatic admission restarted the stopped check") }
+        try render(view, width: 610, height: 540, dark: false, name: "earlier-app-stopped", check: checkEarlierFiles)
+        await client.releaseWaits()
+        await store.stop()
+    }
+
     private func fixture() async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
         let candidate = AppPresenceFixtureClient.candidate(name: "Archive Studio — customer workspace 東京 — production projects and shared media")
         let backend = AppPresenceFixtureClient(initialCandidates: [candidate]), feed = AppLibraryFeedFixture()

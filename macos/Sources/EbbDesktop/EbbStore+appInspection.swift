@@ -9,8 +9,8 @@ extension EbbStore {
 
     func inspectApplication(_ app: ApplicationMetadata, force: Bool = false) {
         guard canInspectApplication, let client else { return }
-        if !force, appInspection.phase.path == app.path,
-           appInspection.phase.isBusy || appInspection.phase.ready != nil { return }
+        if !force, appInspection.presenceSelection == nil, appInspection.phase.path == app.path,
+           !appInspection.phase.allowsAutomaticCheck { return }
         appInspection.inspect(app, client: client, paths: appsState.chosenPaths)
     }
 
