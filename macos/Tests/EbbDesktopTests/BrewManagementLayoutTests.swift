@@ -25,7 +25,28 @@ struct BrewManagementLayoutTests {
                 #expect(host.bounds.width == 550 && host.bounds.height <= 680)
                 let scrollers = SourcesFixture.views(host).compactMap { $0 as? NSScrollView }
                 #expect(scrollers.allSatisfy { $0.scrollerStyle == .overlay && $0.verticalScroller?.controlSize == .small })
-                if variant == "blocked" { #expect(scrollers.contains { $0.bounds.height <= 120 && ($0.documentView?.bounds.height ?? 0) > $0.contentSize.height }) }
+                #expect(scrollers.count == 1)
+                if variant == "blocked" {
+                    let scroll = try #require(scrollers.first)
+                    let footer = ["Go back", "Remove package", "Installed dependents are keeping this package in place."]
+                    let before = try RenderedViewText.frames(in: host, labels: footer)
+                    #expect(before.count == footer.count)
+                    let end = try #require(scroll.documentView).frame.height - scroll.contentSize.height
+                    #expect(end > 0)
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: end))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                    host.layoutSubtreeIfNeeded()
+                    let after = try RenderedViewText.frames(in: host, labels: footer + ["dependent-client-69"])
+                    #expect(after["dependent-client-69"] != nil)
+                    for label in footer {
+                        let initial = try #require(before[label])
+                        let scrolled = try #require(after[label])
+                        // OCR edge estimates can vary with the other text in
+                        // the capture. Verify the same baseline and centre.
+                        #expect(abs(initial.midX - scrolled.midX) <= 2)
+                        #expect(abs(initial.midY - scrolled.midY) < 1)
+                    }
+                }
                 print("BREW_MANAGEMENT_LAYOUT \(variant) \(name) size=\(host.bounds.size)")
                 try render(host, name: "brew-management-\(variant)-\(name)")
             }

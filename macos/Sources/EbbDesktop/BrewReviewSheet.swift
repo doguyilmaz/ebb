@@ -8,12 +8,18 @@ struct BrewReviewSheet: View {
     let review: BrewReview
     init(store: EbbStore, review: BrewReview) { self.store = store; state = store.brewState; self.review = review }
     private var checkingActivity: Bool { !review.applications.isEmpty && activity.isChecking }
-    private var allowed: Bool {
-        store.status?.sandboxed == false && !store.working && (review.package == nil || !state.inventoryNeedsRefresh)
+    private var unavailableReason: String? {
+        guard let status = store.status else { return "Connect to ebb before continuing." }
+        if status.sandboxed { return "Homebrew changes are paused in Demo." }
+        if store.working { return "Wait for the current task to finish." }
+        if review.package != nil && state.inventoryNeedsRefresh { return "Read the inventory again before making a change." }
+        return nil
     }
     var body: some View {
-        BrewReviewView(review: review, allowed: allowed, context: store.section == .apps ? .applications : .packages, running: activity.runningApplications, checkingActivity: checkingActivity, quit: { activity.requestQuit(applications: review.applications) }) {
-            Task { if allowed && !checkingActivity { await state.perform(review) } }
+        BrewReviewView(review: review, allowed: unavailableReason == nil, context: store.section == .apps ? .applications : .packages,
+                       running: activity.runningApplications, checkingActivity: checkingActivity, unavailableReason: unavailableReason,
+                       quit: { activity.requestQuit(applications: review.applications) }) {
+            Task { if unavailableReason == nil && !checkingActivity { await state.perform(review) } }
         }
     }
 }

@@ -30,15 +30,29 @@ struct BrewCaskLayoutTests {
                 #expect(host.bounds.width == 550 && host.bounds.height <= 680)
                 if let size { #expect(host.bounds.size == size) } else { size = host.bounds.size }
                 let scrollers = SourcesFixture.views(host).compactMap { $0 as? NSScrollView }
-                #expect(scrollers.count >= 2 && scrollers.contains { $0.bounds.height <= 120 && ($0.documentView?.bounds.height ?? 0) > $0.contentSize.height })
+                #expect(scrollers.count == 1 && scrollers.contains { ($0.documentView?.bounds.height ?? 0) > $0.contentSize.height })
                 #expect(scrollers.allSatisfy { $0.scrollerStyle == .overlay && $0.verticalScroller?.controlSize == .small })
                 if variant == "checking" {
                     let list = try #require(scrollers.first { ($0.documentView?.bounds.height ?? 0) > $0.contentSize.height })
                     let viewport = list.convert(list.bounds, to: host)
-                    let statuses = CGRect(x: viewport.maxX - 100, y: viewport.minY, width: 100, height: viewport.height)
+                    // Inspect only the status column beneath the instructions,
+                    // where "Keep these apps closed" is valid during a check.
+                    let statuses = CGRect(x: viewport.maxX - 100, y: viewport.maxY - 117, width: 100, height: 117)
                     let printed = try RenderedViewText.frames(in: host, labels: ["Checking", "Closed"], region: statuses)
-                    #expect(printed["Checking"] != nil)
-                    #expect(printed["Closed"] == nil)
+                    #expect(printed["Checking"] != nil && printed["Closed"] == nil)
+                    let decision = try RenderedViewText.frames(in: host, labels: ["Checking running apps", "Update package", "Go back"])
+                    #expect(decision.count == 3)
+                }
+                if variant == "running" {
+                    let decision = try RenderedViewText.frames(in: host, labels: ["Close the running apps before continuing.", "Quit apps", "Update package"])
+                    #expect(decision.count == 3)
+                    let scroll = try #require(scrollers.first)
+                    let end = try #require(scroll.documentView).bounds.height - scroll.contentSize.height
+                    scroll.contentView.scroll(to: NSPoint(x: 0, y: end))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                    host.layoutSubtreeIfNeeded()
+                    let final = try RenderedViewText.frames(in: host, labels: ["Workspace tools 7", "Quit apps", "Homebrew installation", "Update package"])
+                    #expect(final.count == 4)
                 }
                 print("CASK_REVIEW_LAYOUT \(variant) \(name) size=\(host.bounds.size)")
                 try render(host, name: "cask-review-\(variant)-\(name)")

@@ -16,13 +16,16 @@ struct BrewManagementReviewDetails: View {
                 switch assessment {
                 case .blocked(let dependents):
                     Text("\(dependents.count) installed package\(dependents.count == 1 ? " needs" : "s need") this package").fontWeight(.semibold)
-                    WorkspaceScrollView {
-                        Text(dependents.joined(separator: "\n")).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 14)
-                    }.frame(height: min(120, CGFloat(dependents.count) * 21 + 8))
                     Text("Keep this package while those dependents are installed. Nothing will be removed.").foregroundStyle(EbbTheme.secondary)
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(dependents.indices, id: \.self) { index in
+                            Text(dependents[index]).font(EbbTheme.mono).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 case .ready:
                     Text(package.kind == .cask ? "Homebrew will remove the package and run its uninstall steps, which can stop helpers and remove files outside the app. Save your work and keep the listed apps closed." : "Homebrew will remove all listed installed versions. Dependent packages are checked again before removal.")
-                    Text("Personal-data cleanup and removal of unused dependencies are off. Package uninstall steps can still change files or services. This has no Undo in ebb.").foregroundStyle(EbbTheme.secondary)
+                    Text("Personal-data cleanup and removal of unused dependencies are off. Package uninstall steps can still change files or services.").foregroundStyle(EbbTheme.secondary)
                     Button("View Homebrew’s removal preview…") { showPreview = true }
                         .popover(isPresented: $showPreview) {
                             if case .remove(_, .ready(let text)) = action { BrewRemovalPreviewView(text: text) }
@@ -30,6 +33,6 @@ struct BrewManagementReviewDetails: View {
                 }
             default: EmptyView()
             }
-        }.font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
+        }.font(EbbTheme.body)
     }
 }
