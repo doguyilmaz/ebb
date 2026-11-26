@@ -4,26 +4,20 @@ import SwiftUI
 struct DuplicateComparisonCopy: View {
     let copy: DuplicateCopy
     let root: String
-    let kept: Bool
+    let disposition: DuplicateCopyDisposition
     let comparedWith: String
     let showsFullLocation: Bool
-    var leftInPlace = false
+    var review: Binding<Bool>?
+    var canChangeReview = false
     let reveal: (String) -> Void
     let showLocation: () -> Void
     let keep: () -> Void
+    private var kept: Bool { disposition == .keeper }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: kept ? "checkmark.circle.fill" : "doc.on.doc")
-                        .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
-                        .frame(width: 14, height: 16, alignment: .leading)
-                        .accessibilityHidden(true)
-                    Text(kept ? "Kept copy" : leftInPlace ? "Stays in place" : "Compare with")
-                }.font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(EbbTheme.ink)
-                    .accessibilityElement(children: .combine)
+                reviewStatus
                 Spacer(minLength: 4)
                 if !kept {
                     Button("Keep this", action: keep).buttonStyle(.borderless)
@@ -46,7 +40,8 @@ struct DuplicateComparisonCopy: View {
                     .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
                     .frame(width: 24, height: 30)
                     .accessibilityHidden(true)
-                DuplicatePreviewCaption(copy: copy, root: root, kept: kept || leftInPlace, comparedWith: comparedWith).frame(height: 58)
+                DuplicatePreviewCaption(copy: copy, root: root, disposition: disposition, comparedWith: comparedWith)
+                    .frame(height: 58)
             }
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity)
@@ -59,5 +54,27 @@ struct DuplicateComparisonCopy: View {
                     .help(copy.path).accessibilityLabel("Full path: \(copy.path)")
             }
         }.frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private var reviewStatus: some View {
+        if let review {
+            Toggle("Review copy", isOn: review)
+                .toggleStyle(.checkbox).font(EbbTheme.caption)
+                .frame(width: 114, alignment: .leading)
+                .disabled(!canChangeReview)
+                .help("Clear to leave this copy in place. Changes apply to the review draft.")
+                .accessibilityLabel("Include comparison copy in review: \(copy.path)")
+                .accessibilityIdentifier("duplicates.review-previewed-copy")
+        } else {
+            HStack(spacing: 6) {
+                Image(systemName: kept ? "checkmark.circle.fill" : disposition == .skipped ? "minus.circle" : "doc.on.doc")
+                    .foregroundStyle(kept ? EbbTheme.tide : EbbTheme.secondary)
+                    .frame(width: 14, height: 16, alignment: .leading)
+                    .accessibilityHidden(true)
+                Text(disposition.title)
+            }.font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(EbbTheme.ink)
+                .accessibilityElement(children: .combine)
+        }
     }
 }

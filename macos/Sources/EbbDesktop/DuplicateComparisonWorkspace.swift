@@ -47,7 +47,8 @@ struct DuplicateComparisonWorkspace: View {
                 let keeper = pair.kept
                 let other = pair.compared
                 let left = choices.leftCopies[group.id] ?? []
-                let reviewCount = extraCount - left.subtracting([keeper.path]).count
+                let matchSkipped = choices.skippedGroups.contains(group.id)
+                let reviewCount = matchSkipped ? 0 : extraCount - left.count + (left.contains(keeper.path) ? 1 : 0)
                 let copies = [keeper, other]
                 let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
                 let showLocations = enlarged && !hasPreview
@@ -80,18 +81,24 @@ struct DuplicateComparisonWorkspace: View {
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
                         }
                         Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                        Button("Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…") { reviewMatch(group) }
-                            .disabled(!canReview || reviewCount == 0 || choices.skippedGroups.contains(group.id))
-                            .help(choices.skippedGroups.contains(group.id) ? "Include this match first to review its extra copies."
+                        let reviewTitle = reviewCount == 0 ? "No copies to review"
+                            : "Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
+                        Button(reviewTitle) { reviewMatch(group) }
+                            .disabled(!canReview || reviewCount == 0)
+                            .help(matchSkipped ? "Include this match first to review its extra copies."
                                   : "Review the selected extra copies in this match, including selections outside the comparison.")
                         comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
                     }.frame(width: contentWidth, height: 24)
                     HStack(alignment: .top, spacing: 41) {
                         ForEach(copies) { copy in
                             let kept = copy.path == keeper.path
-                            DuplicateComparisonCopy(copy: copy, root: result.root, kept: kept,
+                            let disposition = DuplicateCopyDisposition(isKeeper: kept, leftInPlace: left.contains(copy.path),
+                                                                       matchSkipped: matchSkipped)
+                            DuplicateComparisonCopy(copy: copy, root: result.root, disposition: disposition,
                                 comparedWith: copy.path == keeper.path ? other.path : keeper.path,
-                                showsFullLocation: showLocations, leftInPlace: left.contains(copy.path), reveal: reveal, showLocation: {
+                                showsFullLocation: showLocations,
+                                review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
+                                canChangeReview: canChangeReviewScope, reveal: reveal, showLocation: {
                                     if revision == choices.resultRevision { location = CopyLocation(path: copy.path, kept: kept) }
                                 }) {
                                     if revision == choices.resultRevision { choices.keep(copy.path, in: group, filterHit: filterHit) }
@@ -168,6 +175,14 @@ struct DuplicateComparisonWorkspace: View {
                 }
             }.padding(22).frame(width: 420, alignment: .leading)
         }
+    }
+
+    func reviewBinding(_ path: String, in group: DuplicateGroup, revision: Int) -> Binding<Bool> {
+        Binding(get: {
+            !(choices.leftCopies[group.id]?.contains(path) ?? false)
+        }, set: { included in
+            if supportsCopyReview && canChangeReviewScope { choices.includeCopy(included, path: path, in: group, revision: revision) }
+        })
     }
 
     @ViewBuilder private var resultRail: some View {

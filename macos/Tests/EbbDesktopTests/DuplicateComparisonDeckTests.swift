@@ -168,6 +168,78 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         }
     }
 
+    func testPreviewedCopyHasItsOwnDraftControlWithoutMovingTheOtherActions() async throws {
+        let match = group("Session tracking and invoices — İstanbul 東京", extension: "dat", count: 4)
+        let keeper = match.copies[0], compared = match.copies[1]
+        let result = DuplicateResult(root: "/SampleDisk", time: "fixture", groups: [match], verification: "stable-files-v1")
+        for dark in [false, true] {
+            for expanded in [false, true] {
+                let choices = DuplicateChoices()
+                choices.keep(keeper.path, in: match)
+                choices.focus(match, copy: compared.path)
+                choices.comparisonExpanded = expanded
+                let workspace = DuplicateComparisonWorkspace(result: result, matches: [match], choices: choices,
+                    reveal: { _ in XCTFail("Changing the draft must not reveal a file") }, canReview: true,
+                    supportsCopyReview: true, reviewMatch: { _ in XCTFail("Changing the draft must not open a review") })
+                let binding = workspace.reviewBinding(compared.path, in: match, revision: choices.resultRevision)
+                let width: CGFloat = expanded ? 760 : 952
+                let (host, window) = AppLibraryFixture.mount(workspace.buttonStyle(EbbButtonStyle())
+                    .environment(\.colorScheme, dark ? .dark : .light), size: CGSize(width: width, height: 454),
+                    appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let labels = ["Review copy", "Keep this", "Location"]
+                let comparisonHeading = CGRect(x: (width + (expanded ? 0 : 301)) / 2, y: host.isFlipped ? 46 : 454 - 80,
+                                               width: (width - (expanded ? 0 : 301)) / 2, height: 34)
+                let before = try RenderedViewText.frames(in: host, labels: labels, region: comparisonHeading)
+                let beforeKeep = try XCTUnwrap(before["Keep this"])
+                XCTAssertLessThan(try XCTUnwrap(before["Review copy"]).maxX, beforeKeep.minX)
+                let caption = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+                    .first { $0.path == compared.path })
+                let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
+                let frame = outline.convert(outline.bounds, to: host)
+                XCTAssertFalse(caption.size.isHidden)
+                XCTAssertTrue(binding.wrappedValue)
+
+                binding.wrappedValue = false
+                await Task.yield(); host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(choices.leftCopies[match.id], [compared.path])
+                XCTAssertEqual(caption.size.stringValue, "Stays in place")
+                XCTAssertFalse(caption.size.isHidden)
+                XCTAssertNil(caption.size.toolTip)
+                XCTAssertEqual(outline.convert(outline.bounds, to: host), frame)
+                let after = try RenderedViewText.frames(in: host, labels: labels, region: comparisonHeading)
+                XCTAssertLessThan(try XCTUnwrap(after["Review copy"]).maxX, beforeKeep.minX)
+                XCTAssertEqual(after["Keep this"], before["Keep this"])
+                XCTAssertEqual(after["Location"], before["Location"])
+                let disposition = try RenderedViewText.frames(in: host, labels: ["Stays in place"],
+                                                              region: caption.convert(caption.bounds, to: host))
+                XCTAssertNotNil(disposition["Stays in place"])
+                if !expanded, let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                        to: URL(fileURLWithPath: directory).appendingPathComponent("duplicate-draft-\(dark ? "dark" : "light").png"))
+                }
+                let selection = result.removalSelection(keeping: choices.kept, leaving: choices.leftCopies)
+                XCTAssertEqual(selection.copyGroups?.first?.keepPath, keeper.path)
+                XCTAssertEqual(selection.copyGroups?.first?.targetPaths, Array(match.copies.dropFirst(2).map(\.path)))
+
+                choices.include(false, group: match, revision: choices.resultRevision)
+                binding.wrappedValue = true
+                await Task.yield(); host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(choices.leftCopies[match.id], [compared.path], "An old control cannot change a skipped match")
+                XCTAssertTrue(caption.size.isHidden)
+                let skipped = try RenderedViewText.frames(in: host, labels: ["Match skipped", "No copies to review"])
+                XCTAssertNotNil(skipped["Match skipped"])
+                XCTAssertNotNil(skipped["No copies to review"])
+                XCTAssertEqual(outline.convert(outline.bounds, to: host), frame)
+                choices.resetResultChoices()
+                binding.wrappedValue = false
+                XCTAssertTrue(choices.leftCopies.isEmpty, "An old control cannot edit a newer result")
+            }
+        }
+    }
+
     private func mount(_ groups: [DuplicateGroup], choices: DuplicateChoices, width: CGFloat, height: CGFloat, dark: Bool = false) -> (NSHostingView<some View>, NSWindow) {
         let result = DuplicateResult(root: "/SampleDisk", time: "fixture", groups: groups, verification: "stable-files-v1")
         let view = DuplicateComparisonWorkspace(result: result, matches: groups, choices: choices, reveal: { _ in }, canReview: true)

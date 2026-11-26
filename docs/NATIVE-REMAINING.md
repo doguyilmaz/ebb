@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.382 /628** lets the previewed extra copy stay in place directly from Compare. The draft counts and estimates follow the chosen scope across Compare and Groups. [Verification and limits](qa/native-duplicate-copy-draft-628.md).
+
 Checkpoint **0.8.379 /625** puts the consequence first in Apps file details and makes the recorded identity and configuration fields directly copyable. The in-pane inspector also keeps the matched installation’s copy action. [Verification and limits](qa/native-app-file-evidence-625.md).
 
 Checkpoint **0.8.378 /624** gives proposed actions their own readable label in narrow Clean up rows. The checked view refreshes the row size to exclude protected locations. [Verification and limits](qa/native-cleanup-row-caption-624.md).

@@ -2,6 +2,7 @@ import Combine
 import EbbCore
 import EbbRuntime
 import Foundation
+import SwiftUI
 import XCTest
 @testable import EbbDesktop
 
@@ -59,6 +60,9 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertEqual(ready.result.groups.count, 2)
         XCTAssertTrue(ready.result.groups.allSatisfy { $0.copies.count == 3 })
         XCTAssertEqual(ready.inventory.problems, 0)
+        let choices = store.duplicateChoices
+        let comparison = DuplicateComparisonWorkspace(result: ready.result, matches: ready.result.groups, choices: choices,
+            reveal: store.reveal, supportsCopyReview: store.supportsDuplicateCopySelection)
         let loader = DuplicatePreviewLoader()
         for group in ready.result.groups {
             let keeper = try XCTUnwrap(group.copies.first { originals.contains($0.path) })
@@ -73,11 +77,10 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
                 let second = try await loader.load(previewRequest.selectingPage(2))
                 XCTAssertNotEqual(first.image.dataProvider?.data as Data?, second.image.dataProvider?.data as Data?)
             } else { XCTAssertEqual(first.detail, "768 × 768") }
-            store.duplicateChoices.kept[group.id] = keeper.path
+            choices.kept[group.id] = keeper.path
             let archive = try XCTUnwrap(group.copies.first { archives.contains($0.path) })
-            store.duplicateChoices.includeCopy(false, path: archive.path, in: group, revision: store.duplicateChoices.resultRevision)
+            comparison.reviewBinding(archive.path, in: group, revision: choices.resultRevision).wrappedValue = false
         }
-        let choices = store.duplicateChoices
         let filter = DuplicateResultFilter(query: "Original", category: .all, order: .name)
         let projection = DuplicateResultProjectionCache().project(ready.result, filter: filter, keeping: choices.kept)
         let skipped = try XCTUnwrap(projection.groups.first { $0.id.hasSuffix(".png") })

@@ -238,7 +238,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             name.symbol.contentTintColor = .secondaryLabelColor
             name.toolTip = copy.path
             cell.toolTip = copy.path
-            cell.metadataCell.configure(copy, kept: keptPaths[groupID] == copy.path || leftCopies[groupID]?.contains(copy.path) == true)
+            cell.metadataCell.configure(copy, disposition: disposition(for: copy, in: groupID))
             cell.comparisonMarker.isHidden = copy.path != comparisonPath
             for button in [cell.keepCell.button, cell.finderCell.button] {
                 button.node = node
@@ -335,8 +335,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         button.setButtonType(.switch)
         button.font = .systemFont(ofSize: 12)
         button.title = "Review"
-        let allowed = keptPaths[groupID] != copy.path && !skippedGroups.contains(groupID)
-        button.state = allowed && leftCopies[groupID]?.contains(copy.path) != true ? .on : .off
+        let state = disposition(for: copy, in: groupID)
+        let allowed = state != .keeper && state != .skipped
+        button.state = state == .proposed ? .on : .off
         button.isEnabled = canChangeCopyReview && allowed
         button.setAccessibilityLabel("Include copy in review: \(copy.path)")
         button.setAccessibilityIdentifier("duplicates.review-copy:" + copy.path)
@@ -354,10 +355,15 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             if compared == nil {
                 configure(cell.keepCell.button, node: node)
                 configureReview(cell, node: node)
-                cell.metadataCell.updateSavings(for: copy, kept: keptPaths[groupID] == copy.path || leftCopies[groupID]?.contains(copy.path) == true)
+                cell.metadataCell.updateSavings(for: copy, disposition: disposition(for: copy, in: groupID))
             }
             cell.comparisonMarker.isHidden = copy.path != comparisonPath
         }
+    }
+
+    private func disposition(for copy: DuplicateCopy, in groupID: String) -> DuplicateCopyDisposition {
+        DuplicateCopyDisposition(isKeeper: keptPaths[groupID] == copy.path, leftInPlace: leftCopies[groupID]?.contains(copy.path) == true,
+                                 matchSkipped: skippedGroups.contains(groupID))
     }
 
     private func updateComparisonPath(comparing compared: [String: String]? = nil) {

@@ -62,8 +62,8 @@ final class DuplicateCopyMetadataTests: XCTestCase {
 
     func testUnavailableDateAndZeroAllocationRemainTruthfulWhenACellIsReused() {
         let cell = DuplicateCopyMetadataCell()
-        cell.configure(.init(path: "/scan/older.pdf", mtime: 1_700_000_000, bytes: 1_000_000), kept: true)
-        cell.configure(.init(path: "/scan/sparse.pdf", mtime: 0, bytes: 0), kept: false)
+        cell.configure(.init(path: "/scan/older.pdf", mtime: 1_700_000_000, bytes: 1_000_000), disposition: .keeper)
+        cell.configure(.init(path: "/scan/sparse.pdf", mtime: 0, bytes: 0), disposition: .proposed)
         XCTAssertEqual(cell.size.stringValue, "0 B recoverable")
         XCTAssertFalse(cell.size.isHidden)
         XCTAssertEqual(cell.modified.stringValue, "—")

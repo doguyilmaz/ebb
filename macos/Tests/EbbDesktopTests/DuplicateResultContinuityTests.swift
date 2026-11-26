@@ -58,11 +58,15 @@ final class DuplicateResultContinuityTests: XCTestCase {
         let bounds = viewport.convert(viewport.bounds, to: host)
         let labels = ["Include match in review", "Review 1 included match", "1 of 2 included", "1 match will stay in place", "Skipped"]
         XCTAssertNil(choices.selectedGroupID, "The visible default match has yet to be selected explicitly")
+        let caption = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+            .first { $0.path == north.copies[1].path })
+        XCTAssertFalse(caption.size.isHidden)
         choices.include(false, group: north, revision: choices.resultRevision)
         host.layoutSubtreeIfNeeded()
         let compare = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(compare[label], label) }
         XCTAssertEqual(viewport.convert(viewport.bounds, to: host), bounds)
+        XCTAssertTrue(caption.size.isHidden)
         XCTAssertEqual(choices.comparison(in: north)?.path, north.copies[1].path)
 
         defaults.set(false, forKey: "duplicates.comparison")
@@ -70,6 +74,10 @@ final class DuplicateResultContinuityTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         let groups = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(groups[label], label) }
+        let row = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCopyRowCell }
+            .first { $0.nameCell.toolTip == north.copies[1].path })
+        XCTAssertTrue(row.metadataCell.size.isHidden)
+        XCTAssertTrue(row.metadataCell.toolTip?.contains("Match skipped") == true)
         XCTAssertEqual(choices.selectedGroupID, north.id)
         choices.filter = "South"
         host.layoutSubtreeIfNeeded()

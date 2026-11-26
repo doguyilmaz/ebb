@@ -31,20 +31,21 @@ final class DuplicateCaptionView: NSView {
 
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 58) }
 
-    func configure(copy: DuplicateCopy, root: String?, kept: Bool, comparedWith: String? = nil) {
+    func configure(copy: DuplicateCopy, root: String?, disposition: DuplicateCopyDisposition, comparedWith: String? = nil) {
         path = copy.path
         let url = URL(fileURLWithPath: copy.path)
         name.stringValue = url.lastPathComponent
         sharedFolderLocation = comparedWith.flatMap { Self.sharedFolderLocation(for: copy.path, comparedWith: $0) }
         location.stringValue = sharedFolderLocation?.summary ?? DiskFormat.parentLocation(copy.path, relativeTo: root)
         location.lineBreakMode = sharedFolderLocation == nil ? .byTruncatingHead : .byTruncatingMiddle
-        size.stringValue = kept ? "" : DiskFormat.bytes(copy.bytes) + " recoverable"
-        size.isHidden = kept
+        if disposition.showsSavings { size.stringValue = DiskFormat.bytes(copy.bytes) + " recoverable" }
+        else { size.stringValue = disposition == .retained ? disposition.title : "" }
+        size.isHidden = size.stringValue.isEmpty
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
         toolTip = copy.path
         name.toolTip = copy.path; location.toolTip = url.deletingLastPathComponent().path
-        size.setAccessibilityLabel("Recoverable space")
-        size.toolTip = kept ? nil : "Estimated space freed when this copy is removed and Trash is emptied."
+        size.setAccessibilityLabel(disposition.showsSavings ? "Recoverable space" : "Review choice")
+        size.toolTip = disposition.showsSavings ? "Estimated space freed when this copy is removed and Trash is emptied." : nil
         modified.toolTip = "Modified: " + modified.stringValue
         location.setAccessibilityHelp(url.deletingLastPathComponent().path)
         modified.setAccessibilityLabel("Modified")

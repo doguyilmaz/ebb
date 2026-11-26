@@ -69,7 +69,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
     func testNarrowFileIdentityGivesEachVisibleCaptionItsFullTextWidth() {
         let caption = DuplicateCaptionView(frame: NSRect(x: 0, y: 0, width: 190, height: 58))
         let copy = DuplicateCopy(path: "/scan/Copies/Landscape.png", mtime: 1_700_000_000, bytes: 4_000_000)
-        caption.configure(copy: copy, root: "/scan", kept: false)
+        caption.configure(copy: copy, root: "/scan", disposition: .proposed)
         caption.layoutSubtreeIfNeeded()
         XCTAssertGreaterThanOrEqual(caption.size.frame.width, caption.size.singleLineWidth())
         XCTAssertGreaterThanOrEqual(caption.modified.frame.width, caption.modified.singleLineWidth())
@@ -90,7 +90,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
         let right = DuplicateCopy(path: "/scan/Approved B" + suffix, bytes: 4_000_000)
         for (copy, other, branch) in [(left, right, "Approved A"), (right, left, "Approved B")] {
             let caption = DuplicateCaptionView(frame: NSRect(x: 0, y: 0, width: 190, height: 58))
-            caption.configure(copy: copy, root: "/scan", kept: false, comparedWith: other.path)
+            caption.configure(copy: copy, root: "/scan", disposition: .proposed, comparedWith: other.path)
             caption.layoutSubtreeIfNeeded()
             XCTAssertEqual(caption.location.stringValue, branch)
             XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingMiddle)
@@ -102,7 +102,7 @@ final class DuplicateMetadataLayoutTests: XCTestCase {
             caption.layoutSubtreeIfNeeded()
             XCTAssertEqual(caption.location.stringValue, branch + " › … › Quarterly print and web delivery 2026")
 
-            caption.configure(copy: copy, root: "/scan", kept: true, comparedWith: "/scan/Archive/Final.dat")
+            caption.configure(copy: copy, root: "/scan", disposition: .keeper, comparedWith: "/scan/Archive/Final.dat")
             XCTAssertEqual(caption.location.stringValue, branch + " › Artwork › Quarterly print and web delivery 2026")
             XCTAssertEqual(caption.location.lineBreakMode, .byTruncatingHead)
         }
