@@ -15,6 +15,7 @@ struct NativeLaunchProbe {
         var longestAccessibilityReadMS = 0.0
         var idle: [IdleObservation]?
         var cpuTimebase: CPUTimebase?
+        var navigation: [NativeNavigationProbe.Observation]?
     }
 
     private struct WindowObservation: Encodable {
@@ -75,25 +76,46 @@ struct NativeLaunchProbe {
         }
     }
 
+    private enum DesktopProcess {
+        case direct(Process)
+        case foreground(NSRunningApplication)
+
+        var pid: pid_t {
+            switch self {
+            case .direct(let process): process.processIdentifier
+            case .foreground(let app): app.processIdentifier
+            }
+        }
+
+        var isRunning: Bool {
+            switch self {
+            case .direct(let process): process.isRunning
+            case .foreground(let app): !app.isTerminated
+            }
+        }
+    }
+
     private enum Failure: Error {
         case usage, accessibilityUnavailable, helperAlreadyRunning
         case missingMilestone, unexpectedWorkspace, appDidNotExit, helperDidNotExit
         case cpuTimebaseUnavailable, processCountersUnavailable(Int32), processChangedDuringSampling
     }
 
-    static func main() {
-        do { try run() }
+    static func main() async {
+        do { try await run() }
         catch {
             FileHandle.standardError.write(Data("Native launch probe: \(error)\n".utf8))
             exit(1)
         }
     }
 
-    private static func run() throws {
+    private static func run() async throws {
         let args = CommandLine.arguments
-        guard args.count == 6 || args.count == 7,
+        guard (6...8).contains(args.count),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
-              let idleSeconds = args.count == 7 ? Int(args[6]) : 0, idleSeconds >= 0
+              let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
+              let navigationCycles = args.count == 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
+              navigationCycles == 0 || (idleSeconds == 0 && args[4] == "saved")
         else { throw Failure.usage }
         guard AXIsProcessTrusted(), !NSScreen.screens.isEmpty else { throw Failure.accessibilityUnavailable }
 
@@ -102,21 +124,35 @@ struct NativeLaunchProbe {
         let record = home.appendingPathComponent(".local/state/ebb/server.json")
         guard !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperAlreadyRunning }
 
-        let process = Process()
-        process.executableURL = app.appendingPathComponent("Contents/MacOS/EbbDesktop")
-        process.arguments = ["-ApplePersistenceIgnoreState", "YES"]
-        process.environment = ProcessInfo.processInfo.environment.merging([
+        let arguments = ["-ApplePersistenceIgnoreState", "YES"]
+        let environment = ProcessInfo.processInfo.environment.merging([
             "EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": String(port), "TMPDIR": args[5]
         ]) { _, value in value }
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.standardError
         let saved = args[4] == "saved"
         let start = ProcessInfo.processInfo.systemUptime
-        try process.run()
+        let process: DesktopProcess
+        if navigationCycles > 0 {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.arguments = arguments
+            configuration.environment = environment
+            configuration.createsNewApplicationInstance = true
+            configuration.addsToRecentItems = false
+            let foreground = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+            process = .foreground(foreground)
+        } else {
+            let direct = Process()
+            direct.executableURL = app.appendingPathComponent("Contents/MacOS/EbbDesktop")
+            direct.arguments = arguments
+            direct.environment = environment
+            direct.standardInput = FileHandle.nullDevice
+            direct.standardOutput = FileHandle.standardError
+            try direct.run()
+            process = .direct(direct)
+        }
         var finished = false
         defer { if !finished { _ = stop(process) } }
 
-        let accessibility = AXUIElementCreateApplication(process.processIdentifier)
+        let accessibility = AXUIElementCreateApplication(process.pid)
         AXUIElementSetMessagingTimeout(accessibility, 0.1)
         let deadline = start + 12
         var nextAccessibilityRead = start
@@ -131,7 +167,7 @@ struct NativeLaunchProbe {
                 helperPID = pid
                 sample.helperRecordMS = elapsed(since: start)
             }
-            if let frame = windowFrame(pid: process.processIdentifier) {
+            if let frame = windowFrame(pid: process.pid) {
                 let observed = elapsed(since: start)
                 if sample.windowMS == nil { sample.windowMS = observed }
                 if frame != sample.windowFrames.last?.bounds {
@@ -164,13 +200,16 @@ struct NativeLaunchProbe {
                     completeAt = ProcessInfo.processInfo.systemUptime
                 }
             }
-            RunLoop.current.run(until: .now + 0.012)
+            try await Task.sleep(for: .milliseconds(12))
         }
         guard let helperPID, let completeAt, process.isRunning else { throw Failure.missingMilestone }
         if idleSeconds > 0 {
             sample.cpuTimebase = try CPUTimebase()
             sample.idle = try sampleIdle(process, helperPID: helperPID, startAt: completeAt + 3,
                                          seconds: idleSeconds, launchAt: start)
+        }
+        if navigationCycles > 0 {
+            sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles)
         }
 
         finished = stop(process)
@@ -181,7 +220,7 @@ struct NativeLaunchProbe {
         print(String(decoding: data, as: UTF8.self))
     }
 
-    private static func sampleIdle(_ process: Process, helperPID: Int32, startAt: Double,
+    private static func sampleIdle(_ process: DesktopProcess, helperPID: Int32, startAt: Double,
                                    seconds: Int, launchAt: Double) throws -> [IdleObservation] {
         var observations: [IdleObservation] = []
         for offset in 0...seconds {
@@ -191,7 +230,7 @@ struct NativeLaunchProbe {
             }
             guard process.isRunning else { throw Failure.processChangedDuringSampling }
             let observation = IdleObservation(ms: elapsed(since: launchAt),
-                                              desktop: try ProcessCounters(pid: process.processIdentifier),
+                                              desktop: try ProcessCounters(pid: process.pid),
                                               helper: try ProcessCounters(pid: helperPID))
             if let first = observations.first,
                observation.desktop.startTime != first.desktop.startTime || observation.helper.startTime != first.helper.startTime {
@@ -206,10 +245,10 @@ struct NativeLaunchProbe {
         (ProcessInfo.processInfo.systemUptime - start) * 1000
     }
 
-    private static func stop(_ process: Process) -> Bool {
+    private static func stop(_ process: DesktopProcess) -> Bool {
         if process.isRunning {
-            let app = NSRunningApplication(processIdentifier: process.processIdentifier)
-            if app?.terminate() != true, process.isRunning { process.terminate() }
+            let app = NSRunningApplication(processIdentifier: process.pid)
+            if app?.terminate() != true, case .direct(let direct) = process, direct.isRunning { direct.terminate() }
             let deadline = ProcessInfo.processInfo.systemUptime + 8
             while process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
                 RunLoop.current.run(until: .now + 0.01)
@@ -228,7 +267,7 @@ struct NativeLaunchProbe {
         return ["X", "Y", "Width", "Height"].compactMap { bounds[$0] }
     }
 
-    private static func windowLabels(_ app: AXUIElement, deadline: Double) -> Set<String> {
+    static func windowLabels(_ app: AXUIElement, deadline: Double) -> Set<String> {
         var result: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &result) == .success,
               let windows = result as? [AXUIElement] else { return [] }

@@ -151,7 +151,7 @@ def stage_app(app, scratch, bundle_id, scenarios):
     }
 
 
-def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0):
+def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0):
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
@@ -159,7 +159,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0):
         helper = staged[0][0] / "Contents/Helpers/ebb"
         probe = scratch / "launch-probe"
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
-                    Path(__file__).with_name("native-launch-probe.swift"), "-o", probe, timeout=120)
+                    Path(__file__).with_name("native-launch-probe.swift"),
+                    Path(__file__).with_name("native-navigation-probe.swift"), "-o", probe, timeout=120)
 
         homes = {scenario: scratch / scenario for scenario in SCENARIOS}
         baseline = {}
@@ -174,7 +175,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0):
                     mode = "empty" if scenario == "empty" else "saved"
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
-                        sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch, str(idle_seconds)))
+                        sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch,
+                                                        str(idle_seconds), str(navigation_cycles)))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations")
                         result = build["scenarios"][scenario]
@@ -216,6 +218,7 @@ if __name__ == "__main__":
     parser.add_argument("--runs", type=int, default=5, help="measured launches per scenario after one warm-up")
     parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
     parser.add_argument("--idle-seconds", type=int, default=0, help="sample both processes after startup settles")
+    parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible Storage/Browse round trips per launch")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least one")
@@ -225,4 +228,8 @@ if __name__ == "__main__":
         parser.error("the macOS Swift toolchain is required")
     apps = [path.resolve(strict=True) for path in [args.app, args.against] if path is not None]
     scenarios = tuple(dict.fromkeys(args.scenario)) if args.scenario else tuple(SCENARIOS)
-    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds), indent=2))
+    if not 0 <= args.navigation_cycles <= 20:
+        parser.error("--navigation-cycles must be between zero and 20")
+    if args.navigation_cycles and (args.idle_seconds or "empty" in scenarios):
+        parser.error("foreground navigation requires saved --scenario small or wide, without idle sampling")
+    print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles), indent=2))
