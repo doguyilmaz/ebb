@@ -96,6 +96,21 @@ func TestChildrenListsSmallFiles(t *testing.T) {
 	if ch.Items[0].Name != "big.bin" || ch.Items[0].Kind != "file" {
 		t.Fatalf("%+v", ch.Items)
 	}
+	folder := filepath.Join(root, "a")
+	if err := os.Rename(folder, filepath.Join(root, "Offline fixture")); err != nil {
+		t.Fatal(err)
+	}
+	query := "?path=" + url.QueryEscape(folder)
+	for _, path := range []string{"/api/v1/children" + query + "&small=1", "/api/v1/directory" + query} {
+		var unavailable api.Error
+		if status, body := c.get(path, &unavailable); status != 409 || unavailable.Code != "scan-location-unavailable" {
+			t.Fatalf("%d %s", status, body)
+		}
+	}
+	var recorded api.ChildrenResponse
+	if status, body := c.get("/api/v1/children"+query, &recorded); status != 200 || len(recorded.Items) != 1 || recorded.Items[0].Name != "big.bin" || len(recorded.Small) != 0 {
+		t.Fatalf("%d %s", status, body)
+	}
 }
 
 func TestSearchAndFindings(t *testing.T) {

@@ -15,7 +15,9 @@ func ObserveScanSyncScope(ctx context.Context, path string) bool {
 	if runtime.GOOS != "darwin" || ctx.Err() != nil || !validStoragePath(path) {
 		return false
 	}
-	preventMaterialization()
+	if preventMaterialization() != nil {
+		return false
+	}
 	if hasSyncAncestor(ctx, path, inspectionLocationStat) {
 		return true
 	}
@@ -29,7 +31,6 @@ func (s *Session) recordScanNamespace() error {
 	if runtime.GOOS != "darwin" || s.selection != nil {
 		return nil
 	}
-	preventMaterialization()
 	return s.recordSyncAncestors(inspectionLocationStat)
 }
 

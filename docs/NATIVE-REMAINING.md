@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.360 /606** verifies that the kernel has disabled automatic materialization before starting covered scans and live folder reads. The legacy small-file list uses the same guarded reader as Browse. A missing live folder has an explicit recovery error and the recorded rows remain available. [Verification and measurements](qa/native-local-read-policy-606.md).
+
 Checkpoint **0.8.359 /605** rechecks a bound saved location on app activation. A vanished folder leaves the saved scan available. A matching return restores the live view, and a different folder at the same path requires a new choice. [Verification](qa/native-location-activation-605.md).
 
 Checkpoint **0.8.358 /604** opens Storage scan details in the existing workspace. The first comparison result appears within the visible pane and long lists scroll within their own area. Pointer and keyboard return to the same Storage layout. [Verification](qa/native-storage-scan-details-604.md).
@@ -609,6 +611,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 581 preserves saved Clean up findings and checked items on eject. Bound reviews disable approval for a disconnected or replaced source and open the location picker without starting a scan. [Verification and limits](qa/native-disconnected-cleanup-581.md).
 - [x] Build 585 checks the saved identity on remount and refreshes a disconnected choice in the location picker. The same APFS image restores checked live rows. A different image at the same path needs explicit selection. A manual connection check covers folders without mount events. [Verification and limits](qa/native-disk-remount-585.md).
 - [x] Build 605 checks a bound saved location when the app returns to the foreground. A local folder fixture covers loss, return and replacement without an eject or remount. The saved scan and checked draft retain their scope. [Verification and limits](qa/native-location-activation-605.md).
+- [x] Build 606 requires the macOS no-materialization policy before covered scans and live directory reads. A forced policy refusal stops before opening the fixture. A signed-helper comparison verifies the unavailable live response and unchanged saved scan and fixture files. [Verification and limits](qa/native-local-read-policy-606.md).
 - [x] Build 525 fixes FAT32 allocation and size-filtered results after a rescan. Signed package checks cover the older saved result, live directory reads and ExFAT/APFS parity. [Verification and performance cost](qa/native-fat32-allocation-525.md).
 - [ ] Cover physical media and provider or network disconnections that do not use the same mount event.
 - [x] Build 485 rejects live folder reads and ordinary review actions when a bound source has changed. Stored data remains readable. A partial multi-item operation keeps earlier receipts. [Verification and remaining physical-device scope](qa/native-detached-source-485.md).

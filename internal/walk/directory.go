@@ -38,7 +38,9 @@ func VisitDirectory(ctx context.Context, root, relative string, visit func(Direc
 	if !filepath.IsLocal(relative) {
 		return os.ErrInvalid
 	}
-	preventMaterialization()
+	if err := preventMaterialization(); err != nil {
+		return err
+	}
 	before, err := os.Lstat(root)
 	if err != nil {
 		return err

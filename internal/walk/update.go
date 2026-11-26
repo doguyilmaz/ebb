@@ -27,6 +27,9 @@ func UpdateWith(ctx context.Context, t *tree.Tree, dirs, subtrees []string, opt 
 	root := t.RootPath()
 	ioRoot := root
 	if opt.ExpectedRootIdentity == "" {
+		if err := preventMaterialization(); err != nil {
+			return nil, err
+		}
 		if resolved, err := filepath.EvalSymlinks(root); err == nil {
 			ioRoot = resolved
 		}

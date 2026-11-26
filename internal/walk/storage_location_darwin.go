@@ -4,13 +4,6 @@ package walk
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
-#include <sys/resource.h>
-
-static int ebb_storage_policy(void) {
-    if (setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES,
-        IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) != 0) return errno;
-    return 0;
-}
 static int ebb_storage_directory_open(const char *path) {
     int fd = open(path, O_RDONLY | O_DIRECTORY | O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW_ANY);
     return fd < 0 ? -errno : fd;
@@ -30,8 +23,8 @@ import (
 
 func observeStorageFolder(path string) (StorageFolder, error) {
 	// Fail closed if the no-materialization policy could not be established.
-	if code := C.ebb_storage_policy(); code != 0 {
-		return StorageFolder{}, syscall.Errno(code)
+	if err := preventMaterialization(); err != nil {
+		return StorageFolder{}, err
 	}
 	stamp, err := inspectionLocationStat(path)
 	if err != nil {

@@ -245,12 +245,18 @@ func start(ctx context.Context, opt Options, paths []string) (*Session, error) {
 	// the tree keeps the name the caller used.
 	ioRoot := root
 	if bound == nil {
+		if err := preventMaterialization(); err != nil {
+			return nil, err
+		}
 		st, err := os.Stat(root)
 		if err != nil {
 			return nil, err
 		}
 		if !st.IsDir() {
 			return nil, fmt.Errorf("%s is not a directory", root)
+		}
+		if statFields(st.Sys().(*syscall.Stat_t)).flags&sfDataless != 0 {
+			return nil, errors.New("download this folder in Finder before scanning it")
 		}
 		if resolved, err := filepath.EvalSymlinks(root); err == nil {
 			ioRoot = resolved

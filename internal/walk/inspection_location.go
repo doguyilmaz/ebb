@@ -57,7 +57,9 @@ func readInspectionLocationWithPurpose(ctx context.Context, path string, stat fu
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || len(path) > 4096 || !utf8.ValidString(path) || strings.ContainsRune(path, 0) {
 		return InspectionLocation{}, errors.New("inspection needs a bounded plain absolute path")
 	}
-	preventMaterialization()
+	if err := preventMaterialization(); err != nil {
+		return InspectionLocation{}, err
+	}
 	readInfo := os.Lstat
 	if parent {
 		readInfo = os.Stat

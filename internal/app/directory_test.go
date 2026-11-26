@@ -2,10 +2,42 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestChildrenReportsAnUnavailableLiveFolderAndKeepsTheSavedChildren(t *testing.T) {
+	a, root := testApp(t)
+	t.Cleanup(func() { <-a.BeginShutdown() })
+	ctx := context.Background()
+	folder := filepath.Join(root, "Current")
+	write(t, filepath.Join(folder, "recorded.bin"), 2<<20)
+	write(t, filepath.Join(folder, "small.txt"), 128)
+	saved, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil || saved.Meta.RootIdentity != "" {
+		t.Fatalf("expected an unbound fixture: %v", err)
+	}
+	children, err := a.ChildrenContext(ctx, folder, 10, true)
+	if err != nil || len(children.Items) != 1 || len(children.Small) != 1 || children.Small[0].Name != "small.txt" {
+		t.Fatalf("live children: %+v, %v", children, err)
+	}
+	if err := os.Rename(folder, filepath.Join(root, "Offline fixture")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChildrenContext(ctx, folder, 10, true); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unavailable live folder: %v", err)
+	}
+	current, err := a.Last()
+	if err != nil || current.Meta.ID != saved.Meta.ID {
+		t.Fatalf("saved scan changed after a failed read: %v", err)
+	}
+	recorded, err := a.ChildrenContext(ctx, folder, 10, false)
+	if err != nil || len(recorded.Items) != 1 || recorded.Items[0].Name != "recorded.bin" || len(recorded.Small) != 0 {
+		t.Fatalf("saved children: %+v, %v", recorded, err)
+	}
+}
 
 func TestDirectoryRanksStoredAndLiveRowsAndKeepsTheirEvidence(t *testing.T) {
 	a, root := testApp(t)

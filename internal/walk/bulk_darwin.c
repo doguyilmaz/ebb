@@ -155,13 +155,19 @@ int ebb_bulk(int fd, char *buf, size_t cap, ebb_entry *out, int outcap,
 	return n;
 }
 
-void ebb_prevent_materialization(void) {
-	/* Never download iCloud files or folders just because a scan looked. */
-	setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF);
+int ebb_prevent_materialization(void) {
+	if (setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES,
+			IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) != 0) {
+		return errno ? errno : EIO;
+	}
+	if (getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS)
+			!= IOPOL_MATERIALIZE_DATALESS_FILES_OFF) {
+		return EIO;
+	}
+	return 0;
 }
 
 int ebb_set_iopolicy(int throttle) {
-	ebb_prevent_materialization();
 	return setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_PROCESS, throttle ? IOPOL_THROTTLE : IOPOL_UTILITY);
 }
 

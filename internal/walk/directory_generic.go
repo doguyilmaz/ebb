@@ -12,7 +12,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
-func preventMaterialization() {}
+func preventMaterialization() error { return nil }
 
 func visitBoundDirectory(context.Context, *boundScanRoot, string, func(DirectoryEntry) error) error {
 	return ErrScanRootBindingUnsupported

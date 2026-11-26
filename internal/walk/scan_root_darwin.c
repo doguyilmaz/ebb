@@ -1,15 +1,15 @@
 #include "scan_root_darwin.h"
+#include "bulk_darwin.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
 #include <sys/attr.h>
-#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 int ebb_scan_root_open(const char *path, int metadata_only) {
-    if (setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES,
-        IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF) != 0) return -errno;
+    int policy = ebb_prevent_materialization();
+    if (policy != 0) return -policy;
     int flags = (metadata_only ? O_EVTONLY : O_RDONLY | O_DIRECTORY)
         | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW_ANY;
     int fd = open(path, flags);

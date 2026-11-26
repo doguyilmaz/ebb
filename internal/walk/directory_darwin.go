@@ -7,6 +7,7 @@ import "C"
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"syscall"
 	"unsafe"
@@ -15,7 +16,14 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func preventMaterialization() { C.ebb_prevent_materialization() }
+var preventMaterialization = disableMaterialization
+
+func disableMaterialization() error {
+	if code := C.ebb_prevent_materialization(); code != 0 {
+		return fmt.Errorf("verify automatic cloud downloads are disabled: %w", syscall.Errno(code))
+	}
+	return nil
+}
 
 func visitBoundDirectory(ctx context.Context, root *boundScanRoot, relative string, visit func(DirectoryEntry) error) error {
 	fd, err := unix.Openat(root.fd, relative, openFlags|syscall.O_NONBLOCK, 0)
@@ -34,7 +42,17 @@ func visitBoundDirectory(ctx context.Context, root *boundScanRoot, relative stri
 	return visitDirectory(ctx, nil, f, visit)
 }
 
-func visitDirectory(ctx context.Context, _ *os.Root, f *os.File, visit func(DirectoryEntry) error) error {
+func visitDirectory(ctx context.Context, unbound *os.Root, f *os.File, visit func(DirectoryEntry) error) error {
+	// A bound caller has already checked the opened descriptor.
+	if unbound != nil {
+		var info syscall.Stat_t
+		if err := syscall.Fstat(int(f.Fd()), &info); err != nil {
+			return err
+		}
+		if info.Flags&sfDataless != 0 {
+			return ErrStorageMetadataUnavailable
+		}
+	}
 	// A per-request fixed scratch avoids retaining one entire directory and
 	// bounds memory even when clients browse different folders concurrently.
 	sc := scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}

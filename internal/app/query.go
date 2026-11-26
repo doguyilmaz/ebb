@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -201,32 +200,18 @@ func (a *App) ChildrenContext(ctx context.Context, path string, limit int, small
 		}
 	}
 	if small && t.Node(id).Kind == tree.KindDir {
-		if r.Meta.RootIdentity != "" {
-			rel, err := filepath.Rel(t.RootPath(), t.Path(id))
-			if err != nil {
-				return api.ChildrenResponse{}, err
+		rel, err := filepath.Rel(t.RootPath(), t.Path(id))
+		if err != nil {
+			return api.ChildrenResponse{}, err
+		}
+		err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
+			if e.Err == nil && e.Kind != tree.KindDir && !stored[e.Name] {
+				out.Small = append(out.Small, api.SmallFile{Name: e.Name, Size: e.Logical, Modified: e.Modified})
 			}
-			err = r.visitDirectory(ctx, rel, func(e walk.DirectoryEntry) error {
-				if e.Err == nil && e.Kind != tree.KindDir && !stored[e.Name] {
-					out.Small = append(out.Small, api.SmallFile{Name: e.Name, Size: e.Logical, Modified: e.Modified})
-				}
-				return nil
-			})
-			if err != nil {
-				return api.ChildrenResponse{}, err
-			}
-		} else {
-			des, _ := os.ReadDir(t.Path(id))
-			for _, de := range des {
-				if de.IsDir() || stored[de.Name()] {
-					continue
-				}
-				info, err := de.Info()
-				if err != nil {
-					continue
-				}
-				out.Small = append(out.Small, api.SmallFile{Name: de.Name(), Size: uint64(info.Size()), Modified: info.ModTime().Unix()})
-			}
+			return nil
+		})
+		if err != nil {
+			return api.ChildrenResponse{}, err
 		}
 		slices.SortFunc(out.Small, func(x, y api.SmallFile) int { return cmp.Compare(y.Size, x.Size) })
 		out.Small = out.Small[:min(len(out.Small), limit)]

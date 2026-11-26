@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"sync"
@@ -215,13 +216,24 @@ func (s *Server) tree(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) children(_ http.ResponseWriter, r *http.Request) (any, error) {
-	out, err := s.app.ChildrenContext(r.Context(), r.URL.Query().Get("path"), intParam(r, "limit", 500, 1, 5000), r.URL.Query().Get("small") == "1")
+	small := r.URL.Query().Get("small") == "1"
+	out, err := s.app.ChildrenContext(r.Context(), r.URL.Query().Get("path"), intParam(r, "limit", 500, 1, 5000), small)
+	if small {
+		return out, liveDirectoryError(err)
+	}
 	return out, pathError(err)
 }
 
 func (s *Server) directory(_ http.ResponseWriter, r *http.Request) (any, error) {
 	out, err := s.app.Directory(r.Context(), r.URL.Query().Get("path"), r.URL.Query().Get("q"), intParam(r, "limit", 2000, 1, 5000))
-	return out, pathError(err)
+	return out, liveDirectoryError(err)
+}
+
+func liveDirectoryError(err error) error {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, walk.ErrStorageMetadataUnavailable) {
+		return coded(http.StatusConflict, "scan-location-unavailable", "This folder cannot be read right now. Check that it is available locally and try again.")
+	}
+	return pathError(err)
 }
 
 func (s *Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
