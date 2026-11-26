@@ -5,7 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/api"
+	"github.com/doguyilmaz/ebb/internal/volume"
 )
 
 func TestChildrenReportsAnUnavailableLiveFolderAndKeepsTheSavedChildren(t *testing.T) {
@@ -99,5 +103,55 @@ func TestDirectoryRanksStoredAndLiveRowsAndKeepsTheirEvidence(t *testing.T) {
 	retired, err := a.Directory(ctx, dir, "withdrawn", 1)
 	if err != nil || len(retired.Items) != 1 || retired.Items[0].Path != withdrawn {
 		t.Fatalf("saved row must remain readable: %+v, %v", retired, err)
+	}
+}
+
+func TestDirectoryRanksDirectFirmlinksByTheirDisplayedPaths(t *testing.T) {
+	a, root := testApp(t)
+	t.Cleanup(func() { <-a.BeginShutdown() })
+	ctx := context.Background()
+	data := filepath.Join(root, "Fixture Data")
+	for _, name := range []string{"Alpha Local", "Book Alias", "Studio Alias", "Tools Local"} {
+		if err := os.MkdirAll(filepath.Join(data, name), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved, err := a.Scan(ctx, ScanOptions{Root: data, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := filepath.Join(root, "firmlinks")
+	if err := os.WriteFile(table, []byte("/Book Alias\tBook Alias\n/Studio Alias\tStudio Alias\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	recordedRoot := saved.Tree.RootPath()
+	a.Links = volume.LoadFirmlinks(table, recordedRoot)
+	var expected []api.Item
+	for _, id := range saved.Tree.Children(saved.Tree.Root()) {
+		node := saved.Tree.Node(id)
+		expected = append(expected, api.Item{Path: a.Links.Display(saved.Tree.Path(id)), Alloc: node.Alloc})
+	}
+	if len(expected) != 4 {
+		t.Fatalf("expected four recorded child folders, got %+v", expected)
+	}
+	slices.SortFunc(expected, func(a, b api.Item) int {
+		if directoryBefore(a, b) {
+			return -1
+		}
+		if directoryBefore(b, a) {
+			return 1
+		}
+		return 0
+	})
+	for _, limit := range []int{1, 2, 4} {
+		got, err := a.Directory(ctx, recordedRoot, "", limit)
+		if err != nil || len(got.Items) != limit || got.Total != 4 || got.Matched != 4 || got.Truncated != (limit < 4) {
+			t.Fatalf("directory limit %d: %+v, %v", limit, got, err)
+		}
+		for index, item := range got.Items {
+			if item.Path != expected[index].Path || item.Alloc != expected[index].Alloc {
+				t.Fatalf("directory rank %d with limit %d: %+v, want %+v", index, limit, item, expected[index])
+			}
+		}
 	}
 }

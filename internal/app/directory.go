@@ -44,8 +44,17 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 			heap.Fix(kept, 0)
 		}
 	}
+	canRank := func(alloc uint64) bool {
+		return kept.Len() < limit || alloc >= (*kept)[0].Alloc
+	}
 	notes := a.Notes()
 	children := r.Tree.Children(id)
+	// A direct child's recorded path uses this same prefix. Preserve the
+	// full display-path tie breaker, including firmlinks that start below real.
+	recordedPrefix := real + "/"
+	if id == r.Tree.Root() {
+		recordedPrefix = strings.TrimSuffix(real, "/") + "/"
+	}
 	// Each live entry is a direct child of this directory. Index the saved
 	// names once instead of walking the tree for each live name.
 	stored := make(map[string]struct{}, len(children))
@@ -55,8 +64,8 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 		}
 		n := r.Tree.Node(child)
 		stored[n.Name] = struct{}{}
-		if matches(n.Name) {
-			add(api.Item{Path: a.Links.Display(r.Tree.Path(child)), Alloc: n.Alloc}, child)
+		if matches(n.Name) && canRank(n.Alloc) {
+			add(api.Item{Path: a.Links.Display(recordedPrefix + n.Name), Alloc: n.Alloc}, child)
 		}
 	}
 	rel, err := filepath.Rel(r.Tree.RootPath(), real)
@@ -75,7 +84,7 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 			out.Changed++
 			return nil
 		}
-		if matches(e.Name) {
+		if matches(e.Name) && canRank(e.Alloc) {
 			add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}, tree.None)
 		}
 		return nil
