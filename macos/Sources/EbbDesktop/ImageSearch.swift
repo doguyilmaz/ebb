@@ -140,8 +140,7 @@ final class ImageSearch: ObservableObject {
     private func previewOwner(_ request: DuplicatePreviewRequest, id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
         guard let (job, result) = activePreviewCatalog(id: id), request.page > 0,
               request.page <= (result.comparison.pdfPageCount ?? 1) else { throw DuplicatePreviewError.unverified }
-        let base = request.selectingPage(1).selectingResolution(.thumbnail)
-        guard base == result.comparison.reference || result.comparison.ranked.contains(where: { $0.candidate == base }) else { throw DuplicatePreviewError.unverified }
+        guard result.containsPreviewSource(request) else { throw DuplicatePreviewError.unverified }
         return (job, result)
     }
     private static func checkPreview(_ request: DuplicatePreviewRequest, owner: ImageSearchJob, result: ImageCatalogComparisonResult) async throws {

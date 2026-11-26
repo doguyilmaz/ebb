@@ -5,6 +5,60 @@ import XCTest
 
 @MainActor
 final class ImageSearchPreviewOwnershipTests: XCTestCase {
+    func testPreviewMembershipAgreesWithExactRequestEqualityAtTheCatalogLimit() throws {
+        let request = ImageCatalogRequest(id: String(repeating: "a", count: 32), path: ImageSearchLayoutFixture.folder)
+        let result = ImageSearchLayoutFixture.result(request, count: 19_998)
+        let last = try XCTUnwrap(result.comparison.ranked.last?.candidate)
+        let changed = [
+            DuplicatePreviewRequest(path: last.path, logicalBytes: last.logicalBytes + 1, modified: last.modified, resultTime: last.resultTime, stamp: last.stamp),
+            DuplicatePreviewRequest(path: last.path, logicalBytes: last.logicalBytes, modified: last.modified + 1, resultTime: last.resultTime, stamp: last.stamp),
+            DuplicatePreviewRequest(path: last.path, logicalBytes: last.logicalBytes, modified: last.modified, resultTime: "retired", stamp: last.stamp),
+            DuplicatePreviewRequest(path: last.path, logicalBytes: last.logicalBytes, modified: last.modified, resultTime: last.resultTime),
+            DuplicatePreviewRequest(path: result.summary.root + "/empty.png", logicalBytes: last.logicalBytes, modified: last.modified, resultTime: last.resultTime)
+        ]
+        let accepted = [result.comparison.reference, last, last.selectingPage(2).selectingResolution(.inspection)]
+        for item in accepted { XCTAssertTrue(result.containsPreviewSource(item)) }
+        for item in changed { XCTAssertFalse(result.containsPreviewSource(item)) }
+
+        guard ProcessInfo.processInfo.environment["EBB_MEASURE_PREVIEW_LOOKUP"] == "1" else { return }
+        let queries = Array(accepted.dropFirst()) + changed
+        func linear(_ item: DuplicatePreviewRequest) -> Bool {
+            let source = item.selectingPage(1).selectingResolution(.thumbnail)
+            return result.comparison.reference == source || result.comparison.ranked.contains { $0.candidate == source }
+        }
+        func measure(_ lookup: (DuplicatePreviewRequest) -> Bool) -> (count: Int, nanoseconds: UInt64) {
+            let start = DispatchTime.now().uptimeNanoseconds
+            var found = 0
+            for _ in 0..<20 { for query in queries where lookup(query) { found += 1 } }
+            return (found, DispatchTime.now().uptimeNanoseconds - start)
+        }
+        for _ in 0..<5 {
+            let old = measure(linear), new = measure(result.containsPreviewSource)
+            XCTAssertEqual(old.count, new.count)
+            print("PREVIEW_LOOKUP candidates=\(result.comparison.ranked.count) requests=\(queries.count * 20) linear_ns=\(old.nanoseconds) indexed_ns=\(new.nanoseconds)")
+        }
+    }
+
+    func testOnlyTheExactRankedRequestReachesTheCatalog() async throws {
+        let (store, client) = try await ImageSearchLayoutFixture.store()
+        let owner = store.imageSearch
+        let result = try XCTUnwrap(owner.phase.displayed)
+        let candidate = try XCTUnwrap(result.comparison.ranked.last?.candidate)
+        let wrongStamp = DuplicatePreviewRequest(path: candidate.path, logicalBytes: candidate.logicalBytes,
+            modified: candidate.modified, resultTime: candidate.resultTime)
+        do { _ = try await owner.loadPreview(wrongStamp, resultID: result.id); XCTFail("Request without its recorded stamp was admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
+        do { _ = try await owner.loadPreview(candidate.selectingPage(2), resultID: result.id); XCTFail("A second image page was admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
+        let rejected = await client.checkCount()
+        XCTAssertEqual(rejected, 0)
+        do { _ = try await owner.loadPreview(candidate.selectingResolution(.inspection), resultID: result.id); XCTFail("Fixture should refuse its catalog check") }
+        catch { XCTAssertEqual(error as? EbbClientError, .invalidResponse) }
+        let accepted = await client.checkCount()
+        XCTAssertEqual(accepted, 1)
+        await store.stop()
+    }
+
     func testStopDrainsInFlightPreviewBeforeRetiringItsCatalog() async throws {
         let (store, client) = try await ImageSearchLayoutFixture.store()
         let owner = store.imageSearch
