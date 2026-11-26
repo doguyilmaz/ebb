@@ -5,6 +5,32 @@ import XCTest
 
 @MainActor
 final class QuickActionsCoordinatorTests: XCTestCase {
+    func testReopenSeedsTheFocusStyleWithoutReplacingTheHostedPanel() throws {
+        let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
+        let coordinator = QuickActionsCoordinator(store: store, popover: popover)
+        defer { coordinator.detach(); window.contentView = nil }
+        let button = NSButton(); window.contentView = button
+        let controller = try XCTUnwrap(popover.contentViewController as? NSHostingController<QuickActionsPanel>)
+        let input = controller.rootView.input
+
+        coordinator.toggle(button, inputEvent: .keyUp)
+        XCTAssertTrue(input.usesKeyboard, "Keyboard opening shows the first focus outline")
+        XCTAssertTrue(input.forwardingWindow === window)
+        coordinator.toggle(button, inputEvent: .keyUp)
+        popover.finishClosing()
+        XCTAssertNil(input.forwardingWindow)
+
+        coordinator.toggle(button, inputEvent: .leftMouseUp)
+        XCTAssertFalse(input.usesKeyboard, "Pointer opening discards the earlier keyboard appearance")
+        XCTAssertTrue(popover.contentViewController === controller, "Keep the user's task group across openings")
+
+        input.usesKeyboard = true
+        coordinator.toggle(button, inputEvent: .leftMouseUp)
+        XCTAssertTrue(input.usesKeyboard, "Closing the visible popover must not reseed its focus appearance")
+        popover.finishClosing()
+        XCTAssertNil(input.forwardingWindow)
+    }
+
     func testFirstScanLocationOpensOnlyAfterThePopoverCloses() throws {
         let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
         let coordinator = QuickActionsCoordinator(store: store, popover: popover)

@@ -5,7 +5,7 @@ struct WorkspaceNavigation: View {
 
     @Binding var selection: SidebarSection
     @FocusState private var focused: Control?
-    @State private var usesKeyboard = false
+    @StateObject private var input = WindowKeyboardInput.State()
     @StateObject private var state: WorkspaceNavigationState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -21,7 +21,7 @@ struct WorkspaceNavigation: View {
                     Text("Tools").font(.system(size: 13, weight: .semibold))
                 }.frame(height: 30).padding(.top, 8).padding(.bottom, 2)
                 Button {
-                    let transferFocus = usesKeyboard && focused == .back
+                    let transferFocus = input.usesKeyboard && focused == .back
                     EbbMotion.fade(reduceMotion: reduceMotion) {
                         let destination = state.returnToMain()
                         selection = destination
@@ -32,7 +32,7 @@ struct WorkspaceNavigation: View {
                         Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
                         Text("Back").font(.system(size: 12, weight: .medium))
                     }.foregroundStyle(EbbTheme.ink).frame(width: 74, height: 28)
-                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: usesKeyboard && focused == .back))
+                }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, focused: input.usesKeyboard && focused == .back))
                     .focused($focused, equals: .back).modifier(QuietFocusStyle())
                     .accessibilityIdentifier("workspace.navigation.back")
                     .help("Back to " + state.returnSection.rawValue).accessibilityLabel("Back to " + state.returnSection.rawValue)
@@ -49,7 +49,7 @@ struct WorkspaceNavigation: View {
             Spacer(minLength: 8)
             if !state.showsTools {
                 item(nil, symbol: "ellipsis.circle", title: "More", height: 52) {
-                    let transferFocus = usesKeyboard && focused == .more
+                    let transferFocus = input.usesKeyboard && focused == .more
                     EbbMotion.fade(reduceMotion: reduceMotion) {
                         state.showTools(from: selection)
                         focused = transferFocus ? .back : nil
@@ -61,7 +61,7 @@ struct WorkspaceNavigation: View {
                 .padding(.bottom, 12)
         }.frame(width: 88).frame(maxHeight: .infinity)
             .background(SidebarMaterial().ignoresSafeArea())
-            .background(WorkspaceNavigationInput(usesKeyboard: $usesKeyboard).frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
             .overlay(alignment: .trailing) { WorkspaceDivider(axis: .vertical) }
             .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: state.showsTools)
             .onAppear { state.selectionChanged(selection) }
@@ -80,7 +80,7 @@ struct WorkspaceNavigation: View {
                 Text(title).font(.system(size: 12, weight: selected ? .semibold : .medium)).lineLimit(1)
             }.foregroundStyle(EbbTheme.ink)
                 .frame(width: 74, height: height)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: usesKeyboard && focused == control))
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, selected: selected, focused: input.usesKeyboard && focused == control))
             .focused($focused, equals: control)
             .modifier(QuietFocusStyle())
         if let section {

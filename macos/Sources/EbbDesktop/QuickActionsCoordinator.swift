@@ -6,6 +6,7 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
     private weak var store: EbbStore?
     private weak var owner: NSWindow?
     private let popover: NSPopover
+    private let input = WindowKeyboardInput.State()
     private var pending: QuickActionDestination?
     private var detached = false
 
@@ -13,13 +14,19 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
         self.store = store; self.popover = popover
         super.init()
         popover.behavior = .transient; popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: QuickActionsPanel(store: store) { [weak self] in self?.choose($0) })
+        popover.contentViewController = NSHostingController(rootView: QuickActionsPanel(store: store, input: input) { [weak self] in self?.choose($0) })
     }
     @objc func toggle(_ button: NSButton) {
+        toggle(button, inputEvent: NSApp?.currentEvent?.type)
+    }
+
+    func toggle(_ button: NSButton, inputEvent: NSEvent.EventType?) {
         guard !detached else { return }
         if popover.isShown { popover.performClose(nil); return }
         guard let window = button.window, window.attachedSheet == nil else { return }
         owner = window; pending = nil
+        input.forwardingWindow = window
+        input.usesKeyboard = inputEvent == .keyDown || inputEvent == .keyUp
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if let view = popover.contentViewController?.view {
             view.layoutSubtreeIfNeeded(); popover.contentSize = view.fittingSize
@@ -41,6 +48,7 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard notification.object as? NSPopover === popover, !detached else { return }
         let destination = pending; pending = nil
+        input.forwardingWindow = nil
         guard let store, let owner, owner.isVisible, owner.attachedSheet == nil else { return }
         // Native dismissal completion, not a timer, admits any following sheet.
         if case .search = destination { store.commandSearchOwner = owner }
@@ -48,6 +56,7 @@ final class QuickActionsCoordinator: NSObject, NSPopoverDelegate {
     }
     func detach() {
         detached = true; pending = nil; popover.delegate = nil
+        input.forwardingWindow = nil
         popover.animates = false; popover.performClose(nil)
         popover.contentViewController = nil; owner = nil; store = nil
     }

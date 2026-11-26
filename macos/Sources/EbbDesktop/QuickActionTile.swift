@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QuickActionTile: View {
     let action: WorkspaceQuickAction
+    let usesKeyboard: Bool
     let choose: () -> Void
     @FocusState private var focused: Bool
 
@@ -19,7 +20,7 @@ struct QuickActionTile: View {
                     .foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .padding(12)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, focused: focused))
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 10, focused: usesKeyboard && focused))
             .focused($focused).modifier(QuietFocusStyle())
             .frame(height: 76).help(action.searchHint)
             .accessibilityLabel(action.title).accessibilityHint(action.searchHint)

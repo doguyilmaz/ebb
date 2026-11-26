@@ -11,6 +11,7 @@ struct WorkspaceQuickActionsMenu: NSViewRepresentable {
         button.toolTip = "Choose a task for your files, apps or Mac"
         button.setAccessibilityLabel("Quick actions")
         button.setAccessibilityTitle("Quick actions")
+        button.setAccessibilityIdentifier("quick-actions.open")
         button.setContentHuggingPriority(.required, for: .horizontal)
         return button
     }

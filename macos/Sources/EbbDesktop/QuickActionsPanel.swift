@@ -3,12 +3,15 @@ import SwiftUI
 struct QuickActionsPanel: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var live: LiveScanState
+    @ObservedObject private(set) var input: WindowKeyboardInput.State
     let choose: (QuickActionDestination) -> Void
     @State var selectedGroup: QuickActionGroup = .space
 
-    init(store: EbbStore, choose: @escaping (QuickActionDestination) -> Void, selectedGroup: QuickActionGroup = .space) {
+    init(store: EbbStore, input: WindowKeyboardInput.State = .init(), choose: @escaping (QuickActionDestination) -> Void,
+         selectedGroup: QuickActionGroup = .space) {
         self.store = store
         live = store.liveScan
+        self.input = input
         self.choose = choose
         _selectedGroup = State(initialValue: selectedGroup)
     }
@@ -26,7 +29,7 @@ struct QuickActionsPanel: View {
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer(minLength: 0)
-                QuickActionSearchButton { choose(.search) }
+                QuickActionSearchButton(usesKeyboard: input.usesKeyboard) { choose(.search) }
             }.padding(.horizontal, 6)
             Picker("Quick action group", selection: $selectedGroup) {
                 ForEach(QuickActionGroup.allCases) { group in
@@ -38,7 +41,7 @@ struct QuickActionsPanel: View {
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 32, alignment: .topLeading)
                     .padding(.horizontal, 6)
                 ForEach(selectedGroup.actions) { action in
-                    QuickActionTile(action: action) { choose(.task(action)) }
+                    QuickActionTile(action: action, usesKeyboard: input.usesKeyboard) { choose(.task(action)) }
                 }
             }.frame(height: 272)
             WorkspaceDivider()
@@ -63,5 +66,6 @@ struct QuickActionsPanel: View {
                 }.buttonStyle(.borderless)
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 6)
         }.padding(16).frame(width: 440).foregroundStyle(EbbTheme.ink).background(EbbTheme.panel).tint(EbbTheme.tide)
+            .background(WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
