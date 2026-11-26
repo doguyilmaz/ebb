@@ -193,6 +193,8 @@ def run_owned(engine, scratch, owner):
                     check(location is not None and location.get("relation") == "entitlement" and location.get("shared") is True and location.get("state") == "kept" and "bytes" not in location, "declared shared group did not stay kept and unmeasured")
                 measured = {item["path"] for item in locations if item["state"] == "measured" and "bytes" in item and "alloc" in item and not item.get("reason") and not item.get("shared") and not item.get("uncertain")}
                 check({str(app), str(preferences), str(cache)} <= measured, "fixture related locations were not eligible measurements")
+                check(all(re.fullmatch(r"[a-f0-9]{64}", item.get("observationRevision", "")) if item["path"] in measured
+                          else "observationRevision" not in item for item in locations), "location observations did not match eligible measurements")
                 kept_agent = next((item for item in locations if item["path"] == str(conflicting_agent)), None)
                 check(kept_agent is not None and kept_agent.get("state") == "kept" and kept_agent.get("uncertain") is True, "a filename match admitted a LaunchAgent for another app")
                 if label_conflict is None:
@@ -342,14 +344,35 @@ def run_owned(engine, scratch, owner):
             result["checks"].append("exact sfl2/sfl3/sfl4 history, changed-list rejection, history-only Trash and byte-for-byte Undo; documents and other lists unchanged")
             identifier = inspect()
             stale = review(identifier, [preferences])
-            preferences.write_bytes(b"changed after the review")
+            def observation(inspection_id, path):
+                code, checked = request(base, token, "GET", "/apps/inspections/" + inspection_id)
+                check(code == 200 and checked.get("state") == "ready", "owned observation was unavailable")
+                return next(item for item in checked["report"]["locations"] if item["path"] == str(path))
+
+            original = observation(identifier, preferences)
+            stable = observation(identifier, cache)
+            unrelated = preferences.with_name("org.fixture.unrelated.plist")
+            unrelated.write_bytes(b"unselected")
+            repeated = inspect()
+            check(observation(repeated, preferences) == original and observation(repeated, cache) == stable,
+                  "an unrelated file changed the observed selections")
+            prior_preferences = scratch / "original-preferences"
+            preferences.rename(prior_preferences)
+            replacement = b"x" * len(expected[preferences])
+            preferences.write_bytes(replacement)
+            rechecked = inspect()
+            current = observation(rechecked, preferences)
+            check(current["bytes"] == original["bytes"] and current["observationRevision"] != original["observationRevision"],
+                  "same-size replacement retained the previous location revision")
+            check(observation(rechecked, cache) == stable, "replacement cleared an unrelated cache observation")
             code, changed = request(base, token, "POST", "/plans/" + stale["id"] + "/execute")
             check(code == 409 and changed.get("code") == "app-inspection-changed", "changed owned data was not refused")
-            check(app.exists() and preferences.exists(), "refused review changed fixture paths")
+            check(app.exists() and preferences.read_bytes() == replacement and prior_preferences.read_bytes() == expected[preferences]
+                  and unrelated.read_bytes() == b"unselected", "refused review changed fixture contents")
             code, _ = request(base, token, "POST", "/plans/" + stale["id"] + "/discard")
             check(code == 204, "stale fixture review was not discarded")
-            preferences.write_bytes(expected[preferences])
-            result["checks"].append("changed reviewed data refused without removal")
+            prior_preferences.replace(preferences)
+            result["checks"].append("same-size replacement changes its observation and retires the old review; unchanged selections remain stable")
             signed_review = review(inspect(), [preferences])
             sign([declared_group, "group.org.example.ebbAddedAfterReview"])
             code, changed_signature = request(base, token, "POST", "/plans/" + signed_review["id"] + "/execute")

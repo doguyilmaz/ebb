@@ -75,12 +75,71 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await state.stop(); withExtendedLifetime(secondObservation) {}
     }
 
+    func testRecheckRestoresOnlySelectionsWithUnchangedObservations() async throws {
+        let store = EbbStore()
+        let state = store.appInspection
+        let cache = "/Users/sample/Library/Caches/com.example.Studio"
+        let preferences = "/Users/sample/Library/Preferences/com.example.Studio.plist"
+        let support = "/Users/sample/Library/Application Support/com.example.Studio"
+        let legacy = "/Users/sample/Library/Logs/com.example.Studio"
+        let bundle = ApplicationInspectionLocation(path: app.path, role: "application", state: "measured",
+                                                   bytes: 4096, alloc: 4096, observationRevision: "bundle")
+        func item(_ path: String, revision: String?, relation: String = "identifier") -> ApplicationInspectionLocation {
+            .init(path: path, relation: relation, role: "data", state: "measured",
+                  bytes: 1024, alloc: 4096, observationRevision: revision)
+        }
+        let stable = item(cache, revision: "cache")
+        let legacyItem = item(legacy, revision: nil)
+        let client = AppInspectionFixtureClient(report: .init(application: app, locations: [
+            bundle, stable, item(preferences, revision: "old"), item(support, revision: "support"), legacyItem
+        ], complete: true))
+        func recheck(_ name: String) async {
+            state.inspect(app, client: client, paths: [])
+            let ready = expectation(description: name)
+            let observation = state.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+            await fulfillment(of: [ready], timeout: 2)
+            observation.cancel()
+        }
+
+        await recheck("First observation")
+        XCTAssertEqual(state.selected, [app.path, cache, preferences, support, legacy])
+        state.selected.remove(app.path)
+        let (host, window) = AppLibraryFixture.mount(
+            LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: app)
+                .background(EbbTheme.paper), size: CGSize(width: 610, height: 540))
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(outline(in: host))
+        let viewport = try XCTUnwrap(table.enclosingScrollView)
+        let frame = viewport.convert(viewport.bounds, to: host)
+        let updated = [bundle, stable, item(preferences, revision: "new"),
+                       item(support, revision: "support", relation: "documented"), legacyItem]
+        await client.setReport(.init(application: app, locations: updated, complete: true))
+        await recheck("Same application, changed observations")
+        XCTAssertEqual(state.selected, [cache])
+        XCTAssertEqual(state.phase.ready?.selectionChangeNotice, "3 earlier selections cleared")
+        XCTAssertEqual(state.phase.ready?.inventory.removablePaths, [app.path, cache, preferences, support, legacy])
+        host.layoutSubtreeIfNeeded()
+        XCTAssertTrue(outline(in: host) === table)
+        XCTAssertEqual(viewport.convert(viewport.bounds, to: host), frame)
+        let labels = ["3 earlier selections cleared", "Last check", "1 selected"]
+        let rendered = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(rendered[label], label) }
+
+        let updatedApp = ApplicationMetadata(name: app.name, bundleId: app.bundleId, path: app.path,
+                                             systemProtected: false, metadataRevision: String(repeating: "a", count: 64))
+        await client.setReport(.init(application: updatedApp, locations: updated, complete: true))
+        await recheck("Changed application with identical locations")
+        XCTAssertTrue(state.selected.isEmpty)
+        XCTAssertEqual(state.phase.ready?.selectionChangeNotice, "1 earlier selection cleared")
+        await store.stop()
+    }
+
     func testChangedReviewKeepsDraftThroughFailedRecheckAndRecovery() async throws {
         let longApp = ApplicationMetadata(name: "Archive Studio — Customer Research and Production 東京", bundleId: "com.example.Studio", path: app.path)
         let cache = "/Users/sample/Library/Caches/com.example.Studio"
         let report = ApplicationInspectionReport(application: longApp, locations: [
             .init(path: app.path, role: "application", state: "measured", bytes: 4096, alloc: 4096),
-            .init(path: cache, relation: "identifier", role: "data", state: "measured", bytes: 0, alloc: 0),
+            .init(path: cache, relation: "identifier", role: "data", state: "measured", bytes: 0, alloc: 0, observationRevision: "cache"),
             .init(path: "/Users/sample/Library/Preferences/com.example.Studio.plist", relation: "identifier", role: "data", state: "measured", bytes: 512, alloc: 4096),
             .init(path: "/Users/sample/Library/Group Containers/group.com.example.Studio", shared: true, role: "data", state: "kept"),
             .init(path: "/Users/sample/Library/Application Support/Studio", role: "data", state: "unavailable")

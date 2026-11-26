@@ -389,6 +389,7 @@ export interface InspectedLocation {
   bytes?: number | null;
   alloc?: number | null;
   reason?: string;
+  observationRevision?: string;
 }
 
 export interface CatalogueIssue {

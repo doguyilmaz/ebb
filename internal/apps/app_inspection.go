@@ -25,11 +25,12 @@ type InspectionOptions struct {
 
 type InspectedLocation struct {
 	RelatedLocation
-	Role   string  `json:"role"`  // application | data
-	State  string  `json:"state"` // measured | kept | unavailable
-	Bytes  *uint64 `json:"bytes,omitempty"`
-	Alloc  *uint64 `json:"alloc,omitempty"`
-	Reason string  `json:"reason,omitempty"`
+	Role                string  `json:"role"`  // application | data
+	State               string  `json:"state"` // measured | kept | unavailable
+	Bytes               *uint64 `json:"bytes,omitempty"`
+	Alloc               *uint64 `json:"alloc,omitempty"`
+	Reason              string  `json:"reason,omitempty"`
+	ObservationRevision string  `json:"observationRevision,omitempty"`
 }
 
 type InspectionSummary struct {
@@ -212,6 +213,9 @@ func inspectRelatedApplication(ctx context.Context, opt InspectionOptions, bundl
 					location.Reason = "Move this application to the Trash in Finder to request authorization."
 				}
 			}
+			if location.Reason == "" {
+				location.ObservationRevision = i.proofs[location.Path].ObservationRevision()
+			}
 			i.scopes[real] = res.Tree
 		}
 	}
@@ -384,7 +388,7 @@ func (i *Inspection) RetainedBytes() uint64 {
 		}
 	}
 	for _, location := range i.report.Locations {
-		bytes += uint64(512 + len(location.Path) + len(location.Reason) + location.OtherApplication.textBytes())
+		bytes += uint64(512 + len(location.Path) + len(location.Reason) + len(location.ObservationRevision) + location.OtherApplication.textBytes())
 	}
 	if components := i.report.Components; components != nil {
 		for _, item := range components.Items {

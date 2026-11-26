@@ -17,7 +17,7 @@ final class AbsentAppInspectionStateTests: XCTestCase {
     }
 
     func testObservedDataStartsEmptyPreservesExplicitRecheckChoiceAndResetsForNewCycle() async throws {
-        let report = ApplicationInspectionReport(application: app, locations: [ApplicationInspectionLocation(path: dataPath, relation: "identifier", role: "data", state: "measured", bytes: 4096, alloc: 4096)], complete: true, applicationMissing: true)
+        let report = ApplicationInspectionReport(application: app, locations: [ApplicationInspectionLocation(path: dataPath, relation: "identifier", role: "data", state: "measured", bytes: 4096, alloc: 4096, observationRevision: "historical-cache")], complete: true, applicationMissing: true)
         let client = AppInspectionFixtureClient(report: report), state = AppInspectionState()
         let first = ApplicationPresenceSelection(session: String(repeating: "a", count: 32), candidate: String(repeating: "b", count: 32))
         await check(state, client: client, selection: first)

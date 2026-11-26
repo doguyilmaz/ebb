@@ -17,7 +17,8 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         }
         let root = URL(fileURLWithPath: home), resolved = root.resolvingSymlinksInPath()
         let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
-        guard resolved.path.hasPrefix(temporary + "/") || resolved.path.hasPrefix("/private/tmp/") else {
+        let sharedTemporary = URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path
+        guard resolved.path.hasPrefix(temporary + "/") || resolved.path.hasPrefix(sharedTemporary + "/") else {
             XCTFail("Refusing a non-temporary fixture"); return
         }
         let token = try String(contentsOf: root.appendingPathComponent(".local/state/ebb/ui-token"), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -95,8 +96,19 @@ final class RemovedAppsIntegrationTests: XCTestCase {
         XCTAssertEqual(kept.node(for: helper).evidence.serviceLabel, helperLabel)
         XCTAssertFalse(ready.inventory.removablePaths.contains(helperPlist.path))
         XCTAssertTrue(store.appInspection.selected.isEmpty, "No absent-app data is preselected")
+        let revision = try XCTUnwrap(ready.report.locations.first { $0.path == data.path }?.observationRevision)
         store.appInspection.selected = [data.path]
-        await store.plan(PlanRequest(app: app.path, appPaths: store.appInspection.selected.sorted(), appInspection: ready.id, source: "native-left-behind"))
+        store.inspectRemovedApplication(candidate, force: true)
+        let refreshed = expectation(description: "Real recheck recognises the selected preference")
+        let refresh = store.appInspection.$phase.sink { phase in
+            if let latest = phase.ready, latest.id != ready.id { refreshed.fulfill() }
+        }
+        await fulfillment(of: [refreshed], timeout: 20); refresh.cancel()
+        let latest = try XCTUnwrap(store.appInspection.phase.ready)
+        XCTAssertNotEqual(latest.id, ready.id)
+        XCTAssertEqual(latest.report.locations.first { $0.path == data.path }?.observationRevision, revision)
+        XCTAssertEqual(store.appInspection.selected, [data.path])
+        await store.plan(PlanRequest(app: app.path, appPaths: store.appInspection.selected.sorted(), appInspection: latest.id, source: "native-left-behind"))
         XCTAssertNil(store.error)
         let plan = try XCTUnwrap(store.reviewPlan)
         XCTAssertTrue(plan.needsApproval)

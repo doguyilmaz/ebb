@@ -43,6 +43,13 @@ func TestNativeInspectionLocationBindsAncestorsWithoutUnrelatedSiblingChanges(t 
 	if err := proof.Revalidate(context.Background()); err != nil {
 		t.Fatal("unrelated directory metadata invalidated target", err)
 	}
+	same, err := ReadInspectionLocation(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revision := proof.ObservationRevision(); revision == "" || revision != same.ObservationRevision() {
+		t.Fatal("unrelated sibling changed the measured location revision")
+	}
 	if err := os.WriteFile(filepath.Join(path, "new-entry"), []byte("target changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -87,6 +94,16 @@ func TestNativeInspectionLocationRejectsClientProofAndChangedFile(t *testing.T) 
 	}
 	if proof.Revalidate(context.Background()) == nil {
 		t.Fatal("same-size/restored-mtime file changed unnoticed")
+	}
+	changed, err := ReadInspectionLocation(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revision := changed.ObservationRevision(); revision == "" || revision == proof.ObservationRevision() {
+		t.Fatal("same-size/restored-mtime change kept the previous revision")
+	}
+	if decoded.ObservationRevision() != "" {
+		t.Fatal("client supplied location has a revision")
 	}
 }
 

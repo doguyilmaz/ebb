@@ -11,11 +11,21 @@ final class RemovedAppsLayoutTests: XCTestCase {
         let (store, backend, feed, inspector) = try await fixture()
         addTeardownBlock { await backend.releaseAll(); await inspector.releaseWaits(); await store.stop(); feed.continuation.finish() }
         let entry = try XCTUnwrap(store.removedApps.selected)
+        let state = store.appInspection
+        let earlier = try XCTUnwrap(state.phase.ready?.inventory.removablePaths.first)
+        state.selected = [earlier]
         var frames: [String: CGRect] = [:]
-        for phase in ["ready", "refreshing"] {
+        for phase in ["ready", "refreshing", "rechecked"] {
             if phase == "refreshing" {
                 await inspector.holdNextWaits()
-                store.appInspection.inspect(entry.application, presence: try XCTUnwrap(store.removedApps.selection), client: inspector)
+                state.inspect(entry.application, presence: try XCTUnwrap(store.removedApps.selection), client: inspector)
+            } else if phase == "rechecked" {
+                let ready = expectation(description: "Earlier app checked again")
+                let observation = state.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+                await inspector.releaseWaits()
+                await fulfillment(of: [ready], timeout: 2)
+                observation.cancel()
+                XCTAssertTrue(state.selected.isEmpty)
             }
             for width in [CGFloat(569), 781] {
                 for dark in [false, true] {
@@ -27,6 +37,11 @@ final class RemovedAppsLayoutTests: XCTestCase {
                         XCTAssertGreaterThan(outline.visibleRect.height, 116)
                         XCTAssertEqual(scroll.scrollerStyle, .overlay)
                         XCTAssertEqual(scroll.verticalScroller?.controlSize, .small)
+                        if phase == "rechecked" {
+                            let notice = "1 earlier selection cleared"
+                            let rendered = try RenderedViewText.frames(in: host, labels: [notice])
+                            XCTAssertNotNil(rendered[notice], label)
+                        }
                         let actions = ["Earlier location", "App details", "Helpers", "Forget this app"]
                         let labels = try RenderedViewText.frames(in: host, labels: actions, region: CGRect(x: 0, y: host.isFlipped ? 90 : host.bounds.height - 145, width: width, height: 55))
                         let bounds = try actions.map { try XCTUnwrap(labels[$0], "Missing header action: \($0), \(label)") }

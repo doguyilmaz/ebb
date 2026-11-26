@@ -194,6 +194,7 @@ struct LiveInstalledAppDetail: View {
         if let displayed = phase.displayed {
             let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
             if phase.ready == nil { return "Previous check · " + date }
+            if let notice = displayed.selectionChangeNotice { return notice + " · Last check " + date }
             return "Last check · " + date
         }
         return "Checks this app directly · no disk scan needed"

@@ -16,12 +16,13 @@ actor AppInspectionFixtureClient: AppInspectionClient {
     private var holdFirst: Bool
     private var holdWaits = false
     private var startFailure: String?
-    private let reportOverride: ApplicationInspectionReport?
+    private var reportOverride: ApplicationInspectionReport?
     private let cancelGone: Bool
 
     init(holdFirstStart: Bool = false, startFailure: String? = nil, report: ApplicationInspectionReport? = nil, cancelGone: Bool = false) { holdFirst = holdFirstStart; self.startFailure = startFailure; reportOverride = report; self.cancelGone = cancelGone }
     func startedRequests() -> [ApplicationInspectionRequest] { requests }
     func setStartFailure(_ message: String?) { startFailure = message }
+    func setReport(_ report: ApplicationInspectionReport) { reportOverride = report }
     func waitForStarts(_ count: Int) async {
         if requests.count >= count { return }
         await withCheckedContinuation { startObservers.append((count, $0)) }
@@ -72,8 +73,8 @@ actor AppInspectionFixtureClient: AppInspectionClient {
         let path = requests.first { $0.id == id }?.path ?? reportOverride?.application.path ?? "/Applications/Unknown.app"
         let app = ApplicationMetadata(name: "Archive Studio — customer workspace 東京", bundleId: "com.example.Studio", version: "2.3.1", path: path, systemProtected: false)
         let report = reportOverride ?? ApplicationInspectionReport(application: app, locations: [
-            ApplicationInspectionLocation(path: path, role: "application", state: "measured", bytes: 734_003_200, alloc: 734_003_200),
-            ApplicationInspectionLocation(path: "/Users/sample/Library/Caches/com.example.Studio", relation: "identifier", role: "data", state: "measured", bytes: 0, alloc: 0),
+            ApplicationInspectionLocation(path: path, role: "application", state: "measured", bytes: 734_003_200, alloc: 734_003_200, observationRevision: "bundle"),
+            ApplicationInspectionLocation(path: "/Users/sample/Library/Caches/com.example.Studio", relation: "identifier", role: "data", state: "measured", bytes: 0, alloc: 0, observationRevision: "cache"),
             ApplicationInspectionLocation(path: "/Users/sample/Library/Group Containers/group.com.example.Studio", relation: "identifier", shared: true, keptBecause: "Shared with other apps and extensions.", role: "data", state: "kept")
         ], complete: true)
         let expires = Date().addingTimeInterval(300).ISO8601Format().replacingOccurrences(of: "Z", with: ".123456789Z")

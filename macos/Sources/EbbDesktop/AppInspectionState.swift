@@ -4,6 +4,29 @@ import SwiftUI
 
 @MainActor
 final class AppInspectionState: ObservableObject {
+    private struct Draft {
+        let application: ApplicationMetadata
+        let locations: [String: ApplicationInspectionLocation]
+
+        init(checked: AppInspectionReady, selected: Set<String>) {
+            application = checked.report.application
+            locations = checked.report.locations.reduce(into: [:]) { result, location in
+                if selected.contains(location.path), checked.inventory.removablePaths.contains(location.path) {
+                    result[location.path] = location
+                }
+            }
+        }
+
+        func restored(in checked: AppInspectionReady) -> Set<String> {
+            guard checked.report.application == application else { return [] }
+            return Set(checked.report.locations.lazy.filter { location in
+                location.observationRevision?.isEmpty == false &&
+                    locations[location.path] == location &&
+                    checked.inventory.removablePaths.contains(location.path)
+            }.map(\.path))
+        }
+    }
+
     @Published private(set) var phase: AppInspectionPhase = .idle
     @Published var selected: Set<String> = []
     private var job: AppInspectionJob?
@@ -11,7 +34,7 @@ final class AppInspectionState: ObservableObject {
     private var worker: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var revision = UUID()
-    private var choices: [String: Set<String>] = [:]
+    private var choices: [String: Draft] = [:]
     private var choiceOrder: [String] = []
     private var choiceKey: String?
     private(set) var presenceSelection: ApplicationPresenceSelection?
@@ -156,9 +179,15 @@ final class AppInspectionState: ObservableObject {
     }
 
     private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: String) {
+        var ready = ready
+        if let draft = choices[choiceKey] {
+            let retained = draft.restored(in: ready)
+            ready.clearedSelectionCount = draft.locations.count - retained.count
+            selected = retained
+        } else {
+            selected = ready.inventory.initialSelection
+        }
         phase = .ready(ready)
-        let initial = ready.inventory.initialSelection
-        selected = (choices[choiceKey] ?? initial).intersection(ready.inventory.removablePaths)
         expiry = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(min(86_400, max(0, ready.expires.timeIntervalSinceNow)) * 1_000_000_000)) }
             catch { return }
@@ -169,7 +198,7 @@ final class AppInspectionState: ObservableObject {
 
     private func rememberChoice() {
         guard let ready = phase.displayed, let choiceKey else { return }
-        choices[choiceKey] = selected.intersection(ready.inventory.removablePaths)
+        choices[choiceKey] = Draft(checked: ready, selected: selected)
         choiceOrder.removeAll { $0 == choiceKey }; choiceOrder.append(choiceKey)
         while choiceOrder.count > 32 { choices.removeValue(forKey: choiceOrder.removeFirst()) }
     }

@@ -142,7 +142,12 @@ struct RemovedAppDetail: View {
                 Image(systemName: "checkmark.circle").opacity(phase.isBusy || phase.ready == nil ? 0 : 1)
                 if phase.isBusy { ProgressView().controlSize(.small) }
             }.frame(width: 14, height: 14).foregroundStyle(EbbTheme.green)
-            Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(statusTitle).font(.system(size: 14, weight: .medium)).lineLimit(1).help(statusTitle)
+                if let notice = phase.ready?.selectionChangeNotice {
+                    Text(notice).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(notice)
+                }
+            }
             Spacer(minLength: 8)
             if let message = phase.failureDetails { AppInspectionFailureDetails(message: message) }
             Group {
