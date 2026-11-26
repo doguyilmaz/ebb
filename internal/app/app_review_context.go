@@ -59,10 +59,15 @@ func appReviewScope(plan *clean.Plan, report apps.InspectionSummary, links volum
 		if reason == "" {
 			reason = location.KeptBecause
 		}
+		disposition := "kept"
 		if reason == "" {
-			reason = "Not selected for this review."
+			if location.State == "measured" && location.Bytes != nil && location.Alloc != nil && !location.Shared && !location.Uncertain {
+				reason, disposition = "Not selected for this review.", "unselected"
+			} else {
+				reason = "This location was not verified for removal."
+			}
 		}
-		scope.Outside = append(scope.Outside, clean.AppReviewLocation{Path: location.Path, Reason: reason})
+		scope.Outside = append(scope.Outside, clean.AppReviewLocation{Path: location.Path, Reason: reason, Disposition: disposition})
 		listed[path] = true
 	}
 	return scope

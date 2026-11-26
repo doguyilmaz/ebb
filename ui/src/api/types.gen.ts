@@ -499,6 +499,7 @@ export interface PlanItem {
 export interface AppReviewLocation {
   path: string;
   reason: string;
+  disposition?: string;
 }
 
 export interface AppReviewScope {

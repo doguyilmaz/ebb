@@ -11,6 +11,7 @@ type AppReviewScope struct {
 }
 
 type AppReviewLocation struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
+	Path        string `json:"path"`
+	Reason      string `json:"reason"`
+	Disposition string `json:"disposition,omitempty"` // unselected | kept
 }

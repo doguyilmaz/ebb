@@ -185,12 +185,63 @@ final class AppReviewPresentationTests: XCTestCase {
             }
         }
 
-        let panel = PlanKeptLocationsView(paths: [kept.path], onClose: {}, title: "Outside this review", reasons: [kept.path: kept.reason])
+        let panel = PlanKeptLocationsView(appLocations: [kept], onClose: {})
         let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 820, height: 270))
         defer { window.contentView = nil }
         let labels = ["Back to items", "Outside this review", "Copy location", kept.path, kept.reason]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
+    }
+
+    func testOutsideReviewSeparatesProtectionFromSelectionAndSearchesRecordedEvidence() throws {
+        let legacy = try JSONDecoder().decode(AppReviewLocation.self, from: Data(
+            #"{"path":"/SampleDisk/Archive/Legacy Receipt","reason":"Earlier inspection reason."}"#.utf8))
+        XCTAssertNil(legacy.disposition)
+        let kept = AppReviewLocation(path: "/SampleDisk/Shared Team/Studio Cache", reason: "Shared with another app.", disposition: "kept")
+        let unselected = AppReviewLocation(path: "/SampleDisk/Private Team/Studio Cache", reason: "Not selected for this review.", disposition: "unselected")
+        let offscreen = AppReviewLocation(path: "/SampleDisk/Archive/Last Receipt", reason: "Current ownership unverified.", disposition: "kept")
+        let extras = (1...80).map { index in
+            AppReviewLocation(path: "/SampleDisk/Archive/Receipt \(index)", reason: "Unrecognized future disposition.", disposition: "future")
+        }
+        let locations = [unselected, kept, legacy] + extras + [offscreen]
+        for scheme in [ColorScheme.light, .dark] {
+            let (host, window) = AppLibraryFixture.mount(
+                PlanKeptLocationsView(appLocations: locations, onClose: {}).environment(\.colorScheme, scheme),
+                size: CGSize(width: 720, height: 474), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let action = try XCTUnwrap(field.action)
+            let baseline = host.convert(field.bounds, from: field)
+            func search(_ query: String, labels: [String]) throws -> [String: CGRect] {
+                field.stringValue = query
+                XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+                host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(host.convert(field.bounds, from: field), baseline)
+                return try RenderedViewText.frames(in: host, labels: labels)
+            }
+            let headings = ["Kept by ebb", "Not selected", "Other recorded locations"]
+            let initial = try RenderedViewText.frames(in: host, labels: headings + [kept.path, unselected.path, legacy.reason])
+            for heading in headings { XCTAssertNotNil(initial[heading], heading) }
+            for label in [kept.path, unselected.path, legacy.reason] { XCTAssertNotNil(initial[label], label) }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
+                    .appendingPathComponent("app-review-grouped-outside-\(scheme == .dark ? "dark" : "light").png"))
+            }
+            let protected = try search("ownership unverified", labels: ["1 of 84 locations", offscreen.path, kept.path, unselected.path])
+            XCTAssertNotNil(protected["1 of 84 locations"])
+            XCTAssertNotNil(protected[offscreen.path])
+            XCTAssertNil(protected[kept.path])
+            XCTAssertNil(protected[unselected.path])
+            let byPath = try search("Private Team", labels: [unselected.path, kept.path, unselected.reason])
+            XCTAssertNotNil(byPath[unselected.path])
+            XCTAssertNotNil(byPath[unselected.reason])
+            XCTAssertNil(byPath[kept.path])
+            let empty = "No matching locations or reasons"
+            XCTAssertNotNil(try search("No such evidence", labels: [empty])[empty])
+            XCTAssertNotNil(try search("", labels: [legacy.reason])[legacy.reason])
+        }
     }
 
     func testReviewShowsTheActualActionAndRecoveryAboveTheSameFooter() throws {

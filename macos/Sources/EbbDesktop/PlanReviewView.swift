@@ -110,8 +110,7 @@ struct PlanReviewView: View {
             .accessibilityHidden(readingOutsideAppReview)
             .overlay {
                 if readingOutsideAppReview, let scope = plan.appReview {
-                    PlanKeptLocationsView(paths: scope.outside.map(\.path), onClose: closeDetails,
-                        title: "Outside this review", reasons: Dictionary(scope.outside.map { ($0.path, $0.reason) }, uniquingKeysWith: { first, _ in first }))
+                    PlanKeptLocationsView(appLocations: scope.outside, onClose: closeDetails)
                         .transition(.opacity)
                 }
             }

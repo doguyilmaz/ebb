@@ -43,11 +43,11 @@ func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *t
 	if plan.AppReview == nil || plan.AppReview.Path != application || plan.AppReview.ApplicationMissing {
 		t.Fatalf("missing installed-app scope: %+v", plan.AppReview)
 	}
-	outside := map[string]string{}
+	outside := map[string]clean.AppReviewLocation{}
 	for _, location := range plan.AppReview.Outside {
-		outside[location.Path] = location.Reason
+		outside[location.Path] = location
 	}
-	if outside[application] == "" || outside[preferences] == "" || outside[container] != "" || outside[registration] != "" {
+	if outside[application].Disposition != "unselected" || outside[preferences].Disposition != "unselected" || outside[container].Path != "" || outside[registration].Path != "" {
 		t.Fatalf("unexpected locations outside selection: %v", outside)
 	}
 	for _, item := range plan.Items {

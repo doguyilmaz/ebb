@@ -222,10 +222,14 @@ def run_owned(engine, scratch, owner):
                 check(code == 200 and plan["needsApproval"], "owned private review was not created with explicit approval")
                 scope = plan.get("appReview", {})
                 check(scope.get("path") == str(app) and scope.get("name") == "Ebb Inspection Fixture" and scope.get("applicationMissing") is False, "review lost its installed-app identity")
-                outside = {location["path"]: location["reason"] for location in scope.get("outside", [])}
+                outside = {location["path"]: location for location in scope.get("outside", [])}
                 check(not {str(path) for path in paths} & outside.keys(), "a selected path was described as outside the review")
                 check((str(app) in outside) == (app not in paths), "the review misidentified whether it included the app")
-                check(all(outside.get(str(file.parent)) for file in group_files), "review lost the reasons for keeping shared files")
+                if app not in paths:
+                    check(outside[str(app)].get("disposition") == "unselected", "the unchecked app was not identified as such")
+                for file in group_files:
+                    kept = outside.get(str(file.parent), {})
+                    check(kept.get("reason") and kept.get("disposition") == "kept", "review lost the protection reason for shared files")
                 check(all(not item.get("blocked") for item in plan["items"]), "owned private review contains a blocked item")
                 for item in plan["items"]:
                     context = item.get("appContext", {})
