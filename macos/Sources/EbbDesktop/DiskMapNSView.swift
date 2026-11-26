@@ -136,10 +136,9 @@ final class DiskMapNSView: NSView {
         let returnBranch: String?
         if changedFolder, isKeyboardDestination {
             returnBranch = keyboardNavigation?.returnBranch
-        } else if let previous = renderedLayout, previous.mode == configuration.mode, configuration.mode != .sunburst,
-                  renderedInteractionRevision == configuration.interactionRevision,
-                  FolderBreadcrumb.parent(path: previous.base, root: configuration.base) == configuration.base {
-            returnBranch = previous.base
+        } else if changedFolder, let previous = renderedLayout,
+                  renderedInteractionRevision == configuration.interactionRevision {
+            returnBranch = FolderBreadcrumb.trail(path: previous.base, root: configuration.base).dropFirst().first?.path
         } else {
             returnBranch = nil
         }
@@ -147,7 +146,7 @@ final class DiskMapNSView: NSView {
         // Path motion follows folder navigation and changes to the byte weighting.
         let changesMapView = changedFolder || renderedLayout?.unique != configuration.unique
         let animate = changesMapView && !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
-            !configuration.reduceMotion && !isKeyboardDestination && returnBranch == nil
+            !configuration.reduceMotion && !isKeyboardDestination && (returnBranch == nil || configuration.mode == .sunburst)
         if changedFolder { keyboardNavigation = nil }
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1

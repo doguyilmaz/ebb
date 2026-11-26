@@ -335,8 +335,8 @@ struct DiskMapInteractionTests {
         }
     }
 
-    @Test func returningFromTheWorkspaceParentControlHighlightsTheDepartedBranchInRectangularMaps() throws {
-        for mode in [ExplorerMode.treemap, .icicle] {
+    @Test func returningFromTheWorkspaceParentControlHighlightsTheDepartedBranchInEveryMap() throws {
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
             let state = DiskMapHoverState()
             let child = try workConfiguration(mode: mode, reduceMotion: false)
@@ -352,7 +352,7 @@ struct DiskMapInteractionTests {
             #expect(view.bounds == previousBounds)
             #expect(view.hovered.map { view.regions[$0].part.path } == child.base)
             #expect(state.current?.part.path == child.base)
-            #expect(view.pathMorph == nil)
+            #expect((view.pathMorph != nil) == (mode == .sunburst))
             #expect(selection == ["/Another folder/keep"])
 
             state.configure(root: child.root, base: child.base)
@@ -362,6 +362,48 @@ struct DiskMapInteractionTests {
             view.configure(parent); view.connectHover(state); view.layoutSubtreeIfNeeded()
             #expect(view.hovered == nil, "A new scan must not inherit the previous scan's chart highlight")
             #expect(state.current == nil)
+        }
+    }
+
+    @Test func jumpingToAnAncestorLinksTheNearestBranchRowAndReadout() throws {
+        let branch = "München — International Print Archive and Working Originals"
+        let branchPath = "/SampleDisk/" + branch
+        let ancestor = try JSONDecoder().decode(DiskNode.self, from: Data(#"""
+            {"id":0,"name":"SampleDisk","kind":0,"alloc":11000,"unique":11000,"files":2,"children":[
+              {"id":1,"name":"\#(branch)","kind":0,"alloc":7000,"unique":7000,"files":1,"children":[
+                {"id":2,"name":"2026","kind":0,"alloc":7000,"unique":7000,"files":1,"children":[
+                  {"id":3,"name":"report.bin","kind":1,"alloc":7000,"unique":7000,"files":1}]}]},
+              {"id":4,"name":"Other.bin","kind":1,"alloc":4000,"unique":4000,"files":1}]}
+            """#.utf8))
+        let branchNode = try #require(ancestor.children?.first)
+        let descendant = try #require(branchNode.children?.first)
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 512, height: 400))
+            let state = DiskMapHoverState()
+            let initial = DiskMapConfiguration(root: descendant, base: branchPath + "/2026", mode: mode,
+                unique: false, age: false, now: 0, canGoUp: true, reduceMotion: true)
+            let returned = DiskMapConfiguration(root: ancestor, base: "/SampleDisk", mode: mode,
+                unique: false, age: false, now: 0, canGoUp: false, reduceMotion: true)
+            let row = DiskMapRowHighlightView()
+            let caption = DiskMapCaptionView()
+            defer { row.detach(); caption.detach(); view.detach() }
+            state.configure(root: initial.root, base: initial.base)
+            view.configure(initial); view.connectHover(state); view.layoutSubtreeIfNeeded()
+            var selected = [branchPath + "/2026/report.bin"] as Set<String>
+            view.cleanupSelection = Binding(get: { selected }, set: { selected = $0 })
+
+            state.configure(root: returned.root, base: returned.base)
+            let context = try #require(state.contextID(root: returned.root, base: returned.base))
+            row.configure(item: .init(node: branchNode, path: branchPath), state: state, context: context,
+                          selected: false, color: .systemBlue, enabled: true)
+            caption.configure(returned, state: state, enabled: true)
+            view.configure(returned); view.connectHover(state); view.layoutSubtreeIfNeeded()
+
+            #expect(view.hovered.map { view.regions[$0].part.path } == branchPath)
+            #expect(row.linkedHighlight)
+            #expect(caption.title.stringValue == branch)
+            #expect(selected == [branchPath + "/2026/report.bin"])
+            #expect(view.pathMorph == nil)
         }
     }
 
