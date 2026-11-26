@@ -59,6 +59,40 @@ struct AppUpdatesLayoutTests {
             }
         }
     }
+
+    @Test func verifiedAppStaysReadableWhenItLeavesTheFilteredNativeList() async throws {
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let initial = try AppUpdateFixture.inventory(count: 12)
+            let updated = try AppUpdateFixture.inventory(count: 12, updated: [3])
+            let catalog = BrewState(read: { initial }, prepare: { BrewReview(executable: initial.executable, package: $0) }, perform: { _ in updated })
+            let store = BrewFixture.store(catalog); store.showAppsPage(.updates)
+            await catalog.read()
+            let target = try #require(store.appUpdates.listing.first { $0.token == "studio-3" })
+            store.appUpdates.query = "studio-3"
+            store.appUpdates.selectedID = target.id
+            let view = InstalledAppsView(store: store, activity: AppActivity(runningPaths: []))
+                .font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 900, height: 704))
+            defer { window.contentView = nil }
+            window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+            let table = try #require(SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" })
+            let scroll = try #require(table.enclosingScrollView)
+            let frame = host.convert(scroll.bounds, from: scroll)
+            #expect(table.numberOfRows == 1)
+
+            await catalog.prepare(target)
+            await catalog.perform(try #require(catalog.review))
+            host.layoutSubtreeIfNeeded()
+            #expect(SourcesFixture.views(host).contains { $0 === table })
+            #expect(host.convert(scroll.bounds, from: scroll) == frame)
+            #expect(table.numberOfRows == 0 && store.appUpdates.selected?.id == target.id)
+            let labels = ["Open app is outside this list", "Show in list", "Installed version verified", "2.0.0", target.name]
+            let painted = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { #expect(painted[label] != nil) }
+            try render(host, name: "app-updates-retained-result-\(appearance)")
+        }
+    }
+
     @Test func matchedLibraryActionsAndAppCheckReviewRemainReadable() async throws {
         let inventory = try AppUpdateFixture.inventory(), catalog = AppUpdateFixture.catalog(try AppUpdateFixture.inventory())
         await catalog.read()

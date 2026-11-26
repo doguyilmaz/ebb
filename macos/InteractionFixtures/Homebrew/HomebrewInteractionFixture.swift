@@ -9,10 +9,12 @@ final class HomebrewInteractionFixture: ObservableObject {
     @Published var outcome = "success"
     @Published private(set) var phaseLabel = "Read inventory to begin"
     @Published private(set) var waiting = false
+    private let startsInAppUpdates = UserDefaults.standard.bool(forKey: "EbbQAAppUpdates")
     private var installation = BrewInstallation.appleSilicon
     private let availableInstallations = ProcessInfo.processInfo.environment["EBB_QA_BREW_MISSING_INTEL"] == "1"
         ? [BrewInstallation.appleSilicon] : BrewInstallation.allCases
     private var installedVersions: [BrewInstallation: String] = [.appleSilicon: "1.0.0", .intel: "1.4.0"]
+    private var updatedAppTokens: [BrewInstallation: Set<String>] = [:]
     private var catalogRefreshedAt: [BrewInstallation: Date] = [:]
     private var continuation: CheckedContinuation<Void, Never>?
 
@@ -46,8 +48,12 @@ final class HomebrewInteractionFixture: ObservableObject {
                     throw NSError(domain: "ebb-owned-interaction", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "Owned command fixture failed. No actual package was changed."])
                 }
-                if review.package == nil { self.catalogRefreshedAt[installation] = Date() }
-                else if result != "unchanged" { self.installedVersions[installation] = "2.0.0" }
+                if let package = review.package {
+                    if result != "unchanged" {
+                        if startsInAppUpdates { updatedAppTokens[installation, default: []].insert(package.token) }
+                        else { installedVersions[installation] = "2.0.0" }
+                    }
+                } else { catalogRefreshedAt[installation] = Date() }
             }
         }
         if result == "follow-up-failure" {
@@ -60,7 +66,8 @@ final class HomebrewInteractionFixture: ObservableObject {
 
     lazy var store: EbbStore = {
         let value = EbbStore(brewState: state)
-        value.section = .homebrew
+        if startsInAppUpdates { value.showAppsPage(.updates) }
+        else { value.section = .homebrew }
         // Only the injected BrewState is enabled. The app's environment keeps
         // default native services in Demo; no engine connection is opened.
         value.status = Status(version: "0.8.139", scan: ScanState(running: false), defaultRoot: "/OwnedFixture",
@@ -76,6 +83,7 @@ final class HomebrewInteractionFixture: ObservableObject {
 
     private func inventory() throws -> BrewInventory {
         let installedVersion = installedVersions[installation] ?? "1.0.0"
+        if startsInAppUpdates { return try appInventory(installedVersion) }
         let package: [String: Any] = [
             "name": "aurora-tools", "full_name": "studio/tools/aurora-tools",
             "desc": "Owned package fixture for reviewing updates and visible operation feedback.",
@@ -91,5 +99,22 @@ final class HomebrewInteractionFixture: ObservableObject {
         ]
         return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [package, other], "casks": []]),
                                         executable: installation.executable, readAt: Date(), catalogRefreshedAt: catalogRefreshedAt[installation])
+    }
+
+    private func appInventory(_ installedVersion: String) throws -> BrewInventory {
+        let updated = updatedAppTokens[installation] ?? []
+        let casks: [[String: Any]] = [
+            appCask(token: "aurora-studio", name: "Aurora Studio", installed: updated.contains("aurora-studio") ? "2.0.0" : installedVersion, available: "2.0.0"),
+            appCask(token: "boreal-editor", name: "Boreal Editor", installed: updated.contains("boreal-editor") ? "4.0.0" : "3.0.0", available: "4.0.0")
+        ]
+        return try BrewInventory.decode(JSONSerialization.data(withJSONObject: ["formulae": [], "casks": casks]),
+                                        executable: installation.executable, readAt: Date(), catalogRefreshedAt: catalogRefreshedAt[installation])
+    }
+
+    private func appCask(token: String, name: String, installed: String, available: String) -> [String: Any] {
+        ["token": token, "name": [name], "installed": installed, "version": available,
+         "outdated": installed != available, "pinned": false, "disabled": false,
+         "sha256": String(repeating: "a", count: 64),
+         "artifacts": [["app": [name + ".app"], "target": "/OwnedFixture/Apps/" + name + ".app"]]]
     }
 }

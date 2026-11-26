@@ -1,6 +1,6 @@
 import AppKit
 import EbbCore
-import EbbRuntime
+@testable import EbbRuntime
 import SwiftUI
 import Testing
 @testable import EbbDesktop
@@ -32,6 +32,60 @@ struct AppUpdatesTests {
         #expect(state.package(at: "/owned/Apps/Studio-0.app.backup") == nil)
         let duplicate = AppUpdateFixture.catalog(try AppUpdateFixture.inventory(duplicate: true)), ambiguous = AppUpdatesState(catalog: duplicate); await duplicate.read()
         #expect(ambiguous.package(at: "/owned/Apps/Studio-0.app") == nil)
+    }
+    @Test func aVerifiedUpdateKeepsTheExactInspectedAppOutsideTheActiveResults() async throws {
+        let before = try AppUpdateFixture.inventory(count: 12)
+        let after = try AppUpdateFixture.inventory(count: 12, updated: [3])
+        let catalog = BrewState(read: { before }, prepare: { BrewReview(executable: before.executable, package: $0) }, perform: { _ in after })
+        let state = AppUpdatesState(catalog: catalog)
+        await catalog.read()
+        let target = try #require(state.listing.first { $0.token == "studio-3" })
+        state.query = "studio-3"
+        state.selectedID = target.id
+        let context = state.listContext
+        await catalog.prepare(target)
+        await catalog.perform(try #require(catalog.review))
+
+        #expect(state.filter == .updates && state.query == "studio-3" && state.listContext == context)
+        #expect(state.listing.isEmpty)
+        #expect(state.selected?.id == target.id && state.selected?.installed == ["2.0.0"])
+        #expect(state.selectedOutsideResults)
+        #expect(catalog.resultConfirmed == true)
+        state.show(target.id)
+        #expect(state.filter == .managed && state.query.isEmpty && !state.selectedOutsideResults)
+        #expect(state.listing.contains { $0.id == target.id && $0.installed == ["2.0.0"] })
+    }
+    @Test func aDifferentHomebrewInstallationRetiresTheSameAppIdentifierAndListPosition() async throws {
+        let first = try AppUpdateFixture.inventory(count: 12, executable: BrewInstallation.appleSilicon.executable)
+        let second = try AppUpdateFixture.inventory(count: 12, updated: [3], executable: BrewInstallation.intel.executable)
+        var installation = BrewInstallation.appleSilicon
+        let catalog = BrewState(read: { installation == .appleSilicon ? first : second },
+                                prepare: { BrewReview(executable: installation.executable, package: $0) },
+                                performWithProgress: { _, _ in first }, discover: { BrewInstallation.allCases },
+                                choose: { installation = $0 })
+        let state = AppUpdatesState(catalog: catalog)
+        await catalog.read()
+        state.filter = .managed
+        state.selectedID = "cask:studio-3"
+        state.position = 380
+        let context = state.listContext
+        await catalog.switchInstallation(.intel)
+        #expect(state.listContext != context && state.position == 0)
+        #expect(state.selected?.token == "studio-0")
+    }
+
+    @Test func aLibraryReviewRejectsAnEarlierPackage() async throws {
+        let before = try AppUpdateFixture.inventory(count: 12)
+        let after = try AppUpdateFixture.inventory(count: 12, updated: [3])
+        var inventory = before
+        let catalog = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in after })
+        let store = BrewFixture.store(catalog)
+        await catalog.read()
+        let earlier = try #require(store.appUpdates.packages.first { $0.token == "studio-3" })
+        inventory = after
+        await catalog.read()
+        await store.reviewAppUpdate(earlier)
+        #expect(catalog.review == nil && store.section == .homebrew)
     }
     @Test func updatesPageDoesNotFetchTheScannedLibraryAndIntakeReturnsToTheLibrary() async throws {
         let store = EbbStore(); store.showAppsPage(.updates)

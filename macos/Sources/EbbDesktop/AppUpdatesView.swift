@@ -6,18 +6,31 @@ struct AppUpdatesView: View {
     @ObservedObject private var state: AppUpdatesState
     @ObservedObject private var catalog: BrewState
     @State private var showError = false
+    @State private var listRevealRequest: UUID?
     init(store: EbbStore) { self.store = store; state = store.appUpdates; catalog = store.brewState }
     private var allowed: Bool { store.status?.sandboxed == false && !store.working }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Homebrew apps").font(EbbTheme.heading)
+                    Text("Homebrew apps").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                         .help(catalog.inventory?.catalogRefreshedAt.map { "Update information refreshed " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Update information hasn’t been refreshed here yet")
                     HStack(spacing: 8) {
                         if catalog.work != nil { ProgressView().controlSize(.small).frame(width: 16) }
-                        Text(updateStatus).help(catalog.statusTitle)
-                            .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(updateStatus).help(catalog.statusTitle)
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(catalog.packageActivity == nil ? 2 : 1)
+                                .truncationMode(.middle)
+                            if catalog.packageActivity != nil {
+                                Text(catalog.statusDetail).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                                    .lineLimit(1).help(catalog.statusDetail)
+                            }
+                        }
+                        if let app = operationApp, app.id != state.selected?.id {
+                            Button("View app", action: viewOperationApp).buttonStyle(.borderless)
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.tide).fixedSize()
+                                .help(app.name)
+                        }
                         if catalog.error != nil { Button { showError = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).help("Show update details").accessibilityLabel("Show update error details").popover(isPresented: $showError) { MaintenanceFailureDetails(message: catalog.error ?? "") } }
                     }
                 }
@@ -34,24 +47,25 @@ struct AppUpdatesView: View {
             }.padding(.horizontal, 24).frame(height: 68)
             Divider()
             HStack(spacing: 0) {
-                VStack(spacing: 0) {
-                    VStack(spacing: 12) {
-                        EbbSearchField(prompt: "Find a managed app", text: $state.query)
-                        HStack {
-                            Text("\(state.listing.count) shown").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                            Spacer(minLength: 0)
-                            Picker("Show app updates", selection: $state.filter) { ForEach(AppUpdateFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden().frame(width: 188)
-                        }
-                    }.padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
-                    BrewPackageList(state: state, activity: catalog.packageActivity)
-                }.frame(width: 345)
+                appList.frame(width: 345)
                 Divider()
                 if let selected = state.selected {
+                    let executable = catalog.inventory?.executable
                     BrewPackageInspector(package: selected, enabled: allowed, needsRead: catalog.inventoryNeedsRefresh,
                                          inventoryShowsEarlierRead: catalog.inventoryShowsEarlierRead, activity: catalog.packageActivity,
                                          reveal: store.reveal, manage: { operation in
-                        Task { if allowed { await catalog.prepare(operation, for: selected) } }
-                    }) { Task { if allowed { await catalog.prepare(selected) } } }
+                        Task {
+                            guard canChange(selected, from: executable) else { return }
+                            state.selectedID = selected.id
+                            await catalog.prepare(operation, for: selected)
+                        }
+                    }) {
+                        Task {
+                            guard canChange(selected, from: executable) else { return }
+                            state.selectedID = selected.id
+                            await catalog.prepare(selected)
+                        }
+                    }
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "arrow.down.app") {
                         if state.hasInventory && state.filter == .updates { Button("Show managed apps") { state.filter = .managed } }
@@ -68,6 +82,54 @@ struct AppUpdatesView: View {
             }.padding(.horizontal, 24).frame(height: 54)
         }.background(EbbTheme.paper)
     }
+
+    private var appList: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                EbbSearchField(prompt: "Find a managed app", text: $state.query)
+                Picker("Show app updates", selection: $state.filter) {
+                    ForEach(AppUpdateFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.labelsHidden().frame(width: 148)
+            }.padding(.horizontal, 18).padding(.vertical, 9)
+            WorkspaceDivider()
+            BrewPackageList(state: state, revealRequest: listRevealRequest, activity: catalog.packageActivity)
+                .overlay {
+                    if state.selectedOutsideResults && state.listing.isEmpty {
+                        Text(emptyTitle).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    }
+                }
+            WorkspaceDivider()
+            HStack(spacing: 8) {
+                if let app = state.selected, state.selectedOutsideResults {
+                    Text("Open app is outside this list").lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Show in list") {
+                        state.show(app.id)
+                        listRevealRequest = UUID()
+                    }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                } else {
+                    if state.hasInventory { Text("\(state.listing.count.formatted()) shown") }
+                    Spacer(minLength: 0)
+                }
+            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).padding(.horizontal, 18).frame(height: 34)
+        }
+    }
+
+    private var operationApp: BrewPackage? {
+        catalog.packageActivity.flatMap { state.installedPackage($0.packageID) }
+    }
+
+    private func viewOperationApp() {
+        guard let app = operationApp else { return }
+        state.selectedID = app.id
+        if state.listing.contains(where: { $0.id == app.id }) { listRevealRequest = UUID() }
+    }
+
+    private func canChange(_ app: BrewPackage, from executable: String?) -> Bool {
+        allowed && !catalog.inventoryNeedsRefresh && catalog.inventory?.executable == executable &&
+            state.selected?.id == app.id && state.installedPackage(app.id) == app
+    }
+
     private var updateStatus: String {
         if catalog.work == nil && store.status?.sandboxed != false {
             return "App update actions are unavailable in Demo or before connecting."

@@ -13,21 +13,31 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
     private(set) var listContext = UUID()
     var position: CGFloat = 0
     private var observation: AnyCancellable?
-    var selected: BrewPackage? { listing.first { $0.id == selectedID } ?? listing.first }
+    private var inventoryExecutable: String?
+    var selected: BrewPackage? { selectedID.flatMap(installedPackage) ?? listing.first }
+    var selectedOutsideResults: Bool {
+        guard let selectedID else { return false }
+        return installedPackage(selectedID) != nil && !listing.contains { $0.id == selectedID }
+    }
     var reportedCount: Int { packages.filter { $0.outdated == true && $0.available != "latest" }.count }
 
     init(catalog: BrewState) {
         observation = catalog.$inventory.sink { [weak self] inventory in
             guard let self else { return }
+            let changedInstallation = inventoryExecutable != inventory?.executable
+            inventoryExecutable = inventory?.executable
+            if changedInstallation { selectedID = nil }
             hasInventory = inventory != nil
             packages = inventory?.packages.filter { $0.kind == .cask && $0.cask?.artifactKinds.contains("app") == true } ?? []
-            rebuild(reset: false)
+            rebuild(reset: changedInstallation)
         }
     }
     func show(_ id: String) {
+        guard installedPackage(id) != nil else { return }
         query = ""; filter = .managed
-        if listing.contains(where: { $0.id == id }) { selectedID = id }
+        selectedID = id
     }
+    func installedPackage(_ id: String) -> BrewPackage? { packages.first { $0.id == id } }
     func package(at path: String) -> BrewPackage? {
         let normalized = URL(fileURLWithPath: path).standardizedFileURL.path
         let matches = packages.filter { $0.cask?.applicationPaths.contains(normalized) == true }
@@ -40,6 +50,8 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
             (filter == .managed || (package.outdated == true && package.available != "latest")) &&
             (text.isEmpty || ([package.name, package.token, package.summary, package.cask?.bundleVersion ?? ""] + package.installed + [package.available ?? ""] + (package.cask?.applicationPaths ?? [])).contains { $0.localizedCaseInsensitiveContains(text) })
         }
-        if !listing.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
+        if let selectedID, reset ? !listing.contains(where: { $0.id == selectedID }) : installedPackage(selectedID) == nil {
+            self.selectedID = nil
+        }
     }
 }
