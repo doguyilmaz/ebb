@@ -17,6 +17,12 @@ final class ExploreState: ObservableObject {
         let highlight: DiskMapHoverItem?
     }
 
+    private enum LocalFileSource: Equatable {
+        case recorded(DirectoryQuery)
+        case largeFiles(LargeFilesQuery)
+    }
+
+    private var localFileMatches: (source: LocalFileSource, locale: Locale, items: [FileItem])?
     let mapHover = DiskMapHoverState()
     var mapFocusRequest: MapFocusRequest?
     var tableSortColumn = "size"
@@ -27,14 +33,21 @@ final class ExploreState: ObservableObject {
     private var contentsPositionOrder: [String] = []
     @Published var filter = "" {
         didSet {
-            if filter != oldValue { filteredTablePositions.removeAll() }
+            if filter != oldValue {
+                filteredTablePositions.removeAll()
+                localFileMatches = nil
+            }
         }
     }
     @Published var folderOrder: ExploreFolderOrder = .largest
-    @Published var largeFiles: LargeFilesPhase = .idle
+    @Published var largeFiles: LargeFilesPhase = .idle {
+        didSet { localFileMatches = nil }
+    }
     var cachedLargeFiles: (query: LargeFilesQuery, items: [FileItem])?
     var filesRequest = UUID()
-    @Published var directory: DirectoryListingPhase = .idle
+    @Published var directory: DirectoryListingPhase = .idle {
+        didSet { localFileMatches = nil }
+    }
     @Published var directoryLimit = 2000
     @Published var directoryRevision = 0
     @Published var recordedDirectory: RecordedDirectoryScope?
@@ -42,6 +55,28 @@ final class ExploreState: ObservableObject {
     var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []
     @Published var detailTarget: PathDetailTarget?
     @Published var folderFailure: ExplorerFolderFailure?
+
+    func visibleDirectoryItems(for query: DirectoryQuery?) -> [FileItem]? {
+        guard let query, let response = directory.response(for: query) else { return nil }
+        switch response {
+        case .live(let listing): return listing.items
+        case .scanned(let listing): return localMatches(in: listing.items, source: .recorded(query))
+        }
+    }
+
+    func visibleLargeFiles(for query: LargeFilesQuery?) -> [FileItem]? {
+        guard let query, let items = largeFiles.items(for: query) else { return nil }
+        return localMatches(in: items, source: .largeFiles(query))
+    }
+
+    private func localMatches(in items: [FileItem], source: LocalFileSource) -> [FileItem] {
+        guard !filter.isEmpty else { return items }
+        let locale = Locale.current
+        if let matches = localFileMatches, matches.source == source, matches.locale == locale { return matches.items }
+        let matches = items.filter { $0.name.localizedCaseInsensitiveContains(filter) }
+        localFileMatches = (source, locale, matches)
+        return matches
+    }
 
     func tablePosition(for context: String, filter displayedFilter: String) -> CGFloat {
         if displayedFilter.isEmpty { return tablePositions[context] ?? 0 }

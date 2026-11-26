@@ -73,10 +73,8 @@ struct ExploreView: View {
         return mode == .files ? state.largeFiles.failure(for: largeFilesQuery) == nil : directoryError == nil
     }
     private var visible: [FileItem] {
-        guard fileResultsReady else { return [] }
-        let items = (mode == .files ? largeFiles : directoryResponse?.items) ?? []
-        if state.filter.isEmpty || (mode == .list && supportsDirectory && !viewingSavedList) { return items }
-        return items.filter { $0.name.localizedCaseInsensitiveContains(state.filter) }
+        guard path == targetPath else { return [] }
+        return (mode == .files ? state.visibleLargeFiles(for: largeFilesQuery) : state.visibleDirectoryItems(for: directoryQuery)) ?? []
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
     private var scanTime: Double { DiskFormat.timestamp(store.status?.last?.time) }
