@@ -33,4 +33,13 @@ enum BrewWork: Equatable {
         default: "Homebrew finished · inventory read again"
         }
     }
+
+    var packageCompletionHeading: String? {
+        switch self {
+        case .pinning: "Version pinned"
+        case .unpinning: "Updates allowed"
+        case .removing: "Removed"
+        default: nil
+        }
+    }
 }

@@ -11,11 +11,12 @@ struct AppUpdatesLayoutTests {
         for width in [900.0, 1112.0] {
             for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 var frame: CGRect?
-                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "failed", "demo", "managed"] {
+                for variant in ["initial", "updates", "long", "empty", "preparing", "running", "failed", "verification", "demo", "managed"] {
                     let inventory = try AppUpdateFixture.inventory(count: variant == "empty" ? 0 : 30, long: variant == "long"), gate = ReviewResponseGate(endpoint: "held")
                     let catalog = BrewState(read: { inventory }, prepare: { package in if variant == "preparing" { await gate.pause("held") }; return BrewReview(executable: inventory.executable, package: package) }, perform: { _ in
                         if variant == "running" { await gate.pause("held") }
                         if variant == "failed" { throw BrewError.commandFailed(7, "Owned package failure") }
+                        if variant == "verification" { throw BrewError.followUpFailed("Owned inventory read failed.") }
                         return inventory
                     })
                     let store = BrewFixture.store(catalog, demo: variant == "demo"); store.showAppsPage(.updates)
@@ -27,6 +28,11 @@ struct AppUpdatesLayoutTests {
                         await catalog.prepare(nil); let review = try #require(catalog.review)
                         if variant == "running" { work = Task { await catalog.perform(review) }; await gate.waitUntilHeld() } else { await catalog.perform(review) }
                     }
+                    if variant == "verification" {
+                        let package = try #require(inventory.packages.first { $0.canUpgrade })
+                        await catalog.prepare(package)
+                        await catalog.perform(try #require(catalog.review))
+                    }
                     let host = NSHostingView(rootView: InstalledAppsView(store: store, activity: AppActivity(runningPaths: [])).frame(width: width, height: 704).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper))
                     host.frame = CGRect(x: 0, y: 0, width: width, height: 704)
                     let window = NSWindow(contentRect: host.bounds, styleMask: [.borderless], backing: .buffered, defer: false); window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua); window.contentView = host
@@ -36,6 +42,11 @@ struct AppUpdatesLayoutTests {
                         let next = host.convert(scroll.bounds, from: scroll)
                         if let frame { #expect(frame == next) } else { frame = next }
                         #expect(next.height >= 390 && table.numberOfRows == store.appUpdates.listing.count)
+                        if variant == "verification" {
+                            let labels = ["Result needs verification", "Verify result"]
+                            let painted = try RenderedViewText.frames(in: host, labels: labels)
+                            for label in labels { #expect(painted[label] != nil) }
+                        }
                         print("APP_UPDATES_LAYOUT \(variant) \(appearance) \(width) list=\(next) rows=\(table.numberOfRows)")
                         if let directory = ProcessInfo.processInfo.environment["EBB_APP_UPDATES_QA_RENDER_DIR"] {
                             let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)

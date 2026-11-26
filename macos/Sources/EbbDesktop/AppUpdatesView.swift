@@ -16,7 +16,7 @@ struct AppUpdatesView: View {
                         .help(catalog.inventory?.catalogRefreshedAt.map { "Update information refreshed " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Update information hasn’t been refreshed here yet")
                     HStack(spacing: 8) {
                         if catalog.work != nil { ProgressView().controlSize(.small).frame(width: 16) }
-                        Text(catalog.work?.title ?? (store.status?.sandboxed != false ? "App update actions are unavailable in Demo or before connecting." : !state.hasInventory && catalog.error == nil ? "Nothing runs automatically. Choose how to read update information." : catalog.notice))
+                        Text(updateStatus).help(catalog.statusTitle)
                             .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                         if catalog.error != nil { Button { showError = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).help("Show update details").accessibilityLabel("Show update error details").popover(isPresented: $showError) { MaintenanceFailureDetails(message: catalog.error ?? "") } }
                     }
@@ -24,8 +24,10 @@ struct AppUpdatesView: View {
                 Spacer(minLength: 0)
                 ZStack(alignment: .trailing) {
                     HStack(spacing: 12) {
-                        Button("Read installed versions") { Task { if allowed { await catalog.read() } } }.disabled(!allowed)
-                        Button("Check for updates…") { Task { if allowed { await catalog.prepare(nil) } } }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!allowed)
+                        Button(catalog.needsResultVerification ? "Verify result" : "Read installed versions") { Task { if allowed { await catalog.read() } } }
+                            .disabled(!allowed)
+                        Button("Check for updates…") { Task { if allowed { await catalog.prepare(nil) } } }
+                            .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!allowed || catalog.inventoryNeedsRefresh)
                     }.opacity(catalog.isRunning ? 0 : 1).allowsHitTesting(!catalog.isRunning).accessibilityHidden(catalog.isRunning)
                     if catalog.isRunning { Button(catalog.work == .stopping ? "Stopping…" : "Stop") { catalog.requestStop() }.disabled(catalog.work == .stopping) }
                 }.frame(width: 338, alignment: .trailing)
@@ -64,6 +66,20 @@ struct AppUpdatesView: View {
             }.padding(.horizontal, 24).frame(height: 54)
         }.background(EbbTheme.paper)
     }
+    private var updateStatus: String {
+        if catalog.work == nil && store.status?.sandboxed != false {
+            return "App update actions are unavailable in Demo or before connecting."
+        }
+        let heading = catalog.work == nil ? catalog.packageResultHeading : catalog.packageStatusHeading
+        if let heading, let package = catalog.operationPackage {
+            return "\(heading) · \(package.name)"
+        }
+        if catalog.work == nil && !state.hasInventory && catalog.error == nil && !catalog.inventoryNeedsRefresh {
+            return "Choose how to read update information."
+        }
+        return catalog.statusTitle
+    }
+
     private var emptyTitle: String { !state.hasInventory ? "App updates, without a disk scan" : state.listing.isEmpty && !state.query.isEmpty ? "No matching managed apps" : state.filter == .updates ? "No app updates reported" : "No managed apps reported" }
     private var emptyMessage: String {
         if !state.hasInventory { return "Read Homebrew’s installed versions or review a check for new update information. Homebrew may fetch missing metadata." }

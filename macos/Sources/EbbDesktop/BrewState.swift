@@ -54,10 +54,16 @@ final class BrewState: ObservableObject {
     private var owner: UUID?
     private(set) var activePackageName: String?
     private(set) var operationPackage: BrewPackage?
+    private(set) var packageResultHeading: String?
     private(set) var upgradeResult: BrewUpgradeResult?
     private var pendingVerification: BrewPendingVerification?
     private var recoveredConfirmation: Bool?
     var isVerifyingResult: Bool { work == .reading && pendingVerification != nil }
+    var needsResultVerification: Bool {
+        guard inventoryNeedsRefresh, let pendingVerification else { return false }
+        let executable = selectedInstallation?.executable ?? inventory?.executable
+        return executable == nil || executable == pendingVerification.executable
+    }
     var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
@@ -191,6 +197,7 @@ final class BrewState: ObservableObject {
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
         operationPackage = reviewed?.package ?? package ?? verification?.package
         activePackageName = operationPackage?.name
+        packageResultHeading = nil
         upgradeResult = nil
         recoveredConfirmation = nil
         self.work = work
@@ -214,6 +221,7 @@ final class BrewState: ObservableObject {
                         let outcome = verification.check(value)
                         notice = outcome.title
                         noticeDetail = outcome.detail
+                        packageResultHeading = outcome.heading
                         recoveredConfirmation = outcome.confirmed
                         upgradeResult = outcome.upgrade
                         pendingVerification = nil
@@ -223,9 +231,11 @@ final class BrewState: ObservableObject {
                         upgradeResult = result
                         notice = result.title(for: package.name)
                         noticeDetail = result.detail
+                        packageResultHeading = result.heading(observationOnly: false)
                     } else {
                         notice = work.completion
                         noticeDetail = "Inventory checked " + value.readAt.formatted(date: .abbreviated, time: .shortened)
+                        packageResultHeading = work.packageCompletionHeading
                     }
                 case .review(let value): review = value
                 }
@@ -234,6 +244,9 @@ final class BrewState: ObservableObject {
                 if work.reportsResult, phase == .applying || phase == .checkingInventory {
                     inventoryNeedsRefresh = true
                     pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: phase == .checkingInventory)
+                }
+                if needsResultVerification, work == .reading || phase == .checkingInventory {
+                    packageResultHeading = error is CancellationError ? "Verification stopped" : "Result needs verification"
                 }
                 if error is CancellationError {
                     if work == .preparing {
@@ -265,14 +278,17 @@ final class BrewState: ObservableObject {
                         pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: true) ?? pendingVerification
                         notice = activePackageName.map { "\($0) · inventory couldn’t be checked" } ?? "Homebrew finished · inventory couldn’t be checked"
                         noticeDetail = "The command completed. Read inventory again before another change."
+                        if needsResultVerification { packageResultHeading = "Result needs verification" }
                     case BrewError.outcomeUnconfirmed:
                         inventoryNeedsRefresh = true
                         pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: true) ?? pendingVerification
                         notice = activePackageName.map { "\($0) · requested result not confirmed" } ?? "Homebrew finished · requested result not confirmed"
                         noticeDetail = "Read inventory again and check the package before another change."
+                        if needsResultVerification { packageResultHeading = "Result not confirmed" }
                     case BrewError.applicationOpened(let name): notice = "Operation stopped · \(name) opened"
                     case BrewError.applicationRunning(let name): notice = "Close \(name) before changing its installation"
                     case BrewError.installationUnavailable(let installation):
+                        packageResultHeading = nil
                         notice = "\(installation.rawValue) is unavailable"
                         noticeDetail = installations.contains { $0 != installation }
                             ? "Choose another installation below, or make this one available and read again."
@@ -284,7 +300,8 @@ final class BrewState: ObservableObject {
                 }
             }
             guard owner == id else { return }
-            hasUnreadResult = work.reportsResult || verifiedResult; owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
+            hasUnreadResult = work.reportsResult || verifiedResult || (verification != nil && needsResultVerification)
+            owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
         }
         owned = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }

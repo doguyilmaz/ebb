@@ -43,7 +43,7 @@ struct BrewOperationStatus: View {
     private var statusHeading: some View {
         let title = state.work == nil ? unavailable ?? state.statusTitle : state.statusTitle
         return Group {
-            if let action = state.packageStatusHeading, let package = state.activePackageName {
+            if let action = packageHeading, let package = state.operationPackage?.name {
                 HStack(spacing: 7) {
                     Text(action).fixedSize()
                     Text("·").foregroundStyle(EbbTheme.muted).accessibilityHidden(true)
@@ -55,8 +55,13 @@ struct BrewOperationStatus: View {
                 Text(title).lineLimit(1).truncationMode(.middle)
             }
         }
-        .font(EbbTheme.body.weight(state.work == nil ? .regular : .semibold))
+        .font(EbbTheme.body.weight(packageHeading != nil || state.work != nil ? .semibold : .regular))
         .help(title)
+    }
+
+    private var packageHeading: String? {
+        if state.work != nil { return state.packageStatusHeading }
+        return unavailable == nil ? state.packageResultHeading : nil
     }
 
     private var detail: String {
@@ -72,8 +77,13 @@ struct BrewOperationStatus: View {
     }
     private var symbol: String {
         if state.error != nil { return "exclamationmark.circle" }
-        guard let confirmed = state.resultConfirmed else { return "shippingbox" }
+        if state.needsResultVerification { return "exclamationmark.circle" }
+        guard let confirmed = state.resultConfirmed else {
+            return state.packageResultHeading == nil ? "shippingbox" : "checkmark.circle"
+        }
         return confirmed ? "checkmark.circle" : "info.circle"
     }
-    private var tint: Color { state.error != nil || state.resultConfirmed == false ? EbbTheme.orange : EbbTheme.tide }
+    private var tint: Color {
+        state.error != nil || state.needsResultVerification || state.resultConfirmed == false ? EbbTheme.orange : EbbTheme.tide
+    }
 }

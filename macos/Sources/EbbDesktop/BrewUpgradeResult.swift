@@ -31,14 +31,23 @@ enum BrewUpgradeResult: Equatable {
         }
     }
 
+    func heading(observationOnly: Bool) -> String {
+        switch self {
+        case .confirmed: observationOnly ? "Reviewed version found" : "Updated"
+        case .unchanged: "Version unchanged"
+        case .different: "Different version found"
+        case .missing: "Installed version unavailable"
+        }
+    }
+
     var detail: String { detail(observationOnly: false) }
 
     func detail(observationOnly: Bool) -> String {
         switch self {
-        case .confirmed(let previous, let installed): "Installed version verified · \(previous) → \(installed)"
+        case .confirmed(let previous, let installed): "Installed version verified · \(installed) (was \(previous))"
         case .unchanged(let installed): observationOnly ? "The inventory still shows version \(installed)." : "Homebrew finished. Version \(installed) is still installed."
-        case .different(let installed, let reviewed): "Reviewed \(reviewed). Homebrew now reports \(installed)."
-        case .missing: observationOnly ? "The current inventory doesn’t show an installed version." : "Homebrew finished. Read the inventory again to check this package."
+        case .different(let installed, let reviewed): "Homebrew now reports \(installed). Reviewed \(reviewed)."
+        case .missing: "The current inventory doesn’t show an installed version."
         }
     }
 

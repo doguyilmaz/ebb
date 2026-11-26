@@ -11,9 +11,14 @@ final class BrewProgressLayoutTests: XCTestCase {
         for (width, long) in [(900.0, false), (900.0, true), (1112.0, false)] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 let inventory = try BrewFixture.inventory(count: 60, long: long)
+                let updated = try BrewFixture.inventory(count: 60, long: long, firstVersions: ["2.0.0"])
                 let fixture = "\(name)-\(Int(width))" + (long ? "-long" : "")
                 let gates = (0..<3).map { _ in ReviewResponseGate(endpoint: "phase") }
-                let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, performWithProgress: { _, progress in
+                var reads = 0
+                let state = BrewState(read: {
+                    reads += 1
+                    return reads == 1 ? inventory : updated
+                }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, performWithProgress: { _, progress in
                     for (index, phase) in [BrewExecutionPhase.validating, .applying, .checkingInventory].enumerated() {
                         await progress(phase); await gates[index].pause("phase")
                     }
@@ -79,11 +84,25 @@ final class BrewProgressLayoutTests: XCTestCase {
                     XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
                     XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
                     XCTAssertTrue(state.statusTitle.hasPrefix(package.name))
-                    let labels = ["be checked", "Read inventory again", "Details"]
+                    let labels = ["Result needs verification", "Read inventory again", "Verify result", "Details"]
                     let visible = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(visible[label], "Failure feedback: \(label)") }
                     XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["Run command"])["Run command"])
                     try capture(host, name: "brew-progress-follow-up-\(fixture)")
+
+                    let other = try XCTUnwrap(state.listing.first { $0.id != package.id })
+                    state.selectedID = other.id
+                    await state.read(); host.layoutSubtreeIfNeeded()
+                    XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
+                    XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+                    XCTAssertEqual(state.selected?.id, other.id)
+                    XCTAssertEqual(state.operationPackage?.id, package.id)
+                    let statusY = host.isFlipped ? 78.0 : host.bounds.height - 140
+                    let status = CGRect(x: 0, y: statusY, width: width, height: 62)
+                    let successLabels = ["Updated", long ? "archive" : package.name, "Installed version verified", "2.0.0", "View package"]
+                    let success = try RenderedViewText.frames(in: host, labels: successLabels, region: status)
+                    for label in successLabels { XCTAssertNotNil(success[label], "Verified result: \(label), \(fixture)") }
+                    try capture(host, name: "brew-progress-verified-\(fixture)")
                 } catch {
                     state.requestStop(); for gate in gates { await gate.release() }; await task.value
                     window.contentView = nil; throw error

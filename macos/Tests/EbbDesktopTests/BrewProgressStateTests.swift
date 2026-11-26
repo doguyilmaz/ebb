@@ -86,10 +86,11 @@ struct BrewProgressStateTests {
             await state.read(); await state.prepare(package)
             let review = try #require(state.review)
             await state.perform(review)
-            #expect(state.inventory == latest && state.hasUnreadResult && state.error == nil)
+            #expect(state.inventory == latest && state.hasUnreadResult && state.error == nil && !state.needsResultVerification)
             #expect(state.upgradeResult == expected && state.notice == expected.title(for: package.name) && state.noticeDetail == expected.detail)
+            #expect(state.packageResultHeading == expected.heading(observationOnly: false))
             await state.read()
-            #expect(state.upgradeResult == nil && !state.hasUnreadResult)
+            #expect(state.upgradeResult == nil && state.packageResultHeading == nil && !state.hasUnreadResult)
         }
     }
 
@@ -172,8 +173,10 @@ struct BrewProgressStateTests {
         })
         await state.read(); state.selectedID = package.id
         await state.prepare(package); await state.perform(try #require(state.review))
+        state.acknowledgeResult()
         await state.read()
-        #expect(state.inventoryNeedsRefresh && state.operationPackage == package)
+        #expect(state.needsResultVerification && state.hasUnreadResult)
+        #expect(state.operationPackage == package && state.packageResultHeading == "Result needs verification")
         await state.prepare(nil)
         #expect(preparations == 1 && state.review == nil)
         let reading = Task { await state.read() }
@@ -181,7 +184,8 @@ struct BrewProgressStateTests {
         #expect(state.isVerifyingResult && state.statusTitle.contains(package.name))
         #expect(state.inventory == before && state.operationPackage == package)
         await gate.release(); await reading.value
-        #expect(commands == 1 && state.inventory == after && !state.inventoryNeedsRefresh)
+        #expect(commands == 1 && state.inventory == after && !state.inventoryNeedsRefresh && !state.needsResultVerification)
+        #expect(state.packageResultHeading == "Updated")
         #expect(state.notice == "\(package.name) updated" && state.resultConfirmed == true && state.hasUnreadResult)
         #expect(state.selected?.id == package.id && state.selectedOutsideResults)
     }

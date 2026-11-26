@@ -17,8 +17,13 @@ struct BrewView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 EbbPageHeading(title: "Homebrew", subtitle: "Review updates and manage what Homebrew installed.")
-                Button(state.inventory == nil ? "Read inventory" : "Read again") { Task { if allowed { await state.read() } } }.disabled(!allowed)
-                    .buttonStyle(EbbButtonStyle(tone: state.inventoryNeedsRefresh ? .primary : .secondary))
+                Button {
+                    Task { if allowed { await state.read() } }
+                } label: {
+                    Text(inventoryAction).frame(minWidth: 92)
+                }
+                .disabled(!allowed)
+                .buttonStyle(EbbButtonStyle(tone: state.inventoryNeedsRefresh ? .primary : .secondary))
                 let installation = state.selectedInstallation
                 Button("Refresh catalog…") { Task { if allowed, state.selectedInstallation == installation { await state.prepare(nil) } } }
                     .disabled(!allowed || state.inventoryNeedsRefresh)
@@ -42,6 +47,11 @@ struct BrewView: View {
                 await state.loadInstallations()
             }
             .onChange(of: state.hasUnreadResult) { if $0 { state.acknowledgeResult() } }
+    }
+
+    private var inventoryAction: String {
+        if state.needsResultVerification { return "Verify result" }
+        return state.inventory == nil ? "Read inventory" : "Read again"
     }
 
     private func showOperationPackage() {

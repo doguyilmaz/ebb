@@ -20,6 +20,7 @@ struct BrewPendingVerification {
         let title: String
         let detail: String
         let confirmed: Bool
+        var heading: String?
         var upgrade: BrewUpgradeResult?
     }
 
@@ -31,7 +32,8 @@ struct BrewPendingVerification {
         if operation == .upgrade {
             let result = BrewUpgradeResult(reviewed: package, inventory: inventory)
             return Outcome(title: result.title(for: package.name, observationOnly: !commandFinished),
-                detail: result.detail(observationOnly: !commandFinished), confirmed: result.confirmed, upgrade: result)
+                detail: result.detail(observationOnly: !commandFinished), confirmed: result.confirmed,
+                heading: result.heading(observationOnly: !commandFinished), upgrade: result)
         }
         let observed = inventory.packages.first { $0.id == package.id }
         let confirmed: Bool
@@ -52,6 +54,7 @@ struct BrewPendingVerification {
             preconditionFailure("Upgrade observations are handled above.")
         }
         let title = confirmed ? "\(package.name) · requested result verified" : "\(package.name) · requested result not confirmed"
-        return Outcome(title: title, detail: detail, confirmed: confirmed)
+        return Outcome(title: title, detail: detail, confirmed: confirmed,
+                       heading: confirmed ? "Result verified" : "Result not confirmed")
     }
 }
