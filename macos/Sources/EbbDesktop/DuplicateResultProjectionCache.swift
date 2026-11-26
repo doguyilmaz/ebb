@@ -5,9 +5,9 @@ struct DuplicateResultProjection: Sendable {
     let groups: [DuplicateGroup]
     let filterHits: [String: DuplicateFilterHit]
     let extraBytes: UInt64
-    let hasExtras: Bool
+    let extraCopyCount: Int
 
-    static let empty = Self(groups: [], filterHits: [:], extraBytes: 0, hasExtras: false)
+    static let empty = Self(groups: [], filterHits: [:], extraBytes: 0, extraCopyCount: 0)
 }
 
 struct DuplicateProjectionDisplay {
@@ -111,7 +111,7 @@ struct DuplicateProjectionDisplay {
         }
         projection = .init(groups: groups, filterHits: projection.filterHits,
             extraBytes: projection.extraBytes - previousBytes + adjustedBytes,
-            hasExtras: projection.hasExtras)
+            extraCopyCount: projection.extraCopyCount)
     }
 
     func clear() {

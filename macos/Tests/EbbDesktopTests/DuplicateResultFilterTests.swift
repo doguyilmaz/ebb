@@ -323,7 +323,7 @@ import XCTest
             let filter = DuplicateResultFilter(query: "", category: .all, order: order)
             let initial = cache.project(result, filter: filter, keeping: [:])
             let builds = cache.buildCount
-            XCTAssertTrue(initial.hasExtras)
+            XCTAssertEqual(initial.extraCopyCount, 3)
             XCTAssertEqual(initial.extraBytes, 26)
             XCTAssertEqual(initial.groups, order == .space ? [larger, group] : [group, larger])
             let equal = cache.project(result, filter: filter, keeping: [group.id: group.copies[1].path])
@@ -332,6 +332,7 @@ import XCTest
             let changed = cache.project(result, filter: filter, keeping: [group.id: group.copies[2].path])
             XCTAssertEqual(changed.groups, [group, larger])
             XCTAssertEqual(changed.extraBytes, 35)
+            XCTAssertEqual(changed.extraCopyCount, initial.extraCopyCount)
             let reset = cache.project(result, filter: filter, keeping: [:])
             XCTAssertEqual(reset.groups, initial.groups)
             XCTAssertEqual(reset.extraBytes, initial.extraBytes)

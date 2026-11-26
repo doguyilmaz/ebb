@@ -32,12 +32,12 @@ struct PreparedDuplicateProjection: Sendable {
         }
         try checkCancellation()
         let groups = matches.map(\.group)
-        let hasExtras = groups.contains(where: DuplicateReviewScope.hasMultiplePaths)
+        let extraCopyCount = groups.reduce(0) { $0 + DuplicateReviewScope.extraCopies(in: $1) }
         let filterHits = matches.reduce(into: [String: DuplicateFilterHit]()) { hits, match in
             if let hit = match.filterHit { hits[match.group.id] = hit }
         }
         projection = .init(groups: groups, filterHits: filterHits,
-            extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, hasExtras: hasExtras)
+            extraBytes: matches.reduce(0) { $0 + $1.extraBytes }, extraCopyCount: extraCopyCount)
     }
 }
 

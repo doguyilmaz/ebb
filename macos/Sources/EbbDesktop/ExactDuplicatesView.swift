@@ -154,19 +154,28 @@ struct ExactDuplicatesView: View {
                         "\(groups.count.formatted()) \(groups.count == 1 ? "match" : "matches")"
                     let scopeCount = scope.skippedCount == 0 ? matches :
                         "\(scope.groups.count.formatted()) of \(visible.count.formatted()) included"
-                    let estimate = "\(scopeCount) · \(DiskFormat.bytes(scope.extraBytes)) estimated in extra copies"
-                    Text(presentation.updating ? "Updating matches…" : estimate)
-                        .font(.system(size: 13, weight: .semibold)).lineLimit(1).help(estimate)
-                    Text(presentation.updating ? "Review is available when the matches are ready." :
-                        scopeNote(scope, filtered: resultFiltered, readiness: review))
-                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
+                    let extra = scope.extraCopyCount == 1 ? "extra copy" : "extra copies"
+                    let summary = "\(scopeCount) · \(scope.extraCopyCount.formatted()) \(extra)"
+                    Text(presentation.updating ? "Updating matches…" : summary)
+                        .font(EbbTheme.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
+                    let note = presentation.updating ? "Review is available when the matches are ready." :
+                        scopeNote(scope, filtered: resultFiltered, readiness: review)
+                    Text(note)
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(note)
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 if !comparison, !visible.isEmpty {
                     DuplicateReviewToggle(choices: choices, group: visible.first { $0.id == choices.selectedGroupID },
                         enabled: !presentation.updating && !store.working)
                 }
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
+                if result != nil && !presentation.updating {
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text(DiskFormat.bytes(scope.extraBytes)).font(EbbTheme.heading).monospacedDigit()
+                        Text("Estimated extra size").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                    }.fixedSize(horizontal: true, vertical: false)
+                        .accessibilityElement(children: .combine)
+                        .help("Estimated recoverable space for the extra copies. Files in Trash still use space.")
+                }
                 Button(reviewTitle(count: scope.groups.count, filtered: resultFiltered, skipped: scope.skippedCount > 0,
                                    updating: presentation.updating)) {
                     if let committed = presentation.reviewRequest {
@@ -175,7 +184,7 @@ struct ExactDuplicatesView: View {
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                     .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
                     .help("Review every extra copy in the included matches. Skipped matches stay in place.")
-            }.padding(.horizontal, 24).padding(.vertical, 12).background(EbbTheme.panel)
+            }.padding(.horizontal, 24).frame(height: 60).background(EbbTheme.panel)
                 .overlay(alignment: .top) { Rectangle().fill(EbbTheme.line).frame(height: 0.5) }
         }.task(id: request) {
             if let request, request.usesBackgroundFiltering {
@@ -187,6 +196,10 @@ struct ExactDuplicatesView: View {
     private func scopeNote(_ scope: DuplicateReviewScope, filtered: Bool, readiness: DuplicateReviewReadiness) -> String {
         guard readiness.canReview else { return readiness.message }
         if scope.skippedCount > 0 {
+            if filtered && scope.hasExtras {
+                let matches = scope.skippedCount == 1 ? "match" : "matches"
+                return "\(scope.skippedCount.formatted()) \(matches) skipped · Every extra copy in included matches"
+            }
             let matches = scope.skippedCount == 1 ? "match will" : "matches will"
             return "\(scope.skippedCount.formatted()) \(matches) stay in place."
         }

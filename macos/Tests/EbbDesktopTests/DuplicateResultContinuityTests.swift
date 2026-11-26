@@ -80,6 +80,76 @@ final class DuplicateResultContinuityTests: XCTestCase {
         await store.stop()
     }
 
+    func testFilteredAndSkippedMatchesShowEveryProposedExtraCopyInTheFooter() async throws {
+        let store = try OverviewFixture.store()
+        store.section = .duplicates
+        store.supportsVerifiedDuplicateRemoval = true
+        let north = DuplicateGroup(size: 4_000_000, copies: [
+            .init(path: "/SampleDisk/Originals/Master.dat", bytes: 1_000_000),
+            .init(path: "/SampleDisk/Delivery/Harbor North.dat", bytes: 2_000_000),
+            .init(path: "/SampleDisk/Archive/Offline.dat", bytes: 3_000_000)
+        ])
+        let south = DuplicateGroup(size: 3_000_000, copies: [
+            .init(path: "/SampleDisk/Delivery/Harbor South.dat", bytes: 3_000_000),
+            .init(path: "/SampleDisk/Archive/Previous.dat", bytes: 3_000_000)
+        ])
+        let west = DuplicateGroup(size: 6_000_000, copies: [
+            .init(path: "/SampleDisk/Delivery/Beach.dat", bytes: 6_000_000),
+            .init(path: "/SampleDisk/Archive/Sunrise.dat", bytes: 6_000_000)
+        ])
+        store.duplicates = .init(result: .init(root: "/SampleDisk", time: "shown",
+            groups: [north, south, west], verification: "stable-files-v1"))
+        let choices = store.duplicateChoices
+        choices.filter = "Harbor"
+        choices.include(false, group: south, revision: choices.resultRevision)
+        choices.focus(north)
+        let suite = "ebb.duplicate-scope." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        for scheme in [ColorScheme.light, .dark] {
+            defaults.set(true, forKey: "duplicates.comparison")
+            let size = CGSize(width: 1000, height: 704)
+            let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store)
+                .defaultAppStorage(defaults).buttonStyle(EbbButtonStyle())
+                .environment(\.colorScheme, scheme).background(EbbTheme.paper), size: size,
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let footer = CGRect(x: 0, y: host.isFlipped ? size.height - 78 : 0, width: size.width, height: 78)
+            let review = "Review 1 included match"
+            let labels = ["1 of 2 included", "2 extra copies", "1 match skipped",
+                          "Every extra copy in included matches", "Estimated extra size", review]
+            var buttonStart: CGRect?
+            choices.keep(north.copies[0].path, in: north)
+            for comparison in [true, false] {
+                defaults.set(comparison, forKey: "duplicates.comparison")
+                await Task.yield()
+                host.layoutSubtreeIfNeeded()
+                if comparison, let directory = ProcessInfo.processInfo.environment["EBB_QA_DUPLICATE_SCOPE_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let file = "duplicate-scope-\(scheme == .dark ? "dark" : "light").png"
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                        to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+                }
+                let expected = DiskFormat.bytes(comparison ? 5_000_000 : 4_000_000)
+                let frames = try RenderedViewText.frames(in: host, labels: labels + [expected], region: footer)
+                for label in labels + [expected] { XCTAssertNotNil(frames[label], "\(scheme) \(comparison): \(label)") }
+                if let button = frames[review], let estimate = frames["Estimated extra size"], let copies = frames["2 extra copies"] {
+                    XCTAssertLessThan(copies.maxX, estimate.minX)
+                    XCTAssertLessThan(estimate.maxX, button.minX)
+                    if let buttonStart {
+                        XCTAssertEqual(button.midX, buttonStart.midX, accuracy: 1)
+                        XCTAssertEqual(button.midY, buttonStart.midY, accuracy: 1)
+                    } else { buttonStart = button }
+                }
+                choices.keep(north.copies[1].path, in: north)
+            }
+        }
+        XCTAssertEqual(choices.skippedGroups, [south.id])
+        await store.stop()
+    }
+
     func testCompletedRefreshRetainsNativeMatchingListAndItsReadingPosition() async throws {
         let store = try OverviewFixture.store(); store.section = .duplicates
         let groups = (0..<40).map { index in

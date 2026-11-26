@@ -49,6 +49,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         }
         let store = EbbStore()
         store.connection = .ready(client); store.engineCapabilities = Set(health.capabilities ?? [])
+        store.supportsReviewLifecycle = store.engineCapabilities.contains("review-lifecycle-v1")
         store.status = status; store.section = .duplicates; store.duplicateChoices.independentFolder = selected.path
         addTeardownBlock { await store.stop() }
         let ready = try await search(store)
@@ -71,6 +72,28 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
             } else { XCTAssertEqual(first.detail, "768 × 768") }
             store.duplicateChoices.kept[group.id] = keeper.path
         }
+        let choices = store.duplicateChoices
+        let filter = DuplicateResultFilter(query: "Original", category: .all, order: .name)
+        let projection = DuplicateResultProjectionCache().project(ready.result, filter: filter, keeping: choices.kept)
+        let skipped = try XCTUnwrap(projection.groups.first { $0.id.hasSuffix(".png") })
+        choices.include(false, group: skipped, revision: choices.resultRevision)
+        let scope = DuplicateReviewScope(projection, skipping: choices.skippedGroups, keeping: choices.kept)
+        let included = try XCTUnwrap(scope.groups.first)
+        let keeper = try XCTUnwrap(choices.kept[included.id])
+        let extra = try XCTUnwrap(included.copies.first { $0.path != keeper })
+        XCTAssertEqual(scope.skippedCount, 1)
+        XCTAssertEqual(scope.extraCopyCount, 1)
+        XCTAssertEqual(scope.extraBytes, extra.bytes)
+        XCTAssertEqual(projection.filterHits[included.id]?.first, keeper)
+        XCTAssertFalse(extra.path.localizedCaseInsensitiveContains(filter.query))
+        await store.reviewDuplicateMatches(ready.result, groups: Set(scope.groups.map(\.id)), keeping: choices.kept)
+        let filteredPlan = try XCTUnwrap(store.reviewPlan)
+        XCTAssertEqual(filteredPlan.items.map(\.path), [extra.path])
+        XCTAssertEqual(filteredPlan.duplicateKeepPaths, [keeper])
+        try await store.discardReview(filteredPlan)
+        XCTAssertNil(store.reviewPlan)
+        choices.include(true, group: skipped, revision: choices.resultRevision)
+
         await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), keeping: store.duplicateChoices.kept)
         XCTAssertNil(store.error)
         let plan = try XCTUnwrap(store.reviewPlan)
