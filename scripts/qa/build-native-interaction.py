@@ -23,10 +23,11 @@ output = Path(args.output).resolve()
 assert not output.exists(), "Keep previous QA artifacts; choose a new destination"
 assert output.suffix == ".app"
 objects = []
+shipping_entry_points = {"EbbDesktopApp.swift.o", "EbbDesktopEntryPoint.swift.o"}
 for target in ["EbbDesktop", "EbbRuntime", "EbbCore", "CEbbProcess"]:
     values = sorted((debug / (target + ".build")).glob("*.o"))
     assert values, "Build EbbDesktop in debug before linking the fixture"
-    objects.extend(p for p in values if p.name != "EbbDesktopApp.swift.o")
+    objects.extend(p for p in values if target != "EbbDesktop" or p.name not in shipping_entry_points)
 sources = sorted((repo / "macos/InteractionFixtures" / args.fixture).glob("*.swift"))
 name = "HomebrewInteraction" if args.fixture == "Homebrew" else "DuplicateInteraction"
 output.parent.mkdir(parents=True, exist_ok=True)

@@ -43,11 +43,13 @@ struct AppUpdatesView: View {
                             Picker("Show app updates", selection: $state.filter) { ForEach(AppUpdateFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) } }.labelsHidden().frame(width: 188)
                         }
                     }.padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 12)
-                    BrewPackageList(state: state)
+                    BrewPackageList(state: state, activity: catalog.packageActivity)
                 }.frame(width: 345)
                 Divider()
                 if let selected = state.selected {
-                    BrewPackageInspector(package: selected, enabled: allowed, needsRead: catalog.inventoryNeedsRefresh, reveal: store.reveal, manage: { operation in
+                    BrewPackageInspector(package: selected, enabled: allowed, needsRead: catalog.inventoryNeedsRefresh,
+                                         inventoryShowsEarlierRead: catalog.inventoryShowsEarlierRead, activity: catalog.packageActivity,
+                                         reveal: store.reveal, manage: { operation in
                         Task { if allowed { await catalog.prepare(operation, for: selected) } }
                     }) { Task { if allowed { await catalog.prepare(selected) } } }
                 } else {

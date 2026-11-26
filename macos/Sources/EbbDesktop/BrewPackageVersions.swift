@@ -4,6 +4,7 @@ import SwiftUI
 struct BrewPackageVersions: View {
     let package: BrewPackage
     var earlierInventory = false
+    var activity: BrewPackageActivity?
     @State private var showingFullVersions = false
 
     private var installedTitle: String { earlierInventory ? "Installed at last successful read" : "Installed through Homebrew" }
@@ -15,8 +16,8 @@ struct BrewPackageVersions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(package.status).font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(package.outdated == true && !package.selfUpdating ? EbbTheme.orange : EbbTheme.tide)
+                Text(activity?.title ?? package.status).font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(needsAttention ? EbbTheme.orange : EbbTheme.tide)
                 Spacer(minLength: 0)
                 Text(package.kind.title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 Button { showingFullVersions = true } label: { Text("Full versions…").foregroundStyle(EbbTheme.tide) }
@@ -36,6 +37,8 @@ struct BrewPackageVersions: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(EbbTheme.line, lineWidth: 0.5))
             .accessibilityElement(children: .contain).accessibilityLabel("Package versions")
     }
+
+    private var needsAttention: Bool { activity?.needsAttention ?? (package.outdated == true && !package.selfUpdating) }
 
     private var fullVersions: some View {
         WorkspaceScrollView {

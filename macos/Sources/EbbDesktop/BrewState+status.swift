@@ -1,6 +1,18 @@
 import EbbRuntime
 
 extension BrewState {
+    var inventoryShowsEarlierRead: Bool {
+        inventoryNeedsRefresh || phase == .applying || phase == .checkingInventory
+    }
+
+    var packageActivity: BrewPackageActivity? {
+        guard let package = operationPackage else { return nil }
+        let title = work == nil ? packageResultHeading ?? error.map { _ in "Needs attention" } : packageStatusHeading
+        guard let title else { return nil }
+        return BrewPackageActivity(packageID: package.id, title: title,
+                                   needsAttention: error != nil || needsResultVerification || resultConfirmed == false)
+    }
+
     var packageStatusHeading: String? {
         guard activePackageName != nil, let work else { return nil }
         if work == .stopping { return "Stopping Homebrew" }

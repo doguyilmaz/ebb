@@ -75,7 +75,7 @@ struct BrewView: View {
                                    earlierInventory: state.isRunning || state.inventoryNeedsRefresh, select: state.showUpdates)
             }.padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 10)
             WorkspaceDivider()
-            BrewPackageList(state: state, insetWorkspace: true, revealRequest: listRevealRequest)
+            BrewPackageList(state: state, insetWorkspace: true, revealRequest: listRevealRequest, activity: state.packageActivity)
                 .overlay {
                     if state.listing.isEmpty, state.inventory != nil {
                         EmptyState(title: emptyListTitle,
@@ -131,6 +131,7 @@ struct BrewView: View {
             let installed = state.installedPackage(package.id) != nil
             let executable = state.inventory?.executable
             BrewPackageInspector(package: package, enabled: allowed, installed: installed, needsRead: state.inventoryNeedsRefresh,
+                                 inventoryShowsEarlierRead: state.inventoryShowsEarlierRead, activity: state.packageActivity,
                                  reveal: store.reveal, manage: { operation in
                 Task { if canChange(package, from: executable) { await state.prepare(operation, for: package) } }
             }) {
@@ -153,7 +154,7 @@ struct BrewView: View {
             if store.status?.sandboxed == false {
                 if state.installations.contains(where: { $0 != state.selectedInstallation }) {
                     installationPicker
-                } else if let installation = state.selectedInstallation, state.inventory == nil {
+                } else if let installation = state.selectedInstallation {
                     Label(installation.rawValue, systemImage: "externaldrive")
                         .accessibilityLabel("Selected Homebrew installation \(installation.rawValue)")
                 }

@@ -6,6 +6,8 @@ struct BrewPackageInspector: View {
     let enabled: Bool
     var installed = true
     var needsRead = false
+    var inventoryShowsEarlierRead = false
+    var activity: BrewPackageActivity?
     var reveal: (String) -> Void = { _ in }
     var manage: (BrewPackageOperation) -> Void = { _ in }
     let review: () -> Void
@@ -24,7 +26,8 @@ struct BrewPackageInspector: View {
                                 .lineLimit(2).truncationMode(.middle).help(package.token).textSelection(.enabled)
                         }
                     }
-                    BrewPackageVersions(package: package, earlierInventory: needsRead || !installed)
+                    BrewPackageVersions(package: package, earlierInventory: needsRead || inventoryShowsEarlierRead || !installed,
+                                        activity: activity?.packageID == package.id ? activity : nil)
                     if !package.summary.isEmpty {
                         BrewPackageDescription(text: package.summary)
                     }

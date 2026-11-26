@@ -5,6 +5,7 @@ struct BrewPackageList<State: ObservableObject & BrewPackageListing>: NSViewRepr
     @ObservedObject var state: State
     var insetWorkspace = false
     var revealRequest: UUID?
+    var activity: BrewPackageActivity?
     func makeCoordinator() -> BrewPackageListCoordinator { BrewPackageListCoordinator(state: state) }
     func makeNSView(context: Context) -> NativeFileScrollView {
         let table = NativeFileTableView(), scroll = NativeFileScrollView()
@@ -20,10 +21,10 @@ struct BrewPackageList<State: ObservableObject & BrewPackageListing>: NSViewRepr
         if insetWorkspace { ScrollBottomFadeView.install(in: scroll, color: EbbTheme.nativePanel, bottomPadding: 10) }
         context.coordinator.table = table; context.coordinator.scroll = scroll
         scroll.didScroll = { [weak owner = context.coordinator] in owner?.scrolled($0) }
-        context.coordinator.update(); return scroll
+        context.coordinator.update(activity: activity); return scroll
     }
     func updateNSView(_ view: NativeFileScrollView, context: Context) {
-        context.coordinator.update()
+        context.coordinator.update(activity: activity)
         context.coordinator.revealSelection(request: revealRequest)
     }
     static func dismantleNSView(_ view: NativeFileScrollView, coordinator: BrewPackageListCoordinator) { coordinator.detach() }

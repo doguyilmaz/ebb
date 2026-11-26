@@ -19,23 +19,31 @@ steps:
   - tap:
       text: Review update…
   - await: { visible: { text: "Update package", role: AXButton } }
-  - await: { idle: true }
+  - await: { visible: { text: "Stopping won’t roll back changes.", role: AXStaticText } }
   - echo: Confirm the reviewed package; preflight should identify aurora-tools.
   - tap:
       text: Update package
-  - await: { visible: { text: "Checking aurora-tools before the change", role: AXStaticText } }
+  - await: { visible: { text: "Checking aurora-tools before the change", role: AXUnknown } }
+  - await:
+      visible:
+        text: "aurora-tools · studio/tools/aurora-tools · 1.0.0 → 2.0.0 · Checking setup"
+        role: AXCell
+  - await:
+      visible:
+        text: "boreal-linter · studio/tools/boreal-linter · 3.0.0 → 4.0.0 · Update available"
+        role: AXCell
   - echo: Let Homebrew start applying this reviewed update.
   - tap:
       text: Next phase
-  - await: { visible: { text: "Updating aurora-tools", role: AXStaticText } }
+  - await: { visible: { text: "Updating aurora-tools", role: AXUnknown } }
   - echo: Complete the queued command and hold the final inventory read.
   - tap:
       text: Next phase
-  - await: { visible: { text: "Checking the result for aurora-tools", role: AXStaticText } }
+  - await: { visible: { text: "Checking the result for aurora-tools", role: AXUnknown } }
   - echo: Return the unchanged installed inventory.
   - tap:
       text: Next phase
-  - await: { visible: { text: "version unchanged", role: AXStaticText } }
+  - await: { visible: { text: "version unchanged", role: AXUnknown } }
   - await: { visible: { text: "Version 1.0.0 is still installed", role: AXStaticText } }
   - echo: Switch the fixture to a command that adds the reviewed version.
   - tap:
@@ -47,17 +55,17 @@ steps:
   - tap:
       text: Review update…
   - await: { visible: { text: "Update package", role: AXButton } }
-  - await: { idle: true }
+  - await: { visible: { text: "Stopping won’t roll back changes.", role: AXStaticText } }
   - echo: Run the reviewed update.
   - tap:
       text: Update package
-  - await: { visible: { text: "Checking aurora-tools before the change", role: AXStaticText } }
+  - await: { visible: { text: "Checking aurora-tools before the change", role: AXUnknown } }
   - tap:
       text: Next phase
   - await:
       visible:
         text: Updating aurora-tools
-        role: AXStaticText
+        role: AXUnknown
       timeout: 6500
   - tap:
       text: boreal-linter
@@ -67,11 +75,14 @@ steps:
         text: boreal-linter
         role: AXHeading
       timeout: 6500
-  - await: { idle: true }
+  - await:
+      visible:
+        text: "aurora-tools · studio/tools/aurora-tools · 1.0.0 → 2.0.0 · Updating"
+        role: AXCell
   - await:
       visible:
         text: Updating aurora-tools
-        role: AXStaticText
+        role: AXUnknown
       timeout: 6500
   - tap:
       text: View package
@@ -80,20 +91,23 @@ steps:
         text: aurora-tools
         role: AXHeading
       timeout: 6500
-  - await: { idle: true }
+  - await:
+      visible:
+        text: "Installed at last successful read, 1.0.0"
+        role: AXUnknown
   - tap:
       text: Next phase
   - await:
       visible:
         text: Checking the result for aurora-tools
-        role: AXStaticText
+        role: AXUnknown
       timeout: 6500
   - tap:
       text: Next phase
   - await:
       visible:
         text: aurora-tools updated
-        role: AXStaticText
+        role: AXUnknown
       timeout: 6500
   - await: { idle: true }
   - await:

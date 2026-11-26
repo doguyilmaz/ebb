@@ -32,6 +32,12 @@ final class BrewProgressLayoutTests: XCTestCase {
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
                 let table = try XCTUnwrap(scroll.documentView as? NSTableView)
                 let frame = host.convert(scroll.bounds, from: scroll)
+                let row = try XCTUnwrap(state.listing.firstIndex { $0.id == package.id })
+                let neighbor = try XCTUnwrap(state.listing.firstIndex { $0.id != package.id })
+                let targetCell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: false) as? BrewPackageCell)
+                let neighborCell = try XCTUnwrap(table.view(atColumn: 0, row: neighbor, makeIfNecessary: false) as? BrewPackageCell)
+                let neighborStatus = neighborCell.status.stringValue
+                let position = scroll.documentVisibleRect
                 try capture(host, name: "brew-progress-idle-\(fixture)")
                 await state.prepare(package); let review = try XCTUnwrap(state.review)
                 let task = Task { await state.perform(review) }
@@ -43,6 +49,13 @@ final class BrewProgressLayoutTests: XCTestCase {
                         XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
                         XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
                         XCTAssertEqual(table.numberOfRows, state.listing.count)
+                        XCTAssertTrue(table.view(atColumn: 0, row: row, makeIfNecessary: false) === targetCell)
+                        XCTAssertTrue(table.view(atColumn: 0, row: neighbor, makeIfNecessary: false) === neighborCell)
+                        XCTAssertEqual(targetCell.status.stringValue, label)
+                        XCTAssertTrue(targetCell.toolTip?.hasSuffix(" · " + label) == true)
+                        XCTAssertEqual(neighborCell.status.stringValue, neighborStatus)
+                        XCTAssertEqual(scroll.documentVisibleRect, position)
+                        XCTAssertEqual(state.inventoryShowsEarlierRead, index > 0)
                         let caption = captions[index]
                         let identity = long ? "archive" : package.name
                         XCTAssertTrue(state.statusTitle.contains(package.name), "The help and accessibility label include the full name")
@@ -65,6 +78,8 @@ final class BrewProgressLayoutTests: XCTestCase {
                             let before = try pixels(in: host, topRect: topRect)
                             state.selectedID = other.id
                             host.layoutSubtreeIfNeeded()
+                            XCTAssertEqual(targetCell.status.stringValue, "Updating")
+                            XCTAssertEqual(neighborCell.status.stringValue, neighborStatus)
                             let whileBrowsing = try RenderedViewText.frames(in: host, labels: [label, caption, identity, "View package"], region: message)
                             XCTAssertNotNil(whileBrowsing[label])
                             XCTAssertNotNil(whileBrowsing[caption])
@@ -84,6 +99,7 @@ final class BrewProgressLayoutTests: XCTestCase {
                     XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
                     XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
                     XCTAssertTrue(state.statusTitle.hasPrefix(package.name))
+                    XCTAssertEqual(targetCell.status.stringValue, "Result needs verification")
                     let labels = ["Result needs verification", "Read inventory again", "Verify result", "Details"]
                     let visible = try RenderedViewText.frames(in: host, labels: labels)
                     for label in labels { XCTAssertNotNil(visible[label], "Failure feedback: \(label)") }

@@ -16,18 +16,26 @@ final class BrewPackageCell: NSTableCellView {
         addSubview(symbol); addSubview(appIcon)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-    func configure(_ package: BrewPackage) {
+    func configure(_ package: BrewPackage, activity: BrewPackageActivity? = nil) {
         name.stringValue = package.name
         let current = package.cask?.bundleVersion ?? package.installed.joined(separator: ", ")
         version.stringValue = current + (package.outdated == true ? package.available.map { " → " + $0 } ?? "" : "")
-        let updateBlock = package.reportsUpdate ? package.upgradeBlock : nil
-        status.stringValue = updateBlock?.title ?? package.status
         symbol.image = NSImage(systemSymbolName: package.kind == .formula ? "terminal" : "app.dashed", accessibilityDescription: nil)
         symbol.contentTintColor = EbbTheme.nativeTide
         if let path = package.cask?.applicationPaths.first { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: package.name) }
         else { symbol.isHidden = false; appIcon.isHidden = true; appIcon.clear() }
-        status.textColor = updateBlock != nil ? EbbTheme.nativeOrange
-            : package.canUpgrade ? EbbTheme.nativeTide : .secondaryLabelColor
+        updateStatus(for: package, activity: activity)
+    }
+    func updateStatus(for package: BrewPackage, activity: BrewPackageActivity?) {
+        if let activity, activity.packageID == package.id {
+            status.stringValue = activity.title
+            status.textColor = activity.needsAttention ? EbbTheme.nativeOrange : EbbTheme.nativeTide
+        } else {
+            let updateBlock = package.reportsUpdate ? package.upgradeBlock : nil
+            status.stringValue = updateBlock?.title ?? package.status
+            status.textColor = updateBlock != nil ? EbbTheme.nativeOrange
+                : package.canUpgrade ? EbbTheme.nativeTide : .secondaryLabelColor
+        }
         toolTip = package.name + " · " + package.token + " · " + version.stringValue + " · " + status.stringValue
         setAccessibilityLabel(toolTip)
     }

@@ -4,7 +4,7 @@ November 17, 2026. Production source `b2dfd58`, including the Homebrew progress 
 
 ## Isolation and reproduction
 
-`macos/InteractionFixtures/Homebrew` is outside SwiftPM production/test target discovery. Its separate entry point links the existing debug `EbbWorkspaceView`, `BrewState`, native package table, inspector, operation strip, review sheet and footer. The linker omits `EbbDesktopApp.swift.o`. There is no production bypass or timing hook.
+`macos/InteractionFixtures/Homebrew` is outside SwiftPM production/test target discovery. Its separate entry point links the existing debug `EbbWorkspaceView`, `BrewState`, native package table, inspector, operation strip, review sheet and footer. The current linker excludes shipping entry-point objects from both current and older debug builds.
 
 The injected inventory contains only `studio/tools/aurora-tools`, version 1.0.0 with version 2.0.0 available. The injected performer emits the three real phase values and waits for **Next phase** at each boundary. It changes only fixture memory, never invokes Homebrew, never opens an engine connection and never writes package data. `EBB_SANDBOX=1` keeps default native services in Demo; the fake status enables the injected Homebrew UI. This is a Homebrew-specific harness, not a general-purpose integration environment. Do not use unrelated operations as evidence.
 
