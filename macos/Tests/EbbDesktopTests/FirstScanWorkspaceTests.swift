@@ -99,7 +99,16 @@ final class FirstScanWorkspaceTests: XCTestCase {
         XCTAssertNotNil(kept["Selected folder"])
         XCTAssertNil(store.status?.last)
 
+        store.sectionHoldNanoseconds = 8_000_000_000
         store.accept(status(last: .init(id: "first", time: "2026-11-18T05:50:00Z", root: "/Owned samples", used: 400, free: 600, files: 340)))
+        host.layoutSubtreeIfNeeded()
+        let finishing = try RenderedViewText.frames(in: host,
+            labels: [heading, "Preparing your results", "Finishing", "Start scan"], region: welcome)
+        XCTAssertNotNil(finishing["Preparing your results"])
+        XCTAssertEqual(try XCTUnwrap(finishing["Finishing"]).midY, initialAction.midY, accuracy: 2)
+        XCTAssertNil(finishing["Start scan"])
+        XCTAssertEqual(try RenderedHeadingPixels.topEdges(in: host, headings: [initialHeading]).first, headingTop)
+        try capture("finishing")
         store.overviewReads = Dictionary(uniqueKeysWithValues: OverviewReadPart.allCases.map { ($0, .ready) })
         host.layoutSubtreeIfNeeded()
         let saved = try RenderedViewText.frames(in: host, labels: [heading, "What is taking up space"])

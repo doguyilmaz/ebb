@@ -6,13 +6,17 @@ struct ScanWelcomeView: View {
 
     init(store: EbbStore) { self.store = store; live = store.liveScan }
 
+    private var openingResults: Bool { store.status?.last != nil }
+
     private var actionTitle: String {
+        if openingResults { return "Finishing…" }
         if live.command == .stopping { return "Stopping…" }
         if live.command.isPending { return "Starting…" }
         return store.scanRunning ? "Stop scan" : "Start scan"
     }
 
     private var feedback: String? {
+        if openingResults { return "Preparing your results…" }
         if let activity = live.activityTitle(isRunning: store.scanRunning) { return activity }
         if let notice = live.notice { return notice.summary }
         if locationNeedsChoice { return "Choose this location again." }
@@ -91,7 +95,7 @@ struct ScanWelcomeView: View {
                 }.accessibilityElement(children: .combine).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Choose a location…") { store.showStoragePicker = true }
                     .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                    .fixedSize().disabled(store.client == nil || store.working)
+                    .fixedSize().disabled(openingResults || store.client == nil || store.working)
             }
             .frame(height: 75)
             WorkspaceDivider()
@@ -108,7 +112,7 @@ struct ScanWelcomeView: View {
             Text(actionTitle).frame(width: 108)
         }.buttonStyle(.borderedProminent).controlSize(.large)
             .tint(store.scanRunning ? EbbTheme.warningFill : EbbTheme.tideFill)
-            .disabled(store.client == nil || live.command.isPending || store.busyAction != nil ||
+            .disabled(openingResults || store.client == nil || live.command.isPending || store.busyAction != nil ||
                 (!store.scanRunning && (store.working || locationNeedsChoice)))
     }
 }

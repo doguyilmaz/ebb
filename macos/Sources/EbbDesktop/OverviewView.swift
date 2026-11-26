@@ -33,8 +33,9 @@ struct OverviewView: View {
         _scanNotice = State(initialValue: store.liveScan.notice)
         _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
         _scanCommandPending = State(initialValue: store.liveScan.command.isPending)
-        let readyOnMount = store.client == nil || store.isOverviewInitialReady || (!store.loading && !store.scanRunning && store.workspaceRefresh == nil)
-        _presentedSnapshot = State(initialValue: readyOnMount ? store.status?.last : nil)
+        // A mount with a saved scan starts in Storage, even if its reads are held.
+        // A first scan reaches the dashboard through the handoff below.
+        _presentedSnapshot = State(initialValue: store.status?.last)
     }
 
     private var activeReading: StorageDashboardReading? {

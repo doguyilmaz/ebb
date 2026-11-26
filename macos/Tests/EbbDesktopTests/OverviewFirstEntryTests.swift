@@ -63,6 +63,41 @@ final class OverviewFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testMountingStorageDuringAnExistingReadKeepsTheSavedDashboardVisible() async throws {
+        let transport = DesktopTransport.shared
+        await transport.reset()
+        await transport.holdOverviewRead("ages")
+        let store = try fixture()
+        store.sectionHoldNanoseconds = 8_000_000_000
+        addTeardownBlock { await transport.release(); await store.stop() }
+        let page = Task { await store.load() }
+        await transport.waitUntilHeld()
+        XCTAssertTrue(store.loading)
+        XCTAssertNotNil(store.status?.last)
+
+        let (host, window) = AppLibraryFixture.mount(OverviewView(store: store)
+            .transaction { $0.disablesAnimations = true }.background(EbbTheme.paper))
+        defer { window.contentView = nil }
+        let anchors = ["What is taking up space", "How old the data is", "More about this scan"]
+        let labels = anchors + ["Start scan", "See where"]
+        let pending = try capture(host, labels: labels, stage: "mounted-during-read")
+        XCTAssertNil(pending.labels["Start scan"])
+        XCTAssertNil(pending.labels["See where"])
+        XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSScrollView })
+
+        await transport.release()
+        await page.value
+        let ready = try capture(host, labels: labels, stage: "mounted-during-read-ready")
+        for label in anchors {
+            let region = try XCTUnwrap(ready.labels[label], label).insetBy(dx: -2, dy: -2)
+            XCTAssertNotNil(pending.labels[label], label)
+            XCTAssertEqual(try RenderedViewPixels.bytes(in: pending.bitmap, pointSize: host.bounds.size, topRect: region),
+                           try RenderedViewPixels.bytes(in: ready.bitmap, pointSize: host.bounds.size, topRect: region), label)
+        }
+        XCTAssertNil(ready.labels["Start scan"])
+        XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSScrollView })
+    }
+
     func testAnAgeReadFailureDoesNotDiscardHealthyStorageData() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.failAges(true)
