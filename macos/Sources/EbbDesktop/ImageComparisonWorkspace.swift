@@ -7,11 +7,11 @@ struct ImageComparisonWorkspace: View {
     @ObservedObject var choices: ImageSearchChoices
     let owner: ImageSearch
     let reveal: (String) -> Void
-    @State private var page = 1
     @State private var linkedCandidate: DuplicatePreviewRequest?
     @StateObject private var inspection = DuplicateImageViewportLink()
     private var isPDF: Bool { result.comparison.pdfPageCount != nil }
     private var items: String { isPDF ? "PDFs" : "images" }
+    private var page: Int { choices.pdfPage(in: result) }
     var body: some View {
         let rows = projection.rows
         let selection = projection.selectedIndex(for: choices.selectedPath)
@@ -77,7 +77,11 @@ struct ImageComparisonWorkspace: View {
             .onChange(of: candidate) { incoming in
                 if linkedCandidate != incoming { unlinkInspection() }
             }
-            .onChange(of: result.id) { _ in unlinkInspection() }
+            .onAppear { choices.reconcilePDFPage(in: result) }
+            .onChange(of: result.id) { _ in
+                choices.reconcilePDFPage(in: result)
+                unlinkInspection()
+            }
     }
 
     private func unlinkInspection() {
@@ -88,7 +92,7 @@ struct ImageComparisonWorkspace: View {
         HStack(spacing: 8) {
             Group {
                 if let target = largestChange, target > 0 && target <= count {
-                    Button { page = target } label: { Image(systemName: "text.magnifyingglass") }
+                    Button { showPage(target) } label: { Image(systemName: "text.magnifyingglass") }
                         .help("Go to the largest visual change · page \(target)")
                         .accessibilityLabel("Go to the largest visual change on page \(target)")
                         .disabled(page == target)
@@ -96,13 +100,18 @@ struct ImageComparisonWorkspace: View {
                     Color.clear.accessibilityHidden(true)
                 }
             }.frame(width: 20, height: 20)
-            Button { page -= 1 } label: { Image(systemName: "chevron.left") }
+            Button { showPage(page - 1) } label: { Image(systemName: "chevron.left") }
                 .accessibilityLabel("Previous page in both PDFs").disabled(page <= 1)
             Text("Page \(page) of \(count)").monospacedDigit()
                 .font(.system(size: 12)).lineLimit(1).frame(minWidth: 78)
-            Button { page += 1 } label: { Image(systemName: "chevron.right") }
+            Button { showPage(page + 1) } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel("Next page in both PDFs").disabled(page >= count)
-        }.buttonStyle(.borderless)
+        }.buttonStyle(.borderless).disabled(!owner.canLoadPreviews(for: result.id))
+    }
+
+    private func showPage(_ page: Int) {
+        guard owner.canLoadPreviews(for: result.id) else { return }
+        choices.selectPDFPage(page, in: result)
     }
     private var resizeButton: some View {
         Button { choices.expanded.toggle() } label: {

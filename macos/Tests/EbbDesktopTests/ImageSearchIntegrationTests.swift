@@ -160,19 +160,43 @@ final class ImageSearchIntegrationTests: XCTestCase {
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent("comparison.png"))
 
-        let selectedPage = changed.candidate.selectingPage(2)
-        let preview = try await store.pdfSearch.loadPreview(selectedPage, resultID: result.id)
+        let candidateTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        store.pdfChoices.selectPDFPage(2, in: result)
+        let refreshed = expectation(description: "PDF catalog recheck finished")
+        let refreshObserver = store.pdfSearch.$phase.sink {
+            switch $0 {
+            case .ready(let new) where new.id != result.id: refreshed.fulfill()
+            case .failed(_, let message): XCTFail(message); refreshed.fulfill()
+            default: break
+            }
+        }
+        store.findSimilarVisuals(in: folder.path, referencePath: reference.path, kind: .pdf)
+        await fulfillment(of: [refreshed], timeout: 30)
+        refreshObserver.cancel()
+        let latest = try XCTUnwrap(store.pdfSearch.phase.displayed)
+        XCTAssertNotEqual(latest.id, result.id)
+        XCTAssertEqual(latest.comparison.reference.stamp, result.comparison.reference.stamp)
+        host.layoutSubtreeIfNeeded()
+        let currentTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        XCTAssertTrue(currentTable === candidateTable)
+        XCTAssertEqual(store.pdfChoices.selectedPath, changed.candidate.path)
+        let updatedLabels = try RenderedViewText.frames(in: host, labels: ["Page 2 of 2"])
+        XCTAssertNotNil(updatedLabels["Page 2 of 2"])
+
+        let currentCandidate = try XCTUnwrap(latest.comparison.ranked.first { $0.candidate.path == changed.candidate.path })
+        let selectedPage = currentCandidate.candidate.selectingPage(2)
+        let preview = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id)
         XCTAssertEqual(preview.detail, "Page 2 of 2")
-        for candidate in [selectedPage.selectingPage(3), changed.candidate.selectingPage(0)] {
-            do { _ = try await store.pdfSearch.loadPreview(candidate, resultID: result.id); XCTFail("Out-of-range page admitted") }
+        for candidate in [selectedPage.selectingPage(3), currentCandidate.candidate.selectingPage(0)] {
+            do { _ = try await store.pdfSearch.loadPreview(candidate, resultID: latest.id); XCTFail("Out-of-range page admitted") }
             catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         }
         for (url, bytes) in originals { XCTAssertEqual(try Data(contentsOf: url), bytes) }
         try Data("owned changed file".utf8).write(to: newBackPage, options: .atomic)
-        do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: result.id); XCTFail("Changed PDF admitted") }
+        do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id); XCTFail("Changed PDF admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         await store.pdfSearch.cancel().value
-        do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: result.id); XCTFail("Retired PDF admitted") }
+        do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id); XCTFail("Retired PDF admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         XCTAssertNil(store.reviewPlan); XCTAssertNil(store.status?.last)
         print("ok    native PDF workspace, ordered pages, skipped files and guarded previews")

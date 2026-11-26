@@ -22,7 +22,7 @@ extension EbbStore {
         guard self.client === client, !Task.isCancelled, section == .duplicates, duplicateMode == mode, !working else { return }
         choices.folder = url.path
         if let reference = choices.reference { choices.reference = DuplicateSearchScope.pathInScan(reference, root: url.path) }
-        choices.selectedPath = nil; choices.previews.clear()
+        choices.resetInspection()
     }
 
     func chooseImageReference(kind: ImageCatalogRequest.Kind? = nil) async {
@@ -47,6 +47,7 @@ extension EbbStore {
         }
         await search.stop()
         guard self.client === client, !Task.isCancelled, section == .duplicates, duplicateMode == mode, !working, choices.folder == folder else { return }
-        choices.reference = path; choices.selectedPath = nil; choices.previews.clear()
+        choices.reference = path
+        choices.resetInspection()
     }
 }

@@ -9,6 +9,7 @@ final class ImageSearchChoices: ObservableObject {
     @Published var selectedPath: String?
     @Published var filter = ""
     @Published var expanded = false
+    @Published private var readingPage: PDFComparisonPage?
     let previews = DuplicatePreviewCache()
     private var projected: ImageCandidateProjection?
 
@@ -29,8 +30,29 @@ final class ImageSearchChoices: ObservableObject {
         selectedPath = projection.rows[index].candidate.path
     }
 
+    func pdfPage(in result: ImageCatalogComparisonResult) -> Int {
+        guard let readingPage, readingPage.matches(result) else { return 1 }
+        return readingPage.number
+    }
+
+    func selectPDFPage(_ number: Int, in result: ImageCatalogComparisonResult) {
+        guard projected?.resultID == result.id, let page = PDFComparisonPage(number, in: result),
+              readingPage != page else { return }
+        readingPage = page
+    }
+
+    func reconcilePDFPage(in result: ImageCatalogComparisonResult) {
+        if let readingPage, !readingPage.matches(result) { self.readingPage = nil }
+    }
+
+    func resetInspection() {
+        selectedPath = nil; readingPage = nil
+        previews.clear()
+    }
+
     func reset() {
-        folder = nil; reference = nil; choosing = false; selectedPath = nil; filter = ""; expanded = false
-        previews.clear(); projected = nil
+        folder = nil; reference = nil; choosing = false; filter = ""; expanded = false
+        resetInspection()
+        projected = nil
     }
 }

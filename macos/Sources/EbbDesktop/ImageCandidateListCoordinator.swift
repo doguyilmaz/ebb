@@ -13,22 +13,26 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
         updating = true; defer { updating = false }
         let previous = self.projection
         let changed = previous?.id != projection.id
+        var revealSelection = false
         if changed {
             let top = table.row(at: NSPoint(x: 1, y: table.visibleRect.minY))
             let anchor = previous.flatMap { $0.rows.indices.contains(top) ? $0.rows[top].candidate.path : nil }
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
             self.projection = projection
             table.reloadData()
-            if previous?.resultID == projection.resultID, let anchor, let index = projection.index(for: anchor) {
+            if previous?.folder == projection.folder, previous?.referencePath == projection.referencePath,
+               let anchor, let index = projection.index(for: anchor) {
                 table.scroll(NSPoint(x: 0, y: table.rect(ofRow: index).minY + offset))
+            } else {
+                table.scroll(.zero)
+                revealSelection = true
             }
-            else { table.scroll(.zero) }
         }
         let selected = projection.selectedIndex(for: choices.selectedPath)
         let indexes = selected.map { IndexSet(integer: $0) } ?? IndexSet()
         let selectionChanged = table.selectedRowIndexes != indexes
         if selectionChanged { table.selectRowIndexes(indexes, byExtendingSelection: false) }
-        if let selected, previous == nil || (selectionChanged && !changed) { table.scrollRowToVisible(selected) }
+        if let selected, revealSelection || (selectionChanged && !changed) { table.scrollRowToVisible(selected) }
     }
     func numberOfRows(in tableView: NSTableView) -> Int { projection?.rows.count ?? 0 }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }

@@ -129,9 +129,16 @@ final class ImageSearch: ObservableObject {
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
-    private func previewOwner(_ request: DuplicatePreviewRequest, id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
+    func canLoadPreviews(for id: String) -> Bool { activePreviewCatalog(id: id) != nil }
+
+    private func activePreviewCatalog(id: String) -> (ImageSearchJob, ImageCatalogComparisonResult)? {
         guard case .ready(let result) = phase, result.id == id, result.expires > Date(),
-              let job, job.request.id == id, request.page > 0,
+              let job, job.request.id == id else { return nil }
+        return (job, result)
+    }
+
+    private func previewOwner(_ request: DuplicatePreviewRequest, id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
+        guard let (job, result) = activePreviewCatalog(id: id), request.page > 0,
               request.page <= (result.comparison.pdfPageCount ?? 1) else { throw DuplicatePreviewError.unverified }
         let base = request.selectingPage(1).selectingResolution(.thumbnail)
         guard base == result.comparison.reference || result.comparison.ranked.contains(where: { $0.candidate == base }) else { throw DuplicatePreviewError.unverified }

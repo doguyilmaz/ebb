@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.350 /596** retains the native visual candidate list through a recheck of the same source. A reverified PDF keeps its open page when its identity and page count agree. Changed references start at page one and page actions wait for an active inventory. [Verification](qa/native-pdf-reading-continuity-596.md).
+
 Checkpoint **0.8.349 /595** gives Exact copies the same review scope in Compare and Groups. The footer states the included match and extra-copy counts, and separates the recorded space estimate from those counts. A filtered review explains that all extra copies from included matches enter the review. [Verification](qa/native-duplicate-scope-595.md).
 
 Checkpoint **0.8.348 /594** lays out each consequence of a mixed cleanup beside confirmation. The review distinguishes emptying existing Trash, permanent file deletion, recoverable moves and tools without Undo. [Verification](qa/native-mixed-cleanup-consequences-594.md).

@@ -156,6 +156,85 @@ final class ImageSearchLayoutTests: XCTestCase {
             XCTAssertTrue(host.bounds.contains(page))
         }
     }
+    func testPdfRecheckRetainsTheCandidateTableAndReadingPosition() async throws {
+        let client = ImageSearchFixtureClient()
+        let owner = ImageSearch(compare: { _, request, _, _, _ in
+            let replaced = request.id.hasPrefix("f")
+            return await ImageSearchLayoutFixture.result(request, count: 80, pdfPages: replaced ? 2 : 12,
+                                                         referenceVersion: replaced ? 1000 : 0)
+        })
+        let store = EbbStore(imageSearch: owner)
+        store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:1/api/v1")), token: "render-fixture"))
+        store.engineCapabilities = ["pdf-candidate-catalog-v1"]
+        let choices = store.pdfChoices
+        let folder = ImageSearchLayoutFixture.folder
+        let initial = ImageCatalogRequest(id: String(repeating: "d", count: 32), path: folder, kind: .pdf)
+        let fixture = ImageSearchLayoutFixture.result(initial, count: 80)
+        let reference = fixture.comparison.reference.path
+        choices.folder = folder; choices.reference = reference
+        choices.selectedPath = fixture.comparison.ranked[24].candidate.path
+        await owner.search(initial, referencePath: reference, client: client).value
+        XCTAssertEqual(owner.phase.displayed?.id, initial.id)
+
+        let size = CGSize(width: 900, height: 590)
+        let (host, window) = AppLibraryFixture.mount(SimilarImagesView(store: store, choices: choices, owner: owner, kind: .pdf)
+            .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: size)
+        defer { window.contentView = nil }
+        let original = try XCTUnwrap(owner.phase.displayed)
+        choices.selectPDFPage(7, in: original)
+        host.layoutSubtreeIfNeeded()
+        let before = try RenderedViewText.frames(in: host, labels: ["Page 7 of 12"])
+        XCTAssertNotNil(before["Page 7 of 12"])
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: table.rect(ofRow: 22).minY + 7))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let viewport = scroll.convert(scroll.bounds, to: host)
+        let offset = scroll.contentView.bounds.minY
+        XCTAssertGreaterThan(offset, 1400)
+
+        await client.holdStart()
+        let next = ImageCatalogRequest(id: String(repeating: "e", count: 32), path: folder, kind: .pdf)
+        let checking = owner.search(next, referencePath: reference, client: client)
+        await client.waitForStarts(2)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertFalse(owner.canLoadPreviews(for: original.id))
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+        XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
+        let pending = try RenderedViewText.frames(in: host, labels: ["Page 7 of 12"])
+        XCTAssertNotNil(pending["Page 7 of 12"])
+        await client.releaseStart(); await checking.value
+        XCTAssertEqual(owner.phase.displayed?.id, next.id)
+        await Task.yield(); host.layoutSubtreeIfNeeded()
+
+        let current = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        let currentScroll = try XCTUnwrap(current.enclosingScrollView)
+        XCTAssertTrue(current === table, "Finishing a recheck should retain the native results table.")
+        XCTAssertTrue(currentScroll === scroll, "The viewport should stay mounted through a catalog refresh.")
+        XCTAssertEqual(currentScroll.convert(currentScroll.bounds, to: host), viewport)
+        XCTAssertEqual(currentScroll.contentView.bounds.minY, offset, accuracy: 1)
+        XCTAssertEqual(current.selectedRow, 24)
+        XCTAssertTrue(owner.canLoadPreviews(for: next.id))
+        let refreshed = try XCTUnwrap(owner.phase.displayed)
+        let after = try RenderedViewText.frames(in: host, labels: ["Page 7 of 12"])
+        XCTAssertNotNil(after["Page 7 of 12"])
+        choices.selectPDFPage(10, in: original)
+        choices.selectPDFPage(13, in: refreshed)
+        XCTAssertEqual(choices.pdfPage(in: refreshed), 7)
+
+        let replaced = ImageCatalogRequest(id: String(repeating: "f", count: 32), path: folder, kind: .pdf)
+        await owner.search(replaced, referencePath: reference, client: client).value
+        await Task.yield(); host.layoutSubtreeIfNeeded()
+        let latest = try XCTUnwrap(owner.phase.displayed)
+        XCTAssertNotEqual(latest.comparison.reference.stamp, original.comparison.reference.stamp)
+        let replacement = try RenderedViewText.frames(in: host, labels: ["Page 1 of 2", "Page 7 of 12"])
+        XCTAssertNotNil(replacement["Page 1 of 2"])
+        XCTAssertNil(replacement["Page 7 of 12"])
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+        XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
+        await store.stop()
+    }
+
     private func previews(_ host: NSView) throws -> [CGRect] {
         let views = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
         XCTAssertEqual(views.count, 2)

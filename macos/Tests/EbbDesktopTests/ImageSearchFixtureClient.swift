@@ -80,6 +80,7 @@ actor ImageSearchFixtureClient: ImageCatalogClient {
     nonisolated static func ready(_ request: ImageCatalogRequest) -> ImageCatalogState {
         let time = Date().ISO8601Format()
         return .init(id: request.id, path: request.path, state: "ready", created: time, expires: Date().addingTimeInterval(300).ISO8601Format(),
-                     summary: .init(root: request.path, time: time, candidates: 1, skipped: 0, encodedBytes: 10, observedFiles: 1, nonImageFiles: 0, incompleteDirectories: 0, problems: 0, elapsed: 1))
+                     summary: .init(root: request.path, time: time, candidates: 1, skipped: 0, encodedBytes: 10, observedFiles: 1, nonImageFiles: 0, incompleteDirectories: 0, problems: 0, elapsed: 1),
+                     kind: request.kind)
     }
 }
