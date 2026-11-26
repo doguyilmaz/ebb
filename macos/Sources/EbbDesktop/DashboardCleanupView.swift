@@ -3,13 +3,8 @@ import SwiftUI
 
 struct DashboardCleanupView: View {
     @ObservedObject var store: EbbStore
-    let snapshot: Meta
+    let reading: StorageDashboardReading
     let locationUnavailable: Bool
-    private var isCurrent: Bool { store.status?.last?.id == snapshot.id }
-    private var phase: OverviewReadPhase {
-        isCurrent ? store.overviewPhase(.findings) : .pending
-    }
-    private var reviewableCount: Int { store.findings.lazy.filter(\.canReview).count }
     private func explanation(count: Int, hasSuggestions: Bool) -> String {
         if hasSuggestions {
             if locationUnavailable { return "\(count.formatted()) saved \(count == 1 ? "suggestion" : "suggestions")" }
@@ -22,14 +17,18 @@ struct DashboardCleanupView: View {
     }
 
     var body: some View {
-        let count = reviewableCount
+        let snapshot = reading.snapshot
+        let source = SavedScanSource(client: store.client, scan: snapshot)
+        let isCurrent = { store.section == .overview && source.owns(store) && reading.revision == store.resultsRevision }
+        let phase = reading.findingsPhase
+        let count = reading.suggestions
         let hasSuggestions = phase == .ready && count > 0
         VStack(alignment: .leading, spacing: 9) {
             Text("Cleanup review").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
             Group {
                 if hasSuggestions {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(DiskFormat.bytes(store.reclaimable)).font(EbbTheme.display).monospacedDigit()
+                        Text(DiskFormat.bytes(reading.reclaimable)).font(EbbTheme.display).monospacedDigit()
                         Text("estimated").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                     }
                 } else {
@@ -44,7 +43,7 @@ struct DashboardCleanupView: View {
             HStack(spacing: 8) {
                 Button {
                     Task {
-                        guard isCurrent, !store.working else { return }
+                        guard !Task.isCancelled, isCurrent(), !store.working else { return }
                         if locationUnavailable { await store.showSavedFolderMap(snapshot.root) }
                         else { await store.showFolderContents(snapshot.root) }
                     }
@@ -55,12 +54,12 @@ struct DashboardCleanupView: View {
                 Spacer(minLength: 0)
                 if hasSuggestions {
                     Button(locationUnavailable ? "View suggestions" : "Review suggestions") {
-                        guard isCurrent, phase == .ready, !store.working else { return }
+                        guard isCurrent(), store.overviewPhase(.findings) == .ready, !store.working else { return }
                         store.showCleanup()
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                 }
             }.font(.system(size: 14, weight: .semibold)).controlSize(.large).frame(height: 32)
-                .disabled(!isCurrent || store.working)
+                .disabled(!isCurrent() || store.working)
             Text("Files stay in place until you confirm.").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
         }.frame(maxWidth: .infinity).frame(height: 184, alignment: .topLeading)
     }

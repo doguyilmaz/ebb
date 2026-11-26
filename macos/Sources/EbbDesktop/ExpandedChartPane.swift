@@ -39,7 +39,10 @@ struct ExpandedChartPane: View {
         switch chart {
         case .explorer: ExpandedExplorerChart(store: store)
         case .overviewMap:
-            if let snapshot = store.status?.last { DashboardMapView(store: store, snapshot: snapshot, expanded: true) }
+            if let snapshot = store.status?.last {
+                DashboardMapView(store: store, snapshot: snapshot, revision: store.resultsRevision,
+                                 slice: store.overviewSlice, phase: store.overviewPhase(.map), expanded: true)
+            }
         case .capacity:
             if store.overviewPhase(.capacity) == .ready, let disk = store.volume, let snapshot = store.status?.last {
                 DashboardStorageView(store: store, disk: disk, snapshot: snapshot, expanded: true)

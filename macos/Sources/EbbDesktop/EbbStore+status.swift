@@ -17,6 +17,7 @@ extension EbbStore {
         if !newStatus.scan.running && liveScan.stopRequested { liveScan.stopped = true; liveScan.stopRequested = false }
         if newStatus.scan.error == "context canceled" { liveScan.stopped = true }
         if snapshotChanged { invalidateResults(); capacityState.invalidate() }
+        if newStatus.last == nil { previousDashboard = nil }
         if scanChanged { latestDiff = nil }
         if scanChanged || rootChanged {
             findingsState.showsSelection = false

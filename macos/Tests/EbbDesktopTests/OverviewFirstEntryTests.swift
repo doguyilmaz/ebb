@@ -123,6 +123,95 @@ final class OverviewFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testSameLocationReplacementKeepsTheEarlierDashboardTogetherUntilNewReadsSettle() async throws {
+        let transport = DesktopTransport.shared
+        await transport.reset()
+        let store = try OverviewFixture.store()
+        let client = try XCTUnwrap(fixture().client)
+        store.connection = .ready(client)
+        store.sectionHoldNanoseconds = 8_000_000_000
+        let original = try XCTUnwrap(store.status?.last)
+        await transport.reportTree(at: original.root)
+        await transport.holdOverviewRead("ages")
+        addTeardownBlock { await transport.release(); await store.stop() }
+
+        let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle())
+            .transaction { $0.disablesAnimations = true }.background(EbbTheme.paper), size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        let surface = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? OverviewMapNSView }.first)
+        XCTAssertTrue(surface.map.isInteractive)
+        XCTAssertEqual(surface.rows.first?.part.node.name, "Projects")
+        let openEarlierFolder = surface.map.open
+        let inspectEarlierFile = surface.map.inspect
+        let frame = host.convert(surface.bounds, from: surface)
+
+        let replacement = Meta(id: "replacement", time: "2026-11-16T12:00:00Z", root: original.root,
+                               used: 450, free: 550, scanned: 100, files: 1)
+        store.invalidateResults() // scan.done precedes the replacement status response
+        XCTAssertEqual(store.previousDashboard?.snapshot, original)
+        store.accept(Status(version: "1.0.0", scan: .init(running: false), last: replacement,
+                            defaultRoot: original.root, fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true))
+        let partial = expectation(description: "Replacement map and capacity finish before the age read")
+        let reads = store.$overviewReads.first { $0[.map] == .ready && $0[.capacity] == .ready }.sink { _ in partial.fulfill() }
+        let page = Task { await store.load() }
+        await transport.waitUntilHeld()
+        await fulfillment(of: [partial], timeout: 3)
+        reads.cancel()
+        let labels = ["Opening the new scan", "Showing saved scan", "Projects", "Over 3 years", "12 GB scanned"]
+        let held = try capture(host, labels: labels, stage: "same-location-replacement-held")
+        for label in labels { XCTAssertNotNil(held.labels[label], label) }
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === surface })
+        XCTAssertEqual(host.convert(surface.bounds, from: surface), frame)
+        XCTAssertEqual(surface.rows.first?.part.node.name, "Projects")
+        XCTAssertFalse(surface.map.isInteractive)
+        openEarlierFolder(original.root + "/Projects")
+        inspectEarlierFile(original.root + "/retired.mov")
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        XCTAssertEqual(store.section, .overview)
+        XCTAssertNil(store.pendingFolderPath)
+        XCTAssertNil(store.exploreState.detailTarget)
+
+        await transport.release()
+        await page.value
+        let scanned = "\(DiskFormat.bytes(replacement.scanned)) scanned"
+        let completed = try capture(host, labels: [scanned, "Scan location", "Opening the new scan", "Choose an item to explore"], stage: "same-location-replacement-ready")
+        XCTAssertNotNil(completed.labels[scanned])
+        XCTAssertNotNil(completed.labels["Scan location"])
+        XCTAssertNil(completed.labels["Opening the new scan"])
+        XCTAssertNil(completed.labels["Choose an item to explore"])
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === surface })
+        XCTAssertEqual(host.convert(surface.bounds, from: surface), frame)
+        XCTAssertTrue(surface.map.isInteractive)
+        XCTAssertTrue(surface.rows.isEmpty)
+        XCTAssertNil(store.previousDashboard)
+    }
+
+    func testTheSameScanReadDeadlineReleasesAnEarlierDashboard() async throws {
+        let store = try OverviewFixture.store()
+        store.sectionHoldNanoseconds = 60_000_000
+        let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle())
+            .transaction { $0.disablesAnimations = true }.background(EbbTheme.paper), size: CGSize(width: 1112, height: 704))
+        defer { window.contentView = nil }
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 is OverviewMapNSView })
+        store.invalidateResults()
+        XCTAssertNotNil(store.previousDashboard)
+
+        let timeout = DispatchTime.now().uptimeNanoseconds + 2_000_000_000
+        while store.previousDashboard != nil, DispatchTime.now().uptimeNanoseconds < timeout {
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertNil(store.previousDashboard)
+        XCTAssertEqual(store.overviewPhase(.map), .pending)
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+        let labels = ["Scan location", "Reading folder map", "More about this scan"]
+        let reading = try capture(host, labels: labels + ["Choose an item to explore"], stage: "same-scan-read-deadline")
+        for label in labels { XCTAssertNotNil(reading.labels[label], label) }
+        XCTAssertNil(reading.labels["Choose an item to explore"])
+        XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSScrollView })
+        await store.stop()
+    }
+
     func testDisclosedStorageLoadsAndRetriesTheExactScanComparison() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.failComparison(true)

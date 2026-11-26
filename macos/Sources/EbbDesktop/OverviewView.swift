@@ -12,13 +12,18 @@ struct OverviewView: View {
         let attempt: UUID
     }
 
+    private struct DashboardLoad: Equatable {
+        let snapshot: Meta?
+        let revision: Int
+    }
+
     @ObservedObject var store: EbbStore
     @State private var showDetails: Bool
     @State private var presentedSnapshot: Meta?
     @State private var scanNotice: ScanNotice?
     @State private var savedLocationIssue: SavedLocationIssue?
     @State private var scanCommandPending: Bool
-    @State private var holdExpired = false
+    @State private var releasedLoad: DashboardLoad?
     @FocusState private var detailsFocus: DetailsFocus?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -32,10 +37,19 @@ struct OverviewView: View {
         _presentedSnapshot = State(initialValue: readyOnMount ? store.status?.last : nil)
     }
 
-    private var activeSnapshot: Meta? {
+    private var activeReading: StorageDashboardReading? {
         guard let latest = store.status?.last else { return nil }
-        if store.client == nil || store.isOverviewInitialReady || holdExpired { return latest }
-        return presentedSnapshot
+        if store.client != nil, !store.isOverviewInitialReady, releasedLoad != dashboardLoad {
+            guard let presentedSnapshot else { return nil }
+            if let previous = store.previousDashboard, previous.snapshot == presentedSnapshot {
+                return previous
+            }
+        }
+        return StorageDashboardReading(store: store, snapshot: latest)
+    }
+
+    private var dashboardLoad: DashboardLoad {
+        DashboardLoad(snapshot: store.status?.last, revision: store.resultsRevision)
     }
 
     private var comparisonLoad: ComparisonLoad? {
@@ -45,10 +59,11 @@ struct OverviewView: View {
     }
 
     var body: some View {
-        Group {
-            if let snapshot = activeSnapshot {
+        let reading = activeReading
+        return Group {
+            if let reading {
                 GeometryReader { geometry in
-                    dashboard(snapshot: snapshot, width: geometry.size.width,
+                    dashboard(reading: reading, width: geometry.size.width,
                               workspaceHeight: max(524, StorageWorkspaceLayout.panelHeight(in: geometry.size.height)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .opacity(showDetails ? 0 : 1)
@@ -72,7 +87,7 @@ struct OverviewView: View {
                 ScanWelcomeView(store: store)
             }
         }
-        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: activeSnapshot?.id)
+        .animation(EbbMotion.fade(reduceMotion: reduceMotion), value: reading != nil)
         .onReceive(store.liveScan.$notice.removeDuplicates()) { scanNotice = $0 }
         .onReceive(store.liveScan.$savedLocationIssue.removeDuplicates()) { savedLocationIssue = $0 }
         .onReceive(store.liveScan.$command.map(\.isPending).removeDuplicates()) {
@@ -82,75 +97,84 @@ struct OverviewView: View {
             if latest == nil {
                 showDetails = false
                 presentedSnapshot = nil
-                holdExpired = false
+                releasedLoad = nil
             } else if store.client == nil || store.isOverviewInitialReady {
                 presentedSnapshot = latest
-            } else {
-                holdExpired = false
             }
         }
         .onChange(of: store.section) { section in
             if section != .overview {
                 showDetails = false
                 detailsFocus = nil
+                store.previousDashboard = nil
             }
         }
         .onChange(of: store.isOverviewInitialReady) { ready in
             if ready, store.status?.last != nil {
-                EbbMotion.fade(reduceMotion: reduceMotion) {
-                    presentedSnapshot = store.status?.last
-                }
+                presentedSnapshot = store.status?.last
+                store.previousDashboard = nil
             }
         }
         .task(id: comparisonLoad) {
             if comparisonLoad != nil { await store.loadOverviewComparison() }
         }
-        .task(id: store.status?.last?.id) {
-            guard let latest = store.status?.last else { return }
+        .task(id: dashboardLoad) { [load = dashboardLoad] in
+            guard !Task.isCancelled, dashboardLoad == load, let latest = load.snapshot else { return }
             if store.client == nil || store.isOverviewInitialReady {
                 presentedSnapshot = latest
+                store.previousDashboard = nil
                 return
             }
-            do { try await Task.sleep(nanoseconds: 300_000_000) }
+            do { try await Task.sleep(nanoseconds: store.sectionHoldNanoseconds) }
             catch { return }
-            EbbMotion.fade(reduceMotion: reduceMotion) {
-                holdExpired = true
-                presentedSnapshot = store.status?.last
-            }
+            guard !Task.isCancelled, dashboardLoad == load else { return }
+            releasedLoad = load
+            presentedSnapshot = latest
+            store.previousDashboard = nil
         }
     }
-    private func dashboard(snapshot: Meta, width: CGFloat, workspaceHeight: CGFloat) -> some View {
+    private func dashboard(reading: StorageDashboardReading, width: CGFloat, workspaceHeight: CGFloat) -> some View {
+        let snapshot = reading.snapshot
+        let source = SavedScanSource(client: store.client, scan: snapshot)
+        let canOpen = { store.section == .overview && source.owns(store) && store.resultsRevision == reading.revision }
+        let current = canOpen()
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
         let needsLocationChoice = issue != nil || scanNotice?.needsLocationChoice == true
         let sourceUnavailable = issue != nil || scanNotice == .locationUnavailable(snapshot.root)
         let canCheckConnection = issue?.canRecheck == true && store.engineCapabilities.contains("bound-scan-root-v1")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {
-                DashboardScanHeader(snapshot: snapshot, showsSavedScan: showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
+                DashboardScanHeader(snapshot: snapshot, showsSavedScan: !current || showsSavedScan(snapshot, needsLocationChoice: needsLocationChoice),
                                     canChooseLocation: !store.working,
                                     chooseLocation: needsLocationChoice ? { store.showStoragePicker = true } : nil,
                                     retry: canCheckConnection ? SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation) : nil)
-                let phase = store.overviewPhase(.capacity)
-                StorageCapacitySummary(disk: phase == .ready ? store.volume : nil, snapshot: snapshot, readPhase: phase, state: store.capacityState) { store.expandedChart = .capacity }
-                    .frame(width: 440)
+                StorageCapacitySummary(disk: reading.disk, snapshot: snapshot, readPhase: reading.capacityPhase, state: store.capacityState) {
+                    if canOpen() { store.expandedChart = .capacity }
+                }
+                    .disabled(!current).frame(width: 440)
             }.frame(height: 72).padding(.top, StorageWorkspaceLayout.bottomInset).padding(.bottom, 20)
             HStack(spacing: 0) {
-                DashboardMapView(store: store, snapshot: snapshot, overviewHeight: workspaceHeight)
+                DashboardMapView(store: store, snapshot: snapshot, revision: reading.revision, slice: reading.slice, phase: reading.mapPhase, overviewHeight: workspaceHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 WorkspaceDivider(axis: .vertical)
                 VStack(spacing: 0) {
-                    DashboardCleanupView(store: store, snapshot: snapshot, locationUnavailable: sourceUnavailable)
+                    DashboardCleanupView(store: store, reading: reading, locationUnavailable: sourceUnavailable)
                     WorkspaceDivider().frame(height: 40)
-                    AgeChartView(buckets: store.ages?.buckets ?? [], readPhase: store.overviewPhase(.ages), expand: { store.expandedChart = .ages }, overviewHeight: workspaceHeight - 272, embedded: true)
+                    AgeChartView(buckets: reading.ageBuckets, readPhase: reading.agesPhase, expand: {
+                        if canOpen() { store.expandedChart = .ages }
+                    }, overviewHeight: workspaceHeight - 272, embedded: true)
+                        .disabled(!current)
                 }.padding(24).frame(width: StorageWorkspaceLayout.inspectorWidth(in: width - 2 * StorageWorkspaceLayout.inset), height: workspaceHeight, alignment: .top)
             }.frame(height: workspaceHeight).modifier(StorageWorkspacePanel())
             HStack {
-                TogglePaneButton(title: "More about this scan", symbol: "chevron.right", focused: detailsFocus == .open,
-                                 action: openDetails)
+                TogglePaneButton(title: "More about this scan", symbol: "chevron.right", focused: detailsFocus == .open) {
+                    if canOpen() { openDetails() }
+                }
                     .focused($detailsFocus, equals: .open)
                     .accessibilityIdentifier("storage.open-scan-details")
+                    .disabled(!current)
                 Spacer(minLength: 12)
-                retryDetails
+                if current { retryDetails }
             }.frame(height: StorageWorkspaceLayout.footerHeight)
         }.padding(.horizontal, StorageWorkspaceLayout.inset).padding(.bottom, StorageWorkspaceLayout.bottomInset)
     }
@@ -168,7 +192,7 @@ struct OverviewView: View {
     }
 
     private func showsSavedScan(_ snapshot: Meta, needsLocationChoice: Bool) -> Bool {
-        needsLocationChoice || store.scanRunning || scanCommandPending || store.status?.last?.id != snapshot.id
+        needsLocationChoice || store.scanRunning || scanCommandPending || store.status?.last != snapshot
     }
 
     @ViewBuilder private var retryDetails: some View {

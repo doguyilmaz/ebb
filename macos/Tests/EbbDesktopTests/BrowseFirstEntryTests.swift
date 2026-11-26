@@ -112,12 +112,22 @@ final class BrowseFirstEntryTests: XCTestCase {
             size: CGSize(width: 1200, height: 740))
         defer { window.contentView = nil }
         let edges = try workspaceEdges(in: host)
-        func map() -> DiskMapNSView? { AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first }
+        func map() -> DiskMapNSView? {
+            AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first { !($0.superview is OverviewMapNSView) }
+        }
+        func waitForMap(root: DiskNode?) async throws -> DiskMapNSView? {
+            let deadline = DispatchTime.now().uptimeNanoseconds + 1_000_000_000
+            repeat {
+                host.layoutSubtreeIfNeeded()
+                if let current = map(), current.configuration?.root == root { return current }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            } while DispatchTime.now().uptimeNanoseconds < deadline
+            return nil
+        }
 
         await DesktopTransport.shared.holdOverviewRead("tree")
         store.section = .explore
-        host.layoutSubtreeIfNeeded()
-        let entering = map()
+        let entering = try await waitForMap(root: storage.root)
         XCTAssertNotNil(entering, "The first Browse frame should already have the verified Storage map.")
         XCTAssertEqual(entering?.configuration?.base, storage.path)
         XCTAssertEqual(entering?.configuration?.root, storage.root)
@@ -131,14 +141,15 @@ final class BrowseFirstEntryTests: XCTestCase {
         let heldBounds = held.map { $0.convert($0.bounds, to: host) }
         await DesktopTransport.shared.release()
         await task.value
-        host.layoutSubtreeIfNeeded()
 
         XCTAssertEqual(store.slice?.path, storage.path)
         XCTAssertNotEqual(storage.root, store.slice?.root, "The fixture must supply a distinct detail response.")
-        XCTAssertEqual(map()?.configuration?.root, store.slice?.root)
+        let detailedRoot = try XCTUnwrap(store.slice?.root)
+        let detailed = try await waitForMap(root: detailedRoot)
+        XCTAssertEqual(detailed?.configuration?.root, detailedRoot)
         XCTAssertNotNil(held)
-        XCTAssertTrue(entering === held && held === map(), "The map read should refine the mounted map in place.")
-        XCTAssertEqual(map().map { $0.convert($0.bounds, to: host) }, heldBounds)
+        XCTAssertTrue(entering === held && held === detailed, "The map read should refine the mounted map in place.")
+        XCTAssertEqual(detailed.map { $0.convert($0.bounds, to: host) }, heldBounds)
         XCTAssertEqual(try workspaceEdges(in: host), edges)
         await store.stop()
     }

@@ -11,6 +11,7 @@ final class EbbStore: ObservableObject {
         didSet {
             capacityState.invalidate()
             if case .ready(let oldClient) = oldValue, oldClient !== client {
+                previousDashboard = nil
                 paletteSearch.retireConnection()
                 unmountedScanVolumes.removeAll()
                 resetSavedLocationCheck()
@@ -71,6 +72,7 @@ final class EbbStore: ObservableObject {
     @Published var reclaimable: UInt64 = 0
     @Published var overviewSlice: DiskSlice?
     @Published var overviewReads: [OverviewReadPart: OverviewReadPhase] = [:]
+    var previousDashboard: StorageDashboardReading?
     @Published var path = ""
     @Published var pendingFolderPath: String?
     @Published var apps: [InstalledApp] = [] {

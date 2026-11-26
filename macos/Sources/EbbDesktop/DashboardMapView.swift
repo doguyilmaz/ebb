@@ -4,6 +4,9 @@ import SwiftUI
 struct DashboardMapView: View {
     @ObservedObject var store: EbbStore
     let snapshot: Meta
+    let revision: Int
+    let slice: DiskSlice?
+    let phase: OverviewReadPhase
     var expanded = false
     var overviewHeight: CGFloat = 368
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,7 +19,10 @@ struct DashboardMapView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let source = SavedScanSource(client: store.client, scan: snapshot)
+        let current = canNavigate(source)
+        let root = phase == .ready && slice?.path == snapshot.root ? slice?.root : nil
+        return VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("What is taking up space").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
@@ -27,18 +33,27 @@ struct DashboardMapView: View {
                 }
                 Spacer()
                 if expanded { Text(DiskFormat.bytes(snapshot.scanned)).font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(EbbTheme.muted) }
-                if !expanded { ChartExpandButton(chart: .overviewMap) { store.expandedChart = .overviewMap } }
-                Button { Task { await store.openFolder(snapshot.root) } } label: { Label("Browse", systemImage: "arrow.right").font(.system(size: 13, weight: .medium)) }.buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map")
+                if !expanded {
+                    ChartExpandButton(chart: .overviewMap) {
+                        if canNavigate(source) { store.expandedChart = .overviewMap }
+                    }.disabled(!current)
+                }
+                Button { open(snapshot.root, source: source) } label: { Label("Browse", systemImage: "arrow.right").font(.system(size: 13, weight: .medium)) }
+                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).accessibilityLabel("Open full folder map").disabled(!current)
             }
-            if store.overviewPhase(.map) == .ready, let slice = store.overviewSlice, slice.path == snapshot.root, let root = slice.root {
+            if let root {
+                let enter: (String) -> Void = { open($0, source: source) }
+                let contents: (String) -> Void = { showContents($0, source: source) }
+                let details: (String) -> Void = { inspect($0, root: root, source: source) }
+                let allowsFiles = { canNavigate(source) && store.currentSavedLocationIssue == nil }
                 Group {
                     if expanded {
-                        SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, escape: { store.expandedChart = nil }, showContents: showContents, allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
+                        SunburstChart(root: root, base: snapshot.root, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, open: enter, cleanupSelection: $store.selectedPaths, inspect: details, escape: { store.expandedChart = nil }, showContents: contents, allowsLiveFileActions: allowsFiles)
                     } else {
-                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: open, cleanupSelection: $store.selectedPaths, inspect: inspect, showContents: showContents, allowsLiveFileActions: { store.currentSavedLocationIssue == nil })
+                        OverviewMapSurface(configuration: DiskMapConfiguration(root: root, base: snapshot.root, mode: .sunburst, unique: false, age: false, now: DiskFormat.timestamp(snapshot.time), canGoUp: false, reduceMotion: reduceMotion), open: enter, cleanupSelection: $store.selectedPaths, inspect: details, showContents: contents, allowsLiveFileActions: allowsFiles)
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if store.overviewPhase(.map) == .pending {
+                }.disabled(!current).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if phase == .pending {
                 ProgressView("Reading folder map…").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             else {
@@ -50,24 +65,46 @@ struct DashboardMapView: View {
             }
             if !expanded {
                 HStack(spacing: 7) {
-                    Image(systemName: "cursorarrow.rays")
-                    Text("Choose an item to explore")
+                    if !current {
+                        Image(systemName: "clock").accessibilityHidden(true)
+                        Text(store.status?.last == snapshot ? "Updating scan details…" : "Opening the new scan…")
+                    } else if root?.children?.isEmpty == false {
+                        Image(systemName: "cursorarrow.rays").accessibilityHidden(true)
+                        Text("Choose an item to explore")
+                    }
                     Spacer()
-                    Text("On-disk size")
-                        .help("Space occupied on disk, including filesystem blocks and sparse allocation.")
+                    if root != nil {
+                        Text("On-disk size")
+                            .help("Space occupied on disk, including filesystem blocks and sparse allocation.")
+                    }
                 }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).frame(height: 20)
             }
         }
     }
 
-    private func open(_ path: String) { Task { await store.openFolder(path) } }
-    private func showContents(_ path: String) { Task { await store.showFolderContents(path) } }
-    private func inspect(_ path: String) {
-        let target = store.overviewSlice?.root.map { PathDetailTarget(path: path, root: $0, base: snapshot.root) } ?? PathDetailTarget(path: path)
-        let folder = FolderBreadcrumb.parent(path: path, root: snapshot.root) ?? snapshot.root
-        let source = SavedScanSource(client: store.client, scan: snapshot)
+    private func canNavigate(_ source: SavedScanSource) -> Bool {
+        !Task.isCancelled && store.section == .overview && source.owns(store) && revision == store.resultsRevision
+    }
+
+    private func open(_ path: String, source: SavedScanSource) {
         Task {
-            guard source.owns(store), !Task.isCancelled else { return }
+            guard canNavigate(source) else { return }
+            await store.openFolder(path)
+        }
+    }
+
+    private func showContents(_ path: String, source: SavedScanSource) {
+        Task {
+            guard canNavigate(source) else { return }
+            await store.showFolderContents(path)
+        }
+    }
+
+    private func inspect(_ path: String, root: DiskNode, source: SavedScanSource) {
+        let target = PathDetailTarget(path: path, root: root, base: snapshot.root)
+        let folder = FolderBreadcrumb.parent(path: path, root: snapshot.root) ?? snapshot.root
+        Task {
+            guard canNavigate(source) else { return }
             await store.openFolder(folder)
             guard source.owns(store), !Task.isCancelled, store.section == .explore,
                   store.pendingFolderPath == folder || store.path == folder else { return }

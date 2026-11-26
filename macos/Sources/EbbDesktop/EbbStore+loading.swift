@@ -291,6 +291,12 @@ extension EbbStore {
     }
 
     func invalidateResults() {
+        // Live events can invalidate the page before the new status arrives.
+        // Freeze the last presented reading before its read phases are reset.
+        if section == .overview, displayedSection == .overview, client != nil, let snapshot = status?.last,
+           previousDashboard == nil || isOverviewInitialReady {
+            previousDashboard = StorageDashboardReading(store: self, snapshot: snapshot)
+        }
         cancelPageLoad()
         exploreState.invalidateLargeFiles()
         exploreState.invalidateDirectory()

@@ -190,8 +190,10 @@ struct DiskMapInteractionTests {
                 revision: store.resultsRevision))
         }
         let workspaceMaps = [
-            AnyView(DashboardMapView(store: store, snapshot: snapshot)),
-            AnyView(DashboardMapView(store: store, snapshot: snapshot, expanded: true))
+            AnyView(DashboardMapView(store: store, snapshot: snapshot, revision: store.resultsRevision,
+                                     slice: store.overviewSlice, phase: store.overviewPhase(.map))),
+            AnyView(DashboardMapView(store: store, snapshot: snapshot, revision: store.resultsRevision,
+                                     slice: store.overviewSlice, phase: store.overviewPhase(.map), expanded: true))
         ] + browse
         for (index, workspaceMap) in workspaceMaps.enumerated() {
             store.section = index < 2 ? .overview : .explore
