@@ -32,12 +32,18 @@ private final class SearchFieldCell: NSSearchFieldCell {
     }
 
     override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?) {
-        let (offset, lineHeight) = verticalSlice(of: rect)
-        super.edit(withFrame: NSRect(x: rect.origin.x, y: rect.origin.y + offset, width: rect.width, height: lineHeight), in: controlView, editor: textObj, delegate: delegate, event: event)
+        super.edit(withFrame: editingFrame(rect, in: controlView), in: controlView, editor: textObj, delegate: delegate, event: event)
     }
 
     override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, start selStart: Int, length selLength: Int) {
+        super.select(withFrame: editingFrame(rect, in: controlView), in: controlView, editor: textObj, delegate: delegate, start: selStart, length: selLength)
+    }
+
+    private func editingFrame(_ rect: NSRect, in controlView: NSView) -> NSRect {
+        let textBounds = searchTextRect(forBounds: controlView.bounds)
+        let leading = max(rect.minX, textBounds.minX)
+        let trailing = min(rect.maxX, textBounds.maxX)
         let (offset, lineHeight) = verticalSlice(of: rect)
-        super.select(withFrame: NSRect(x: rect.origin.x, y: rect.origin.y + offset, width: rect.width, height: lineHeight), in: controlView, editor: textObj, delegate: delegate, start: selStart, length: selLength)
+        return NSRect(x: leading, y: rect.minY + offset, width: max(0, trailing - leading), height: lineHeight)
     }
 }

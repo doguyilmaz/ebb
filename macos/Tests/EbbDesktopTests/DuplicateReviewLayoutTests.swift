@@ -13,10 +13,10 @@ final class DuplicateReviewLayoutTests: XCTestCase {
         let review = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
         let (host, window) = AppLibraryFixture.mount(review, size: CGSize(width: 820, height: 450))
         defer { window.contentView = nil }
-        let labels = try RenderedViewText.frames(in: host, labels: ["Review the cleanup", "Stays in place", "Copies staying in place"])
+        let labels = try RenderedViewText.frames(in: host, labels: ["Review the cleanup", "Stay in place", "Kept file and location"])
         XCTAssertNotNil(labels["Review the cleanup"])
-        XCTAssertNil(labels["Stays in place"])
-        XCTAssertNil(labels["Copies staying in place"])
+        XCTAssertNil(labels["Stay in place"])
+        XCTAssertNil(labels["Kept file and location"])
     }
 
     func testKeeperControlAndExactLocationsFitInBothAppearances() throws {
@@ -34,21 +34,23 @@ final class DuplicateReviewLayoutTests: XCTestCase {
                 .environment(\.colorScheme, scheme)
             let (host, window) = AppLibraryFixture.mount(review, size: CGSize(width: 820, height: 560))
             defer { window.contentView = nil }
-            let labels = ["Review duplicate copies", "2 copies stay in place", "Kept locations", "File and location"]
+            let labels = ["Review duplicate copies", "File and location"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(frames[label], label) }
-            let description = try XCTUnwrap(frames[labels[1]])
-            let control = try XCTUnwrap(frames[labels[2]])
+            let choices = try RenderedViewText.frames(in: host, labels: ["To Trash", "Stay in place"], exact: true)
+            let description = try XCTUnwrap(choices["To Trash"])
+            let control = try XCTUnwrap(choices["Stay in place"])
             XCTAssertLessThan(description.maxX, control.minX)
             XCTAssertEqual(description.midY, control.midY, accuracy: 4)
             XCTAssertLessThan(control.maxX, 820 - 12)
 
-            let title = "Copies staying in place"
-            let details = PlanKeptLocationsView(paths: paths, onClose: {})
-                .font(EbbTheme.body).environment(\.colorScheme, scheme)
-            let (listHost, listWindow) = AppLibraryFixture.mount(details, size: CGSize(width: 820, height: 230))
+            let details = DuplicatePlanKeptCopies(paths: paths, showsSearch: false, visible: true, disabled: false)
+                .font(EbbTheme.body).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
+                .environment(\.colorScheme, scheme)
+            let (listHost, listWindow) = AppLibraryFixture.mount(details, size: CGSize(width: 820, height: 230),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { listWindow.contentView = nil }
-            let exactLabels = [title, "Back to items", "Copy location"] + paths
+            let exactLabels = ["Kept file and location", "Copy location"] + paths
             let locations = try RenderedViewText.frames(in: listHost, labels: exactLabels)
             for label in exactLabels { XCTAssertNotNil(locations[label], label) }
             let first = try XCTUnwrap(locations[paths[0]])
@@ -74,21 +76,18 @@ final class DuplicateReviewLayoutTests: XCTestCase {
             let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 450),
                 appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
             defer { window.contentView = nil }
-            let summaryArea = CGRect(x: 0, y: host.isFlipped ? 48 : host.bounds.height - 104, width: 820, height: 56)
-            let frames = try RenderedViewText.frames(in: host, labels: ["Stays in place", "Originals", "Full path"], region: summaryArea)
+            let summaryArea = CGRect(x: 0, y: host.isFlipped ? 96 : host.bounds.height - 166, width: 820, height: 70)
+            let frames = try RenderedViewText.frames(in: host, labels: ["Stay in place", "Originals", "Size going to Trash"], region: summaryArea)
             let table = try RenderedViewText.frames(in: host, labels: ["File and location"])
             XCTAssertEqual(PlanReviewLocations.keeperLabel(for: keeper, alongside: plan.items), keeperLabel)
-            let status = try XCTUnwrap(frames["Stays in place"], "\(scheme): \(frames)")
+            let status = try XCTUnwrap(frames["Stay in place"], "\(scheme): \(frames)")
             let path = try XCTUnwrap(frames["Originals"], "\(scheme): \(frames)")
-            let action = try XCTUnwrap(frames["Full path"], "\(scheme): \(frames)")
+            let size = try XCTUnwrap(frames["Size going to Trash"], "\(scheme): \(frames)")
             let items = try XCTUnwrap(table["File and location"])
-            let following = host.isFlipped ? [status.midY, path.midY, path.maxY, items.minY]
-                : [-status.midY, -path.midY, -path.minY, -items.maxY]
+            let following = host.isFlipped ? [status.maxY, path.minY, path.maxY, items.minY]
+                : [-status.minY, -path.maxY, -path.minY, -items.maxY]
             XCTAssertLessThan(following[0], following[1])
-            let textArea = status.union(path).insetBy(dx: -2, dy: -2)
-            XCTAssertEqual(try RenderedHeadingPixels.paintedBands(in: host, region: textArea), 2,
-                "The heading and the recorded path must paint on separate rows")
-            XCTAssertLessThan(path.maxX, action.minX)
+            XCTAssertLessThan(path.maxX, size.minX)
             XCTAssertLessThan(following[2], following[3])
             XCTAssertTrue(host.bounds.contains(path))
         }

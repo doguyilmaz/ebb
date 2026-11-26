@@ -119,6 +119,10 @@ final class BrowseControlAppearanceTests: XCTestCase {
         XCTAssertTrue(window.makeFirstResponder(field))
         let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
         XCTAssertTrue(window.firstResponder === editor)
+        let cell = try XCTUnwrap(field.cell as? NSSearchFieldCell)
+        let textBounds = cell.searchTextRect(forBounds: field.bounds)
+        let textOrigin = field.convert(editor.textContainerOrigin, from: editor)
+        XCTAssertGreaterThanOrEqual(textOrigin.x, textBounds.minX, "The field editor must start within the native text area.")
         let focused = try edge(of: shell)
         XCTAssertGreaterThan(focused.blueComponent - focused.redComponent, 0.15)
         XCTAssertGreaterThan(abs(focused.redComponent - inactive.redComponent), 0.1)
@@ -133,7 +137,6 @@ final class BrowseControlAppearanceTests: XCTestCase {
         XCTAssertEqual(restored.blueComponent, inactive.blueComponent, accuracy: 0.01)
         XCTAssertEqual(field.frame, initialFrame)
 
-        let cell = try XCTUnwrap(field.cell as? NSSearchFieldCell)
         try XCTUnwrap(cell.cancelButtonCell).performClick(field)
         XCTAssertEqual(query, "")
         XCTAssertEqual(field.stringValue, "")

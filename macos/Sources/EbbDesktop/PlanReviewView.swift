@@ -30,14 +30,14 @@ struct PlanReviewView: View {
     @State private var backgroundFilter: PlanReviewFilter?
     @FocusState private var focusedDetailButton: Int?
     @FocusState private var focusedTrashResult: String?
-    @FocusState private var keptCopiesFocused: Bool
+    @State private var showingKeptCopies = false
+    @FocusState private var duplicateScopeFocused: Bool?
     @FocusState private var outsideAppReviewFocused: Bool
     @State private var showingExecutionIssue = false
 
     private enum Details {
         case item(Int)
         case trashResult(EbbCore.Operation, TrashOutcome)
-        case keptCopies
         case outsideAppReview
     }
 
@@ -71,11 +71,17 @@ struct PlanReviewView: View {
         return false
     }
     private var canConfirm: Bool {
-        !busy && !finished && !approvedElsewhere && !readingDetails && !store.cleaning && !invalidReview &&
+        !busy && !finished && !approvedElsewhere && !readingDetails && !showingKeptCopies && !store.cleaning && !invalidReview &&
             !sourceChanged && locationIssue == nil && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
     }
+    private var showsDuplicateScopes: Bool {
+        !finished && !approvedElsewhere && !plan.duplicateKeepPaths.isEmpty
+    }
+    private var onlyTrash: Bool { actions.movesToTrash && actions.runnableCount == plan.items.count }
     private var groupsActions: Bool { actions.tallies.count > 1 }
-    private var showsItemSearch: Bool { !finished && plan.items.count > 12 }
+    private var showsItemSearch: Bool {
+        !finished && (plan.items.count > 12 || (showsDuplicateScopes && plan.duplicateKeepPaths.count > 12))
+    }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
         let appEvidence: CGFloat = plan.appReview != nil && plan.items.count == 1 && !approveOnly ? 24 : 0
@@ -114,7 +120,8 @@ struct PlanReviewView: View {
                         .transition(.opacity)
                 }
             }
-            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle()).interactiveDismissDisabled(busy || readingDetails || showingExecutionIssue)
+            .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
+            .interactiveDismissDisabled(busy || readingDetails || showingKeptCopies || showingExecutionIssue)
             .task(id: expirationCheck) { await observeExpiration() }
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
@@ -126,6 +133,7 @@ struct PlanReviewView: View {
             .onExitCommand {
                 if showingExecutionIssue { showingExecutionIssue = false }
                 else if readingDetails { closeDetails() }
+                else if showingKeptCopies { selectDuplicateScope(false) }
                 else if !busy { dismiss() }
             }
     }
@@ -157,29 +165,53 @@ struct PlanReviewView: View {
                                 .lineLimit(1).truncationMode(.middle).help(retainedApplication)
                         }
                         .accessibilityElement(children: .combine)
-                    } else if !finished && !approvedElsewhere && !plan.duplicateKeepPaths.isEmpty {
-                        duplicateKeepers
                     } else {
                         Text(subtitle).foregroundStyle(EbbTheme.secondary).lineLimit(2)
                     }
                 }
                 .font(EbbTheme.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 38, alignment: .topLeading)
+                .frame(height: plan.duplicateKeepPaths.isEmpty ? 38 : 26, alignment: .topLeading)
             }
             .padding(.horizontal, 24)
             .padding(.top, 19)
             .padding(.bottom, 10)
 
-            PlanReviewSummary(tallies: result.map(PlanReviewTally.completed) ?? actions.tallies,
-                              bytes: result?.freed ?? plan.bytes, completed: result != nil,
-                              jump: groupsActions && result == nil ? { action in
-                                  EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
-                              } : nil, jumpDisabled: busy || readingDetails, unavailableActions: unavailableActions)
-                .padding(.horizontal, 24)
-                .padding(.bottom, 8)
+            Group {
+                if showsDuplicateScopes {
+                    DuplicatePlanScopeBar(itemCount: plan.items.count, movesToTrash: onlyTrash,
+                                          keptCount: plan.duplicateKeepPaths.count, keeperLocation: keeperLocation,
+                                          keeperPath: keeperLocation == nil ? nil : plan.duplicateKeepPaths.first,
+                                          bytes: plan.bytes, showingKept: showingKeptCopies, disabled: busy || readingDetails,
+                                          focus: $duplicateScopeFocused, select: selectDuplicateScope)
+                    .accessibilityHidden(readingDetails)
+                } else {
+                    PlanReviewSummary(tallies: result.map(PlanReviewTally.completed) ?? actions.tallies,
+                                      bytes: result?.freed ?? plan.bytes, completed: result != nil,
+                                      jump: groupsActions && result == nil ? { action in
+                                          EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
+                                      } : nil, jumpDisabled: busy || readingDetails, unavailableActions: unavailableActions)
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 8)
             VStack(spacing: 0) {
-                items(matching: filter, searching: searching, scroll: scroll)
+                ZStack {
+                    items(matching: filter, searching: searching, scroll: scroll)
+                        .opacity(showingKeptCopies ? 0 : 1)
+                        .allowsHitTesting(!showingKeptCopies)
+                        .disabled(showingKeptCopies)
+                        .accessibilityHidden(showingKeptCopies)
+                    if showsDuplicateScopes {
+                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths, showsSearch: showsItemSearch,
+                                                visible: showingKeptCopies, disabled: busy)
+                            .opacity(showingKeptCopies ? 1 : 0)
+                            .allowsHitTesting(showingKeptCopies)
+                            .disabled(!showingKeptCopies)
+                            .accessibilityHidden(!showingKeptCopies)
+                    }
+                }
+                .frame(maxHeight: .infinity)
                 reviewFooter(filtering: !query.isEmpty)
             }
             .opacity(readingDetails ? 0 : 1)
@@ -194,9 +226,6 @@ struct PlanReviewView: View {
                         .transition(.opacity)
                 case .trashResult(let operation, let outcome):
                     TrashResultDetails(operation: operation, outcome: outcome, onClose: closeDetails)
-                        .transition(.opacity)
-                case .keptCopies:
-                    PlanKeptLocationsView(paths: plan.duplicateKeepPaths, onClose: closeDetails)
                         .transition(.opacity)
                 case .outsideAppReview, nil:
                     EmptyView()
@@ -244,6 +273,9 @@ struct PlanReviewView: View {
                         .foregroundStyle(EbbTheme.warning).help(locationIssue.root)
                 } else if approvedElsewhere || (finished && approveOnly) {
                     Text("No files changed here. The requesting client can run the approved review.")
+                } else if showingKeptCopies {
+                    Text(onlyTrash ? "These copies stay where they are. Open To Trash to review the copies that will move." :
+                            "These copies stay where they are. Open In review to check the proposed actions.")
                 } else if let note = actions.recoveryNote {
                     Text(note).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                 } else {
@@ -256,7 +288,8 @@ struct PlanReviewView: View {
                 HStack(spacing: 10) {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
-                            .toggleStyle(.checkbox).lineLimit(2).disabled(busy || reviewExpired || invalidReview || sourceChanged || locationIssue != nil)
+                            .toggleStyle(.checkbox).lineLimit(2)
+                            .disabled(busy || showingKeptCopies || reviewExpired || invalidReview || sourceChanged || locationIssue != nil)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -291,7 +324,7 @@ struct PlanReviewView: View {
                         .disabled(store.client !== resultClient)
                 }
                 if !finished && !approvedElsewhere {
-                    if actions.movesToTrash && !approveOnly && !filtering {
+                    if actions.movesToTrash && !approveOnly && !filtering && !showingKeptCopies {
                         confirmButton(actions).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(actions)
@@ -301,45 +334,19 @@ struct PlanReviewView: View {
         }.padding(20).background(EbbTheme.panel)
     }
 
-    private var duplicateKeepers: some View {
-        let paths = plan.duplicateKeepPaths
-        let singlePath = paths.count == 1 ? paths.first : nil
-        return HStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(EbbTheme.tide)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(singlePath == nil ? "\(paths.count.formatted()) copies stay in place" : "Stays in place")
-                    .fontWeight(.medium).lineLimit(1)
-                if let singlePath, let keeperLocation {
-                    Text(keeperLocation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                        .lineLimit(1).truncationMode(.middle).help(singlePath)
-                        .accessibilityLabel(singlePath)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button(singlePath == nil ? "Kept locations" : "Full path") {
-                EbbMotion.disclose(reduceMotion: reduceMotion) { details = .keptCopies }
-            }
-            .foregroundStyle(EbbTheme.tide)
-            .fixedSize()
-            .focused($keptCopiesFocused)
-            .disabled(busy || readingDetails)
-            .accessibilityHidden(readingDetails)
-            .accessibilityHint("Show the exact locations of the copies that stay in place.")
-        }
-    }
-
     private func items(matching filter: PlanReviewFilter?, searching: Bool, scroll: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
-            if showsItemSearch {
-                Group {
-                    if readingDetails { Color.clear.accessibilityHidden(true) }
-                    else { itemSearchBar(matching: filter, searching: searching) }
-                }.frame(height: 38)
+            if showingKeptCopies {
+                Color.clear.frame(height: showsItemSearch ? 70 : 32).accessibilityHidden(true)
+            } else {
+                if showsItemSearch {
+                    Group {
+                        if readingDetails { Color.clear.accessibilityHidden(true) }
+                        else { itemSearchBar(matching: filter, searching: searching) }
+                    }.frame(height: 38)
+                }
+                columnHeadings(showingResult: result != nil)
             }
-            columnHeadings(showingResult: result != nil)
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if showsItemSearch { Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true) }
@@ -388,7 +395,7 @@ struct PlanReviewView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .background(RetainedScrollVisibility(visible: !readingDetails).frame(width: 0, height: 0))
+                .background(RetainedScrollVisibility(visible: !readingDetails && !showingKeptCopies).frame(width: 0, height: 0))
             }.frame(maxHeight: .infinity)
                 .onChange(of: filter?.query) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
         }
@@ -438,10 +445,14 @@ struct PlanReviewView: View {
         switch previous {
         case .item(let index): focusedDetailButton = index
         case .trashResult(let operation, _): focusedTrashResult = operation.id
-        case .keptCopies: keptCopiesFocused = true
         case .outsideAppReview: outsideAppReviewFocused = true
         case nil: break
         }
+    }
+
+    private func selectDuplicateScope(_ kept: Bool) {
+        showingKeptCopies = kept
+        if !kept { duplicateScopeFocused = false }
     }
 
     private func columnHeadings(showingResult: Bool) -> some View {
