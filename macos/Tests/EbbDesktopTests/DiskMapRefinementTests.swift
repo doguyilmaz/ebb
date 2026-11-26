@@ -54,6 +54,32 @@ struct DiskMapRefinementTests {
         #expect(readout == "/SampleDisk/Work")
     }
 
+    @Test func refinementsOfTheDisplayedFolderCommitWithoutNavigationMotion() throws {
+        let previewJSON = #"{"id":0,"name":"SampleDisk","kind":0,"alloc":1000,"unique":700,"files":6,"children":[{"id":2,"name":"Work","kind":0,"alloc":500,"unique":400,"files":1}]}"#
+        let preview = try JSONDecoder().decode(DiskNode.self, from: Data(previewJSON.utf8))
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let detail = try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: false)
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            view.configure(.init(root: preview, base: detail.base, mode: mode, unique: detail.unique, age: detail.age,
+                                 now: detail.now, canGoUp: detail.canGoUp, reduceMotion: detail.reduceMotion))
+            view.layoutSubtreeIfNeeded()
+            let work = try #require(view.renderingLayer(for: "/SampleDisk/Work"))
+            let builds = view.geometryBuilds
+
+            view.configure(detail)
+            view.layoutSubtreeIfNeeded()
+            #expect(view.geometryBuilds == builds + 1)
+            #expect(view.renderingLayer(for: "/SampleDisk/Work") === work)
+            #expect(view.regions.contains { $0.part.path == "/SampleDisk/Work/report.bin" })
+            #expect(view.pathMorph == nil)
+            #expect(view.regionLayers.allSatisfy { $0.animation(forKey: "folderPath") == nil })
+
+            view.configure(try DiskMapRefinementFixture.configuration(mode: mode, unique: true, reduceMotion: false))
+            view.layoutSubtreeIfNeeded()
+            #expect(view.pathMorph != nil, "Changing byte weighting is an explicit map action")
+        }
+    }
+
     @Test func aRetiredAccessibilityElementCannotNavigateTheNewMap() async throws {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         let initial = try DiskMapRefinementFixture.configuration()

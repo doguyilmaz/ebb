@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.398 /644** updates the displayed Browse folder's geometry together with its arriving detail. Pointer navigation retains its intentional shape animation. On first entry to wide Browse the last observed change fell from 492.8 to 281.4 ms in the paired signed builds. [Measurement and verification](qa/native-browse-refinement-644.md).
+
 Checkpoint **0.8.397 /643** shows exact system service configurations in the kept-app files and removal exclusions. It distinguishes an earlier app path from a current one. The signed package and previous comparison bundle are available. [Scope and verification](qa/native-system-daemon-evidence-643.md).
 
 Checkpoint **0.8.396 /642** keeps Storage visible if it is mounted during a saved-scan read. The first-scan welcome shows finishing feedback while its new dashboard opens. Foreground captures and window geometry reads cover the actual opening transition for both entry paths. [Reproduction and verification](qa/native-storage-opening-642.md).
@@ -618,7 +620,8 @@ Record hardware, OS, build, fixture, sample count, median, tail latency and spre
 - [ ] Attribute the isolated large wide-scan burst if it recurs. [Original observations](qa/native-launch-idle-640.md).
 - [x] Build 642 captures the foreground opening content transition for a blank home and a saved scan. Concurrent Accessibility samples show a fixed logical window through differing WindowServer opening bounds. [Evidence and limits](qa/native-storage-opening-642.md).
 - [x] Build 643 has a repeatable visible Storage/Browse probe. Forty transitions verified destination, steady logical window bounds and foreground at both endpoints. First entry to wide Browse continued to change after its first visible response. [Timings, capture scope and raw observations](qa/native-navigation-643.md).
-- [ ] Attribute the first Browse entry's late changes using chart/data and compositor timing, and measure physical input, scrolling, chart drill-in and the resize cases. The 643 Accessibility replay measures changed frames in a fixed workspace.
+- [x] Build 644 attributes the extended first-entry Browse tail to path animations during refinement of the same folder. A held-read and three-mode regression verify the rendering and behavior; 80 paired foreground transitions verify the visual effect. [Measurements](qa/native-browse-refinement-644.md).
+- [ ] Attribute Browse's first-frame cost separately from the Accessibility action and capture timing. Measure compositor deadlines, physical input, scrolling, chart drill-in and resize cases.
 - [x] Build 558 joins change streams on shutdown, including earlier streams still cleaning up, and retires a pending startup read. A delayed call follows the latest scan when it needs a stream. The controlled regressions, signed-helper closure fixture and serial Go suite pass. [Verification](qa/native-change-stream-shutdown-558.md).
 - [ ] Saved-scan search with cold OS caches and shared groups, compound globs over varied real libraries, large live inventories and native scan/FFI opportunities; optimize measured bottlenecks without weakening safety.
 - [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).

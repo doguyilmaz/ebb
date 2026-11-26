@@ -143,7 +143,10 @@ final class DiskMapNSView: NSView {
         } else {
             returnBranch = nil
         }
-        let animate = !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
+        // Storage handoff and scan refreshes can add detail to the current folder.
+        // Path motion follows folder navigation and changes to the byte weighting.
+        let changesMapView = changedFolder || renderedLayout?.unique != configuration.unique
+        let animate = changesMapView && !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
             !configuration.reduceMotion && !isKeyboardDestination && returnBranch == nil
         if changedFolder { keyboardNavigation = nil }
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
