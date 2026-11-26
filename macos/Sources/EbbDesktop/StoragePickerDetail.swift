@@ -2,7 +2,7 @@ import SwiftUI
 
 struct StoragePickerDetail: View {
     let source: StoragePickerSource?
-    var disconnected = false
+    var availability: StoragePickerAvailability = .listed
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -12,10 +12,10 @@ struct StoragePickerDetail: View {
                 Text(source.path).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                     .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(source.path)
                     .frame(height: 36, alignment: .topLeading)
-                Text(disconnected ? "Disconnected" : source.summary).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(disconnected ? EbbTheme.orange : EbbTheme.tide)
+                Text(availability.title ?? source.summary).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(availability == .listed ? EbbTheme.tide : EbbTheme.orange)
                     .frame(height: 20, alignment: .leading)
-                Text(disconnected ? "The disk was disconnected before scanning. Reconnect it or choose another location." : source.explanation)
+                Text(source.explanation(for: availability))
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

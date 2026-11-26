@@ -10,6 +10,7 @@ struct StorageLocationPicker: View {
     var body: some View {
         StoragePickerPanel(phase: state.phase, selectedID: $state.selectedID, checking: state.checking,
             refreshing: state.refreshing, selectionReady: state.prepared != nil, unmountedVolumes: state.unmountedVolumes,
+            unavailableIDs: state.unavailableIDs,
             actionMessage: state.actionMessage, busy: store.working,
             refresh: { reload = UUID() }, cancel: { store.showStoragePicker = false },
             chooseFolder: { store.pendingStorageAction = .chooseFolder; store.showStoragePicker = false },

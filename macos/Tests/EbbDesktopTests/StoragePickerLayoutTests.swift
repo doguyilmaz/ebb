@@ -129,4 +129,42 @@ final class StoragePickerLayoutTests: XCTestCase {
             for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
         }
     }
+
+    func testUnavailableFolderKeepsItsDetailsAndOffersAnInPlaceRefresh() throws {
+        let catalog = try StoragePickerFixture.catalog(cleanupProtected: true)
+        let folder = try XCTUnwrap(catalog.folders.first)
+        let id = StoragePickerSource.folder(folder).id
+        for scheme in [ColorScheme.light, .dark] {
+            func panel(unavailable: Bool) -> some View {
+                StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(id), checking: false,
+                    unavailableIDs: unavailable ? [id] : [], actionMessage: nil, busy: false,
+                    refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+                .environment(\.colorScheme, scheme)
+            }
+            let (host, window) = AppLibraryFixture.mount(panel(unavailable: false), size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let controls = ["Choose folder", "Cancel", "Scan location"]
+            let before = try RenderedViewText.frames(in: host, labels: controls)
+            let scanBefore = try RenderedHeadingPixels.topEdges(in: host,
+                headings: [XCTUnwrap(before["Scan location"])], minimumContrast: 0.12)
+            host.rootView = AnyView(panel(unavailable: true).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            let labels = ["Location unavailable", "available in Finder", "Refresh locations", "working documents"]
+            let after = try RenderedViewText.frames(in: host, labels: controls + labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(after[label], label))) }
+            for label in controls.prefix(2) {
+                XCTAssertEqual(try XCTUnwrap(after[label], label).midY, try XCTUnwrap(before[label], label).midY, accuracy: 1, label)
+            }
+            let scanAfter = try RenderedHeadingPixels.topEdges(in: host,
+                headings: [XCTUnwrap(after["Scan location"])], minimumContrast: 0.12)
+            XCTAssertEqual(scanAfter[0], scanBefore[0], accuracy: 1)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                    to: URL(fileURLWithPath: directory).appendingPathComponent("storage-picker-unavailable-\(scheme).png"))
+            }
+        }
+    }
 }

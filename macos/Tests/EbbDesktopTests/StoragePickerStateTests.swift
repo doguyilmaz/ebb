@@ -247,6 +247,87 @@ final class StoragePickerStateTests: XCTestCase {
         await ReviewFixtureTransport.shared.unregister(token)
     }
 
+    func testUnavailableFolderKeepsItsSelectionUntilARefreshAndFreshCapture() async throws {
+        let token = "ebb.storage-offline-folder.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let catalog = try StoragePickerFixture.data(cleanupProtected: true)
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        let captured = try JSONSerialization.data(withJSONObject: ["path": folder.path, "identity": "fixture",
+            "objectIdentity": try XCTUnwrap(folder.objectIdentity)])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
+        await state.inspectSelection(client: client)
+        XCTAssertNotNil(state.preparedSelection(client: client))
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+            data: Data(#"{"code":"scan-location-unavailable","error":"Fixture provider is offline"}"#.utf8))
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.selected, folder)
+        XCTAssertEqual(state.unavailableIDs, [folder.id])
+        XCTAssertNil(state.preparedSelection(client: client))
+
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
+        await state.inspectSelection(client: client)
+        XCTAssertNil(state.preparedSelection(client: client), "The old catalog cannot authorize another capture")
+        await transport.respondWith(token, path: "/storage/locations", status: 503, data: Data(#"{"error":"Refresh failed"}"#.utf8))
+        await state.load(client: client)
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.selected, folder)
+        XCTAssertEqual(state.unavailableIDs, [folder.id])
+        XCTAssertNil(state.preparedSelection(client: client))
+        let attempts = await transport.writes(token)
+        XCTAssertEqual(attempts, ["selection", "selection"])
+
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        await state.load(client: client)
+        XCTAssertEqual(state.selected, folder)
+        XCTAssertTrue(state.unavailableIDs.isEmpty)
+        XCTAssertNil(state.preparedSelection(client: client), "A catalog response cannot authorize a scan")
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.preparedSelection(client: client)?.identity, "fixture")
+        await transport.unregister(token)
+    }
+
+    func testAbsentEjectedVolumeStillRefreshesOnMountAndNeedsAnExplicitNewChoice() async throws {
+        let token = "ebb.storage-absent-volume.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let mount = "/Volumes/Studio Archive"
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let state = StoragePickerState()
+        await state.load(client: client)
+        state.selectedID = state.phase.sources.first { $0.path == mount }?.id
+        state.volumeUnmounted(at: mount)
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(count: 0, includeExternalDisk: false))
+        await state.load(client: client)
+        XCTAssertNil(state.selectedID)
+        XCTAssertTrue(state.actionMessage?.contains("no longer listed") == true)
+        XCTAssertTrue(state.shouldRefreshAfterMount(at: mount))
+
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(diskIdentity: "mac1:1:2:0:replacement"))
+        await state.load(client: client)
+        await state.inspectSelection(client: client)
+        XCTAssertFalse(state.shouldRefreshAfterMount(at: mount))
+        XCTAssertNil(state.selectedID)
+        XCTAssertNil(state.preparedSelection(client: client))
+        let writes = await transport.writes(token)
+        XCTAssertTrue(writes.isEmpty)
+
+        let replacement = try XCTUnwrap(state.phase.sources.first { $0.path == mount })
+        let newIdentity = try XCTUnwrap(replacement.rootIdentity)
+        await transport.respondWith(token, method: "POST", path: "/storage/selection",
+            data: try JSONSerialization.data(withJSONObject: ["path": mount, "identity": newIdentity]))
+        state.selectedID = replacement.id
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.preparedSelection(client: client)?.identity, newIdentity)
+        await transport.unregister(token)
+    }
+
     func testDiskIntakeMatchesTheListedRootWithoutReadingTheCatalogAgain() async throws {
         let token = "ebb.storage-disk-intake.\(UUID())"
         await ReviewFixtureTransport.shared.register(token, reviews: [])
