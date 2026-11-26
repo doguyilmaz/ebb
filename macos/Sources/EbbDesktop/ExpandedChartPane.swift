@@ -20,9 +20,11 @@ struct ExpandedChartPane: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if chart == .explorer {
                     // Reserve feedback in the title row; loading must not squeeze the folder trail.
+                    let opening = store.cancellableBrowseOpening
                     ExplorerNavigationFeedback(path: store.pendingFolderPath, failure: store.exploreState.folderFailure,
                         retry: { path in Task { await store.openFolder(path) } },
-                        staleMapPath: store.browseChartIsStale ? store.browsePath : nil, isLoading: store.loading)
+                        staleMapPath: store.browseChartIsStale ? store.browsePath : nil, isLoading: store.loading,
+                        stayHere: opening.map { request in { store.cancelBrowseOpening(request) } })
                         .frame(width: 220)
                 }
                 Button { store.expandedChart = nil } label: {

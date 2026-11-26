@@ -919,6 +919,86 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testStayingInBrowseKeepsTheVisibleMapAndIgnoresTheCancelledFolderResponse() async throws {
+        for expanded in [false, true] {
+            await DesktopTransport.shared.reset()
+            let root = "/scan"
+            let destination = root + "/Archive"
+            let store = try fixture(path: root)
+            store.section = .explore
+            await store.load()
+            store.slice = try OverviewFixture.map(at: root)
+            let original = try XCTUnwrap(store.slice)
+            store.selectedPaths = [root + "/Projects"]
+            if expanded { store.expandedChart = .explorer }
+            let suite = "ebb.browse-stay-here." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1112, height: 704), appearance: NSAppearance(named: expanded ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let maps = { AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView } }
+            let map = try XCTUnwrap(maps().first { $0.isInteractive })
+            let initial = map.convert(map.bounds, to: host)
+            let builds = map.geometryBuilds
+            let titleRow = CGRect(x: 88, y: 0, width: 1024, height: 108)
+            let labels = ["Opening Archive", "Stay here"]
+            let controlsTop: CGFloat = expanded ? 8 : 64
+            let trailing = CGRect(x: 942, y: host.isFlipped ? controlsTop : host.bounds.height - controlsTop - 38,
+                                  width: 164, height: 38)
+            let controls = try RenderedViewPixels.bytes(in: host, region: trailing)
+            try render(host, stage: expanded ? "stay-here-expanded-idle" : "stay-here-idle")
+            XCTAssertTrue(try RenderedViewText.frames(in: host, labels: labels, region: titleRow).isEmpty)
+
+            await DesktopTransport.shared.holdOverviewRead("tree")
+            let opening = Task { await store.openFolder(destination) }
+            await DesktopTransport.shared.waitUntilHeld()
+            host.layoutSubtreeIfNeeded()
+            let ticket = store.cancellableBrowseOpening
+            let feedback = Result {
+                try render(host, stage: expanded ? "stay-here-expanded" : "stay-here")
+                return try RenderedViewText.frames(in: host, labels: labels, region: titleRow)
+            }
+            let waitingControls = Result { try RenderedViewPixels.bytes(in: host, region: trailing) }
+            XCTAssertEqual(store.browsePath, root)
+            XCTAssertEqual(map.convert(map.bounds, to: host), initial)
+            if let ticket { store.cancelBrowseOpening(ticket) }
+            XCTAssertFalse(store.loading)
+            XCTAssertNil(store.pendingFolderPath)
+
+            await DesktopTransport.shared.release()
+            await opening.value
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNotNil(ticket)
+            for label in labels { XCTAssertNotNil(try feedback.get()[label], label) }
+            XCTAssertTrue(try waitingControls.get() == controls, "The trailing controls must keep their painted positions")
+            XCTAssertEqual(store.slice, original)
+            XCTAssertNil(store.exploreState.folderFailure)
+            XCTAssertEqual(store.selectedPaths, [root + "/Projects"])
+            XCTAssertTrue(maps().contains { $0 === map })
+            XCTAssertEqual(map.convert(map.bounds, to: host), initial)
+            XCTAssertEqual(map.geometryBuilds, builds)
+            XCTAssertTrue(try RenderedViewText.frames(in: host, labels: labels, region: titleRow).isEmpty)
+            let reads = await DesktopTransport.shared.count("tree")
+            XCTAssertEqual(reads, 2, "Staying in the current folder requires no extra tree read")
+
+            await DesktopTransport.shared.holdOverviewRead("tree")
+            let reopening = Task { await store.openFolder(destination) }
+            await DesktopTransport.shared.waitUntilHeld()
+            let laterTicket = store.cancellableBrowseOpening
+            XCTAssertNotNil(laterTicket)
+            XCTAssertNotEqual(ticket, laterTicket)
+            if let ticket { store.cancelBrowseOpening(ticket) }
+            XCTAssertEqual(store.cancellableBrowseOpening, laterTicket)
+            await DesktopTransport.shared.release()
+            await reopening.value
+            XCTAssertEqual(store.browsePath, destination)
+            XCTAssertNil(store.cancellableBrowseOpening)
+            await store.stop()
+        }
+    }
+
     func testFailedDestinationNamesTheFolderAndOffersAReturnToTheVerifiedRows() async throws {
         for (mode, live, filename) in [(ExplorerMode.list, true, "small"), (.list, false, "item"), (.files, true, "item")] {
             await DesktopTransport.shared.reset()

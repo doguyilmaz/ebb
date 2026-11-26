@@ -49,6 +49,18 @@ extension EbbStore {
         return FolderBreadcrumb.parent(path: browsePath, root: root)
     }
 
+    var cancellableBrowseOpening: UUID? {
+        guard section == .explore, pages.activeSection == .explore, let destination = pendingFolderPath,
+              destination != browsePath, browseChartSlice?.root != nil, !browseChartIsStale else { return nil }
+        return pages.request
+    }
+
+    func cancelBrowseOpening(_ request: UUID) {
+        guard cancellableBrowseOpening == request else { return }
+        cancelPageLoad()
+        pendingFolderPath = nil
+    }
+
     func canUseBrowseChart(at path: String, revision: Int) -> Bool {
         section == .explore && browsePath == path && resultsRevision == revision && !browseChartIsStale
     }

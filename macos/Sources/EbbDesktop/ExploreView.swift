@@ -118,9 +118,11 @@ struct ExploreView: View {
             HStack(spacing: 10) {
                 ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
                 let showsOpeningFeedback = root != nil || (!graphMode && path != targetPath)
+                let opening = graphMode && store.expandedChart == nil ? store.cancellableBrowseOpening : nil
                 ExplorerNavigationFeedback(path: showsOpeningFeedback ? store.pendingFolderPath : nil,
                     failure: graphMode && root != nil ? state.folderFailure : nil, retry: open,
-                    staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading)
+                    staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading,
+                    stayHere: opening.map { request in { store.cancelBrowseOpening(request) } })
                 if graphMode {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
