@@ -46,16 +46,18 @@ struct CleanupFilterTests {
         let state = store.findingsState
         state.filter = "Archive"
         state.safety = "regenerable"
+        state.outcome = .trash
         store.findingCategory = "app-cache"
         state.inspect("finding:cache-previews")
         state.inspectorPage = .locations
         store.selectedFindings = ["cache-previews", "installers", "cache-ignored", "system", "missing"]
-        let filtered = state.visible(state.all, category: store.findingCategory)
+        let filtered = state.matchingOutcome(state.visible(state.all, category: store.findingCategory))
         let initialScope = store.cleanupReviewScope
 
         state.showsSelection = true
         #expect(state.inspectedKey == nil)
         #expect(state.inspectorPage == .overview)
+        #expect(state.outcome == nil)
         let checked = state.selectedItems(state.all, ids: store.selectedFindings)
         #expect(Set(checked.map(\.id)) == ["cache-previews", "installers"])
         #expect(CleanupReviewSelection(checked).request().findingIds == ["cache-previews", "installers"])
@@ -69,9 +71,38 @@ struct CleanupFilterTests {
         state.showsSelection = false
         #expect(state.inspectedKey == "finding:cache-previews")
         #expect(state.inspectorPage == .locations)
+        #expect(state.outcome == .trash)
         #expect(store.cleanupReviewScope == initialScope)
-        #expect(state.visible(state.all, category: store.findingCategory) == filtered)
+        #expect(state.matchingOutcome(state.visible(state.all, category: store.findingCategory)) == filtered)
         #expect(store.selectedFindings == ["cache-previews", "cache-ignored", "system", "missing"])
+    }
+
+    @Test func outcomeMatchesSafetyOverridesAndProtectedFindingsWithoutChangingTheReviewDraft() {
+        let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let store = CleanupWorkspaceFixture.store(ignored: true)
+        let state = store.findingsState
+        func finding(_ id: String, kind: String, safety: String = "regenerable") -> FindingView {
+            .init(id: id, ruleId: "fixture", title: id, category: "cache", safety: safety,
+                  bytes: 10, alloc: 10, why: "Recorded", impact: "Review", actions: [.init(kind: kind)])
+        }
+        let personal = finding("personal-override", kind: "delete", safety: "userdata")
+        let build = finding("build", kind: "delete")
+        let tool = finding("tool", kind: "command")
+        let all = state.all + [mixed, kept, personal, build, tool]
+        store.selectedFindings = [mixed.id, build.id, tool.id]
+        let checked = state.selectedItems(all, ids: store.selectedFindings)
+
+        let expectedOutcomes: [(CleanupFindingOutcome, Set<String>)] = [
+            (.permanent, [build.id]), (.kept, [kept.id]), (.ignored, ["cache-ignored"]), (.tool, [tool.id]),
+            (.trash, [mixed.id, personal.id, "cache-previews", "cache-downloads", "installers"])
+        ]
+        for (outcome, ids) in expectedOutcomes {
+            state.outcome = outcome
+            #expect(Set(state.matchingOutcome(all).map(\.id)) == ids)
+            #expect(store.cleanupReviewScope.outcome == outcome)
+            #expect(CleanupReviewSelection(checked).request().findingIds == [build.id, mixed.id, tool.id].sorted())
+        }
+        #expect(store.selectedFindings == [mixed.id, build.id, tool.id])
     }
 
     @Test func findingsKeepTheirOwnScanIdentityUntilStatusAndReadAgree() throws {

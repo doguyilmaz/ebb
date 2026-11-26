@@ -10,6 +10,7 @@ struct CleanupReviewScope: Equatable {
     var safety = "all"
     var category: String?
     var showIgnored = false
+    var outcome: CleanupFindingOutcome?
     var selectedIDs: Set<String>?
 }
 
@@ -29,23 +30,26 @@ final class FindingsState: ObservableObject {
     @Published var filter = ""
     @Published var expandedGroups: Set<String> = []
     @Published var showIgnored = false
+    @Published var outcome: CleanupFindingOutcome?
     @Published var showsSelection = false {
         didSet {
             guard showsSelection != oldValue else { return }
             if showsSelection {
-                filteredInspection = (inspectedKey, inspectorPage)
+                filteredInspection = (inspectedKey, inspectorPage, outcome)
+                outcome = nil
                 inspect(nil)
             } else if let saved = filteredInspection {
                 filteredInspection = nil
                 inspectedKey = saved.key
                 inspectorPage = saved.page
+                outcome = saved.outcome
             }
         }
     }
     @Published var safety = "all"
     @Published var inspectedKey: String?
     @Published var inspectorPage: FindingInspectorPage = .overview
-    private var filteredInspection: (key: String?, page: FindingInspectorPage)?
+    private var filteredInspection: (key: String?, page: FindingInspectorPage, outcome: CleanupFindingOutcome?)?
 
     func inspect(_ key: String?) {
         if key == nil || (key != inspectedKey && inspectorPage == .details) { inspectorPage = .overview }
@@ -63,5 +67,10 @@ final class FindingsState: ObservableObject {
     func selectedItems(_ findings: [FindingView], ids: Set<String>) -> [FindingView] {
         guard !ids.isEmpty else { return [] }
         return findings.filter { ids.contains($0.id) && $0.canReview }
+    }
+
+    func matchingOutcome(_ findings: [FindingView]) -> [FindingView] {
+        guard let outcome else { return findings }
+        return findings.filter { CleanupFindingOutcome(finding: $0) == outcome }
     }
 }

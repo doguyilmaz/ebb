@@ -143,6 +143,24 @@ struct CleanupWorkspaceLayoutTests {
             let review = try #require(after["Review selected"])
             #expect(footer.contains(warning))
             #expect(warning.maxX < review.minX)
+
+            store.selectedFindings.insert("cache-previews")
+            store.findingsState.outcome = .permanent
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            #expect(outline.numberOfRows == 1)
+            #expect((outline.item(atRow: 0) as? CleanupOutlineNode)?.key == "finding:" + build.id)
+            #expect(outlineScroll.frame == before)
+            let filteredLabels = ["All actions", "Review all 2", "1 outside filter", "Includes permanent deletion"]
+            let filtered = try RenderedViewText.frames(in: host, labels: filteredLabels)
+            for label in filteredLabels { #expect(filtered[label] != nil, "\(label) · \(appearance)") }
+            #expect(store.selectedFindings == [build.id, "cache-previews"])
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-action-filter-\(appearance.rawValue).png"))
+            }
         }
     }
 
@@ -203,8 +221,8 @@ struct CleanupWorkspaceLayoutTests {
                     print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
                 }
                 if fixture == "selected" {
-                    let labels = try RenderedViewText.frames(in: host, labels: ["Review selected", "Review this item", "outside filter", "Show selected", "Clear"])
-                    let selectedAction = try #require(labels["Review selected"])
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Review all 2", "Review this item", "outside filter", "Show selected", "Clear"])
+                    let selectedAction = try #require(labels["Review all 2"])
                     let itemAction = try #require(labels["Review this item"])
                     #expect(abs(selectedAction.midY - itemAction.midY) <= 2, "Related review actions must share the same visual baseline")
                     #expect(labels["outside filter"] != nil)

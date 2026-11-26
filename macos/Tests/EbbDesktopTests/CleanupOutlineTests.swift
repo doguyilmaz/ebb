@@ -203,6 +203,18 @@ struct CleanupOutlineTests {
         scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
         #expect(abs(scroll.contentView.bounds.minY - origin) < 0.5)
         #expect(table.numberOfRows == 10002)
+
+        owner.update(CleanupGroup.grouped(selected), highlightedKey: nil, scope: .init(outcome: .trash))
+        scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
+        #expect(table.numberOfRows == selected.count)
+        #expect((table.item(atRow: 0) as? CleanupOutlineNode)?.key == "finding:cache-2")
+        #expect(scroll.contentView.bounds.minY < 20)
+        owner.update(CleanupGroup.grouped(selected), highlightedKey: nil, scope: .init(selectedIDs: Set(selected.map(\.id))))
+        owner.update(CleanupGroup.grouped(selected), highlightedKey: nil, scope: .init(outcome: .trash))
+        owner.update(CleanupGroup.grouped(changed), highlightedKey: nil)
+        scroll.layoutSubtreeIfNeeded(); table.layoutSubtreeIfNeeded()
+        #expect(abs(scroll.contentView.bounds.minY - origin) < 0.5)
+        #expect(table.numberOfRows == 10002)
     }
 
     @Test func teardownDisconnectsRetainedControlsAndReleasesBindingOwners() {

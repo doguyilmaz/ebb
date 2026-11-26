@@ -42,7 +42,8 @@ struct CleanupSelectionFooter: View {
                 Button("Choose location…") { store.showStoragePicker = true }
                     .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil || store.working)
             } else {
-                CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope, title: "Review selected…",
+                CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope,
+                                    title: hidden > 0 ? "Review all \(selected.count.formatted())…" : "Review selected…",
                                     checkedIDs: store.selectedFindings)
                     .buttonStyle(EbbButtonStyle(tone: .primary))
             }

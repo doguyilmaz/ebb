@@ -19,6 +19,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
     private var highlightedKey: String?
     private var reviewScope = CleanupReviewScope()
     private var filteredPosition: CGFloat = 0
+    private var positionsBeforeOutcome: [Bool: CGFloat] = [:]
     private var menuRevision = 0
     private var wasInteractive = true
     private(set) var isDetached = false
@@ -32,24 +33,36 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         self.highlightedKey = highlightedKey
         let input = groups.map(\.findings)
         let showsSelection = scope.selectedIDs != nil
-        let changedMode = (reviewScope.selectedIDs != nil) != showsSelection
-        let changed = previous != input || changedMode
+        let wasShowingSelection = reviewScope.selectedIDs != nil
+        let changedMode = wasShowingSelection != showsSelection
+        let changedOutcome = reviewScope.outcome != scope.outcome
+        let isFlat = showsSelection || scope.outcome != nil
+        let wasFlat = wasShowingSelection || reviewScope.outcome != nil
+        let changed = previous != input || isFlat != wasFlat
         let interactive = canChangeSelection()
         if changed || reviewScope != scope || wasInteractive != interactive { menuRevision += 1 }
         wasInteractive = interactive
-        reviewScope = scope
         var offset = scroll?.retainedPosition ?? 0
         if changedMode {
             if showsSelection {
                 filteredPosition = offset
+                positionsBeforeOutcome[true] = nil
                 offset = 0
             } else {
                 offset = filteredPosition
             }
+        } else if changedOutcome {
+            if scope.outcome == nil {
+                offset = positionsBeforeOutcome.removeValue(forKey: showsSelection) ?? offset
+            } else {
+                if reviewScope.outcome == nil { positionsBeforeOutcome[showsSelection] = offset }
+                offset = 0
+            }
         }
+        reviewScope = scope
         if changed {
             previous = input
-            roots = showsSelection ? input.flatMap { $0.map(CleanupOutlineNode.init(finding:)) } :
+            roots = isFlat ? input.flatMap { $0.map(CleanupOutlineNode.init(finding:)) } :
                 groups.map(CleanupOutlineNode.init(group:))
             nodes = [:]
             for root in roots { nodes[root.key] = root; for child in root.children { nodes[child.key] = child } }
@@ -65,7 +78,7 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
             let row = table.row(forItem: node)
             if table.selectedRow != row { table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
         } else { table.deselectAll(nil) }
-        if changed { scroll?.restore(to: offset) }
+        if changed || changedMode || changedOutcome { scroll?.restore(to: offset) }
         refreshChecks()
     }
 

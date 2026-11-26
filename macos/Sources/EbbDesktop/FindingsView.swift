@@ -21,14 +21,15 @@ struct FindingsView: View {
     var body: some View {
         let all = state.showIgnored ? state.all : store.findings
         let selected = state.selectedItems(store.findings, ids: store.selectedFindings)
-        let listed = state.showsSelection ? selected : state.visible(all, category: store.findingCategory)
+        let summary = state.showsSelection ? selected : state.visible(all, category: store.findingCategory)
+        let listed = state.matchingOutcome(summary)
         let groups = CleanupGroup.grouped(listed)
         let inspected = inspection(groups: groups, findings: listed)
         let scope = store.cleanupReviewScope
         let client = store.client
         VStack(spacing: 0) {
             HStack(spacing: 20) {
-                EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !listed.isEmpty))
+                EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !summary.isEmpty))
                 if !listed.isEmpty, let error = state.read.error {
                     Button("Try again", action: reload).buttonStyle(EbbButtonStyle())
                         .disabled(store.loading || store.client == nil).help(error)
@@ -51,19 +52,17 @@ struct FindingsView: View {
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    HStack {
-                        let items = "\(listed.count) \(listed.count == 1 ? "item" : "items")"
-                        Text(state.showsSelection ? items : "\(groups.count) \(groups.count == 1 ? "category" : "categories") · " + items)
-                        Spacer()
-                        if state.showIgnored && !state.showsSelection { Text("Includes ignored") }
-                        Text(state.showsSelection ? "Review size" : "Size").fontWeight(.medium)
-                    }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38)
-                        .padding(.leading, 18).padding(.trailing, 38)
-                    CleanupOutline(groups: groups, highlightedKey: inspected?.key, scope: scope, selection: $store.selectedFindings, expanded: $state.expandedGroups,
-                        canChangeSelection: {
-                            scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
-                        },
-                        inspect: state.inspect, showLocations: { state.inspectorPage = .locations }, sourceUnavailable: sourceIssue != nil)
+                    listHeading(itemCount: listed.count, categoryCount: groups.count)
+                    ZStack {
+                        CleanupOutline(groups: groups, highlightedKey: inspected?.key, scope: scope, selection: $store.selectedFindings, expanded: $state.expandedGroups,
+                            canChangeSelection: {
+                                scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
+                            },
+                            inspect: state.inspect, showLocations: { state.inspectorPage = .locations }, sourceUnavailable: sourceIssue != nil)
+                        if listed.isEmpty && !summary.isEmpty {
+                            Text("No items with this action").foregroundStyle(EbbTheme.secondary).allowsHitTesting(false)
+                        }
+                    }
                     WorkspaceDivider()
                     CleanupSelectionFooter(store: store, selected: selected, scope: scope, visibleIDs: Set(listed.map(\.id)),
                         showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil,
@@ -86,8 +85,13 @@ struct FindingsView: View {
                             }
                         }
                     }
-                } else if !listed.isEmpty {
-                    CleanupFindingsSummary(findings: listed, showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil)
+                } else if !summary.isEmpty {
+                    CleanupFindingsSummary(findings: summary, showsSelection: state.showsSelection, sourceUnavailable: sourceIssue != nil,
+                        selectedOutcome: scope.outcome) { outcome in
+                        guard scope == store.cleanupReviewScope else { return }
+                        state.outcome = scope.outcome == outcome ? nil : outcome
+                        state.inspect(nil)
+                    }
                 } else {
                     emptyPanel(hasItems: !all.isEmpty)
                 }
@@ -99,6 +103,31 @@ struct FindingsView: View {
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
+    }
+
+    private func listHeading(itemCount: Int, categoryCount: Int) -> some View {
+        let items = "\(itemCount.formatted()) \(itemCount == 1 ? "item" : "items")"
+        return HStack(spacing: 8) {
+            if let outcome = state.outcome {
+                Label(outcome.title, systemImage: outcome.symbol)
+                    .foregroundStyle(outcome.tint).lineLimit(1)
+                Button("All actions") { state.outcome = nil }
+                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                    .accessibilityLabel("Clear action filter")
+            } else if !state.showsSelection {
+                Text("\(categoryCount.formatted()) \(categoryCount == 1 ? "category" : "categories") · " + items)
+            } else {
+                Text(items)
+            }
+            Spacer(minLength: 0)
+            if state.outcome != nil {
+                Text(items).fixedSize()
+            } else if state.showIgnored && !state.showsSelection {
+                Text("Includes ignored")
+            }
+            Text(state.showsSelection ? "Review size" : "Size").fontWeight(.medium).fixedSize()
+        }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 38)
+            .padding(.leading, 18).padding(.trailing, 38)
     }
 
     @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope) -> some View {
@@ -170,6 +199,7 @@ struct FindingsView: View {
                 Button("Clear filters") {
                     state.filter = ""
                     state.safety = "all"
+                    state.outcome = nil
                     store.findingCategory = nil
                 }.buttonStyle(EbbButtonStyle(tone: .primary))
             }
@@ -184,7 +214,8 @@ struct FindingsView: View {
 
     private func inspection(groups: [CleanupGroup], findings: [FindingView]) -> (key: String, content: CleanupOutlineContent)? {
         if let key = state.inspectedKey {
-            if !state.showsSelection, let group = groups.first(where: { "category:" + $0.category == key }) { return (key, .category(group)) }
+            if !state.showsSelection, state.outcome == nil,
+               let group = groups.first(where: { "category:" + $0.category == key }) { return (key, .category(group)) }
             if let finding = findings.first(where: { "finding:" + $0.id == key }) { return (key, .finding(finding)) }
         }
         return nil

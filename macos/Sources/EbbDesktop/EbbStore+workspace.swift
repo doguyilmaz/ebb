@@ -29,6 +29,7 @@ extension EbbStore {
         findingCategory = category
         findingsState.safety = "all"
         findingsState.filter = ""
+        findingsState.outcome = nil
         findingsState.showIgnored = false
         findingsState.inspectorPage = .overview
         findingsState.inspect(category.map { "category:" + $0 })
