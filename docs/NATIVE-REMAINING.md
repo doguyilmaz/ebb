@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.370 /616** opens recorded rows directly from an unreadable Browse List. The current filter and cleanup draft follow the switch. Saved files open their recorded details, and live file actions wait for the current folder to load. [Verification and limits](qa/native-browse-saved-list-616.md).
+
 Checkpoint **0.8.369 /615** speeds up plain filename searches on warm recorded scans by bypassing case conversion when the stored name already matches. Paired benchmarks cover a million lowercase names and a million mixed names. [Measurements and limits](qa/native-plain-search-615.md).
 
 Checkpoint **0.8.368 /614** carries the original retained paths into duplicate results and new history receipts. Result rows report the actual action status immediately, including unprocessed targets in a partial run. [Verification and limits](qa/native-duplicate-completed-record-614.md).
@@ -467,6 +469,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
 
 ## 2. Stable layout and interaction — active
+
+- [x] Build 616 keeps the native List table and the panel edges in place between a failed live read, the recorded rows and a recovered live read. A mounted regression holds both responses, and a foreground run uses Return and Escape to open and close saved file details. [Evidence](qa/native-browse-saved-list-616.md).
 
 - [x] First Storage → Browse entry in 397. The no-scan flash and control jump reproduce before the fix. The same-window delayed-read test verifies the fixed header, bottom rule and Contents scroller. A failed first read preserves the location and is retryable. [Evidence](qa/native-browse-first-entry.md).
 

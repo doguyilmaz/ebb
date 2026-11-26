@@ -9,6 +9,7 @@ struct PathDetailPanel: View {
     let dismiss: () -> Void
     let retry: () -> Void
     var review: () -> Void = {}
+    var recordedOnly = false
     @State private var showsNote = false
     @State private var savedLocationIssue: SavedLocationIssue?
 
@@ -17,9 +18,10 @@ struct PathDetailPanel: View {
     private var name: String { item?.name ?? DiskFormat.locationName(path) }
     private var selected: Bool { store.selectedPaths.contains(path) }
     private var showingSavedData: Bool {
-        store.currentSavedLocationIssue != nil || savedLocationIssue.map { $0.root == store.status?.last?.root } == true
+        recordedOnly || store.currentSavedLocationIssue != nil || savedLocationIssue.map { $0.root == store.status?.last?.root } == true
     }
     private var subtitle: String {
+        if recordedOnly { return "Saved scan · Recorded details" }
         if showingSavedData { return "Saved scan · Location unavailable" }
         if state.phase.refreshError != nil { return "Showing last details · Refresh failed" }
         guard let details = state.phase.details else { return "Details" }
@@ -105,7 +107,7 @@ struct PathDetailPanel: View {
                 }
             }
         }
-        if store.status?.askAvailable == true {
+        if !recordedOnly, store.status?.askAvailable == true {
             DisclosureGroup {
                 AskView(client: store.client, target: ["path": path]).padding(.top, 14)
             } label: { Label("Ask about this", systemImage: "sparkles") }
@@ -132,7 +134,7 @@ struct PathDetailPanel: View {
     }
 
     @ViewBuilder private func evidence(_ item: FileItem) -> some View {
-        if item.kind == "dir" {
+        if item.kind == "dir" && !recordedOnly {
             let summaryWidth: CGFloat = 230
             HStack(alignment: .top, spacing: 0) {
                 detailsSummary(item, stacked: true)

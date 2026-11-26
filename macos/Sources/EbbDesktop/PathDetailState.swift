@@ -10,6 +10,12 @@ final class PathDetailState: ObservableObject {
     private var ageRequest = UUID()
     private weak var detailOwner: EbbClient?
 
+    func showRecorded(_ item: FileItem) {
+        cancel()
+        ages = .idle
+        phase = .loaded(PathExplanation(item: item, findings: [], biggest: []))
+    }
+
     func load(client: EbbClient?, path: String) async {
         guard !Task.isCancelled else { return }
         let request = UUID()

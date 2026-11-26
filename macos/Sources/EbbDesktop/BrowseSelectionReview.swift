@@ -3,6 +3,7 @@ import SwiftUI
 struct BrowseSelectionReview: View {
     @ObservedObject var store: EbbStore
     let needsLocation: Bool
+    var allowsReview: () -> Bool = { true }
 
     var body: some View {
         let paths = store.selectedPaths.count
@@ -22,8 +23,10 @@ struct BrowseSelectionReview: View {
             }
             .buttonStyle(EbbButtonStyle(tone: .primary))
             .fixedSize()
-            .disabled((parts.isEmpty && !needsLocation) || store.client == nil || store.working || store.reviewPlan != nil)
-            .help(needsLocation ? "Choose the location to use current files again." : "See the selected items and each proposed action before confirming.")
+            .disabled((!needsLocation && (parts.isEmpty || !allowsReview())) || store.client == nil || store.working || store.reviewPlan != nil)
+            .help(needsLocation ? "Choose the location to use current files again." :
+                  allowsReview() ? "See the selected items and each proposed action before confirming." :
+                  "Use the live list to review the selected files.")
             .accessibilityValue(scope)
             .accessibilityIdentifier(needsLocation ? "browse.choose-location" : "browse.review-selection")
         }
@@ -34,11 +37,11 @@ struct BrowseSelectionReview: View {
             store.showStoragePicker = true
             return
         }
-        guard let client = store.client else { return }
+        guard allowsReview(), let client = store.client else { return }
         let request = store.cleanupSelection
         Task {
             guard store.client === client, store.section == .explore, store.expandedChart == nil,
-                  store.cleanupSelection == request, store.reviewPlan == nil else { return }
+                  allowsReview(), store.cleanupSelection == request, store.reviewPlan == nil else { return }
             await store.plan(request)
         }
     }

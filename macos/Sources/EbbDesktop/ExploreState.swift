@@ -4,6 +4,11 @@ import Foundation
 
 @MainActor
 final class ExploreState: ObservableObject {
+    struct RecordedDirectoryScope: Equatable {
+        let scanID: String
+        let client: ObjectIdentifier
+    }
+
     struct MapFocusRequest {
         let id = UUID()
         let expanded: Bool
@@ -32,6 +37,7 @@ final class ExploreState: ObservableObject {
     @Published var directory: DirectoryListingPhase = .idle
     @Published var directoryLimit = 2000
     @Published var directoryRevision = 0
+    @Published var recordedDirectory: RecordedDirectoryScope?
     var directoryRequest = UUID()
     var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []
     @Published var detailTarget: PathDetailTarget?
@@ -67,6 +73,7 @@ final class ExploreState: ObservableObject {
         mapHover.configure(nil)
         invalidateLargeFiles()
         invalidateDirectory()
+        recordedDirectory = nil
         directoryLimit = 2000
         tablePositions.removeAll()
         contentsPositions.removeAll()

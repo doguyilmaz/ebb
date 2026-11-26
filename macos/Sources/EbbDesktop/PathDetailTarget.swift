@@ -4,15 +4,18 @@ import Foundation
 struct PathDetailTarget: Identifiable, Sendable, Equatable {
     let path: String
     let layout: PathDetailLayout
+    let recordedItem: FileItem?
     var id: String { path }
 
-    init(path: String, layout: PathDetailLayout = .standard) {
+    init(path: String, layout: PathDetailLayout = .standard, recordedItem: FileItem? = nil) {
         self.path = path
         self.layout = layout
+        self.recordedItem = recordedItem
     }
 
-    init(item: FileItem) {
-        self.init(path: item.path, layout: item.kind == "file" || item.kind == "link" ? .file : .standard)
+    init(item: FileItem, recorded: Bool = false) {
+        self.init(path: item.path, layout: item.kind == "file" || item.kind == "link" ? .file : .standard,
+                  recordedItem: recorded ? item : nil)
     }
 
     /// Uses only the already-rendered tree, never filesystem I/O or a second

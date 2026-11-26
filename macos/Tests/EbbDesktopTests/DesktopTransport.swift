@@ -38,7 +38,10 @@ actor DesktopTransport {
 
     func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
-    func holdOverviewRead(_ endpoint: String) { heldOverviewEndpoint = endpoint }
+    func holdOverviewRead(_ endpoint: String) {
+        if held == nil { isHeld = false }
+        heldOverviewEndpoint = endpoint
+    }
     func failAges(_ value: Bool) { ageFailure = value }
     func failComparison(_ value: Bool) { comparisonFailure = value }
     func failTree(_ value: Bool) { treeFailure = value }

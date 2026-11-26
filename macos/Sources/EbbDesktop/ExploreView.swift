@@ -41,11 +41,20 @@ struct ExploreView: View {
         return savedLocationIssue
     }
     private var liveDirectoryIssue: SavedLocationIssue? { supportsDirectory ? sourceIssue : nil }
+    private var directoryScope: ExploreState.RecordedDirectoryScope? {
+        guard let last = store.status?.last, let client = store.client else { return nil }
+        return .init(scanID: last.id, client: ObjectIdentifier(client))
+    }
+    private var viewingSavedList: Bool {
+        guard mode == .list, let scope = directoryScope else { return false }
+        return supportsDirectory && state.recordedDirectory == scope
+    }
     private var directoryQuery: DirectoryQuery? {
-        guard mode == .list, liveDirectoryIssue == nil, store.expandedChart == nil, !targetPath.isEmpty,
-              let last = store.status?.last, let client = store.client else { return nil }
-        return DirectoryQuery(path: targetPath, scanID: last.id, revision: state.directoryRevision, client: ObjectIdentifier(client),
-                              source: supportsDirectory ? .live(filter: state.filter, limit: state.directoryLimit) : .scanned)
+        guard mode == .list, viewingSavedList || liveDirectoryIssue == nil, store.expandedChart == nil,
+              !targetPath.isEmpty, let scope = directoryScope else { return nil }
+        let source: DirectoryQuery.Source = supportsDirectory && !viewingSavedList
+            ? .live(filter: state.filter, limit: state.directoryLimit) : .scanned
+        return DirectoryQuery(path: targetPath, scanID: scope.scanID, revision: state.directoryRevision, client: scope.client, source: source)
     }
     private var directoryResponse: DirectoryListing? { state.directory.response(for: directoryQuery) }
     private var directoryError: String? { state.directory.error(for: directoryQuery) }
@@ -66,7 +75,7 @@ struct ExploreView: View {
     private var visible: [FileItem] {
         guard fileResultsReady else { return [] }
         let items = (mode == .files ? largeFiles : directoryResponse?.items) ?? []
-        if state.filter.isEmpty || (mode == .list && supportsDirectory) { return items }
+        if state.filter.isEmpty || (mode == .list && supportsDirectory && !viewingSavedList) { return items }
         return items.filter { $0.name.localizedCaseInsensitiveContains(state.filter) }
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
@@ -132,7 +141,7 @@ struct ExploreView: View {
             Text(bytes.map(DiskFormat.bytes) ?? "—").font(EbbTheme.number)
                 .accessibilityLabel(bytes.map(DiskFormat.bytes) ?? "Space unknown")
             let fileCount = count.map { "\($0.formatted()) \($0 == 1 ? "file" : "files")" }
-            let prefix = sourceIssue == nil ? "" : "Saved scan · "
+            let prefix = sourceIssue == nil && !viewingSavedList ? "" : "Saved scan · "
             Text(prefix + (fileCount ?? "—"))
                 .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
                 .accessibilityLabel(prefix + (fileCount ?? "File count unknown"))
@@ -175,7 +184,9 @@ struct ExploreView: View {
             } else {
                 fileFooterStatus
             }
-            BrowseSelectionReview(store: store, needsLocation: sourceIssue != nil)
+            BrowseSelectionReview(store: store, needsLocation: sourceIssue != nil, allowsReview: {
+                !viewingSavedList && (mode != .list || !supportsDirectory || fileResultsReady)
+            })
                 .frame(width: reviewWidth, alignment: .trailing)
         }.padding(.horizontal, 8).frame(height: StorageWorkspaceLayout.footerHeight)
     }
@@ -200,12 +211,18 @@ struct ExploreView: View {
 
     private var fileList: some View {
         let query = directoryQuery
+        let recorded = viewingSavedList
         return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
             filter: state.filter, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
-            state.detailTarget = visible.first(where: { $0.path == path }).map(PathDetailTarget.init(item:)) ?? PathDetailTarget(path: path)
+            if recorded || viewingSavedList {
+                guard recorded, viewingSavedList, let item = visible.first(where: { $0.path == path }) else { return }
+                state.detailTarget = PathDetailTarget(item: item, recorded: true)
+            } else {
+                state.detailTarget = visible.first(where: { $0.path == path }).map { PathDetailTarget(item: $0) } ?? PathDetailTarget(path: path)
+            }
         }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
             showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query),
-            allowsLiveFileActions: { store.currentSavedLocationIssue == nil }, directoryQuery: query)
+            allowsLiveFileActions: { !recorded && !viewingSavedList && store.currentSavedLocationIssue == nil }, directoryQuery: query)
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
             .task(id: DirectoryTaskID(query: query, retry: directoryRetry)) {
@@ -217,7 +234,7 @@ struct ExploreView: View {
                     // saved root before restricting actions for the whole scan.
                     store.checkSavedLocation(on: client)
                 }
-                guard state.directory.response(for: query) != nil else { return }
+                guard directoryQuery == query, state.directory.response(for: query) != nil else { return }
                 store.presentBrowseFolder(query.path, from: client, scanID: query.scanID)
             }
     }
@@ -233,34 +250,45 @@ struct ExploreView: View {
             } else if visible.isEmpty {
                 Text("No matching files in this folder.").foregroundStyle(EbbTheme.secondary)
             }
-        } else if liveDirectoryIssue != nil || state.directory.sourceChanged(for: directoryQuery) {
-            VStack(spacing: 12) {
-                Text(liveDirectoryIssue?.title ?? "Scan location changed").font(EbbTheme.heading)
-                Text(liveDirectoryIssue?.canRecheck == true
-                     ? "The saved map is available. Reconnect the location to read its current files."
-                     : "You can still browse the saved map. Choose the location again to read its current files.")
-                    .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
-                HStack(spacing: 12) {
-                    Button("View saved map") { mode = .sunburst }
-                    if liveDirectoryIssue?.canRecheck == true, store.engineCapabilities.contains("bound-scan-root-v1") {
-                        SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation)
-                    }
-                    if liveDirectoryIssue == nil {
-                        Button("Choose location…") { store.showStoragePicker = true }
-                            .buttonStyle(EbbButtonStyle(tone: .primary))
-                    }
-                }
-            }.padding(.horizontal, 20)
+        } else if !viewingSavedList && (liveDirectoryIssue != nil || state.directory.sourceChanged(for: directoryQuery)) {
+            liveLocationFeedback
         } else if let error = directoryError {
-            fileReadFailure(title: "Couldn’t read this folder", message: error) { directoryRetry &+= 1 }
+            fileReadFailure(title: viewingSavedList ? "Couldn’t read the saved list" : "Couldn’t read this folder",
+                            message: error) { directoryRetry &+= 1 }
         } else if !fileResultsReady {
             if !fileReadPendingForAnotherFolder && !state.directory.hasRetainedRows(for: directoryQuery) {
-                ProgressView("Reading folder…")
+                ProgressView(viewingSavedList ? "Reading saved list…" : "Reading folder…")
             }
         } else if visible.isEmpty {
             Text(state.filter.isEmpty ? "No files or folders to show." : "No matching files in this folder.")
                 .foregroundStyle(EbbTheme.secondary)
         }
+    }
+
+    private var liveLocationFeedback: some View {
+        VStack(spacing: 12) {
+            Text(liveDirectoryIssue?.title ?? "Live list unavailable").font(EbbTheme.heading)
+            Text("Open the list or map recorded in your scan.")
+                .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
+            HStack(spacing: 12) {
+                openSavedListButton
+                Button("View saved map") { mode = .sunburst }
+                if liveDirectoryIssue?.canRecheck == true, store.engineCapabilities.contains("bound-scan-root-v1") {
+                    SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation)
+                } else if liveDirectoryIssue == nil {
+                    Button("Choose location…") { store.showStoragePicker = true }
+                }
+            }
+        }.padding(.horizontal, 20)
+    }
+
+    private var openSavedListButton: some View {
+        Button("View saved list") {
+            guard mode == .list, supportsDirectory, let scope = directoryScope else { return }
+            state.recordedDirectory = scope
+        }
+        .buttonStyle(EbbButtonStyle(tone: .primary))
+        .accessibilityIdentifier("browse.view-saved-list")
     }
 
     private func fileReadFailure(title: String, message: String, retry: @escaping () -> Void) -> some View {
@@ -277,6 +305,7 @@ struct ExploreView: View {
                         .accessibilityHint("Return to " + DiskFormat.locationName(current))
                 }
                 Button("Retry", action: retry).help(message)
+                if mode == .list && supportsDirectory && !viewingSavedList { openSavedListButton }
             }
         }.padding(.horizontal, 20)
     }
@@ -310,7 +339,8 @@ struct ExploreView: View {
     }
 
     private var fileFooterStatus: some View {
-        let showSelectionHint = sourceIssue == nil && fileResultsReady && !visible.isEmpty && store.selectedPaths.isEmpty && store.selectedFindings.isEmpty
+        let showSelectionHint = !viewingSavedList && sourceIssue == nil && fileResultsReady &&
+            !visible.isEmpty && store.selectedPaths.isEmpty && store.selectedFindings.isEmpty
         return HStack(spacing: 12) {
             if mode == .list { directoryStatus }
             Spacer(minLength: 8)
@@ -323,7 +353,18 @@ struct ExploreView: View {
     }
 
     @ViewBuilder private var directoryStatus: some View {
-        if !supportsDirectory {
+        if viewingSavedList {
+            Text("Saved list").fontWeight(.medium)
+                .help("Shows the items recorded in the scan. Folded small files are grouped into their folders.")
+                .accessibilityIdentifier("browse.saved-list-status")
+            if liveDirectoryIssue == nil {
+                Button("Try live list") { state.recordedDirectory = nil }
+                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    .accessibilityIdentifier("browse.try-live-list")
+            } else if liveDirectoryIssue?.canRecheck == true, store.engineCapabilities.contains("bound-scan-root-v1") {
+                SavedLocationRetryButton(live: store.liveScan, recheck: store.recheckSavedLocation)
+            }
+        } else if !supportsDirectory {
             Text("Small files require an updated engine.")
         } else if fileResultsReady, case .live(let response) = directoryResponse {
             if response.truncated {

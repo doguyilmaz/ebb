@@ -17,7 +17,7 @@ struct PathDetailView: View {
                 .focused($backFocused).keyboardShortcut(.cancelAction).accessibilityIdentifier("browse.close-path-detail")
                 .padding(.horizontal, 16)
             PathDetailPanel(store: store, state: state, path: path, layout: target.layout,
-                dismiss: close, retry: { revision += 1 }, review: prepareReview)
+                dismiss: close, retry: { revision += 1 }, review: prepareReview, recordedOnly: target.recordedItem != nil)
         }
         .frame(maxWidth: 930, maxHeight: .infinity)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -26,13 +26,14 @@ struct PathDetailView: View {
         .background(EbbTheme.paper)
         .onAppear { if openedByKeyboard { backFocused = true } }
         .task(id: PathDetailRequestID(path: path, client: store.client, revision: revision, resultsRevision: store.resultsRevision)) {
-            await state.load(client: store.client, path: path)
+            if let item = target.recordedItem { state.showRecorded(item) }
+            else { await state.load(client: store.client, path: path) }
         }
         .onDisappear { state.cancel() }
     }
 
     private func prepareReview() {
-        guard let review = BrowseDetailReview(store: store, path: path) else { return }
+        guard target.recordedItem == nil, let review = BrowseDetailReview(store: store, path: path) else { return }
         Task {
             guard store.section == .explore, store.exploreState.detailTarget == target else { return }
             await review.open(in: store)

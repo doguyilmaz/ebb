@@ -712,7 +712,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
-    func testChangedDiskOffersTheSavedMapAndAChoiceWithoutMovingBrowse() async throws {
+    func testUnavailableLiveListCanUseRecordedRowsAndReturnWithoutMovingBrowse() async throws {
         await DesktopTransport.shared.reset()
         let root = "/scan"
         let store = try fixture(path: root)
@@ -737,13 +737,72 @@ final class BrowseFirstEntryTests: XCTestCase {
         await waitForLayout(in: host) { store.exploreState.directory.sourceChanged(for: query) }
         XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
         XCTAssertFalse(table.isEnabled)
-        let labels = ["Scan location changed", "View saved map", "Choose location"]
+        let labels = ["Live list unavailable", "View saved list", "View saved map", "Choose location"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
         XCTAssertEqual(try panelEdges(in: host), edges)
         XCTAssertEqual(store.status?.last, previous)
         XCTAssertEqual(store.browsePath, root)
         XCTAssertNil(store.error)
+
+        let selected = root + "/small"
+        store.selectedPaths = [selected]
+        let recorded = FileItem(path: root + "/item", name: "Recorded item", kind: "file", alloc: 100, bytes: 100, files: 1, modified: 1)
+        await DesktopTransport.shared.failListing(at: nil)
+        await DesktopTransport.shared.listDirectory(root, items: [recorded])
+        await DesktopTransport.shared.holdOverviewRead("children")
+        store.exploreState.recordedDirectory = .init(scanID: previous.id, client: ObjectIdentifier(client))
+        await DesktopTransport.shared.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertFalse(table.isEnabled)
+        XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
+        await DesktopTransport.shared.release()
+        let saved = DirectoryQuery(path: root, scanID: previous.id, revision: store.exploreState.directoryRevision,
+                                   client: ObjectIdentifier(client), source: .scanned)
+        await waitForLayout(in: host) { store.exploreState.directory.response(for: saved) != nil && table.isEnabled }
+        XCTAssertEqual(table.numberOfRows, 0, "The live filter must also apply to the saved rows.")
+        store.exploreState.filter = ""
+        await waitForLayout(in: host) { table.numberOfRows == 1 }
+        XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(table.isEnabled)
+        XCTAssertEqual(try panelEdges(in: host), edges)
+        XCTAssertEqual(store.selectedPaths, [selected])
+        let recordedLabels = ["Saved list", "Try live list", recorded.name]
+        let recordedFrames = try RenderedViewText.frames(in: host, labels: recordedLabels)
+        for label in recordedLabels { XCTAssertNotNil(recordedFrames[label], label) }
+
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        func sendKey(_ text: String, code: UInt16) -> Bool? {
+            NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                isARepeat: false, keyCode: code).flatMap { table.keyHandler?($0) }
+        }
+        XCTAssertEqual(sendKey(" ", code: 49), true)
+        XCTAssertEqual(store.selectedPaths, [selected])
+        let menu = try XCTUnwrap(table.contextMenuProvider?(0))
+        XCTAssertFalse(menu.items.contains { $0.title == "Show in Finder" || $0.title == "Add to cleanup" })
+        XCTAssertEqual(sendKey("\r", code: 36), true)
+        let detail = try XCTUnwrap(store.exploreState.detailTarget)
+        XCTAssertEqual(detail.recordedItem?.path, root + "/item")
+        let reads = await DesktopTransport.shared.count("explain")
+        XCTAssertEqual(reads, 0)
+
+        store.exploreState.detailTarget = nil
+        await DesktopTransport.shared.listDirectory(root, items: [FileItem(path: selected, name: "small", kind: "file",
+            alloc: 4096, bytes: 4096, files: 1, modified: 1)])
+        await DesktopTransport.shared.holdOverviewRead("directory")
+        store.exploreState.recordedDirectory = nil
+        await DesktopTransport.shared.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        XCTAssertFalse(table.isEnabled)
+        XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
+        await DesktopTransport.shared.release()
+        let restored = DirectoryQuery(path: root, scanID: previous.id, revision: store.exploreState.directoryRevision,
+                                      client: ObjectIdentifier(client), source: .live(filter: "", limit: 2000))
+        await waitForLayout(in: host) { store.exploreState.directory.response(for: restored) != nil && table.isEnabled }
+        XCTAssertEqual(table.numberOfRows, 1)
+        XCTAssertEqual(try panelEdges(in: host), edges)
+        XCTAssertEqual(store.selectedPaths, [selected])
         await store.stop()
     }
 
