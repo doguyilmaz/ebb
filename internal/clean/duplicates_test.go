@@ -135,12 +135,73 @@ func TestExplicitDuplicateReviewLeavesUnselectedCopyInPlace(t *testing.T) {
 	if err != nil || result.Done != 1 || len(result.Ops) != 1 || !exists(paths[0]) || !exists(paths[1]) || exists(paths[2]) {
 		t.Fatalf("selected target execution: %+v %v", result, err)
 	}
+	record := result.Ops[0].DuplicateReview
+	locations, err := ex.Log.DuplicateReviewLocations(plan.ID)
+	if err != nil || locations.PlanID != plan.ID || !slices.Equal(locations.Paths, paths[:2]) ||
+		record == nil || record.KeptCount != 2 || !record.LocationsSaved {
+		t.Fatalf("recorded duplicate scope: %+v %+v %v", record, locations, err)
+	}
 	if err := Undo(env, ex.Log, result.Ops[0].ID); err != nil {
 		t.Fatal(err)
+	}
+	history, err := ex.Log.List(0)
+	if err != nil || len(history) != 2 || history[0].Action != "undo" ||
+		history[0].DuplicateReview == nil || *history[0].DuplicateReview != *record {
+		t.Fatalf("Undo lost the original review scope: %+v %v", history, err)
 	}
 	for _, path := range paths {
 		if data, err := os.ReadFile(path); err != nil || len(data) != 1<<20 || slices.ContainsFunc(data, func(b byte) bool { return b != 0 }) {
 			t.Fatalf("copy not preserved byte for byte: %s %v", path, err)
+		}
+	}
+}
+
+func TestPartialDuplicateReviewKeepsItsOriginalRecordedScope(t *testing.T) {
+	pl, env, paths := duplicatePlanner(t)
+	plan, err := pl.Plan(duplicateRequest(pl, paths[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Approved = true
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ex := executor(env)
+	result, err := ex.Execute(ctx, plan, func(event Event) {
+		if event.State == "done" {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) || result.Done != 1 || result.Unprocessed != 1 || len(result.Ops) != 1 {
+		t.Fatalf("partial review: %+v %v", result, err)
+	}
+	locations, err := ex.Log.DuplicateReviewLocations(plan.ID)
+	if err != nil || !slices.Equal(locations.Paths, paths[:1]) || !exists(paths[0]) {
+		t.Fatalf("partial result changed the reviewed locations: %+v %v", locations, err)
+	}
+}
+
+func TestOptionalDuplicateLocationWriteFailureStillRecordsTheTrashAction(t *testing.T) {
+	pl, env, paths := duplicatePlanner(t)
+	plan, err := pl.Plan(duplicateRequest(pl, paths[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Approved = true
+	ex := executor(env)
+	blocked, err := ex.Log.duplicateReviewPath(plan.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(blocked, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	result, err := ex.Execute(t.Context(), plan, nil)
+	if err != nil || result.Done != 2 || len(result.Ops) != 2 || !exists(paths[0]) {
+		t.Fatalf("optional record changed cleanup: %+v %v", result, err)
+	}
+	for _, op := range result.Ops {
+		if op.DuplicateReview == nil || op.DuplicateReview.KeptCount != 1 || op.DuplicateReview.LocationsSaved {
+			t.Fatalf("history misreported the optional write: %+v", op)
 		}
 	}
 }

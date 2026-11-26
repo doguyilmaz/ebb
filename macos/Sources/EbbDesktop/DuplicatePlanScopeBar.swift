@@ -1,3 +1,4 @@
+import EbbCore
 import SwiftUI
 
 struct DuplicatePlanScopeBar: View {
@@ -7,6 +8,7 @@ struct DuplicatePlanScopeBar: View {
     let keeperLocation: String?
     let keeperPath: String?
     let bytes: UInt64
+    var completion: PlanResult? = nil
     let showingKept: Bool
     let disabled: Bool
     let focus: FocusState<Bool?>.Binding
@@ -14,15 +16,15 @@ struct DuplicatePlanScopeBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            scope(kept: false, count: itemCount, title: movesToTrash ? "To Trash" : "In review",
-                  caption: movesToTrash ? "Moves after confirmation" : "Proposed actions",
-                  symbol: movesToTrash ? "trash" : "list.bullet")
-            scope(kept: true, count: keptCount, title: "Stay in place",
-                  caption: keeperLocation ?? "Kept copies and their locations", symbol: "checkmark.circle")
+            scope(kept: false, count: itemCount, title: resultTitle, caption: resultCaption,
+                  symbol: completion != nil ? "list.bullet" : movesToTrash ? "trash" : "list.bullet")
+            scope(kept: true, count: keptCount, title: completion == nil ? "Stay in place" : "Left out of cleanup",
+                  caption: keeperLocation ?? (completion == nil ? "Kept copies and their locations" : "Locations from the review"),
+                  symbol: "checkmark.circle")
             WorkspaceDivider(axis: .vertical).frame(height: 38)
             VStack(alignment: .trailing, spacing: 3) {
                 Text(DiskFormat.bytes(bytes)).font(EbbTheme.number).monospacedDigit()
-                Text(movesToTrash ? "Size going to Trash" : "Planned item size")
+                Text(completion != nil ? "Completed item size" : movesToTrash ? "Size going to Trash" : "Planned item size")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
             .frame(width: 136, alignment: .trailing)
@@ -32,6 +34,14 @@ struct DuplicatePlanScopeBar: View {
         .padding(.trailing, 6)
         .frame(height: 66)
         .modifier(StorageWorkspacePanel())
+    }
+
+    private var resultTitle: String { completion != nil ? "Results" : movesToTrash ? "To Trash" : "In review" }
+
+    private var resultCaption: String {
+        guard let completion else { return movesToTrash ? "Moves after confirmation" : "Proposed actions" }
+        let tallies = PlanReviewTally.completed(completion)
+        return tallies.isEmpty ? "No completed actions" : tallies.map { "\($0.count.formatted()) \($0.title.lowercased())" }.joined(separator: " · ")
     }
 
     @ViewBuilder private func scope(kept: Bool, count: Int, title: String, caption: String, symbol: String) -> some View {
@@ -62,7 +72,7 @@ struct DuplicatePlanScopeBar: View {
         .disabled(disabled)
         .help(kept ? keeperPath ?? caption : caption)
         .accessibilityLabel("\(title), \(count.formatted()) \(count == 1 ? "copy" : "copies")")
-        .accessibilityHint(kept ? keeperPath ?? "Show the copies that stay in place." : "Show the proposed actions.")
+        .accessibilityHint(kept ? keeperPath ?? caption : caption)
         .accessibilityValue(selected ? "Selected" : "")
         .accessibilityIdentifier(kept ? "review.duplicates.kept" : "review.duplicates.trash")
         if #available(macOS 12.3, *) {

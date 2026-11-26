@@ -82,6 +82,7 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 	}
 	appSnapshot := &appProcessSnapshot{execution: true}
 	var keptForService map[*appProcessProof]bool
+	var duplicateReview *DuplicateReviewReceipt
 	for i, it := range p.Items {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
@@ -135,10 +136,19 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			fn(Event{Item: i, Path: it.Path, State: "done", Bytes: it.Bytes})
 		}
 		res.Unprocessed--
+		newDuplicateRecord := duplicateReview == nil && len(p.DuplicateKeepPaths) > 0
+		if newDuplicateRecord {
+			duplicateReview = e.Log.recordDuplicateReview(p.ID, p.DuplicateKeepPaths)
+		}
+		op.DuplicateReview = duplicateReview
 		// The action has already happened. Keep its receipt even if persisting
 		// history fails, so callers can report it and refresh the actual tree.
 		res.Ops = append(res.Ops, op)
 		if err := e.Log.Append(op); err != nil {
+			if newDuplicateRecord && duplicateReview.LocationsSaved {
+				e.Log.removeDuplicateReview(p.ID)
+				duplicateReview.LocationsSaved = false
+			}
 			res.Ops[len(res.Ops)-1].LogError = err.Error()
 			return res, fmt.Errorf("cleanup stopped because its history could not be saved: %w", err)
 		}

@@ -120,9 +120,21 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         guard outcome.result.done == 2 else { return }
         XCTAssertFalse(outcome.requiresAttention)
         XCTAssertNil(store.folderDuplicateSearch.phase.ready)
+        let history: OperationPageResponse = try await client.get("/ops/page")
+        let entries = history.ops.filter { $0.planId == plan.id }
+        XCTAssertEqual(entries.count, 2)
+        XCTAssertTrue(entries.allSatisfy {
+            $0.duplicateReview == DuplicateReviewReceipt(keptCount: plan.duplicateKeepPaths.count, locationsSaved: true)
+        })
+        let recordedLocations = try await client.duplicateReviewLocations(planID: plan.id, expectedCount: plan.duplicateKeepPaths.count)
+        XCTAssertEqual(recordedLocations, plan.duplicateKeepPaths)
         for path in copies { XCTAssertFalse(FileManager.default.fileExists(atPath: path)) }
         for path in originals.union(archives) { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), expected[path]) }
         for operation in outcome.result.ops { _ = try await client.restoreOperation(operation) }
+        let restoredHistory: OperationPageResponse = try await client.get("/ops/page")
+        let reversals = restoredHistory.ops.filter { $0.planId == plan.id && $0.action == "undo" }
+        XCTAssertEqual(reversals.count, 2)
+        XCTAssertTrue(reversals.allSatisfy { $0.duplicateReview == entries.first?.duplicateReview })
         for (path, data) in expected { XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), data) }
         store.reviewPlan = nil
         let reference = selected.appendingPathComponent("Original.png").path

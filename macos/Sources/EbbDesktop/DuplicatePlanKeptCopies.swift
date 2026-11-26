@@ -5,6 +5,7 @@ struct DuplicatePlanKeptCopies: View {
     let showsSearch: Bool
     let visible: Bool
     let disabled: Bool
+    var recorded = false
     @State private var query = ""
     @State private var result: SearchResult?
 
@@ -29,7 +30,8 @@ struct DuplicatePlanKeptCopies: View {
                         }
                         .padding(.horizontal, 24).frame(height: 38)
                     }
-                    Text("Kept file and location").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    Text(recorded ? "Location recorded during review" : "Kept file and location")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         .accessibilityAddTraits(.isHeader)
                         .padding(.horizontal, 24)
                         .frame(maxWidth: .infinity, alignment: .leading)

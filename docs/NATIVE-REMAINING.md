@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.368 /614** carries the original retained paths into duplicate results and new history receipts. Result rows report the actual action status immediately, including unprocessed targets in a partial run. [Verification and limits](qa/native-duplicate-completed-record-614.md).
+
 Checkpoint **0.8.367 /613** gives duplicate review two visible outcomes with counts and exact retained paths. Switching outcomes keeps the list and confirmation in place. A shared AppKit search fix reserves the magnifier space during editing. [Verification](qa/native-duplicate-review-outcomes-613.md).
 
 Checkpoint **0.8.366 /612** allows a review to include individual extra copies while the other exact copies stay in place. Compare, Groups and the match rail carry the selection. The helper checks its exact membership before preparing the Trash review. [Verification](qa/native-exact-copy-review-612.md).
@@ -594,7 +596,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 - [x] Build 612 allows individual copies to stay in place while other extras enter review. The packaged folder fixture verifies one selected PNG and one selected PDF, both exact retained paths per match, and byte-for-byte Undo. The previous helper refuses the new request shape. [Verification and scope](qa/native-exact-copy-review-612.md).
 - [x] Build 613 shows Trash targets and retained copies directly in duplicate review. The proposed counts stay visible. Kept-location search preserves the active review, and Escape returns to the Trash scope and its confirmation state. [Verification and scope](qa/native-duplicate-review-outcomes-613.md).
-- [ ] Carry the retained paths into the completed duplicate result. The current result and history list submitted actions, so they distinguish refused and completed targets but do not show the copies left out of the operation by choice. Keep the reviewed paths distinct from a claim that their files were rechecked after execution.
+- [x] Build 614 carries retained paths into the completed duplicate result and new history records. A partial result distinguishes submitted items that were moved, refused or unprocessed from copies left out by choice. Retained paths describe the original review. [Verification and record limits](qa/native-duplicate-completed-record-614.md).
 
 - [x] Prepared 404 supports ordered visual comparison of local PDFs with at most 12 pages and an equal page count. Both panes advance together. The largest visual change opens its page directly. Exact-copy review remains independent. Varied PDF libraries, OCR and text-aware comparison, live input and physical frame pacing remain open. [Evidence and limits](qa/native-pdf-comparison.md).
 

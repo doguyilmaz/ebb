@@ -853,6 +853,11 @@ export interface TrashOutcome {
   entries: TrashOutcomeEntry[] | null;
 }
 
+export interface DuplicateReviewReceipt {
+  keptCount: number;
+  locationsSaved: boolean;
+}
+
 export interface Op {
   id: string;
   planId: string;
@@ -868,6 +873,7 @@ export interface Op {
   logError?: string;
   appContext?: AppReviewContext | null;
   trashOutcome?: TrashOutcome | null;
+  duplicateReview?: DuplicateReviewReceipt | null;
 }
 
 export interface PlanResult {
@@ -946,6 +952,11 @@ export interface DirectoryResponse {
   truncated: boolean;
   unreadable: number;
   changed: number;
+}
+
+export interface DuplicateReviewLocations {
+  planId: string;
+  paths: string[] | null;
 }
 
 export const EVENTS = ["hello", "sync.required", "scan.progress", "scan.done", "findings.changed", "protection.changed", "plan.progress", "plan.done", "history.changed", "plans.changed", "duplicates.progress", "duplicates.done", "apps.inspection.changed"] as const;

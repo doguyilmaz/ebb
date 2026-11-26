@@ -332,6 +332,7 @@ var Types = []any{
 	Status{}, ConnectionSnapshot{}, DuplicateActivity{}, ScanRequest{}, SliceResponse{}, AgesResponse{}, AskRequest{}, AskResponse{}, Explain{}, FilesResponse{}, ChooseRequest{}, ChooseResponse{}, ChildrenResponse{}, SearchResponse{}, FindingsResponse{},
 	HistoryResponse{}, DiffResponse{}, Settings{}, Daemon{}, AppsResponse{}, AppCatalogueRequest{}, AppInspectionRequest{}, AppInspectionState{}, AppPresenceRequest{}, AppPresenceState{}, apps.Catalogue{}, PendingPlans{}, DuplicatesRequest{}, DuplicatesState{}, FolderDuplicatesRequest{}, FolderDuplicatesState{}, ImageCatalogRequest{}, ImageCatalogState{}, ImageCatalogPage{}, ImageCatalogCheckRequest{}, ImageCatalogCheck{}, PresetView{}, PathRequest{}, WebAccess{}, PairRequest{}, PairResponse{}, Health{},
 	Error{}, volume.Breakdown{}, volume.Disk{}, sources.Flows{}, sources.Packages{}, PlanRequest{}, Plan{}, PlanEvent{}, PlanResult{}, NoteRequest{}, IgnoreRequest{}, OpsResponse{}, OperationPageResponse{}, ReviewsResponse{}, PlanExecutionFailure{}, RestoreResult{}, RestoreFailure{}, ServiceReview{}, DirectoryResponse{},
+	clean.DuplicateReviewLocations{},
 }
 
 // Names gives types from other packages their API name in TypeScript.

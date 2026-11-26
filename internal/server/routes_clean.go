@@ -59,6 +59,16 @@ func (s *Server) cleanRoutes() {
 		}
 		return page, err
 	})
+	s.local("GET /api/v1/ops/duplicate-review", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		locations, err := s.app.OpLog().DuplicateReviewLocations(r.URL.Query().Get("plan"))
+		if errors.Is(err, clean.ErrDuplicateReviewLocations) {
+			return nil, coded(http.StatusNotFound, "no-duplicate-review-locations", err.Error())
+		}
+		if err != nil {
+			return nil, coded(http.StatusInternalServerError, "duplicate-review-locations-unavailable", "the retained locations record could not be read")
+		}
+		return locations, nil
+	})
 	s.api("POST /api/v1/ops/{id}/undo", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		if err := s.app.Undo(r.PathValue("id")); err != nil {
 			var attention *app.RestoreAttentionError

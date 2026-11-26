@@ -8,6 +8,14 @@ struct OperationReceiptInspector: View {
     let receipt: OperationReceipt?
     @State private var showDetails = false
     @State private var trashResult: EbbCore.Operation?
+    @State private var duplicateReview: DuplicateReviewRequest?
+
+    private struct DuplicateReviewRequest: Identifiable {
+        let operation: EbbCore.Operation
+        let owner: EbbClient
+        let count: Int
+        var id: String { operation.id }
+    }
 
     init(store: EbbStore, receipt: OperationReceipt?) {
         self.store = store
@@ -45,6 +53,7 @@ struct OperationReceiptInspector: View {
                         WorkspaceDivider()
                         location(receipt)
                         outcome(receipt)
+                        duplicateLocations(receipt)
                         details(receipt)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
                 }.id(receipt.id)
@@ -61,6 +70,33 @@ struct OperationReceiptInspector: View {
                         .frame(width: 620, height: 460)
                 }
             }
+            .sheet(item: $duplicateReview) { request in
+                DuplicateHistoryLocationsView(store: store, owner: request.owner, operation: request.operation, count: request.count) {
+                    duplicateReview = nil
+                }
+            }
+    }
+
+    @ViewBuilder private func duplicateLocations(_ receipt: OperationReceipt) -> some View {
+        if let record = receipt.operation.duplicateReview, record.keptCount > 0 {
+            let count = record.keptCount
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(count.formatted()) \(count == 1 ? "copy" : "copies") left out of cleanup")
+                    .font(EbbTheme.caption.weight(.semibold))
+                if record.locationsSaved {
+                    Button("View recorded locations…") {
+                        guard let owner = store.client else { return }
+                        duplicateReview = DuplicateReviewRequest(operation: receipt.operation, owner: owner, count: count)
+                    }
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        .disabled(store.client == nil)
+                        .accessibilityIdentifier("history.duplicates.locations")
+                } else {
+                    Text("The locations could not be saved with this history record.")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }
+            }
+        }
     }
 
     @ViewBuilder private func location(_ receipt: OperationReceipt) -> some View {

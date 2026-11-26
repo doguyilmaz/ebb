@@ -32,8 +32,9 @@ type Op struct {
 	LogError string `json:"logError,omitempty"`
 	// Recorded presentation only. Execution and restore use filesystem proofs,
 	// never these app labels or relationships. Absent on older receipts.
-	AppContext   *AppReviewContext `json:"appContext,omitempty"`
-	TrashOutcome *TrashOutcome     `json:"trashOutcome,omitempty"`
+	AppContext      *AppReviewContext       `json:"appContext,omitempty"`
+	TrashOutcome    *TrashOutcome           `json:"trashOutcome,omitempty"`
+	DuplicateReview *DuplicateReviewReceipt `json:"duplicateReview,omitempty"`
 }
 
 type OpLog struct {

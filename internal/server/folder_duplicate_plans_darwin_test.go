@@ -69,6 +69,15 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 	if code := appInspectionHTTP(t, c, "POST", base+"/execute", "secret", nil, &result); code != 200 || result.Done != 1 || len(result.Ops) != 1 || result.Ops[0].TrashURL == "" {
 		t.Fatalf("execute: %d %+v", code, result)
 	}
+	var locations clean.DuplicateReviewLocations
+	recordPath := "/api/v1/ops/duplicate-review?plan=" + plan.ID
+	if code := appInspectionHTTP(t, c, "GET", recordPath, "secret", nil, &locations); code != 200 ||
+		locations.PlanID != plan.ID || !slices.Equal(locations.Paths, []string{keep, left}) {
+		t.Fatalf("recorded locations: %d %+v", code, locations)
+	}
+	if code := appInspectionHTTP(t, c, "GET", recordPath, paired, nil, nil); code != 403 {
+		t.Fatalf("paired client could access retained paths: %d", code)
+	}
 	if _, err := os.Stat(keep); err != nil {
 		t.Fatal("keeper removed", err)
 	}

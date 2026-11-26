@@ -75,7 +75,7 @@ struct PlanReviewView: View {
             !sourceChanged && locationIssue == nil && !reviewExpired && actions.runnableCount > 0 && (!plan.needsApproval || confirmed)
     }
     private var showsDuplicateScopes: Bool {
-        !finished && !approvedElsewhere && !plan.duplicateKeepPaths.isEmpty
+        !plan.duplicateKeepPaths.isEmpty && ((!finished && !approvedElsewhere) || result != nil)
     }
     private var onlyTrash: Bool { actions.movesToTrash && actions.runnableCount == plan.items.count }
     private var groupsActions: Bool { actions.tallies.count > 1 }
@@ -182,7 +182,8 @@ struct PlanReviewView: View {
                     DuplicatePlanScopeBar(itemCount: plan.items.count, movesToTrash: onlyTrash,
                                           keptCount: plan.duplicateKeepPaths.count, keeperLocation: keeperLocation,
                                           keeperPath: keeperLocation == nil ? nil : plan.duplicateKeepPaths.first,
-                                          bytes: plan.bytes, showingKept: showingKeptCopies, disabled: busy || readingDetails,
+                                          bytes: result?.freed ?? plan.bytes, completion: result,
+                                          showingKept: showingKeptCopies, disabled: busy || readingDetails,
                                           focus: $duplicateScopeFocused, select: selectDuplicateScope)
                     .accessibilityHidden(readingDetails)
                 } else {
@@ -203,8 +204,9 @@ struct PlanReviewView: View {
                         .disabled(showingKeptCopies)
                         .accessibilityHidden(showingKeptCopies)
                     if showsDuplicateScopes {
-                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths, showsSearch: showsItemSearch,
-                                                visible: showingKeptCopies, disabled: busy)
+                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths,
+                                                showsSearch: showsItemSearch || plan.duplicateKeepPaths.count > 12,
+                                                visible: showingKeptCopies, disabled: busy, recorded: result != nil)
                             .opacity(showingKeptCopies ? 1 : 0)
                             .allowsHitTesting(showingKeptCopies)
                             .disabled(!showingKeptCopies)
@@ -266,6 +268,8 @@ struct PlanReviewView: View {
                             "Review expired. Close it and prepare a new review from your selection.",
                           systemImage: "clock")
                         .foregroundStyle(EbbTheme.warning)
+                } else if showingKeptCopies && result != nil {
+                    Text("These locations come from the review. The cleanup left them out.")
                 } else if let result {
                     Text(PlanActionSummary.completionNote(for: result))
                 } else if let locationIssue, !finished {
@@ -396,7 +400,11 @@ struct PlanReviewView: View {
                 }
                 .padding(.horizontal, 24)
                 .background(RetainedScrollVisibility(visible: !readingDetails && !showingKeptCopies).frame(width: 0, height: 0))
-            }.frame(maxHeight: .infinity)
+            }
+            // The first result frame must render new outcome rows, even where
+            // the plan used the same index for a proposed action.
+            .id(result != nil)
+            .frame(maxHeight: .infinity)
                 .onChange(of: filter?.query) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
         }
     }
