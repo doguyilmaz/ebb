@@ -15,7 +15,7 @@ enum NestedTreemapLayout {
                 guard drawableRect.width > 1, drawableRect.height > 1 else { continue }
                 let path = (base.hasSuffix("/") ? base : base + "/") + node.name
                 let slot = depth == 1 ? index : color
-                let part = DiskChartPart(node: node, path: path, start: 0, end: 0, depth: depth, colorIndex: slot)
+                let part = DiskChartPart(node: node, path: path, start: 0, end: 0, depth: depth, colorIndex: slot, siblingIndex: index)
                 let tileIndex = result.count
                 result.append(TreemapTile(part: part, rect: drawableRect, hasChildren: false))
                 if depth < 4, let children = node.children, !children.isEmpty, rect.width > 90, rect.height > 70 {

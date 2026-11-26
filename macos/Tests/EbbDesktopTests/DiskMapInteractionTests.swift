@@ -333,6 +333,36 @@ struct DiskMapInteractionTests {
         }
     }
 
+    @Test func returningFromTheWorkspaceParentControlHighlightsTheDepartedBranchInRectangularMaps() throws {
+        for mode in [ExplorerMode.treemap, .icicle] {
+            let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
+            let state = DiskMapHoverState()
+            let child = try workConfiguration(mode: mode, reduceMotion: false)
+            var parent = try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: false)
+            state.configure(root: child.root, base: child.base)
+            view.configure(child); view.connectHover(state); view.layoutSubtreeIfNeeded()
+            var selection: Set<String> = ["/Another folder/keep"]
+            view.cleanupSelection = Binding(get: { selection }, set: { selection = $0 })
+            let previousBounds = view.bounds
+
+            state.configure(root: parent.root, base: parent.base)
+            view.configure(parent); view.connectHover(state); view.layoutSubtreeIfNeeded()
+            #expect(view.bounds == previousBounds)
+            #expect(view.hovered.map { view.regions[$0].part.path } == child.base)
+            #expect(state.current?.part.path == child.base)
+            #expect(view.pathMorph == nil)
+            #expect(selection == ["/Another folder/keep"])
+
+            state.configure(root: child.root, base: child.base)
+            view.configure(child); view.connectHover(state); view.layoutSubtreeIfNeeded()
+            parent.interactionRevision += 1
+            state.configure(root: parent.root, base: parent.base)
+            view.configure(parent); view.connectHover(state); view.layoutSubtreeIfNeeded()
+            #expect(view.hovered == nil, "A new scan must not inherit the previous scan's chart highlight")
+            #expect(state.current == nil)
+        }
+    }
+
     private func makeView(mode: ExplorerMode = .sunburst, reduceMotion: Bool = true) throws -> DiskMapNSView {
         let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
         view.configure(try DiskMapRefinementFixture.configuration(mode: mode, reduceMotion: reduceMotion)); view.layoutSubtreeIfNeeded()

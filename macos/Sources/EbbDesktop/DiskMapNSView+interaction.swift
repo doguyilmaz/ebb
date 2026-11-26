@@ -18,19 +18,26 @@ extension DiskMapNSView {
         }
         let part = index.map { regions[$0].part }
         let token = generation
-        if !animated {
+        let rings = configuration?.mode == .sunburst
+        if rings && !animated {
             for shape in regionLayers { shape.removeAnimation(forKey: "opacity") }
         }
         let changed = hovered != index
         if changed {
-            let previous = hierarchy.related(to: hovered)
-            let current = hierarchy.related(to: index)
+            let previousIndex = hovered
             hovered = index
             CATransaction.begin()
-            CATransaction.setDisableActions(!animated || configuration?.reduceMotion == true)
-            CATransaction.setAnimationDuration(0.12)
-            for index in previous.subtracting(current) { regionLayers[index].opacity = 0.4 }
-            for index in current.subtracting(previous) { regionLayers[index].opacity = 1 }
+            CATransaction.setDisableActions(!rings || !animated || configuration?.reduceMotion == true)
+            if rings {
+                CATransaction.setAnimationDuration(0.12)
+                let previous = hierarchy.related(to: previousIndex)
+                let current = hierarchy.related(to: index)
+                for index in previous.subtracting(current) { regionLayers[index].opacity = 0.4 }
+                for index in current.subtracting(previous) { regionLayers[index].opacity = 1 }
+            } else {
+                if let previousIndex { regionLayers[previousIndex].setOutlineFocused(false) }
+                if let index { regionLayers[index].setOutlineFocused(true) }
+            }
             CATransaction.commit()
             updateCenterReadout()
         }

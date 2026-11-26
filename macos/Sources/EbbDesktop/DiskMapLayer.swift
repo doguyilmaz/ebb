@@ -4,14 +4,31 @@ import QuartzCore
 final class DiskMapLayer: CAShapeLayer {
     private(set) var nameText: CATextLayer?
     private(set) var sizeText: CATextLayer?
+    private var idleOutline: CGColor?
+    private var focusOutline: CGColor?
 
     override init() { super.init() }
     override init(layer: Any) {
-        nameText = (layer as? DiskMapLayer)?.nameText
-        sizeText = (layer as? DiskMapLayer)?.sizeText
+        if let layer = layer as? DiskMapLayer {
+            nameText = layer.nameText
+            sizeText = layer.sizeText
+            idleOutline = layer.idleOutline
+            focusOutline = layer.focusOutline
+        }
         super.init(layer: layer)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    func configureOutline(idle: CGColor, focus: CGColor?, focused: Bool) {
+        idleOutline = idle
+        focusOutline = focus
+        setOutlineFocused(focused)
+    }
+
+    func setOutlineFocused(_ focused: Bool) {
+        lineWidth = focused ? 2 : 0.6
+        strokeColor = focused ? focusOutline : idleOutline
+    }
 
     func showNameText() -> CATextLayer {
         let text = showText(nameText)

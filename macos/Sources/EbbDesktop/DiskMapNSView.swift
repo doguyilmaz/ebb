@@ -36,6 +36,7 @@ final class DiskMapNSView: NSView {
     var keyboardNavigation: KeyboardNavigation?
     private var layersByPath: [String: DiskMapLayer] = [:]
     private var renderedLayout: DiskMapLayoutKey?
+    private var renderedInteractionRevision: Int?
     private var accessibleRegions: [DiskMapAccessibilityElement] = []
     private var tracking: NSTrackingArea?
     private var lastSize = CGSize.zero
@@ -103,6 +104,7 @@ final class DiskMapNSView: NSView {
             if appearanceChanged { refreshRendering() }
             if accessibilityChanged { updateAccessibility() }
         }
+        renderedInteractionRevision = configuration.interactionRevision
         applyLinkedHover()
         if let returnBranch, let index = regions.firstIndex(where: { $0.part.path == returnBranch && $0.part.node.kind == 0 }) {
             highlight(index, animated: false, controlsCursor: false)
@@ -131,9 +133,18 @@ final class DiskMapNSView: NSView {
         guard let configuration, let layer else { return nil }
         let changedFolder = renderedLayout?.base != configuration.base
         let isKeyboardDestination = keyboardNavigation?.destination == configuration.base
-        let returnBranch = changedFolder && isKeyboardDestination ? keyboardNavigation?.returnBranch : nil
+        let returnBranch: String?
+        if changedFolder, isKeyboardDestination {
+            returnBranch = keyboardNavigation?.returnBranch
+        } else if let previous = renderedLayout, previous.mode == configuration.mode, configuration.mode != .sunburst,
+                  renderedInteractionRevision == configuration.interactionRevision,
+                  FolderBreadcrumb.parent(path: previous.base, root: configuration.base) == configuration.base {
+            returnBranch = previous.base
+        } else {
+            returnBranch = nil
+        }
         let animate = !regionLayers.isEmpty && lastSize == bounds.size && renderedLayout?.mode == configuration.mode &&
-            !configuration.reduceMotion && !isKeyboardDestination
+            !configuration.reduceMotion && !isKeyboardDestination && returnBranch == nil
         if changedFolder { keyboardNavigation = nil }
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1
@@ -156,6 +167,9 @@ final class DiskMapNSView: NSView {
             }
         }
         effectiveAppearance.performAsCurrentDrawingAppearance {
+            let outline = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
+            let rectangular = configuration.mode != .sunburst
+            var nestedFills: [Int: NSColor] = [:]
             for region in regions {
                 let existing = previous[region.part.layerKey]
                 let shape = existing ?? DiskMapLayer()
@@ -163,14 +177,15 @@ final class DiskMapNSView: NSView {
                 let presented = animatesRegion ? shape.presentation() : nil
                 let presentedPath = animatesRegion ? presented?.path ?? shape.path : nil
                 let presentedColor = animatesRegion ? presented?.fillColor ?? shape.fillColor : nil
-                let fill = color(region, configuration: configuration)
+                let fill = color(region, configuration: configuration, nestedFills: &nestedFills)
+                let ink = rectangular ? DiskMapInk.color(on: fill).cgColor : nil
                 shape.frame = bounds; shape.path = region.shape
                 shape.fillColor = fill.cgColor
-                shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
+                shape.configureOutline(idle: outline, focus: ink.flatMap { $0.copy(alpha: 0.85) }, focused: false)
                 // Hover belongs to the old map. Keep the folder morph, but retire
                 // its old dimming target before reusing this layer for new geometry.
                 shape.removeAnimation(forKey: "opacity")
-                shape.lineWidth = 0.6; shape.contentsScale = scale; shape.opacity = 1
+                shape.contentsScale = scale; shape.opacity = 1
                 if shape.superlayer == nil { layer.addSublayer(shape) }
                 shape.zPosition = CGFloat(regionLayers.count)
                 layersByPath[region.part.layerKey] = shape; regionLayers.append(shape)
@@ -178,7 +193,7 @@ final class DiskMapNSView: NSView {
                     CATransaction.begin()
                     CATransaction.setDisableActions(false)
                     CATransaction.setAnimationDuration(0.22)
-                    updateLabels(region, shape: shape, fill: fill, scale: scale, configuration: configuration)
+                    updateLabels(region, shape: shape, fill: fill, cachedInk: ink, scale: scale, configuration: configuration)
                     CATransaction.commit()
                     let morph = CABasicAnimation(keyPath: "path")
                     morph.fromValue = presentedPath; morph.toValue = region.shape
@@ -191,7 +206,7 @@ final class DiskMapNSView: NSView {
                         shape.add(tint, forKey: "folderColor")
                     } else { shape.removeAnimation(forKey: "folderColor") }
                 } else {
-                    updateLabels(region, shape: shape, fill: fill, scale: scale, configuration: configuration)
+                    updateLabels(region, shape: shape, fill: fill, cachedInk: ink, scale: scale, configuration: configuration)
                     if existing != nil {
                         shape.removeAllAnimations(); shape.nameText?.removeAllAnimations(); shape.sizeText?.removeAllAnimations()
                     }
@@ -211,14 +226,19 @@ final class DiskMapNSView: NSView {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         CATransaction.begin(); CATransaction.setDisableActions(true)
         effectiveAppearance.performAsCurrentDrawingAppearance {
+            let outline = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
+            let rectangular = configuration.mode != .sunburst
+            var nestedFills: [Int: NSColor] = [:]
             for (index, shape) in regionLayers.enumerated() {
-                let fill = color(regions[index], configuration: configuration)
+                let fill = color(regions[index], configuration: configuration, nestedFills: &nestedFills)
+                let ink = rectangular || shape.nameText != nil ? DiskMapInk.color(on: fill).cgColor : nil
                 shape.removeAnimation(forKey: "folderColor")
                 shape.fillColor = fill.cgColor
-                shape.strokeColor = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
+                shape.configureOutline(idle: outline, focus: rectangular ? ink.flatMap { $0.copy(alpha: 0.85) } : nil,
+                                       focused: rectangular && hovered == index)
                 shape.contentsScale = scale
                 for label in [shape.nameText, shape.sizeText].compactMap({ $0 }) {
-                    label.foregroundColor = DiskMapInk.color(on: fill).cgColor; label.contentsScale = scale
+                    label.foregroundColor = ink; label.contentsScale = scale
                 }
             }
         }
@@ -229,7 +249,11 @@ final class DiskMapNSView: NSView {
         guard let region = regions.first(where: { $0.part.path == path && $0.part.node.kind < 3 }) else { return nil }
         return layersByPath[region.part.layerKey]
     }
-    private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
+    private static let nestedSwatches: [(neighbor: Int, panelBlend: CGFloat)] = [
+        (0, 0.04), (2, 0.22), (5, 0.11), (3, 0.32)
+    ]
+
+    private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration, nestedFills: inout [Int: NSColor]) -> NSColor {
         let part = region.part
         // Shape fills must be opaque: label contrast is calculated against this color.
         let branch = EbbTheme.nativeMapBranchColor(part.colorIndex, mode: configuration.mode)
@@ -243,12 +267,26 @@ final class DiskMapNSView: NSView {
         if configuration.mode != .sunburst && !configuration.age {
             // Quiet parent surfaces explain containment; terminal areas carry the branch color.
             // Age mode retains its continuous scale instead of encoding hierarchy in its tint.
-            let blend: CGFloat = region.isBranch ? 0.72 : 0.06
-            return base.blended(withFraction: blend, of: EbbTheme.nativePanel) ?? base
+            if region.isBranch {
+                return base.blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? base
+            }
+            if part.depth == 1 { return base.blended(withFraction: 0.06, of: EbbTheme.nativePanel) ?? base }
+            // Keep the outer branch tint dominant while distinguishing neighboring
+            // leaves. Use the unfiltered slot so a zero-byte sibling keeps its place.
+            let variant = part.siblingIndex % Self.nestedSwatches.count
+            let key = part.colorIndex * Self.nestedSwatches.count + variant
+            if let fill = nestedFills[key] { return fill }
+            let swatch = Self.nestedSwatches[variant]
+            let accent = EbbTheme.nativeMapBranchColor(part.colorIndex + swatch.neighbor, mode: configuration.mode)
+            let tint = base.blended(withFraction: 0.38, of: accent) ?? base
+            let fill = tint.blended(withFraction: swatch.panelBlend, of: EbbTheme.nativePanel) ?? tint
+            nestedFills[key] = fill
+            return fill
         }
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
-    private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, fill: NSColor, scale: CGFloat, configuration: DiskMapConfiguration) {
+    private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, fill: NSColor, cachedInk: CGColor?,
+                              scale: CGFloat, configuration: DiskMapConfiguration) {
         let rect = region.labelRect
         let compact = configuration.mode == .icicle && rect.height < 24
         guard rect.width > 60, rect.height >= (compact ? 16 : 19) else {
@@ -256,7 +294,7 @@ final class DiskMapNSView: NSView {
             shape.sizeText?.isHidden = true
             return
         }
-        let ink = DiskMapInk.color(on: fill)
+        let ink = cachedInk ?? DiskMapInk.color(on: fill).cgColor
         let rectangular = configuration.mode != .sunburst
         let fontSize: CGFloat = compact ? 12 : rectangular ? 14 : 13
         let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
@@ -269,7 +307,8 @@ final class DiskMapNSView: NSView {
         let label = shape.showNameText()
         label.string = region.part.node.mapTitle; label.font = font; label.fontSize = fontSize
         label.isWrapped = wraps
-        label.foregroundColor = ink.cgColor; label.contentsScale = scale; label.setAffineTransform(.identity)
+        label.truncationMode = rectangular ? .middle : .end
+        label.foregroundColor = ink; label.contentsScale = scale; label.setAffineTransform(.identity)
         label.frame = CGRect(x: rect.minX, y: compact ? rect.midY - nameHeight / 2 : rect.minY, width: rect.width, height: nameHeight)
         label.alignmentMode = configuration.mode == .sunburst ? .center : .left
         if configuration.mode == .sunburst { label.setAffineTransform(CGAffineTransform(rotationAngle: region.rotation)) }
@@ -280,7 +319,7 @@ final class DiskMapNSView: NSView {
         let value = shape.showSizeText()
         value.string = DiskFormat.bytes(configuration.unique ? region.part.node.unique : region.part.node.alloc)
         value.font = NSFont.systemFont(ofSize: rectangular ? 13 : 12); value.fontSize = rectangular ? 13 : 12
-        value.foregroundColor = ink.cgColor; value.contentsScale = scale
+        value.foregroundColor = ink; value.contentsScale = scale
         value.frame = CGRect(x: rect.minX, y: rect.minY + nameHeight + 4, width: rect.width, height: 19)
     }
 

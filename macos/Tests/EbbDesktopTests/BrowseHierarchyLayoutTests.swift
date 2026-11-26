@@ -6,6 +6,50 @@ import XCTest
 
 @MainActor
 final class BrowseHierarchyLayoutTests: XCTestCase {
+    func testRectangularMapsDistinguishFilesInsideASingleBranch() throws {
+        let suite = "ebb.browse-branch." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = "Client projects — Müşteri arşivi 東京"
+        let slice = try DenseDiskMapFixture.slice(folders: [folder])
+        for mode in [ExplorerMode.treemap, .icicle] {
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            for width in [1112.0, 1292.0] {
+                for dark in [false, true] {
+                    let store = try OverviewFixture.store()
+                    store.section = .explore
+                    store.path = slice.path
+                    store.slice = slice
+                    let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                    let content = ExploreView(store: store).defaultAppStorage(defaults).buttonStyle(EbbButtonStyle())
+                        .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper)
+                    let (host, window) = AppLibraryFixture.mount(content, size: CGSize(width: width, height: 704), appearance: appearance)
+                    defer { window.contentView = nil }
+                    let map = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+                    let paths = (16...18).map { slice.path + "/" + folder + "/Project-\($0).bin" }
+                    let layers = try paths.map { try XCTUnwrap(map.renderingLayer(for: $0) as? DiskMapLayer, $0) }
+                    let fills = try layers.map { try XCTUnwrap($0.fillColor.flatMap(NSColor.init(cgColor:))) }
+                    let index = try XCTUnwrap(map.regions.firstIndex { $0.part.path == paths[0] })
+                    map.highlight(index, animated: false)
+                    let row = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapRowHighlightView }.first)
+                    if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
+                        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                        host.cacheDisplay(in: host.bounds, to: bitmap)
+                        let name = "browse-single-\(mode.rawValue)-\(Int(width))-\(dark ? "dark" : "light").png"
+                        try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                            .write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+                    }
+                    XCTAssertEqual(Set(fills).count, paths.count, "\(mode) \(width) dark=\(dark)")
+                    XCTAssertEqual(layers[0].lineWidth, 2)
+                    XCTAssertEqual(layers[1].lineWidth, 0.6)
+                    XCTAssertTrue(layers.allSatisfy { $0.opacity == 1 })
+                    XCTAssertEqual(layers[0].nameText?.truncationMode, .middle)
+                    XCTAssertTrue(row.linkedHighlight)
+                }
+            }
+        }
+    }
+
     func testDeepNavigationAndLongContentsKeepSizeColumnsAligned() throws {
         let suite = "ebb.browse-hierarchy." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -15,7 +15,7 @@ struct DiskMapHoverContext {
         let prefix = base.hasSuffix("/") ? base : base + "/"
         // Zero-size entries still exist in Contents, even though they have no shape on the map.
         for (index, node) in (root.children ?? []).enumerated() where node.alloc == 0 && node.unique == 0 && (node.kind < 3 || node.isMapSummary) {
-            let part = DiskChartPart(node: node, path: prefix + node.name, start: 0, end: 0, depth: 1, colorIndex: index)
+            let part = DiskChartPart(node: node, path: prefix + node.name, start: 0, end: 0, depth: 1, colorIndex: index, siblingIndex: index)
             parts[part.hoverItem] = part
         }
         self.parts = parts
