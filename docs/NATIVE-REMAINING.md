@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.441 /687** gives the current cleanup draft a direct action in Storage. Two fresh-profile journeys verify the handoff from first scan through Browse, review and return in the default light and minimum dark windows. [Verification and limits](qa/native-first-journey-draft-687.md).
+
 Checkpoint **0.8.440 /686** restores the Clean up Locations viewport and exact selected path across inspector tabs and the checked selection. The packaged run verifies the original visible rows and the complete protected and actionable paths in an unapproved review. [Verification and limits](qa/native-cleanup-viewport-686.md).
 
 Checkpoint **0.8.439 /685** returns to the same Clean up location scope, search and order after opening the checked selection or another inspector tab. A signed replay verified the exact kept path and the complete, unexecuted review alongside it. [Verification and limits](qa/native-cleanup-location-return-685.md).
@@ -491,6 +493,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 1. UI and UX — open
 
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
+- [x] Build 687 verifies the initial scan, largest-folder entry, exact file inspection, Storage draft review, discard and return to the checked file. The same panel fits manual and automatic routes in the minimum dark window. Mounted checks cover both widths and appearances, including a 12,501-selection draft and held first-scan states. [Native journey](qa/native-first-journey-draft-687.md).
 - [x] Build 680 keeps the normal or expanded Storage chart open behind exact file details. The signed flow verifies review, discard and return without changing the data. Mounted tests verify unchanged chart geometry and restored native focus. [Verification and limits](qa/native-storage-file-detail-680.md).
 - [x] Build 617 displays permanent deletion, Trash and app-tool proposals as distinct rows in Clean up. The mounted mixed-finding fixture fits both appearances. Two native runs inspect another checked item and return to the original recorded path and Locations tab. [Evidence](qa/native-cleanup-decision-summary-617.md).
 - [x] Build 623 filters the outline by proposed action and keeps review admission tied to the full checked selection. Two native passes verify the exact mixed review and independent checked-view filter. [Verification](qa/native-cleanup-action-filter-623.md).

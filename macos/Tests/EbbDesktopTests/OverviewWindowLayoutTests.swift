@@ -136,6 +136,45 @@ final class OverviewWindowLayoutTests: XCTestCase {
         XCTAssertNotNil(frames["Browse"])
     }
 
+    func testSelectedDraftFitsAlongsideBrowseAndSuggestions() throws {
+        for scheme in [ColorScheme.light, .dark] {
+            for size in [CGSize(width: 1112, height: 704), CGSize(width: 1292, height: 864)] {
+                let store = try OverviewFixture.store()
+                let suggestions = store.findings
+                let scan = try XCTUnwrap(store.status?.last)
+                store.acceptCleanupFindings(.init(findings: [], scanId: scan.id), includesIgnored: false)
+                store.selectedPaths = ["/SampleDisk/Projects/Review Copy.mov"]
+                let (host, window) = AppLibraryFixture.mount(OverviewView(store: store)
+                    .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme),
+                    size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let anchors = ["Cleanup review", "How old the data is", "Browse files", "Review selection"]
+                let single = try RenderedViewText.frames(in: host, labels: anchors + ["1 item selected", "No suggestions"])
+                XCTAssertNotNil(single["1 item selected"])
+                XCTAssertNil(single["No suggestions"])
+                XCTAssertLessThan(try XCTUnwrap(single["Browse files"]).maxX, try XCTUnwrap(single["Review selection"]).minX)
+
+                store.acceptCleanupFindings(.init(findings: suggestions, scanId: scan.id), includesIgnored: false)
+                store.selectedFindings = [try XCTUnwrap(suggestions.first(where: \.canReview)).id]
+                store.selectedPaths = Set((0..<12_500).map { "/SampleDisk/Projects/Deliverable-\($0).mov" })
+                host.layoutSubtreeIfNeeded()
+                let total = "\(12_501.formatted()) items selected"
+                let mixed = try RenderedViewText.frames(in: host, labels: anchors + [total, "Review suggestions"])
+                for label in anchors + [total, "Review suggestions"] {
+                    XCTAssertTrue(host.bounds.contains(try XCTUnwrap(mixed[label], label)))
+                }
+                for label in anchors {
+                    let before = try XCTUnwrap(single[label])
+                    let after = try XCTUnwrap(mixed[label])
+                    XCTAssertEqual(before.minX, after.minX, accuracy: 2, label)
+                    XCTAssertEqual(before.minY, after.minY, accuracy: 2, label)
+                }
+                XCTAssertLessThan(try XCTUnwrap(mixed["Review suggestions"]).maxY, try XCTUnwrap(mixed["Review selection"]).minY)
+                XCTAssertFalse(SourcesFixture.views(host).contains { $0 is NSScrollView })
+            }
+        }
+    }
+
     func testRecoveryDoesNotMoveSavedResultsOrAddAnOuterScroller() throws {
         let size = CGSize(width: 1112, height: 704)
         let store = try OverviewFixture.store()
