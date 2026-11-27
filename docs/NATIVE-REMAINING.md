@@ -608,6 +608,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+The dedicated 673 chart allocation control verifies 80 pointer-driven page changes with stable `leaks` totals and reproduces the reported buildup through AX press actions. The 674 on-demand child experiment repeated the buildup and was reverted. The input-path probe is available for future ownership changes and VoiceOver remains open. [Measurements and reproduction](qa/native-map-accessibility-allocations-674.md).
+
 Build 673 adds a process-to-Swift-entry milestone and uses paired empty-profile and saved-scan launches. The slow first-run sample falls before the Swift entry point and overlaps system execution-policy logging. Distribution-signed launch, repeat foreground window timing and frame pacing remain open. [Measurements](qa/native-startup-entry-673.md).
 
 Build 672 repeats scan, reviewed file operations, startup, foreground navigation and desktop/helper idle measurements against 671. The median paired scan difference changed direction when the starting order was reversed. All foreground pairs showed a later first window on 672. The app’s startup milestones showed a smaller mixed difference. First-install timing, physical frame pacing and chart leak attribution remain open. [Measurements, raw samples and scope](qa/native-resources-672.md).
