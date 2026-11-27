@@ -72,7 +72,7 @@ struct PlanReviewView: View {
     }
     private var canOfferConfirmation: Bool {
         !busy && !finished && !approvedElsewhere && !readingDetails && !showingKeptCopies && !store.cleaning && !invalidReview &&
-            !sourceChanged && locationIssue == nil && !reviewExpired && actions.runnableCount > 0
+            !sourceChanged && locationIssue == nil && !reviewExpired && !searchIsPending && actions.runnableCount > 0
     }
     private var canConfirm: Bool { canOfferConfirmation && (!plan.needsApproval || confirmed) }
     private var showsDuplicateScopes: Bool {
@@ -82,6 +82,17 @@ struct PlanReviewView: View {
     private var groupsActions: Bool { actions.tallies.count > 1 }
     private var showsItemSearch: Bool {
         !finished && (plan.items.count > 12 || (showsDuplicateScopes && plan.duplicateKeepPaths.count > 12))
+    }
+    private var searchQuery: String {
+        showsItemSearch ? itemQuery.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+    }
+    private var backgroundQuery: String? {
+        let query = searchQuery
+        return plan.items.count >= PlanReviewFilter.backgroundThreshold && !query.isEmpty ? query : nil
+    }
+    private var searchIsPending: Bool {
+        guard let backgroundQuery else { return false }
+        return backgroundFilter?.query != backgroundQuery
     }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
@@ -143,11 +154,10 @@ struct PlanReviewView: View {
     }
 
     private func review(using scroll: ScrollViewProxy) -> some View {
-        let query = showsItemSearch ? itemQuery.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        let backgroundQuery = plan.items.count >= PlanReviewFilter.backgroundThreshold && !query.isEmpty ? query : nil
-        let filter = backgroundQuery == nil ? PlanReviewFilter(query: query, items: plan.items) :
-            (backgroundFilter?.query == backgroundQuery ? backgroundFilter : nil)
-        let searching = backgroundQuery != nil && filter == nil
+        let query = searchQuery
+        let requestedQuery = backgroundQuery
+        let filter = requestedQuery == nil ? PlanReviewFilter(query: query, items: plan.items) : backgroundFilter
+        let searching = searchIsPending
         let unavailableActions = filter.map { filtered in
             Set(actions.itemIndices.keys.filter { filtered.groups[$0] == nil })
         } ?? []
@@ -195,7 +205,7 @@ struct PlanReviewView: View {
                                       bytes: result?.freed ?? plan.bytes, completed: result != nil,
                                       jump: groupsActions && result == nil ? { action in
                                           EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
-                                      } : nil, jumpDisabled: busy || readingDetails, unavailableActions: unavailableActions)
+                                      } : nil, jumpDisabled: busy || readingDetails || searching, unavailableActions: unavailableActions)
                 }
             }
             .padding(.horizontal, 24)
@@ -237,12 +247,14 @@ struct PlanReviewView: View {
                     EmptyView()
                 }
             }
-        }.task(id: backgroundQuery) {
-            guard let backgroundQuery else {
+        }.task(id: requestedQuery) {
+            guard let requestedQuery else {
+                guard backgroundQuery == nil else { return }
                 backgroundFilter = nil
                 return
             }
-            if let result = await PlanReviewFilter.searchInBackground(query: backgroundQuery, items: plan.items), !Task.isCancelled {
+            if let result = await PlanReviewFilter.searchInBackground(query: requestedQuery, items: plan.items),
+               !Task.isCancelled, backgroundQuery == requestedQuery {
                 backgroundFilter = result
             }
         }
@@ -297,7 +309,7 @@ struct PlanReviewView: View {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
                             .toggleStyle(.checkbox).lineLimit(2)
-                            .disabled(busy || showingKeptCopies || reviewExpired || invalidReview || sourceChanged || locationIssue != nil)
+                            .disabled(busy || showingKeptCopies || reviewExpired || invalidReview || sourceChanged || locationIssue != nil || searchIsPending)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -309,12 +321,13 @@ struct PlanReviewView: View {
                         .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
                         .help("Forget this review. Files and your selections stay unchanged.")
                 }
-                if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
+                if searchIsPending && !showingKeptCopies {
+                    Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                    clearItemSearch
+                } else if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
                     Text(scope.message).font(EbbTheme.caption).lineLimit(1)
                         .foregroundStyle(scope.hasPermanentDeletion ? EbbTheme.warning : EbbTheme.secondary)
-                    Button("Show all") { itemQuery = "" }
-                        .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                        .accessibilityLabel("Show all items in the review")
+                    clearItemSearch
                 }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
@@ -346,6 +359,12 @@ struct PlanReviewView: View {
                 }
             }
         }.padding(20).background(EbbTheme.panel)
+    }
+
+    private var clearItemSearch: some View {
+        Button("Show all") { itemQuery = "" }
+            .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+            .accessibilityLabel("Show all items in the review")
     }
 
     private func actionsOutsideSearch(_ filter: PlanReviewFilter) -> (message: String, hasPermanentDeletion: Bool)? {
@@ -414,6 +433,7 @@ struct PlanReviewView: View {
                         }
                     }
                 }
+                .disabled(searching)
                 .padding(.horizontal, 24)
                 .background(RetainedScrollVisibility(visible: !readingDetails && !showingKeptCopies).frame(width: 0, height: 0))
             }
@@ -443,7 +463,7 @@ struct PlanReviewView: View {
     private func itemSearchBar(matching filter: PlanReviewFilter?, searching: Bool) -> some View {
         let total = plan.items.count.formatted()
         let scope = "All \(total) remain in this review"
-        let state = searching ? "Searching… · \(scope)" :
+        let state = searching ? "Searching… · Showing previous items" :
             filter.map { "\($0.indices.count.formatted()) shown · \(scope)" } ?? "\(total) items in review"
         return HStack(spacing: 16) {
             EbbSearchField(prompt: "Find a file or location", text: $itemQuery)

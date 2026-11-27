@@ -40,6 +40,62 @@ final class PlanReviewSearchTests: XCTestCase {
         XCTAssertNil(cancelledMatch)
     }
 
+    func testPendingSearchKeepsLastVerifiedRowsAndShowsARecoveryAction() async throws {
+        let items = (0..<PlanReviewFilter.backgroundThreshold).map { index in
+            let filename = index == 0 ? "Opening Shot.mov" : "Render-\(index).mov"
+            return PlanItem(path: "/Studio/Footage/\(filename)", bytes: 4096, safety: "caution",
+                            action: .init(kind: index == 1 ? "delete" : "trash"))
+        }
+        let plan = Plan(id: "large-review", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, bytes: 8_388_608, needsApproval: true)
+        let (host, window) = AppLibraryFixture.mount(
+            PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false),
+            size: CGSize(width: 820, height: 640))
+        defer { window.contentView = nil }
+        let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+        let action = try XCTUnwrap(field.action)
+        func search(_ query: String) {
+            field.stringValue = query
+            XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+            host.layoutSubtreeIfNeeded()
+        }
+        let pendingLabel = "Checking hidden actions"
+        let activeRow = "Opening Shot.mov"
+        let initial = try RenderedViewText.frames(in: host, labels: [activeRow, "Review later"])
+        search("Opening Shot")
+        let pending = try RenderedViewText.frames(in: host, labels: [pendingLabel, "Show all", activeRow, "Review later"])
+        XCTAssertNotNil(pending[pendingLabel])
+        XCTAssertNotNil(pending["Show all"])
+        XCTAssertEqual(try XCTUnwrap(pending["Review later"]).midX,
+                       try XCTUnwrap(initial["Review later"]).midX, accuracy: 2)
+        XCTAssertEqual(try XCTUnwrap(pending[activeRow]).midY,
+                       try XCTUnwrap(initial[activeRow]).midY, accuracy: 2)
+
+        func waitForText(_ label: String) async throws -> Bool {
+            for _ in 0..<40 {
+                try await Task.sleep(nanoseconds: 25_000_000)
+                host.layoutSubtreeIfNeeded()
+                if try RenderedViewText.frames(in: host, labels: [label])[label] != nil { return true }
+            }
+            return false
+        }
+        let firstSearchResolved = try await waitForText("1 permanent deletion")
+        XCTAssertTrue(firstSearchResolved)
+        search("Render-1925")
+        let replacesEarlier = try RenderedViewText.frames(in: host, labels: [pendingLabel, activeRow, "Render-1925.mov"])
+        XCTAssertNotNil(replacesEarlier[pendingLabel])
+        XCTAssertNotNil(replacesEarlier[activeRow], "Keep the last result while its replacement is pending")
+        XCTAssertNil(replacesEarlier["Render-1925.mov"])
+        let secondSearchResolved = try await waitForText("Render-1925.mov")
+        XCTAssertTrue(secondSearchResolved)
+        search("No such footage")
+        search("")
+        let restored = try RenderedViewText.frames(in: host, labels: [pendingLabel, activeRow, "No matching files"])
+        XCTAssertNil(restored[pendingLabel])
+        XCTAssertNotNil(restored[activeRow])
+        XCTAssertNil(restored["No matching files"])
+    }
+
     func testFilteredItemsKeepTheFullScopeAndFooterInPlace() async throws {
         let firstTitle = "Opening Shot.mov"
         let items = (0..<12).map { index in
