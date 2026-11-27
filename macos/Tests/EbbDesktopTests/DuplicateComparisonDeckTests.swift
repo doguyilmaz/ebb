@@ -6,6 +6,75 @@ import XCTest
 
 @MainActor
 final class DuplicateComparisonDeckTests: XCTestCase {
+    func testEstimateFollowsTheOpenMatchAndDraftWithoutMovingTheCopies() async throws {
+        let first = DuplicateGroup(size: 8_000_000, copies: [
+            .init(path: "/SampleDisk/Originals/Study.dat", bytes: 8_000_000),
+            .init(path: "/SampleDisk/Delivery/Study.dat", bytes: 3_000_000),
+            .init(path: "/SampleDisk/Archive/Study.dat", bytes: 0),
+            .init(path: "/SampleDisk/Imports/Study.dat", bytes: 1_000_000),
+        ])
+        let second = DuplicateGroup(size: 16_000_000, copies: [
+            .init(path: "/SampleDisk/Originals/Contact sheet.dat", bytes: 16_000_000),
+            .init(path: "/SampleDisk/Delivery/Contact sheet.dat", bytes: 12_000_000),
+        ])
+        for (width, dark, expanded) in [(952.0, false, false), (760.0, true, true)] {
+            let choices = DuplicateChoices()
+            choices.comparisonExpanded = expanded
+            let (host, window) = mount([first, second], choices: choices, width: width, height: 454, dark: dark)
+            defer { window.contentView = nil }
+            let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            let scroll = try XCTUnwrap(outline.enclosingScrollView)
+            let initialFrame = scroll.convert(scroll.bounds, to: host)
+            let header = CGRect(x: 0, y: host.isFlipped ? 0 : 406, width: width, height: 48)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to:
+                    URL(fileURLWithPath: directory).appendingPathComponent("duplicate-estimate-\(dark ? "dark" : "light").png"))
+            }
+
+            func check(_ estimate: UInt64?, each: UInt64, action: String) throws {
+                host.layoutSubtreeIfNeeded()
+                let amount = estimate.map { $0 == 0 ? "No estimated savings" : "Est. \(DiskFormat.bytes($0)) for this match" }
+                let size = "\(DiskFormat.bytes(each)) each"
+                let labels = [size, action, "for this match"] + [amount].compactMap { $0 }
+                let frames = try RenderedViewText.frames(in: host, labels: labels, region: header)
+                let sizeFrame = try XCTUnwrap(frames[size], size)
+                let actionFrame = try XCTUnwrap(frames[action], action)
+                XCTAssertLessThan(sizeFrame.maxX, actionFrame.minX)
+                if let amount {
+                    if let estimateFrame = frames[amount] {
+                        XCTAssertLessThan(estimateFrame.maxX, actionFrame.minX)
+                        XCTAssertEqual(estimateFrame.maxX, sizeFrame.maxX, accuracy: 2)
+                    } else {
+                        XCTFail("Missing match estimate: \(amount)")
+                    }
+                } else {
+                    XCTAssertNil(frames["for this match"])
+                }
+                XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame)
+                XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === outline })
+            }
+
+            try check(4_000_000, each: first.size, action: "Review 3 extra copies")
+            choices.includeCopy(false, path: first.copies[1].path, in: first, revision: choices.resultRevision)
+            await Task.yield()
+            try check(1_000_000, each: first.size, action: "Review 2 extra copies")
+            choices.keep(first.copies[3].path, in: first)
+            await Task.yield()
+            try check(8_000_000, each: first.size, action: "Review 2 extra copies")
+            choices.includeCopy(false, path: first.copies[0].path, in: first, revision: choices.resultRevision)
+            await Task.yield()
+            try check(0, each: first.size, action: "Review 1 extra copy")
+            choices.include(false, group: first, revision: choices.resultRevision)
+            await Task.yield()
+            try check(nil, each: first.size, action: "No copies to review")
+            choices.focus(second)
+            await Task.yield()
+            try check(12_000_000, each: second.size, action: "Review 1 extra copy")
+        }
+    }
+
     func testCopyScopesChangeTheVisibleRowsWithoutChangingTheReviewOrComparison() async throws {
         let match = group("Camera originals and delivery masters", extension: "dat", count: 32)
         let keeper = match.copies[0].path

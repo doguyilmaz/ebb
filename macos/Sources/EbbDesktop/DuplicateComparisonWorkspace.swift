@@ -17,6 +17,7 @@ struct DuplicateComparisonWorkspace: View {
     @State private var location: DuplicateLocationSheet.Selection?
     private var enlarged: Bool { choices.comparisonExpanded }
     private let railWidth: CGFloat = 300
+    private let headingHeight: CGFloat = 24
 
     var body: some View {
         let selectedIndex = choices.visibleMatchIndex(in: matches)
@@ -53,7 +54,7 @@ struct DuplicateComparisonWorkspace: View {
                 let canOpenExpandedCopies = enlarged && hasPreview
                 let showsExpandedCopies = canOpenExpandedCopies && choices.showingExpandedCopies
                 let identityHeight: CGFloat = showLocations ? 158 : 99
-                let fixedHeight = 2 * inset + 24 + spacing + identityHeight + spacing + 20 + (showsOutline ? 8 : 0)
+                let fixedHeight = 2 * inset + headingHeight + spacing + identityHeight + spacing + 20 + (showsOutline ? 8 : 0)
                 let rowHeight = DuplicateFilesOutline.comparisonRowHeight
                 let readingHeight = min(3 * rowHeight, max(2 * rowHeight, geometry.size.height / 3))
                 let minimumRowsHeight = showsOutline ? readingHeight + DuplicateFilesOutline.comparisonBottomInset : 0
@@ -77,7 +78,8 @@ struct DuplicateComparisonWorkspace: View {
                             Text("Search again for previews").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
                         }
-                        Text("\(DiskFormat.bytes(group.size)) each").font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                        let recoverable = reviewCount > 0 ? group.extraBytes(keeping: choices.kept[group.id], leaving: left) : nil
+                        matchSizes(fileBytes: group.size, recoverable: recoverable)
                         let reviewTitle = reviewCount == 0 ? "No copies to review"
                             : "Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
                         Button(reviewTitle) { reviewMatch(group) }
@@ -85,7 +87,7 @@ struct DuplicateComparisonWorkspace: View {
                             .help(matchSkipped ? "Include this match first to review its extra copies."
                                   : "Review the selected extra copies in this match, including selections outside the comparison.")
                         comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
-                    }.frame(width: contentWidth, height: 24)
+                    }.frame(width: contentWidth, height: headingHeight)
                     HStack(alignment: .top, spacing: 41) {
                         ForEach(copies) { copy in
                             let kept = copy.path == keeper.path
@@ -166,6 +168,18 @@ struct DuplicateComparisonWorkspace: View {
         }
     }
 
+    private func matchSizes(fileBytes: UInt64, recoverable: UInt64?) -> some View {
+        let estimate = recoverable == 0 ? "No estimated savings" : "Est. \(DiskFormat.bytes(recoverable ?? 0)) for this match"
+        return VStack(alignment: .trailing, spacing: 0) {
+            Text("\(DiskFormat.bytes(fileBytes)) each").foregroundStyle(EbbTheme.secondary)
+            Text(estimate).fontWeight(.medium).foregroundStyle(EbbTheme.ink)
+                .opacity(recoverable == nil ? 0 : 1).accessibilityHidden(recoverable == nil)
+        }
+        .font(.system(size: 12)).monospacedDigit().fixedSize()
+        .accessibilityElement(children: .combine)
+        .help("Estimated recoverable space from the extra copies selected in this match. Files in Trash still use space.")
+    }
+
     func reviewBinding(_ path: String, in group: DuplicateGroup, revision: Int) -> Binding<Bool> {
         Binding(get: {
             !(choices.leftCopies[group.id]?.contains(path) ?? false)
@@ -220,7 +234,7 @@ struct DuplicateComparisonWorkspace: View {
             let name = (path as NSString).lastPathComponent
             VStack(alignment: .leading, spacing: 14) {
                 Text("Reference file").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
-                    .frame(height: 24)
+                    .frame(height: headingHeight)
                 WorkspaceScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         Label(name, systemImage: DuplicateFileCategory.category(path: path).symbol)
@@ -238,7 +252,7 @@ struct DuplicateComparisonWorkspace: View {
                     Text("Matching files").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Text(matches.count.formatted()).foregroundStyle(EbbTheme.secondary)
-                }.frame(height: 24)
+                }.frame(height: headingHeight)
                 DuplicateResultControls(choices: choices)
                 DuplicateMatchList(groups: matches, choices: choices, filterHits: filterHits, root: result.root)
             }
