@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.474 /720** cancels retired Large files queries and skips recorded branches that cannot enter the ranking. Paired packaged results match on 56,260 files. The reopened default query uses 0.168 ms median helper CPU, down from 0.340 ms. The recorded measurements separate temporary Go allocations, helper footprint after a live scan and footprint after reopening it. [Measurements and comparison](qa/native-large-files-720.md).
+
 Checkpoint **0.8.473 /719** keeps Browse List and Large files search and filtered scroll position with their folder. While the new folder loads, the previous table stays in place and its search editor pauses. The mounted replay verifies the same table frame, both folder queries and unchanged cleanup selection. [Verification and before/after captures](qa/native-browse-file-search-719.md).
 
 Checkpoint **0.8.472 /718** keeps the app, proposed outcome and confirmation footer visible while switching between planned items and protected or unselected locations. The mounted keyboard replay verifies fixed controls, restored search and scroll position and zero confirmation writes in the outside view. Signed helper tests verify exact review, Trash, Undo and configuration-reference paths. [Verification and comparison](qa/native-app-review-scopes-718.md).

@@ -35,7 +35,11 @@ func within(p, root string) bool {
 // scan and returns its node. Anything not absolute, carrying a NUL or lying
 // outside the scanned root is refused before the tree is consulted.
 func (a *App) Resolve(path string) (*ScanResult, tree.ID, error) {
-	last, err := a.Last()
+	return a.resolve(context.Background(), path)
+}
+
+func (a *App) resolve(ctx context.Context, path string) (*ScanResult, tree.ID, error) {
+	last, err := a.last(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -149,19 +153,34 @@ func (a *App) ExplainContext(ctx context.Context, path string) (api.Explain, err
 // Files lists the largest stored files under path, optionally only those
 // untouched for olderThanDays before the scan.
 func (a *App) Files(path string, minSize uint64, olderThanDays, limit int) (api.FilesResponse, error) {
-	r, id, err := a.Resolve(path)
+	return a.FilesContext(context.Background(), path, minSize, olderThanDays, limit)
+}
+
+func (a *App) FilesContext(ctx context.Context, path string, minSize uint64, olderThanDays, limit int) (api.FilesResponse, error) {
+	r, id, err := a.resolve(ctx, path)
 	if err != nil {
 		return api.FilesResponse{}, err
 	}
 	cutoff := r.Meta.Time.Add(-time.Duration(olderThanDays) * 24 * time.Hour).Unix()
-	keep := func(alloc uint64, mtime int64) bool {
-		return alloc >= minSize && (olderThanDays <= 0 || mtime < cutoff)
+	var keepAge func(int64) bool
+	if olderThanDays > 0 {
+		keepAge = func(mtime int64) bool { return mtime < cutoff }
+	}
+	ids, err := r.Tree.TopFiles(ctx, id, limit, minSize, keepAge)
+	if err != nil {
+		return api.FilesResponse{}, err
 	}
 	notes := a.Notes()
 	protection := a.browseProtection()
-	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: []api.Item{}}
-	for _, f := range r.Tree.TopFunc(id, limit, keep) {
+	out := api.FilesResponse{Path: a.Links.Display(r.Tree.Path(id)), Items: make([]api.Item, 0, len(ids))}
+	for _, f := range ids {
+		if err := ctx.Err(); err != nil {
+			return api.FilesResponse{}, err
+		}
 		out.Items = append(out.Items, protection.item(a.item(r, f, notes), r.Tree, f))
+	}
+	if err := ctx.Err(); err != nil {
+		return api.FilesResponse{}, err
 	}
 	return out, nil
 }

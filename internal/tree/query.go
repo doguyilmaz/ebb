@@ -9,29 +9,59 @@ import (
 )
 
 // Top returns the n largest stored files under id, largest first.
-func (t *Tree) Top(id ID, n int) []ID { return t.TopFunc(id, n, nil) }
+func (t *Tree) Top(id ID, n int) []ID {
+	items, _ := t.TopFiles(context.Background(), id, n, 0, nil)
+	return items
+}
 
-// TopFunc is Top over the files keep accepts (nil keeps all), given their
-// allocated size and last change.
-func (t *Tree) TopFunc(id ID, n int, keep func(alloc uint64, mtime int64) bool) []ID {
+// TopFiles ranks stored files by allocated size. keep accepts their recorded
+// modification time and runs under the read lock. A canceled query returns no rows.
+func (t *Tree) TopFiles(ctx context.Context, id ID, n int, minAlloc uint64, keep func(mtime int64) bool) ([]ID, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if n <= 0 {
+		return []ID{}, nil
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	h := &idHeap{t: t}
+	// Each directory's allocation includes its descendants. An equal-sized
+	// file would not replace a heap entry, so this keeps the original tie order.
+	couldRank := func(alloc uint64) bool {
+		return alloc >= minAlloc && (h.Len() < n || alloc > t.alloc[h.ids[0]])
+	}
 	stack := []ID{id}
+	visited := 0
 	for len(stack) > 0 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		cur := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
+		if !couldRank(t.alloc[cur]) {
+			continue
+		}
 		for c := ID(t.first[cur]); c != None; c = ID(t.next[c]) {
+			visited++
+			if visited&255 == 0 {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
+			if !couldRank(t.alloc[c]) {
+				continue
+			}
 			switch t.kind[c] {
 			case KindDir:
 				stack = append(stack, c)
 			case KindFile:
-				if keep != nil && !keep(t.alloc[c], t.ownMtime[c]) {
+				if keep != nil && !keep(t.ownMtime[c]) {
 					continue
 				}
 				if h.Len() < n {
 					heap.Push(h, c)
-				} else if n > 0 && t.alloc[c] > t.alloc[h.ids[0]] {
+				} else {
 					h.ids[0] = c
 					heap.Fix(h, 0)
 				}
@@ -42,7 +72,10 @@ func (t *Tree) TopFunc(id ID, n int, keep func(alloc uint64, mtime int64) bool) 
 	for i := len(out) - 1; i >= 0; i-- {
 		out[i] = heap.Pop(h).(ID)
 	}
-	return out
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 type idHeap struct {

@@ -66,7 +66,7 @@ func (s *Server) dataRoutes() {
 	s.api("GET /api/v1/files", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		q := r.URL.Query()
 		min, _ := strconv.ParseUint(q.Get("minSize"), 10, 64)
-		out, err := s.app.Files(q.Get("path"), max(min, 1<<20), intParam(r, "olderThanDays", 0, 0, 36500), intParam(r, "limit", 200, 1, 5000))
+		out, err := s.app.FilesContext(r.Context(), q.Get("path"), max(min, 1<<20), intParam(r, "olderThanDays", 0, 0, 36500), intParam(r, "limit", 200, 1, 5000))
 		return out, pathError(err)
 	})
 	s.api("GET /api/v1/search", s.search)

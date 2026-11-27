@@ -62,6 +62,48 @@ func TestTopFiles(t *testing.T) {
 	}
 }
 
+func TestTopFilesRetainsScopeAndTiesWhenPruning(t *testing.T) {
+	tr := New("/SampleDisk")
+	var scope, highest, laterBranch ID
+	tr.Write(func(w *Writer) {
+		scope = w.AddDir(tr.Root(), []byte("scope"), 0, 0)
+		w.AddFile(tr.Root(), []byte("outside"), KindFile, 64<<20, 64<<20, 64<<20, 1, 0)
+		highest = w.AddFile(scope, []byte("highest"), KindFile, 8<<20, 8<<20, 8<<20, 1, 0)
+		w.AddFile(scope, []byte("too-recent"), KindFile, 10<<20, 10<<20, 10<<20, 5, 0)
+		a := w.AddDir(scope, []byte("a"), 0, 0)
+		b := w.AddDir(scope, []byte("b"), 0, FlagPartial)
+		small := w.AddDir(scope, []byte("under-threshold"), 0, 0)
+		w.AddSmall(small, 6, 64<<10, 64<<10, 64<<10, 1)
+		w.AddFile(a, []byte("tie"), KindFile, 4<<20, 4<<20, 4<<20, 2, 0)
+		laterBranch = w.AddFile(b, []byte("tie"), KindFile, 4<<20, 4<<20, 4<<20, 2, 0)
+	})
+	tr.Finish()
+	got, err := tr.TopFiles(context.Background(), scope, 2, 4<<20, func(mtime int64) bool { return mtime < 5 })
+	if want := []ID{highest, laterBranch}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("ranked %v, want %v: %v", got, want, err)
+	}
+}
+
+func TestTopFilesCancelsInsideOneWideDirectoryWithoutReturningPartialRows(t *testing.T) {
+	tr := New("/SampleDisk")
+	tr.Write(func(w *Writer) {
+		for i := range 4096 {
+			w.AddFile(tr.Root(), []byte(fmt.Sprint(i)), KindFile, 1<<20, 1<<20, 1<<20, 1, 0)
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var checked int
+	got, err := tr.TopFiles(ctx, tr.Root(), 4096, 1<<20, func(int64) bool {
+		checked++
+		cancel()
+		return true
+	})
+	if !errors.Is(err, context.Canceled) || len(got) != 0 || checked == 0 || checked > 256 {
+		t.Fatalf("canceled after %d checks, returned %d entries: %v", checked, len(got), err)
+	}
+}
+
 func TestFindGlobAndSubstring(t *testing.T) {
 	tr := filesTree()
 	if got := tr.Find("*.bin", 10); len(got) != 1 || tr.Node(got[0]).Name != "big.bin" {
