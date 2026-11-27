@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.435 /681** renders application icons directly and shares their display image across cells. The 24-icon probe records elapsed time, CPU and peak RSS. The signed app verified List, Icons, return to Apps and exact removal review on owned fixtures. [Measurements and verification](qa/native-app-icon-raster-681.md).
+
 Checkpoint **0.8.434 /680** keeps file details in their original Storage map. The signed app verified exact-file review and Discard, return to both map layouts and normal Browse navigation from a folder. [Verification and limits](qa/native-storage-file-detail-680.md).
 
 Checkpoint **0.8.433 /679** opens a task search from the selected Quick Actions group. A signed foreground replay verified direct PDF task navigation and the return to an existing Files search, including opening the exact selected copy. [Verification and limits](qa/native-quick-action-task-search-679.md).
@@ -691,6 +693,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 681 eliminates the TIFF and PNG handoff in application icon loading. Revision, cancellation and cell reuse pass focused tests. The signed fixture verifies the List, Icons and detail colours through navigation and review. [Measurements and limits](qa/native-app-icon-raster-681.md).
 
 - [x] Build 665 covers default per-user Edge channel paths, documented system-wide registrations for Chrome, Chrome for Testing, Chromium, Firefox and Edge, and exact references into earlier bundle paths. Controlled source and native tests confirm system and historical entries remain outside removal. [Verification and limits](qa/native-browser-registrations-665.md).
 

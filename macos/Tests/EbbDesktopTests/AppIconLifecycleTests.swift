@@ -9,7 +9,7 @@ struct AppIconLifecycleTests {
         let first = AppIconNSView(read: { await gate.read($0.path) }, cache: cache)
         first.configure(path: "/Warm.app", name: "Warm", revision: "one")
         let task = try #require(first.task)
-        await gate.waitUntilRequested("/Warm.app"); await gate.release("/Warm.app", data: try png(.red)); await task.value
+        await gate.waitUntilRequested("/Warm.app"); await gate.release("/Warm.app", image: try bitmap(.red)); await task.value
         let image = try #require(first.image.image)
         first.detach()
         let replacement = AppIconNSView(read: { _ in Issue.record("Warm cell should not start a read"); return nil }, cache: cache)
@@ -20,7 +20,7 @@ struct AppIconLifecycleTests {
     }
 
     @Test func presentationCacheBoundsImagesAndNeverAliasesAnotherRevision() throws {
-        let cache = AppIconImageCache(capacity: 2), image = try #require(NSImage(data: png(.red)))
+        let cache = AppIconImageCache(capacity: 2), image = NSImage(cgImage: try bitmap(.red), size: .zero)
         let a = AppIconRequest(path: "/A.app", revision: "one"), b = AppIconRequest(path: "/B.app"), c = AppIconRequest(path: "/C.app")
         cache.insert(image, for: a); cache.insert(image, for: b)
         #expect(cache.image(for: a) === image)
@@ -29,17 +29,33 @@ struct AppIconLifecycleTests {
         #expect(cache.image(for: a) === image)
         #expect(cache.image(for: AppIconRequest(path: "/A.app", revision: "two")) == nil)
     }
+
+    @Test func overlappingCellsShareOnePresentationOfTheSameBitmap() async throws {
+        let cache = AppIconImageCache()
+        let list = AppIconReadGate(), detail = AppIconReadGate()
+        let listIcon = AppIconNSView(read: { await list.read($0.path) }, cache: cache)
+        let detailIcon = AppIconNSView(read: { await detail.read($0.path) }, cache: cache)
+        let path = "/A.app"
+        for icon in [listIcon, detailIcon] { icon.configure(path: path, name: "Archive", revision: "same") }
+        let listTask = try #require(listIcon.task), detailTask = try #require(detailIcon.task)
+        let pixels = try bitmap(.red)
+        await list.waitUntilRequested(path); await detail.waitUntilRequested(path)
+        await detail.release(path, image: pixels); await detailTask.value
+        await list.release(path, image: pixels); await listTask.value
+        let shown = try #require(detailIcon.image.image)
+        #expect(listIcon.image.image === shown)
+    }
     @Test func samePathRevisionChangesKeepTheirImageWhileLoadingAndRejectLatePixels() async throws {
         let gate = AppIconReadGate()
         let view = AppIconNSView(read: { await gate.read($0.path + "|" + ($0.revision ?? "")) })
         view.configure(path: "/A.app", name: "Archive", revision: "one"); let first = try #require(view.task)
-        await gate.waitUntilRequested("/A.app|one"); await gate.release("/A.app|one", data: try png(.red)); await first.value
+        await gate.waitUntilRequested("/A.app|one"); await gate.release("/A.app|one", image: try bitmap(.red)); await first.value
         view.configure(path: "/A.app", name: "Archive", revision: "two"); let old = try #require(view.task)
         #expect(view.image.image != nil)
         await gate.waitUntilRequested("/A.app|two")
         view.configure(path: "/A.app", name: "Archive", revision: "three"); let current = try #require(view.task)
-        await gate.waitUntilRequested("/A.app|three"); await gate.release("/A.app|three", data: try png(.blue)); await current.value
-        await gate.release("/A.app|two", data: try png(.red)); await old.value
+        await gate.waitUntilRequested("/A.app|three"); await gate.release("/A.app|three", image: try bitmap(.blue)); await current.value
+        await gate.release("/A.app|two", image: try bitmap(.red)); await old.value
         #expect(try pixel(view).blueComponent > 0.9)
         #expect(view.representedSource?.revision == "three")
         view.configure(path: "/A.app", name: "Archive", revision: "three"); #expect(view.task == nil)
@@ -49,13 +65,13 @@ struct AppIconLifecycleTests {
         let view = AppIconNSView(read: { await gate.read($0.path) })
         view.configure(path: "/A.app", name: "Archive")
         let first = try #require(view.task)
-        await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", data: try png(.red)); await first.value
+        await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", image: try bitmap(.red)); await first.value
         #expect(view.image.image != nil)
         view.configure(path: "/B.app", name: "Browser")
         #expect(view.image.image == nil)
         #expect(view.representedPath == "/B.app")
         let second = try #require(view.task)
-        await gate.waitUntilRequested("/B.app"); await gate.release("/B.app", data: try png(.blue)); await second.value
+        await gate.waitUntilRequested("/B.app"); await gate.release("/B.app", image: try bitmap(.blue)); await second.value
         let color = try pixel(view)
         #expect(color.blueComponent > color.redComponent + 0.5)
     }
@@ -66,8 +82,8 @@ struct AppIconLifecycleTests {
         view.configure(path: "/A.app", name: "Archive"); let old = try #require(view.task)
         await gate.waitUntilRequested("/A.app")
         view.configure(path: "/B.app", name: "Browser"); let current = try #require(view.task)
-        await gate.waitUntilRequested("/B.app"); await gate.release("/B.app", data: try png(.blue)); await current.value
-        await gate.release("/A.app", data: try png(.red)); await old.value
+        await gate.waitUntilRequested("/B.app"); await gate.release("/B.app", image: try bitmap(.blue)); await current.value
+        await gate.release("/A.app", image: try bitmap(.red)); await old.value
         let color = try pixel(view)
         #expect(color.blueComponent > color.redComponent + 0.5)
         #expect(view.representedPath == "/B.app")
@@ -79,7 +95,7 @@ struct AppIconLifecycleTests {
         view.configure(path: "/A.app", name: "Archive"); let task = try #require(view.task)
         await gate.waitUntilRequested("/A.app")
         NativeInstalledAppIcon.dismantleNSView(view, coordinator: ())
-        await gate.release("/A.app", data: try png(.red)); await task.value
+        await gate.release("/A.app", image: try bitmap(.red)); await task.value
         view.configure(path: "/B.app", name: "Browser")
         #expect(view.isDetached)
         #expect(view.image.image == nil && view.representedPath == nil && view.task == nil)
@@ -94,15 +110,14 @@ struct AppIconLifecycleTests {
             released = view; view.configure(path: "/A.app", name: "Archive"); task = view.task
         }
         #expect(released == nil)
-        await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", data: nil); await task?.value
+        await gate.waitUntilRequested("/A.app"); await gate.release("/A.app", image: nil); await task?.value
     }
 
-    private func png(_ color: NSColor) throws -> Data {
+    private func bitmap(_ color: NSColor) throws -> CGImage {
         let rgba: [UInt8] = color == .red ? [255, 0, 0, 255] : [0, 0, 255, 255]
         let pixels = Data((0..<4).flatMap { _ in rgba })
         let provider = try #require(CGDataProvider(data: pixels as CFData))
-        let image = try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
-        return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        return try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
     }
     private func pixel(_ view: AppIconNSView) throws -> NSColor {
         let data = try #require(view.image.image?.tiffRepresentation)

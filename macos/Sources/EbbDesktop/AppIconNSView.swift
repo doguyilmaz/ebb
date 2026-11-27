@@ -3,7 +3,7 @@ import AppKit
 final class AppIconNSView: NSView {
     let image = NSImageView()
     private let initial = NSTextField(labelWithString: "")
-    private let read: @Sendable (AppIconRequest) async -> Data?
+    private let read: @Sendable (AppIconRequest) async -> CGImage?
     private let cache: AppIconImageCache
     private var request = UUID()
     private(set) var task: Task<Void, Never>?
@@ -12,7 +12,7 @@ final class AppIconNSView: NSView {
     private(set) var isDetached = false
 
     convenience init() { self.init(read: AppIconLoader.load, cache: .shared) }
-    init(read: @escaping @Sendable (AppIconRequest) async -> Data?, cache: AppIconImageCache = AppIconImageCache()) {
+    init(read: @escaping @Sendable (AppIconRequest) async -> CGImage?, cache: AppIconImageCache = AppIconImageCache()) {
         self.read = read
         self.cache = cache
         super.init(frame: .zero)
@@ -40,10 +40,17 @@ final class AppIconNSView: NSView {
         needsDisplay = true
         let token = request; let reader = read
         task = Task { [weak self] in
-            let data = await reader(source)
+            let bitmap = await reader(source)
             guard !Task.isCancelled, let self, !self.isDetached, self.request == token else { return }
-            self.image.image = data.flatMap(NSImage.init(data:))
-            if let image = self.image.image { self.cache.insert(image, for: source) }
+            // A second visible cell may already have wrapped this bitmap.
+            if let cached = self.cache.image(for: source) { self.image.image = cached }
+            else if let bitmap {
+                let icon = NSImage(cgImage: bitmap, size: .zero)
+                self.cache.insert(icon, for: source)
+                self.image.image = icon
+            } else {
+                self.image.image = nil
+            }
             self.initial.isHidden = self.image.image != nil
             self.needsDisplay = true; self.task = nil
         }

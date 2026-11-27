@@ -17,10 +17,11 @@ final class AppIconImageCache {
     }
     func insert(_ image: NSImage, for request: AppIconRequest) {
         guard capacity > 0 else { return }
-        // Loader thumbnails are at most 192 pixels. Refuse oversized custom
+        // Loader thumbnails are bounded. Refuse oversized custom
         // representations so the count bound also bounds retained pixel data.
         guard !image.representations.isEmpty, image.representations.allSatisfy({
-            $0.pixelsWide > 0 && $0.pixelsWide <= 192 && $0.pixelsHigh > 0 && $0.pixelsHigh <= 192
+            $0.pixelsWide > 0 && $0.pixelsWide <= AppIconLoader.maximumPixelSize &&
+                $0.pixelsHigh > 0 && $0.pixelsHigh <= AppIconLoader.maximumPixelSize
         }), image.representations.count == 1 else { return }
         if images[request] == nil, images.count >= capacity, let oldest = order.first {
             images.removeValue(forKey: oldest); order.removeFirst()
