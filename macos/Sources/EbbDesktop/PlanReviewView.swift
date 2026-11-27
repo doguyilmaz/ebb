@@ -104,10 +104,15 @@ struct PlanReviewView: View {
     private var currentItemFilter: PlanReviewFilter? {
         backgroundQuery == nil ? PlanReviewFilter(query: searchQuery, source: searchSource) : backgroundFilter
     }
+    private var titleContextHeight: CGFloat {
+        if !plan.duplicateKeepPaths.isEmpty { return 26 }
+        return plan.appReview != nil && !approveOnly ? PlanAppReviewHeader.height : 38
+    }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
         let appEvidence: CGFloat = plan.appReview != nil && plan.items.count == 1 && !approveOnly ? 24 : 0
-        return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings + appEvidence)
+        let appIdentity = plan.appReview != nil && !approveOnly ? titleContextHeight - 38 : 0
+        return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings + appEvidence + appIdentity)
     }
     private var title: String {
         if finished {
@@ -122,6 +127,7 @@ struct PlanReviewView: View {
             return locationIssue == nil ? "Waiting for the client" : "Review unavailable"
         }
         if !plan.duplicateKeepPaths.isEmpty { return "Review duplicate copies" }
+        if !approveOnly, plan.appReview?.applicationMissing == true { return "Review files left behind" }
         return appReset ? "Review app data" : appRemoval ? "Review the removal" : "Review the cleanup"
     }
     private var subtitle: String {
@@ -199,7 +205,7 @@ struct PlanReviewView: View {
                 }
                 .font(EbbTheme.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: plan.duplicateKeepPaths.isEmpty ? 38 : 26, alignment: .topLeading)
+                .frame(height: finished && plan.duplicateKeepPaths.isEmpty ? 38 : titleContextHeight, alignment: .topLeading)
             }
             .padding(.horizontal, 24)
             .padding(.top, 19)

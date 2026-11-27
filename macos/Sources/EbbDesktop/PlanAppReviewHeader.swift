@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import SwiftUI
 
@@ -6,6 +7,8 @@ enum PlanAppReviewPage: Hashable {
 }
 
 struct PlanAppReviewHeader: View {
+    static let height: CGFloat = 66
+
     let scope: AppReviewScope
     let applicationItem: PlanItem?
     let itemCount: Int
@@ -14,35 +17,73 @@ struct PlanAppReviewHeader: View {
     let focus: FocusState<PlanAppReviewPage?>.Binding
     let select: (PlanAppReviewPage) -> Void
 
-    private var outcome: String {
-        if scope.applicationMissing { return "Review files left behind" }
-        guard let applicationItem, applicationItem.blocked == nil else { return "The app stays installed" }
-        return applicationItem.action.kind == "trash" ? "The app moves to Trash" : "Review the app and its data"
+    private var outcome: (title: String, symbol: String, tint: Color) {
+        if scope.applicationMissing {
+            return ("Earlier installation", "clock.arrow.circlepath", EbbTheme.ink)
+        }
+        guard let applicationItem else {
+            return ("The app stays installed", "checkmark.shield", EbbTheme.tide)
+        }
+        if applicationItem.blocked != nil {
+            return ("App stays · removal blocked", "lock", EbbTheme.warning)
+        }
+        if applicationItem.action.kind == "trash" {
+            return ("The app moves to Trash", "trash", EbbTheme.warning)
+        }
+        return ("Review the app and its data", "doc.text.magnifyingglass", EbbTheme.ink)
     }
 
     var body: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(outcome).fontWeight(.medium).lineLimit(1)
-                HStack(spacing: 9) {
-                    Text(scope.name).lineLimit(1).truncationMode(.middle)
-                        .help(scope.path).accessibilityHint(scope.path)
+        let outcome = outcome
+        HStack(spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 10) {
+                    Text(scope.name).font(EbbTheme.heading).lineLimit(1).truncationMode(.middle)
+                        .help(scope.name)
                     if !scope.complete {
                         Label("Partial check", systemImage: "exclamationmark.circle")
-                            .foregroundStyle(EbbTheme.warning).fixedSize()
+                            .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).fixedSize()
                             .help("Some related locations could not be checked.")
                     }
-                }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-            }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-            if !scope.outside.isEmpty {
-                HStack(spacing: 4) {
-                    pageButton(.items, title: "Review items", count: itemCount)
-                    pageButton(.outside, title: "Outside this review", count: scope.outside.count)
-                }.padding(3)
-                    .background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 9))
+                }
+                HStack(spacing: 6) {
+                    Text(scope.path).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(scope.path)
+                        .accessibilityLabel(scope.applicationMissing ? "Earlier app location" : "App location")
+                        .accessibilityValue(scope.path)
+                    Button {
+                        let pasteboard = NSPasteboard.general
+                        pasteboard.clearContents()
+                        pasteboard.setString(scope.path, forType: .string)
+                    } label: {
+                        Image(systemName: "document.on.document").font(.system(size: 12)).frame(width: 22, height: 20)
+                    }
+                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    .help("Copy app location").accessibilityLabel("Copy app location")
                     .disabled(unavailable)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: 4) {
+                Label(outcome.title, systemImage: outcome.symbol)
+                    .font(EbbTheme.caption.weight(.semibold))
+                    .foregroundStyle(outcome.tint)
+                    .fixedSize()
+                    .help(applicationItem?.blocked ?? outcome.title)
+                if !scope.outside.isEmpty {
+                    HStack(spacing: 4) {
+                        pageButton(.items, title: "Review items", count: itemCount)
+                        pageButton(.outside, title: "Outside this review", count: scope.outside.count)
+                    }.padding(3)
+                        .background(EbbTheme.paper, in: RoundedRectangle(cornerRadius: 9))
+                        .disabled(unavailable)
+                }
             }
         }
+        .padding(.horizontal, 12)
+        .frame(height: Self.height)
+        .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 11))
+        .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(EbbTheme.line, lineWidth: 1).allowsHitTesting(false) }
     }
 
     @ViewBuilder private func pageButton(_ target: PlanAppReviewPage, title: String, count: Int) -> some View {

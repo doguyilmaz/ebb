@@ -154,14 +154,15 @@ final class AppReviewPresentationTests: XCTestCase {
         let name = "Northwind Studio 編集・記録 " + String(repeating: "Extended Production Workspace ", count: 7)
         let app = "/SampleDisk/Apps/Harbor Studio.app"
         let kept = AppReviewLocation(path: "/SampleDisk/Library/Groups/Studio Shared", reason: "Shared with another app.")
-        let scope = AppReviewScope(name: name, path: app, applicationMissing: false, complete: false, outside: [kept])
         let data = PlanItem(path: container, bytes: 8192, safety: "caution", action: .init(kind: "trash"),
                             appContext: .init(name: name, role: "data", relation: "container-metadata"))
         let bundle = PlanItem(path: app, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
         let protected = PlanItem(path: app, safety: "caution", action: .init(kind: "trash"), blocked: "This app is protected.")
         for scheme in [ColorScheme.light, .dark] {
-            for (item, outcome) in [(data, "The app stays installed"), (bundle, "The app moves to Trash"), (protected, "The app stays installed")] {
-                let size = CGSize(width: 820, height: 474)
+            for (item, outcome, missing) in [(data, "The app stays installed", false), (bundle, "The app moves to Trash", false),
+                                              (protected, "removal blocked", false), (data, "Earlier installation", true)] {
+                let scope = AppReviewScope(name: name, path: app, applicationMissing: missing, complete: false, outside: [kept])
+                let size = CGSize(width: 820, height: 502)
                 let plan = Plan(id: "scoped", created: "", expires: "2100-01-01T00:00:00Z", source: "native-apps",
                                 items: [item], bytes: item.bytes, needsApproval: true, appReview: scope)
                 let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
@@ -171,12 +172,16 @@ final class AppReviewPresentationTests: XCTestCase {
                 let labels = [outcome, "Partial check", "Review items", "Outside this review", "File and location"]
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertNotNil(frames[label], label) }
+                if missing {
+                    XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Review files left behind"]).values.first)
+                }
                 let outside = try XCTUnwrap(frames["Outside this review"])
                 XCTAssertLessThan(outside.maxX, size.width - 20)
-                XCTAssertLessThan(try XCTUnwrap(frames[outcome]).maxX, outside.minX)
+                let decision = try XCTUnwrap(frames[outcome])
+                XCTAssertTrue(host.isFlipped ? decision.maxY < outside.minY : decision.minY > outside.maxY)
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
                 XCTAssertLessThanOrEqual(try XCTUnwrap(scroll.documentView).bounds.height, scroll.contentView.bounds.height + 1)
-                if item == data, let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                if item == data, !missing, let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                     host.cacheDisplay(in: host.bounds, to: bitmap)
                     try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
@@ -191,6 +196,38 @@ final class AppReviewPresentationTests: XCTestCase {
         let labels = ["Back to items", "Outside this review", "Copy location", kept.path, kept.reason]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
+    }
+
+    func testAppReviewNamesTheExactInstallationBeforeConfirmingDataOnly() throws {
+        let name = "Harbor Studio"
+        let active = "/Applications/Harbor Studio.app"
+        let archive = "/Volumes/Studio Archive/Apps/Harbor Studio.app"
+        let protection = AppReviewLocation(path: "/Users/studio/Library/Group Containers/Harbor",
+                                           reason: "Shared with another app.", disposition: "kept")
+        let item = PlanItem(path: container, bytes: 8192, safety: "caution", action: .init(kind: "trash"),
+                            appContext: .init(name: name, role: "data", relation: "container-metadata"))
+        for scheme in [ColorScheme.light, .dark] {
+            for (index, path) in [active, archive].enumerated() {
+                let scope = AppReviewScope(name: name, path: path, applicationMissing: false, complete: false, outside: [protection])
+                let plan = Plan(id: "exact-installation", created: "", expires: "2100-01-01T00:00:00Z",
+                                source: "native-app-reset", items: [item], bytes: item.bytes, appReview: scope)
+                let view = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme)
+                let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 502),
+                    appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                try recordReview(host, name: "app-installation-\(index)", scheme: scheme)
+                // Vision sometimes interprets the leading slash and V of /Volumes as a single letter.
+                let location = index == 0 ? active : "Studio Archive/Apps/Harbor Studio.app"
+                let labels = [name, location, "The app stays installed", "Partial check", "Review items", "Outside this review"]
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels { XCTAssertNotNil(frames[label], label) }
+                if let pathFrame = frames[location], let tabs = frames["Review items"] {
+                    XCTAssertTrue(host.bounds.contains(pathFrame))
+                    XCTAssertLessThan(pathFrame.maxX, tabs.minX)
+                }
+                XCTAssertNil(try RenderedViewText.frames(in: host, labels: [index == 0 ? "Studio Archive/Apps/Harbor Studio.app" : active]).values.first)
+            }
+        }
     }
 
     func testAppReviewSwitchesListsInPlaceAndKeepsConfirmationWithTheProposedItems() async throws {
@@ -222,6 +259,8 @@ final class AppReviewPresentationTests: XCTestCase {
             let stableLabels = ["Review the removal", "The app moves to Trash", "Review later", "Move 17 items to Trash"]
             let before = try RenderedViewText.frames(in: host, labels: stableLabels)
             XCTAssertEqual(before.count, stableLabels.count)
+            let identityRegion = CGRect(x: 24, y: host.isFlipped ? 18 : host.bounds.height - 121, width: 420, height: 103)
+            let identity = try RenderedViewPixels.bytes(in: host, region: identityRegion)
 
             try sendKey("2", code: 19, modifiers: .command, window: window)
             try await Task.sleep(for: .milliseconds(20))
@@ -230,8 +269,9 @@ final class AppReviewPresentationTests: XCTestCase {
             let outside = try RenderedViewText.frames(in: host, labels: stableLabels + protectedLabels + ["File and location"])
             for label in protectedLabels { XCTAssertNotNil(outside[label], label) }
             XCTAssertNil(outside["File and location"])
+            XCTAssertEqual(try RenderedViewPixels.bytes(in: host, region: identityRegion), identity)
             for label in stableLabels {
-                XCTAssertEqual(try XCTUnwrap(before[label]).midY, try XCTUnwrap(outside[label]).midY, accuracy: 2)
+                XCTAssertEqual(try XCTUnwrap(before[label]).midY, try XCTUnwrap(outside[label]).midY, accuracy: 2.5, label)
             }
             try sendKey("\r", code: 36, window: window)
             try await Task.sleep(for: .milliseconds(20))

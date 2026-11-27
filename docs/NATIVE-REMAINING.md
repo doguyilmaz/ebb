@@ -818,6 +818,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 747 identifies the exact installation and app outcome above both review scopes. Data-only reviews for the same name on two disks show distinct bundle paths. Blocked removal and earlier installations have their own status. [Verification and comparison](qa/native-app-review-installation-747.md).
+
 - [x] Build 718 keeps both removal-review lists in the same native sheet. The protected-location view makes the effect and pending approval visible with confirmation disabled. Compact and long light/dark comparisons verify the decision layout and list continuity. [Verification and limits](qa/native-app-review-scopes-718.md).
 
 - [x] Build 692 makes matching app and service evidence searchable in the outside locations of a live app removal review. The signed replay and helper verify that both protected fixture locations stay outside its one bundle target. The overlap check's bench measures the size of the scope projection separately from scanning. [Verification and measurements](qa/native-app-review-evidence-692.md).
