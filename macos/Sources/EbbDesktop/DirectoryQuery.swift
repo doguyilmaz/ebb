@@ -11,8 +11,15 @@ struct DirectoryQuery: Equatable {
     let source: Source
 
     func canRetainRows(from previous: DirectoryQuery) -> Bool {
-        guard case .live = source, case .live = previous.source else { return false }
-        return path == previous.path && scanID == previous.scanID &&
-            revision == previous.revision && client == previous.client
+        guard case .live = source else { return false }
+        return path == previous.path && sharesScope(with: previous)
+    }
+
+    func sharesScope(with previous: DirectoryQuery) -> Bool {
+        guard scanID == previous.scanID, revision == previous.revision, client == previous.client else { return false }
+        switch (source, previous.source) {
+        case (.live, .live), (.scanned, .scanned): return true
+        default: return false
+        }
     }
 }

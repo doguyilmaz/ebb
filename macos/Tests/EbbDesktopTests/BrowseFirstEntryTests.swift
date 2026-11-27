@@ -447,8 +447,9 @@ final class BrowseFirstEntryTests: XCTestCase {
         _ = table.keyHandler?(space)
         XCTAssertTrue(store.selectedPaths.isEmpty, "Space must not include a file from the previous folder.")
         XCTAssertEqual(try panelEdges(in: host), initialEdges)
-        let copy = try RenderedViewText.frames(in: host, labels: ["read large files", "Retry"])
-        XCTAssertNotNil(copy["read large files"])
+        let copy = try RenderedViewText.frames(in: host, labels: ["open Archive", "Stay here", "Retry"])
+        XCTAssertNotNil(copy["open Archive"])
+        XCTAssertNotNil(copy["Stay here"])
         XCTAssertNotNil(copy["Retry"])
         try render(host, stage: "large-files-failed")
 
@@ -521,7 +522,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(store.browsePath, next)
         XCTAssertEqual(previous.numberOfRows, 1)
-        XCTAssertTrue(previous.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(previous.isHiddenOrHasHiddenAncestor, "The previous rows stay visible while the new folder is read.")
         XCTAssertFalse(previous.isEnabled)
         await DesktopTransport.shared.release()
         await waitForLayout(in: host) {
@@ -873,6 +874,64 @@ final class BrowseFirstEntryTests: XCTestCase {
             XCTAssertEqual(store.selectedPaths, [next + "/" + filename])
             let afterRetry = await DesktopTransport.shared.count(endpoint)
             XCTAssertEqual(afterRetry, beforeRetry, "Retrying the map must reuse the current file result.")
+            await store.stop()
+        }
+    }
+
+    func testFileModesKeepTheDisplayedFolderWhileItsReplacementRowsAreHeld() async throws {
+        for (mode, endpoint, filename) in [(ExplorerMode.list, "directory", "small"), (.list, "children", "item"), (.files, "files", "item")] {
+            await DesktopTransport.shared.reset()
+            let root = "/scan"
+            let destination = root + "/Archive Studio"
+            let store = try fixture(path: root)
+            if endpoint == "children" { store.engineCapabilities = [] }
+            store.section = .explore
+            await store.load()
+            let suite = "ebb.browse-held-rows." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1200, height: 740), appearance: NSAppearance(named: .aqua))
+            defer { window.contentView = nil }
+            XCTAssertNil(table(in: host))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            let table = try XCTUnwrap(table(in: host))
+            let edges = try panelEdges(in: host)
+            let existingDraft = root + "/" + filename
+            store.selectedPaths = [existingDraft]
+            let space = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                isARepeat: false, keyCode: 49))
+            table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+
+            await DesktopTransport.shared.holdOverviewRead(endpoint)
+            await store.openFolder(destination)
+            await DesktopTransport.shared.waitUntilHeld()
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(store.slice?.path, destination)
+            XCTAssertNil(store.pendingFolderPath, "The faster chart read has finished.")
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertFalse(table.isHiddenOrHasHiddenAncestor, endpoint)
+            XCTAssertFalse(table.isEnabled, endpoint)
+            XCTAssertEqual(table.numberOfRows, 1, endpoint)
+            XCTAssertEqual(table.keyHandler?(space), false, endpoint)
+            XCTAssertEqual(store.selectedPaths, [existingDraft])
+            XCTAssertEqual(try panelEdges(in: host), edges)
+            let heading = CGRect(x: 100, y: 52, width: 1080, height: 108)
+            let pending = try RenderedViewText.frames(in: host, labels: ["Opening Archive Studio"], region: heading)
+            XCTAssertNotNil(pending["Opening Archive Studio"], endpoint)
+
+            await DesktopTransport.shared.release()
+            await waitForLayout(in: host) { table.isEnabled }
+            XCTAssertTrue(table.isEnabled, endpoint)
+            XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertEqual(try panelEdges(in: host), edges)
+            table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            XCTAssertEqual(table.keyHandler?(space), true)
+            XCTAssertEqual(store.selectedPaths, [existingDraft, destination + "/" + filename])
             await store.stop()
         }
     }

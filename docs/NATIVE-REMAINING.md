@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.423 /669** keeps the verified Browse file list and its folder heading visible while a new folder’s rows load, even after the new chart arrives. The prior rows remain read-only with the destination named in the toolbar. The prepared app verified the held live List transition and return to the parent. [Verification and limits](qa/native-browse-file-handoff-669.md).
+
 Checkpoint **0.8.419 /665** shows the four default Edge channel registrations in Apps. Exact system-wide and earlier app-path registrations are kept with an explanation. A signed foreground run verified the Edge Beta detail and selection continuity, and the bundled helper moved and restored only its reviewed fixture file. [Verification and limits](qa/native-browser-registrations-665.md).
 
 Checkpoint **0.8.418 /664** explains online-only folders and unverifiable disk identities at selection. The titlebar names the rejected source, while Scan details offers the existing saved location separately. A signed foreground ISO-9660 replay verified the refusal, recovery advice and preservation of the saved scan. [Verification and limits](qa/native-location-diagnosis-664.md).
@@ -542,6 +544,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
 
 ## 2. Stable layout and interaction — active
+
+- [x] Build 669 verifies both Browse response orders. The three mounted file sources keep the earlier document in place and disable its actions while the destination’s files are held. The live List replay verifies the Rings-to-List entry, held directory, and parent return. [Evidence](qa/native-browse-file-handoff-669.md).
 
 - [x] Build 618 removes the initial Storage focus outline while another page is selected. Real keyboard focus still draws its outline. A mounted window keeps the same field editor and text selection across page changes from outside the rail. [Evidence](qa/native-sidebar-focus-618.md).
 

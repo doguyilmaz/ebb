@@ -86,6 +86,12 @@ extension EbbStore {
         slice?.root != nil && browseSliceRevision != resultsRevision
     }
 
+    func cachedBrowseRoot(at path: String) -> DiskNode? {
+        if let root = pages.folders[path]?.root { return root }
+        guard overviewPhase(.map) == .ready, overviewSlice?.path == path else { return nil }
+        return overviewSlice?.root
+    }
+
     func presentBrowseFolder(_ folder: String, from client: EbbClient, scanID: String) {
         guard !Task.isCancelled, section == .explore, expandedChart == nil, self.client === client,
               status?.last?.id == scanID, browseTargetPath == folder, folder != path else { return }

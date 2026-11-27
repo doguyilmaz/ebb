@@ -45,8 +45,12 @@ final class ExploreState: ObservableObject {
     }
     var cachedLargeFiles: (query: LargeFilesQuery, items: [FileItem])?
     var filesRequest = UUID()
+    private(set) var lastVerifiedDirectory: DirectoryQuery?
     @Published var directory: DirectoryListingPhase = .idle {
-        didSet { localFileMatches = nil }
+        didSet {
+            localFileMatches = nil
+            if case .loaded(let query, _) = directory { lastVerifiedDirectory = query }
+        }
     }
     @Published var directoryLimit = 2000
     @Published var directoryRevision = 0
@@ -108,6 +112,7 @@ final class ExploreState: ObservableObject {
         mapHover.configure(nil)
         invalidateLargeFiles()
         invalidateDirectory()
+        lastVerifiedDirectory = nil
         recordedDirectory = nil
         directoryLimit = 2000
         tablePositions.removeAll()

@@ -32,8 +32,13 @@ struct ExploreView: View {
     }
 
     private var graphMode: Bool { mode != .list && mode != .files }
-    private var root: DiskNode? { store.browseChartSlice?.root }
-    private var path: String { store.browsePath }
+    private var root: DiskNode? {
+        let chart = store.browseChartSlice
+        if graphMode || chart?.path == path { return chart?.root }
+        return store.cachedBrowseRoot(at: path)
+    }
+    // A chart can arrive while the native list still displays the previous folder.
+    private var path: String { fileResultsReady ? targetPath : (retainedFilePath ?? store.browsePath) }
     private var targetPath: String { store.browseTargetPath }
     private var supportsDirectory: Bool { store.engineCapabilities.contains("directory-list-v1") }
     private var sourceIssue: SavedLocationIssue? {
@@ -65,15 +70,24 @@ struct ExploreView: View {
                                minimumBytes: fileMinimum == 1000 ? 1 << 30 : fileMinimum << 20, olderThanDays: fileAge)
     }
     private var largeFiles: [FileItem]? { state.largeFiles.items(for: largeFilesQuery) }
-    private var fileResultsReady: Bool {
-        path == targetPath && (mode == .files ? largeFiles != nil : directoryResponse != nil)
+    private var retainedFilePath: String? {
+        if let query = directoryQuery, let verified = state.lastVerifiedDirectory, query.sharesScope(with: verified) {
+            return verified.path
+        }
+        if let query = largeFilesQuery, let verified = state.cachedLargeFiles?.query,
+           query.scanID == verified.scanID, query.revision == verified.revision, query.client == verified.client,
+           query.minimumBytes == verified.minimumBytes, query.olderThanDays == verified.olderThanDays {
+            return verified.path
+        }
+        return nil
     }
+    private var fileResultsReady: Bool { mode == .files ? largeFiles != nil : directoryResponse != nil }
     private var fileReadPendingForAnotherFolder: Bool {
-        guard store.pendingFolderPath != nil, path != targetPath else { return false }
+        guard !fileResultsReady, let retainedFilePath, retainedFilePath != targetPath else { return false }
         return mode == .files ? state.largeFiles.failure(for: largeFilesQuery) == nil : directoryError == nil
     }
     private var visible: [FileItem] {
-        guard path == targetPath else { return [] }
+        guard fileResultsReady else { return [] }
         return (mode == .files ? state.visibleLargeFiles(for: largeFilesQuery) : state.visibleDirectoryItems(for: directoryQuery)) ?? []
     }
     private var atRoot: Bool { path.isEmpty || path == store.status?.last?.root }
@@ -104,7 +118,7 @@ struct ExploreView: View {
     private var header: some View {
         VStack(spacing: 8) {
             HStack(spacing: 14) {
-                ExplorerParentButton(path: path, parent: store.browseParentPath, open: open)
+                ExplorerParentButton(path: path, parent: parentPath, open: open)
                 VStack(alignment: .leading, spacing: 5) {
                     Text(path.isEmpty ? "Browse" : DiskFormat.locationName(path))
                         .font(EbbTheme.title).lineLimit(1).truncationMode(.middle).help(path)
@@ -117,9 +131,10 @@ struct ExploreView: View {
             }.frame(height: 52)
             HStack(spacing: 10) {
                 ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
-                let showsOpeningFeedback = root != nil || (!graphMode && path != targetPath)
+                let openingPath = graphMode ? (root != nil ? store.pendingFolderPath : nil)
+                    : (fileReadPendingForAnotherFolder ? targetPath : nil)
                 let opening = graphMode && store.expandedChart == nil ? store.cancellableBrowseOpening : nil
-                ExplorerNavigationFeedback(path: showsOpeningFeedback ? store.pendingFolderPath : nil,
+                ExplorerNavigationFeedback(path: openingPath,
                     failure: graphMode && root != nil ? state.folderFailure : nil, retry: open,
                     staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading,
                     stayHere: opening.map { request in { store.cancelBrowseOpening(request) } })
@@ -131,6 +146,11 @@ struct ExploreView: View {
                 }
             }.frame(height: 36)
         }.padding(.bottom, 6).frame(height: StorageWorkspaceLayout.headerHeight)
+    }
+
+    private var parentPath: String? {
+        guard let scanRoot = store.status?.last?.root else { return nil }
+        return FolderBreadcrumb.parent(path: path, root: scanRoot)
     }
 
     private var folderTotals: some View {
