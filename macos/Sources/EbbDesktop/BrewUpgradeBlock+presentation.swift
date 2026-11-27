@@ -1,5 +1,9 @@
 import EbbRuntime
 
+extension BrewPackage {
+    var reportedUpgradeBlock: BrewUpgradeBlock? { reportsUpdate ? upgradeBlock : nil }
+}
+
 extension BrewUpgradeBlock {
     var title: String {
         switch self {
@@ -24,8 +28,8 @@ extension BrewUpgradeBlock {
         case .missingVersion: "Refresh the catalog to check for a version."
         case .unversioned: "Homebrew did not report a version for this update."
         case .unverifiedState: "Read inventory again to verify package state."
-        case .unknownCaskLocations: "Application locations need verification."
-        case .missingChecksum: "A published SHA-256 checksum is required."
+        case .unknownCaskLocations: "Refresh the catalog, then read installed versions again."
+        case .missingChecksum: "A published SHA-256 checksum is required. Use the app’s updater if available."
         }
     }
 }

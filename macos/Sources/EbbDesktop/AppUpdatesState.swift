@@ -5,7 +5,14 @@ import Foundation
 @MainActor
 final class AppUpdatesState: ObservableObject, BrewPackageListing {
     @Published var query = "" { didSet { if query != oldValue { rebuild(reset: true) } } }
-    @Published var filter: AppUpdateFilter = .updates { didSet { if filter != oldValue { rebuild(reset: true) } } }
+    @Published var filter: AppUpdateFilter = .updates {
+        didSet {
+            guard filter != oldValue else { return }
+            if filter == .managed { updateScope = .all }
+            rebuild(reset: true, retainSelection: true)
+        }
+    }
+    @Published private(set) var updateScope: BrewUpdateScope = .all
     @Published private(set) var listing: [BrewPackage] = []
     @Published private(set) var packages: [BrewPackage] = []
     @Published private(set) var hasInventory = false
@@ -19,7 +26,8 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
         guard let selectedID else { return false }
         return installedPackage(selectedID) != nil && !listing.contains { $0.id == selectedID }
     }
-    var reportedCount: Int { packages.filter { $0.outdated == true && $0.available != "latest" }.count }
+    private(set) var updateCounts: BrewUpdateCounts?
+    var reportedCount: Int { updateCounts?.reported ?? 0 }
 
     init(catalog: BrewState) {
         observation = catalog.$inventory.sink { [weak self] inventory in
@@ -29,9 +37,18 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
             if changedInstallation { selectedID = nil }
             hasInventory = inventory != nil
             packages = inventory?.packages.filter(\.isApplicationCask) ?? []
+            updateCounts = inventory.map { _ in BrewUpdateCounts(packages) }
             rebuild(reset: changedInstallation)
         }
     }
+
+    func showUpdates(_ scope: BrewUpdateScope) {
+        guard filter != .updates || updateScope != scope else { return }
+        updateScope = scope
+        if filter == .updates { rebuild(reset: true, retainSelection: true) }
+        else { filter = .updates }
+    }
+
     func show(_ id: String) {
         guard installedPackage(id) != nil else { return }
         query = ""; filter = .managed
@@ -43,14 +60,15 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
         let matches = packages.filter { $0.cask?.applicationPaths.contains(normalized) == true }
         return matches.count == 1 ? matches.first : nil
     }
-    private func rebuild(reset: Bool) {
+    private func rebuild(reset: Bool, retainSelection: Bool = false) {
         if reset { position = 0; listContext = UUID() }
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         listing = packages.filter { package in
-            (filter == .managed || (package.outdated == true && package.available != "latest")) &&
+            (filter == .managed || (package.reportsUpdate && updateScope.includes(package))) &&
             (text.isEmpty || ([package.name, package.token, package.summary, package.cask?.bundleVersion ?? ""] + package.installed + [package.available ?? ""] + (package.cask?.applicationPaths ?? [])).contains { $0.localizedCaseInsensitiveContains(text) })
         }
-        if let selectedID, reset ? !listing.contains(where: { $0.id == selectedID }) : installedPackage(selectedID) == nil {
+        let candidates = reset && !retainSelection ? listing : packages
+        if let selectedID, !candidates.contains(where: { $0.id == selectedID }) {
             self.selectedID = nil
         }
     }

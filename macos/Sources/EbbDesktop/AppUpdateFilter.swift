@@ -1,3 +1,3 @@
 enum AppUpdateFilter: String, CaseIterable {
-    case updates = "Updates reported", managed = "All managed apps"
+    case updates = "Updates", managed = "All managed apps"
 }

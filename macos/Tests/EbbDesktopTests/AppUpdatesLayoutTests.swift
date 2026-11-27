@@ -41,7 +41,7 @@ struct AppUpdatesLayoutTests {
                         let table = try #require(SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" }), scroll = try #require(table.enclosingScrollView)
                         let next = host.convert(scroll.bounds, from: scroll)
                         if let frame { #expect(frame == next) } else { frame = next }
-                        #expect(next.height >= 390 && table.numberOfRows == store.appUpdates.listing.count)
+                        #expect(next.height >= 340 && table.numberOfRows == store.appUpdates.listing.count)
                         if variant == "verification" {
                             let labels = ["Result needs verification", "Verify result"]
                             let painted = try RenderedViewText.frames(in: host, labels: labels)
@@ -57,6 +57,55 @@ struct AppUpdatesLayoutTests {
                     window.contentView = nil; catalog.requestStop(); await gate.release(); await work?.value
                 }
             }
+        }
+    }
+
+    @Test func appUpdateScopesShowTheExactReasonAndRetainTheInspectedApp() async throws {
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let inventory = try AppUpdateFixture.inventory(count: 12, metadata: [
+                3: ["pinned": true], 6: ["sha256": "no_check"], 9: ["version": "latest"],
+            ])
+            let catalog = AppUpdateFixture.catalog(inventory), store = BrewFixture.store(catalog)
+            store.showAppsPage(.updates)
+            await catalog.read()
+            let updates = store.appUpdates
+            #expect(updates.reportedCount == 3 && updates.updateCounts?[.reviewable] == 1 && updates.updateCounts?[.needsAttention] == 2)
+            updates.showUpdates(.needsAttention)
+            #expect(updates.listing.map(\.token) == ["studio-3", "studio-6"])
+            let target = try #require(updates.listing.last)
+            updates.selectedID = target.id
+            let view = InstalledAppsView(store: store, activity: AppActivity(runningPaths: []))
+                .font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 900, height: 704))
+            defer { window.contentView = nil }
+            window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+            let table = try #require(SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" })
+            let scroll = try #require(table.enclosingScrollView)
+            let frame = host.convert(scroll.bounds, from: scroll)
+            let blocked = try #require(table.view(atColumn: 0, row: 1, makeIfNecessary: false) as? BrewPackageCell)
+            #expect(blocked.status.stringValue == "Checksum missing" && blocked.status.textColor == EbbTheme.nativeWarning)
+            let scopeArea = CGRect(x: frame.minX, y: host.isFlipped ? frame.minY - 54 : frame.maxY, width: frame.width, height: 54)
+            let scopes = ["Reported", "Reviewable", "Needs attention"]
+            let scopeLabels = try RenderedViewText.frames(in: host, labels: scopes, region: scopeArea)
+            for scope in scopes { #expect(scopeLabels[scope] != nil) }
+            let inspector = CGRect(x: frame.maxX, y: 82, width: host.bounds.width - frame.maxX, height: host.bounds.height - 164)
+            let reasons = ["Checksum missing", "published SHA-256 checksum", "Full versions", "Studio-6.app"]
+            let decision = try RenderedViewText.frames(in: host, labels: reasons + ["Review update"], region: inspector)
+            for reason in reasons { #expect(decision[reason] != nil) }
+            #expect(decision["Review update"] == nil)
+            #expect(try RenderedViewText.frames(in: host, labels: ["Find an app"])["Find an app"] != nil)
+            try render(host, name: "app-updates-needs-attention-\(appearance)")
+
+            updates.showUpdates(.reviewable)
+            host.layoutSubtreeIfNeeded()
+            #expect(host.convert(scroll.bounds, from: scroll) == frame)
+            #expect(updates.selected?.id == target.id && updates.selectedOutsideResults)
+            let ownUpdater = try #require(updates.listing.first)
+            updates.selectedID = ownUpdater.id
+            host.layoutSubtreeIfNeeded()
+            #expect(ownUpdater.selfUpdating && ownUpdater.canUpgrade)
+            let ownUpdaterStatus = BrewPackageStatus(ownUpdater, activity: nil)
+            #expect(ownUpdaterStatus.title == "Update reported · own updater" && ownUpdaterStatus.color == EbbTheme.nativeTide)
         }
     }
 
@@ -183,6 +232,28 @@ struct AppUpdatesLayoutTests {
             try render(host, name: "app-updates-check-review-\(name)")
         }
     }
+
+    @Test func libraryLinkChangesToDetailsWhileAResultNeedsVerification() async throws {
+        let inventory = try AppUpdateFixture.inventory(count: 12, executable: BrewInstallation.appleSilicon.executable)
+        let catalog = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in
+            throw BrewError.followUpFailed("Owned inventory read failed")
+        })
+        let store = BrewFixture.store(catalog)
+        store.showAppsPage(.library)
+        await catalog.read()
+        let target = try #require(store.appUpdates.package(at: "/owned/Apps/Studio-3.app"))
+        let (host, window) = AppLibraryFixture.mount(AppUpdateLink(store: store, path: "/owned/Apps/Studio-3.app"), size: CGSize(width: 360, height: 100))
+        defer { window.contentView = nil }
+        let labels = ["Review update", "Homebrew details"]
+        let ready = try RenderedViewText.frames(in: host, labels: labels)
+        #expect(ready["Review update"] != nil && ready["Homebrew details"] == nil)
+        await catalog.prepare(target)
+        await catalog.perform(try #require(catalog.review))
+        #expect(catalog.needsResultVerification && store.appUpdates.installedPackage(target.id) == target)
+        let needsRead = try RenderedViewText.frames(in: host, labels: labels)
+        #expect(needsRead["Homebrew details"] != nil && needsRead["Review update"] == nil)
+    }
+
     private func render(_ host: NSView, name: String) throws {
         guard let directory = ProcessInfo.processInfo.environment["EBB_APP_UPDATES_QA_RENDER_DIR"] else { return }
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds)); host.cacheDisplay(in: host.bounds, to: bitmap)

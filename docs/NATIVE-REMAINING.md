@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.461 /707** adds reviewable and attention scopes to Apps updates, aligns the package status in the list and inspector, and keeps Library review actions tied to their original installation. [Verification and comparison](qa/native-app-update-decisions-707.md).
+
 Checkpoint **0.8.460 /706** uses the same installed and catalog versions in Homebrew’s list, inspector and review. The independently reported app version stays labelled, and compact rows preserve the comparison arrow with long versions. [Verification and comparison](qa/native-homebrew-version-sources-706.md).
 
 Checkpoint **0.8.459 /705** keeps the last Homebrew app result available in Apps → Updates after a new inventory read or unrelated package operation. The recorded installation and package bind the return action. [Verification and comparison](qa/native-app-updates-last-result-705.md).
@@ -620,7 +622,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 684 keeps a completed or verification-pending result within reach after a later read. The package link resolves the active installation’s current inventory and retains the Updates filter. [Verification](qa/native-homebrew-last-package-result-684.md).
 - [x] Build 705 adds the installation’s last app result to Apps → Updates and keeps it available after unrelated Homebrew changes. Removed apps open as earlier records with package actions unavailable. [Verification](qa/native-app-updates-last-result-705.md).
 - [x] Build 706 aligns package version sources through the update review and verifies that absent targets remain unavailable. The app version stays available under its own label, with bounds and painted text checked separately. [Verification](qa/native-homebrew-version-sources-706.md).
-- [ ] Align Homebrew’s row and inspector status for reviewable, blocked and own-updater cases. The build 706 render shows the same actionable status in teal in the list and amber in the inspector.
+- [x] Build 707 shares Homebrew’s status and tint across the row and inspector. Checked reviewable own-updater and blocked checksum cases, Apps update scopes and Library review access during recovery. [Verification](qa/native-app-update-decisions-707.md).
 - [ ] Broader Homebrew screen-design acceptance, large inventories/casks/management live journeys, real dual-installation package operations, custom prefixes and measured progress/cancellation/frame pacing remain open.
 - [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
 - [ ] November 17 opening feedback: larger, distinctive ebb loading animation using the liked logo/rings; no artificial launch delay or window/layout jump. Source `54a4771` /374 implements a fixed crescent and counter-rotating original bands; component/lifecycle and scoped live launch checks pass ([evidence](qa/native-opening-motion.md)). Actual system Reduce Motion toggle and instrumented frame pacing remain open; offer alternative directions if visual confidence is insufficient.

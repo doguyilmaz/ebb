@@ -15,12 +15,12 @@ struct BrewPackageVersions: View {
 
     var body: some View {
         let versions = BrewVersionPresentation(package)
+        let status = BrewPackageStatus(package, activity: activity, historical: historicalPackage)
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(activity?.title ?? (historicalPackage ? "Earlier package record" : package.status))
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(statusColor)
+                Text(status.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(nsColor: status.color))
+                    .lineLimit(2).layoutPriority(1).help(status.title)
                 Spacer(minLength: 0)
-                Text(package.kind.title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 Button { showingFullVersions = true } label: { Text("Full versions…").foregroundStyle(EbbTheme.tide) }
                     .buttonStyle(.borderless).font(.system(size: 13)).fixedSize()
                     .popover(isPresented: $showingFullVersions) { fullVersions(versions) }
@@ -37,12 +37,6 @@ struct BrewPackageVersions: View {
             .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(EbbTheme.line, lineWidth: 0.5))
             .accessibilityElement(children: .contain).accessibilityLabel("Package versions")
-    }
-
-    private var statusColor: Color {
-        if let activity { return activity.needsAttention ? EbbTheme.orange : EbbTheme.tide }
-        if historicalPackage { return EbbTheme.secondary }
-        return package.outdated == true && !package.selfUpdating ? EbbTheme.orange : EbbTheme.tide
     }
 
     private func fullVersions(_ versions: BrewVersionPresentation) -> some View {

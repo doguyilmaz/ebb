@@ -74,6 +74,28 @@ struct AppUpdatesTests {
         #expect(state.selected?.token == "studio-0")
     }
 
+    @Test func retainedReviewActionCannotFollowAnIdenticalPackageToAnotherInstallation() async throws {
+        let arm = BrewInstallation.appleSilicon, intel = BrewInstallation.intel
+        let first = try AppUpdateFixture.inventory(count: 12, executable: arm.executable)
+        let second = try AppUpdateFixture.inventory(count: 12, executable: intel.executable)
+        var installation = arm
+        var preparations = 0
+        let catalog = BrewState(read: { installation == arm ? first : second }, prepare: { package in
+            preparations += 1
+            return BrewReview(executable: installation.executable, package: package)
+        }, performWithProgress: { _, _ in second }, discover: { BrewInstallation.allCases }, choose: { installation = $0 })
+        let store = BrewFixture.store(catalog)
+        store.showAppsPage(.library)
+        await catalog.read()
+        let app = try #require(store.appUpdates.packages.first { $0.canUpgrade })
+        await catalog.switchInstallation(intel)
+        #expect(store.appUpdates.installedPackage(app.id) == app)
+        await store.reviewAppUpdate(app, from: arm.executable)
+        #expect(preparations == 0 && catalog.review == nil && store.appsState.page == .library)
+        await store.reviewAppUpdate(app, from: intel.executable)
+        #expect(preparations == 1 && catalog.review?.executable == intel.executable && store.appsState.page == .updates)
+    }
+
     @Test func removedAppResultSurvivesOtherPackageWorkAndNeverFollowsASameNamedAppAcrossInstallations() async throws {
         let arm = BrewInstallation.appleSilicon
         let intel = BrewInstallation.intel
@@ -137,7 +159,7 @@ struct AppUpdatesTests {
         let earlier = try #require(store.appUpdates.packages.first { $0.token == "studio-3" })
         inventory = after
         await catalog.read()
-        await store.reviewAppUpdate(earlier)
+        await store.reviewAppUpdate(earlier, from: before.executable)
         #expect(catalog.review == nil && store.section == .homebrew)
     }
     @Test func updatesPageDoesNotFetchTheScannedLibraryAndIntakeReturnsToTheLibrary() async throws {
@@ -155,7 +177,7 @@ struct AppUpdatesTests {
         await catalog.read(); let package = try #require(store.appUpdates.packages.first { $0.canUpgrade })
         PaletteDestination.appUpdates.perform(in: store)
         #expect(store.section == .apps && store.appsState.page == .updates)
-        await store.reviewAppUpdate(package)
+        await store.reviewAppUpdate(package, from: catalog.inventory?.executable ?? "")
         #expect(catalog.review?.package?.id == package.id && store.appUpdates.selected?.id == package.id)
         store.section = .homebrew; #expect(catalog.review == nil)
     }

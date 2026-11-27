@@ -46,15 +46,9 @@ final class BrewPackageCell: NSTableCellView {
         updateStatus(for: package, activity: activity)
     }
     func updateStatus(for package: BrewPackage, activity: BrewPackageActivity?) {
-        if let activity, activity.packageID == package.id {
-            status.stringValue = activity.title
-            status.textColor = activity.needsAttention ? EbbTheme.nativeOrange : EbbTheme.nativeTide
-        } else {
-            let updateBlock = package.reportsUpdate ? package.upgradeBlock : nil
-            status.stringValue = updateBlock?.title ?? package.status
-            status.textColor = updateBlock != nil ? EbbTheme.nativeOrange
-                : package.canUpgrade ? EbbTheme.nativeTide : .secondaryLabelColor
-        }
+        let presentation = BrewPackageStatus(package, activity: activity)
+        status.stringValue = presentation.title
+        status.textColor = presentation.color
         toolTip = package.name + " · " + package.token + " · " + versionSummary + " · " + status.stringValue
         setAccessibilityLabel(toolTip)
     }

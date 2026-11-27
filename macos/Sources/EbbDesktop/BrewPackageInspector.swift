@@ -23,12 +23,16 @@ struct BrewPackageInspector: View {
                         VStack(alignment: .leading, spacing: 7) {
                             Text(package.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                                 .help(package.name).textSelection(.enabled).accessibilityAddTraits(.isHeader)
-                            Text(package.token).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
-                                .lineLimit(2).truncationMode(.middle).help(package.token).textSelection(.enabled)
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(package.token).lineLimit(2).truncationMode(.middle)
+                                    .help(package.token).textSelection(.enabled)
+                                Text("·").accessibilityHidden(true)
+                                Text(package.isApplicationCask ? "App package" : package.kind.title).fixedSize()
+                            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                         }
                     }
                     BrewPackageVersions(package: package, earlierInventory: needsRead || inventoryShowsEarlierRead, historicalPackage: !installed,
-                                        activity: activity?.packageID == package.id ? activity : nil)
+                                        activity: activity)
                     if !package.summary.isEmpty {
                         BrewPackageDescription(text: package.summary)
                     }
@@ -36,8 +40,12 @@ struct BrewPackageInspector: View {
                         Text("This package has its own updater. Homebrew’s installed version can differ from the app’s current version.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                     }
                     if let cask = package.cask {
-                        if !cask.locationsComplete { Text("Homebrew didn’t report all application locations. Refresh its catalog and read the inventory again before reviewing an update.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
-                        if !cask.hasChecksum { Text("This cask has no published SHA-256 checksum. Use the app’s updater or Homebrew directly; ebb requires a checksum for cask updates.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
+                        if !cask.locationsComplete && waitingUpdate != .unknownCaskLocations {
+                            Text("Homebrew didn’t report all application locations.").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+                        }
+                        if !cask.hasChecksum && waitingUpdate != .missingChecksum {
+                            Text("Homebrew didn’t publish a checksum for this package.").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+                        }
                         if !cask.applicationPaths.isEmpty { BrewApplicationLocations(paths: cask.applicationPaths, reveal: reveal) }
                         if cask.usesInstaller || cask.usesScripts { Text("This package includes installer or script steps. Dependencies and services can also change.").font(.system(size: 14)).foregroundStyle(EbbTheme.secondary) }
                         if let notes = cask.notes, !notes.isEmpty { Button("Package notes…") { showNotes = true }.font(.system(size: 13)).popover(isPresented: $showNotes) { BrewPackageNotes(text: notes) } }
@@ -71,7 +79,7 @@ struct BrewPackageInspector: View {
     }
 
     private var canChange: Bool { enabled && installed && !needsRead }
-    private var waitingUpdate: BrewUpgradeBlock? { package.reportsUpdate ? package.upgradeBlock : nil }
+    private var waitingUpdate: BrewUpgradeBlock? { installed ? package.reportedUpgradeBlock : nil }
     private var footerTitle: String {
         if needsRead { return "Read inventory again to review a change" }
         if !installed { return hasInventory ? "Absent from the latest inventory" : "No current inventory to check" }

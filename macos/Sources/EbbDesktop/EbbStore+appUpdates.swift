@@ -7,8 +7,9 @@ extension EbbStore {
         appsState.page = page
         section = .apps
     }
-    func reviewAppUpdate(_ package: BrewPackage) async {
-        guard !working, status?.sandboxed == false, !brewState.inventoryNeedsRefresh,
+    func reviewAppUpdate(_ package: BrewPackage, from executable: String) async {
+        guard !working, status?.sandboxed == false, !brewState.inventoryNeedsRefresh, package.canUpgrade,
+              brewState.inventory?.executable == executable,
               appUpdates.installedPackage(package.id) == package else { return }
         showAppsPage(.updates); appUpdates.show(package.id)
         await brewState.prepare(package)

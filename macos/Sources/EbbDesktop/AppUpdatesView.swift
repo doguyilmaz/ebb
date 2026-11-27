@@ -68,7 +68,13 @@ struct AppUpdatesView: View {
                     }
                 } else {
                     EmptyState(title: emptyTitle, message: emptyMessage, symbol: "arrow.down.app") {
-                        if state.hasInventory && state.filter == .updates { Button("Show managed apps") { state.filter = .managed } }
+                        if state.hasInventory && state.filter == .updates {
+                            if state.updateScope != .all && state.reportedCount > 0 && state.query.isEmpty {
+                                Button("Show reported updates") { state.showUpdates(.all) }
+                            } else {
+                                Button("Show managed apps") { state.filter = .managed }
+                            }
+                        }
                     }
                 }
             }
@@ -93,11 +99,15 @@ struct AppUpdatesView: View {
 
     private var appList: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                EbbSearchField(prompt: "Find a managed app", text: $state.query)
-                Picker("Show app updates", selection: $state.filter) {
-                    ForEach(AppUpdateFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.labelsHidden().frame(width: 148)
+            VStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    EbbSearchField(prompt: "Find an app", text: $state.query)
+                    Picker("Show app updates", selection: $state.filter) {
+                        ForEach(AppUpdateFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }.labelsHidden().frame(width: 148)
+                }
+                BrewUpdateScopeBar(counts: state.updateCounts, selection: state.filter == .updates ? state.updateScope : nil,
+                                   earlierInventory: catalog.inventoryShowsEarlierRead, select: state.showUpdates)
             }.padding(.horizontal, 18).padding(.vertical, 9)
             WorkspaceDivider()
             BrewPackageList(state: state, revealRequest: listRevealRequest, activity: catalog.packageActivity)
@@ -152,10 +162,20 @@ struct AppUpdatesView: View {
         return catalog.statusTitle
     }
 
-    private var emptyTitle: String { !state.hasInventory ? "App updates, without a disk scan" : state.listing.isEmpty && !state.query.isEmpty ? "No matching managed apps" : state.filter == .updates ? "No app updates reported" : "No managed apps reported" }
+    private var emptyTitle: String {
+        if !state.hasInventory { return "App updates, without a disk scan" }
+        if state.listing.isEmpty && !state.query.isEmpty { return "No matching managed apps" }
+        if state.filter == .managed { return "No managed apps reported" }
+        switch state.updateScope {
+        case .all: return "No app updates reported"
+        case .reviewable: return "No reviewable app updates"
+        case .needsAttention: return "No app updates need attention"
+        }
+    }
     private var emptyMessage: String {
         if !state.hasInventory { return "Read Homebrew’s installed versions or review a check for new update information. Homebrew may fetch missing metadata." }
         if !state.query.isEmpty { return "Try another app name, version or location." }
+        if state.updateScope != .all && state.reportedCount > 0 { return "Other updates are available under Reported." }
         return "This view uses Homebrew’s available information. Apps that update themselves may already be current; other update sources aren’t checked here."
     }
 }
