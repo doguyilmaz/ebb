@@ -35,16 +35,39 @@ final class NativeFileHeaderView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let table else { return }
+        // A column rect includes its share of the gaps, while a row label
+        // starts inside the cell and has the native text field padding.
+        let cellTextInset = table.intercellSpacing.width / 2 + 2
         for (index, column) in table.tableColumns.enumerated() where !column.title.isEmpty && !column.isHidden {
-            let rect = convert(table.rect(ofColumn: index), from: table)
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor]
+            let rect = convert(table.rect(ofColumn: index), from: table).insetBy(dx: cellTextInset, dy: 0)
+            let active = column.identifier.rawValue == sortColumn
+            let color = active ? EbbTheme.nativeTide : NSColor.secondaryLabelColor
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 12, weight: active ? .semibold : .medium),
+                .foregroundColor: color,
+            ]
             let title = NSAttributedString(string: column.title, attributes: attributes)
+            let titleWidth = title.size().width
             let trailing = ["size", "files"].contains(column.identifier.rawValue)
-            let x = index == 0 ? rect.minX + 72 : trailing ? rect.maxX - title.size().width - 20 : rect.minX + 14
+            let x: CGFloat
+            if trailing { x = rect.maxX - titleWidth - NativeFileColumnLayout.numericTrailing }
+            else {
+                let inset = index == 0 ? NativeFileColumnLayout.nameLeading : NativeFileColumnLayout.modifiedLeading
+                x = rect.minX + inset
+            }
             title.draw(at: CGPoint(x: x, y: 10))
-            if column.identifier.rawValue == sortColumn {
-                NSImage(systemSymbolName: ascending ? "chevron.up" : "chevron.down", accessibilityDescription: nil)?
-                    .draw(in: CGRect(x: x + title.size().width + 6, y: 13, width: 8, height: 8))
+            if active {
+                let arrowX = trailing ? x - 14 : x + titleWidth + 6
+                let chevron = NSBezierPath()
+                let outerY: CGFloat = ascending ? 19 : 15
+                chevron.move(to: CGPoint(x: arrowX, y: outerY))
+                chevron.line(to: CGPoint(x: arrowX + 3.5, y: ascending ? 15 : 19))
+                chevron.line(to: CGPoint(x: arrowX + 7, y: outerY))
+                chevron.lineWidth = 1.4
+                chevron.lineCapStyle = .round
+                chevron.lineJoinStyle = .round
+                color.setStroke()
+                chevron.stroke()
             }
         }
         let pixel = 1 / (window?.backingScaleFactor ?? 1)

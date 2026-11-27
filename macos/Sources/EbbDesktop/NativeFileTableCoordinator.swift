@@ -35,11 +35,9 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     var basePath = "" {
         didSet {
             guard basePath != oldValue else { return }
-            baseLocationName = DiskFormat.locationName(basePath)
             basePrefix = basePath.isEmpty || basePath.hasSuffix("/") ? basePath : basePath + "/"
         }
     }
-    private var baseLocationName = DiskFormat.locationName("")
     private var basePrefix = ""
     weak var table: NativeFileTableView?
     weak var header: NativeFileHeaderView?
@@ -145,7 +143,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 newDetail = showsCountColumn ? "" : "\(item.files.formatted()) \(item.files == 1 ? "file" : "files")"
             } else {
                 let parent = parentPath(of: item.path)
-                newDetail = parent == basePath ? baseLocationName
+                newDetail = parent == basePath ? ""
                     : !basePrefix.isEmpty && parent.hasPrefix(basePrefix) ? String(parent.dropFirst(basePrefix.count))
                     : (parent as NSString).abbreviatingWithTildeInPath
             }
@@ -180,6 +178,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
                 button.imagePosition = .imageOnly
                 button.target = self
                 button.action = #selector(revealRow(_:))
+                button.toolTip = "Show in Finder"
             }
             button.filePath = item.path
             button.isEnabled = isInteractive && allowsLiveFileActions()
@@ -188,7 +187,8 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         }
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? NativeFileValueCell ?? NativeFileValueCell()
         cell.identifier = id
-        cell.leadingInset = id.rawValue == "modified" ? 14 : 4
+        cell.leadingInset = id.rawValue == "modified" ? NativeFileColumnLayout.modifiedLeading : 4
+        cell.reservesSecondaryLine = true
         cell.setSizeShare(id.rawValue == "size" && listedBytes > 0 ? Double(item.alloc) / listedBytes : nil)
         let field = cell.value
         field.font = ["size", "files"].contains(id.rawValue) ? .monospacedDigitSystemFont(ofSize: 14, weight: id.rawValue == "size" ? .medium : .regular) : .systemFont(ofSize: 14)

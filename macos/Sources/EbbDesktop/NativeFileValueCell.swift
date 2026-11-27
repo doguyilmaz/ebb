@@ -5,7 +5,8 @@ final class NativeFileValueCell: NSTableCellView {
     let value = NSTextField(labelWithString: "")
     private(set) var share: NSTextField?
     var leadingInset: CGFloat = 4 { didSet { if oldValue != leadingInset { needsLayout = true } } }
-    var trailingInset: CGFloat = 4 { didSet { if oldValue != trailingInset { needsLayout = true } } }
+    var trailingInset = NativeFileColumnLayout.numericTrailing { didSet { if oldValue != trailingInset { needsLayout = true } } }
+    var reservesSecondaryLine = false { didSet { if oldValue != reservesSecondaryLine { needsLayout = true } } }
     override init(frame: NSRect) {
         super.init(frame: frame)
         value.lineBreakMode = .byTruncatingTail
@@ -53,7 +54,8 @@ final class NativeFileValueCell: NSTableCellView {
         super.layout()
         let width = max(0, bounds.width - leadingInset - trailingInset)
         let center = floor(bounds.midY)
-        value.place(x: leadingInset, baseline: share?.isHidden == false ? center + 8 : center - 4, width: width, height: 20)
+        let offset = reservesSecondaryLine || share?.isHidden == false ? NativeFileColumnLayout.primaryBaselineOffset : -4
+        value.place(x: leadingInset, baseline: center + offset, width: width, height: 20)
         share?.place(x: leadingInset, baseline: center - 14, width: width, height: 18)
     }
 }

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.451 /697** aligns Browse file metadata and numeric headings, keeps the sorted column legible in both appearances, and shows relative folder captions where they distinguish files. [Paired renders, tests and timing](qa/native-browse-table-alignment-697.md).
+
 Checkpoint **0.8.450 /696** keeps Browse's window footer tied to the scan location while the heading and file table stay with the displayed folder. The footer stays pixel-identical on a held file read even if the destination map has already arrived. [Verification and comparison](qa/native-browse-file-cancel-695.md#scan-location-in-the-window-footer).
 
 Checkpoint **0.8.449 /695** adds **Stay here** to pending Browse List and Large files navigation. The previous verified rows become interactive again, including when the destination map has already finished. A cancelled or superseded read cannot take over the table. [Verification and foreground limits](qa/native-browse-file-cancel-695.md).

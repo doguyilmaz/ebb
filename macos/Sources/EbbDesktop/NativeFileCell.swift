@@ -31,7 +31,9 @@ final class NativeFileCell: NSTableCellView {
         protectedMark.frame = check.frame
         symbol.frame = CGRect(x: 41, y: 19, width: 20, height: 20)
         detail.isHidden = detail.stringValue.isEmpty
-        name.place(x: 72, baseline: detail.isHidden ? center - 4 : center + 8, width: max(0, bounds.width - 82), height: 20)
-        detail.place(x: 72, baseline: center - 14, width: max(0, bounds.width - 82), height: 18)
+        let leading = NativeFileColumnLayout.nameLeading
+        let width = max(0, bounds.width - leading - 10)
+        name.place(x: leading, baseline: center + NativeFileColumnLayout.primaryBaselineOffset, width: width, height: 20)
+        detail.place(x: leading, baseline: center - 14, width: width, height: 18)
     }
 }
