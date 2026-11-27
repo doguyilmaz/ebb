@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.425 /671** keeps All copies selection in step with deliberate comparison navigation. The native list reveals an offscreen compared row and stays put when it already fits. A foreground 32-copy run verified arrows, the filter match, round-trip selection in Groups and the exact 30 proposed and two kept review paths. [Verification and limits](qa/native-duplicate-comparison-selection-671.md).
+
 Checkpoint **0.8.423 /669** keeps the verified Browse file list and its folder heading visible while a new folder’s rows load, even after the new chart arrives. The prior rows remain read-only with the destination named in the toolbar. The prepared app verified the held live List transition and return to the parent. [Verification and limits](qa/native-browse-file-handoff-669.md).
 
 Checkpoint **0.8.419 /665** shows the four default Edge channel registrations in Apps. Exact system-wide and earlier app-path registrations are kept with an explanation. A signed foreground run verified the Edge Beta detail and selection continuity, and the bundled helper moved and restored only its reviewed fixture file. [Verification and limits](qa/native-browser-registrations-665.md).
@@ -720,6 +722,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 671 selects and reveals the actual compared path in All copies after arrows, a filter-match action, or a return from Groups. The same 32-copy prepared fixture verifies the preview, proposed paths and that the discarded review leaves every source file intact. [Evidence and limits](qa/native-duplicate-comparison-selection-671.md).
 
 - [x] Build 612 allows individual copies to stay in place while other extras enter review. The packaged folder fixture verifies one selected PNG and one selected PDF, both exact retained paths per match, and byte-for-byte Undo. The previous helper refuses the new request shape. [Verification and scope](qa/native-exact-copy-review-612.md).
 - [x] Build 613 shows Trash targets and retained copies directly in duplicate review. The proposed counts stay visible. Kept-location search preserves the active review, and Escape returns to the Trash scope and its confirmation state. [Verification and scope](qa/native-duplicate-review-outcomes-613.md).

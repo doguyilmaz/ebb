@@ -59,6 +59,11 @@ final class DuplicateComparisonTests: XCTestCase {
         XCTAssertEqual(opened, 1)
         XCTAssertEqual(choices.comparison(in: second)?.path, second.copies[2].path)
         XCTAssertTrue(choices.kept.isEmpty)
+        let comparison = DuplicateOutlineCoordinator(choices: choices)
+        comparison.showsGroups = false
+        let comparisonScroll = DuplicateFilesOutline.makeScrollView(coordinator: comparison)
+        comparison.update([second])
+        XCTAssertEqual((comparisonScroll.documentView as? DuplicateOutlineView)?.selectedRow, 2)
         coordinator.openComparison = { false }
         XCTAssertFalse(coordinator.compareCurrent())
         XCTAssertEqual(opened, 1)
@@ -249,6 +254,92 @@ final class DuplicateComparisonTests: XCTestCase {
         choices.stepComparison(in: match, forward: true, revision: revision)
         XCTAssertTrue(choices.compared.isEmpty)
         XCTAssertTrue(choices.kept.isEmpty)
+    }
+
+    func testComparisonArrowsRevealTheExactCopyWithoutChangingTheReviewOrMovingVisibleRows() throws {
+        let choices = DuplicateChoices(), match = group(1, count: 120)
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.showsGroups = false
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 680, height: 280),
+            styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let revision = choices.resultRevision
+        choices.keep(match.copies[0].path, in: match)
+        choices.includeCopy(false, path: match.copies[3].path, in: match, revision: revision)
+        coordinator.update([match])
+        scroll.layoutSubtreeIfNeeded()
+        table.selectRowIndexes([2], byExtendingSelection: false)
+        let pastComparison = table.rect(ofRow: 65).minY
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: pastComparison))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        XCTAssertFalse(table.visibleRect.intersects(table.rect(ofRow: 3)))
+
+        choices.stepComparison(in: match, forward: true, revision: revision)
+        coordinator.update([match])
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(choices.comparison(in: match)?.path, match.copies[3].path)
+        XCTAssertEqual(table.selectedRow, 3)
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 3)))
+        let compared = try XCTUnwrap(table.view(atColumn: 0, row: 3, makeIfNecessary: true) as? DuplicateCopyRowCell)
+        XCTAssertFalse(compared.comparisonMarker.isHidden)
+
+        let nearComparison = table.rect(ofRow: 2).minY
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: nearComparison))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        let origin = scroll.contentView.bounds.origin
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 4)))
+        choices.stepComparison(in: match, forward: true, revision: revision)
+        coordinator.update([match])
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.selectedRow, 4)
+        XCTAssertEqual(scroll.contentView.bounds.origin, origin)
+        XCTAssertEqual(choices.kept[match.id], match.copies[0].path)
+        XCTAssertEqual(choices.leftCopies[match.id], [match.copies[3].path])
+
+        let hit = DuplicateFilterHit(first: match.copies[88].path, second: nil)
+        choices.followFilter(in: match, revision: revision, filterHit: hit)
+        coordinator.update([match], filterHits: [match.id: hit])
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.selectedRow, 88)
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 88)))
+        XCTAssertNil(choices.compared[match.id])
+        XCTAssertEqual(choices.leftCopies[match.id], [match.copies[3].path])
+
+        choices.requestComparisonReveal(in: match, revision: revision, filterHit: hit)
+        choices.resetResultChoices(for: .init(root: "/SampleDisk", time: "new", groups: [match]))
+        XCTAssertNil(choices.takeComparisonReveal(for: match.id))
+    }
+
+    func testMountedComparisonDeliversTheNewCardPathToItsNativeOutline() async throws {
+        let match = group(1, count: 48)
+        let choices = DuplicateChoices()
+        choices.compare(match.copies[2].path, in: match)
+        let result = DuplicateResult(root: "/SampleDisk", time: "2026-11-26T10:00:00Z", groups: [match])
+        let (host, window) = AppLibraryFixture.mount(
+            DuplicateComparisonWorkspace(result: result, matches: [match], choices: choices, reveal: { _ in }),
+            size: CGSize(width: 1112, height: 700))
+        defer { window.contentView = nil }
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: table.rect(ofRow: 24).minY))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        XCTAssertFalse(table.visibleRect.intersects(table.rect(ofRow: 3)))
+
+        choices.stepComparison(in: match, forward: true, revision: choices.resultRevision)
+        for _ in 0..<30 {
+            host.layoutSubtreeIfNeeded()
+            if table.selectedRow == 3, table.visibleRect.contains(table.rect(ofRow: 3)) { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+        XCTAssertEqual(table.selectedRow, 3)
+        XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 3)))
+        let cell = try XCTUnwrap(table.view(atColumn: 0, row: 3, makeIfNecessary: true) as? DuplicateCopyRowCell)
+        XCTAssertFalse(cell.comparisonMarker.isHidden)
     }
 
     func testKeepingTheComparedThirdCopyLeavesThePreviousKeeperInView() throws {

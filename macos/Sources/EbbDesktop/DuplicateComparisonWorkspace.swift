@@ -112,7 +112,7 @@ struct DuplicateComparisonWorkspace: View {
                         }
                         Spacer()
                         if let filterPath = filterHit?.comparisonPath(keeping: keeper.path), filterPath != other.path {
-                            Button("Compare filter match") { choices.followFilter(in: group, revision: revision) }
+                            Button("Compare filter match") { choices.followFilter(in: group, revision: revision, filterHit: filterHit) }
                                 .buttonStyle(.borderless).font(EbbTheme.caption).foregroundStyle(EbbTheme.tide)
                                 .fixedSize().disabled(updatingMatches).help(filterPath)
                                 .accessibilityIdentifier("duplicates.compare-filter-match")
@@ -126,7 +126,7 @@ struct DuplicateComparisonWorkspace: View {
                     }.frame(width: contentWidth, height: 20).padding(.top, spacing)
                     if showsOutline {
                         DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                            root: result.root, filterHits: filterHits, supportsCopyReview: supportsCopyReview,
+                            comparisonCardPath: other.path, root: result.root, filterHits: filterHits, supportsCopyReview: supportsCopyReview,
                             canChangeCopyReview: canChangeReviewScope)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
@@ -140,7 +140,7 @@ struct DuplicateComparisonWorkspace: View {
                                 .accessibilityHidden(showsExpandedCopies)
                             if showsExpandedCopies {
                                 DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                                    revealComparisonOnMount: true, root: result.root, filterHits: filterHits,
+                                    revealComparisonOnMount: true, comparisonCardPath: other.path, root: result.root, filterHits: filterHits,
                                     supportsCopyReview: supportsCopyReview, canChangeCopyReview: canChangeReviewScope)
                                     .frame(width: contentWidth, height: previewHeight)
                             }

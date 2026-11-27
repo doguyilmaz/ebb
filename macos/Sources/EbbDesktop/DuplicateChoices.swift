@@ -37,6 +37,7 @@ final class DuplicateChoices: ObservableObject {
     var scrollPosition: CGFloat = 0
     var comparisonScrollPositions: [String: CGFloat] = [:]
     private var groupHandoff: GroupHandoff?
+    private var comparisonReveal: (groupID: String, copyPath: String)?
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
 
@@ -45,6 +46,7 @@ final class DuplicateChoices: ObservableObject {
     func resetResultChoices(for result: DuplicateResult? = nil) {
         resultRevision &+= 1
         groupHandoff = nil
+        comparisonReveal = nil
         if !kept.isEmpty { kept.removeAll() }
         if !skippedGroups.isEmpty { skippedGroups.removeAll() }
         if !leftCopies.isEmpty { leftCopies.removeAll() }
@@ -73,6 +75,7 @@ final class DuplicateChoices: ObservableObject {
     func handoffToGroups(_ matches: [DuplicateGroup], filterHits: [String: DuplicateFilterHit] = [:], revision: Int) {
         guard revision == resultRevision else { return }
         groupHandoff = nil
+        comparisonReveal = nil
         guard let index = visibleMatchIndex(in: matches) else { return }
         let group = matches[index]
         groupHandoff = .init(groupID: group.id, copyPath: comparison(in: group, filterHit: filterHits[group.id])?.path)
@@ -82,6 +85,17 @@ final class DuplicateChoices: ObservableObject {
     func takeGroupHandoff() -> GroupHandoff? {
         defer { groupHandoff = nil }
         return groupHandoff
+    }
+
+    func requestComparisonReveal(in group: DuplicateGroup, revision: Int, filterHit: DuplicateFilterHit? = nil) {
+        guard revision == resultRevision else { return }
+        comparisonReveal = comparison(in: group, filterHit: filterHit).map { (group.id, $0.path) }
+    }
+
+    func takeComparisonReveal(for groupID: String?) -> String? {
+        defer { comparisonReveal = nil }
+        guard let comparisonReveal, comparisonReveal.groupID == groupID else { return nil }
+        return comparisonReveal.copyPath
     }
 
     func include(_ included: Bool, group: DuplicateGroup, revision: Int) {
@@ -142,13 +156,15 @@ final class DuplicateChoices: ObservableObject {
     func stepComparison(in group: DuplicateGroup, forward: Bool, revision: Int, filterHit: DuplicateFilterHit? = nil) {
         guard revision == resultRevision, let pair = comparisonPair(in: group, filterHit: filterHit),
               let path = forward ? pair.nextPath : pair.previousPath else { return }
+        comparisonReveal = (group.id, path)
         focus(group, copy: path)
     }
 
-    func followFilter(in group: DuplicateGroup, revision: Int) {
+    func followFilter(in group: DuplicateGroup, revision: Int, filterHit: DuplicateFilterHit? = nil) {
         guard revision == resultRevision else { return }
         if compared[group.id] != nil { compared.removeValue(forKey: group.id) }
         focus(group)
+        requestComparisonReveal(in: group, revision: revision, filterHit: filterHit)
     }
 
     private func comparisonIndex(in group: DuplicateGroup, keeping keeper: String?, preferred: String?, filterHit: DuplicateFilterHit?) -> Int? {

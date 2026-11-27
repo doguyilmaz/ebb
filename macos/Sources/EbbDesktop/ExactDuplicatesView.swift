@@ -40,6 +40,9 @@ struct ExactDuplicatesView: View {
                             if comparison && !value {
                                 let ready = ownsProjection(presentation.reviewRequest) ? visible : []
                                 choices.handoffToGroups(ready, filterHits: current.filterHits, revision: resultRevision)
+                            } else if !comparison && value, ownsProjection(presentation.reviewRequest),
+                                      let group = visible.first(where: { $0.id == choices.selectedGroupID }) {
+                                choices.requestComparisonReveal(in: group, revision: resultRevision, filterHit: current.filterHits[group.id])
                             }
                             comparison = value
                         } label: {
@@ -129,7 +132,12 @@ struct ExactDuplicatesView: View {
                     HStack(spacing: 14) {
                         if result?.referencePath == nil { DuplicateResultControls(choices: choices, horizontal: true) }
                         else { Spacer(minLength: 0) }
-                        Button("Compare selected match") { _ = openComparison(presentation.reviewRequest) }
+                        Button("Compare selected match") {
+                            if openComparison(presentation.reviewRequest),
+                               let group = visible.first(where: { $0.id == choices.selectedGroupID }) {
+                                choices.requestComparisonReveal(in: group, revision: resultRevision, filterHit: current.filterHits[group.id])
+                            }
+                        }
                             .buttonStyle(EbbButtonStyle(tone: .secondary))
                             .disabled(presentation.updating || !visible.contains { $0.id == choices.selectedGroupID })
                             .help("Open the selected group and its copies in Compare. Press Return from a group or copy row.")

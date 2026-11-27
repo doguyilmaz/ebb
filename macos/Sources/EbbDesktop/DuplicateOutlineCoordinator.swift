@@ -51,7 +51,8 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         }.store(in: &choiceObservations)
     }
 
-    func update(_ groups: [DuplicateGroup], root: String? = nil, filterHits: [String: DuplicateFilterHit] = [:]) {
+    func update(_ groups: [DuplicateGroup], root: String? = nil, filterHits: [String: DuplicateFilterHit] = [:],
+                comparisonCardPath: String? = nil) {
         let rootChanged = self.root != root
         let previousHits = self.filterHits
         let changedScope = skippedGroups.symmetricDifference(choices.skippedGroups)
@@ -61,8 +62,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         let handoff = showsGroups ? choices.takeGroupHandoff().flatMap { transfer in
             transfer.groupID == choices.selectedGroupID && groups.contains { $0.id == transfer.groupID } ? transfer : nil
         } : nil
-        if self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
-            presentedRevision != choices.resultRevision || handoff != nil {
+        let requestedCopy = showsGroups ? nil : choices.takeComparisonReveal(for: groups.first?.id)
+        let reload = self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
+            presentedRevision != choices.resultRevision || handoff != nil
+        if reload {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
             let anchor = mountedGroups ? readingAnchor() : nil
             let selection = mountedGroups ? selectedNode?.rowIdentity : nil
@@ -118,11 +121,6 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 if handoff != nil { scroll?.revealRow = selectedRow }
             } else {
                 scroll?.restorePosition = groups.first.flatMap { choices.comparisonScrollPositions[$0.id] } ?? 0
-                if revealComparisonOnMount, case let .copy(_, comparisonPath)? = comparisonRow, let group = groups.first,
-                   let row = group.copies.firstIndex(where: { $0.path == comparisonPath }) {
-                    table?.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-                    scroll?.revealRow = row
-                }
             }
             scroll?.needsLayout = true
             updating = false
@@ -149,6 +147,20 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
         }
         refreshVisibleChoices()
+        if !showsGroups, requestedCopy != nil || (reload && revealComparisonOnMount) {
+            revealComparedRow(requestedCopy, cardPath: comparisonCardPath)
+        }
+    }
+
+    private func revealComparedRow(_ requestedCopy: String?, cardPath: String?) {
+        guard let table, let scroll, case let .copy(_, path)? = comparisonRow,
+              requestedCopy == nil || requestedCopy == path, cardPath == nil || cardPath == path,
+              let group = groups.first, let row = group.copies.firstIndex(where: { $0.path == path }) else { return }
+        updating = true
+        table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        updating = false
+        scroll.revealRow = row
+        scroll.needsLayout = true
     }
 
     func didScroll(_ y: CGFloat) {
@@ -183,6 +195,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func row(for id: DuplicateOutlineNode.RowIdentity) -> Int? {
         guard let table else { return nil }
+        if !presentedGroups, case let .copy(groupID, path) = id, let group = groups.first, group.id == groupID {
+            return group.copies.firstIndex { $0.path == path }
+        }
         let groupID: String
         switch id {
         case .group(let group), .copy(let group, _): groupID = group
@@ -212,8 +227,10 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     func compareCurrent() -> Bool {
         guard presentedGroups, let openComparison, let node = selectedNode,
+              let revision = presentedRevision,
               let (group, copy) = currentSelection(node), openComparison() else { return false }
         choices.focus(group, copy: copy?.path)
+        choices.requestComparisonReveal(in: group, revision: revision, filterHit: filterHits[group.id])
         return true
     }
 
@@ -359,17 +376,24 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private func refreshVisibleChoices(comparing compared: [String: String]? = nil) {
         let previousComparison = comparisonRow
         updateComparisonRow(comparing: compared)
-        guard compared == nil || previousComparison != comparisonRow, let table else { return }
+        guard let table else { return }
+        if previousComparison != comparisonRow {
+            // AppKit may retain either row while it is outside the viewport.
+            for identity in [previousComparison, comparisonRow].compactMap({ $0 }) {
+                guard let row = row(for: identity),
+                      let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell else { continue }
+                cell.comparisonMarker.isHidden = identity != comparisonRow
+            }
+        }
+        guard compared == nil else { return }
         let visible = table.rows(in: table.visibleRect)
         guard visible.location != NSNotFound else { return }
         for row in visible.location..<visible.upperBound {
             guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell,
                   let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
-            if compared == nil {
-                configure(cell.keepCell.button, node: node)
-                configureReview(cell, node: node)
-                cell.metadataCell.updateSavings(for: copy, disposition: disposition(for: copy, in: groupID))
-            }
+            configure(cell.keepCell.button, node: node)
+            configureReview(cell, node: node)
+            cell.metadataCell.updateSavings(for: copy, disposition: disposition(for: copy, in: groupID))
             cell.comparisonMarker.isHidden = node.rowIdentity != comparisonRow
         }
     }

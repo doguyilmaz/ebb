@@ -12,6 +12,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     var showsGroups = true
     var startsCollapsed = false
     var revealComparisonOnMount = false
+    var comparisonCardPath: String?
     var root: String?
     var openComparison: (() -> Bool)?
     var filterHits: [String: DuplicateFilterHit] = [:]
@@ -30,7 +31,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         context.coordinator.openComparison = openComparison
         context.coordinator.supportsCopyReview = supportsCopyReview
         context.coordinator.canChangeCopyReview = canChangeCopyReview
-        context.coordinator.update(groups, root: root, filterHits: filterHits)
+        context.coordinator.update(groups, root: root, filterHits: filterHits, comparisonCardPath: comparisonCardPath)
     }
 
     @available(macOS 13.0, *)
