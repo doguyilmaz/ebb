@@ -559,7 +559,13 @@ struct PlanReviewView: View {
         return PlanReviewItemRow(item: item, showsSafety: showsSafety, showsEffect: actions.tallies.count > 1,
                                  unprocessed: unprocessed, shortLocation: location) {
             Button(detailAction) { EbbMotion.disclose(reduceMotion: reduceMotion) { details = .item(index) } }
-                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).focused($focusedDetailButton, equals: index)
+                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                .focused($focusedDetailButton, equals: index).modifier(QuietFocusStyle())
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(EbbTheme.tide.opacity(focusedDetailButton == index ? 1 : 0), lineWidth: 1)
+                        .padding(-3).allowsHitTesting(false).accessibilityHidden(true)
+                }
                 .accessibilityLabel(detailsLabel)
                 .accessibilityHint(item.path)
         }

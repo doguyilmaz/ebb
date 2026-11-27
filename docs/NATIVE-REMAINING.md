@@ -586,6 +586,10 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 753 uses the shared tide focus color on cleanup review Details without increasing the row height. A same-window pointer comparison verifies the visual change. Space opens the exact file evidence and Escape restores focus to the same row. [Verification and paired captures](qa/native-review-details-focus-753.md).
+
+- [x] Signed build 752 completes the first-use journey on the same 8.1%-free local APFS image in both appearances at default and minimum window sizes. It shows the largest folder, reviews one exact Trash target and returns to the same Rings view and checked file. The 24 captured stages, four payloads and both saved scan files per run are verified. [Live walkthroughs](qa/native-first-use-live-752.md).
+
 - [x] Build 752 identifies the Browse and Clean up sources of a mixed file-detail review. The two held-response replays discard an earlier review if the checked files change or the same detail is reopened. The scrolled native list retains its viewport, selection and keyboard focus. [Verification and limits](qa/native-browse-detail-review-752.md).
 
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
