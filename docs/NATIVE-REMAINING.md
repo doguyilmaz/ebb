@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.460 /706** uses the same installed and catalog versions in Homebrew’s list, inspector and review. The independently reported app version stays labelled, and compact rows preserve the comparison arrow with long versions. [Verification and comparison](qa/native-homebrew-version-sources-706.md).
+
 Checkpoint **0.8.459 /705** keeps the last Homebrew app result available in Apps → Updates after a new inventory read or unrelated package operation. The recorded installation and package bind the return action. [Verification and comparison](qa/native-app-updates-last-result-705.md).
 
 Checkpoint **0.8.458 /704** gives narrow duplicate copy rows more name space and puts the distinguishing directory branch next to each copy in both Compare and Groups. [Verification and comparison](qa/native-duplicate-copy-rows-704.md).
@@ -617,7 +619,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [x] Build 673 keeps pending results tied to the two standard Homebrew installation paths. The picker marks an alternate installation with a result to verify. The native fixture verifies the same formula separately for both paths after failed final reads. [Verification](qa/native-homebrew-installation-recovery-673.md).
 - [x] Build 684 keeps a completed or verification-pending result within reach after a later read. The package link resolves the active installation’s current inventory and retains the Updates filter. [Verification](qa/native-homebrew-last-package-result-684.md).
 - [x] Build 705 adds the installation’s last app result to Apps → Updates and keeps it available after unrelated Homebrew changes. Removed apps open as earlier records with package actions unavailable. [Verification](qa/native-app-updates-last-result-705.md).
-- [ ] Align the compact Homebrew row’s version comparison with the inspector. The app update fixture renders `1.1.0 → 2.0.0` in the list while the package inventory reads `1.0.0` and the reported app version is `1.1.0`. Keep both source labels available.
+- [x] Build 706 aligns package version sources through the update review and verifies that absent targets remain unavailable. The app version stays available under its own label, with bounds and painted text checked separately. [Verification](qa/native-homebrew-version-sources-706.md).
+- [ ] Align Homebrew’s row and inspector status for reviewable, blocked and own-updater cases. The build 706 render shows the same actionable status in teal in the list and amber in the inspector.
 - [ ] Broader Homebrew screen-design acceptance, large inventories/casks/management live journeys, real dual-installation package operations, custom prefixes and measured progress/cancellation/frame pacing remain open.
 - [ ] Complete branding and in-app/menu-bar logo validation at actual sizes. Preserve the liked original identity.
 - [ ] November 17 opening feedback: larger, distinctive ebb loading animation using the liked logo/rings; no artificial launch delay or window/layout jump. Source `54a4771` /374 implements a fixed crescent and counter-rotating original bands; component/lifecycle and scoped live launch checks pass ([evidence](qa/native-opening-motion.md)). Actual system Reduce Motion toggle and instrumented frame pacing remain open; offer alternative directions if visual confidence is insufficient.
@@ -681,6 +684,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Follow-up 375: reproduced the incomplete reference/broad result in a fresh isolated current package. Native controls receive their draw callbacks with valid bounds and clips containing the controls; this rules out missing callbacks for the observed transition, not compositor/capture faults. Explicit per-control clipping also failed a repeated transition and was reverted. The broad profiler recording did not contain the target transition. Native chooser acceptance remains open; exact fixture/API reproduction and preservation are recorded in [the callback investigation](qa/native-duplicate-paint-callbacks.md). No speculative production change remains.
 
 ## 3. Measured performance and resources — open
+
+- [x] Build 706’s launch probe records process and helper CPU, memory and I/O after the in-process mount milestone without Accessibility polling. Three pairs against 705 verify a generated wide saved scan, a settled idle window and helper shutdown. [Measurements and limits](qa/native-homebrew-version-sources-706.md#startup-and-idle-measurement).
 
 The dedicated 673 chart allocation control verifies 80 pointer-driven page changes with stable `leaks` totals and reproduces the reported buildup through AX press actions. The 674 on-demand child experiment repeated the buildup and was reverted. The input-path probe is available for future ownership changes and VoiceOver remains open. [Measurements and reproduction](qa/native-map-accessibility-allocations-674.md).
 

@@ -103,6 +103,16 @@ struct AppUpdatesLayoutTests {
             let footerLabels = ["Last app result", "Other packages", "Open App Store"]
             let footer = try RenderedViewText.frames(in: host, labels: footerLabels)
             for label in footerLabels { #expect(footer[label] != nil) }
+            let currentCell = try #require(table.view(atColumn: 0, row: 0, makeIfNecessary: false) as? BrewPackageCell)
+            #expect(currentCell.installedVersion.stringValue == "1.0.0" && currentCell.catalogVersion.stringValue == "2.0.0")
+            #expect(currentCell.toolTip?.contains("App version reported by Homebrew: 1.1.0") == true)
+            let versionLabels = ["Installed through Homebrew", "Version in catalog", "App version reported by Homebrew", "1.0.0", "1.1.0", "2.0.0"]
+            let inspector = CGRect(x: frame.maxX, y: 0, width: host.bounds.width - frame.maxX, height: host.bounds.height)
+            let renderedVersions = try RenderedViewText.frames(in: host, labels: versionLabels, region: inspector)
+            for label in versionLabels { #expect(renderedVersions[label] != nil) }
+            let rowVersions = ["1.0.0", "2.0.0"]
+            let renderedRow = try RenderedViewText.frames(in: host, labels: rowVersions, region: frame)
+            for label in rowVersions { #expect(renderedRow[label] != nil) }
             try render(host, name: "app-updates-last-result-\(appearance)")
             let context = store.appUpdates.listContext
             store.showAppPackageChange(result)
@@ -110,6 +120,42 @@ struct AppUpdatesLayoutTests {
             #expect(store.appUpdates.selected?.id == target.id && store.appUpdates.selected?.installed == ["2.0.0"])
             #expect(store.appUpdates.query == "studio-6" && store.appUpdates.listContext == context)
             #expect(host.convert(scroll.bounds, from: scroll) == frame && SourcesFixture.views(host).contains { $0 === table })
+        }
+    }
+
+    @Test func packageVersionRowKeepsBothSidesAndRetiresMissingTargetsOnReuse() throws {
+        let installed = "2026.10.23,arm64-beta.enterprise.stable.231119.124233.4-fc7ec7e6de7c42eb"
+        let available = "2026.11.27,arm64-beta.enterprise.stable.271145.130021.8-23d532b478f07111"
+        let cask: [String: Any] = ["token": "owned", "name": ["Đặng Studio 東京"], "installed": installed, "version": available,
+            "outdated": true, "bundle_short_version": "11.2.0", "pinned": false, "disabled": false,
+            "sha256": String(repeating: "a", count: 64), "artifacts": [["app": ["Owned.app"], "target": "/owned/Owned.app"]]]
+        func package(overriding overrides: [String: Any]) throws -> BrewPackage {
+            let body = try JSONSerialization.data(withJSONObject: ["formulae": [], "casks": [cask.merging(overrides) { _, added in added }]])
+            return try #require(BrewInventory.decode(body, executable: "/owned/brew").packages.first)
+        }
+        let cell = BrewPackageCell(frame: CGRect(x: 0, y: 0, width: 245, height: 76))
+        defer { cell.appIcon.detach() }
+        let update = try package(overriding: [:])
+        cell.configure(update)
+        cell.layoutSubtreeIfNeeded()
+        #expect(cell.installedVersion.stringValue == installed && cell.catalogVersion.stringValue == available)
+        #expect(!cell.versionDirection.isHidden && cell.versionDirection.frame.width == 20)
+        #expect(cell.installedVersion.frame.width >= 75 && cell.catalogVersion.frame.width >= 75)
+        #expect(cell.installedVersion.frame.maxX == cell.versionDirection.frame.minX)
+        #expect(cell.versionDirection.frame.maxX == cell.catalogVersion.frame.minX && cell.catalogVersion.frame.maxX <= cell.bounds.maxX)
+        #expect(cell.toolTip?.contains(installed) == true && cell.toolTip?.contains(available) == true)
+        #expect(cell.toolTip?.contains("App version reported by Homebrew: 11.2.0") == true)
+        cell.updateStatus(for: update, activity: BrewPackageActivity(packageID: update.id, title: "Updating", needsAttention: false))
+        #expect(cell.toolTip?.hasSuffix(" · Updating") == true && cell.toolTip?.contains(available) == true)
+
+        for unknown in ["", "latest"] {
+            let package = try package(overriding: ["version": unknown, "bundle_short_version": ""])
+            cell.configure(package)
+            cell.layoutSubtreeIfNeeded()
+            #expect(!package.canUpgrade && cell.catalogVersion.isHidden && cell.versionDirection.isHidden)
+            #expect(cell.installedVersion.stringValue == installed && cell.installedVersion.frame.width == cell.bounds.width - 64)
+            #expect(cell.toolTip?.contains("Version in catalog: " + (unknown.isEmpty ? "Not reported" : unknown)) == true)
+            #expect(cell.toolTip?.contains("App version reported by Homebrew") == false)
         }
     }
 

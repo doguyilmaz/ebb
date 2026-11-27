@@ -24,14 +24,20 @@ final class BrewServiceTests: XCTestCase {
     }
     func testPinnedDisabledHeadAndUnknownPolicyAreReadOnly() throws {
         let base = try JSONSerialization.jsonObject(with: BrewTestInventory.data()) as! [String: Any]
-        for variant in ["pinned", "disabled", "head", "unknown"] {
+        for variant in ["pinned", "disabled", "head", "unknown", "empty-catalog"] {
             var doc = base, rows = base["formulae"] as! [[String: Any]]
             if variant == "head" { rows[0]["installed"] = [["version": "HEAD-abc123"]] }
             else if variant == "unknown" { rows[0].removeValue(forKey: "pinned") }
+            else if variant == "empty-catalog" { rows[0]["versions"] = ["stable": ""] }
             else { rows[0][variant] = true }
             doc["formulae"] = rows
             let inventory = try BrewInventory.decode(JSONSerialization.data(withJSONObject: doc), executable: "/owned/bin/brew")
-            XCTAssertFalse(try XCTUnwrap(inventory.packages.first { $0.kind == .formula }).canUpgrade)
+            let formula = try XCTUnwrap(inventory.packages.first { $0.kind == .formula })
+            XCTAssertFalse(formula.canUpgrade)
+            if variant == "empty-catalog" {
+                XCTAssertNil(formula.available)
+                XCTAssertEqual(formula.upgradeBlock, .missingVersion)
+            }
         }
     }
     func testReviewedUpgradeRevalidatesAndUsesOnlyTheNamedFormulaWithoutImplicitCleanup() async throws {

@@ -66,13 +66,14 @@ struct BrewReviewView: View {
     }
 
     private func versions(_ package: BrewPackage) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let versions = BrewVersionPresentation(package)
+        return VStack(alignment: .leading, spacing: 10) {
             Text(package.token).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                 .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             HStack(alignment: .top, spacing: 18) {
-                version("Installed versions", package.installed.isEmpty ? "Not reported" : package.installed.joined(separator: ", "))
+                version(BrewVersionPresentation.installedTitle, versions.installed)
                 if review.action.operation == .upgrade {
-                    version("Version in catalog", package.available ?? "Not reported")
+                    version(BrewVersionPresentation.catalogTitle, versions.catalog)
                 }
             }
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)

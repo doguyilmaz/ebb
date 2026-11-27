@@ -246,7 +246,12 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         "launch": "fresh app and helper processes with warm OS caches",
         "accessibilityPolling": not without_accessibility,
         "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
-        "idleSampling": {"seconds": idle_seconds, "settleSeconds": 3, "intervalSeconds": 1} if idle_seconds else None,
+        "idleSampling": {
+            "seconds": idle_seconds,
+            "settleSeconds": 3,
+            "intervalSeconds": 1,
+            "anchor": "three-second startup observation" if without_accessibility else "accessibility milestone",
+        } if idle_seconds else None,
         **({"navigationCycles": navigation_cycles} if navigation_cycles else {}),
         "builds": [build for _, build in staged],
     }
@@ -286,7 +291,7 @@ if __name__ == "__main__":
         parser.error("--app-timing-both requires --against")
     if args.navigation_cycles and timed_apps:
         parser.error("in-process startup timing requires direct process launch, without --navigation-cycles")
-    if args.without_accessibility and (timed_apps != len(apps) or args.idle_seconds):
-        parser.error("--without-accessibility requires in-process timing for all apps and no --idle-seconds")
+    if args.without_accessibility and timed_apps != len(apps):
+        parser.error("--without-accessibility requires in-process timing for all apps")
     print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, timed_apps,
                              args.without_accessibility), indent=2))

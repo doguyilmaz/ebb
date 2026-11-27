@@ -10,14 +10,11 @@ struct BrewPackageVersions: View {
 
     private var installedTitle: String {
         if historicalPackage { return "Previously recorded version" }
-        return earlierInventory ? "Installed at last successful read" : "Installed through Homebrew"
+        return earlierInventory ? "Installed at last successful read" : BrewVersionPresentation.installedTitle
     }
-    private let catalogTitle = "Version in catalog"
-    private let bundleTitle = "App version reported by Homebrew"
-    private var installed: String { package.installed.isEmpty ? "Not reported" : package.installed.joined(separator: ", ") }
-    private var catalog: String { package.available ?? "Not reported" }
 
     var body: some View {
+        let versions = BrewVersionPresentation(package)
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(activity?.title ?? (historicalPackage ? "Earlier package record" : package.status))
@@ -26,15 +23,15 @@ struct BrewPackageVersions: View {
                 Text(package.kind.title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 Button { showingFullVersions = true } label: { Text("Full versions…").foregroundStyle(EbbTheme.tide) }
                     .buttonStyle(.borderless).font(.system(size: 13)).fixedSize()
-                    .popover(isPresented: $showingFullVersions) { fullVersions }
+                    .popover(isPresented: $showingFullVersions) { fullVersions(versions) }
             }
             HStack(alignment: .top, spacing: 24) {
-                version(installedTitle, installed)
-                version(catalogTitle, catalog)
+                version(installedTitle, versions.installed)
+                version(BrewVersionPresentation.catalogTitle, versions.catalog)
             }
-            if let bundleVersion = package.cask?.bundleVersion {
+            if let bundleVersion = versions.reportedApp {
                 Divider()
-                version(bundleTitle, bundleVersion, size: 14)
+                version(BrewVersionPresentation.appTitle, bundleVersion, size: 14)
             }
         }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 12))
@@ -48,14 +45,14 @@ struct BrewPackageVersions: View {
         return package.outdated == true && !package.selfUpdating ? EbbTheme.orange : EbbTheme.tide
     }
 
-    private var fullVersions: some View {
+    private func fullVersions(_ versions: BrewVersionPresentation) -> some View {
         WorkspaceScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Full versions").font(EbbTheme.heading)
-                version(installedTitle, installed, size: 14, expanded: true)
-                version(catalogTitle, catalog, size: 14, expanded: true)
-                if let bundleVersion = package.cask?.bundleVersion {
-                    version(bundleTitle, bundleVersion, size: 14, expanded: true)
+                version(installedTitle, versions.installed, size: 14, expanded: true)
+                version(BrewVersionPresentation.catalogTitle, versions.catalog, size: 14, expanded: true)
+                if let bundleVersion = versions.reportedApp {
+                    version(BrewVersionPresentation.appTitle, bundleVersion, size: 14, expanded: true)
                 }
             }.padding(20)
         }.frame(width: 440, height: 250).background(EbbTheme.paper)

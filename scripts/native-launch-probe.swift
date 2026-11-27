@@ -120,7 +120,6 @@ struct NativeLaunchProbe {
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
-              !timingOnly || idleSeconds == 0,
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
         guard timingOnly || (AXIsProcessTrusted() && !NSScreen.screens.isEmpty) else { throw Failure.accessibilityUnavailable }
@@ -171,6 +170,7 @@ struct NativeLaunchProbe {
             // Let the app report its milestones without requesting AX or window state during startup.
             try await Task.sleep(for: .seconds(3))
             helperPID = recordedHelper(at: record, port: port)
+            completeAt = ProcessInfo.processInfo.systemUptime
         }
         while let accessibility, process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
             if helperPID == nil, let pid = recordedHelper(at: record, port: port) {
@@ -237,8 +237,13 @@ struct NativeLaunchProbe {
         guard kill(helperPID, 0) == -1, errno == ESRCH,
               !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperDidNotExit }
         if let appOutput {
-            sample.appTimingMS = try appTiming(try appOutput.fileHandleForReading.readToEnd() ?? Data(),
-                                               startedAt: start, saved: saved)
+            let timings = try appTiming(try appOutput.fileHandleForReading.readToEnd() ?? Data(),
+                                        startedAt: start, saved: saved)
+            if timingOnly, let first = sample.idle?.first {
+                let milestone = saved ? "folderMapAppeared" : "workspaceAppeared"
+                guard let readyAt = timings[milestone], first.ms >= readyAt + 3_000 else { throw Failure.invalidAppTiming }
+            }
+            sample.appTimingMS = timings
         }
         let data = try JSONEncoder().encode(sample)
         print(String(decoding: data, as: UTF8.self))
