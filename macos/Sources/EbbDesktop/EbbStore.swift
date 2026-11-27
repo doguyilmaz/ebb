@@ -16,6 +16,7 @@ final class EbbStore: ObservableObject {
                 unmountedScanVolumes.removeAll()
                 resetSavedLocationCheck()
                 exploreState.detailTarget = nil
+                exploreState.mapHover.configure(nil)
                 exploreState.invalidateLargeFiles()
                 exploreState.invalidateDirectory()
                 duplicateChoices.resetResultChoices()
@@ -37,6 +38,7 @@ final class EbbStore: ObservableObject {
             }
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
+            if oldValue == .explore || section == .explore { updateBrowseHover() }
             if section != .apps { appsState.pendingURL = nil; appInspection.cancel() }
             if section != .maintenance { maintenanceState.cancelFolderReview() }
             brewState.cancelReview()
@@ -73,8 +75,16 @@ final class EbbStore: ObservableObject {
     @Published var overviewSlice: DiskSlice?
     @Published var overviewReads: [OverviewReadPart: OverviewReadPhase] = [:]
     var previousDashboard: StorageDashboardReading?
-    @Published var path = ""
-    @Published var pendingFolderPath: String?
+    @Published var path = "" {
+        didSet {
+            if slice?.root == nil, oldValue != path { updateBrowseHover() }
+        }
+    }
+    @Published var pendingFolderPath: String? {
+        didSet {
+            if slice?.root == nil, path.isEmpty, oldValue != pendingFolderPath { updateBrowseHover() }
+        }
+    }
     @Published var apps: [InstalledApp] = [] {
         didSet { appsState.replaceInventory(apps) }
     }
@@ -155,7 +165,7 @@ final class EbbStore: ObservableObject {
     @Published var slice: DiskSlice? {
         didSet {
             browseSliceRevision = resultsRevision
-            exploreState.mapHover.configure(slice)
+            updateBrowseHover()
         }
     }
     private(set) var browseSliceRevision = 0

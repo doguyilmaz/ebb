@@ -154,6 +154,68 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.stop()
     }
 
+    func testStorageHandoffLinksTheMapContentsAndReadoutWhileDetailIsHeld() async throws {
+        for (mode, appearance) in [(ExplorerMode.treemap, NSAppearance.Name.aqua), (.icicle, .darkAqua)] {
+            await DesktopTransport.shared.reset()
+            let store = try fixture(path: "/SampleDisk")
+            await store.load()
+            let storage = try XCTUnwrap(store.overviewSlice)
+            let root = try XCTUnwrap(storage.root)
+            let suite = "ebb.browse-linked-handoff." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: WorkspaceWindowSizing.minimum, appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            await DesktopTransport.shared.holdOverviewRead("tree")
+            store.section = .explore
+            let loading = Task { await store.load() }
+            await DesktopTransport.shared.waitUntilHeld()
+            func browseMap() -> DiskMapNSView? {
+                AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }
+                    .first { !($0.superview is OverviewMapNSView) }
+            }
+            await waitForLayout(in: host) { browseMap()?.readyForInteraction == true }
+            let check = Result {
+                let map = try XCTUnwrap(browseMap())
+                let caption = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapCaptionView }.first)
+                let rows = AppLibraryFixture.views(host).compactMap { $0 as? DiskMapRowHighlightView }
+                let projects = storage.path + "/Projects"
+                let library = storage.path + "/Library"
+                let projectRow = try XCTUnwrap(rows.first { $0.representedItem?.path == projects })
+                let libraryRow = try XCTUnwrap(rows.first { $0.representedItem?.path == library })
+                let tile = try XCTUnwrap(map.regions.firstIndex { $0.part.path == projects })
+                let mapFrame = map.convert(map.bounds, to: host)
+                let builds = map.geometryBuilds
+                XCTAssertNil(store.slice)
+                XCTAssertEqual(map.configuration?.root, root)
+                map.highlight(tile, animated: false, controlsCursor: false)
+                XCTAssertTrue(projectRow.linkedHighlight)
+                XCTAssertEqual(caption.title.stringValue, "Projects")
+                XCTAssertEqual(caption.toolTip, projects)
+                try render(host, stage: "storage-handoff-" + mode.rawValue)
+                libraryRow.beginHover()
+                XCTAssertEqual(map.hovered.map { map.regions[$0].part.path }, library)
+                XCTAssertEqual(caption.toolTip, library)
+                XCTAssertEqual(map.convert(map.bounds, to: host), mapFrame)
+                XCTAssertEqual(map.geometryBuilds, builds)
+                XCTAssertTrue(store.selectedPaths.isEmpty)
+                return (map, mapFrame, store.exploreState.mapHover.current?.lease)
+            }
+            await DesktopTransport.shared.release()
+            await loading.value
+            let (map, frame, oldLease) = try check.get()
+            XCTAssertNotNil(oldLease)
+            await waitForLayout(in: host) { map.configuration?.root == store.slice?.root }
+            XCTAssertTrue(map === browseMap())
+            XCTAssertEqual(map.convert(map.bounds, to: host), frame)
+            XCTAssertNil(store.exploreState.mapHover.contextID(root: root, base: storage.path))
+            XCTAssertNil(store.exploreState.mapHover.current)
+            await store.stop()
+        }
+    }
+
     func testRetainedStorageMapStaysScopedToTheSavedRoot() async throws {
         await DesktopTransport.shared.reset()
         let store = try fixture(path: "/SampleDisk")
@@ -163,19 +225,24 @@ final class BrowseFirstEntryTests: XCTestCase {
         await store.openFolder(child)
         XCTAssertEqual(store.browsePath, child)
         XCTAssertNil(store.browseChartSlice, "A direct folder entry cannot show the Storage root as that folder.")
+        let storageRoot = try XCTUnwrap(storage.root)
+        XCTAssertNil(store.exploreState.mapHover.contextID(root: storageRoot, base: storage.path))
 
         store.section = .overview
         store.section = .explore
         XCTAssertEqual(store.browseChartSlice, storage)
+        let context = try XCTUnwrap(store.exploreState.mapHover.contextID(root: storageRoot, base: storage.path))
         await DesktopTransport.shared.failTree(true)
         await store.openFolder(child)
         XCTAssertEqual(store.browsePath, storage.path)
         XCTAssertEqual(store.browseChartSlice, storage)
+        XCTAssertEqual(store.exploreState.mapHover.contextID(root: storageRoot, base: storage.path), context)
         XCTAssertEqual(store.exploreState.folderFailure?.path, child)
         XCTAssertNil(store.slice)
         store.invalidateResults()
         XCTAssertNotNil(store.overviewSlice, "The earlier object can remain in memory after invalidation.")
         XCTAssertNil(store.browseChartSlice, "Invalidation must retire the Storage handoff.")
+        XCTAssertNil(store.exploreState.mapHover.contextID(root: storageRoot, base: storage.path))
         await store.stop()
     }
 

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.486 /732** connects the first Browse map to Contents and the footer during the Storage handoff. Blocks and Columns respond during a held detail request, and the native map keeps its bounds when the detailed result arrives. [Verification and comparison](qa/native-browse-first-hover-732.md).
+
 Checkpoint **0.8.485 /731** keeps the currently displayed Browse table visible after a different folder fails to open. The recovery controls stay in the toolbar and returning to the verified list needs no extra read. The mounted replay covers live List, recorded List and Large files. [Verification and comparison](qa/native-browse-failed-folder-731.md).
 
 Checkpoint **0.8.484 /730** wakes startup discovery from an owned helper notification while retaining the record and health checks. The signed and legacy probes verify one owner, reconnection and normal shutdown. Paired empty and saved launches show shorter maximum observed helper waits and mixed workspace timings. [Verification and measurements](qa/native-engine-launch-signal-730.md).

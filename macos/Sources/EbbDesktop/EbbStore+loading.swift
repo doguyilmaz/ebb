@@ -99,6 +99,13 @@ extension EbbStore {
         slice?.root != nil && browseSliceRevision != resultsRevision
     }
 
+    func updateBrowseHover() {
+        // The chart can already display the verified Storage map while its
+        // own folder read is pending. Link the visible map and its Contents.
+        let map = section == .explore && client != nil && !browseChartIsStale ? browseChartSlice : nil
+        exploreState.mapHover.configure(map)
+    }
+
     func cachedBrowseRoot(at path: String) -> DiskNode? {
         if let root = pages.folders[path]?.root { return root }
         guard overviewPhase(.map) == .ready, overviewSlice?.path == path else { return nil }
@@ -344,6 +351,7 @@ extension EbbStore {
         findingsState.read.error = nil
         pages.loadedSections.removeAll()
         overviewReads.removeAll()
+        exploreState.mapHover.configure(nil)
         pages.folders.removeAll()
         pages.folderOrder.removeAll()
     }

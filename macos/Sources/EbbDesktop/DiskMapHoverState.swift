@@ -21,6 +21,7 @@ final class DiskMapHoverState {
         configure(root: slice?.root, base: slice?.path ?? "")
     }
     func configure(root: DiskNode?, base: String) {
+        if root == nil, context == nil { return }
         if let root, context?.base == base, context?.root == root { return }
         let retired = Array(registrations.values)
         registrations.removeAll(); focused = nil; keyboardFocus = nil
