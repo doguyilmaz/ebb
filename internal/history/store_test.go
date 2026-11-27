@@ -23,6 +23,7 @@ func TestSaveListLoad(t *testing.T) {
 	}
 	observed := snap(t1.Add(time.Hour), Dir{Path: "/r/a", Alloc: 7})
 	observed.Meta.OnlineOnly = &ScanOnlineOnly{Files: 2, Folders: 1}
+	observed.Meta.ReadCoverage = &ScanReadCoverage{Skipped: 3, Earlier: true}
 	if err := s.Save(observed); err != nil {
 		t.Fatal(err)
 	}
@@ -36,9 +37,15 @@ func TestSaveListLoad(t *testing.T) {
 	if metas[0].OnlineOnly == nil || *metas[0].OnlineOnly != *observed.Meta.OnlineOnly || metas[1].OnlineOnly != nil {
 		t.Fatalf("history changed the observation or invented one for an earlier scan: %+v", metas)
 	}
+	if metas[0].ReadCoverage == nil || *metas[0].ReadCoverage != *observed.Meta.ReadCoverage || metas[1].ReadCoverage != nil {
+		t.Fatalf("history did not preserve scoped read coverage: %+v", metas)
+	}
 	latest, err := s.Load(metas[0].ID)
 	if err != nil || latest.Meta.OnlineOnly == nil || *latest.Meta.OnlineOnly != *observed.Meta.OnlineOnly {
 		t.Fatalf("saved scan lost online-only evidence: %+v %v", latest, err)
+	}
+	if latest.Meta.ReadCoverage == nil || *latest.Meta.ReadCoverage != *observed.Meta.ReadCoverage {
+		t.Fatalf("saved scan lost its read coverage: %+v", latest.Meta.ReadCoverage)
 	}
 	got, err := s.Load(metas[1].ID)
 	if err != nil || len(got.Dirs) != 1 || got.Dirs[0].Alloc != 5 {

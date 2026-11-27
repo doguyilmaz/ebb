@@ -113,8 +113,11 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 	if res.OnlineOnlyFiles != 0 || res.OnlineOnlyFolders != 0 {
 		meta.OnlineOnly = &history.ScanOnlineOnly{Files: res.OnlineOnlyFiles, Folders: res.OnlineOnlyFolders}
 	}
+	if len(res.Problems) > 0 {
+		meta.ReadCoverage = &history.ScanReadCoverage{Skipped: uint64(len(res.Problems))}
+	}
 	if progress != nil {
-		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
+		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Problems: uint64(len(res.Problems)), Elapsed: res.Elapsed})
 	}
 	cleanBoundBaseline := opt.ExpectedRootIdentity != "" && !res.HasStorageBoundaries && len(res.Problems) == 0
 	out, err := a.conclude(ctx, root, res.Tree, res.Problems, started, meta, opt.ExpectedRootIdentity, cleanBoundBaseline, nil)
@@ -178,9 +181,12 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		// legacy, unbound scan cannot recount entries in untouched folders.
 		if len(set.dirs)+len(set.subtrees) == 0 {
 			meta.OnlineOnly = last.Meta.OnlineOnly
+			meta.ReadCoverage = last.Meta.ReadCoverage
+		} else if len(res.Problems) > 0 || last.Meta.ReadCoverage != nil {
+			meta.ReadCoverage = &history.ScanReadCoverage{Skipped: uint64(len(res.Problems)), Earlier: last.Meta.ReadCoverage != nil}
 		}
 		if progress != nil {
-			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
+			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Problems: uint64(len(res.Problems)), Elapsed: res.Elapsed})
 		}
 		return a.conclude(ctx, root, working, problems, started, meta, opt.ExpectedRootIdentity, last.boundRefreshSafe, last)
 	}()

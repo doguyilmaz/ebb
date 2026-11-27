@@ -52,8 +52,8 @@ func TestASymlinkNodeCannotVouchForAnUnscannedSmallDescendant(t *testing.T) {
 	}
 }
 
-func TestSelectedFolderCannotAuthorizePartialOrSyncedDescendants(t *testing.T) {
-	for _, flag := range []tree.Flag{tree.FlagPartial, tree.FlagSyncRoot} {
+func TestSelectedFolderCannotAuthorizeUninspectedDescendants(t *testing.T) {
+	for _, flag := range []tree.Flag{tree.FlagPartial, tree.FlagSyncRoot, tree.FlagDenied} {
 		t.Run(fmt.Sprintf("flag=%d", flag), func(t *testing.T) {
 			env, home := sandboxEnv(t)
 			parent := filepath.Join(home, "work", "selected")
@@ -77,7 +77,10 @@ func TestSelectedFolderCannotAuthorizePartialOrSyncedDescendants(t *testing.T) {
 				t.Fatalf("plan: %+v %v", plan, err)
 			}
 			if plan.Items[0].Blocked == "" {
-				t.Fatal("parent removal bypassed descendant inspection/sync boundary")
+				t.Fatal("parent removal bypassed an uninspected descendant")
+			}
+			if flag == tree.FlagDenied && p.scanned(child) == "" {
+				t.Fatal("the unreadable folder itself was authorized")
 			}
 			if p.scanned(sibling) != "" {
 				t.Fatal("unrelated measured file was refused")

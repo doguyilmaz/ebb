@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/clean"
@@ -114,6 +115,79 @@ func TestIncrementalOnlineOnlyCoverageRequiresAnUnchangedInventory(t *testing.T)
 				t.Fatal("incremental publication mutated the earlier observation")
 			}
 		})
+	}
+}
+
+func TestFullScanReportsUnreadContentsAndBlocksFolderReviewUntilRescan(t *testing.T) {
+	a, home := cleanApp(t)
+	parent := filepath.Join(home, "w", "cache")
+	unread := filepath.Join(parent, "unread")
+	write(t, filepath.Join(unread, "untouched.bin"), 1<<20)
+	if err := os.Chmod(unread, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(unread, 0o700) })
+	if _, err := os.ReadDir(unread); !errors.Is(err, os.ErrPermission) {
+		t.Skipf("fixture requires an unreadable directory: %v", err)
+	}
+	options := ScanOptions{Root: home, Full: true}
+	var finalReadErrors uint64
+	res, err := a.Scan(context.Background(), options, func(p walk.Progress) {
+		if p.Phase == "analyzing" {
+			finalReadErrors = p.Problems
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Meta.ReadCoverage == nil || *res.Meta.ReadCoverage != (history.ScanReadCoverage{Skipped: 1}) || finalReadErrors != 1 {
+		t.Fatalf("scan lost the unread directory: %+v, final read errors %d", res.Meta.ReadCoverage, finalReadErrors)
+	}
+	loaded, err := readLast(a)
+	if err != nil || loaded.Meta.ReadCoverage == nil || *loaded.Meta.ReadCoverage != *res.Meta.ReadCoverage {
+		t.Fatalf("reopened scan lost its coverage: %v, %v", loaded, err)
+	}
+	request := clean.Request{Paths: []string{parent}}
+	plan, err := a.Plan(request)
+	if err != nil || len(plan.Items) != 1 || !strings.Contains(plan.Items[0].Blocked, "not fully inspected") {
+		t.Fatalf("review admitted a folder with unread contents: %+v, %v", plan, err)
+	}
+	if err := os.Chmod(unread, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	res, err = a.Scan(context.Background(), options, nil)
+	if err != nil || res.Meta.ReadCoverage != nil {
+		t.Fatalf("full rescan retained a resolved read issue: %+v, %v", res, err)
+	}
+	plan, err = a.Plan(request)
+	if err != nil || len(plan.Items) != 1 || plan.Items[0].Blocked != "" {
+		t.Fatalf("new evidence did not restore the folder review: %+v, %v", plan, err)
+	}
+	if _, err := os.Stat(filepath.Join(unread, "untouched.bin")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIncrementalScanPreservesPriorReadGapsWithoutRecountingThem(t *testing.T) {
+	for _, journalOnly := range []bool{true, false} {
+		a, home, previous := incrementalFixture(t)
+		original := history.ScanReadCoverage{Skipped: 1200}
+		previous.Meta.ReadCoverage = &original
+		want := history.ScanReadCoverage{Earlier: true}
+		if journalOnly {
+			a.watch.set.takeSettled()
+			want = original
+		}
+		res, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
+		if err != nil || !res.Meta.Incremental || (res.Meta.Changed == 0) != journalOnly {
+			t.Fatalf("fixture did not exercise the expected incremental pass: %+v, %v", res, err)
+		}
+		if res.Meta.ReadCoverage == nil || *res.Meta.ReadCoverage != want {
+			t.Fatalf("incremental coverage = %+v, want %+v", res.Meta.ReadCoverage, want)
+		}
+		if *previous.Meta.ReadCoverage != (history.ScanReadCoverage{Skipped: 1200}) {
+			t.Fatal("coverage in the previous result changed")
+		}
 	}
 }
 

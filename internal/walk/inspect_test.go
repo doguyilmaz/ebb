@@ -272,6 +272,12 @@ func TestFullWalkReportsOnlyObservedOnlineOnlyEntries(t *testing.T) {
 	if node := result.Tree.Node(result.Tree.Root()); node.Alloc != 4096 || node.Files != 2 {
 		t.Fatalf("online-only bytes changed the local allocation or file count: %+v", node)
 	}
+	if id, ok := result.Tree.Lookup(filepath.Join(root, "folder")); !ok || result.Tree.Node(id).Flags&tree.FlagDenied == 0 {
+		t.Fatal("skipped online-only folder was recorded as complete")
+	}
+	if result.Tree.Node(result.Tree.Root()).Flags&tree.FlagDenied == 0 {
+		t.Fatal("a folder with an online-only file was recorded as complete")
+	}
 	var output bytes.Buffer
 	if err := result.Tree.Save(&output); err != nil {
 		t.Fatalf("online-only evidence made the normal scan unpublishable: %v", err)

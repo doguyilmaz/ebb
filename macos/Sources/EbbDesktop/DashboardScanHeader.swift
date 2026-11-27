@@ -13,6 +13,10 @@ struct DashboardScanHeader: View {
             HStack(spacing: 12) {
                 Text(showsSavedScan ? "Showing saved scan" : "Scan location")
                     .foregroundStyle(EbbTheme.secondary)
+                if snapshot.hasLimitedCoverage && chooseLocation == nil && retry == nil {
+                    Label("Limited coverage", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(EbbTheme.orange).lineLimit(1)
+                }
                 if let chooseLocation {
                     Button("Choose a location…", action: chooseLocation)
                         .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)

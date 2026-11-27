@@ -16,8 +16,13 @@ public struct Meta: Codable, Sendable, Equatable, Identifiable {
     public let incremental: Bool?
     public let changed: UInt64?
     public let onlineOnly: ScanOnlineOnly?
+    public let readCoverage: ScanReadCoverage?
 
-    public init(id: String, time: String, root: String, used: UInt64 = 0, free: UInt64 = 0, scanned: UInt64 = 0, elapsed: Int64 = 0, dirs: UInt64 = 0, files: UInt64 = 0, eventId: UInt64? = nil, fseventsUuid: String? = nil, incremental: Bool? = nil, changed: UInt64? = nil, rootIdentity: String? = nil, onlineOnly: ScanOnlineOnly? = nil) {
+    public var hasLimitedCoverage: Bool {
+        readCoverage?.isLimited == true || onlineOnly.map { $0.folders > 0 || $0.files > 0 } == true
+    }
+
+    public init(id: String, time: String, root: String, used: UInt64 = 0, free: UInt64 = 0, scanned: UInt64 = 0, elapsed: Int64 = 0, dirs: UInt64 = 0, files: UInt64 = 0, eventId: UInt64? = nil, fseventsUuid: String? = nil, incremental: Bool? = nil, changed: UInt64? = nil, rootIdentity: String? = nil, onlineOnly: ScanOnlineOnly? = nil, readCoverage: ScanReadCoverage? = nil) {
         self.id = id
         self.time = time
         self.root = root
@@ -33,5 +38,6 @@ public struct Meta: Codable, Sendable, Equatable, Identifiable {
         self.incremental = incremental
         self.changed = changed
         self.onlineOnly = onlineOnly
+        self.readCoverage = readCoverage
     }
 }

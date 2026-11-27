@@ -51,7 +51,7 @@ func (w *Writer) ClearOwn(dir ID, directoryMtime int64) []ID {
 	}
 	t.smallCount[dir], t.smallAlloc[dir], t.markers[dir] = 0, 0, 0
 	t.ownMtime[dir] = directoryMtime
-	t.flags[dir] &^= FlagProject
+	t.flags[dir] &^= FlagProject | FlagDenied
 	return removed
 }
 

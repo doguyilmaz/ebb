@@ -530,6 +530,7 @@ func (s *Session) apply(b *batch) {
 					return
 				}
 				s.problem(childPath(b.path, name), e.err)
+				w.SetFlags(b.dir, tree.FlagDenied)
 				continue
 			}
 			if s.boundRoot != nil && (e.mount || e.flags&sfDataless != 0 || e.ext&efIsSyncRoot != 0) {
@@ -557,6 +558,9 @@ func (s *Session) apply(b *batch) {
 				}
 				if id, ok := keep[string(name)]; ok {
 					delete(keep, string(name))
+					if e.flags&sfDataless != 0 {
+						w.SetFlags(id, tree.FlagDenied)
+					}
 					if b.deep && !e.mount && e.flags&sfDataless == 0 {
 						s.push(b, name, id, true)
 					}
@@ -570,7 +574,7 @@ func (s *Session) apply(b *batch) {
 					// An iCloud folder whose contents are not on this Mac:
 					// listing it would download it.
 					s.onlineOnlyDirs++
-					var flags tree.Flag
+					flags := tree.FlagDenied
 					if s.selection != nil {
 						flags |= tree.FlagPartial
 					}
@@ -592,6 +596,7 @@ func (s *Session) apply(b *batch) {
 			var flags tree.Flag
 			if e.flags&sfDataless != 0 {
 				alloc = 0
+				w.SetFlags(b.dir, tree.FlagDenied)
 				if e.kind == tree.KindFile {
 					s.onlineOnlyFiles++
 				}

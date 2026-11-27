@@ -32,7 +32,7 @@ const (
 	FlagShared     Flag = 1 << iota // hardlink counted at another location
 	FlagClone                       // may share blocks with another file (APFS clone)
 	FlagMount                       // mount point, not descended
-	FlagDenied                      // directory could not be read
+	FlagDenied                      // directory or some of its entries could not be read
 	FlagSyncRoot                    // iCloud sync root
 	FlagProject                     // directory contains a project marker file
 	FlagPartial                     // only selected descendants inspected; not a complete removable folder

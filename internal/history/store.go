@@ -29,14 +29,15 @@ type Meta struct {
 	Root string    `json:"root"`
 	// RootIdentity describes a descriptor-bound scan's directory/volume at
 	// observation time. It is not a cleanup or removal authorization token.
-	RootIdentity string          `json:"rootIdentity,omitempty"`
-	Used         uint64          `json:"used"`
-	Free         uint64          `json:"free"`
-	Scanned      uint64          `json:"scanned"`
-	Elapsed      time.Duration   `json:"elapsed"`
-	Dirs         uint64          `json:"dirs"`
-	Files        uint64          `json:"files"`
-	OnlineOnly   *ScanOnlineOnly `json:"onlineOnly,omitempty"`
+	RootIdentity string            `json:"rootIdentity,omitempty"`
+	Used         uint64            `json:"used"`
+	Free         uint64            `json:"free"`
+	Scanned      uint64            `json:"scanned"`
+	Elapsed      time.Duration     `json:"elapsed"`
+	Dirs         uint64            `json:"dirs"`
+	Files        uint64            `json:"files"`
+	OnlineOnly   *ScanOnlineOnly   `json:"onlineOnly,omitempty"`
+	ReadCoverage *ScanReadCoverage `json:"readCoverage,omitempty"`
 	// EventID and FSEvents (the volume's FSEvents history UUID) mark where the
 	// scan stands in the volume's change history, for incremental updates.
 	EventID     uint64 `json:"eventId,omitempty"`
@@ -50,6 +51,13 @@ type Meta struct {
 type ScanOnlineOnly struct {
 	Files   uint64 `json:"files"`
 	Folders uint64 `json:"folders"`
+}
+
+// ScanReadCoverage counts failures in the saved read. An incremental scan
+// cannot tell if all omissions reported by an earlier read have been resolved.
+type ScanReadCoverage struct {
+	Skipped uint64 `json:"skipped"`
+	Earlier bool   `json:"earlier"`
 }
 
 type Dir struct {

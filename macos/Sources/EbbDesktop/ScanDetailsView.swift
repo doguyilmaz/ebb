@@ -55,6 +55,20 @@ struct ScanDetailsView: View {
                 Text(summary.title).font(EbbTheme.heading)
                 Text(summary.explanation).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 Text(summary.detail).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                if let readIssues = summary.readIssues {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Label("Couldn't read everything", systemImage: "exclamationmark.circle")
+                                .font(EbbTheme.body.weight(.semibold)).foregroundStyle(EbbTheme.orange)
+                            if let count = readIssues.count {
+                                Spacer(minLength: 0)
+                                Text(count).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
+                            }
+                        }
+                        Text(readIssues.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.accessibilityElement(children: .combine)
+                }
                 if let onlineOnly = summary.onlineOnly {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {

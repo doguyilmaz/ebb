@@ -6,6 +6,7 @@ struct ScanSummary {
     let explanation: String
     let detail: String
     let onlineOnly: (counts: String, explanation: String)?
+    let readIssues: (count: String?, explanation: String)?
 
     init(_ meta: Meta) {
         if meta.incremental == true {
@@ -16,8 +17,10 @@ struct ScanSummary {
                 : "Folders reported as changed were read again. Use Scan for a complete read of this location."
             detail = "\((meta.changed ?? 0).formatted()) folders rechecked · " + DiskFormat.date(meta.time)
         } else {
-            title = "Full scan complete"
-            explanation = "Every accessible folder in this location was read from the file system."
+            title = meta.hasLimitedCoverage ? "Scan finished" : "Full scan complete"
+            explanation = meta.hasLimitedCoverage
+                ? "Totals reflect the items this scan could read."
+                : "Every accessible folder in this location was read from the file system."
             detail = "\(meta.files.formatted()) files · " + DiskFormat.date(meta.time)
         }
         if let observed = meta.onlineOnly, observed.files > 0 || observed.folders > 0 {
@@ -34,6 +37,16 @@ struct ScanSummary {
             onlineOnly = (counts.joined(separator: " · "), explanation)
         } else {
             onlineOnly = nil
+        }
+        if let coverage = meta.readCoverage, coverage.isLimited {
+            let count: String? = coverage.skipped > 0
+                ? "\(coverage.skipped.formatted()) \(coverage.skipped == 1 ? "read issue" : "read issues")" : nil
+            let explanation = coverage.earlier
+                ? "Earlier reads also had gaps. Check access or the connection, then run a full scan."
+                : "Some files or folders are missing from these totals. Check access or the connection, then run a full scan."
+            readIssues = (count, explanation)
+        } else {
+            readIssues = nil
         }
     }
 }

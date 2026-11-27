@@ -6,6 +6,48 @@ import XCTest
 
 @MainActor
 final class ScanDetailsLayoutTests: XCTestCase {
+    func testUnreadAndOnlineOnlyCoverageRemainDistinctInScanDetails() throws {
+        let root = "/Volumes/Studio Drive/Client delivery and working documents"
+        let json = #"{"id":"coverage","time":"2026-11-14T12:00:00Z","root":""# + root
+            + #"","used":0,"free":0,"scanned":0,"elapsed":0,"dirs":21,"files":420,"onlineOnly":{"files":0,"folders":1},"readCoverage":{"skipped":1,"earlier":false}}"#
+        let meta = try JSONDecoder().decode(Meta.self, from: Data(json.utf8))
+        let summary = ScanSummary(meta)
+        XCTAssertEqual(summary.title, "Scan finished")
+        XCTAssertEqual(summary.readIssues?.count, "1 read issue")
+        XCTAssertEqual(summary.onlineOnly?.counts, "1 folder")
+        let previous = ScanSummary(Meta(id: "prior", time: meta.time, root: root, incremental: true,
+            changed: 2, readCoverage: ScanReadCoverage(skipped: 0, earlier: true)))
+        XCTAssertNil(previous.readIssues?.count)
+        XCTAssertTrue(try XCTUnwrap(previous.readIssues?.explanation).contains("Earlier reads"))
+
+        let store = EbbStore()
+        store.status = Status(version: "0.8.447", scan: ScanState(running: false), last: meta,
+            defaultRoot: root, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let details = ScanDetailsView(store: store, root: root, chooseLocation: {})
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(details, size: NSHostingView(rootView: details).fittingSize,
+                appearance: appearance)
+            defer { window.contentView = nil }
+            let labels = ["Couldn't read everything", "1 read issue", "Online-only", "1 folder", "Check for changes"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels {
+                XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(frames[label], label)))
+            }
+            let header = DashboardScanHeader(snapshot: meta, showsSavedScan: false, canChooseLocation: true)
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (headerHost, headerWindow) = AppLibraryFixture.mount(header, size: CGSize(width: 440, height: 72),
+                appearance: appearance)
+            defer { headerWindow.contentView = nil }
+            let headerLabels = ["Limited coverage", "Client delivery", "scanned"]
+            let headerFrames = try RenderedViewText.frames(in: headerHost, labels: headerLabels)
+            for label in headerLabels {
+                XCTAssertTrue(headerHost.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(headerFrames[label], label)))
+            }
+        }
+    }
+
     func testOnlineOnlyEvidenceShowsLocalCoverageAndKeepsTheScanActionVisible() throws {
         let store = EbbStore()
         let root = "/Volumes/Studio Drive/Editorial Archive/Client delivery and working documents"

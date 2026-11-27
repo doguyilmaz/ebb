@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.447 /693** makes observed scan read gaps visible in the Storage header and toolbar's Scan details. The prepared helper keeps a folder whose contents were not fully read, and a verified full rescan clears the warning when access returns. [Verification and measurements](qa/native-scan-read-coverage-693.md).
+
 Checkpoint **0.8.446 /692** keeps the matching app and service evidence beside the protected locations in app removal review. The signed fixture verifies the exact configured program and the one proposed bundle target without approval. [Verification and measurements](qa/native-app-review-evidence-692.md).
 
 Checkpoint **0.8.445 /691** shows all, proposed and staying copies separately inside Compare. The signed app verifies the exact path leaving the proposed list when unchecked, plus the final 29 proposed and three staying paths. [Verification and measurements](qa/native-duplicate-copy-scopes-691.md).
@@ -831,6 +833,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 ## 6. Cloud and external storage — open
 
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
+- [x] Build 693 shows read gaps separately from online-only counts and preserves them across a reconnect or a partial change check. An ordinary folder review keeps unread contents and their ancestor. An owned APFS fixture verifies the refusal, restored access and updated native coverage. [Verification and provider limits](qa/native-scan-read-coverage-693.md).
+- [ ] Carry scan coverage into the expanded Storage details and qualify comparisons when either scan had gaps.
 - [x] Build 682 keeps specific saved-source diagnoses in Scan details, Browse and review. A read-only ISO at the saved APFS path keeps live actions closed. The original image restores the live list and the retained review requires confirmation again. [Verification and provider limits](qa/native-saved-location-diagnosis-682.md).
 - [x] Build 678 reports the online-only files and skipped folders observed during a scan. The saved results and native coverage labels pass focused tests. The foreground check used controlled metadata. [Verification and remaining provider scope](qa/native-online-only-scan-678.md).
 - [x] Build 508 checks a bound source after connection, while the saved view remains available. An absent source and a different APFS image mounted at the same path both reach recovery. A verified matching source keeps the normal scan action. [Evidence and limits](qa/native-saved-location-startup-508.md).

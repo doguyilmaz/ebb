@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/doguyilmaz/ebb/internal/history"
 	"github.com/doguyilmaz/ebb/internal/state"
 	"github.com/doguyilmaz/ebb/internal/tree"
 	"github.com/doguyilmaz/ebb/internal/walk"
@@ -209,6 +210,14 @@ var readLast = func(a *App) (*ScanResult, error) {
 			return nil, ErrNeverScanned
 		}
 		return nil, fmt.Errorf("%w (the saved scan could not be read: %v)", ErrNeverScanned, err)
+	}
+	if r.Meta.ReadCoverage == nil && r.ProblemCount > 0 {
+		if r.Meta.Incremental {
+			// The old combined count can include errors from several scans.
+			r.Meta.ReadCoverage = &history.ScanReadCoverage{Earlier: true}
+		} else {
+			r.Meta.ReadCoverage = &history.ScanReadCoverage{Skipped: uint64(r.ProblemCount)}
+		}
 	}
 	f, err := os.Open(a.statePath("last.tree"))
 	if err != nil {

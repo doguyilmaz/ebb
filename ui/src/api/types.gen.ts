@@ -23,6 +23,11 @@ export interface ScanOnlineOnly {
   folders: number;
 }
 
+export interface ScanReadCoverage {
+  skipped: number;
+  earlier: boolean;
+}
+
 export interface Meta {
   id: string;
   time: string;
@@ -35,6 +40,7 @@ export interface Meta {
   dirs: number;
   files: number;
   onlineOnly?: ScanOnlineOnly | null;
+  readCoverage?: ScanReadCoverage | null;
   eventId?: number;
   fseventsUuid?: string;
   incremental?: boolean;
