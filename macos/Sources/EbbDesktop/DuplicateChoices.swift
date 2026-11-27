@@ -42,6 +42,7 @@ final class DuplicateChoices: ObservableObject {
     private var comparisonReveal: (groupID: String, copyPath: String)?
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
+    let resultProjection = DuplicateResultProjectionCache()
 
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
     var reviewDraft: DuplicateReviewDraft {
@@ -72,6 +73,7 @@ final class DuplicateChoices: ObservableObject {
             expandedGroups.formIntersection(groupIDs)
         }
         previews.clear()
+        resultProjection.clear()
     }
 
     private func carriedMatches(from previous: DuplicateResult?, to result: DuplicateResult?) -> (unchanged: Set<String>, changed: Set<String>) {

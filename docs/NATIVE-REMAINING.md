@@ -882,6 +882,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 735 keeps the prepared Exact copies list with the active result. In the 160-match fixture, the 72 filtered matches and the selected pair are present on the first layout after returning. Removing or replacing the result retires the prepared list. [First-layout comparison and verification](qa/native-duplicate-result-return-735.md).
+
 - [x] Build 691 exposes all copies, copies in review and copies staying in place in Compare. It retains the exact preview and each scope's scroll position. The 2,000-copy component verification covers virtualization and stale row actions. [Verification and measurements](qa/native-duplicate-copy-scopes-691.md).
 
 - [x] Build 683 retains strictly matching duplicate choices across repeated searches. A changed edited match stays excluded until explicitly included. The signed app verified the exact selected files, and the independent-folder integration verified a replacement search with guarded PNG/PDF previews and owned-file Trash/Undo. [Verification and scope](qa/native-duplicates-draft-repeat-683.md).

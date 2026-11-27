@@ -42,6 +42,70 @@ import XCTest
         XCTAssertEqual(choices.kept, before)
         XCTAssertEqual(result.removalSelection(keeping: choices.kept).keepPaths.count, 3)
     }
+    func testReturningToLargeResultsUsesThePreparedFilteredListOnFirstLayout() async throws {
+        let groups = (1...160).map { index in
+            DuplicateGroup(size: 120_000_000, copies: [
+                .init(path: "/SampleDisk/Active/Clip-\(index).mov", bytes: 120_000_000),
+                .init(path: "/SampleDisk/Archive/Clip-\(index).mov", bytes: 120_000_000),
+            ])
+        }
+        let store = try OverviewFixture.store()
+        store.section = .duplicates
+        let result = DuplicateResult(root: "/SampleDisk", time: "large saved result",
+                                     groups: groups, verification: "stable-files-v1")
+        store.duplicates = .init(result: result)
+        let choices = store.duplicateChoices
+        choices.filter = "archive/clip-1"
+        let expected = groups.filter { $0.copies[1].path.contains("/Clip-1") }
+        let selected = try XCTUnwrap(expected.last)
+        let suite = "ebb-duplicate-return-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "duplicates.comparison")
+        let size = CGSize(width: 1112, height: 704)
+        let appearance = NSAppearance(named: .aqua)
+        let (initial, initialWindow) = AppLibraryFixture.mount(
+            ExactDuplicatesView(store: store).defaultAppStorage(defaults).environment(\.colorScheme, .light),
+            size: size, appearance: appearance)
+        defer { initialWindow.contentView = nil }
+        func rail(in host: NSView) -> NSTableView? {
+            AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first { !($0 is NSOutlineView) }
+        }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while rail(in: initial)?.numberOfRows != expected.count, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+            initial.layoutSubtreeIfNeeded()
+        }
+        XCTAssertEqual(try XCTUnwrap(rail(in: initial)).numberOfRows, expected.count)
+        let preparationCount = choices.resultProjection.buildCount
+        XCTAssertEqual(preparationCount, 1)
+        choices.focus(selected)
+        initialWindow.contentView = nil
+
+        store.section = .overview
+        store.section = .duplicates
+        let (returned, returnedWindow) = AppLibraryFixture.mount(
+            ExactDuplicatesView(store: store).defaultAppStorage(defaults).environment(\.colorScheme, .light),
+            size: size, appearance: appearance)
+        defer { returnedWindow.contentView = nil }
+        let list = try XCTUnwrap(rail(in: returned), "The first layout on return should already contain the prepared matches")
+        XCTAssertEqual(list.numberOfRows, expected.count)
+        XCTAssertEqual(Set(AppLibraryFixture.views(returned).compactMap { ($0 as? DuplicateCaptionView)?.path }),
+                       Set(selected.copies.map(\.path)))
+        XCTAssertEqual(choices.resultProjection.buildCount, preparationCount)
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+            let bitmap = try XCTUnwrap(returned.bitmapImageRepForCachingDisplay(in: returned.bounds))
+            returned.cacheDisplay(in: returned.bounds, to: bitmap)
+            let output = URL(fileURLWithPath: directory).appendingPathComponent("duplicates-return-first-layout.png")
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: output)
+        }
+        returnedWindow.contentView = nil
+        let request = DuplicateProjectionRequest(result: result, filter: choices.resultFilter)
+        XCTAssertTrue(choices.resultProjection.isCurrent(request))
+        store.duplicates = nil
+        XCTAssertFalse(choices.resultProjection.isCurrent(request), "Removing the result must also retire the prepared list")
+    }
+
     func testNativeListPreservesItsAnchorAndSelectionIdentityWhenOrderChanges() throws {
         let result = result(), choices = DuplicateChoices()
         // Use the same state as the native representable, including keeper changes.

@@ -8,29 +8,47 @@ enum NativeNavigationProbe {
         case browse, duplicates
     }
 
-    private struct Step {
+    @MainActor private struct Step {
         let destination: String
         let action: String
-        let requiredLabel: String
+        let requiredLabels: [String]
         let checksSelection: Bool
+        let opensKeeperPreview: Bool
 
-        init(section: String, heading: String) {
+        init(section: String, heading: String, additionalLabels: [String] = []) {
             destination = section
             action = section
-            requiredLabel = heading
+            requiredLabels = [heading] + additionalLabels
             checksSelection = true
+            opensKeeperPreview = false
         }
 
-        init(comparisonForward: Bool) {
+        init(comparisonForward: Bool, expectsCachedPreview: Bool) {
             destination = "Compare copy"
             action = comparisonForward ? "Next comparison copy" : "Previous comparison copy"
-            requiredLabel = comparisonForward ? "Extra copy 2 of 3" : "Extra copy 1 of 3"
+            requiredLabels = [comparisonForward ? "Extra copy 2 of 3" : "Extra copy 1 of 3", NativeNavigationProbe.keptPreview]
+                + (expectsCachedPreview ? [NativeNavigationProbe.comparedPreview] : [])
             checksSelection = false
+            opensKeeperPreview = false
+        }
+
+        init(preview: String, opensKeeperPreview: Bool) {
+            destination = preview
+            action = "Load preview"
+            requiredLabels = opensKeeperPreview ? [NativeNavigationProbe.keptPreview] : [
+                NativeNavigationProbe.keptPreview, NativeNavigationProbe.comparedPreview,
+            ]
+            checksSelection = false
+            self.opensKeeperPreview = opensKeeperPreview
         }
     }
 
+    private static let keptPreview = "Loaded preview · Kept copy"
+    private static let comparedPreview = "Loaded preview · Comparison copy"
+
     struct Observation: Encodable {
         let destination: String
+        let verifiedLabels: [String]
         let pressReturnedMS: Double
         let inputToContentMS: Double
         let changedFrameIntervalsMS: [Double]
@@ -40,19 +58,23 @@ enum NativeNavigationProbe {
         let windowAfter: [Double]
         let foregroundBefore: Bool
         let foregroundAfter: Bool
+        let uncoveredByOtherAppsBefore: Bool
+        let uncoveredByOtherAppsAfter: Bool
     }
 
     private enum Failure: Error {
         case permission, window, clock, press(String, AXError), missingButton(String), destination(String, String)
-        case movingBeforeInput, missingFrame(String), inactiveWindow(String)
+        case movingBeforeInput, missingFrame(String)
+        case coveredWindow(String, phase: String, owner: String?, layer: Int?, bounds: CGRect?)
+        case inactiveWindow(String, phase: String, frontmost: String?)
     }
 
     static func measure(pid: pid_t, cycles: Int, route: Route) async throws -> [Observation] {
         guard CGPreflightScreenCaptureAccess() else { throw Failure.permission }
+        guard let app = NSRunningApplication(processIdentifier: pid) else { throw Failure.window }
         let accessibility = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(accessibility, 0.25)
-        AXUIElementSetAttributeValue(accessibility, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        try await Task.sleep(for: .seconds(1))
+        try await bringToFront(app, accessibility: accessibility, destination: "Storage")
 
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let window = content.windows.first(where: {
@@ -83,33 +105,37 @@ enum NativeNavigationProbe {
                 case .browse:
                     steps = [.init(section: "Browse", heading: "Rings"), storage]
                 case .duplicates:
-                    steps = [.init(section: "Duplicates", heading: "4 identical copies"),
-                             .init(comparisonForward: cycle.isMultiple(of: 2)), storage]
+                    let restoringPreviews = cycle > 0
+                    let duplicates = Step(section: "Duplicates", heading: "4 identical copies",
+                                          additionalLabels: restoringPreviews ? [keptPreview, comparedPreview] : [])
+                    let compare = Step(comparisonForward: cycle.isMultiple(of: 2), expectsCachedPreview: restoringPreviews)
+                    steps = restoringPreviews ? [duplicates, compare, storage] : [
+                        duplicates,
+                        .init(preview: "Read kept preview", opensKeeperPreview: true),
+                        .init(preview: "Read comparison preview", opensKeeperPreview: false),
+                        compare,
+                        .init(preview: "Read alternate preview", opensKeeperPreview: false),
+                        storage,
+                    ]
                 }
                 for step in steps {
                     let destination = step.destination
                     guard let mainWindow = mainWindow(accessibility) else { throw Failure.window }
-                    if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
-                        AXUIElementSetAttributeValue(accessibility, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-                        AXUIElementPerformAction(mainWindow, kAXRaiseAction as CFString)
-                    }
-                    let target = try button(step.action, in: accessibility)
+                    let target = try button(step.action, in: accessibility, preferLeftmost: step.opensKeeperPreview)
                     guard let before = frame(mainWindow) else { throw Failure.window }
                     let settlingDeadline = ProcessInfo.processInfo.systemUptime + 3
                     while !collector.isQuiet(since: mach_absolute_time() - quietTicks) {
                         guard ProcessInfo.processInfo.systemUptime < settlingDeadline else { throw Failure.movingBeforeInput }
                         try await Task.sleep(for: .milliseconds(30))
                     }
-                    let foregroundBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
-                    guard foregroundBefore else { throw Failure.inactiveWindow(destination) }
+                    try checkVisibility(window, pid: pid, destination: destination, phase: "before input")
                     let tick = mach_absolute_time()
                     let result = AXUIElementPerformAction(target, kAXPressAction as CFString)
                     let pressReturned = mach_absolute_time()
                     guard result == .success else { throw Failure.press(destination, result) }
                     try await Task.sleep(for: .milliseconds(650))
                     let end = mach_absolute_time()
-                    let foregroundAfter = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
-                    guard foregroundAfter else { throw Failure.inactiveWindow(destination) }
+                    try checkVisibility(window, pid: pid, destination: destination, phase: "after input")
                     guard let after = frame(mainWindow) else { throw Failure.window }
                     let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
                     if step.checksSelection {
@@ -117,7 +143,9 @@ enum NativeNavigationProbe {
                         guard attribute(selected, kAXValueAttribute) as? String == "Selected"
                         else { throw Failure.destination(destination, "sidebar selection") }
                     }
-                    guard labels.contains(step.requiredLabel) else { throw Failure.destination(destination, step.requiredLabel) }
+                    for label in step.requiredLabels where !labels.contains(label) {
+                        throw Failure.destination(destination, label)
+                    }
                     let frames = collector.drain()
                     let quietStart = tick - quietTicks
                     guard let baseline = frames.last(where: { $0.tick < quietStart }) else { throw Failure.missingFrame(destination) }
@@ -131,12 +159,14 @@ enum NativeNavigationProbe {
                     }.map(\.tick)
                     guard let first = changes.first, let last = changes.last else { throw Failure.missingFrame(destination) }
                     observations.append(Observation(destination: destination,
+                        verifiedLabels: step.requiredLabels,
                         pressReturnedMS: Double(pressReturned - tick) * millisecondsPerTick,
                         inputToContentMS: Double(first - tick) * millisecondsPerTick,
                         changedFrameIntervalsMS: zip(changes, changes.dropFirst()).map { Double($1 - $0) * millisecondsPerTick },
                         lastContentChangeMS: Double(last - tick) * millisecondsPerTick,
                         completeFrames: afterInput.count, windowBefore: before, windowAfter: after,
-                        foregroundBefore: foregroundBefore, foregroundAfter: foregroundAfter))
+                        foregroundBefore: true, foregroundAfter: true,
+                        uncoveredByOtherAppsBefore: true, uncoveredByOtherAppsAfter: true))
                 }
             }
         } catch {
@@ -147,24 +177,83 @@ enum NativeNavigationProbe {
         return observations
     }
 
+    private static func bringToFront(_ app: NSRunningApplication, accessibility: AXUIElement, destination: String) async throws {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier else { return }
+        app.activate(options: [])
+        AXUIElementSetAttributeValue(accessibility, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        if let window = mainWindow(accessibility) {
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier {
+            guard !app.isTerminated, ContinuousClock.now < deadline else {
+                let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+                throw Failure.inactiveWindow(destination, phase: "activation", frontmost: frontmost)
+            }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+    }
+
+    private static func checkVisibility(_ window: SCWindow, pid: pid_t, destination: String, phase: String) throws {
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        guard frontmost?.processIdentifier == pid else {
+            throw Failure.inactiveWindow(destination, phase: phase, frontmost: frontmost?.bundleIdentifier)
+        }
+        // The independent stream can still produce frames under ordinary covering windows.
+        // Check other apps' windows at app window levels. The benchmark app's
+        // own tooltips are separate windows and system overlays use higher levels.
+        let options: CGWindowListOption = [.optionOnScreenAboveWindow, .optionIncludingWindow, .excludeDesktopElements]
+        guard let stack = CGWindowListCopyWindowInfo(options, window.windowID) as? [[String: Any]],
+              let index = stack.firstIndex(where: { ($0[kCGWindowNumber as String] as? CGWindowID) == window.windowID }),
+              let windowBounds = bounds(stack[index]) else { throw Failure.window }
+        let insideWindow = windowBounds.insetBy(dx: 2, dy: 2)
+        let appWindowLevels = CGWindowLevelForKey(.normalWindow)...CGWindowLevelForKey(.modalPanelWindow)
+        if let covering = stack[..<index].first(where: { candidate in
+            guard let ownerPID = candidate[kCGWindowOwnerPID as String] as? pid_t, ownerPID != pid,
+                  let level = candidate[kCGWindowLayer as String] as? CGWindowLevel,
+                  appWindowLevels.contains(level), (candidate[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let candidateBounds = bounds(candidate) else { return false }
+            return candidateBounds.intersects(insideWindow)
+        }) {
+            let owner = (covering[kCGWindowOwnerPID as String] as? pid_t)
+                .flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+            throw Failure.coveredWindow(destination, phase: phase, owner: owner,
+                                        layer: covering[kCGWindowLayer as String] as? Int, bounds: bounds(covering))
+        }
+    }
+
+    private static func bounds(_ info: [String: Any]) -> CGRect? {
+        guard let dictionary = info[kCGWindowBounds as String] as? [String: Any] else { return nil }
+        return CGRect(dictionaryRepresentation: dictionary as CFDictionary)
+    }
+
     private static func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success else { return nil }
         return value
     }
 
-    private static func button(_ name: String, in accessibility: AXUIElement) throws -> AXUIElement {
+    private static func button(_ name: String, in accessibility: AXUIElement, preferLeftmost: Bool = false) throws -> AXUIElement {
         var nodes = attribute(accessibility, kAXWindowsAttribute) as? [AXUIElement] ?? []
         var index = 0
-        while index < min(nodes.count, 100) {
+        var leftmost: (element: AXUIElement, x: CGFloat)?
+        let properties = [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXChildrenAttribute] as CFArray
+        let deadline = ContinuousClock.now + .seconds(1)
+        while index < min(nodes.count, 320), ContinuousClock.now < deadline {
             let element = nodes[index]
             index += 1
-            if attribute(element, kAXRoleAttribute) as? String == kAXButtonRole,
-               [kAXTitleAttribute, kAXDescriptionAttribute].contains(where: { attribute(element, $0) as? String == name }) {
-                return element
+            var response: CFArray?
+            guard AXUIElementCopyMultipleAttributeValues(element, properties, [], &response) == .success,
+                  let values = response as? [Any], values.count == 4 else { continue }
+            if values[0] as? String == kAXButtonRole, values[1] as? String == name || values[2] as? String == name {
+                if !preferLeftmost { return element }
+                if let x = geometry(element)?.midX, x < (leftmost?.x ?? .infinity) {
+                    leftmost = (element, x)
+                }
             }
-            nodes.append(contentsOf: attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+            if let children = values[3] as? [AXUIElement] { nodes.append(contentsOf: children) }
         }
+        if let leftmost { return leftmost.element }
         throw Failure.missingButton(name)
     }
 

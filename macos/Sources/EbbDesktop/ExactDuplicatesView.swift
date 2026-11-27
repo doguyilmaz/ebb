@@ -7,11 +7,16 @@ struct ExactDuplicatesView: View {
     @AppStorage("duplicates.comparison") private var comparison = true
     @ObservedObject private var choices: DuplicateChoices
     @ObservedObject private var live: LiveScanState
-    @StateObject private var projection = DuplicateResultProjectionCache()
+    @ObservedObject private var projection: DuplicateResultProjectionCache
     @State private var showingSearchError = false
     @FocusState private var focusedView: Bool?
 
-    init(store: EbbStore) { self.store = store; choices = store.duplicateChoices; live = store.liveScan }
+    init(store: EbbStore) {
+        self.store = store
+        choices = store.duplicateChoices
+        live = store.liveScan
+        projection = store.duplicateChoices.resultProjection
+    }
     private func projectionRequest(_ result: DuplicateResult) -> DuplicateProjectionRequest {
         .init(result: result, filter: result.referencePath == nil ? choices.resultFilter : nil)
     }

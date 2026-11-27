@@ -208,6 +208,11 @@ def stage_app(app, scratch, bundle_id, scenarios):
 
 def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
             without_accessibility=False, navigation_route="browse"):
+    expected_navigation = ["Browse", "Storage"] * navigation_cycles
+    if navigation_cycles and navigation_route == "duplicates":
+        expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
+                               "Compare copy", "Read alternate preview", "Storage"]
+        expected_navigation += ["Duplicates", "Compare copy", "Storage"] * (navigation_cycles - 1)
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
@@ -246,8 +251,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                                                         str(idle_seconds), str(navigation_cycles), *probe_options))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations")
-                        steps = 3 if navigation_route == "duplicates" else 2
-                        if navigation_cycles and len(sample.get("navigation", [])) != navigation_cycles * steps:
+                        if [point["destination"] for point in sample.get("navigation", [])] != expected_navigation:
                             raise RuntimeError("incomplete navigation observations")
                         if idle_seconds and navigation_cycles and len(sample.get("afterNavigationIdle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations after navigation")
@@ -308,7 +312,7 @@ if __name__ == "__main__":
                         help="sample both processes after startup and again after any requested navigation")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible round trips from Storage per launch")
     parser.add_argument("--navigation-route", choices=("browse", "duplicates"), default="browse",
-                        help="visit Browse or change a verified photo in Duplicates between Storage visits")
+                        help="visit Browse or load and revisit verified Duplicates photo previews between Storage visits")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")
