@@ -19,6 +19,8 @@ final class ImageSearch: ObservableObject {
     private var progressGate = ImageSearchProgressGate()
     private var previewTasks: [UUID: Task<[DuplicatePreview], Error>] = [:]
     private var previewTail: Task<Void, Never>?
+    // Paired PDF reads only reuse the last verified reference thumbnail.
+    private var pdfReferencePreview: (owner: ObjectIdentifier, request: DuplicatePreviewRequest, preview: DuplicatePreview)?
 
     init() {
         let comparison = ImageCatalogComparison()
@@ -133,26 +135,42 @@ final class ImageSearch: ObservableObject {
               request.candidate.map({ $0.page == request.page && $0.path != request.reference.path }) ?? true else {
             throw DuplicatePreviewError.unverified
         }
-        return try await loadPreviews(request.files, resultID: request.resultID)
+        return try await loadPreviews(request.files, resultID: request.resultID, pdfReference: request.reference)
     }
 
-    private func loadPreviews(_ requests: [DuplicatePreviewRequest], resultID: String) async throws -> [DuplicatePreview] {
+    private func loadPreviews(_ requests: [DuplicatePreviewRequest], resultID: String,
+                              pdfReference: DuplicatePreviewRequest? = nil) async throws -> [DuplicatePreview] {
         let (owner, result) = try previewOwner(requests, id: resultID)
         let previous = previewTail, token = UUID()
         let task = Task { [weak self] () throws -> [DuplicatePreview] in
             await previous?.value
             try Task.checkCancellation()
             guard let _ = try self?.previewOwner(requests, id: resultID) else { throw CancellationError() }
-            try await Self.checkPreviews(requests, owner: owner, result: result)
-            var previews: [DuplicatePreview] = []
-            for request in requests {
+            let ownerID = ObjectIdentifier(owner)
+            do {
+                try await Self.checkPreviews(requests, owner: owner, result: result)
+                var previews: [DuplicatePreview] = []
+                for request in requests {
+                    try Task.checkCancellation()
+                    if request == pdfReference, let cached = self?.pdfReferencePreview,
+                       cached.owner == ownerID, cached.request == request {
+                        try await DuplicatePreviewLoader.shared.revalidateLocalFile(request)
+                        previews.append(cached.preview)
+                    } else {
+                        previews.append(try await DuplicatePreviewLoader.shared.load(request))
+                    }
+                }
+                try await Self.checkPreviews(requests, owner: owner, result: result)
                 try Task.checkCancellation()
-                previews.append(try await DuplicatePreviewLoader.shared.load(request))
+                guard let current = try self?.previewOwner(requests, id: resultID), current.0 === owner else { throw CancellationError() }
+                if let pdfReference, let preview = previews.first {
+                    self?.pdfReferencePreview = (ownerID, pdfReference, preview)
+                }
+                return previews
+            } catch let error as DuplicatePreviewError where error == .changed || error == .unverified {
+                if self?.pdfReferencePreview?.owner == ownerID { self?.pdfReferencePreview = nil }
+                throw error
             }
-            try await Self.checkPreviews(requests, owner: owner, result: result)
-            try Task.checkCancellation()
-            guard let _ = try self?.previewOwner(requests, id: resultID) else { throw CancellationError() }
-            return previews
         }
         previewTasks[token] = task
         previewTail = Task { _ = await task.result }
@@ -195,6 +213,7 @@ final class ImageSearch: ObservableObject {
         guard result.expires > Date() else { throw DuplicatePreviewError.unverified }
     }
     private func retirePreviews() -> [Task<[DuplicatePreview], Error>] {
+        pdfReferencePreview = nil
         let tasks = Array(previewTasks.values)
         tasks.forEach { $0.cancel() }
         return tasks
@@ -211,6 +230,7 @@ final class ImageSearch: ObservableObject {
             do { try await Task.sleep(nanoseconds: UInt64(min(86_400, max(0, result.expires.timeIntervalSinceNow)) * 1_000_000_000)) }
             catch { return }
             guard self?.revision == token else { return }
+            self?.pdfReferencePreview = nil
             self?.phase = .expired(result)
         }
     }

@@ -7,6 +7,13 @@ public actor DuplicatePreviewLoader {
     private let read: @Sendable (DuplicatePreviewRequest) throws -> Data
     public init() { read = DuplicatePreviewReader.read }
     init(read: @escaping @Sendable (DuplicatePreviewRequest) throws -> Data) { self.read = read }
+
+    public func revalidateLocalFile(_ request: DuplicatePreviewRequest) throws {
+        try Task.checkCancellation()
+        try DuplicatePreviewReader.revalidate(request)
+        try Task.checkCancellation()
+    }
+
     public func load(_ request: DuplicatePreviewRequest) async throws -> DuplicatePreview {
         try Task.checkCancellation()
         let isPDF = request.isPDF

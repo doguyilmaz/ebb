@@ -745,6 +745,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Build 751 reuses one verified Similar PDFs reference raster across same-page candidate changes. In five paired 24-switch batches, native CPU medians were 62.1 and 47.3 ms. A live helper fixture verifies cache retirement and changed-file rejection. [Measurements and limits](qa/native-pdf-reference-reuse-751.md).
+
 - [x] Build 717 has stage-specific helper CPU, RSS, physical footprint, disk bytes and wakeup observations for exact copies, review, Trash and Undo. Signed paired workloads compare the complete saved nodes and restored files across three local APFS layouts. [Measurements and limits](qa/native-saved-scan-duplicates-717.md).
 
 - [x] Builds 723 and 724 have paired internal launch and 25-second app/helper resource observations for the same wide saved scan. The packaged helper workload verified exact files through Trash and Undo in two series with opposite starting orders. The scan difference changed direction and the helpers' executable text differed only in the embedded Go build ID. The launch probe now rejects an inactive display before staging foreground fixtures, including the new exact-copy navigation fixture. [Measurements and open checks](qa/native-resources-724.md).

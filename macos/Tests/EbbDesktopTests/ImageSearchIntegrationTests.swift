@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Darwin
 import EbbCore
 import EbbRuntime
 import SwiftUI
@@ -153,6 +154,10 @@ final class ImageSearchIntegrationTests: XCTestCase {
             XCTFail("Expected explicit PDF skip reasons, got \(skips)"); return
         }
         XCTAssertNil(byPath[alias.path]); XCTAssertNil(byPath[ignored.path])
+        if ProcessInfo.processInfo.environment["EBB_MEASURE_PDF_REUSE"] == "1" {
+            try await measureCandidateSwitches(store.pdfSearch, result: result,
+                                               candidates: [unchanged.candidate, changed.candidate])
+        }
         let workspace = DuplicatesView(store: store).buttonStyle(EbbButtonStyle())
             .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, .light)
         let (host, window) = AppLibraryFixture.mount(workspace, size: CGSize(width: 900, height: 704), appearance: NSAppearance(named: .aqua))
@@ -225,6 +230,9 @@ final class ImageSearchIntegrationTests: XCTestCase {
         XCTAssertEqual(newPair.map { $0.convert($0.bounds, to: host) }, frames)
         XCTAssertTrue(newPair.first === sameReference)
         XCTAssertTrue(newPair.first?.scroll.previewImage.image === retainedImage)
+        let earlierPage = PDFComparisonPreviewRequest(resultID: result.id,
+            reference: result.comparison.reference.selectingPage(2), candidate: unchanged.candidate.selectingPage(2))
+        let earlierReference = try await store.pdfSearch.loadPDFPages(earlierPage)[0].image
 
         let refreshed = expectation(description: "PDF catalog recheck finished")
         let refreshObserver = store.pdfSearch.$phase.sink {
@@ -248,6 +256,7 @@ final class ImageSearchIntegrationTests: XCTestCase {
         XCTAssertNotNil(updatedLabels["Page 2 of 2"])
 
         let currentCandidate = try XCTUnwrap(latest.comparison.ranked.first { $0.candidate.path == changed.candidate.path })
+        let currentArchive = try XCTUnwrap(latest.comparison.ranked.first { $0.candidate.path == unchanged.candidate.path })
         let selectedPage = currentCandidate.candidate.selectingPage(2)
         let preview = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id)
         XCTAssertEqual(preview.detail, "Page 2 of 2")
@@ -256,12 +265,38 @@ final class ImageSearchIntegrationTests: XCTestCase {
             catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         }
         for (url, bytes) in originals { XCTAssertEqual(try Data(contentsOf: url), bytes) }
-        try Data("owned changed file".utf8).write(to: newBackPage, options: .atomic)
         let changedPair = PDFComparisonPreviewRequest(resultID: latest.id, reference: latest.comparison.reference.selectingPage(2),
                                                        candidate: selectedPage)
+        let archivePair = PDFComparisonPreviewRequest(resultID: latest.id, reference: changedPair.reference,
+                                                       candidate: currentArchive.candidate.selectingPage(2))
+        let firstPair = try await store.pdfSearch.loadPDFPages(changedPair)
+        let samePagePair = try await store.pdfSearch.loadPDFPages(archivePair)
+        XCTAssertFalse(firstPair[0].image === earlierReference, "A new catalog needs its own reference image")
+        XCTAssertTrue(samePagePair[0].image === firstPair[0].image)
+        XCTAssertFalse(samePagePair[1].image === firstPair[1].image)
+        let changedPage = PDFComparisonPreviewRequest(resultID: latest.id, reference: archivePair.reference.selectingPage(1),
+                                                       candidate: archivePair.candidate?.selectingPage(1))
+        let pageOne = try await store.pdfSearch.loadPDFPages(changedPage)
+        XCTAssertEqual(pageOne[0].detail, "Page 1 of 2")
+        XCTAssertFalse(pageOne[0].image === samePagePair[0].image)
+        let warmedReference = try await store.pdfSearch.loadPDFPages(archivePair)[0].image
+        // Change the candidate without replacing its directory entry. The
+        // untouched archive should still pass the catalog's directory check.
+        let candidateFile = try FileHandle(forWritingTo: newBackPage)
+        try candidateFile.truncate(atOffset: 0)
+        try candidateFile.write(contentsOf: Data("owned changed file".utf8))
+        try candidateFile.close()
         do { _ = try await store.pdfSearch.loadPDFPages(changedPair); XCTFail("Pair with a changed PDF admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id); XCTFail("Changed PDF admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
+        let revalidatedReference = try await store.pdfSearch.loadPDFPages(archivePair)[0].image
+        XCTAssertFalse(revalidatedReference === warmedReference, "An identity failure must retire the cache")
+        let referenceBytes = try XCTUnwrap(originals[reference])
+        try Data(repeating: 0x58, count: referenceBytes.count).write(to: reference, options: .atomic)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(archivePair.reference.modified))],
+                                              ofItemAtPath: reference.path)
+        do { _ = try await store.pdfSearch.loadPDFPages(archivePair); XCTFail("Replaced reference used its cached pixels") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         await store.pdfSearch.cancel().value
         do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id); XCTFail("Retired PDF admitted") }
@@ -269,6 +304,34 @@ final class ImageSearchIntegrationTests: XCTestCase {
         XCTAssertNil(store.reviewPlan); XCTAssertNil(store.status?.last)
         print("ok    native PDF workspace, ordered pages, skipped files and guarded previews")
         print("PDF fixture: \(result.comparison.ranked.count) ranked · \(result.comparison.skipped.count) skipped · \(milliseconds) ms")
+    }
+
+    private func measureCandidateSwitches(_ owner: ImageSearch, result: ImageCatalogComparisonResult,
+                                          candidates: [DuplicatePreviewRequest]) async throws {
+        let reference = result.comparison.reference.selectingPage(2)
+        let pairs = candidates.map { PDFComparisonPreviewRequest(resultID: result.id, reference: reference,
+                                                                 candidate: $0.selectingPage(2)) }
+        var previous = try await owner.loadPDFPages(pairs[0])[0].image
+        let switches = 24
+        let cpuBefore = try processCPUTime()
+        let started = ProcessInfo.processInfo.systemUptime
+        var reused = 0
+        for index in 1...switches {
+            let previews = try await owner.loadPDFPages(pairs[index % pairs.count])
+            XCTAssertEqual(previews.map(\.detail), ["Page 2 of 2", "Page 2 of 2"])
+            if previews[0].image === previous { reused += 1 }
+            previous = previews[0].image
+        }
+        let seconds = ProcessInfo.processInfo.systemUptime - started
+        let cpuSeconds = try processCPUTime() - cpuBefore
+        print("PDF candidate batch: switches=\(switches) reused=\(reused) wallMS=\(seconds * 1000) cpuMS=\(cpuSeconds * 1000) referenceBytes=\(previous.bytesPerRow * previous.height)")
+    }
+
+    private func processCPUTime() throws -> Double {
+        var usage = rusage()
+        guard getrusage(RUSAGE_SELF, &usage) == 0 else { throw POSIXError(.EIO) }
+        return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec)
+            + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
     }
 
     private func pdf(pages: [Int], title: String, password: String?) throws -> Data {

@@ -18,7 +18,7 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
-def run(helper, test_bundle, developer, render=None, pdf=False, switch_render=None):
+def run(helper, test_bundle, developer, render=None, pdf=False, switch_render=None, measure_pdf=False):
     helper, test_bundle, developer = (path.resolve(strict=True) for path in (helper, test_bundle, developer))
     runner = developer / "usr/bin/xctest"
     check(helper.is_file() and os.access(helper, os.X_OK), "helper must be executable")
@@ -52,6 +52,8 @@ def run(helper, test_bundle, developer, render=None, pdf=False, switch_render=No
                 time.sleep(0.05)
             check(discovered, "owned helper did not publish its discovery record")
             test_environment = dict(environment, DEVELOPER_DIR=str(developer), EBB_IMAGE_UI_PROBE="pdf" if pdf else "1")
+            if pdf and measure_pdf:
+                test_environment["EBB_MEASURE_PDF_REUSE"] = "1"
             test = "testNativePDFWorkspaceAndOrderedPageComparisonAgainstOwnedHelper" if pdf else "testNativeImageWorkspaceAndGuardedPreviewsAgainstOwnedHelper"
             completed = subprocess.run([str(runner), "-XCTest", "EbbDesktopTests.ImageSearchIntegrationTests/" + test, str(test_bundle)],
                                        env=test_environment, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=150)
@@ -65,6 +67,10 @@ def run(helper, test_bundle, developer, render=None, pdf=False, switch_render=No
             check(not (state / "last.json").exists(), "native comparison created a global scan")
             if pdf:
                 evidence["measurement"] = next(line for line in output.splitlines() if line.startswith("PDF fixture:"))
+                if measure_pdf:
+                    batch = next(line for line in output.splitlines() if line.startswith("PDF candidate batch:"))
+                    evidence["candidateBatch"] = {key: float(value) if key.endswith("MS") else int(value)
+                                                  for key, value in (field.split("=") for field in batch.split()[3:])}
             if render:
                 shutil.copyfile(home / "comparison.png", render)
             evidence.update(nativeWorkspaceChecks=[marker], nativeWorkspaceMounted=True, globalScanCreated=False, nativeAppLaunchedOrRegistered=False)
@@ -95,9 +101,10 @@ if __name__ == "__main__":
     parser.add_argument("--render", type=Path)
     parser.add_argument("--switch-render", type=Path, help="Save the PDF workspace while a new candidate is opening")
     parser.add_argument("--pdf", action="store_true", help="Exercise the Similar PDFs workspace")
+    parser.add_argument("--measure-pdf", action="store_true", help="Measure same-page PDF candidate changes")
     args = parser.parse_args()
-    evidence = run(args.helper, args.test_bundle, args.developer, args.render, pdf=args.pdf,
-                   switch_render=args.switch_render)
+    evidence = run(args.helper, args.test_bundle, args.developer, args.render, pdf=args.pdf or args.measure_pdf,
+                   switch_render=args.switch_render, measure_pdf=args.measure_pdf)
     if args.output:
         args.output.write_text(json.dumps(evidence, indent=2) + "\n")
     print(json.dumps(evidence, indent=2))

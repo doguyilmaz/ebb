@@ -1,0 +1,99 @@
+{
+  "sharedHelperSHA256": "bd4982ebb0365bd7604e3be12939c9b3e96afac7ed7eabcc2966d1509e297768",
+  "pairs": [
+    {
+      "750": {
+        "switches": 24,
+        "reused": 0,
+        "wallMS": 95.6996250024531,
+        "cpuMS": 62.14999999999993,
+        "referenceBytes": 1769472
+      },
+      "751": {
+        "switches": 24,
+        "reused": 24,
+        "wallMS": 78.02437501959503,
+        "cpuMS": 45.69000000000001,
+        "referenceBytes": 1769472
+      }
+    },
+    {
+      "751": {
+        "switches": 24,
+        "reused": 24,
+        "wallMS": 89.53962501254864,
+        "cpuMS": 50.90899999999987,
+        "referenceBytes": 1769472
+      },
+      "750": {
+        "switches": 24,
+        "reused": 0,
+        "wallMS": 104.71508331829682,
+        "cpuMS": 67.38400000000011,
+        "referenceBytes": 1769472
+      }
+    },
+    {
+      "750": {
+        "switches": 24,
+        "reused": 0,
+        "wallMS": 130.21674999617971,
+        "cpuMS": 87.4649999999999,
+        "referenceBytes": 1769472
+      },
+      "751": {
+        "switches": 24,
+        "reused": 24,
+        "wallMS": 80.52858331939206,
+        "cpuMS": 47.04299999999995,
+        "referenceBytes": 1769472
+      }
+    },
+    {
+      "751": {
+        "switches": 24,
+        "reused": 24,
+        "wallMS": 146.56104167806916,
+        "cpuMS": 69.75200000000027,
+        "referenceBytes": 1769472
+      },
+      "750": {
+        "switches": 24,
+        "reused": 0,
+        "wallMS": 84.84529165434651,
+        "cpuMS": 51.52200000000029,
+        "referenceBytes": 1769472
+      }
+    },
+    {
+      "750": {
+        "switches": 24,
+        "reused": 0,
+        "wallMS": 101.10125000937842,
+        "cpuMS": 57.460999999999984,
+        "referenceBytes": 1769472
+      },
+      "751": {
+        "switches": 24,
+        "reused": 24,
+        "wallMS": 81.47391668171622,
+        "cpuMS": 47.28900000000014,
+        "referenceBytes": 1769472
+      }
+    }
+  ],
+  "median": {
+    "750": {
+      "wallMS": 101.10125000937842,
+      "cpuMS": 62.14999999999993
+    },
+    "751": {
+      "wallMS": 81.47391668171622,
+      "cpuMS": 47.28900000000014
+    }
+  },
+  "pairedDeltaMedianMS": {
+    "wallMS": -17.675249982858077,
+    "cpuMS": -16.459999999999916
+  }
+}

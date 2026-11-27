@@ -172,12 +172,16 @@ final class DuplicatePreviewTests: XCTestCase {
         let root = try directory(); defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("image.png"); try Data([1, 2, 3]).write(to: file)
         let before = try request(file)
+        try DuplicatePreviewReader.revalidate(before)
         try Data([4, 5, 6]).write(to: file, options: .atomic)
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(before.modified))], ofItemAtPath: file.path)
         var current = stat(); XCTAssertEqual(lstat(file.path, &current), 0)
         XCTAssertEqual(current.st_size, 3); XCTAssertEqual(Int64(current.st_mtimespec.tv_sec), before.modified)
         XCTAssertThrowsError(try DuplicatePreviewReader.read(before)) { error in
             guard case DuplicatePreviewError.changed = error else { return XCTFail("Expected changed identity, got \(error)") }
+        }
+        XCTAssertThrowsError(try DuplicatePreviewReader.revalidate(before)) {
+            XCTAssertEqual($0 as? DuplicatePreviewError, .changed)
         }
     }
     func testPreviewReadsSurviveChangesToUnrelatedEntriesInAnAncestor() async throws {
