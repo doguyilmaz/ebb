@@ -40,6 +40,43 @@ final class DuplicateSearchActionsTests: XCTestCase {
         XCTAssertEqual(actions.primary?.selection.target, .all(minimumBytes: 1 << 20))
     }
 
+    func testDisconnectedSavedLocationRetainsMatchesAndBlocksCapturedActions() async throws {
+        let store = try await makeStore()
+        let group = DuplicateGroup(size: 2<<20, copies: [
+            .init(path: "/SampleDisk/West/Harbor.mov"), .init(path: "/SampleDisk/East/Harbor.mov")
+        ])
+        let result = DuplicateResult(root: "/SampleDisk", time: "saved", groups: [group], minSize: 1<<20,
+                                     verification: "stable-files-v1")
+        store.duplicates = .init(result: result)
+        store.supportsVerifiedDuplicateRemoval = true
+        let earlier = try XCTUnwrap(store.duplicateSearchActions(minimum: 1).primary)
+        let (host, window) = AppLibraryFixture.mount(ExactDuplicatesView(store: store).buttonStyle(EbbButtonStyle())
+            .background(EbbTheme.paper), size: .init(width: 900, height: 638))
+        defer { window.contentView = nil }
+        store.liveScan.savedLocationIssue = .unmounted("/SampleDisk")
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNil(store.duplicateSearchActions(minimum: 1).primary)
+        let labels = ["Scan location disconnected", "Check connection", "Saved matches", "Harbor.mov"]
+        let words = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(words[label], label) }
+        if let directory = ProcessInfo.processInfo.environment["EBB_QA_DUPLICATE_LOCATION_DIR"] {
+            let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent("702-duplicate-location.png"))
+        }
+        await store.runDuplicateSearch(earlier)
+        await store.reviewDuplicateMatches(result, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
+        let searches = await DesktopTransport.shared.count("duplicates")
+        let plans = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(searches, 0)
+        XCTAssertEqual(plans, 0)
+        XCTAssertEqual(store.displayedDuplicates?.result, result)
+        store.duplicateChoices.independentFolder = "/SeparateFolder"
+        store.engineCapabilities = ["independent-folder-duplicates-v1"]
+        XCTAssertNotNil(store.duplicateSearchActions(minimum: 1).primary)
+        await store.stop()
+    }
+
     func testOlderOrUnavailableSearchesOfferOnlyCurrentOptions() throws {
         let store = try OverviewFixture.store()
         for result in [

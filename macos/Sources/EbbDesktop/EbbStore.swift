@@ -497,8 +497,8 @@ final class EbbStore: ObservableObject {
 
     func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil, duplicateDraft: DuplicateReviewDraft? = nil) async {
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry) else { return }
-        let usesSavedFiles = request.duplicates == nil && request.app == nil && request.appInspection == nil &&
-            (!request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
+        let usesSavedFiles = request.folderSearch == nil && request.app == nil && request.appInspection == nil &&
+            (request.duplicates != nil || !request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
         let savedScanID = status?.last?.id
         let duplicateRevision = duplicateChoices.resultRevision
         func ownsDuplicateSelection() -> Bool {
@@ -667,6 +667,8 @@ final class EbbStore: ObservableObject {
             folderDuplicateSearch.search(.init(path: folder, minSize: referencePath == nil ? minSize : nil, referencePath: referencePath), client: client)
             return
         }
+        guard duplicateSavedLocationIssue == nil else { return }
+        let saved = status?.last
         if let referencePath {
             guard supportsReferenceDuplicates else { error = "Reconnect to an updated ebb engine to find copies of a selected file."; return }
             guard !referencePath.isEmpty else { error = "Choose a file before finding its copies."; return }
@@ -678,6 +680,11 @@ final class EbbStore: ObservableObject {
             let state: DuplicatesState = try await client.post("/duplicates", body: DuplicatesRequest(path: path, minSize: referencePath == nil ? minSize : nil, referencePath: referencePath))
             guard self.client === client, !Task.isCancelled else { return }
             duplicates = state
+        } catch EbbClientError.http(409, let message, let code) {
+            guard self.client === client, !Task.isCancelled, status?.last == saved else { return }
+            if let saved, let issue = SavedLocationIssue(root: saved.root, checkCode: code) {
+                if currentSavedLocationIssue == nil { resetSavedLocationCheck(keeping: issue) }
+            } else { error = message }
         } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 

@@ -13,7 +13,11 @@ import (
 var errChanged = errors.New("file changed while duplicate content was being checked")
 
 func digestCandidate(ctx context.Context, c *cand, sampled bool) (string, error) {
-	hash, checked, err := readDigest(ctx, c.path, c.size, sampled)
+	return digestCandidateWithOpener(ctx, c, sampled, nil)
+}
+
+func digestCandidateWithOpener(ctx context.Context, c *cand, sampled bool, open func(string) (*os.File, error)) (string, error) {
+	hash, checked, err := readDigestWithOpener(ctx, c.path, c.size, sampled, open)
 	if err != nil {
 		return "", err
 	}
@@ -33,6 +37,10 @@ func digest(ctx context.Context, path string, size uint64, sampled bool) (string
 // writer. Only a regular file of the candidate size can be hashed, and both
 // the descriptor and the path must still match after the bounded read.
 func readDigest(ctx context.Context, path string, size uint64, sampled bool) (string, FileStamp, error) {
+	return readDigestWithOpener(ctx, path, size, sampled, nil)
+}
+
+func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled bool, open func(string) (*os.File, error)) (string, FileStamp, error) {
 	if err := ctx.Err(); err != nil {
 		return "", FileStamp{}, err
 	}
@@ -47,7 +55,12 @@ func readDigest(ctx context.Context, path string, size uint64, sampled bool) (st
 	if !ok || uint64(initial.Size) != size || !locallyAvailable(before) {
 		return "", FileStamp{}, errChanged
 	}
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if open == nil {
+		open = func(path string) (*os.File, error) {
+			return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		}
+	}
+	f, err := open(path)
 	if err != nil {
 		return "", FileStamp{}, err
 	}

@@ -6,11 +6,12 @@ struct ExactDuplicatesView: View {
     @AppStorage("duplicates.minimum") private var minimum = 10
     @AppStorage("duplicates.comparison") private var comparison = true
     @ObservedObject private var choices: DuplicateChoices
+    @ObservedObject private var live: LiveScanState
     @StateObject private var projection = DuplicateResultProjectionCache()
     @State private var showingSearchError = false
     @FocusState private var focusedView: Bool?
 
-    init(store: EbbStore) { self.store = store; choices = store.duplicateChoices }
+    init(store: EbbStore) { self.store = store; choices = store.duplicateChoices; live = store.liveScan }
     private func projectionRequest(_ result: DuplicateResult) -> DuplicateProjectionRequest {
         .init(result: result, filter: result.referencePath == nil ? choices.resultFilter : nil)
     }
@@ -30,9 +31,11 @@ struct ExactDuplicatesView: View {
         let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
         let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
+        let locationIssue = store.duplicateSavedLocationIssue
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
-            independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil)
+            independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil,
+            locationUnavailable: locationIssue != nil)
         VStack(spacing: 0) {
             DuplicateSearchControls(store: store, choices: choices, minimum: $minimum, search: search)
             HStack(spacing: 14) {
@@ -71,6 +74,15 @@ struct ExactDuplicatesView: View {
                     Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 } else if store.duplicateRunning {
                     DuplicateSearchProgress(state: store.liveOperations).frame(width: 240, alignment: .leading)
+                } else if let locationIssue {
+                    Label(locationIssue.title, systemImage: "externaldrive.badge.exclamationmark")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
+                        .help(locationIssue.recoveryAdvice ?? locationIssue.root)
+                    if locationIssue.canRecheck {
+                        SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation).fixedSize()
+                    } else {
+                        Button("Choose location…") { store.showStoragePicker = true }.fixedSize()
+                    }
                 } else if let message = display?.error, !message.isEmpty {
                     Label("Search needs attention", systemImage: "exclamationmark.circle")
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.orange).lineLimit(1)
@@ -84,7 +96,11 @@ struct ExactDuplicatesView: View {
                 } else if display?.stopped == true {
                     Text("Search stopped").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize()
                 }
-                if let result {
+                if let result, locationIssue != nil {
+                    let record = DuplicateSearchRecord(result)
+                    Text("Saved matches").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                        .accessibilityLabel(record.title).help(record.detail)
+                } else if let result {
                     let record = DuplicateSearchRecord(result)
                     HStack(spacing: 5) {
                         Text("Last search ·").fixedSize()

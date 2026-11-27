@@ -8,6 +8,7 @@ import "C"
 
 import (
 	"fmt"
+	"os"
 	"syscall"
 	"unsafe"
 
@@ -82,4 +83,22 @@ func openBoundScanRoot(path, expected string) (*boundScanRoot, error) {
 		return nil, ErrScanRootChanged
 	}
 	return &boundScanRoot{fd: fd, identity: identity, device: device}, nil
+}
+
+func (r *boundScanRoot) openFile(relative string) (*os.File, error) {
+	const flags = syscall.O_RDONLY | syscall.O_CLOEXEC | syscall.O_NONBLOCK | oNoFollowAny
+	fd, err := unix.Openat(r.fd, relative, flags, 0)
+	if err != nil {
+		return nil, err
+	}
+	var st syscall.Stat_t
+	err = syscall.Fstat(fd, &st)
+	if err == nil && (uint64(st.Dev) != r.device || st.Flags&sfDataless != 0 || st.Mode&syscall.S_IFMT != syscall.S_IFREG) {
+		err = os.ErrInvalid
+	}
+	if err != nil {
+		syscall.Close(fd)
+		return nil, err
+	}
+	return os.NewFile(uintptr(fd), relative), nil
 }

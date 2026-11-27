@@ -2,8 +2,11 @@ import EbbCore
 
 enum DuplicateReviewReadiness {
     case notSearched, checking, engineUpgrade, olderResult, changed, expired, ready
+    case locationUnavailable
 
-    init(checking: Bool, supported: Bool, result: DuplicateResult?, staleResultTime: String?, independentOwnerAvailable: Bool? = nil) {
+    init(checking: Bool, supported: Bool, result: DuplicateResult?, staleResultTime: String?,
+         independentOwnerAvailable: Bool? = nil, locationUnavailable: Bool = false) {
+        if locationUnavailable { self = .locationUnavailable; return }
         guard let result else { self = .notSearched; return }
         if checking { self = .checking }
         else if !supported { self = .engineUpgrade }
@@ -23,6 +26,7 @@ enum DuplicateReviewReadiness {
         case .olderResult: "Search again before reviewing these older results."
         case .changed: "Files changed. Search again before reviewing removal."
         case .expired: "Search this folder again before reviewing removal."
+        case .locationUnavailable: "Check the scan location before reviewing these copies."
         case .ready: "Files are checked again before removal."
         }
     }

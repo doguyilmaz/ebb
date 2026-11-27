@@ -77,6 +77,9 @@ func (a *App) startDuplicates(path string, minSize uint64, reference string, pro
 	if err == nil {
 		err = dupes.ValidateScope(r.Tree, id)
 	}
+	if err == nil {
+		err = revalidateScanRoot(context.Background(), r.Tree.RootPath(), r.Meta.RootIdentity)
+	}
 	if err != nil {
 		a.endSearch(nil, nil)
 		finish()
@@ -135,12 +138,17 @@ func (a *App) findDuplicates(ctx context.Context, r *ScanResult, id tree.ID, min
 				return nil, err
 			}
 		}
+	}
+	identity := r.Meta.RootIdentity
+	if identity != "" {
+		res, err = dupes.FindBound(ctx, r.Tree, a.Links, id, max(minSize, 1<<20), reference, identity, progress)
+	} else if reference != tree.None {
 		res, err = dupes.FindReference(ctx, r.Tree, a.Links, id, reference, progress)
-		if err == nil && runtime.GOOS == "darwin" {
-			err = proof.Revalidate(ctx)
-		}
 	} else {
 		res, err = dupes.Find(ctx, r.Tree, a.Links, id, max(minSize, 1<<20), progress)
+	}
+	if err == nil && reference != tree.None && runtime.GOOS == "darwin" {
+		err = proof.Revalidate(ctx)
 	}
 	if err != nil {
 		return nil, err

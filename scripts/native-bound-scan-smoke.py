@@ -42,13 +42,15 @@ def settled(base, token):
     raise RuntimeError("owned scan did not settle")
 
 
-def run(engine):
+def run(engine, check_duplicates=False):
     scratch = Path(tempfile.mkdtemp(prefix="ebb-bound-scan-smoke-")).resolve()
     home = scratch / "home"
     folder = home / "Documents"
     folder.mkdir(parents=True, mode=0o700)
     original = b"owned bound scan fixture\n" * 65536
     (folder / "keep.bin").write_bytes(original)
+    if check_duplicates:
+        (folder / "second.bin").write_bytes(original)
     alias = scratch / "home-alias"
     alias.symlink_to(home, target_is_directory=True)
     rule_dir = home / ".config/ebb/rules"
@@ -117,6 +119,22 @@ min_target = "1MiB"
                 previous = last
             print("ok    packaged capture, catalog observation, bound scan/rescan and saved identity")
             print("ok    home-relative findings retained through canonical bound scan and rescan")
+            if check_duplicates:
+                duplicate_query = {"path": str(folder), "minSize": 1 << 20}
+                code, _ = request(base, token, "POST", "/duplicates", duplicate_query)
+                check(code == 202, "bound duplicate search admission failed")
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    code, duplicates = request(base, token, "GET", "/duplicates")
+                    check(code == 200, "duplicate search state unavailable")
+                    if not duplicates["running"]:
+                        break
+                    time.sleep(0.05)
+                else:
+                    raise RuntimeError("owned duplicate search did not settle")
+                groups = (duplicates.get("result") or {}).get("groups", [])
+                check(len(groups) == 1 and {copy["path"] for copy in groups[0]["copies"]} ==
+                      {str(folder / name) for name in ("keep.bin", "second.bin")}, "bound search returned the wrong paths")
             moved = home / "Documents.original"
             folder.rename(moved)
             probe = {"path": str(folder), "expectedRootIdentity": identity}
@@ -142,6 +160,14 @@ min_target = "1MiB"
             check(rejected.get("last") == previous, "failed scan replaced saved results")
             check((moved / "keep.bin").read_bytes() == original and (folder / "replacement.bin").read_bytes() == replacement, "fixture contents changed")
             print("ok    replacement refused, previous result and both trees preserved")
+            if check_duplicates:
+                code, refused = request(base, token, "POST", "/duplicates", duplicate_query)
+                check(code == 409 and refused.get("code") == "scan-location-changed", "duplicate search accepted the replacement")
+                code, retained = request(base, token, "GET", "/duplicates")
+                check(code == 200 and not retained["running"] and retained.get("result") == duplicates["result"],
+                      "duplicate rejection replaced the saved matches")
+                check((moved / "second.bin").read_bytes() == original, "the second original was modified")
+                print("ok    bound duplicate search, typed replacement refusal and retained matches")
 
             code, selection = request(base, token, "POST", "/storage/selection", {"path": str(folder)})
             check(code == 200 and selection.get("path") == str(folder) and selection["identity"] != identity, "fresh selection did not identify the current folder")
@@ -168,6 +194,8 @@ min_target = "1MiB"
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", type=Path)
-    engine = parser.parse_args().engine.resolve(strict=True)
+    parser.add_argument("--check-duplicates", action="store_true")
+    args = parser.parse_args()
+    engine = args.engine.resolve(strict=True)
     check(engine.is_file() and os.access(engine, os.X_OK), "engine must be executable")
-    run(engine)
+    run(engine, check_duplicates=args.check_duplicates)

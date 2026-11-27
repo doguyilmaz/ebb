@@ -3,6 +3,7 @@ package walk
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,43 @@ func boundRootFixture(t *testing.T) (string, string) {
 		t.Fatalf("missing versioned native identity: %q", identity)
 	}
 	return root, identity
+}
+
+func TestBoundFileReaderStaysOnTheOpenedRoot(t *testing.T) {
+	root, identity := boundRootFixture(t)
+	relative := filepath.Join("Child", "original.txt")
+	if err := os.Symlink("Child", filepath.Join(root, "Linked")); err != nil {
+		t.Fatal(err)
+	}
+	err := WithBoundFileReads(context.Background(), root, identity, func(open func(string) (*os.File, error)) error {
+		if file, err := open(filepath.Join("Linked", "original.txt")); err == nil {
+			file.Close()
+			t.Error("accepted a symlink ancestor")
+		}
+		if err := os.Rename(root, root+".original"); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Join(root, "Child"), 0o700); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(root, relative), []byte("replacement"), 0o600); err != nil {
+			return err
+		}
+		file, err := open(relative)
+		if err != nil {
+			t.Errorf("opening file on the saved descriptor: %v", err)
+			return err
+		}
+		defer file.Close()
+		content, err := io.ReadAll(file)
+		if err == nil && string(content) != "owned fixture" {
+			t.Errorf("expected original contents, found %q", content)
+		}
+		return err
+	})
+	if !errors.Is(err, ErrScanRootChanged) {
+		t.Fatalf("bound result should be retired after replacement: %v", err)
+	}
 }
 
 func TestBoundDirectoryRetiresAnEarlyReadAfterRootReplacement(t *testing.T) {

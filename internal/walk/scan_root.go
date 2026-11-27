@@ -3,6 +3,8 @@ package walk
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"syscall"
 )
 
@@ -55,6 +57,32 @@ type boundScanRoot struct {
 }
 
 func (r *boundScanRoot) close() { syscall.Close(r.fd) }
+
+// WithBoundFileReads opens regular files beneath the verified scan directory.
+// The reader is available until read returns. A changed root retires the result.
+func WithBoundFileReads(ctx context.Context, path, expected string, read func(func(string) (*os.File, error)) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	root, err := openBoundScanRoot(path, expected)
+	if err != nil {
+		return err
+	}
+	defer root.close()
+	err = read(func(relative string) (*os.File, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !filepath.IsLocal(relative) || filepath.Clean(relative) != relative || relative == "." {
+			return nil, os.ErrInvalid
+		}
+		return root.openFile(relative)
+	})
+	if bindingErr := root.validate(ctx, path); bindingErr != nil {
+		return bindingErr
+	}
+	return err
+}
 
 func (s *Session) bind(root *boundScanRoot) {
 	s.boundRoot = root

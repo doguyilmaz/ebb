@@ -57,7 +57,7 @@ func (s *Server) dupesRoutes() {
 			return nil, coded(http.StatusBadRequest, "invalid-duplicate-scope", err.Error())
 		}
 		if err != nil {
-			return nil, err
+			return nil, pathError(err)
 		}
 		return accepted{s.app.Duplicates()}, nil
 	})
