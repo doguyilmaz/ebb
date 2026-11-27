@@ -14,8 +14,17 @@ enum ImageSearchLayoutFixture {
         let suffix = isPDF ? ".pdf" : ".png"
         let reference = preview(request.path + "/Coast — original" + suffix, index: referenceVersion, time: time)
         let ranked = (1...max(1, count)).prefix(count).map { index in
-            ImageSimilarityComparison(candidate: preview(request.path + String(format: "/Coast — edit %04d", index) + suffix,
-                index: index, time: time), distance: Float(index) * 0.01, largestDifferencePage: isPDF && index.isMultiple(of: 2) ? pdfPages : nil)
+            let candidate = preview(request.path + String(format: "/Coast — edit %04d", index) + suffix, index: index, time: time)
+            if isPDF {
+                var scores = [Float](repeating: 0, count: pdfPages)
+                if index.isMultiple(of: 2) {
+                    scores[0] = 0.18
+                    scores[pdfPages / 2] = 0.43
+                    scores[pdfPages - 1] = 0.81
+                }
+                return ImageSimilarityComparison(candidate: candidate, pdfPageDifferences: PDFPageDifferences(scores)!)
+            }
+            return ImageSimilarityComparison(candidate: candidate, distance: Float(index) * 0.01)
         }
         return .init(id: request.id, summary: .init(root: request.path, time: time, candidates: count + 1, skipped: 1, encodedBytes: UInt64(count + 1) * 100_000, observedFiles: UInt64(count + 2), nonImageFiles: 0, incompleteDirectories: 0, problems: 0, elapsed: 1), expires: Date().addingTimeInterval(300), completedAt: Date(), catalogSkipped: [.init(path: request.path + "/empty" + suffix, reason: "empty")], comparison: .init(reference: reference, visionRevision: 2, ranked: Array(ranked), skipped: [], pdfPageCount: isPDF ? pdfPages : nil))
     }

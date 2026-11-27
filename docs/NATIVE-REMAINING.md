@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.463 /709** exposes the measured visual changes across ordered PDF pages. The native page strip keeps both preview frames stable and offers direct page selection. [Verification and comparison](qa/native-pdf-page-changes-709.md).
+
 Checkpoint **0.8.462 /708** searches recorded Cleanup paths and opens the matching Locations query while preserving the checked draft. The signed fixture verifies the original finding-only review and exact Undo. [Verification and comparison](qa/native-cleanup-path-search-708.md).
 
 Checkpoint **0.8.461 /707** adds reviewable and attention scopes to Apps updates, aligns the package status in the list and inspector, and keeps Library review actions tied to their original installation. [Verification and comparison](qa/native-app-update-decisions-707.md).
@@ -836,6 +838,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [x] Build 614 carries retained paths into the completed duplicate result and new history records. A partial result distinguishes submitted items that were moved, refused or unprocessed from copies left out by choice. Retained paths describe the original review. [Verification and record limits](qa/native-duplicate-completed-record-614.md).
 
 - [x] Prepared 404 supports ordered visual comparison of local PDFs with at most 12 pages and an equal page count. Both panes advance together. The largest visual change opens its page directly. Exact-copy review remains independent. Varied PDF libraries, OCR and text-aware comparison, live input and physical frame pacing remain open. [Evidence and limits](qa/native-pdf-comparison.md).
+- [x] Build 709 retains the measured profile across all corresponding PDF pages. The signed helper and mounted workspace distinguish zero visual difference, an edited single page and page reordering without using any of these as exact-copy evidence. [Verification](qa/native-pdf-page-changes-709.md).
 
 - [x] Prepared 391: native Similar images choice, folder/reference selection, virtualized ranked results, guarded paired preview reads, equal geometry and expanded comparison. Component tests and real-helper integration pass; live 603-result selection, filtering, zoom, Stop retaining the earlier result and corrected Escape/accessibility/rank rendering pass in the recorded scope. [Evidence](qa/native-image-ui.md). Varied-library accuracy, real providers, physical frame pacing and exact-mode first-paint remain open.
 

@@ -104,10 +104,9 @@ public actor ImageCatalogComparison {
                   report.ranked.allSatisfy({ item in
                       guard item.distance.isFinite, item.distance >= 0 else { return false }
                       if let pdfPageCount {
-                          guard item.distance <= 1 else { return false }
-                          return item.largestDifferencePage.map { item.distance > 0 && (1...pdfPageCount).contains($0) } ?? (item.distance == 0)
+                          return item.pdfPageDifferences?.scores.count == pdfPageCount
                       }
-                      return item.largestDifferencePage == nil
+                      return item.pdfPageDifferences == nil
                   }) else { throw ImageCatalogComparisonError.invalidCatalog }
             try await Self.check(observed, client: client, state: state, expires: expires)
             completedBatches.append(observed)

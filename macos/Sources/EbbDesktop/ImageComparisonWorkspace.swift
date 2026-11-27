@@ -55,6 +55,10 @@ struct ImageComparisonWorkspace: View {
                         if choices.expanded { resizeButton.keyboardShortcut(.cancelAction) }
                         else { resizeButton }
                     }.frame(height: 24)
+                    if let pageCount = result.comparison.pdfPageCount {
+                        PDFComparisonPageStrip(pageCount: pageCount, page: page, differences: selected?.pdfPageDifferences, selectPage: showPage)
+                            .disabled(!owner.canLoadPreviews(for: result.id))
+                    }
                     HStack(spacing: 16) {
                         previewCard(reference, role: "Reference", comparedWith: candidate?.path, width: cardWidth)
                         if let candidate {

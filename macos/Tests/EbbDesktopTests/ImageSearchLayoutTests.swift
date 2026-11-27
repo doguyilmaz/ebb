@@ -182,7 +182,9 @@ final class ImageSearchLayoutTests: XCTestCase {
                 choices: choices, owner: ImageSearch(), reveal: { _ in }).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper),
                 size: CGSize(width: 852, height: 470), appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            let first = try RenderedViewText.frames(in: host, labels: ["Candidate 1 of 2", "Page 1 of 12"])
+            let first = try RenderedViewText.frames(in: host, labels: ["Candidate 1 of 2", "Page 1 of 12", "Page changes", "No measured difference"])
+            let stripHeading = try XCTUnwrap(first["Page changes"])
+            XCTAssertNotNil(first["No measured difference"])
             let candidateCount = try XCTUnwrap(first["Candidate 1 of 2"])
             // Take only letters from the unchanged prefix. Vision can report
             // different substring boxes for the two complete counter strings.
@@ -194,7 +196,7 @@ final class ImageSearchLayoutTests: XCTestCase {
             let originalPage = try RenderedViewPixels.bytes(in: host, region: pageRegion)
             choices.stepCandidate(forward: true, in: projection)
             host.layoutSubtreeIfNeeded()
-            let next = try RenderedViewText.frames(in: host, labels: ["Candidate 2 of 2", "Page 1 of 12"])
+            let next = try RenderedViewText.frames(in: host, labels: ["Candidate 2 of 2", "Page 1 of 12", "Page changes", "Taller means more change"])
             let candidate = try XCTUnwrap(next["Candidate 2 of 2"])
             let page = try XCTUnwrap(next["Page 1 of 12"])
             XCTAssertLessThan(candidate.maxX, page.minX)
@@ -202,7 +204,15 @@ final class ImageSearchLayoutTests: XCTestCase {
                           "The candidate label must stay in place when its ordinal changes")
             XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: pageRegion) == originalPage,
                           "The page readout must not move when the largest-change shortcut appears")
+            let changedHeading = try XCTUnwrap(next["Page changes"])
+            XCTAssertEqual(changedHeading.midY, stripHeading.midY, accuracy: 1)
+            XCTAssertNotNil(next["Taller means more change"])
+            let stripRegion = CGRect(x: stripHeading.maxX + 64, y: stripHeading.minY - 12,
+                                     width: host.bounds.maxX - stripHeading.maxX - 64, height: 36).intersection(host.bounds)
+            let strip = try RenderedViewText.frames(in: host, labels: ["1", "7", "12"], region: stripRegion, exact: true)
+            for number in ["1", "7", "12"] { XCTAssertNotNil(strip[number], "Page \(number) must fit inside the strip") }
             XCTAssertTrue(host.bounds.contains(page))
+            try render(host, "pdf-page-changes-\(appearance == .darkAqua ? "dark" : "light")")
         }
     }
     func testPdfRecheckRetainsTheCandidateTableAndReadingPosition() async throws {

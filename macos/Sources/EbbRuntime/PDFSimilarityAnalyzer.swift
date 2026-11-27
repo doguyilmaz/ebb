@@ -25,21 +25,15 @@ enum PDFSimilarityAnalyzer {
         var ranked: [ImageSimilarityComparison] = [], skipped: [ImageSimilaritySkip] = []
         for (index, candidate) in candidates.enumerated() {
             do {
-                let (distance, largestDifferencePage) = try withDocument(candidate) { document in
+                let scores = try withDocument(candidate) { document in
                     guard document.pageCount == referencePages.count else { throw ImageSimilarityError.differentPDFPageCount }
-                    var worstPage: Float = 0
-                    var largestDifferencePage: Int?
-                    for (page, referencePage) in referencePages.enumerated() {
+                    return try referencePages.enumerated().map { page, referencePage in
                         let candidatePage = try render(document, page: page + 1)
-                        let score = difference(referencePage, candidatePage)
-                        if score > worstPage {
-                            worstPage = score
-                            largestDifferencePage = page + 1
-                        }
+                        return difference(referencePage, candidatePage)
                     }
-                    return (worstPage, largestDifferencePage)
                 }
-                ranked.append(.init(candidate: candidate, distance: distance, largestDifferencePage: largestDifferencePage))
+                guard let differences = PDFPageDifferences(scores) else { throw ImageSimilarityError.analysisFailed }
+                ranked.append(.init(candidate: candidate, pdfPageDifferences: differences))
             } catch is CancellationError { throw CancellationError() }
             catch {
                 try Task.checkCancellation()

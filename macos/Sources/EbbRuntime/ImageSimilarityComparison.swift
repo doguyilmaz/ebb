@@ -2,11 +2,18 @@
 public struct ImageSimilarityComparison: Sendable {
     public let candidate: DuplicatePreviewRequest
     public let distance: Float
-    public let largestDifferencePage: Int?
+    public let pdfPageDifferences: PDFPageDifferences?
+    public var largestDifferencePage: Int? { pdfPageDifferences?.largestDifferencePage }
 
-    init(candidate: DuplicatePreviewRequest, distance: Float, largestDifferencePage: Int? = nil) {
+    init(candidate: DuplicatePreviewRequest, distance: Float) {
         self.candidate = candidate
         self.distance = distance
-        self.largestDifferencePage = largestDifferencePage
+        pdfPageDifferences = nil
+    }
+
+    init(candidate: DuplicatePreviewRequest, pdfPageDifferences: PDFPageDifferences) {
+        self.candidate = candidate
+        distance = pdfPageDifferences.maximum
+        self.pdfPageDifferences = pdfPageDifferences
     }
 }

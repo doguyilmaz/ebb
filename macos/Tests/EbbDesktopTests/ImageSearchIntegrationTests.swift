@@ -133,9 +133,12 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let changed = try XCTUnwrap(byPath[newBackPage.path])
         XCTAssertEqual(unchanged.distance, 0)
         XCTAssertNil(unchanged.largestDifferencePage)
+        XCTAssertEqual(unchanged.pdfPageDifferences?.scores, [0, 0])
         XCTAssertGreaterThan(changed.distance, 0)
         XCTAssertEqual(changed.largestDifferencePage, 2)
-        XCTAssertGreaterThan(try XCTUnwrap(byPath[reversed.path]).distance, 0)
+        XCTAssertEqual(changed.pdfPageDifferences?.scores, [0, changed.distance])
+        let reordered = try XCTUnwrap(byPath[reversed.path]?.pdfPageDifferences)
+        XCTAssertTrue(reordered.scores.count == 2 && reordered.scores.allSatisfy { $0 > 0 })
         let skips = Dictionary(uniqueKeysWithValues: result.comparison.skipped.map { ($0.candidate.path, $0.reason) })
         guard case .differentPDFPageCount? = skips[onePage.path], case .tooManyPDFPages? = skips[longer.path],
               case .unsupportedPDF? = skips[encrypted.path], case .unsupportedPDF? = skips[broken.path] else {
@@ -151,17 +154,34 @@ final class ImageSearchIntegrationTests: XCTestCase {
         while AppLibraryFixture.views(host).compactMap({ $0 as? DuplicateImageInspectionView }).count != 2, Date() < deadline {
             try await Task.sleep(nanoseconds: 10_000_000); host.layoutSubtreeIfNeeded()
         }
-        let frames = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }.map { $0.convert($0.bounds, to: host) }
+        let initialViews = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+            .sorted { $0.convert($0.bounds, to: host).minX < $1.convert($1.bounds, to: host).minX }
+        let frames = initialViews.map { $0.convert($0.bounds, to: host) }
         XCTAssertEqual(frames.count, 2)
         XCTAssertTrue(frames.allSatisfy { $0.height > 180 && host.bounds.insetBy(dx: -1, dy: -1).contains($0) })
-        let pageLabels = try RenderedViewText.frames(in: host, labels: ["Page 1 of 2"])
-        XCTAssertNotNil(pageLabels["Page 1 of 2"])
+        let labels = ["Page 1 of 2", "Page changes", "Taller means more change"]
+        let pageLabels = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { XCTAssertNotNil(pageLabels[label], label) }
+        let initialImages = initialViews.compactMap { $0.scroll.previewImage.image }
+        XCTAssertEqual(initialImages.count, 2)
+        let candidateTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+        store.pdfChoices.selectPDFPage(2, in: result)
+        let pageDeadline = Date().addingTimeInterval(5)
+        var refreshedViews: [DuplicateImageInspectionView] = []
+        repeat {
+            try await Task.sleep(for: .milliseconds(10))
+            host.layoutSubtreeIfNeeded()
+            refreshedViews = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+                .sorted { $0.convert($0.bounds, to: host).minX < $1.convert($1.bounds, to: host).minX }
+            if refreshedViews.count == 2 && zip(refreshedViews, initialImages).allSatisfy({ $0.0.scroll.previewImage.image !== $0.1 }) { break }
+        } while Date() < pageDeadline
+        XCTAssertEqual(refreshedViews.map { $0.convert($0.bounds, to: host) }, frames)
+        XCTAssertTrue(zip(refreshedViews, initialImages).allSatisfy { $0.0.scroll.previewImage.image !== $0.1 })
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Page 2 of 2"])["Page 2 of 2"])
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent("comparison.png"))
 
-        let candidateTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
-        store.pdfChoices.selectPDFPage(2, in: result)
         let refreshed = expectation(description: "PDF catalog recheck finished")
         let refreshObserver = store.pdfSearch.$phase.sink {
             switch $0 {

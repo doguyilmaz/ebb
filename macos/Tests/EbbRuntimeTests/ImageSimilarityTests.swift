@@ -5,6 +5,20 @@ import XCTest
 @testable import EbbRuntime
 
 final class ImageSimilarityTests: XCTestCase {
+    func testPDFPageComparisonUsesTheFirstLargestPageAndRejectsInvalidScores() throws {
+        for scores: [Float] in [[], [Float.nan], [Float.infinity], [-0.1], [1.01], Array(repeating: 0, count: 13)] {
+            XCTAssertNil(PDFPageDifferences(scores))
+        }
+        let noDifference = try XCTUnwrap(PDFPageDifferences([0, 0]))
+        XCTAssertNil(noDifference.largestDifferencePage)
+        XCTAssertEqual(noDifference.maximum, 0)
+        let scores: [Float] = [0.01, 0.45, 0, 0.45]
+        let ordered = try XCTUnwrap(PDFPageDifferences(scores))
+        XCTAssertEqual(ordered.scores, scores)
+        XCTAssertEqual(ordered.largestDifferencePage, 2)
+        XCTAssertEqual(ordered.maximum, 0.45)
+    }
+
     func testRealVisionRanksReencodingAndResizeAheadOfUnrelatedContentWithoutChangingFiles() async throws {
         let root = try ImageSimilarityFixture.directory(); defer { try? FileManager.default.removeItem(at: root) }
         let original = try ImageSimilarityFixture.image()
