@@ -164,8 +164,10 @@ struct BoundScanCommandTests {
                 #expect(store.status?.last == saved && store.selectedPaths == ["/chosen/old-file"])
                 let requests = await ReviewFixtureTransport.shared.requests(token)
                 #expect(requests.map(\.path) == ["/api/v1/storage/scans", "/api/v1/storage/selection"])
-                let probe = try JSONDecoder().decode([String: String].self, from: #require(requests.last).body)
-                #expect(probe["path"] == saved.root && probe["expectedRootIdentity"] == saved.rootIdentity)
+                let selectionRequest = try #require(requests.last)
+                let probe = try #require(JSONSerialization.jsonObject(with: selectionRequest.body) as? [String: Any])
+                #expect(probe["path"] as? String == saved.root && probe["expectedRootIdentity"] as? String == saved.rootIdentity)
+                #expect(probe["reportLocationReason"] as? Bool == true)
             }
         }
     }
@@ -465,8 +467,9 @@ struct BoundScanCommandTests {
                 let requests = await transport.requests(token)
                 #expect(requests.map(\.path) == ["/api/v1/storage/selection"])
                 let request = try #require(requests.first)
-                let selection = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: String])
-                #expect(selection == ["path": root, "expectedRootIdentity": "archive-identity"])
+                let selection = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+                #expect(selection["path"] as? String == root && selection["expectedRootIdentity"] as? String == "archive-identity")
+                #expect(selection["reportLocationReason"] as? Bool == true)
                 if reply == "different" {
                     store.recheckSavedLocation()
                     await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
@@ -546,8 +549,9 @@ struct BoundScanCommandTests {
             let requests = await transport.requests(token)
             #expect(requests.map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
             for request in requests {
-                let selection = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: String])
-                #expect(selection == ["path": saved.root, "expectedRootIdentity": "saved-identity"])
+                let selection = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+                #expect(selection["path"] as? String == saved.root && selection["expectedRootIdentity"] as? String == "saved-identity")
+                #expect(selection["reportLocationReason"] as? Bool == true)
             }
         }
     }
@@ -574,6 +578,44 @@ struct BoundScanCommandTests {
             await store.scanSavedLocation(full: false)
             #expect(store.showStoragePicker)
             #expect(await transport.requests(token).count == 2)
+        }
+    }
+
+    @Test func specificSavedLocationRefusalsRecoverOnlyAfterVerifyingTheOriginalIdentity() async throws {
+        for failure in [ScanLocationFailure.onlineOnly, .identityUnavailable] {
+            for returnsOriginal in [true, false] {
+                try await fixture { store, _, token in
+                    let transport = ReviewFixtureTransport.shared
+                    store.engineCapabilities.insert("bound-scan-root-v1")
+                    let saved = try #require(store.status?.last)
+                    let checked = saved.root + "/checked.txt"
+                    store.selectedPaths.insert(checked)
+                    let directoryRevision = store.exploreState.directoryRevision
+                    store.liveScan.savedLocationIssue = .unavailable(saved.root)
+                    await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                        data: try JSONSerialization.data(withJSONObject: ["code": failure.rawValue, "error": "Owned fixture refusal"]))
+                    store.revalidateSavedLocationOnActivation()
+                    await (try #require(store.savedLocationCheck)).value
+
+                    #expect(store.currentSavedLocationIssue == .diagnosed(saved.root, failure))
+                    #expect(store.liveScan.displayedNotice?.locationFailure == failure)
+                    #expect(!store.canReviewCleanupFindings)
+                    store.togglePath(saved.root + "/another.txt")
+                    #expect(store.selectedPaths == [checked])
+
+                    let response = try JSONSerialization.data(withJSONObject: ["path": saved.root,
+                        "identity": returnsOriginal ? try #require(saved.rootIdentity) : "other-identity"])
+                    await transport.respondWith(token, method: "POST", path: "/storage/selection", data: response)
+                    store.recheckSavedLocation()
+                    await (try #require(store.savedLocationCheck)).value
+                    #expect(store.currentSavedLocationIssue == (returnsOriginal ? nil : .changed(saved.root)))
+                    #expect(store.exploreState.directoryRevision == directoryRevision + (returnsOriginal ? 1 : 0))
+                    #expect(store.selectedPaths == [checked] && store.status?.last == saved)
+                    #expect(!store.showStoragePicker)
+                    let requests = await transport.requests(token)
+                    #expect(requests.map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
+                }
+            }
         }
     }
 

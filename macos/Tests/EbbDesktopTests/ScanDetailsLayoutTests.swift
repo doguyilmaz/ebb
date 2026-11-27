@@ -95,6 +95,34 @@ final class ScanDetailsLayoutTests: XCTestCase {
         }
     }
 
+    func testSavedLocationDiagnosisKeepsRecoveryVisibleInBothAppearances() throws {
+        let store = EbbStore()
+        let root = "/Volumes/Studio Drive/Client Projects"
+        store.status = Status(version: "0.8.12", scan: ScanState(running: false),
+            last: Meta(id: "layout", time: "2026-11-14T12:00:00Z", root: root, rootIdentity: "saved-id"),
+            defaultRoot: root, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        store.engineCapabilities.insert("bound-scan-root-v1")
+        for (failure, advice) in [(ScanLocationFailure.onlineOnly, "Download this folder in Finder"),
+                                  (.identityUnavailable, "Reconnect the original disk")] {
+            store.liveScan.savedLocationIssue = .diagnosed(root, failure)
+            for scheme in [ColorScheme.light, .dark] {
+                let details = ScanDetailsView(store: store, root: root, chooseLocation: {})
+                    .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+                let size = NSHostingView(rootView: details).fittingSize
+                let (host, window) = AppLibraryFixture.mount(details, size: size,
+                    appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                XCTAssertEqual(size.width, 360, accuracy: 1)
+                let labels = ["Client Projects", failure.title, advice, "Check connection", "Choose a location"]
+                let frames = try RenderedViewText.frames(in: host, labels: labels + ["Scan saved location"])
+                for label in labels {
+                    XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(frames[label], label)))
+                }
+                XCTAssertNil(frames["Scan saved location"])
+            }
+        }
+    }
+
     func testChangeCheckDescriptionFitsItsNativePopoverInBothAppearances() throws {
         let store = EbbStore()
         let root = "/Volumes/Studio Drive/Projects and creative work/SampleDisk"

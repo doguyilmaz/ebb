@@ -13,7 +13,7 @@ final class LiveScanState: ObservableObject {
     var stopRequested = false
 
     var displayedNotice: ScanNotice? {
-        notice ?? savedLocationIssue.map { .locationUnavailable($0.root) }
+        notice ?? savedLocationIssue.map { .locationUnavailable($0.root, failure: $0.failure) }
     }
 
     func activityTitle(isRunning: Bool) -> String? {

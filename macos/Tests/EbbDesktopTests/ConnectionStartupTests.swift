@@ -121,8 +121,10 @@ final class ConnectionStartupTests: XCTestCase {
             XCTAssertTrue(store.showStoragePicker)
             let writes = await ReviewFixtureTransport.shared.requests(token).filter { $0.method == "POST" }
             XCTAssertEqual(writes.map(\.path), ["/api/v1/storage/selection"])
-            let body = try JSONSerialization.jsonObject(with: XCTUnwrap(writes.first?.body)) as? [String: String]
-            XCTAssertEqual(body, ["path": "/SampleDisk", "expectedRootIdentity": "saved-identity"])
+            let body = try JSONSerialization.jsonObject(with: XCTUnwrap(writes.first?.body)) as? [String: Any]
+            XCTAssertEqual(body?["path"] as? String, "/SampleDisk")
+            XCTAssertEqual(body?["expectedRootIdentity"] as? String, "saved-identity")
+            XCTAssertEqual(body?["reportLocationReason"] as? Bool, true)
         }
     }
 

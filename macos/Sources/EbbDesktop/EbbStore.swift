@@ -435,10 +435,11 @@ final class EbbStore: ObservableObject {
         } catch EbbClientError.http(_, _, let code) where requiresBinding &&
                     (code == "scan-location-changed" || code == "scan-location-unavailable" || ScanLocationFailure(code: code) != nil) {
             guard self.client === client, !Task.isCancelled else { return }
-            liveScan.notice = .locationUnavailable(location, failure: ScanLocationFailure(code: code))
-            if let saved = status?.last, saved.root == location, markSavedLocationUnavailable(saved),
-               saved != previous || saved.rootIdentity != identity {
-                checkSavedLocation(on: client, recovering: .unavailable(saved.root))
+            let failure = ScanLocationFailure(code: code)
+            liveScan.notice = .locationUnavailable(location, failure: failure)
+            if let saved = status?.last, saved.root == location, markSavedLocationUnavailable(saved, failure: failure),
+               saved != previous || saved.rootIdentity != identity, let issue = currentSavedLocationIssue {
+                checkSavedLocation(on: client, recovering: issue)
             }
         } catch EbbClientError.http(let status, _, let code) where status == 409 && code == "operation-busy" {
             if self.client === client, !Task.isCancelled { liveScan.notice = .operationBusy }

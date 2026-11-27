@@ -33,9 +33,9 @@ struct ScanDetailsView: View {
                     Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
                 }
-                Text(notice.locationFailure == nil && issue?.canRecheck == true
+                Text(issue?.recoveryAdvice ?? (notice.locationFailure == nil && issue?.canRecheck == true
                      ? "Your saved scan is available. Reconnect this location and check its connection."
-                     : notice.detail)
+                     : notice.detail))
                     .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 if notice.needsLocationChoice {
                     HStack(spacing: 10) {

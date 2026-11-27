@@ -44,9 +44,9 @@ extension EbbStore {
     }
 
     @discardableResult
-    func markSavedLocationUnavailable(_ saved: Meta) -> Bool {
+    func markSavedLocationUnavailable(_ saved: Meta, failure: ScanLocationFailure? = nil) -> Bool {
         guard status?.last == saved, saved.rootIdentity?.isEmpty == false, currentSavedLocationIssue == nil else { return false }
-        resetSavedLocationCheck(keeping: .unavailable(saved.root))
+        resetSavedLocationCheck(keeping: failure.map { .diagnosed(saved.root, $0) } ?? .unavailable(saved.root))
         return true
     }
 
@@ -66,14 +66,13 @@ extension EbbStore {
             }
             let issue: SavedLocationIssue?
             do {
-                let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity)
+                let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity, reportLocationReason: true)
                 let observed: StorageSelection = try await owner.post("/storage/selection", body: request, timeout: 12)
                 guard observed.path == saved.root, !observed.identity.isEmpty else { return }
                 issue = observed.identity == identity ? nil : .changed(saved.root)
-            } catch EbbClientError.http(409, _, let code) where code == "scan-location-changed" {
-                issue = .changed(saved.root)
-            } catch EbbClientError.http(409, _, let code) where code == "scan-location-unavailable" {
-                issue = .unavailable(saved.root)
+            } catch EbbClientError.http(409, _, let code) {
+                guard let refusal = SavedLocationIssue(root: saved.root, checkCode: code) else { return }
+                issue = refusal
             } catch {
                 return
             }
@@ -87,8 +86,12 @@ extension EbbStore {
                     exploreState.invalidateDirectory()
                     if liveScan.notice?.unavailableLocation == saved.root { liveScan.notice = nil }
                     liveScan.savedLocationIssue = nil
-                } else if issue == .changed(saved.root) {
+                } else if let issue, issue != earlierIssue {
+                    // If metadata remains unreachable after an eject, keep the
+                    // measured disconnect. A later specific diagnosis supersedes it.
+                    if case .unmounted = earlierIssue, case .unavailable = issue { return }
                     liveScan.savedLocationIssue = issue
+                    if liveScan.notice?.unavailableLocation == saved.root { liveScan.notice = nil }
                 }
             } else if liveScan.savedLocationIssue == nil, let issue {
                 liveScan.savedLocationIssue = issue

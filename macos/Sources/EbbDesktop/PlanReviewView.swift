@@ -124,7 +124,10 @@ struct PlanReviewView: View {
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
             .interactiveDismissDisabled(busy || readingDetails || showingKeptCopies || showingExecutionIssue)
             .task(id: expirationCheck) { await observeExpiration() }
-            .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
+            .onReceive(store.liveScan.$savedLocationIssue) { issue in
+                savedLocationIssue = issue
+                if store.reviewLocationIssue(for: plan, observedIssue: issue) != nil { confirmed = false }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
                 expirationCheck &+= 1
             }

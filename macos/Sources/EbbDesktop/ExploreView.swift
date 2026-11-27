@@ -288,7 +288,7 @@ struct ExploreView: View {
     private var liveLocationFeedback: some View {
         VStack(spacing: 12) {
             Text(liveDirectoryIssue?.title ?? "Live list unavailable").font(EbbTheme.heading)
-            Text("Open the list or map recorded in your scan.")
+            Text(liveDirectoryIssue?.recoveryAdvice ?? "Open the list or map recorded in your scan.")
                 .foregroundStyle(EbbTheme.secondary).multilineTextAlignment(.center)
             HStack(spacing: 12) {
                 openSavedListButton
