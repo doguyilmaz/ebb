@@ -43,7 +43,9 @@ struct DuplicateComparisonWorkspace: View {
                 let other = pair.compared
                 let left = choices.leftCopies[group.id] ?? []
                 let matchSkipped = choices.skippedGroups.contains(group.id)
-                let reviewCount = matchSkipped ? 0 : extraCount - left.count + (left.contains(keeper.path) ? 1 : 0)
+                let copyList = DuplicateCopyListFilter(scope: choices.comparisonCopyScope, keeper: keeper.path,
+                                                       leftInPlace: left, matchSkipped: matchSkipped)
+                let reviewCount = copyList.reviewCount(total: group.copies.count)
                 let copies = [keeper, other]
                 let hasPreview = copies.contains(where: DuplicatePreviewCard.offersPreview)
                 let showLocations = enlarged && !hasPreview
@@ -105,10 +107,11 @@ struct DuplicateComparisonWorkspace: View {
                         .overlay { WorkspaceDivider(axis: .vertical) }
                         .padding(.top, spacing)
                     HStack(spacing: 12) {
-                        if showsOutline {
-                            Text("All copies").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                        } else if canOpenExpandedCopies {
+                        if !showsOutline && canOpenExpandedCopies {
                             expandedCopiesButton(showing: showsExpandedCopies)
+                        }
+                        if showsOutline || showsExpandedCopies {
+                            copyScopeMenu(total: group.copies.count, inReview: reviewCount)
                         }
                         Spacer()
                         if let filterPath = filterHit?.comparisonPath(keeping: keeper.path), filterPath != other.path {
@@ -125,9 +128,7 @@ struct DuplicateComparisonWorkspace: View {
                         }
                     }.frame(width: contentWidth, height: 20).padding(.top, spacing)
                     if showsOutline {
-                        DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                            comparisonCardPath: other.path, root: result.root, filterHits: filterHits, supportsCopyReview: supportsCopyReview,
-                            canChangeCopyReview: canChangeReviewScope)
+                        copiesOutline(group, compared: other.path, filter: copyList, reviewCount: reviewCount)
                             .frame(width: contentWidth, height: availableRowsHeight).padding(.top, 8)
                     }
                     if hasPreview {
@@ -139,9 +140,7 @@ struct DuplicateComparisonWorkspace: View {
                                 .disabled(showsExpandedCopies)
                                 .accessibilityHidden(showsExpandedCopies)
                             if showsExpandedCopies {
-                                DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
-                                    revealComparisonOnMount: true, comparisonCardPath: other.path, root: result.root, filterHits: filterHits,
-                                    supportsCopyReview: supportsCopyReview, canChangeCopyReview: canChangeReviewScope)
+                                copiesOutline(group, compared: other.path, filter: copyList, reviewCount: reviewCount, revealOnMount: true)
                                     .frame(width: contentWidth, height: previewHeight)
                             }
                         }.frame(width: contentWidth, height: previewHeight).padding(.top, spacing)
@@ -173,6 +172,47 @@ struct DuplicateComparisonWorkspace: View {
         }, set: { included in
             if supportsCopyReview && canChangeReviewScope { choices.includeCopy(included, path: path, in: group, revision: revision) }
         })
+    }
+
+    private func copyScopeMenu(total: Int, inReview: Int) -> some View {
+        let selected = choices.comparisonCopyScope
+        func count(for scope: DuplicateCopyListScope) -> Int {
+            switch scope {
+            case .all: total
+            case .inReview: inReview
+            case .staying: total - inReview
+            }
+        }
+        return Menu {
+            ForEach(DuplicateCopyListScope.allCases, id: \.self) { scope in
+                Button { choices.comparisonCopyScope = scope } label: {
+                    let title = "\(scope.title) · \(count(for: scope).formatted())"
+                    if selected == scope { Label(title, systemImage: "checkmark") }
+                    else { Text(title) }
+                }
+            }
+        } label: {
+            Text(selected == .all ? selected.title : "\(selected.title) · \(count(for: selected).formatted())")
+                .font(EbbTheme.body.weight(.semibold)).monospacedDigit()
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .help("Show all copies, the copies included in review, or the copies staying in place.")
+        .accessibilityLabel("Copies shown")
+        .accessibilityValue("\(selected.title), \(count(for: selected).formatted())")
+        .accessibilityIdentifier("duplicates.copy-scope")
+    }
+
+    private func copiesOutline(_ group: DuplicateGroup, compared: String, filter: DuplicateCopyListFilter,
+                               reviewCount: Int, revealOnMount: Bool = false) -> some View {
+        DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
+            revealComparisonOnMount: revealOnMount, comparisonCardPath: compared, root: result.root, filterHits: filterHits,
+            supportsCopyReview: supportsCopyReview, canChangeCopyReview: canChangeReviewScope,
+            copyListFilter: filter.scope == .all ? nil : filter)
+        .overlay {
+            if filter.scope == .inReview && reviewCount == 0 {
+                Text("No copies in review").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+            }
+        }
     }
 
     @ViewBuilder private var resultRail: some View {
@@ -211,10 +251,11 @@ struct DuplicateComparisonWorkspace: View {
     }
 
     @ViewBuilder private func expandedCopiesButton(showing: Bool) -> some View {
+        let openTitle = choices.comparisonCopyScope == .all ? "Show all copies" : "Show copies"
         let button = Button {
             choices.showingExpandedCopies.toggle()
         } label: {
-            Label(showing ? "Back to previews" : "Show all copies", systemImage: showing ? "chevron.left" : "list.bullet")
+            Label(showing ? "Back to previews" : openTitle, systemImage: showing ? "chevron.left" : "list.bullet")
         }
         .buttonStyle(.borderless).font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.tide)
         .accessibilityIdentifier("duplicates.expanded-copies")

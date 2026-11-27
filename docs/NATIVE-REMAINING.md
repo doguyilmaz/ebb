@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.445 /691** shows all, proposed and staying copies separately inside Compare. The signed app verifies the exact path leaving the proposed list when unchecked, plus the final 29 proposed and three staying paths. [Verification and measurements](qa/native-duplicate-copy-scopes-691.md).
+
 Checkpoint **0.8.444 /690** retains previous rows and pauses confirmation while a large cleanup review search computes hidden actions. A signed 2,048-item review verified the exact permanent action, return to the full scope and discard. [Verification and limits](qa/native-review-search-690.md).
 
 Checkpoint **0.8.443 /689** keeps the distinguishing end of narrow Browse file labels and exposes the full path in the pointer tooltip and accessibility help. A signed replay verified which same-named file entered review and which stayed out. [Comparison and verification](qa/native-browse-compact-labels-689.md).
@@ -778,6 +780,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 691 exposes all copies, copies in review and copies staying in place in Compare. It retains the exact preview and each scope's scroll position. The 2,000-copy component verification covers virtualization and stale row actions. [Verification and measurements](qa/native-duplicate-copy-scopes-691.md).
 
 - [x] Build 683 retains strictly matching duplicate choices across repeated searches. A changed edited match stays excluded until explicitly included. The signed app verified the exact selected files, and the independent-folder integration verified a replacement search with guarded PNG/PDF previews and owned-file Trash/Undo. [Verification and scope](qa/native-duplicates-draft-repeat-683.md).
 

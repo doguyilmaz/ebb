@@ -34,7 +34,7 @@ final class DuplicateOutlineNode: NSObject {
         content = .group(index: index, value: group)
     }
 
-    private init(copy: DuplicateCopy, groupID: String) {
+    init(copy: DuplicateCopy, groupID: String) {
         content = .copy(groupID: groupID, value: copy)
     }
 }

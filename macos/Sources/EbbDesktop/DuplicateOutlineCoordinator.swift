@@ -23,6 +23,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var presentedGroups = true
     private var presentedCollapsedDefault = false
     private var presentedRevision: Int?
+    private var copyListFilter: DuplicateCopyListFilter?
     private var keptPaths: [String: String] = [:]
     private var comparisonRow: DuplicateOutlineNode.RowIdentity?
     private var handoffExpansion: String?
@@ -52,8 +53,12 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     func update(_ groups: [DuplicateGroup], root: String? = nil, filterHits: [String: DuplicateFilterHit] = [:],
-                comparisonCardPath: String? = nil) {
+                comparisonCardPath: String? = nil, copyListFilter: DuplicateCopyListFilter? = nil) {
         let rootChanged = self.root != root
+        let copyFilterChanged = self.copyListFilter != copyListFilter
+        let copyScopeChanged = self.copyListFilter?.scope != copyListFilter?.scope
+        let sameComparison = !presentedGroups && !showsGroups && self.groups.first?.id == groups.first?.id &&
+            presentedRevision == choices.resultRevision
         let previousHits = self.filterHits
         let changedScope = skippedGroups.symmetricDifference(choices.skippedGroups)
         self.root = root
@@ -64,16 +69,18 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         } : nil
         let requestedCopy = showsGroups ? nil : choices.takeComparisonReveal(for: groups.first?.id)
         let reload = self.groups != groups || presentedGroups != showsGroups || presentedCollapsedDefault != startsCollapsed ||
-            presentedRevision != choices.resultRevision || handoff != nil
+            presentedRevision != choices.resultRevision || handoff != nil || copyFilterChanged
         if reload {
             let mountedGroups = presentedGroups && showsGroups && !self.groups.isEmpty
-            let anchor = mountedGroups ? readingAnchor() : nil
-            let selection = mountedGroups ? selectedNode?.rowIdentity : nil
+            let keepReading = mountedGroups || (sameComparison && copyListFilter != nil && !copyScopeChanged)
+            let anchor = keepReading ? readingAnchor() : nil
+            let selection = keepReading ? selectedNode?.rowIdentity : nil
             if !showsGroups || presentedRevision != choices.resultRevision { handoffExpansion = nil }
             if let handoff { handoffExpansion = handoff.copyPath == nil ? nil : handoff.groupID }
             if let handoffExpansion, !groups.contains(where: { $0.id == handoffExpansion }) { self.handoffExpansion = nil }
             updating = true
             self.groups = groups
+            self.copyListFilter = copyListFilter
             keptPaths = groups.reduce(into: [:]) { paths, group in
                 paths[group.id] = group.copyToKeep(preferred: choices.kept[group.id])?.path
             }
@@ -81,12 +88,19 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             presentedCollapsedDefault = startsCollapsed
             presentedRevision = choices.resultRevision
             updateComparisonRow()
-            table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : "Copies of the selected file")
+            table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : copyListFilter?.scope.title ?? "Copies of the selected file")
             table?.setAccessibilityHelp(showsGroups
                 ? "Expand a group to see its files. Return opens the selected match in Compare. Space keeps the selected copy."
                 : "Select a copy to compare it. Press Space to keep the selected copy instead.")
-            let nodes = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
-            roots = showsGroups ? nodes : nodes.flatMap(\.children)
+            if showsGroups {
+                roots = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
+            } else {
+                roots = groups.flatMap { group in
+                    group.copies.lazy.filter { copyListFilter?.contains($0.path) != false }.map {
+                        DuplicateOutlineNode(copy: $0, groupID: group.id)
+                    }
+                }
+            }
             table?.style = showsGroups ? .automatic : .plain
             table?.rowHeight = showsGroups ? 66 : DuplicateFilesOutline.comparisonRowHeight
             scroll?.contentInsets.top = showsGroups ? 6 : 0
@@ -120,7 +134,16 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 }
                 if handoff != nil { scroll?.revealRow = selectedRow }
             } else {
-                scroll?.restorePosition = groups.first.flatMap { choices.comparisonScrollPositions[$0.id] } ?? 0
+                let scope = copyListFilter?.scope ?? .all
+                if copyFilterChanged {
+                    let selectedRow = selection.flatMap(row(for:)) ?? comparisonRow.flatMap(row(for:))
+                    table?.selectRowIndexes(selectedRow.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
+                }
+                if let anchor, let row = row(for: anchor.id), let table {
+                    scroll?.restorePosition = table.rect(ofRow: row).minY + anchor.offset
+                } else {
+                    scroll?.restorePosition = groups.first.flatMap { choices.comparisonScrollPositions[$0.id]?[scope] } ?? 0
+                }
             }
             scroll?.needsLayout = true
             updating = false
@@ -147,17 +170,17 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             }
         }
         refreshVisibleChoices()
-        if !showsGroups, requestedCopy != nil || (reload && revealComparisonOnMount) {
+        if !showsGroups, requestedCopy != nil || (reload && revealComparisonOnMount && !sameComparison) {
             revealComparedRow(requestedCopy, cardPath: comparisonCardPath)
         }
     }
 
     private func revealComparedRow(_ requestedCopy: String?, cardPath: String?) {
-        guard let table, let scroll, case let .copy(_, path)? = comparisonRow,
-              requestedCopy == nil || requestedCopy == path, cardPath == nil || cardPath == path,
-              let group = groups.first, let row = group.copies.firstIndex(where: { $0.path == path }) else { return }
+        guard let table, let scroll, let identity = comparisonRow, case let .copy(_, path) = identity,
+              requestedCopy == nil || requestedCopy == path, cardPath == nil || cardPath == path else { return }
+        let row = row(for: identity)
         updating = true
-        table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        table.selectRowIndexes(row.map { IndexSet(integer: $0) } ?? [], byExtendingSelection: false)
         updating = false
         scroll.revealRow = row
         scroll.needsLayout = true
@@ -166,7 +189,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     func didScroll(_ y: CGFloat) {
         guard !updating else { return }
         if showsGroups { choices.scrollPosition = y }
-        else if let group = groups.first { choices.comparisonScrollPositions[group.id] = y }
+        else if let group = groups.first {
+            choices.comparisonScrollPositions[group.id, default: [:]][copyListFilter?.scope ?? .all] = y
+        }
     }
 
     func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int { (item as? DuplicateOutlineNode)?.childCount ?? roots.count }
@@ -196,6 +221,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private func row(for id: DuplicateOutlineNode.RowIdentity) -> Int? {
         guard let table else { return nil }
         if !presentedGroups, case let .copy(groupID, path) = id, let group = groups.first, group.id == groupID {
+            if copyListFilter != nil { return roots.firstIndex { $0.rowIdentity == id } }
             return group.copies.firstIndex { $0.path == path }
         }
         let groupID: String

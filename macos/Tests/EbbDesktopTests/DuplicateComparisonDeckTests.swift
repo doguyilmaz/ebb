@@ -6,6 +6,90 @@ import XCTest
 
 @MainActor
 final class DuplicateComparisonDeckTests: XCTestCase {
+    func testCopyScopesChangeTheVisibleRowsWithoutChangingTheReviewOrComparison() async throws {
+        let match = group("Camera originals and delivery masters", extension: "dat", count: 32)
+        let keeper = match.copies[0].path
+        let excluded = match.copies[1].path
+        let third = match.copies[2].path
+        let all = match.copies.map(\.path)
+        for dark in [false, true] {
+            let choices = DuplicateChoices()
+            choices.focus(match, copy: excluded)
+            choices.includeCopy(false, path: excluded, in: match, revision: choices.resultRevision)
+            let (host, window) = mount([match], choices: choices, width: 952, height: 454, dark: dark)
+            defer { window.contentView = nil }
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let outlineFrame = scroll.convert(scroll.bounds, to: host)
+            func changeScope(_ scope: DuplicateCopyListScope) async {
+                choices.comparisonCopyScope = scope
+                await Task.yield()
+                host.layoutSubtreeIfNeeded()
+            }
+            func paths() -> [String] {
+                (0..<table.numberOfRows).compactMap { row in
+                    guard let node = table.item(atRow: row) as? DuplicateOutlineNode,
+                          case .copy(_, let copy) = node.content else { return nil }
+                    return copy.path
+                }
+            }
+            XCTAssertEqual(paths(), all)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 460))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let allPosition = scroll.contentView.bounds.origin.y
+            XCTAssertGreaterThan(allPosition, 400)
+
+            await changeScope(.inReview)
+            XCTAssertEqual(paths(), Array(all.dropFirst(2)))
+            XCTAssertEqual(choices.comparison(in: match)?.path, excluded)
+            XCTAssertEqual(table.selectedRow, -1)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), outlineFrame)
+            let review = try RenderedViewText.frames(in: host, labels: ["In review", "Review 30 extra copies", "Extra copy 1 of 31"])
+            for label in ["In review", "Review 30 extra copies", "Extra copy 1 of 31"] { XCTAssertNotNil(review[label], label) }
+
+            choices.stepComparison(in: match, forward: true, revision: choices.resultRevision)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(choices.comparison(in: match)?.path, third)
+            XCTAssertEqual(table.selectedRow, 0, "The selected row uses the displayed scope's index")
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 300))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let reviewPosition = scroll.contentView.bounds.origin.y
+            XCTAssertGreaterThan(reviewPosition, 250)
+
+            await changeScope(.staying)
+            XCTAssertEqual(paths(), [keeper, excluded])
+            XCTAssertEqual(choices.comparison(in: match)?.path, third)
+            XCTAssertEqual(table.selectedRow, -1)
+            XCTAssertEqual(choices.leftCopies[match.id], [excluded])
+
+            await changeScope(.inReview)
+            XCTAssertEqual(scroll.contentView.bounds.origin.y, reviewPosition, accuracy: 1)
+            choices.includeCopy(false, path: third, in: match, revision: choices.resultRevision)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(paths(), Array(all.dropFirst(3)))
+            XCTAssertEqual(table.selectedRow, -1, "A row removed by its checkbox must not select its neighbour")
+            XCTAssertEqual(choices.comparison(in: match)?.path, third)
+            await changeScope(.staying)
+            XCTAssertEqual(paths(), [keeper, excluded, third])
+
+            await changeScope(.all)
+            XCTAssertEqual(paths(), all)
+            XCTAssertEqual(scroll.contentView.bounds.origin.y, allPosition, accuracy: 1)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), outlineFrame)
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+
+            choices.include(false, group: match, revision: choices.resultRevision)
+            await changeScope(.inReview)
+            XCTAssertTrue(paths().isEmpty)
+            let empty = try RenderedViewText.frames(in: host, labels: ["No copies in review"])
+            XCTAssertNotNil(empty["No copies in review"])
+            await changeScope(.staying)
+            XCTAssertEqual(paths(), all)
+        }
+    }
+
     func testFourFileOnlyRowsFitInTheCompactComparison() async throws {
         let group = group("Session tracking and invoices — İstanbul 東京", extension: "dat")
         let (host, window) = mount([group], choices: DuplicateChoices(), width: 1064, height: 454)
@@ -14,6 +98,31 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         let fourth = table.rect(ofRow: 3)
         XCTAssertGreaterThan(fourth.height, 0)
         XCTAssertGreaterThanOrEqual(table.visibleRect.maxY, fourth.maxY, "The compact file comparison should make room for four complete copy rows")
+    }
+
+    func testExpandedPhotoListKeepsItsNarrowScopeAndTitle() async throws {
+        let match = group("Harbor prints", extension: "png", stamped: true)
+        let choices = DuplicateChoices()
+        choices.comparisonExpanded = true
+        choices.comparisonCopyScope = .staying
+        let (host, window) = mount([match], choices: choices, width: 760, height: 454, dark: true)
+        defer { window.contentView = nil }
+        let disclosure = try RenderedViewText.frames(in: host, labels: ["Show copies", "Show all copies"])
+        XCTAssertNotNil(disclosure["Show copies"])
+        XCTAssertNil(disclosure["Show all copies"])
+
+        choices.showingExpandedCopies = true
+        await Task.yield()
+        host.layoutSubtreeIfNeeded()
+        let names = ["Back to previews", "Staying", "Include match in review", "Extra copy 1 of 11"]
+        let labels = try RenderedViewText.frames(in: host, labels: names)
+        let frames = try names.map { try XCTUnwrap(labels[$0], $0) }
+        for index in 1..<frames.count {
+            XCTAssertLessThan(frames[index - 1].maxX, frames[index].minX)
+            XCTAssertEqual(frames[index - 1].midY, frames[index].midY, accuracy: 3)
+        }
+        let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
+        XCTAssertEqual(table.numberOfRows, 1)
     }
 
     func testEnlargedMatchAndCopyPagersStayDistinctAtNarrowWidth() async throws {

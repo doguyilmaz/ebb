@@ -37,6 +37,41 @@ final class DuplicateOutlineTests: XCTestCase {
         window.contentView = nil
     }
 
+    func testCopyScopeVirtualizesLargeListsAndRetiresRowsOutsideTheCurrentView() throws {
+        let choices = DuplicateChoices()
+        let coordinator = DuplicateOutlineCoordinator(choices: choices)
+        coordinator.showsGroups = false
+        let scroll = DuplicateFilesOutline.makeScrollView(coordinator: coordinator)
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 960, height: 420),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = scroll
+        defer { window.contentView = nil }
+        let match = group(1, copies: 2_000)
+        let keeper = try XCTUnwrap(match.copyToKeep(preferred: nil))
+        let left = Set(match.copies[500..<1_000].map(\.path))
+        let review = DuplicateCopyListFilter(scope: .inReview, keeper: keeper.path, leftInPlace: left, matchSkipped: false)
+        coordinator.update([match], copyListFilter: review)
+        window.layoutIfNeeded()
+        scroll.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(coordinator.table)
+        table.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.numberOfRows, 1_499)
+        XCTAssertNil(table.rowView(atRow: 500, makeIfNecessary: false))
+        let last = try XCTUnwrap(table.item(atRow: 1_498) as? DuplicateOutlineNode)
+        XCTAssertEqual(last.rowIdentity, .copy(group: match.id, path: match.copies[1_999].path))
+
+        let staying = DuplicateCopyListFilter(scope: .staying, keeper: keeper.path, leftInPlace: left, matchSkipped: false)
+        coordinator.update([match], copyListFilter: staying)
+        scroll.layoutSubtreeIfNeeded()
+        table.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.numberOfRows, 501)
+        XCTAssertNil(table.rowView(atRow: 250, makeIfNecessary: false))
+        coordinator.keep(last)
+        XCTAssertNil(choices.kept[match.id], "A row that disappeared with the prior scope cannot change the draft")
+        let first = try XCTUnwrap(table.item(atRow: 0) as? DuplicateOutlineNode)
+        XCTAssertEqual(first.rowIdentity, .copy(group: match.id, path: keeper.path))
+    }
+
     func testKeepChangesRetainTheVisibleCellsAndScrollPosition() throws {
         let choices = DuplicateChoices()
         let coordinator = DuplicateOutlineCoordinator(choices: choices)

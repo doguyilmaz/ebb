@@ -33,10 +33,11 @@ final class DuplicateChoices: ObservableObject {
         didSet { if !comparisonExpanded && showingExpandedCopies { showingExpandedCopies = false } }
     }
     @Published var showingExpandedCopies = false
+    @Published var comparisonCopyScope: DuplicateCopyListScope = .all
     var collapsedGroups: Set<String> = []
     var expandedGroups: Set<String> = []
     var scrollPosition: CGFloat = 0
-    var comparisonScrollPositions: [String: CGFloat] = [:]
+    var comparisonScrollPositions: [String: [DuplicateCopyListScope: CGFloat]] = [:]
     private var groupHandoff: GroupHandoff?
     private var comparisonReveal: (groupID: String, copyPath: String)?
     private(set) var resultRevision = 0
@@ -60,6 +61,7 @@ final class DuplicateChoices: ObservableObject {
         let changed = changedMatches.intersection(carry.unchanged).union(carry.changed)
         if changedMatches != changed { changedMatches = changed }
         if showingExpandedCopies { showingExpandedCopies = false }
+        if comparisonCopyScope != .all { comparisonCopyScope = .all }
         comparisonScrollPositions.removeAll()
         if !collapsedGroups.isEmpty || !expandedGroups.isEmpty {
             let groupIDs = Set(result?.groups.map(\.id) ?? [])
