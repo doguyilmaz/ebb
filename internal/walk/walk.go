@@ -52,6 +52,8 @@ type Result struct {
 	Elapsed              time.Duration
 	Dirs, Files          uint64
 	HasStorageBoundaries bool // a mount, sync root or undownloaded item was observed
+	OnlineOnlyFiles      uint64
+	OnlineOnlyFolders    uint64
 }
 
 const (
@@ -202,6 +204,8 @@ type Session struct {
 	removed         bool // a refresh took nodes out; the arena needs compacting
 	update          bool // an update sorts only the folders it touched
 	storageBoundary bool
+	onlineOnlyFiles uint64
+	onlineOnlyDirs  uint64
 	touched         []tree.ID
 	openFDs         atomic.Int64
 	fdBudget        int64
@@ -565,6 +569,7 @@ func (s *Session) apply(b *batch) {
 				if e.flags&sfDataless != 0 {
 					// An iCloud folder whose contents are not on this Mac:
 					// listing it would download it.
+					s.onlineOnlyDirs++
 					var flags tree.Flag
 					if s.selection != nil {
 						flags |= tree.FlagPartial
@@ -587,6 +592,9 @@ func (s *Session) apply(b *batch) {
 			var flags tree.Flag
 			if e.flags&sfDataless != 0 {
 				alloc = 0
+				if e.kind == tree.KindFile {
+					s.onlineOnlyFiles++
+				}
 				if s.selection != nil {
 					// A placeholder is not complete inspection evidence. Keep
 					// its own node and the containing folder incomplete, so
@@ -723,7 +731,8 @@ func (s *Session) Wait() (*Result, error) {
 		return nil, s.scanErr
 	}
 	res := &Result{Tree: s.t, Problems: s.problems, Elapsed: s.elapsed, Dirs: s.dirs.Load() + s.initialDirs,
-		Files: s.files.Load(), HasStorageBoundaries: s.storageBoundary}
+		Files: s.files.Load(), HasStorageBoundaries: s.storageBoundary,
+		OnlineOnlyFiles: s.onlineOnlyFiles, OnlineOnlyFolders: s.onlineOnlyDirs}
 	return res, s.requestContext.Err()
 }
 

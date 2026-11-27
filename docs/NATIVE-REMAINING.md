@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.432 /678** reports observed online-only file and folder counts in Scan details. The signed app replay verifies the coverage explanation and the scanner tests verify local allocation, skipped directories and saved metadata. [Verification and resource measurements](qa/native-online-only-scan-678.md).
+
 Checkpoint **0.8.431 /677** refreshes the Apps library without resetting the selected app’s file check or draft. The signed run verified a four-location data review after refresh, then kept the earlier result read-only after an actual app version change. [Verification and resource samples](qa/native-app-library-refresh-677.md).
 
 Checkpoint **0.8.430 /676** keeps the open image or PDF comparison while the next search options change. The foreground run verified the previous candidate and paths, then the 127-match replacement. The verification record includes separate desktop and helper CPU, RSS, physical footprint and disk I/O samples. [Verification and limits](qa/native-visual-search-handoff-676.md).
@@ -784,6 +786,7 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 ## 6. Cloud and external storage — open
 
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
+- [x] Build 678 reports the online-only files and skipped folders observed during a scan. The saved results and native coverage labels pass focused tests. The foreground check used controlled metadata. [Verification and remaining provider scope](qa/native-online-only-scan-678.md).
 - [x] Build 508 checks a bound source after connection, while the saved view remains available. An absent source and a different APFS image mounted at the same path both reach recovery. A verified matching source keeps the normal scan action. [Evidence and limits](qa/native-saved-location-startup-508.md).
 - [x] Build 507 handles foreground APFS unmounts for a selected disk and a selected subfolder. Browse stops showing stale live rows while keeping the saved map available. A replacement at the same path requires a new selection. [Exact package checks and remaining scope](qa/native-volume-unmount-507.md).
 - [x] Build 509 covers ejects during scan analysis and between completion and receipt. A rejected engine scan preserves saved files and an already completed result stays labeled as saved. A held identity reply cannot overrule a newer eject. [Evidence](qa/native-scan-completion-eject-509.md).

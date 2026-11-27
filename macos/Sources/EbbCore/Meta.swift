@@ -15,8 +15,9 @@ public struct Meta: Codable, Sendable, Equatable, Identifiable {
     public let fseventsUuid: String?
     public let incremental: Bool?
     public let changed: UInt64?
+    public let onlineOnly: ScanOnlineOnly?
 
-    public init(id: String, time: String, root: String, used: UInt64 = 0, free: UInt64 = 0, scanned: UInt64 = 0, elapsed: Int64 = 0, dirs: UInt64 = 0, files: UInt64 = 0, eventId: UInt64? = nil, fseventsUuid: String? = nil, incremental: Bool? = nil, changed: UInt64? = nil, rootIdentity: String? = nil) {
+    public init(id: String, time: String, root: String, used: UInt64 = 0, free: UInt64 = 0, scanned: UInt64 = 0, elapsed: Int64 = 0, dirs: UInt64 = 0, files: UInt64 = 0, eventId: UInt64? = nil, fseventsUuid: String? = nil, incremental: Bool? = nil, changed: UInt64? = nil, rootIdentity: String? = nil, onlineOnly: ScanOnlineOnly? = nil) {
         self.id = id
         self.time = time
         self.root = root
@@ -31,5 +32,6 @@ public struct Meta: Codable, Sendable, Equatable, Identifiable {
         self.fseventsUuid = fseventsUuid
         self.incremental = incremental
         self.changed = changed
+        self.onlineOnly = onlineOnly
     }
 }

@@ -250,3 +250,30 @@ func TestInspectionKeepsDatalessFileEvidenceInsideSelectedSubtree(t *testing.T) 
 		}
 	}
 }
+
+func TestFullWalkReportsOnlyObservedOnlineOnlyEntries(t *testing.T) {
+	root := t.TempDir()
+	s := newSession(context.Background(), Options{}, tree.New(root), root, root)
+	s.apply(&batch{dir: s.t.Root(), path: root, names: []byte("folderremotelocalmount"), entries: []entry{
+		{nameLen: 6, kind: tree.KindDir, flags: sfDataless},
+		{nameOff: 6, nameLen: 6, kind: tree.KindFile, flags: sfDataless, alloc: 8192, logical: 65536, nlink: 1},
+		{nameOff: 12, nameLen: 5, kind: tree.KindFile, alloc: 4096, logical: 4096, nlink: 1},
+		{nameOff: 17, nameLen: 5, kind: tree.KindDir, flags: sfDataless, mount: true},
+	}})
+	if s.pending != 0 {
+		t.Fatal("queued contents inside an online-only directory or mount")
+	}
+	s.t.Finish()
+	close(s.done)
+	result, err := s.Wait()
+	if err != nil || result.OnlineOnlyFolders != 1 || result.OnlineOnlyFiles != 1 {
+		t.Fatalf("online-only observation outside its entry boundary: %+v, %v", result, err)
+	}
+	if node := result.Tree.Node(result.Tree.Root()); node.Alloc != 4096 || node.Files != 2 {
+		t.Fatalf("online-only bytes changed the local allocation or file count: %+v", node)
+	}
+	var output bytes.Buffer
+	if err := result.Tree.Save(&output); err != nil {
+		t.Fatalf("online-only evidence made the normal scan unpublishable: %v", err)
+	}
+}

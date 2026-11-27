@@ -110,6 +110,9 @@ func (a *App) scan(ctx context.Context, opt ScanOptions, progress func(walk.Prog
 		return nil, err
 	}
 	meta := history.Meta{Elapsed: res.Elapsed, Dirs: res.Dirs, Files: res.Files, EventID: eventID, FSEvents: uuid}
+	if res.OnlineOnlyFiles != 0 || res.OnlineOnlyFolders != 0 {
+		meta.OnlineOnly = &history.ScanOnlineOnly{Files: res.OnlineOnlyFiles, Folders: res.OnlineOnlyFolders}
+	}
 	if progress != nil {
 		progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 	}
@@ -171,6 +174,11 @@ func (a *App) update(ctx context.Context, root string, opt walk.Options, progres
 		problems := append(slices.Clone(last.Problems), res.Problems...)
 		meta := history.Meta{Elapsed: res.Elapsed, Dirs: last.Meta.Dirs, Files: uint64(working.Node(working.Root()).Files),
 			EventID: max(set.last, last.Meta.EventID), FSEvents: last.Meta.FSEvents, Incremental: true, Changed: res.Dirs}
+		// A journal-only check kept the entire inventory. A partial walk on a
+		// legacy, unbound scan cannot recount entries in untouched folders.
+		if len(set.dirs)+len(set.subtrees) == 0 {
+			meta.OnlineOnly = last.Meta.OnlineOnly
+		}
 		if progress != nil {
 			progress(walk.Progress{Phase: "analyzing", Path: root, Dirs: res.Dirs, Files: res.Files, Bytes: res.Tree.Node(res.Tree.Root()).Alloc, Elapsed: res.Elapsed})
 		}

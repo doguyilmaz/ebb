@@ -21,7 +21,9 @@ func TestSaveListLoad(t *testing.T) {
 	if err := s.Save(snap(t1, Dir{Path: "/r/a", Alloc: 5})); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Save(snap(t1.Add(time.Hour), Dir{Path: "/r/a", Alloc: 7})); err != nil {
+	observed := snap(t1.Add(time.Hour), Dir{Path: "/r/a", Alloc: 7})
+	observed.Meta.OnlineOnly = &ScanOnlineOnly{Files: 2, Folders: 1}
+	if err := s.Save(observed); err != nil {
 		t.Fatal(err)
 	}
 	metas, err := s.List()
@@ -30,6 +32,13 @@ func TestSaveListLoad(t *testing.T) {
 	}
 	if metas[0].ID != "20261010T100000Z" {
 		t.Fatalf("id %q", metas[0].ID)
+	}
+	if metas[0].OnlineOnly == nil || *metas[0].OnlineOnly != *observed.Meta.OnlineOnly || metas[1].OnlineOnly != nil {
+		t.Fatalf("history changed the observation or invented one for an earlier scan: %+v", metas)
+	}
+	latest, err := s.Load(metas[0].ID)
+	if err != nil || latest.Meta.OnlineOnly == nil || *latest.Meta.OnlineOnly != *observed.Meta.OnlineOnly {
+		t.Fatalf("saved scan lost online-only evidence: %+v %v", latest, err)
 	}
 	got, err := s.Load(metas[1].ID)
 	if err != nil || len(got.Dirs) != 1 || got.Dirs[0].Alloc != 5 {

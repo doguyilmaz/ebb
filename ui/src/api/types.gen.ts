@@ -18,6 +18,11 @@ export interface ScanState {
   errorCode?: string;
 }
 
+export interface ScanOnlineOnly {
+  files: number;
+  folders: number;
+}
+
 export interface Meta {
   id: string;
   time: string;
@@ -29,6 +34,7 @@ export interface Meta {
   elapsed: number;
   dirs: number;
   files: number;
+  onlineOnly?: ScanOnlineOnly | null;
   eventId?: number;
   fseventsUuid?: string;
   incremental?: boolean;

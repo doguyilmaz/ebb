@@ -49,7 +49,10 @@ final class WorkspaceContextModel: ObservableObject {
     }
 
     private func refreshSummary() {
-        let summary = lastMeta.map { ScanSummary($0).title + " · " + DiskFormat.scanTime($0.time) }
+        let summary = lastMeta.map { meta in
+            let summary = ScanSummary(meta)
+            return summary.title + " · " + (summary.onlineOnly == nil ? DiskFormat.scanTime(meta.time) : "Online-only items")
+        }
         if summary != lastSummary { lastSummary = summary }
     }
 }

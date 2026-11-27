@@ -6,6 +6,40 @@ import XCTest
 
 @MainActor
 final class ScanDetailsLayoutTests: XCTestCase {
+    func testOnlineOnlyEvidenceShowsLocalCoverageAndKeepsTheScanActionVisible() throws {
+        let store = EbbStore()
+        let root = "/Volumes/Studio Drive/Editorial Archive/Client delivery and working documents"
+        let json = #"{"id":"coverage","time":"2026-11-14T12:00:00Z","root":""# + root + #"","used":0,"free":0,"scanned":0,"elapsed":0,"dirs":21,"files":420,"onlineOnly":{"files":12,"folders":1}}"#
+        let meta = try JSONDecoder().decode(Meta.self, from: Data(json.utf8))
+        store.status = Status(version: "0.8.432", scan: ScanState(running: false), last: meta,
+            defaultRoot: root, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        let endpoint = try XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1"))
+        store.connection = .ready(try EbbClient(baseURL: endpoint, token: "scan-coverage-layout"))
+
+        XCTAssertEqual(ScanSummary(meta).onlineOnly?.counts, "12 files · 1 folder")
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let details = ScanDetailsView(store: store, root: root, chooseLocation: {})
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let size = NSHostingView(rootView: details).fittingSize
+            XCTAssertEqual(size.width, 360, accuracy: 1)
+            let (host, window) = AppLibraryFixture.mount(details, size: size, appearance: appearance)
+            defer { window.contentView = nil }
+            let labels = ["Online-only", "12 files", "1 folder", "local disk use", "Check for changes"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels {
+                XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(frames[label], label)))
+            }
+            let (header, headerWindow) = AppLibraryFixture.mount(WorkspaceContextBar(store: store)
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme),
+                size: CGSize(width: 400, height: 52), appearance: appearance)
+            defer { headerWindow.contentView = nil }
+            let bar = try RenderedViewText.frames(in: header, labels: ["Online-only items", "Client delivery"])
+            XCTAssertNotNil(bar["Online-only items"])
+            XCTAssertNotNil(bar["Client delivery"])
+        }
+    }
+
     func testSpecificRefusalNamesTheAttemptedLocationAndLabelsTheSavedCheck() throws {
         let store = EbbStore()
         let saved = "/Volumes/Studio Drive"

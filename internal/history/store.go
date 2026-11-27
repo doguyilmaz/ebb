@@ -29,19 +29,27 @@ type Meta struct {
 	Root string    `json:"root"`
 	// RootIdentity describes a descriptor-bound scan's directory/volume at
 	// observation time. It is not a cleanup or removal authorization token.
-	RootIdentity string        `json:"rootIdentity,omitempty"`
-	Used         uint64        `json:"used"`
-	Free         uint64        `json:"free"`
-	Scanned      uint64        `json:"scanned"`
-	Elapsed      time.Duration `json:"elapsed"`
-	Dirs         uint64        `json:"dirs"`
-	Files        uint64        `json:"files"`
+	RootIdentity string          `json:"rootIdentity,omitempty"`
+	Used         uint64          `json:"used"`
+	Free         uint64          `json:"free"`
+	Scanned      uint64          `json:"scanned"`
+	Elapsed      time.Duration   `json:"elapsed"`
+	Dirs         uint64          `json:"dirs"`
+	Files        uint64          `json:"files"`
+	OnlineOnly   *ScanOnlineOnly `json:"onlineOnly,omitempty"`
 	// EventID and FSEvents (the volume's FSEvents history UUID) mark where the
 	// scan stands in the volume's change history, for incremental updates.
 	EventID     uint64 `json:"eventId,omitempty"`
 	FSEvents    string `json:"fseventsUuid,omitempty"`
 	Incremental bool   `json:"incremental,omitempty"`
 	Changed     uint64 `json:"changed,omitempty"` // folders listed again by an incremental update
+}
+
+// ScanOnlineOnly counts observed entries without local contents. The contents
+// of skipped folders are outside the count.
+type ScanOnlineOnly struct {
+	Files   uint64 `json:"files"`
+	Folders uint64 `json:"folders"`
 }
 
 type Dir struct {

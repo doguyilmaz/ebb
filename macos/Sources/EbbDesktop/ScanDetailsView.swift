@@ -55,6 +55,17 @@ struct ScanDetailsView: View {
                 Text(summary.title).font(EbbTheme.heading)
                 Text(summary.explanation).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 Text(summary.detail).font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                if let onlineOnly = summary.onlineOnly {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Label("Online-only", systemImage: "icloud").font(EbbTheme.body.weight(.semibold))
+                            Spacer(minLength: 0)
+                            Text(onlineOnly.counts).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
+                        }
+                        Text(onlineOnly.explanation).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }.accessibilityElement(children: .combine)
+                }
             } else {
                 Text("Scan this location to see what is taking up space. Nothing is removed by scanning.").font(.system(size: 14))
             }

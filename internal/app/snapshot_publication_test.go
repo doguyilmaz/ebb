@@ -87,6 +87,36 @@ func TestIncrementalScanDoesNotEditThePublishedSnapshot(t *testing.T) {
 	}
 }
 
+func TestIncrementalOnlineOnlyCoverageRequiresAnUnchangedInventory(t *testing.T) {
+	for _, name := range []string{"journal-only", "folders relisted"} {
+		t.Run(name, func(t *testing.T) {
+			a, home, previous := incrementalFixture(t)
+			observed := history.ScanOnlineOnly{Files: 12, Folders: 1}
+			previous.Meta.OnlineOnly = &observed
+			unchanged := name == "journal-only"
+			if unchanged {
+				a.watch.set.takeSettled()
+			}
+			result, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
+			if err != nil || !result.Meta.Incremental || (result.Meta.Changed == 0) != unchanged {
+				t.Fatalf("fixture did not exercise the expected inventory update: %+v %v", result, err)
+			}
+			loaded, err := readLast(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, value := range []*history.ScanOnlineOnly{result.Meta.OnlineOnly, loaded.Meta.OnlineOnly} {
+				if unchanged && (value == nil || *value != observed) || !unchanged && value != nil {
+					t.Fatalf("incorrect whole-inventory observation after update: %+v", value)
+				}
+			}
+			if *previous.Meta.OnlineOnly != observed {
+				t.Fatal("incremental publication mutated the earlier observation")
+			}
+		})
+	}
+}
+
 func TestCancelledIncrementalScanKeepsSnapshotAndRetriesChanges(t *testing.T) {
 	a, home, previous := incrementalFixture(t)
 	before := previous.Tree.Node(previous.Tree.Root())

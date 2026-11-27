@@ -5,6 +5,7 @@ struct ScanSummary {
     let title: String
     let explanation: String
     let detail: String
+    let onlineOnly: (counts: String, explanation: String)?
 
     init(_ meta: Meta) {
         if meta.incremental == true {
@@ -18,6 +19,21 @@ struct ScanSummary {
             title = "Full scan complete"
             explanation = "Every accessible folder in this location was read from the file system."
             detail = "\(meta.files.formatted()) files · " + DiskFormat.date(meta.time)
+        }
+        if let observed = meta.onlineOnly, observed.files > 0 || observed.folders > 0 {
+            var counts: [String] = []
+            if observed.files > 0 {
+                counts.append("\(observed.files.formatted()) \(observed.files == 1 ? "file" : "files")")
+            }
+            if observed.folders > 0 {
+                counts.append("\(observed.folders.formatted()) \(observed.folders == 1 ? "folder" : "folders")")
+            }
+            let explanation = observed.folders > 0
+                ? "Totals show local disk use. Contents of online-only folders are outside the scan."
+                : "These files contributed zero bytes to local disk use."
+            onlineOnly = (counts.joined(separator: " · "), explanation)
+        } else {
+            onlineOnly = nil
         }
     }
 }
