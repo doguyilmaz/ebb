@@ -175,9 +175,16 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let candidateTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
         store.pdfChoices.selectPDFPage(2, in: result)
         host.layoutSubtreeIfNeeded()
-        let pending = try RenderedViewText.frames(in: host, labels: ["Page 1 of 2", "Opening page 2"])
+        let pendingBitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: pendingBitmap)
+        try XCTUnwrap(pendingBitmap.representation(using: .png, properties: [:]))
+            .write(to: root.appendingPathComponent("pending-page.png"))
+        let pending = try RenderedViewText.frames(in: host, labels: ["Page 1 of 2"])
         XCTAssertNotNil(pending["Page 1 of 2"])
-        XCTAssertNotNil(pending["Opening page 2"])
+        let stripHeading = try XCTUnwrap(pageLabels["Page changes"])
+        let statusRegion = CGRect(x: stripHeading.minX - 4, y: stripHeading.midY - 26, width: 140, height: 52)
+        let statusDuringPageChange = try RenderedViewText.frames(in: host, labels: ["Opening page 2"], region: statusRegion)
+        XCTAssertNotNil(statusDuringPageChange["Opening page 2"])
         XCTAssertTrue(initialViews.allSatisfy { view in initialImages.contains { view.scroll.previewImage.image === $0 } })
         let pageDeadline = Date().addingTimeInterval(5)
         var refreshedViews: [DuplicateImageInspectionView] = []
@@ -194,6 +201,30 @@ final class ImageSearchIntegrationTests: XCTestCase {
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: root.appendingPathComponent("comparison.png"))
+
+        let sameReference = try XCTUnwrap(refreshedViews.first)
+        let retainedImage = try XCTUnwrap(sameReference.scroll.previewImage.image)
+        store.pdfChoices.selectedPath = unchanged.candidate.path
+        host.layoutSubtreeIfNeeded()
+        let switching = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+        let switchBitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: switchBitmap)
+        try XCTUnwrap(switchBitmap.representation(using: .png, properties: [:]))
+            .write(to: root.appendingPathComponent("candidate-switch.png"))
+        XCTAssertEqual(switching.count, 1, "Only the unchanged reference should be visible while the candidate loads")
+        XCTAssertTrue(switching.first === sameReference, "Changing candidates must not unmount the reference")
+        XCTAssertTrue(switching.first?.scroll.previewImage.image === retainedImage)
+        let switchDeadline = Date().addingTimeInterval(5)
+        var newPair: [DuplicateImageInspectionView] = []
+        repeat {
+            try await Task.sleep(for: .milliseconds(10))
+            host.layoutSubtreeIfNeeded()
+            newPair = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+                .sorted { $0.convert($0.bounds, to: host).minX < $1.convert($1.bounds, to: host).minX }
+        } while newPair.count != 2 && Date() < switchDeadline
+        XCTAssertEqual(newPair.map { $0.convert($0.bounds, to: host) }, frames)
+        XCTAssertTrue(newPair.first === sameReference)
+        XCTAssertTrue(newPair.first?.scroll.previewImage.image === retainedImage)
 
         let refreshed = expectation(description: "PDF catalog recheck finished")
         let refreshObserver = store.pdfSearch.$phase.sink {
@@ -212,7 +243,7 @@ final class ImageSearchIntegrationTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         let currentTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
         XCTAssertTrue(currentTable === candidateTable)
-        XCTAssertEqual(store.pdfChoices.selectedPath, changed.candidate.path)
+        XCTAssertEqual(store.pdfChoices.selectedPath, unchanged.candidate.path)
         let updatedLabels = try RenderedViewText.frames(in: host, labels: ["Page 2 of 2"])
         XCTAssertNotNil(updatedLabels["Page 2 of 2"])
 

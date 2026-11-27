@@ -29,12 +29,16 @@ struct ImageComparisonWorkspace: View {
         let candidate = selected?.candidate.selectingPage(page)
         let pdfRequest = isPDF ? PDFComparisonPreviewRequest(resultID: result.id, reference: reference, candidate: candidate) : nil
         let displayed = pdfRequest.flatMap(pdfPreview.displayed)
+        let retainedReference = pdfRequest.flatMap(pdfPreview.referenceFrame)
         let failure = pdfPreview.failure.flatMap { $0.request == pdfRequest ? $0 : nil }
         let canLoad = owner.canLoadPreviews(for: result.id)
         let photoWipe = !isPDF && showsPhotoWipe ? candidate.map {
             PhotoWipeRequest(resultID: result.id, reference: reference, candidate: $0)
         } : nil
         let pdfLoading = pdfRequest != nil && canLoad && displayed?.request != pdfRequest && failure == nil
+        let pdfStatus = pdfLoading
+            ? (displayed == nil && retainedReference != nil ? "Opening comparison…" : "Opening page \(page)…")
+            : nil
         let shownPage = displayed?.request.page ?? page
         let canInspectPDF = canLoad && displayed?.request == pdfRequest && failure == nil
         GeometryReader { geometry in
@@ -77,13 +81,14 @@ struct ImageComparisonWorkspace: View {
                     }.frame(height: 24)
                     if let pageCount = result.comparison.pdfPageCount {
                         PDFComparisonPageStrip(pageCount: pageCount, page: shownPage, differences: selected?.pdfPageDifferences,
-                            status: pdfLoading ? "Opening page \(page)…" : nil, failure: failure,
+                            status: pdfStatus, failure: failure,
                             retry: canLoad ? { pageRetry += 1 } : nil, selectPage: showPage)
                             .disabled(!canLoad)
                     }
                     HStack(spacing: 16) {
                         previewCard(reference, role: "Reference", comparedWith: candidate?.path, width: cardWidth,
-                                    pdfFrame: displayed?.frames.first, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)
+                                    pdfFrame: displayed?.frames.first ?? retainedReference,
+                                    pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)
                         if let candidate {
                             previewCard(candidate, role: "Comparison", comparedWith: reference.path, width: cardWidth,
                                         pdfFrame: displayed?.frames.dropFirst().first, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)

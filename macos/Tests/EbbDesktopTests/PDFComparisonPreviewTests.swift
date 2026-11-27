@@ -6,6 +6,32 @@ import XCTest
 
 @MainActor
 final class PDFComparisonPreviewTests: XCTestCase {
+    func testChangingTheCandidateKeepsJustTheSameCatalogReferenceUntilVerification() async throws {
+        let state = PDFComparisonPreviewState()
+        let (first, preview) = try fixture()
+        let newCandidate = ImageSearchLayoutFixture.preview("/SampleDisk/another.pdf", index: 3, time: first.reference.resultTime)
+        let next = PDFComparisonPreviewRequest(resultID: first.resultID, reference: first.reference, candidate: newCandidate)
+        await state.load(first) { _ in [preview, preview] }
+        let previous = try XCTUnwrap(state.snapshot)
+        let gate = ReviewResponseGate(endpoint: "next candidate")
+        let pending = Task {
+            await state.load(next) { _ in await gate.pause("next candidate"); return [preview, preview] }
+        }
+        await gate.waitUntilHeld()
+        XCTAssertNil(state.displayed(for: next))
+        XCTAssertEqual(state.referenceFrame(for: next)?.id, previous.frames[0].id)
+        XCTAssertNil(state.referenceFrame(for: selecting(2, in: next)))
+        let differentCatalog = PDFComparisonPreviewRequest(resultID: "replacement", reference: first.reference, candidate: newCandidate)
+        XCTAssertNil(state.referenceFrame(for: differentCatalog))
+        await gate.release()
+        await pending.value
+        let completed = try XCTUnwrap(state.displayed(for: next))
+        XCTAssertEqual(completed.frames[0].id, previous.frames[0].id)
+        XCTAssertNotEqual(completed.frames[1].id, previous.frames[1].id)
+        await state.load(first) { _ in throw DuplicatePreviewError.changed }
+        XCTAssertNil(state.referenceFrame(for: first), "Changed-file evidence retires the retained reference")
+    }
+
     func testWaitingPageKeepsBothPreviousFramesAndLateReadCannotReplaceAnotherPage() async throws {
         let state = PDFComparisonPreviewState()
         let (first, preview) = try fixture()

@@ -6,6 +6,7 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
     let choices: ImageSearchChoices
     weak var table: NSTableView?
     private var projection: ImageCandidateProjection?
+    private var rankWidth: CGFloat = 24
     private var updating = false
     init(choices: ImageSearchChoices) { self.choices = choices }
     func update(_ projection: ImageCandidateProjection) {
@@ -19,6 +20,9 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
             let anchor = previous.flatMap { $0.rows.indices.contains(top) ? $0.rows[top].candidate.path : nil }
             let offset = top >= 0 ? table.visibleRect.minY - table.rect(ofRow: top).minY : 0
             self.projection = projection
+            if previous?.rows.count != projection.rows.count {
+                rankWidth = ImageCandidateCell.rankColumnWidth(for: projection.rows.count)
+            }
             table.reloadData()
             if previous?.folder == projection.folder, previous?.referencePath == projection.referencePath,
                let anchor, let index = projection.index(for: anchor) {
@@ -40,7 +44,7 @@ final class ImageCandidateListCoordinator: NSObject, NSTableViewDataSource, NSTa
         guard let rows = projection?.rows, rows.indices.contains(row) else { return nil }
         let id = NSUserInterfaceItemIdentifier("visual-candidate")
         let cell = tableView.makeView(withIdentifier: id, owner: self) as? ImageCandidateCell ?? ImageCandidateCell()
-        cell.identifier = id; cell.configure(rows[row], position: row + 1)
+        cell.identifier = id; cell.configure(rows[row], position: row + 1, rankWidth: rankWidth)
         return cell
     }
     func tableViewSelectionDidChange(_ notification: Notification) {

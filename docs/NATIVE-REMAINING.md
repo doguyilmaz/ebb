@@ -886,6 +886,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 750 retains the mounted reference and its image while a different Similar PDFs candidate is verified. The same page and result are required. A count-sized rail gutter leaves filenames more room. The 12-page fixture checks the digit pixels themselves. [Verification and comparison](qa/native-pdf-reference-750.md).
+
 - [x] Build 748 carries the verified keeper relationship into exact-copy review. Details show which copy a proposed Trash item matches, and the retained list distinguishes the selected keeper from unchecked copies. The client discards a review with a contradictory keeper. [Verification and comparison](qa/native-duplicate-keeper-748.md).
 
 - [x] Build 735 keeps the prepared Exact copies list with the active result. In the 160-match fixture, the 72 filtered matches and the selected pair are present on the first layout after returning. Removing or replacing the result retires the prepared list. [First-layout comparison and verification](qa/native-duplicate-result-return-735.md).

@@ -51,11 +51,32 @@ final class ImageSearchLayoutTests: XCTestCase {
         let item = try XCTUnwrap(ImageSearchLayoutFixture.result(request).comparison.ranked.first)
         let cell = ImageCandidateCell(frame: CGRect(x: 0, y: 0, width: 240, height: 72))
         for position in [1, 99, 603, 20000, 2] {
-            cell.configure(item, position: position); cell.layoutSubtreeIfNeeded()
+            cell.configure(item, position: position, rankWidth: ImageCandidateCell.rankColumnWidth(for: position))
+            cell.layoutSubtreeIfNeeded()
             let label = try XCTUnwrap(AppLibraryFixture.views(cell).compactMap { $0 as? NSTextField }.first { $0.stringValue == String(position) })
             let naturalSize = try XCTUnwrap(label.cell).cellSize(forBounds: CGRect(x: 0, y: 0, width: 1000, height: 100))
             XCTAssertGreaterThanOrEqual(label.bounds.width, naturalSize.width)
             XCTAssertTrue(cell.bounds.contains(label.frame))
+        }
+    }
+
+    func testSmallCandidateListsGiveNamesSpaceWithoutVaryingTheRankGutterByRow() throws {
+        let item = ImageSimilarityComparison(candidate: ImageSearchLayoutFixture.preview(
+            "/SampleDisk/Archive Edition.PDF", index: 0, time: "2026-11-17"), distance: 0.01)
+        let cell = ImageCandidateCell(frame: CGRect(x: 0, y: 0, width: 186, height: 72))
+        let width = ImageCandidateCell.rankColumnWidth(for: 35)
+        var previous: CGRect?
+        for position in [1, 10, 35] {
+            cell.configure(item, position: position, rankWidth: width)
+            cell.layoutSubtreeIfNeeded()
+            let filename = try XCTUnwrap(AppLibraryFixture.views(cell).compactMap { $0 as? NSTextField }
+                .first { $0.stringValue == "Archive Edition.PDF" })
+            let rank = try XCTUnwrap(AppLibraryFixture.views(cell).compactMap { $0 as? NSTextField }
+                .first { $0.stringValue == String(position) })
+            XCTAssertGreaterThanOrEqual(filename.bounds.width, filename.singleLineWidth())
+            XCTAssertGreaterThan(filename.frame.minX, rank.frame.maxX)
+            if let previous { XCTAssertEqual(previous, filename.frame) }
+            previous = filename.frame
         }
     }
     func testEmptyVisualModeFitsWithoutAnOuterScrollAtSupportedWidths() async throws {
@@ -207,10 +228,17 @@ final class ImageSearchLayoutTests: XCTestCase {
             let changedHeading = try XCTUnwrap(next["Page changes"])
             XCTAssertEqual(changedHeading.midY, stripHeading.midY, accuracy: 1)
             XCTAssertNotNil(next["Taller means more change"])
-            let stripRegion = CGRect(x: stripHeading.maxX + 64, y: stripHeading.minY - 12,
-                                     width: host.bounds.maxX - stripHeading.maxX - 64, height: 36).intersection(host.bounds)
-            let strip = try RenderedViewText.frames(in: host, labels: ["1", "7", "12"], region: stripRegion, exact: true)
-            for number in ["1", "7", "12"] { XCTAssertNotNil(strip[number], "Page \(number) must fit inside the strip") }
+            // Test ink in each cell's number area. Vision groups nearby digits
+            // into one observation and sometimes omits an isolated digit.
+            let strip = CGRect(x: 415, y: stripHeading.midY - 8, width: 398, height: 16)
+            let pitch = (strip.width + 3) / 12
+            for index in 0..<12 {
+                let label = CGRect(x: strip.minX + CGFloat(index) * pitch + 5, y: strip.minY,
+                                   width: pitch - 13, height: strip.height)
+                let ink = try RenderedViewPixels.inkBounds(in: host, region: label)
+                XCTAssertGreaterThan(ink.height, 4, "Page \(index + 1) needs visible text")
+                XCTAssertTrue(label.contains(ink), "Page \(index + 1) fits inside its cell")
+            }
             XCTAssertTrue(host.bounds.contains(page))
             try render(host, "pdf-page-changes-\(appearance == .darkAqua ? "dark" : "light")")
         }
@@ -257,8 +285,9 @@ final class ImageSearchLayoutTests: XCTestCase {
         choices.reference = choices.folder.map { $0 + "/Approved for distribution — master colour proof revised.pdf" }
         host.layoutSubtreeIfNeeded()
         let earlier = "Earlier"
-        let changedOptions = try RenderedViewText.frames(in: host, labels: [earlier, "Page 7 of 12", "Compare PDFs"])
-        for label in [earlier, "Page 7 of 12", "Compare PDFs"] { XCTAssertNotNil(changedOptions[label], label) }
+        let changedOptions = try RenderedViewText.frames(in: host, labels: [earlier, "Compare PDFs"])
+        for label in [earlier, "Compare PDFs"] { XCTAssertNotNil(changedOptions[label], label) }
+        XCTAssertEqual(choices.pdfPage(in: original), 7)
         XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: pageRegion) == originalPage,
                       "Changing options must keep the displayed page readout in place")
         XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)

@@ -11,7 +11,9 @@ struct PDFComparisonPreviewRequest: Equatable, Sendable {
     var files: [DuplicatePreviewRequest] { [reference] + (candidate.map { [$0] } ?? []) }
 
     func comparesSameFiles(as other: Self) -> Bool {
-        resultID == other.resultID && files.map { $0.selectingPage(1) } == other.files.map { $0.selectingPage(1) }
+        resultID == other.resultID &&
+            reference.selectingPage(1) == other.reference.selectingPage(1) &&
+            candidate?.selectingPage(1) == other.candidate?.selectingPage(1)
     }
 }
 
@@ -61,12 +63,18 @@ final class PDFComparisonPreviewState: ObservableObject {
         return snapshot
     }
 
+    func referenceFrame(for request: PDFComparisonPreviewRequest) -> PDFComparisonPreviewFrame? {
+        guard let snapshot, snapshot.request.resultID == request.resultID,
+              snapshot.request.reference == request.reference else { return nil }
+        return snapshot.frames.first
+    }
+
     func load(_ request: PDFComparisonPreviewRequest, read: (PDFComparisonPreviewRequest) async throws -> [DuplicatePreview]) async {
         guard !Task.isCancelled else { return }
         let generation = UUID()
         self.generation = generation
-        snapshot = displayed(for: request)
-        failure = nil
+        if displayed(for: request) == nil, referenceFrame(for: request) == nil, snapshot != nil { snapshot = nil }
+        if failure != nil { failure = nil }
         inFlight = request
         defer { if self.generation == generation { inFlight = nil } }
         guard snapshot?.request != request else { return }
@@ -74,7 +82,12 @@ final class PDFComparisonPreviewState: ObservableObject {
             let previews = try await read(request)
             guard self.generation == generation, !Task.isCancelled else { return }
             guard previews.count == request.files.count else { throw DuplicatePreviewError.unverified }
-            snapshot = Snapshot(request: request, frames: zip(previews, request.files).map { PDFComparisonPreviewFrame($0.0, request: $0.1) })
+            let unchangedReference = referenceFrame(for: request)
+            let frames = zip(previews, request.files).map { preview, file in
+                if file == request.reference, let unchangedReference { return unchangedReference }
+                return PDFComparisonPreviewFrame(preview, request: file)
+            }
+            snapshot = Snapshot(request: request, frames: frames)
         } catch {
             guard self.generation == generation, !Task.isCancelled, !(error is CancellationError) else { return }
             let stale: Bool

@@ -18,7 +18,7 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
-def run(helper, test_bundle, developer, render=None, pdf=False):
+def run(helper, test_bundle, developer, render=None, pdf=False, switch_render=None):
     helper, test_bundle, developer = (path.resolve(strict=True) for path in (helper, test_bundle, developer))
     runner = developer / "usr/bin/xctest"
     check(helper.is_file() and os.access(helper, os.X_OK), "helper must be executable")
@@ -56,6 +56,8 @@ def run(helper, test_bundle, developer, render=None, pdf=False):
             completed = subprocess.run([str(runner), "-XCTest", "EbbDesktopTests.ImageSearchIntegrationTests/" + test, str(test_bundle)],
                                        env=test_environment, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=150)
             output = completed.stdout + completed.stderr
+            if switch_render and (home / "candidate-switch.png").is_file():
+                shutil.copyfile(home / "candidate-switch.png", switch_render)
             check(completed.returncode == 0, "native comparison probe failed: " + output[-10000:])
             marker = ("ok    native PDF workspace, ordered pages, skipped files and guarded previews" if pdf else
                       "ok    native visual workspace, paired guarded previews, changed/unowned/retired rejection")
@@ -91,9 +93,11 @@ if __name__ == "__main__":
     parser.add_argument("--developer", type=Path, default=Path("/Applications/Xcode-26.6.0.app/Contents/Developer"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--render", type=Path)
+    parser.add_argument("--switch-render", type=Path, help="Save the PDF workspace while a new candidate is opening")
     parser.add_argument("--pdf", action="store_true", help="Exercise the Similar PDFs workspace")
     args = parser.parse_args()
-    evidence = run(args.helper, args.test_bundle, args.developer, args.render, pdf=args.pdf)
+    evidence = run(args.helper, args.test_bundle, args.developer, args.render, pdf=args.pdf,
+                   switch_render=args.switch_render)
     if args.output:
         args.output.write_text(json.dumps(evidence, indent=2) + "\n")
     print(json.dumps(evidence, indent=2))
