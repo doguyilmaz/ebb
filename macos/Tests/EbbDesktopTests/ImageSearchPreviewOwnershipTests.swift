@@ -5,6 +5,30 @@ import XCTest
 
 @MainActor
 final class ImageSearchPreviewOwnershipTests: XCTestCase {
+    func testPairedPDFReadChecksBothRecordedPathsAndRejectsCrossPageRequests() async throws {
+        let request = ImageCatalogRequest(id: "paired", path: ImageSearchLayoutFixture.folder, kind: .pdf)
+        let client = ImageSearchFixtureClient()
+        let owner = ImageSearch(compare: { _, request, _, _, _ in await ImageSearchLayoutFixture.result(request, count: 2) })
+        let initial = ImageSearchLayoutFixture.result(request, count: 2)
+        await owner.search(request, referencePath: initial.comparison.reference.path, client: client).value
+        let reference = initial.comparison.reference.selectingPage(2)
+        let candidate = try XCTUnwrap(initial.comparison.ranked.first?.candidate).selectingPage(2)
+        for invalid in [
+            PDFComparisonPreviewRequest(resultID: request.id, reference: reference, candidate: candidate.selectingPage(3)),
+            PDFComparisonPreviewRequest(resultID: request.id, reference: candidate, candidate: reference),
+            PDFComparisonPreviewRequest(resultID: request.id, reference: reference, candidate: reference),
+        ] {
+            do { _ = try await owner.loadPDFPages(invalid); XCTFail("Invalid pair reached the catalog") }
+            catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
+        }
+        let pair = PDFComparisonPreviewRequest(resultID: request.id, reference: reference, candidate: candidate)
+        do { _ = try await owner.loadPDFPages(pair); XCTFail("Fixture should refuse its catalog check") }
+        catch { XCTAssertEqual(error as? EbbClientError, .invalidResponse) }
+        let paths = await client.checkedPaths()
+        XCTAssertEqual(paths, [[reference.path, candidate.path]])
+        await owner.stop()
+    }
+
     func testPreviewMembershipAgreesWithExactRequestEqualityAtTheCatalogLimit() throws {
         let request = ImageCatalogRequest(id: String(repeating: "a", count: 32), path: ImageSearchLayoutFixture.folder)
         let result = ImageSearchLayoutFixture.result(request, count: 19_998)

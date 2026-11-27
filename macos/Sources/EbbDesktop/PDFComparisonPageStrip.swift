@@ -5,6 +5,9 @@ struct PDFComparisonPageStrip: View {
     let pageCount: Int
     let page: Int
     let differences: PDFPageDifferences?
+    var status: String?
+    var failure: PDFComparisonPreviewState.Failure?
+    var retry: (() -> Void)?
     let selectPage: (Int) -> Void
     @FocusState private var focusedPage: Int?
 
@@ -14,8 +17,14 @@ struct PDFComparisonPageStrip: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Page changes").font(EbbTheme.caption.weight(.semibold))
-                Text(caption(maximum: maximum)).font(.system(size: 11)).foregroundStyle(EbbTheme.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.85)
+                if let failure, failure.canRetry, let retry {
+                    Button("Retry page \(failure.request.page)", action: retry).buttonStyle(.borderless)
+                        .font(.system(size: 11)).foregroundStyle(EbbTheme.tide).help(failure.message)
+                } else {
+                    Text(failure == nil ? status ?? caption(maximum: maximum) : "Search again to preview")
+                        .font(.system(size: 11)).foregroundStyle(failure == nil ? EbbTheme.secondary : EbbTheme.warning)
+                        .lineLimit(1).minimumScaleFactor(0.85).help(failure?.message ?? "")
+                }
             }
             .frame(width: 135, alignment: .leading)
             HStack(spacing: 3) {

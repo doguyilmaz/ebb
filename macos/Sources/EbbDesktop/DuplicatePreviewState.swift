@@ -78,6 +78,12 @@ final class DuplicatePreviewState: ObservableObject {
         start(request)
     }
 
+    func acceptVerifiedPDFFrame(_ frame: PDFComparisonPreviewFrame?) {
+        _ = cancel()
+        guard let frame else { return }
+        accept(frame.image, detail: frame.detail, pageCount: frame.pageCount, request: frame.request)
+    }
+
     func start(_ request: DuplicatePreviewRequest) {
         read(request, keepingOpenPage: false)
     }

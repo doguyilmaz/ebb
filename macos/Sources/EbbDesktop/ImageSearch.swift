@@ -17,7 +17,7 @@ final class ImageSearch: ObservableObject {
     private var expiry: Task<Void, Never>?
     private var revision = UUID()
     private var progressGate = ImageSearchProgressGate()
-    private var previewTasks: [UUID: Task<DuplicatePreview, Error>] = [:]
+    private var previewTasks: [UUID: Task<[DuplicatePreview], Error>] = [:]
     private var previewTail: Task<Void, Never>?
 
     init() {
@@ -113,18 +113,35 @@ final class ImageSearch: ObservableObject {
     func stop() async { await cancel(clear: true).value }
 
     func loadPreview(_ request: DuplicatePreviewRequest, resultID: String) async throws -> DuplicatePreview {
-        let (owner, result) = try previewOwner(request, id: resultID)
+        try await loadPreviews([request], resultID: resultID)[0]
+    }
+
+    func loadPDFPages(_ request: PDFComparisonPreviewRequest) async throws -> [DuplicatePreview] {
+        guard let (_, result) = activePreviewCatalog(id: request.resultID), result.comparison.pdfPageCount != nil,
+              result.comparison.reference.selectingPage(request.page) == request.reference,
+              request.candidate.map({ $0.page == request.page && $0.path != request.reference.path }) ?? true else {
+            throw DuplicatePreviewError.unverified
+        }
+        return try await loadPreviews(request.files, resultID: request.resultID)
+    }
+
+    private func loadPreviews(_ requests: [DuplicatePreviewRequest], resultID: String) async throws -> [DuplicatePreview] {
+        let (owner, result) = try previewOwner(requests, id: resultID)
         let previous = previewTail, token = UUID()
-        let task = Task { [weak self] () throws -> DuplicatePreview in
+        let task = Task { [weak self] () throws -> [DuplicatePreview] in
             await previous?.value
             try Task.checkCancellation()
-            guard let _ = try self?.previewOwner(request, id: resultID) else { throw CancellationError() }
-            try await Self.checkPreview(request, owner: owner, result: result)
-            let preview = try await DuplicatePreviewLoader.shared.load(request)
-            try await Self.checkPreview(request, owner: owner, result: result)
+            guard let _ = try self?.previewOwner(requests, id: resultID) else { throw CancellationError() }
+            try await Self.checkPreviews(requests, owner: owner, result: result)
+            var previews: [DuplicatePreview] = []
+            for request in requests {
+                try Task.checkCancellation()
+                previews.append(try await DuplicatePreviewLoader.shared.load(request))
+            }
+            try await Self.checkPreviews(requests, owner: owner, result: result)
             try Task.checkCancellation()
-            guard let _ = try self?.previewOwner(request, id: resultID) else { throw CancellationError() }
-            return preview
+            guard let _ = try self?.previewOwner(requests, id: resultID) else { throw CancellationError() }
+            return previews
         }
         previewTasks[token] = task
         previewTail = Task { _ = await task.result }
@@ -140,16 +157,16 @@ final class ImageSearch: ObservableObject {
         return (job, result)
     }
 
-    private func previewOwner(_ request: DuplicatePreviewRequest, id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
-        guard let (job, result) = activePreviewCatalog(id: id), request.page > 0,
-              request.page <= (result.comparison.pdfPageCount ?? 1) else { throw DuplicatePreviewError.unverified }
-        guard result.containsPreviewSource(request) else { throw DuplicatePreviewError.unverified }
+    private func previewOwner(_ requests: [DuplicatePreviewRequest], id: String) throws -> (ImageSearchJob, ImageCatalogComparisonResult) {
+        guard let (job, result) = activePreviewCatalog(id: id), requests.allSatisfy({
+            (1...(result.comparison.pdfPageCount ?? 1)).contains($0.page) && result.containsPreviewSource($0)
+        }) else { throw DuplicatePreviewError.unverified }
         return (job, result)
     }
-    private static func checkPreview(_ request: DuplicatePreviewRequest, owner: ImageSearchJob, result: ImageCatalogComparisonResult) async throws {
+    private static func checkPreviews(_ requests: [DuplicatePreviewRequest], owner: ImageSearchJob, result: ImageCatalogComparisonResult) async throws {
         try Task.checkCancellation()
         let check: ImageCatalogCheck
-        do { check = try await owner.client.checkImageCatalog(id: result.id, paths: [request.path]) }
+        do { check = try await owner.client.checkImageCatalog(id: result.id, paths: requests.map(\.path)) }
         catch {
             try Task.checkCancellation()
             if case EbbClientError.http(_, _, let code) = error {
@@ -159,12 +176,14 @@ final class ImageSearch: ObservableObject {
             throw error
         }
         try Task.checkCancellation()
-        guard check.id == result.id, check.root == result.summary.root, check.candidates.count == 1,
-              let file = check.candidates.first, file.path == request.path, file.logicalBytes == request.logicalBytes,
-              file.modified == request.modified, file.stamp == request.stamp else { throw DuplicatePreviewError.changed }
+        guard check.id == result.id, check.root == result.summary.root, check.candidates.count == requests.count,
+              zip(check.candidates, requests).allSatisfy({ file, request in
+                  file.path == request.path && file.logicalBytes == request.logicalBytes &&
+                  file.modified == request.modified && file.stamp == request.stamp
+              }) else { throw DuplicatePreviewError.changed }
         guard result.expires > Date() else { throw DuplicatePreviewError.unverified }
     }
-    private func retirePreviews() -> [Task<DuplicatePreview, Error>] {
+    private func retirePreviews() -> [Task<[DuplicatePreview], Error>] {
         let tasks = Array(previewTasks.values)
         tasks.forEach { $0.cancel() }
         return tasks

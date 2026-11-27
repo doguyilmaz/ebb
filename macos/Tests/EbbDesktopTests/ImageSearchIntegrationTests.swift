@@ -166,6 +166,11 @@ final class ImageSearchIntegrationTests: XCTestCase {
         XCTAssertEqual(initialImages.count, 2)
         let candidateTable = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
         store.pdfChoices.selectPDFPage(2, in: result)
+        host.layoutSubtreeIfNeeded()
+        let pending = try RenderedViewText.frames(in: host, labels: ["Page 1 of 2", "Opening page 2"])
+        XCTAssertNotNil(pending["Page 1 of 2"])
+        XCTAssertNotNil(pending["Opening page 2"])
+        XCTAssertTrue(initialViews.allSatisfy { view in initialImages.contains { view.scroll.previewImage.image === $0 } })
         let pageDeadline = Date().addingTimeInterval(5)
         var refreshedViews: [DuplicateImageInspectionView] = []
         repeat {
@@ -213,6 +218,10 @@ final class ImageSearchIntegrationTests: XCTestCase {
         }
         for (url, bytes) in originals { XCTAssertEqual(try Data(contentsOf: url), bytes) }
         try Data("owned changed file".utf8).write(to: newBackPage, options: .atomic)
+        let changedPair = PDFComparisonPreviewRequest(resultID: latest.id, reference: latest.comparison.reference.selectingPage(2),
+                                                       candidate: selectedPage)
+        do { _ = try await store.pdfSearch.loadPDFPages(changedPair); XCTFail("Pair with a changed PDF admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         do { _ = try await store.pdfSearch.loadPreview(selectedPage, resultID: latest.id); XCTFail("Changed PDF admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         await store.pdfSearch.cancel().value

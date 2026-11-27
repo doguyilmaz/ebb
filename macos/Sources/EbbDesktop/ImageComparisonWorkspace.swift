@@ -11,6 +11,12 @@ struct ImageComparisonWorkspace: View {
     @State private var linkedCandidate: DuplicatePreviewRequest?
     @State private var location: DuplicateLocationSheet.Selection?
     @StateObject private var inspection = DuplicateImageViewportLink()
+    @StateObject private var pdfPreview = PDFComparisonPreviewState()
+    @State private var pageRetry = 0
+    private struct PDFLoad: Equatable {
+        let request: PDFComparisonPreviewRequest?
+        let retry: Int
+    }
     private var isPDF: Bool { result.comparison.pdfPageCount != nil }
     private var items: String { isPDF ? "PDFs" : "images" }
     private var page: Int { choices.pdfPage(in: result) }
@@ -20,6 +26,13 @@ struct ImageComparisonWorkspace: View {
         let selected = selection.map { rows[$0] }
         let reference = result.comparison.reference.selectingPage(page)
         let candidate = selected?.candidate.selectingPage(page)
+        let pdfRequest = isPDF ? PDFComparisonPreviewRequest(resultID: result.id, reference: reference, candidate: candidate) : nil
+        let displayed = pdfRequest.flatMap(pdfPreview.displayed)
+        let failure = pdfPreview.failure.flatMap { $0.request == pdfRequest ? $0 : nil }
+        let canLoad = owner.canLoadPreviews(for: result.id)
+        let pdfLoading = pdfRequest != nil && canLoad && displayed?.request != pdfRequest && failure == nil
+        let shownPage = displayed?.request.page ?? page
+        let canInspectPDF = canLoad && displayed?.request == pdfRequest && failure == nil
         GeometryReader { geometry in
             let listWidth = choices.expanded ? 0.0 : floor(min(300, max(240, geometry.size.width * 0.27)))
             let detailWidth = max(0, geometry.size.width - listWidth - (choices.expanded ? 0 : 1))
@@ -42,7 +55,9 @@ struct ImageComparisonWorkspace: View {
                                 choices.stepCandidate(forward: $0, in: projection)
                             }
                         }
-                        if let count = result.comparison.pdfPageCount { pageControls(count: count, largestChange: selected?.largestDifferencePage) }
+                        if let count = result.comparison.pdfPageCount {
+                            pageControls(count: count, showing: shownPage, largestChange: selected?.largestDifferencePage)
+                        }
                         else if let candidate {
                             ComparisonLinkButton(linked: linkedCandidate == candidate) {
                                 if linkedCandidate == candidate { unlinkInspection() }
@@ -56,13 +71,17 @@ struct ImageComparisonWorkspace: View {
                         else { resizeButton }
                     }.frame(height: 24)
                     if let pageCount = result.comparison.pdfPageCount {
-                        PDFComparisonPageStrip(pageCount: pageCount, page: page, differences: selected?.pdfPageDifferences, selectPage: showPage)
-                            .disabled(!owner.canLoadPreviews(for: result.id))
+                        PDFComparisonPageStrip(pageCount: pageCount, page: shownPage, differences: selected?.pdfPageDifferences,
+                            status: pdfLoading ? "Opening page \(page)…" : nil, failure: failure,
+                            retry: canLoad ? { pageRetry += 1 } : nil, selectPage: showPage)
+                            .disabled(!canLoad)
                     }
                     HStack(spacing: 16) {
-                        previewCard(reference, role: "Reference", comparedWith: candidate?.path, width: cardWidth)
+                        previewCard(reference, role: "Reference", comparedWith: candidate?.path, width: cardWidth,
+                                    pdfFrame: displayed?.frames.first, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)
                         if let candidate {
-                            previewCard(candidate, role: "Comparison", comparedWith: reference.path, width: cardWidth)
+                            previewCard(candidate, role: "Comparison", comparedWith: reference.path, width: cardWidth,
+                                        pdfFrame: displayed?.frames.dropFirst().first, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF)
                         } else {
                             VStack(spacing: 10) {
                                 Image(systemName: isPDF ? "doc.on.doc" : "photo.on.rectangle").font(.system(size: 28, weight: .light))
@@ -74,6 +93,8 @@ struct ImageComparisonWorkspace: View {
                 }.padding(20).frame(width: detailWidth)
             }.frame(width: geometry.size.width, height: geometry.size.height)
                 .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
+        }.task(id: PDFLoad(request: canLoad ? pdfRequest : nil, retry: pageRetry)) {
+            if canLoad, let pdfRequest { await pdfPreview.load(pdfRequest, read: owner.loadPDFPages) }
         }.sheet(item: $location) { value in
             DuplicateLocationSheet(selection: value) { location = nil }
         }.onExitCommand {
@@ -90,7 +111,8 @@ struct ImageComparisonWorkspace: View {
             }
     }
 
-    private func previewCard(_ request: DuplicatePreviewRequest, role: String, comparedWith: String?, width: CGFloat) -> some View {
+    private func previewCard(_ request: DuplicatePreviewRequest, role: String, comparedWith: String?, width: CGFloat,
+                             pdfFrame: PDFComparisonPreviewFrame?, pdfLoading: Bool, canInspectPDF: Bool) -> some View {
         let folder: String
         if let comparedWith, let distinct = DiskFormat.comparisonFolder(for: request.path, comparedWith: comparedWith) {
             let summaryWidth = (distinct.summary as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width
@@ -101,7 +123,10 @@ struct ImageComparisonWorkspace: View {
         return ImageSearchPreviewCard(request: request, role: role, folder: folder, cache: choices.previews, owner: owner,
             resultID: result.id, reveal: reveal, showLocation: {
                 location = .init(path: request.path, title: role + " file")
-            }, viewportLink: !isPDF && comparedWith != nil ? inspection : nil)
+            }, viewportLink: !isPDF && comparedWith != nil ? inspection : nil,
+            pdfFrame: pdfFrame, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF, invalidatePDF: { [weak pdfPreview] request, message in
+                pdfPreview?.invalidate(request, resultID: result.id, message: message)
+            })
             .frame(width: width).id(result.id + request.path)
     }
 
@@ -109,7 +134,7 @@ struct ImageComparisonWorkspace: View {
         linkedCandidate = nil
         inspection.unlink()
     }
-    private func pageControls(count: Int, largestChange: Int?) -> some View {
+    private func pageControls(count: Int, showing shownPage: Int, largestChange: Int?) -> some View {
         HStack(spacing: 8) {
             Group {
                 if let target = largestChange, target > 0 && target <= count {
@@ -123,7 +148,7 @@ struct ImageComparisonWorkspace: View {
             }.frame(width: 20, height: 20)
             Button { showPage(page - 1) } label: { Image(systemName: "chevron.left") }
                 .accessibilityLabel("Previous page in both PDFs").disabled(page <= 1)
-            Text("Page \(page) of \(count)").monospacedDigit()
+            Text("Page \(shownPage) of \(count)").monospacedDigit()
                 .font(.system(size: 12)).lineLimit(1).frame(minWidth: 78)
             Button { showPage(page + 1) } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel("Next page in both PDFs").disabled(page >= count)

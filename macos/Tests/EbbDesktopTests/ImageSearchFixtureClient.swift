@@ -7,7 +7,7 @@ actor ImageSearchFixtureClient: ImageCatalogClient {
     private var heldCheck: CheckedContinuation<Void, Never>?
     private var checkObserver: CheckedContinuation<Void, Never>?
     private var holdsNextCheck = false
-    private var checks = 0
+    private var checks: [[String]] = []
     private var requests: [ImageCatalogRequest] = []
     private var cancellations: [String] = []
     private var startObservers: [(Int, CheckedContinuation<Void, Never>)] = []
@@ -20,9 +20,10 @@ actor ImageSearchFixtureClient: ImageCatalogClient {
 
     func holdCheck() { holdsNextCheck = true }
     func releaseCheck() { heldCheck?.resume(); heldCheck = nil }
-    func checkCount() -> Int { checks }
+    func checkCount() -> Int { checks.count }
+    func checkedPaths() -> [[String]] { checks }
     func waitForCheck() async {
-        if checks > 0 { return }
+        if !checks.isEmpty { return }
         await withCheckedContinuation { checkObserver = $0 }
     }
     func holdStart() { holdsNextStart = true }
@@ -69,7 +70,7 @@ actor ImageSearchFixtureClient: ImageCatalogClient {
     }
     func imageCatalogPage(id: String, offset: Int, limit: Int) async throws -> ImageCatalogPage { throw EbbClientError.invalidResponse }
     func checkImageCatalog(id: String, paths: [String]) async throws -> ImageCatalogCheck {
-        checks += 1
+        checks.append(paths)
         checkObserver?.resume(); checkObserver = nil
         if holdsNextCheck {
             holdsNextCheck = false
