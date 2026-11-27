@@ -75,6 +75,141 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         await state.stop(); withExtendedLifetime(secondObservation) {}
     }
 
+    func testReturningToAnAppShowsItsEarlierFilesUntilTheNewCheckFinishes() async throws {
+        let client = AppInspectionFixtureClient()
+        let store = EbbStore()
+        let state = store.appInspection
+        let app = ApplicationMetadata(name: self.app.name, bundleId: self.app.bundleId, version: "2.3.1", path: self.app.path,
+            metadataRevision: String(repeating: "a", count: 64))
+        let next = ApplicationMetadata(name: "Second", bundleId: "com.example.Second", path: "/Applications/Second.app",
+            metadataRevision: String(repeating: "b", count: 64))
+        let cache = "/Users/sample/Library/Caches/com.example.Studio"
+        addTeardownBlock { await store.stop() }
+
+        func report(_ selected: ApplicationMetadata) -> ApplicationInspectionReport {
+            .init(application: selected, locations: [
+                .init(path: selected.path, role: "application", state: "measured", bytes: 4096, alloc: 4096, observationRevision: selected.bundleId),
+                .init(path: selected.path == app.path ? cache : "/Users/sample/Library/Caches/com.example.Second",
+                      relation: "identifier", role: "data", state: "measured", bytes: 8192, alloc: 8192, observationRevision: selected.bundleId)
+            ], complete: true)
+        }
+
+        func inspect(_ selected: ApplicationMetadata) async {
+            await client.setReport(report(selected))
+            let ready = expectation(description: selected.path)
+            let observer = state.$phase.dropFirst().sink {
+                if $0.ready?.report.application.path == selected.path { ready.fulfill() }
+            }
+            state.inspect(selected, client: client, paths: [])
+            await fulfillment(of: [ready], timeout: 3)
+            observer.cancel()
+        }
+
+        await inspect(app)
+        let original = try XCTUnwrap(state.phase.ready)
+        state.selected = [cache]
+        await inspect(next)
+        await client.setReport(report(app))
+        await client.holdNextWaits()
+        state.inspect(app, client: client, paths: [])
+        XCTAssertTrue(state.isBusy)
+        XCTAssertNil(state.phase.ready)
+        XCTAssertEqual(state.phase.displayed?.id, original.id)
+        XCTAssertEqual(state.phase.displayed?.receivedAt, original.receivedAt)
+        XCTAssertEqual(state.selected, [cache])
+        XCTAssertFalse(store.ownsAppReview(.init(app: app.path, appInspection: original.id, source: "native-apps"), entry: nil))
+
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let content = LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: app)
+                .environment(\.colorScheme, scheme).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(content, size: CGSize(width: 740, height: 540),
+                appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Previous check", "Check files before reviewing removal"]
+            let text = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(text["Previous check"])
+            XCTAssertNotNil(text["Check files before reviewing removal"])
+            let coordinator = outline(in: host)?.dataSource as? AppFilesOutlineCoordinator
+            XCTAssertEqual(coordinator?.selectionEnabled, false)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: rep)
+                let path = URL(fileURLWithPath: directory).appendingPathComponent("return-to-app-\(appearance).png")
+                try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: path)
+            }
+        }
+
+        let rechecked = expectation(description: "New check owns the same visible app")
+        let observer = state.$phase.sink {
+            if let ready = $0.ready, ready.report.application.path == app.path { rechecked.fulfill() }
+        }
+        await client.waitForStarts(3)
+        await client.releaseWaits()
+        await fulfillment(of: [rechecked], timeout: 3)
+        observer.cancel()
+        XCTAssertNotEqual(state.phase.ready?.id, original.id)
+        XCTAssertEqual(state.selected, [cache])
+    }
+
+    func testEarlierResultsBelongToOneAppRevisionScopeAndService() async throws {
+        let app = ApplicationMetadata(name: self.app.name, bundleId: self.app.bundleId, path: self.app.path, metadataRevision: "fixture-a")
+        let replacement = ApplicationMetadata(name: app.name, bundleId: app.bundleId, path: app.path, metadataRevision: "fixture-b")
+        let report = ApplicationInspectionReport(application: app, locations: [
+            .init(path: app.path, role: "application", state: "measured", bytes: 4096, alloc: 4096)
+        ], complete: true)
+        for scope in ["metadata", "additional paths", "service", "catalogue", "recheck", "file operation"] {
+            let state = AppInspectionState()
+            let client = AppInspectionFixtureClient(report: report)
+            let ready = expectation(description: scope)
+            let observer = state.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+            state.inspect(app, client: client, paths: [])
+            await fulfillment(of: [ready], timeout: 3)
+            observer.cancel()
+            if scope == "recheck" { state.needsRecheck(id: try XCTUnwrap(state.phase.ready).id) }
+            await state.stop()
+            if scope == "catalogue" {
+                state.reconcileCatalogue(.init(apps: [replacement], complete: true), previous: nil)
+            }
+            if scope == "file operation" { await state.invalidateFileReports() }
+            let owner = scope == "service" ? AppInspectionFixtureClient(report: report) : client
+            let selection = scope == "metadata" ? replacement : app
+            let paths = scope == "additional paths" ? ["/Applications/Local archive"] : []
+            state.inspect(selection, client: owner, paths: paths)
+            XCTAssertNil(state.phase.displayed, scope)
+            XCTAssertNil(state.phase.ready, scope)
+            await state.stop(discardingHistory: true)
+        }
+    }
+
+    func testOlderReportInventoryIsReleasedAfterThreeMoreChecksAndOnReset() async throws {
+        let state = AppInspectionState()
+        let client = AppInspectionFixtureClient()
+        addTeardownBlock { await state.stop(discardingHistory: true) }
+        weak var oldest: AppFileNode?
+        weak var second: AppFileNode?
+        for index in 0..<4 {
+            let app = ApplicationMetadata(name: "Studio \(index)", bundleId: "com.example.studio\(index)",
+                path: "/Applications/Studio \(index).app", metadataRevision: "fixture-\(index)")
+            await client.setReport(.init(application: app, locations: [
+                .init(path: app.path, role: "application", state: "measured", bytes: 4096, alloc: 4096, observationRevision: "bundle")
+            ], complete: true))
+            let ready = expectation(description: app.path)
+            let observer = state.$phase.sink { if $0.ready?.report.application == app { ready.fulfill() } }
+            state.inspect(app, client: client, paths: [])
+            await fulfillment(of: [ready], timeout: 3)
+            observer.cancel()
+            if index == 0 { oldest = state.phase.ready?.inventory.roots.first }
+            if index == 1 {
+                second = state.phase.ready?.inventory.roots.first
+                XCTAssertNotNil(oldest)
+            }
+        }
+        XCTAssertNil(oldest)
+        XCTAssertNotNil(second)
+        await state.stop(discardingHistory: true)
+        XCTAssertNil(second)
+    }
+
     func testRecheckRestoresOnlySelectionsWithUnchangedObservations() async throws {
         let store = EbbStore()
         let state = store.appInspection

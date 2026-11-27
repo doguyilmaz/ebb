@@ -47,6 +47,8 @@ extension EbbStore {
                 restoreNotice = RestoreNotice(client: client, result: result)
                 showRestoreNotice = false
             }
+            await appInspection.invalidateFileReports()
+            guard self.client === client, !Task.isCancelled else { return }
             invalidateResults()
             await refresh()
         } catch {

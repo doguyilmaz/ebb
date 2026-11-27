@@ -50,6 +50,17 @@ final class AppInspectionState: ObservableObject {
         }
     }
 
+    private struct LiveCheckScope: Equatable {
+        let app: ApplicationMetadata
+        let paths: [String]
+    }
+
+    private struct EarlierCheck {
+        let scope: LiveCheckScope
+        let result: AppInspectionReady
+        let entries: Int
+    }
+
     @Published private(set) var phase: AppInspectionPhase = .idle
     @Published var selected: Set<String> = []
     private var job: AppInspectionJob?
@@ -60,6 +71,12 @@ final class AppInspectionState: ObservableObject {
     private var choices: [String: Draft] = [:]
     private var choiceOrder: [String] = []
     private var choiceKey: String?
+    private weak var presentationOwner: (any AppInspectionClient)?
+    private var liveScope: LiveCheckScope?
+    // These reports are for reading while a fresh job runs. Only .ready can
+    // supply a removal review, and completed reports never keep jobs alive.
+    private var earlierChecks: [EarlierCheck] = []
+    private let earlierEntryLimit = 256
     private(set) var presenceSelection: ApplicationPresenceSelection?
 
     var isBusy: Bool { phase.isBusy }
@@ -78,13 +95,26 @@ final class AppInspectionState: ObservableObject {
         let previousWork = worker
         previousWork?.cancel(); expiry?.cancel()
         let nextKey = request.presence.map { "observed:" + $0.session + ":" + $0.candidate } ?? "installed:" + app.path
+        let scope = request.presence == nil ? LiveCheckScope(app: app, paths: request.paths) : nil
+        let sameOwner = presentationOwner === client
+        if !sameOwner { earlierChecks.removeAll(); presentationOwner = client }
+        let continuing = sameOwner && choiceKey == nextKey && liveScope == scope ? phase.displayed : nil
         let request = AppInspectionJob(client: client, request: request)
         let token = UUID(); revision = token
         // Presentation follows the latest selection immediately. The active
         // server owner stays retained until its retirement has been confirmed.
         presenceSelection = request.request.presence
-        if let displayed = phase.displayed, displayed.report.application.path == app.path, choiceKey == nextKey { phase = .refreshing(displayed) }
-        else { phase = .checking(app); selected = [] }
+        liveScope = scope
+        if let continuing, continuing.report.application.path == app.path {
+            phase = .refreshing(continuing)
+        } else if let scope, let earlier = earlierCheck(for: scope) {
+            let draft = choices[nextKey]
+            selected = draft.map { Set($0.locations.keys).intersection(earlier.inventory.removablePaths) } ?? []
+            phase = .refreshing(earlier)
+        } else {
+            selected = []
+            phase = .checking(app)
+        }
         choiceKey = nextKey
         worker = Task { [weak self] in
             let released = await previous?.release() ?? true
@@ -117,7 +147,7 @@ final class AppInspectionState: ObservableObject {
                     _ = await request.release()
                     return
                 }
-                self?.accept(ready, token: token, choiceKey: nextKey)
+                self?.accept(ready, token: token, choiceKey: nextKey, scope: scope)
             } catch {
                 let cancelled = Task.isCancelled
                 let released = await request.release()
@@ -168,20 +198,36 @@ final class AppInspectionState: ObservableObject {
         return task
     }
 
-    func stop() async { await cancel().value }
+    func stop(discardingHistory: Bool = false) async {
+        if discardingHistory { earlierChecks.removeAll() }
+        await cancel().value
+    }
+
+    func invalidateFileReports() async {
+        earlierChecks.removeAll()
+        if phase.canStop || phase.displayed != nil { await cancel().value }
+    }
 
     func needsRecheck(id: String) {
         guard let ready = phase.ready, ready.id == id else { return }
+        earlierChecks.removeAll { $0.result.id == id }
         rememberChoice(); expiry?.cancel(); phase = .expired(ready)
     }
 
     func libraryChanged(path: String) {
+        earlierChecks.removeAll { $0.scope.app.path == path }
         guard phase.path == path else { return }
         if let ready = phase.ready { needsRecheck(id: ready.id) }
         else if phase.canStop { cancel() }
     }
 
     func reconcileCatalogue(_ catalogue: ApplicationCatalogue, previous: ApplicationMetadata?) {
+        earlierChecks.removeAll { check in
+            if let current = catalogue.revision, let captured = check.result.report.catalogueRevision, current != captured {
+                return true
+            }
+            return catalogue.apps.first { $0.path == check.scope.app.path } != check.scope.app
+        }
         guard let displayed = phase.displayed else { return }
         if let current = catalogue.revision, let captured = displayed.report.catalogueRevision {
             if current != captured { libraryChanged(path: displayed.report.application.path) }
@@ -201,7 +247,7 @@ final class AppInspectionState: ObservableObject {
         }
     }
 
-    private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: String) {
+    private func accept(_ ready: AppInspectionReady, token: UUID, choiceKey: String, scope: LiveCheckScope?) {
         var ready = ready
         if let draft = choices[choiceKey] {
             let retained = draft.restored(in: ready)
@@ -210,6 +256,7 @@ final class AppInspectionState: ObservableObject {
         } else {
             selected = ready.inventory.initialSelection
         }
+        if let scope { rememberEarlierCheck(ready, for: scope) }
         phase = .ready(ready)
         expiry = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(min(86_400, max(0, ready.expires.timeIntervalSinceNow)) * 1_000_000_000)) }
@@ -220,10 +267,31 @@ final class AppInspectionState: ObservableObject {
     }
 
     private func rememberChoice() {
-        guard let ready = phase.displayed, let choiceKey else { return }
+        guard let ready = phase.ready, let choiceKey else { return }
         choices[choiceKey] = Draft(checked: ready, selected: selected)
         choiceOrder.removeAll { $0 == choiceKey }; choiceOrder.append(choiceKey)
         while choiceOrder.count > 32 { choices.removeValue(forKey: choiceOrder.removeFirst()) }
+    }
+
+    private func earlierCheck(for scope: LiveCheckScope) -> AppInspectionReady? {
+        guard let index = earlierChecks.firstIndex(where: { $0.scope == scope }) else { return nil }
+        let earlier = earlierChecks.remove(at: index)
+        earlierChecks.append(earlier)
+        return earlier.result
+    }
+
+    private func rememberEarlierCheck(_ result: AppInspectionReady, for scope: LiveCheckScope) {
+        earlierChecks.removeAll { $0.scope.app.path == scope.app.path }
+        let report = result.report
+        guard let revision = scope.app.metadataRevision, !revision.isEmpty,
+              report.application.metadataRevision == revision, report.application.bundleId == scope.app.bundleId else { return }
+        let entries = report.locations.count + report.issues.count + result.clearedSelections.count +
+            (report.components?.items.count ?? 0) + (report.components?.issues.count ?? 0)
+        guard entries <= earlierEntryLimit else { return }
+        earlierChecks.append(EarlierCheck(scope: scope, result: result, entries: entries))
+        while earlierChecks.count > 3 || earlierChecks.reduce(0, { $0 + $1.entries }) > earlierEntryLimit {
+            earlierChecks.removeFirst()
+        }
     }
 
     deinit { worker?.cancel(); expiry?.cancel() }

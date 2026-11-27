@@ -289,7 +289,7 @@ final class EbbStore: ObservableObject {
             try Task.checkCancellation()
             invalidateResults()
             await removedApps.stop()
-            await appInspection.stop()
+            await appInspection.stop(discardingHistory: true)
             await folderDuplicateSearch.stop()
             await imageSearch.stop()
             await pdfSearch.stop()
@@ -357,7 +357,7 @@ final class EbbStore: ObservableObject {
         await maintenanceState.stop()
         await brewState.stop()
         await backgroundItemsState.stop()
-        await appInspection.stop()
+        await appInspection.stop(discardingHistory: true)
         await folderDuplicateSearch.stop()
         await imageSearch.stop()
         await pdfSearch.stop()
@@ -646,7 +646,10 @@ final class EbbStore: ObservableObject {
         folderDuplicateSearch.invalidate()
         reviews.removeAll { $0.id == plan.id }
         let completedPaths = Set(outcome.result.ops.filter { $0.result == "done" }.map(\.path))
-        if !completedPaths.isEmpty, appInspection.phase.displayed != nil { await appInspection.stop() }
+        if !completedPaths.isEmpty {
+            await appInspection.invalidateFileReports()
+            guard self.client === client else { return outcome }
+        }
         selectedPaths.subtract(completedPaths)
         let reviewedFindings = Dictionary(grouping: plan.items, by: \.findingId)
         selectedFindings = selectedFindings.filter { id in

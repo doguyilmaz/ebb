@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.483 /729** keeps the last app file check in view when returning to a recently inspected app. The earlier choices are read-only and the new helper proof controls removal. The mounted comparison covers both appearances and the bounded history releases older inventories. [Verification and comparison](qa/native-app-earlier-checks-729.md).
+
 Checkpoint **0.8.482 /728** makes read-only disks usable for scans and explicit about kept files. Review and execution both check the resolved parent mount. The paired APFS control includes a writable disk switching to read-only after approval. [Verification and comparison](qa/native-read-only-volume-728.md).
 
 Checkpoint **0.8.481 /727** turns linked Exact copies PDF pages together. The last verified pair remains in place during reads and temporary failures. A changed copy is retired without discarding the other preview. [Verification and comparison](qa/native-exact-pdf-linked-pages-727.md).
