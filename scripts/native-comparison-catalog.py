@@ -97,9 +97,9 @@ def sync_pair_shortcuts(index, apps, check):
             shortcut.symlink_to(target, target_is_directory=True)
 
 
-def pair_rows(index, apps):
+def pair_rows(pairs, apps):
     rows = []
-    for pair in reversed(index["comparisons"]):
+    for pair in pairs:
         name = pair["name"]
         before, after = str(pair["before"]), str(pair["after"])
         earlier, later = apps[before], apps[after]
@@ -117,7 +117,9 @@ def pair_rows(index, apps):
                 gallery = os.path.relpath(pages[0], CATALOG)
 
         context = escape(pair["context"])
-        search = escape(f'{earlier["version"]} {later["version"]} {before}-{after}')
+        before_label = f'{earlier["family"]} {earlier["version"]} ({before})'
+        after_label = f'{later["family"]} {later["version"]} ({after})'
+        search = escape(f'{before_label} {after_label} {before}-{after}')
         references = []
         if gallery:
             references.append(link(gallery, "Karşılaştırmayı aç"))
@@ -126,7 +128,8 @@ def pair_rows(index, apps):
             references.append(link(evidence, label))
         rows.append(f"""
 <li data-search="{search}">
-  <div><strong>{escape(name)}</strong><p>{context}</p></div>
+  <div><strong>{escape(name)}</strong><p class="version">{escape(before_label)} → {escape(after_label)}</p>
+    <p>{context}</p></div>
   <div class="actions">
     <div aria-label="Finder kısayolları">
       {copy_path(pair_folder(before, after), f'{before} → {after} · Finder klasörü')}
@@ -171,6 +174,14 @@ def render(index, apps):
         os.path.relpath(archive / "README.md", CATALOG), "Geri yükleme rehberi"
     )
     archive_index = link(os.path.relpath(archive / "builds.json", CATALOG), "Arşiv indeksi")
+    design_pairs = [pair for pair in index["comparisons"] if pair.get("designReference")]
+    feature_pairs = [pair for pair in reversed(index["comparisons"]) if not pair.get("designReference")]
+    design_section = f"""
+<section id="designs" data-comparisons>
+  <h2>Tasarım karşılaştırmaları</h2>
+  <ul class="items">{pair_rows(design_pairs, apps)}</ul>
+</section>""" if design_pairs else ""
+    design_link = '<a href="#designs">Tasarım karşılaştırmaları</a>' if design_pairs else ""
     return f"""<!doctype html>
 <html lang="tr"><head>
 <meta charset="utf-8">
@@ -221,6 +232,7 @@ def render(index, apps):
   <p>Aynı veri, pencere boyutu ve görünümle karşılaştır. Her çiftin iki uygulaması Finder’da aynı klasörde.</p>
   <p>Build değiştirirken ebb’den tamamen çık ve About ebb’den açılan build’i kontrol et.</p>
   <nav aria-label="Katalog">
+    {design_link}
     <a href="#comparisons">Ekran ve işlem çiftleri</a>
     <a href="#builds">Uygulama paketleri</a>
     <a href="#archive">Sıkıştırılmış arşiv</a>
@@ -230,9 +242,10 @@ def render(index, apps):
   <p id="result" role="status"></p>
   <noscript><p>Uygulama kısayolları Finder’da bu dosyanın yanındaki klasörlerde.</p></noscript>
 </header>
-<section id="comparisons">
+{design_section}
+<section id="comparisons" data-comparisons>
   <h2>Ekran ve işlem çiftleri</h2>
-  <ul class="items">{pair_rows(index, apps)}
+  <ul class="items">{pair_rows(feature_pairs, apps)}
   </ul>
 </section>
 <section id="builds">
@@ -261,6 +274,7 @@ def render(index, apps):
     row, normalize(row.textContent + " " + row.dataset.search)
   ]);
   const groups = [...document.querySelectorAll("details")].map(group => [group, group.open]);
+  const pairSections = [...document.querySelectorAll("[data-comparisons]")];
   let wasSearching = false;
   function filter() {{
     const terms = normalize(query.value.trim()).split(/\\s+/).filter(Boolean);
@@ -269,7 +283,7 @@ def render(index, apps):
     for (const [row, searchable] of rows) {{
       row.hidden = !terms.every(term => searchable.includes(term));
       if (!row.hidden) {{
-        if (row.closest("#comparisons")) comparisons++;
+        if (row.closest("[data-comparisons]")) comparisons++;
         else builds++;
       }}
     }}
@@ -277,6 +291,9 @@ def render(index, apps):
       group.hidden = !group.querySelector("li:not([hidden])");
       if (terms.length) group.open = !group.hidden;
       else if (wasSearching) group.open = initialOpen;
+    }}
+    for (const section of pairSections) {{
+      section.hidden = terms.length > 0 && !section.querySelector("li:not([hidden])");
     }}
     wasSearching = terms.length > 0;
     result.textContent = `${{comparisons}} karşılaştırma · ${{builds}} paket`;
