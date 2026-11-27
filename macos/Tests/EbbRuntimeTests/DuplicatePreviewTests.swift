@@ -6,6 +6,36 @@ import XCTest
 @testable import EbbRuntime
 
 final class DuplicatePreviewTests: XCTestCase {
+    func testLocalReadRestoresTheThreadPolicyAfterSuccessAndFailure() throws {
+        enum ReadError: Error { case cancelled }
+        let type = IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES
+        let scope = IOPOL_SCOPE_THREAD
+        let original = getiopolicy_np(type, scope)
+        let process = getiopolicy_np(type, IOPOL_SCOPE_PROCESS)
+        XCTAssertGreaterThanOrEqual(original, 0)
+        XCTAssertEqual(setiopolicy_np(type, scope, IOPOL_MATERIALIZE_DATALESS_FILES_ON), 0)
+        defer { XCTAssertEqual(setiopolicy_np(type, scope, original), 0) }
+
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("image.png")
+        let bytes = Data([1, 2, 3])
+        try bytes.write(to: file)
+        let read = try CloudFileReadPolicy.keepingFilesLocal {
+            XCTAssertEqual(getiopolicy_np(type, scope), IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
+            XCTAssertEqual(getiopolicy_np(type, IOPOL_SCOPE_PROCESS), process)
+            return try DuplicatePreviewReader.read(request(file))
+        }
+        XCTAssertEqual(read, bytes)
+        XCTAssertEqual(getiopolicy_np(type, scope), IOPOL_MATERIALIZE_DATALESS_FILES_ON)
+        XCTAssertThrowsError(try CloudFileReadPolicy.keepingFilesLocal {
+            XCTAssertEqual(getiopolicy_np(type, scope), IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
+            throw ReadError.cancelled
+        }) { XCTAssertEqual($0 as? ReadError, .cancelled) }
+        XCTAssertEqual(getiopolicy_np(type, scope), IOPOL_MATERIALIZE_DATALESS_FILES_ON)
+        XCTAssertEqual(getiopolicy_np(type, IOPOL_SCOPE_PROCESS), process)
+    }
+
     private func directory() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("ebb-duplicate-preview-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

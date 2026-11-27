@@ -628,6 +628,7 @@ export interface FolderDuplicatesState {
   inventory?: FolderInventorySummary | null;
   result?: Result | null;
   error?: string;
+  errorCode?: string;
 }
 
 export interface ImageCatalogRequest {

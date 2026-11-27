@@ -139,7 +139,19 @@ struct ExactDuplicatesView: View {
                 }
                 Spacer(minLength: 0)
             }.frame(height: 30).padding(.horizontal, 24).padding(.bottom, 12)
-            if groups.isEmpty {
+            if locationIssue == nil, store.duplicateNeedsSubfolder {
+                EmptyState(title: "Choose a folder on this disk",
+                           message: "To check the entire disk, scan it first and then choose Use disk scan here.",
+                           symbol: "externaldrive") {
+                    HStack(spacing: 10) {
+                        Button("Choose folder…") { Task { await store.chooseDuplicateFolder() } }
+                            .buttonStyle(EbbButtonStyle(tone: .primary))
+                        Button("Choose disk to scan…") { store.showStoragePicker = true }
+                            .buttonStyle(EbbButtonStyle(tone: .secondary))
+                    }
+                    .disabled(store.working || choices.choosingFolder || store.client == nil)
+                }
+            } else if groups.isEmpty {
                 EmptyState(title: outcome.title, message: outcome.message, symbol: "doc.on.doc") { EmptyView() }
             } else if comparison, let request {
                 let result = request.result

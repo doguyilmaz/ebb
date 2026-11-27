@@ -50,7 +50,8 @@ final class FolderDuplicateSearch: ObservableObject {
                         return
                     }
                     guard state.state == "running" || state.state == "cancelling" else {
-                        throw EbbClientError.http(status: 409, message: state.error ?? "This search is no longer available. Search the folder again.", code: "folder-search-unavailable")
+                        throw EbbClientError.http(status: 409, message: state.error ?? "This search is no longer available. Search the folder again.",
+                                                  code: state.errorCode ?? "folder-search-unavailable")
                     }
                     self?.phase = .searching(request, snapshot: state, previous: display)
                     // This endpoint has no shared progress events. Poll only this
@@ -63,7 +64,13 @@ final class FolderDuplicateSearch: ObservableObject {
                 let released = await next.release()
                 guard self?.revision == token else { return }
                 if !released { self?.pendingRetirement = next }
-                self?.phase = cancelled ? .stopped(display) : .failed(display, error.localizedDescription)
+                if cancelled {
+                    self?.phase = .stopped(display)
+                } else if case EbbClientError.http(_, _, "folder-location-mounted-root") = error {
+                    self?.phase = .needsSubfolder(request.path, previous: display)
+                } else {
+                    self?.phase = .failed(display, error.localizedDescription)
+                }
             }
         }
         worker = task

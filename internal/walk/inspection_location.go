@@ -12,6 +12,9 @@ import (
 	"unicode/utf8"
 )
 
+// ErrInspectionMountRoot identifies a request for the entire mounted filesystem.
+var ErrInspectionMountRoot = errors.New("a mounted disk itself cannot be an app removal target")
+
 // InspectionLocation records a selected target and every resolved ancestor.
 // It is provenance for a private inspection, never deletion authority by itself.
 // Private fields deliberately cannot be populated by an API/JSON client.
@@ -114,7 +117,7 @@ func readInspectionLocationWithPurpose(ctx context.Context, path string, stat fu
 			return errors.New("inspection ancestry is not made of real folders")
 		}
 		if first && stamp.mount && !parent {
-			return errors.New("a mounted disk itself cannot be an app removal target")
+			return ErrInspectionMountRoot
 		}
 		if !first || parent {
 			// Unrelated siblings can change without changing this target's

@@ -10,21 +10,24 @@ enum DuplicatePreviewReader {
         guard request.path.hasPrefix("/"), !request.path.utf8.contains(0), request.path.utf8.count <= 4096 else { throw DuplicatePreviewError.unavailable }
         let url = URL(fileURLWithPath: request.path)
         do {
-            let path = try ArchitecturePath(path: url.deletingLastPathComponent().path)
-            try path.append(url.lastPathComponent, directory: false)
-            var info = stat()
-            guard fstat(path.descriptor, &info) == 0, info.st_flags & 0x4000_0000 == 0 else { throw DuplicatePreviewError.unavailable }
-            guard info.st_size >= 0, UInt64(info.st_size) == request.logicalBytes,
-                  Int64(info.st_mtimespec.tv_sec) == request.modified,
-                  DuplicatePreviewStamp.matches(stamp, info) else { throw DuplicatePreviewError.changed }
-            var data = Data(); data.reserveCapacity(Int(request.logicalBytes))
-            while data.count < Int(request.logicalBytes) {
-                try Task.checkCancellation()
-                let count = min(1_048_576, Int(request.logicalBytes) - data.count)
-                data.append(try ArchitecturePath.bytes(path.descriptor, offset: UInt64(data.count), count: count, size: request.logicalBytes))
+            return try CloudFileReadPolicy.keepingFilesLocal {
+                let path = try ArchitecturePath(path: url.deletingLastPathComponent().path)
+                try path.append(url.lastPathComponent, directory: false)
+                var info = stat()
+                guard fstat(path.descriptor, &info) == 0, info.st_flags & 0x4000_0000 == 0 else { throw DuplicatePreviewError.unavailable }
+                guard info.st_size >= 0, UInt64(info.st_size) == request.logicalBytes,
+                      Int64(info.st_mtimespec.tv_sec) == request.modified,
+                      DuplicatePreviewStamp.matches(stamp, info) else { throw DuplicatePreviewError.changed }
+                var data = Data()
+                data.reserveCapacity(Int(request.logicalBytes))
+                while data.count < Int(request.logicalBytes) {
+                    try Task.checkCancellation()
+                    let count = min(1_048_576, Int(request.logicalBytes) - data.count)
+                    data.append(try ArchitecturePath.bytes(path.descriptor, offset: UInt64(data.count), count: count, size: request.logicalBytes))
+                }
+                try path.validate()
+                return data
             }
-            try path.validate()
-            return data
         } catch let error as DuplicatePreviewError { throw error }
         catch is CancellationError { throw CancellationError() }
         catch ApplicationArchitectureError.changed { throw DuplicatePreviewError.changed }

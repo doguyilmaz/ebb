@@ -126,6 +126,10 @@ func (a *App) StartFolderDuplicatesContext(requestCtx context.Context, req api.F
 			entry.state.State = "cancelled"
 		case workErr != nil:
 			entry.state.State, entry.state.Error = "failed", workErr.Error()
+			if errors.Is(workErr, walk.ErrInspectionMountRoot) {
+				entry.state.ErrorCode = "folder-location-mounted-root"
+				entry.state.Error = "Choose a folder inside this disk, or scan the disk in Storage and use the saved scan."
+			}
 		case result.RetainedBytes() > maxFolderSearchBytes:
 			entry.state.State, entry.state.Error = "failed", "These matches are too large to retain. Choose a smaller folder."
 		default:

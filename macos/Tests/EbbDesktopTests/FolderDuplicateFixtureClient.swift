@@ -12,6 +12,9 @@ actor FolderDuplicateFixtureClient: FolderDuplicatesClient {
     private var holdsNextStart = false
     private var holdsNextCancellation = false
     private var refusesCancellation = false
+    private let mountedRoot: String?
+
+    init(mountedRoot: String? = nil) { self.mountedRoot = mountedRoot }
 
     func holdStart() { holdsNextStart = true }
     func holdCancellation(refusing: Bool = false) { holdsNextCancellation = true; refusesCancellation = refusing }
@@ -38,6 +41,10 @@ actor FolderDuplicateFixtureClient: FolderDuplicatesClient {
         }
         // Return the stale acknowledgement even after DELETE. The native owner
         // must reject it rather than relying on transport order.
+        if request.path == mountedRoot {
+            return .init(id: request.id, path: request.path, state: "failed",
+                         errorCode: "folder-location-mounted-root")
+        }
         return Self.ready(request)
     }
     func folderDuplicates(id: String) async throws -> FolderDuplicatesState {

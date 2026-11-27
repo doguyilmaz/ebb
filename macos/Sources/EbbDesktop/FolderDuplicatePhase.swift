@@ -8,6 +8,7 @@ enum FolderDuplicatePhase {
     case ready(FolderDuplicateReady)
     case expired(FolderDuplicateReady)
     case stopped(FolderDuplicateReady?)
+    case needsSubfolder(String, previous: FolderDuplicateReady?)
     case failed(FolderDuplicateReady?, String)
 
     var isBusy: Bool {
@@ -16,9 +17,14 @@ enum FolderDuplicatePhase {
     var displayed: FolderDuplicateReady? {
         switch self {
         case .ready(let ready), .expired(let ready): ready
-        case .searching(_, _, let previous), .cancelling(let previous), .stopped(let previous), .failed(let previous, _): previous
+        case .searching(_, _, let previous), .cancelling(let previous), .stopped(let previous),
+             .needsSubfolder(_, let previous), .failed(let previous, _): previous
         case .idle: nil
         }
+    }
+    func needsSubfolder(at path: String?) -> Bool {
+        if case .needsSubfolder(let root, _) = self { return path == root }
+        return false
     }
     var ready: FolderDuplicateReady? {
         if case .ready(let ready) = self, ready.expires > Date() { return ready }

@@ -26,4 +26,5 @@ type FolderDuplicatesState struct {
 	Inventory *dupes.FolderInventorySummary `json:"inventory,omitempty"`
 	Result    *dupes.Result                 `json:"result,omitempty"`
 	Error     string                        `json:"error,omitempty"`
+	ErrorCode string                        `json:"errorCode,omitempty"`
 }

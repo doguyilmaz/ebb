@@ -17,6 +17,9 @@ extension EbbStore {
         guard duplicateChoices.independentFolderDisconnected, let folder = duplicateChoices.independentFolder else { return nil }
         return .searchFolderUnmounted(folder)
     }
+    var duplicateNeedsSubfolder: Bool {
+        folderDuplicateSearch.phase.needsSubfolder(at: duplicateChoices.independentFolder)
+    }
     var duplicateReferenceSupported: Bool {
         duplicateChoices.independentFolder == nil ? supportsReferenceDuplicates :
             supportsFolderDuplicates && !duplicateChoices.independentFolderDisconnected
@@ -58,7 +61,7 @@ extension EbbStore {
 
     private func canSearch(_ selection: DuplicateSearchSelection, source: DuplicateSearchSource) -> Bool {
         if case .disk = source, duplicateSavedLocationIssue != nil { return false }
-        if case .folder = source, !supportsFolderDuplicates || duplicateChoices.independentFolderDisconnected { return false }
+        if case .folder = source, !supportsFolderDuplicates || duplicateChoices.independentFolderDisconnected || duplicateNeedsSubfolder { return false }
         guard source.contains(selection.path) else { return false }
         guard let reference = selection.target.reference else { return true }
         guard let path = DuplicateSearchScope.pathInScan(reference, root: selection.path) else { return false }

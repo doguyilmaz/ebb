@@ -679,7 +679,7 @@ final class EbbStore: ObservableObject {
     func findDuplicates(minSize: UInt64, path: String? = nil, referencePath: String? = nil) async {
         guard !Task.isCancelled, let client, !working else { return }
         if let folder = duplicateChoices.independentFolder {
-            guard !duplicateChoices.independentFolderDisconnected else { return }
+            guard !duplicateChoices.independentFolderDisconnected, !duplicateNeedsSubfolder else { return }
             guard supportsFolderDuplicates else { error = "Reconnect to an updated ebb engine to search a folder directly."; return }
             folderDuplicateSearch.search(.init(path: folder, minSize: referencePath == nil ? minSize : nil, referencePath: referencePath), client: client)
             return

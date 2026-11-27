@@ -22,6 +22,44 @@ final class FolderDuplicateLayoutTests: XCTestCase {
         await store.stop()
     }
 
+    func testMountedRootOffersBothSearchRoutesAtDefaultWindowSize() async throws {
+        let root = "/Volumes/Field Archive"
+        let client = FolderDuplicateFixtureClient(mountedRoot: root)
+        let store = try OverviewFixture.store()
+        store.status = nil; store.section = .duplicates
+        store.engineCapabilities = ["independent-folder-duplicates-v1"]
+        store.duplicateChoices.chooseIndependentFolder(root)
+        addTeardownBlock { await store.stop() }
+        let request = FolderDuplicatesRequest(path: root, minSize: 10_000_000)
+        await store.folderDuplicateSearch.search(request, client: client).value
+        XCTAssertTrue(store.duplicateNeedsSubfolder)
+        XCTAssertNil(store.folderDuplicateSearch.phase.ready)
+        XCTAssertNil(store.duplicateSearchActions(minimum: 10).primary)
+        let retired = await client.cancelledIDs()
+        XCTAssertEqual(retired, [request.id])
+
+        for dark in [false, true] {
+            let (host, window) = mount(store, width: 1112, dark: dark)
+            defer { window.contentView = nil }
+            let labels = ["Choose a folder on this disk", "Choose folder", "Choose disk to scan"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            let title = try XCTUnwrap(frames[labels[0]])
+            let chooseFolder = try XCTUnwrap(frames[labels[1]])
+            let chooseDisk = try XCTUnwrap(frames[labels[2]])
+            if host.isFlipped { XCTAssertGreaterThan(chooseFolder.minY, title.maxY) }
+            else { XCTAssertLessThan(chooseFolder.maxY, title.minY) }
+            XCTAssertEqual(chooseFolder.midY, chooseDisk.midY, accuracy: 1)
+            XCTAssertLessThan(chooseFolder.maxX, chooseDisk.minX)
+            XCTAssertTrue(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.isEmpty)
+            try render(host, name: "folder-mounted-root-\(dark ? "dark" : "light")")
+        }
+
+        await store.folderDuplicateSearch.stop()
+        store.duplicateChoices.chooseIndependentFolder(root + "/Media")
+        XCTAssertFalse(store.duplicateNeedsSubfolder)
+        XCTAssertNotNil(store.duplicateSearchActions(minimum: 10).primary)
+    }
+
     func testRecheckAndExpiryRetainComparisonGeometryWithLongFolderNames() async throws {
         for width in [1112.0, 1292.0] {
             for dark in [false, true] {

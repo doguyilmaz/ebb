@@ -247,8 +247,8 @@ func TestInspectionLocationDistinguishesVolumesWithTheSameObjectNumbers(t *testi
 }
 
 func TestNativeInspectionLocationRejectsMountedRootAndAncestorReplacement(t *testing.T) {
-	if _, err := ReadInspectionLocation(context.Background(), "/"); err == nil {
-		t.Fatal("mounted root became an app target")
+	if _, err := ReadInspectionLocation(context.Background(), "/"); !errors.Is(err, ErrInspectionMountRoot) {
+		t.Fatalf("mounted root returned %v", err)
 	}
 	root, path := inspectionFixture(t)
 	proof, err := ReadInspectionLocation(context.Background(), path)
