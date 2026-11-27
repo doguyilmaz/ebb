@@ -10,11 +10,19 @@ struct BackgroundReferenceDetails: View {
             ForEach(references, id: \.self) { reference in
                 VStack(alignment: .leading, spacing: 6) {
                     if showsSource { Text(reference.source.title).font(.system(size: 14, weight: .medium)) }
-                    if let path = reference.applicationPath {
+                    if case .ambiguousAssociation(_, let paths, let hasMore) = reference {
+                        Text("Possible app locations").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        ForEach(paths.indices, id: \.self) { index in
+                            location(paths[index])
+                        }
+                        if hasMore {
+                            Text("Showing the first \(paths.count) reported locations.")
+                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                        }
+                    } else if let path = reference.applicationPath {
                         Text(reference.source == .associatedIdentifier ? "Resolved app location" : "Referenced app location")
                             .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                        Text(path).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        location(path)
                     } else {
                         Text("App location unresolved").font(.system(size: 13, weight: .medium))
                     }
@@ -26,5 +34,10 @@ struct BackgroundReferenceDetails: View {
                 }
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func location(_ path: String) -> some View {
+        Text(path).font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
     }
 }

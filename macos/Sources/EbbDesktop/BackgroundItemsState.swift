@@ -109,7 +109,17 @@ final class BackgroundItemsState: ObservableObject {
     private func rebuild(resetPosition: Bool) {
         if resetPosition { listContext = UUID(); position = 0 }
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        listing = (snapshot?.items ?? []).filter { filter.includes($0) && (words.isEmpty || [$0.title, $0.label, $0.path, $0.executable ?? ""].contains { $0.localizedCaseInsensitiveContains(words) }) }
+        listing = (snapshot?.items ?? []).filter { item in
+            guard filter.includes(item) else { return false }
+            if words.isEmpty { return true }
+            if [item.title, item.label, item.path, item.executable ?? ""].contains(where: { $0.localizedStandardContains(words) }) {
+                return true
+            }
+            return item.applicationReferences.contains { reference in
+                reference.declaredIdentifier?.localizedStandardContains(words) == true ||
+                    reference.applicationPaths.contains { $0.localizedStandardContains(words) }
+            }
+        }
         if !listing.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
     }
 }

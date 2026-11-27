@@ -6,7 +6,7 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
     func testUnresolvedDeclarationsSurviveWithoutInventingAnApplicationPath() {
         let identifiers = ["org.example.missing", "org.example.missing", "org.example.present"]
         let references = BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": identifiers], program: nil,
-            lookup: { $0 == "org.example.present" ? "/Applications/Present.app" : nil })
+            lookup: { BackgroundApplicationResolver.association($0, paths: $0 == "org.example.present" ? ["/Applications/Present.app"] : []) })
         XCTAssertEqual(references, [
             .association(identifier: "org.example.missing", resolvedPath: nil),
             .association(identifier: "org.example.present", resolvedPath: "/Applications/Present.app"),
@@ -14,10 +14,8 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
         XCTAssertNil(references.first?.applicationPath)
         XCTAssertEqual(references.first?.declaredIdentifier, "org.example.missing")
         XCTAssertTrue(references[0].explanation.contains("did not resolve"))
-        XCTAssertEqual(BackgroundApplicationResolver.resolve(["AssociatedBundleIdentifiers": identifiers], program: nil,
-            lookup: { $0 == "org.example.present" ? "/Applications/Present.app" : nil }), "/Applications/Present.app")
         let invalid = BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": "org.example.missing"], program: nil,
-            lookup: { _ in "/Applications/Present.app/../Different.app" })
+            lookup: { BackgroundApplicationResolver.association($0, paths: ["/Applications/Present.app/../Different.app"]) })
         XCTAssertEqual(invalid, [.association(identifier: "org.example.missing", resolvedPath: nil)])
     }
 
@@ -27,7 +25,7 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
         let references = BackgroundApplicationResolver.references([
             "ProgramArguments": [program, other + "/Contents/tool", "secret-token", other + "/Contents/tool"],
             "AssociatedBundleIdentifiers": ["org.example.studio", "org.example.studio"]
-        ], program: program, lookup: { _ in app })
+        ], program: program, lookup: { BackgroundApplicationResolver.association($0, paths: [app]) })
         XCTAssertEqual(references.count, 3)
         XCTAssertEqual(references.map(\.source), [.program, .argument, .associatedIdentifier])
         XCTAssertEqual(references.map(\.applicationPath), [app, other, app])
@@ -53,12 +51,42 @@ final class BackgroundApplicationReferenceTests: XCTestCase {
         let references = BackgroundApplicationResolver.references([
             "ProgramArguments": (0..<100).map { "/Applications/Argument\($0).app/tool" },
             "AssociatedBundleIdentifiers": (0..<100).map { "org.example.app\($0)" }
-        ], program: "/Applications/Program.app/tool", lookup: { id in lookups += 1; return "/Applications/\(id).app" })
+        ], program: "/Applications/Program.app/tool", lookup: { id in
+            lookups += 1
+            return BackgroundApplicationResolver.association(id, paths: ["/Applications/\(id).app"])
+        })
         XCTAssertEqual(lookups, 16)
         XCTAssertEqual(references.count, 33)
         XCTAssertFalse(references.contains { $0.applicationPath?.contains("Argument16") == true })
         XCTAssertTrue(BackgroundApplicationResolver.references(["AssociatedBundleIdentifiers": ["bad\nid", "", String(repeating: "x", count: 256)]], program: nil,
-            lookup: { _ in XCTFail("Invalid identifier reached lookup"); return nil }).isEmpty)
+            lookup: { id in
+                XCTFail("Invalid identifier reached lookup")
+                return .association(identifier: id, resolvedPath: nil)
+            }).isEmpty)
+    }
+
+    func testAmbiguousAssociationRetainsBoundedExactPathsWithoutSelectingAnApp() {
+        let identifier = "org.example.studio"
+        let composed = "/Applications/Café.app"
+        let decomposed = "/Applications/Cafe\u{301}.app"
+        let limited = [composed, decomposed] + (0..<6).map { "/Volumes/Archive \($0)/Studio.app" }
+        let reference = BackgroundApplicationResolver.association(identifier,
+            paths: [composed, composed, "/Applications/Studio.app/child", decomposed] +
+                (0..<20).map { "/Volumes/Archive \($0)/Studio.app" })
+        XCTAssertEqual(reference, .ambiguousAssociation(identifier: identifier, candidatePaths: limited, hasMore: true))
+        XCTAssertNil(reference.applicationPath)
+        XCTAssertEqual(reference.applicationPaths.map { Data($0.utf8) }, limited.map { Data($0.utf8) })
+        let item = BackgroundItem(path: "/owned/studio-helper.plist", label: "org.example.render-worker", executable: "/bin/sh",
+            scope: .userAgents, status: .targetFound, applicationReferences: [reference])
+        XCTAssertTrue(item.hasAmbiguousAppAssociation)
+        XCTAssertNil(item.applicationPath)
+        XCTAssertEqual(item.title, item.label)
+        let direct = BackgroundItem(path: "/owned/direct-helper.plist", label: "org.example.studio-helper",
+            executable: composed + "/Contents/MacOS/Worker", scope: .userAgents, status: .targetFound)
+        let snapshot = BackgroundInventorySnapshot(items: [item, direct], unreadableSources: [], limited: false, checkedAt: .now)
+        XCTAssertEqual(snapshot.references(to: composed).map(\.item), [item, direct])
+        XCTAssertEqual(snapshot.references(to: decomposed).map(\.item), [item])
+        XCTAssertEqual(snapshot.references(to: "/Earlier/Studio.app", historicalIdentifier: identifier).map(\.item), [item])
     }
 
     func testInventoryFindsUnrelatedFilenameWithoutExecutingOrChangingItsDefinition() async throws {

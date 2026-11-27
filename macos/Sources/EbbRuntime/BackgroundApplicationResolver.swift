@@ -3,24 +3,44 @@ import Foundation
 
 /// Presentation hints only; neither a publisher claim nor service-control authority.
 enum BackgroundApplicationResolver {
-    static func lookupApplication(_ identifier: String) -> String? {
-        NSWorkspace.shared.urlsForApplications(withBundleIdentifier: identifier)
-            .first(where: { $0.isFileURL && $0.pathExtension.lowercased() == "app" })?.path
+    private static let shownCandidates = 8
+
+    static func lookupAssociation(_ identifier: String) -> BackgroundApplicationReference {
+        let urls = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: identifier)
+        return association(identifier, paths: urls.lazy.filter { $0.isFileURL && $0.pathExtension.lowercased() == "app" }.map(\.path))
     }
     static func applicationPath(in value: String) -> String? {
-        guard value.hasPrefix("/"), value.utf8.count <= 4096,
+        let bytes = value.utf8
+        let separator: UInt8 = 0x2F
+        guard bytes.first == separator, bytes.count <= 4096,
               !value.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
-        // Do not normalize traversal into an apparent relationship with an app.
-        guard !value.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) else { return nil }
-        let parts = URL(fileURLWithPath: value).pathComponents
-        guard let index = parts.firstIndex(where: { ($0 as NSString).pathExtension.lowercased() == "app" }) else { return nil }
-        return NSString.path(withComponents: Array(parts.prefix(index + 1)))
+        // Keep the spelling supplied by the plist or Launch Services. A file
+        // URL can normalize Unicode, which would change the recorded evidence.
+        let parts = bytes.split(separator: separator)
+        guard !parts.contains(where: { $0.elementsEqual([0x2E]) || $0.elementsEqual([0x2E, 0x2E]) }),
+              let bundle = parts.first(where: {
+                  (String(decoding: $0, as: UTF8.self) as NSString).pathExtension.lowercased() == "app"
+              }) else { return nil }
+        return String(decoding: bytes[..<bundle.endIndex], as: UTF8.self)
     }
-    static func resolve(_ plist: [String: Any], program: String?, lookup: (String) -> String? = lookupApplication) -> String? {
-        references(plist, program: program, lookup: lookup).compactMap(\.applicationPath).first
+    static func association(_ identifier: String, paths: some Sequence<String>) -> BackgroundApplicationReference {
+        var unique: Set<Data> = []
+        var candidates: [String] = []
+        for path in paths {
+            guard let bundle = applicationPath(in: path), bundle.utf8.elementsEqual(path.utf8),
+                  unique.insert(Data(path.utf8)).inserted else { continue }
+            candidates.append(path)
+            if candidates.count > shownCandidates { break }
+        }
+        if candidates.count > 1 {
+            return .ambiguousAssociation(identifier: identifier, candidatePaths: Array(candidates.prefix(shownCandidates)),
+                                         hasMore: candidates.count > shownCandidates)
+        }
+        return .association(identifier: identifier, resolvedPath: candidates.first)
     }
 
-    static func references(_ plist: [String: Any], program: String?, lookup: (String) -> String? = lookupApplication) -> [BackgroundApplicationReference] {
+    static func references(_ plist: [String: Any], program: String?,
+                           lookup: (String) -> BackgroundApplicationReference = lookupAssociation) -> [BackgroundApplicationReference] {
         var result: [BackgroundApplicationReference] = []
         if let program, let app = applicationPath(in: program) {
             result.append(.program(applicationPath: app))
@@ -36,8 +56,7 @@ enum BackgroundApplicationResolver {
         for identifier in identifiers.prefix(16) {
             guard identifier.utf8.count <= 255, !identifier.isEmpty,
                   !identifier.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { continue }
-            let path = lookup(identifier).flatMap(applicationPath(in:))
-            let reference = BackgroundApplicationReference.association(identifier: identifier, resolvedPath: path)
+            let reference = lookup(identifier)
             if !result.contains(reference) { result.append(reference) }
         }
         return result

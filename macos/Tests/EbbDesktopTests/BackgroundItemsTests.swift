@@ -49,6 +49,30 @@ final class BackgroundItemsTests: XCTestCase {
         XCTAssertNil(state.error)
     }
 
+    func testReviewFilterFindsAnAmbiguousHelperByEitherAppLocationOrTheIdentifier() async {
+        let identifier = "com.example.archive-studio"
+        let paths = ["/Applications/Archive Studio.app", "/Volumes/Projects/Copies/Archive Studio.app"]
+        let helper = BackgroundItem(path: "/fixture/render-job.plist", label: "com.example.render-job", executable: "/bin/sh",
+            scope: .userAgents, status: .targetFound,
+            applicationReferences: [.ambiguousAssociation(identifier: identifier, candidatePaths: paths, hasMore: false)])
+        let snapshot = BackgroundInventorySnapshot(items: [helper], unreadableSources: [], limited: false, checkedAt: .now)
+        let state = BackgroundWorkspaceFixture.state(snapshot)
+        await state.load()
+        state.filter = .review
+        for term in [identifier, "/Applications/", "/Volumes/Projects/", "render-job.plist"] {
+            state.query = term
+            XCTAssertEqual(state.listing, [helper])
+        }
+        state.query = "unrelated"
+        XCTAssertTrue(state.listing.isEmpty)
+        let cell = BackgroundItemCell(frame: NSRect(x: 0, y: 0, width: 345, height: 76))
+        cell.configure(item: helper)
+        XCTAssertEqual(cell.name.stringValue, helper.label)
+        XCTAssertEqual(cell.label.stringValue, "render-job.plist")
+        XCTAssertTrue(cell.appIcon.isHidden)
+        XCTAssertTrue(cell.scope.stringValue.contains("Multiple app matches"))
+    }
+
     func testRefreshingRowsRetainsTheVisibleAnchorAndFilteringStartsAtTheTop() async throws {
         let inventory = BackgroundWorkspaceFixture.inventory(count: 160)
         let state = BackgroundWorkspaceFixture.state(inventory)

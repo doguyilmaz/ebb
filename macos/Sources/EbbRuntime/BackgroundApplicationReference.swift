@@ -3,12 +3,19 @@ public enum BackgroundApplicationReference: Sendable, Equatable, Hashable {
     case program(applicationPath: String)
     case argument(applicationPath: String)
     case association(identifier: String, resolvedPath: String?)
+    case ambiguousAssociation(identifier: String, candidatePaths: [String], hasMore: Bool)
 
     public var applicationPath: String? {
         switch self {
         case .program(let path), .argument(let path): path
         case .association(_, let path): path
+        case .ambiguousAssociation: nil
         }
+    }
+
+    public var applicationPaths: [String] {
+        if case .ambiguousAssociation(_, let paths, _) = self { return paths }
+        return applicationPath.map { [$0] } ?? []
     }
 
     public var source: BackgroundReferenceSource {
@@ -16,12 +23,15 @@ public enum BackgroundApplicationReference: Sendable, Equatable, Hashable {
         case .program: .program
         case .argument: .argument
         case .association: .associatedIdentifier
+        case .ambiguousAssociation: .ambiguousIdentifier
         }
     }
 
     public var declaredIdentifier: String? {
-        if case .association(let identifier, _) = self { return identifier }
-        return nil
+        switch self {
+        case .association(let identifier, _), .ambiguousAssociation(let identifier, _, _): identifier
+        case .program, .argument: nil
+        }
     }
 
     public var explanation: String {

@@ -19,7 +19,7 @@ public actor BackgroundInventory {
         var items: [BackgroundItem] = []
         var unreadable: [BackgroundItemScope] = []
         var limited = false
-        var applicationLookups: [String: String?] = [:]
+        var applicationLookups: [String: BackgroundApplicationReference] = [:]
         for scope in scopes {
             try Task.checkCancellation()
             let entries: (urls: [URL], limited: Bool)
@@ -35,11 +35,14 @@ public actor BackgroundInventory {
                     let label = (plist["Label"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? url.deletingPathExtension().lastPathComponent
                     let program = ((plist["Program"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (plist["ProgramArguments"] as? [String])?.first).flatMap { $0.isEmpty ? nil : $0 }
                     let references = BackgroundApplicationResolver.references(plist, program: program) { identifier in
-                        guard ProcessInfo.processInfo.systemUptime < deadline else { limited = true; return nil }
                         if let cached = applicationLookups[identifier] { return cached }
-                        let path = BackgroundApplicationResolver.lookupApplication(identifier)
-                        applicationLookups.updateValue(path, forKey: identifier)
-                        return path
+                        guard ProcessInfo.processInfo.systemUptime < deadline else {
+                            limited = true
+                            return .association(identifier: identifier, resolvedPath: nil)
+                        }
+                        let association = BackgroundApplicationResolver.lookupAssociation(identifier)
+                        applicationLookups[identifier] = association
+                        return association
                     }
                     items.append(BackgroundItem(path: url.path, label: label, executable: program, scope: scope, status: Self.status(program), applicationReferences: references))
                 } catch is CancellationError { throw CancellationError() }

@@ -69,7 +69,7 @@ struct BackgroundHelperInspector: View {
                         BackgroundHelperLocation(title: "Configuration", path: item.path, symbol: "doc.text", reveal: reveal)
                     }
                     if !item.applicationReferences.isEmpty {
-                        DisclosureGroup("App references · ownership unverified") {
+                        DisclosureGroup(item.hasAmbiguousAppAssociation ? "App references · multiple possible apps" : "App references · ownership unverified") {
                             BackgroundReferenceDetails(references: item.applicationReferences).padding(.top, 12)
                         }.font(EbbTheme.body)
                     }

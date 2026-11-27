@@ -6,6 +6,29 @@ import XCTest
 
 @MainActor
 final class BackgroundInspectorLayoutTests: XCTestCase {
+    func testAmbiguousAppLocationsRemainSelectableAndVisibleInBothAppearances() throws {
+        let paths = ["/Applications/Archive Studio.app", "/Volumes/Projects/Copies/Archive Studio.app"]
+        let reference = BackgroundApplicationReference.ambiguousAssociation(identifier: "com.example.archive-studio",
+            candidatePaths: paths, hasMore: false)
+        for dark in [false, true] {
+            let view = BackgroundReferenceDetails(references: [reference]).padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: .init(width: 555, height: 225),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = [paths[0], "Projects", "Possible app locations", "com.example.archive-studio"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+            if let directory = ProcessInfo.processInfo.environment["EBB_HELPER_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let url = URL(fileURLWithPath: directory).appendingPathComponent("ambiguous-refs-\(dark ? "dark" : "light").png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: url)
+            }
+        }
+    }
+
     func testEarlierAppLinkAndExistingControlFooterFitAtMinimumWidth() throws {
         let item = BackgroundWorkspaceFixture.inventory(count: 1).items[0]
         for appearance in [ColorScheme.light, .dark] {

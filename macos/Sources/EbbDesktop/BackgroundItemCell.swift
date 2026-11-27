@@ -17,12 +17,17 @@ final class BackgroundItemCell: NSTableCellView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     func configure(item: BackgroundItem, reveal: @escaping (String) -> Void = { _ in }) {
-        name.stringValue = item.title; label.stringValue = item.label; scope.stringValue = item.scope.title + " · " + item.status.title
+        name.stringValue = item.title
+        label.stringValue = item.title == item.label ? URL(fileURLWithPath: item.path).lastPathComponent : item.label
+        let status = item.hasAmbiguousAppAssociation && !item.status.needsReview ? "Multiple app matches" : item.status.title
+        scope.stringValue = item.scope.title + " · " + status
         symbol.image = NSImage(systemSymbolName: item.scope == .systemDaemons ? "gearshape.2" : "app.connected.to.app.below.fill", accessibilityDescription: nil)
         if let path = item.applicationPath { symbol.isHidden = true; appIcon.isHidden = false; appIcon.configure(path: path, name: item.title) }
         else { symbol.isHidden = false; appIcon.isHidden = true; appIcon.clear() }
-        symbol.contentTintColor = EbbTheme.nativeTide; scope.textColor = item.status.needsReview ? EbbTheme.nativeOrange : .secondaryLabelColor
-        toolTip = item.label + "\n" + (item.executable ?? "No target reported") + "\n" + item.path; setAccessibilityLabel(toolTip)
+        symbol.contentTintColor = EbbTheme.nativeTide
+        scope.textColor = BackgroundItemFilter.review.includes(item) ? EbbTheme.nativeOrange : .secondaryLabelColor
+        toolTip = [item.label, scope.stringValue, item.executable ?? "No target reported", item.path].joined(separator: "\n")
+        setAccessibilityLabel(toolTip)
     }
     override func layout() {
         super.layout()

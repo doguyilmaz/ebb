@@ -25,6 +25,9 @@ final class RemovedAppHelperTests: XCTestCase {
         XCTAssertNil(RemovedAppHelper.applicationPath(for: item(app, status: .unverified)))
         XCTAssertNil(RemovedAppHelper.applicationPath(for: item(app, references: [.argument(applicationPath: app.path),
                                                                                    .association(identifier: app.bundleId, resolvedPath: app.path)])))
+        XCTAssertNil(RemovedAppHelper.applicationPath(for: item(app, references: [
+            .ambiguousAssociation(identifier: app.bundleId, candidatePaths: [app.path, "/Volumes/Spare/Archive.app"], hasMore: false)
+        ])))
     }
 
     func testReviewRequiresTheExactCurrentPrivateLaunchAgentProof() throws {

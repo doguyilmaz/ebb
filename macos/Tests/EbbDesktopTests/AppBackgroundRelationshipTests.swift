@@ -19,7 +19,7 @@ final class AppBackgroundRelationshipTests: XCTestCase {
         let related = item(1, references: [program, argument])
         let siblings = ["/Applications/Studio.app copy.app", "/Volumes/Disk/Studio.app", "/Applications/studio.app"]
             .enumerated().map { index, path in item(index + 2, references: [BackgroundApplicationReference.association(identifier: "org.example.studio", resolvedPath: path)]) }
-        let spoofedTitle = BackgroundItem(path: "/fixture/other.plist", label: "Studio", executable: nil, scope: .userAgents, status: .unverified, applicationPath: app)
+        let spoofedTitle = BackgroundItem(path: "/fixture/other.plist", label: "Studio", executable: nil, scope: .userAgents, status: .unverified)
         let snapshot = BackgroundInventorySnapshot(items: [related] + siblings + [spoofedTitle], unreadableSources: [.systemDaemons], limited: true, checkedAt: Date())
         let result = AppBackgroundRelationship.matching(path: app, in: snapshot)
         XCTAssertEqual(result.count, 1)
