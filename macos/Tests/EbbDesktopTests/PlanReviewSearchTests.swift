@@ -40,21 +40,30 @@ final class PlanReviewSearchTests: XCTestCase {
         XCTAssertNil(cancelledMatch)
     }
 
-    func testOnlyRunnablePermanentActionsHiddenBySearchCountAgainstConfirmation() {
+    func testOnlyRunnableActionsWithoutUndoHiddenBySearchBlockConfirmation() {
         let items = [
-            PlanItem(path: "/Studio/Footage/Opening Shot.mov", safety: "caution", action: .init(kind: "trash")),
-            PlanItem(path: "/Studio/Render Cache/Proxy.mov", safety: "regenerable", action: .init(kind: "delete")),
-            PlanItem(path: "/Studio/.Trash", title: "Studio Trash contents", safety: "caution", action: .init(kind: "empty-trash")),
+            PlanItem(path: "/Studio/Targets/Footage/Opening Shot.mov", safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio/Targets/Generated/Render Cache/Proxy.mov", safety: "regenerable", action: .init(kind: "delete")),
+            PlanItem(path: "/Studio/Targets/Generated/.Trash", title: "Studio Trash contents", safety: "caution", action: .init(kind: "empty-trash")),
+            PlanItem(path: "/Studio/Targets/Generated/Tools/Runtime Support", safety: "regenerable", action: .init(kind: "command")),
+            PlanItem(path: "/Studio/Targets/Generated/Tools/Other data", safety: "caution", action: .init(kind: "another-action")),
+            PlanItem(path: "/Studio/Protected/Library", safety: "caution", action: .init(kind: "manual")),
             PlanItem(path: "/Studio/Originals/Camera Master.mov", safety: "caution", action: .init(kind: "delete"), blocked: "Protected original")
         ]
         let plan = Plan(id: "permanent-actions", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
                         items: items, bytes: 0, needsApproval: true)
         let actions = PlanActionSummary(plan: plan)
-        XCTAssertEqual(actions.permanentActionsOutside(nil), 0)
-        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "/Studio/", items: items)), 0)
-        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "Render Cache", items: items)), 1)
-        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "Studio Trash contents", items: items)), 1)
-        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "Opening Shot", items: items)), 2)
+        func hidden(_ query: String) -> PlanActionSummary.HiddenActions? {
+            actions.actionsOutsideSearch(.init(query: query, items: items))
+        }
+        XCTAssertNil(actions.actionsOutsideSearch(nil))
+        XCTAssertNil(hidden("/Studio/Targets/"), "Actions that leave files in place do not gate confirmation")
+        XCTAssertEqual(hidden("Render Cache"), .init(total: 4, permanent: 1, withoutUndo: 3))
+        XCTAssertEqual(hidden("Studio Trash contents"), .init(total: 4, permanent: 1, withoutUndo: 3))
+        XCTAssertEqual(hidden("Opening Shot"), .init(total: 4, permanent: 2, withoutUndo: 4))
+        XCTAssertEqual(hidden("Opening Shot")?.blocksConfirmation, true)
+        XCTAssertEqual(hidden("/Generated/"), .init(total: 1, permanent: 0, withoutUndo: 0))
+        XCTAssertEqual(hidden("/Generated/")?.blocksConfirmation, false)
     }
 
     func testPendingSearchKeepsLastVerifiedRowsAndShowsARecoveryAction() async throws {
@@ -196,6 +205,60 @@ final class PlanReviewSearchTests: XCTestCase {
             XCTAssertNotNil(restored["14 items in review"])
             XCTAssertNotNil(restored[firstTitle])
             XCTAssertNil(restored["actions outside search"])
+        }
+    }
+
+    func testSearchRevealsHiddenCleanupToolsBeforeConfirmation() throws {
+        let filename = "Q3 Freigabe – Montréal (revised) [archive].mov"
+        let toolLocation = "RuntimeSupport"
+        let items = (0..<12).map { index in
+            PlanItem(path: "/Studio/Outtakes/\(index == 0 ? filename : "Take \(index).mov")",
+                     bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        } + [
+            PlanItem(path: "/Studio/Library/Developer/CoreSimulator/Caches/\(toolLocation)",
+                     bytes: 4096, safety: "regenerable", action: .init(kind: "command")),
+            PlanItem(path: "/Studio/Protected/原本.mov", bytes: 4096, safety: "caution",
+                     action: .init(kind: "delete"), blocked: "Protected original")
+        ]
+        let plan = Plan(id: "search-with-tool", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, bytes: 53_248, needsApproval: true)
+        for scheme in [ColorScheme.light, .dark] {
+            let (host, window) = AppLibraryFixture.mount(
+                PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                size: CGSize(width: 820, height: 640), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let action = try XCTUnwrap(field.action)
+            func search(_ query: String) {
+                field.stringValue = query
+                XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+                host.layoutSubtreeIfNeeded()
+            }
+            let footer = CGRect(x: 0, y: host.isFlipped ? 566 : 0, width: 820, height: 74)
+            let confirmation = "Run 13 actions"
+            let initial = try RenderedViewText.frames(in: host, labels: [confirmation], region: footer)
+            search("Outtakes")
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_MIXED_REVIEW_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let file = "hidden-cleanup-tool-\(scheme == .dark ? "dark" : "light").png"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+            }
+            let filtered = try RenderedViewText.frames(in: host, labels: ["1 hidden", "1 without Undo", "Show all to continue", confirmation], region: footer)
+            XCTAssertNotNil(filtered["1 hidden"])
+            XCTAssertNotNil(filtered["1 without Undo"])
+            XCTAssertNotNil(filtered["Show all to continue"])
+            XCTAssertEqual(try XCTUnwrap(filtered[confirmation]).midY, try XCTUnwrap(initial[confirmation]).midY, accuracy: 2)
+            XCTAssertLessThan(try XCTUnwrap(filtered["1 without Undo"]).maxX,
+                              try XCTUnwrap(filtered["Show all to continue"]).minX)
+            XCTAssertLessThan(try XCTUnwrap(filtered["Show all to continue"]).maxX, try XCTUnwrap(filtered[confirmation]).minX)
+
+            search(toolLocation)
+            let onlyTool = try RenderedViewText.frames(in: host, labels: [toolLocation, "12 actions outside search", "Show all to continue"])
+            XCTAssertNotNil(onlyTool[toolLocation])
+            XCTAssertNotNil(onlyTool["12 actions outside search"])
+            XCTAssertNil(onlyTool["Show all to continue"])
         }
     }
 }

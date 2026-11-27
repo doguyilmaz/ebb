@@ -31,6 +31,14 @@ struct PlanActionSummary {
         var caution = true
     }
 
+    struct HiddenActions: Equatable {
+        let total: Int
+        let permanent: Int
+        let withoutUndo: Int
+
+        var blocksConfirmation: Bool { withoutUndo > 0 }
+    }
+
     let runnableCount: Int
     let tallies: [PlanReviewTally]
     let itemIndices: [PlanReviewAction: [Int]]
@@ -41,9 +49,15 @@ struct PlanActionSummary {
     var movesToTrash: Bool { kinds == ["trash"] }
     var needsCaution: Bool { runnableCount > 0 && !movesToTrash }
 
-    func permanentActionsOutside(_ filter: PlanReviewFilter?) -> Int {
-        guard let filter else { return 0 }
-        return (itemIndices[.permanent]?.count ?? 0) - (filter.groups[.permanent]?.count ?? 0)
+    func actionsOutsideSearch(_ filter: PlanReviewFilter?) -> HiddenActions? {
+        guard let filter else { return nil }
+        func hidden(_ action: PlanReviewAction) -> Int {
+            (itemIndices[action]?.count ?? 0) - (filter.groups[action]?.count ?? 0)
+        }
+        let permanent = hidden(.permanent)
+        let withoutUndo = permanent + hidden(.tool) + hidden(.other)
+        let total = hidden(.trash) + withoutUndo
+        return total > 0 ? HiddenActions(total: total, permanent: permanent, withoutUndo: withoutUndo) : nil
     }
 
     init(plan: Plan) {

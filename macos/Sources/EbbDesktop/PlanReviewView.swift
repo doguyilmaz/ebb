@@ -80,7 +80,7 @@ struct PlanReviewView: View {
             !sourceChanged && locationIssue == nil && !duplicatePreviewChanged && !reviewExpired && !searchIsPending && actions.runnableCount > 0
     }
     private func canConfirm(filter: PlanReviewFilter?) -> Bool {
-        canOfferConfirmation && actions.permanentActionsOutside(filter) == 0 && (!plan.needsApproval || confirmed)
+        canOfferConfirmation && actions.actionsOutsideSearch(filter)?.blocksConfirmation != true && (!plan.needsApproval || confirmed)
     }
     private var showsDuplicateScopes: Bool {
         !plan.duplicateKeepPaths.isEmpty && ((!finished && !approvedElsewhere) || result != nil)
@@ -358,11 +358,11 @@ struct PlanReviewView: View {
                 }
                 if !finished && searchIsPending && !readingKeptLocations {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                    clearItemSearch(revealsPermanentActions: false)
-                } else if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
-                    Text(scope.message).font(EbbTheme.caption).lineLimit(1)
-                        .foregroundStyle(scope.hasPermanentDeletion ? EbbTheme.warning : EbbTheme.secondary)
-                    clearItemSearch(revealsPermanentActions: scope.hasPermanentDeletion)
+                    clearItemSearch(requiredForConfirmation: false)
+                } else if canOfferConfirmation, let hidden = actions.actionsOutsideSearch(filter) {
+                    Text(hiddenActionsMessage(hidden)).font(EbbTheme.caption).lineLimit(1)
+                        .foregroundStyle(hidden.blocksConfirmation ? EbbTheme.warning : EbbTheme.secondary)
+                    clearItemSearch(requiredForConfirmation: hidden.blocksConfirmation)
                 }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
@@ -402,23 +402,21 @@ struct PlanReviewView: View {
         }.padding(20).background(EbbTheme.panel)
     }
 
-    private func clearItemSearch(revealsPermanentActions: Bool) -> some View {
-        Button(revealsPermanentActions ? "Show all to continue" : "Show all") { itemQuery = "" }
+    private func clearItemSearch(requiredForConfirmation: Bool) -> some View {
+        Button(requiredForConfirmation ? "Show all to continue" : "Show all") { itemQuery = "" }
             .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
             .accessibilityLabel("Show all items in the review")
-            .accessibilityHint(revealsPermanentActions ? "Reveal the permanent actions before confirming." : "")
+            .accessibilityHint(requiredForConfirmation ? "Reveal the actions that ebb cannot undo before confirming." : "")
     }
 
-    private func actionsOutsideSearch(_ filter: PlanReviewFilter) -> (message: String, hasPermanentDeletion: Bool)? {
-        let visibleActions = filter.indices.count - (filter.groups[.kept]?.count ?? 0)
-        let hiddenActions = actions.runnableCount - visibleActions
-        guard hiddenActions > 0 else { return nil }
-
-        let hiddenPermanent = actions.permanentActionsOutside(filter)
-        let actionCount = "\(hiddenActions.formatted()) \(hiddenActions == 1 ? "action" : "actions") outside search"
-        guard hiddenPermanent > 0 else { return (actionCount, false) }
-        let permanentCount = "\(hiddenPermanent.formatted()) permanent \(hiddenPermanent == 1 ? "deletion" : "deletions")"
-        return ("\(hiddenActions.formatted()) hidden · \(permanentCount)", true)
+    private func hiddenActionsMessage(_ hidden: PlanActionSummary.HiddenActions) -> String {
+        guard hidden.blocksConfirmation else {
+            return "\(hidden.total.formatted()) \(hidden.total == 1 ? "action" : "actions") outside search"
+        }
+        let consequence = hidden.withoutUndo == hidden.permanent
+            ? "\(hidden.permanent.formatted()) permanent \(hidden.permanent == 1 ? "deletion" : "deletions")"
+            : "\(hidden.withoutUndo.formatted()) without Undo"
+        return "\(hidden.total.formatted()) hidden · \(consequence)"
     }
 
     private func items(matching filter: PlanReviewFilter?, searching: Bool, scroll: ScrollViewProxy) -> some View {
