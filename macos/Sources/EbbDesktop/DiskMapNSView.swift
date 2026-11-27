@@ -171,7 +171,7 @@ final class DiskMapNSView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let outline = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
             let rectangular = configuration.mode != .sunburst
-            var nestedFills: [Int: NSColor] = [:]
+            var palette = DiskMapRectangularPalette(mode: configuration.mode)
             for region in regions {
                 let existing = previous[region.part.layerKey]
                 let shape = existing ?? DiskMapLayer()
@@ -179,7 +179,7 @@ final class DiskMapNSView: NSView {
                 let presented = animatesRegion ? shape.presentation() : nil
                 let presentedPath = animatesRegion ? presented?.path ?? shape.path : nil
                 let presentedColor = animatesRegion ? presented?.fillColor ?? shape.fillColor : nil
-                let fill = color(region, configuration: configuration, nestedFills: &nestedFills)
+                let fill = rectangular && !configuration.age ? palette.fill(for: region) : color(region, configuration: configuration)
                 let ink = rectangular ? DiskMapInk.color(on: fill).cgColor : nil
                 shape.frame = bounds; shape.path = region.shape
                 shape.fillColor = fill.cgColor
@@ -230,9 +230,10 @@ final class DiskMapNSView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let outline = EbbTheme.nativePanel.withAlphaComponent(0.3).cgColor
             let rectangular = configuration.mode != .sunburst
-            var nestedFills: [Int: NSColor] = [:]
+            var palette = DiskMapRectangularPalette(mode: configuration.mode)
             for (index, shape) in regionLayers.enumerated() {
-                let fill = color(regions[index], configuration: configuration, nestedFills: &nestedFills)
+                let region = regions[index]
+                let fill = rectangular && !configuration.age ? palette.fill(for: region) : color(region, configuration: configuration)
                 let ink = rectangular || shape.nameText != nil ? DiskMapInk.color(on: fill).cgColor : nil
                 shape.removeAnimation(forKey: "folderColor")
                 shape.fillColor = fill.cgColor
@@ -251,40 +252,14 @@ final class DiskMapNSView: NSView {
         guard let region = regions.first(where: { $0.part.path == path && $0.part.node.kind < 3 }) else { return nil }
         return layersByPath[region.part.layerKey]
     }
-    private static let nestedSwatches: [(neighbor: Int, panelBlend: CGFloat)] = [
-        (0, 0.04), (2, 0.22), (5, 0.11), (3, 0.32)
-    ]
-
-    private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration, nestedFills: inout [Int: NSColor]) -> NSColor {
+    private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
         let part = region.part
         // Shape fills must be opaque: label contrast is calculated against this color.
         let branch = EbbTheme.nativeMapBranchColor(part.colorIndex, mode: configuration.mode)
         guard part.node.kind < 3 else {
-            if configuration.mode != .sunburst, !configuration.age, part.depth > 1, part.node.isMapSummary {
-                return branch.blended(withFraction: 0.62, of: EbbTheme.nativePanel) ?? branch
-            }
             return EbbTheme.nativePalette[7].blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? EbbTheme.nativePanel
         }
         let base = configuration.age ? EbbTheme.nativeAgeColor(modified: part.node.modified, now: configuration.now) : branch
-        if configuration.mode != .sunburst && !configuration.age {
-            // Quiet parent surfaces explain containment; terminal areas carry the branch color.
-            // Age mode retains its continuous scale instead of encoding hierarchy in its tint.
-            if region.isBranch {
-                return base.blended(withFraction: 0.72, of: EbbTheme.nativePanel) ?? base
-            }
-            if part.depth == 1 { return base.blended(withFraction: 0.06, of: EbbTheme.nativePanel) ?? base }
-            // Keep the outer branch tint dominant while distinguishing neighboring
-            // leaves. Use the unfiltered slot so a zero-byte sibling keeps its place.
-            let variant = part.siblingIndex % Self.nestedSwatches.count
-            let key = part.colorIndex * Self.nestedSwatches.count + variant
-            if let fill = nestedFills[key] { return fill }
-            let swatch = Self.nestedSwatches[variant]
-            let accent = EbbTheme.nativeMapBranchColor(part.colorIndex + swatch.neighbor, mode: configuration.mode)
-            let tint = base.blended(withFraction: 0.38, of: accent) ?? base
-            let fill = tint.blended(withFraction: swatch.panelBlend, of: EbbTheme.nativePanel) ?? tint
-            nestedFills[key] = fill
-            return fill
-        }
         return base.blended(withFraction: min(0.4, 0.06 + CGFloat(part.depth - 1) * 0.09), of: EbbTheme.nativePanel) ?? base
     }
     private func updateLabels(_ region: DiskMapRegion, shape: DiskMapLayer, fill: NSColor, cachedInk: CGColor?,

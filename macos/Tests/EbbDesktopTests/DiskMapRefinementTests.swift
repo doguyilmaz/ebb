@@ -54,6 +54,57 @@ struct DiskMapRefinementTests {
         #expect(readout == "/SampleDisk/Work")
     }
 
+    @Test func rectangularMapsUseDistinctFolderTintsForMatchingDescendants() throws {
+        let folders = ["Delivery", "Editorial", "Visuals"]
+        let nodes = folders.enumerated().map { index, name in
+            ["id": index + 2, "name": name, "kind": 0, "alloc": 300, "unique": 300, "files": 3,
+             "children": (1...3).map { file in
+                 ["id": 10 * (index + 2) + file, "name": "Frame-\(file).mov", "kind": 1,
+                  "alloc": 100, "unique": 100, "files": 1, "modified": 1_700_000_000] as [String: Any]
+             }] as [String: Any]
+        }
+        let projects: [String: Any] = ["id": 1, "name": "Projects", "kind": 0, "alloc": 900, "unique": 900, "files": 9, "children": nodes]
+        let reference: [String: Any] = ["id": 5, "name": "Reference.pdf", "kind": 1, "alloc": 300, "unique": 300, "files": 1]
+        let root = try JSONDecoder().decode(DiskNode.self, from: JSONSerialization.data(withJSONObject: [
+            "id": 0, "name": "Studio", "kind": 0, "alloc": 1200, "unique": 1200, "files": 10, "children": [projects, reference]
+        ]))
+        let base = "/Studio"
+        for size in [CGSize(width: 615, height: 510), CGSize(width: 805, height: 575)] {
+            for dark in [false, true] {
+                for mode in [ExplorerMode.treemap, .icicle] {
+                    let view = DiskMapNSView(frame: CGRect(origin: .zero, size: size))
+                    view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                    defer { view.detach() }
+                    func configure(age: Bool) {
+                        view.configure(.init(root: root, base: base, mode: mode, unique: false, age: age,
+                                             now: 1_750_000_000, canGoUp: false, reduceMotion: true))
+                        view.layoutSubtreeIfNeeded()
+                    }
+                    func color(_ path: String) throws -> NSColor {
+                        let layer = try #require(view.renderingLayer(for: path) as? DiskMapLayer)
+                        return try #require(layer.fillColor.flatMap(NSColor.init(cgColor:)))
+                    }
+                    configure(age: false)
+                    let folderPaths = folders.map { base + "/Projects/" + $0 }
+                    let filePaths = folderPaths.map { $0 + "/Frame-1.mov" }
+                    let folderFills = try folderPaths.map(color)
+                    let fileFills = try filePaths.map(color)
+                    #expect(Set(folderFills).count == folders.count)
+                    #expect(Set(fileFills).count == folders.count)
+                    #expect(try Set((1...3).map { try color(folderPaths[0] + "/Frame-\($0).mov") }).count == 3)
+                    #expect(view.regions.filter { $0.part.depth > 1 }.allSatisfy { $0.part.colorIndex == 0 })
+                    let builds = view.geometryBuilds
+                    configure(age: true)
+                    let ageColors = try filePaths.map(color)
+                    #expect(Set(ageColors).count == 1)
+                    #expect(view.geometryBuilds == builds)
+                    configure(age: false)
+                    #expect(try filePaths.map(color) == fileFills)
+                }
+            }
+        }
+    }
+
     @Test func refinementsOfTheDisplayedFolderCommitWithoutNavigationMotion() throws {
         let previewJSON = #"{"id":0,"name":"SampleDisk","kind":0,"alloc":1000,"unique":700,"files":6,"children":[{"id":2,"name":"Work","kind":0,"alloc":500,"unique":400,"files":1}]}"#
         let preview = try JSONDecoder().decode(DiskNode.self, from: Data(previewJSON.utf8))

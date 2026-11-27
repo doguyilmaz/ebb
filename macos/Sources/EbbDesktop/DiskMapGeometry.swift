@@ -13,7 +13,8 @@ enum DiskMapGeometry {
                 return DiskMapRegion(part: tile.part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil), labelRect: label, showsSize: !tile.hasChildren, isBranch: tile.hasChildren)
             }
         }
-        let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base, unique: configuration.unique)
+        let parts = SunburstLayout.parts(root: configuration.root, base: configuration.base, unique: configuration.unique,
+                                         includesFolderTints: configuration.mode == .icicle)
         if configuration.mode == .icicle {
             return columnRegions(parts, bounds: bounds)
         }
