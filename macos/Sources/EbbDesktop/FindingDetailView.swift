@@ -10,7 +10,6 @@ struct FindingDetailView: View {
     let showReviewLocations: (() -> Void)?
     let changeIgnore: (() async -> Void)?
     let sourceUnavailable: Bool
-    @State private var locationScope: FindingLocationsScope = .all
     @State private var ignoring = false
     @State private var showsNote = false
 
@@ -60,8 +59,7 @@ struct FindingDetailView: View {
                 if !finding.targets.isEmpty {
                     DisclosureGroup("\(finding.targets.count.formatted()) recorded \(finding.targets.count == 1 ? "location" : "locations")") {
                         FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
-                            reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope,
-                            reveal: revealLocation)
+                            reviewCount: finding.partiallyProtectedReviewCount, reveal: revealLocation)
                             .frame(height: 280).padding(.top, 10)
                     }
                 }

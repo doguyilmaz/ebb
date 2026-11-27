@@ -4,6 +4,13 @@ import Foundation
 
 @MainActor
 final class FindingLocationsState: ObservableObject {
+    struct Options: Equatable {
+        var scope: FindingLocationsScope = .all
+        var query = ""
+        var byName = false
+    }
+
+    @Published var options = Options()
     @Published private(set) var phase: FindingLocationsPhase = .loading([])
     private(set) var currentRequest: FindingLocationsRequest?
     private var lastRequest: FindingLocationsRequest?

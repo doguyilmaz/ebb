@@ -26,7 +26,14 @@ final class FindingsState: ObservableObject {
 
     let locations = FindingLocationsState()
     @Published var all: [FindingView] = []
-    @Published var read = Read()
+    @Published var read = Read() {
+        didSet {
+            if read.revision != oldValue.revision || read.scanID != oldValue.scanID {
+                locations.options = .init()
+                filteredInspection?.locations = .init()
+            }
+        }
+    }
     @Published var filter = ""
     @Published var expandedGroups: Set<String> = []
     @Published var showIgnored = false
@@ -35,7 +42,7 @@ final class FindingsState: ObservableObject {
         didSet {
             guard showsSelection != oldValue else { return }
             if showsSelection {
-                filteredInspection = (inspectedKey, inspectorPage, outcome)
+                filteredInspection = (inspectedKey, inspectorPage, outcome, locations.options)
                 outcome = nil
                 inspect(nil)
             } else if let saved = filteredInspection {
@@ -43,16 +50,19 @@ final class FindingsState: ObservableObject {
                 inspectedKey = saved.key
                 inspectorPage = saved.page
                 outcome = saved.outcome
+                locations.options = saved.locations
             }
         }
     }
     @Published var safety = "all"
     @Published var inspectedKey: String?
     @Published var inspectorPage: FindingInspectorPage = .overview
-    private var filteredInspection: (key: String?, page: FindingInspectorPage, outcome: CleanupFindingOutcome?)?
+    private var filteredInspection: (key: String?, page: FindingInspectorPage, outcome: CleanupFindingOutcome?,
+                                     locations: FindingLocationsState.Options)?
 
     func inspect(_ key: String?) {
         if key == nil || (key != inspectedKey && inspectorPage == .details) { inspectorPage = .overview }
+        if key != inspectedKey { locations.options = .init() }
         inspectedKey = key
     }
 

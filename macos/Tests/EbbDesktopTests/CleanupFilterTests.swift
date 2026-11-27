@@ -50,6 +50,8 @@ struct CleanupFilterTests {
         store.findingCategory = "app-cache"
         state.inspect("finding:cache-previews")
         state.inspectorPage = .locations
+        let protectedLocations = FindingLocationsState.Options(scope: .protected, query: "Masters", byName: true)
+        state.locations.options = protectedLocations
         store.selectedFindings = ["cache-previews", "installers", "cache-ignored", "system", "missing"]
         let filtered = state.matchingOutcome(state.visible(state.all, category: store.findingCategory))
         let initialScope = store.cleanupReviewScope
@@ -58,6 +60,7 @@ struct CleanupFilterTests {
         #expect(state.inspectedKey == nil)
         #expect(state.inspectorPage == .overview)
         #expect(state.outcome == nil)
+        #expect(state.locations.options == .init())
         let checked = state.selectedItems(state.all, ids: store.selectedFindings)
         #expect(Set(checked.map(\.id)) == ["cache-previews", "installers"])
         #expect(CleanupReviewSelection(checked).request().findingIds == ["cache-previews", "installers"])
@@ -65,6 +68,7 @@ struct CleanupFilterTests {
         #expect(checkedScope != initialScope)
         state.inspect("finding:installers")
         state.inspectorPage = .details
+        state.locations.options = .init(scope: .forReview, query: "Downloads")
         store.selectedFindings.remove("installers")
         #expect(store.cleanupReviewScope != checkedScope)
 
@@ -72,9 +76,34 @@ struct CleanupFilterTests {
         #expect(state.inspectedKey == "finding:cache-previews")
         #expect(state.inspectorPage == .locations)
         #expect(state.outcome == .trash)
+        #expect(state.locations.options == protectedLocations)
         #expect(store.cleanupReviewScope == initialScope)
         #expect(state.matchingOutcome(state.visible(state.all, category: store.findingCategory)) == filtered)
         #expect(store.selectedFindings == ["cache-previews", "cache-ignored", "system", "missing"])
+    }
+
+    @Test func locationOptionsFollowTheInspectionAndRetireWithTheRecordedScan() {
+        let state = FindingsState()
+        state.read = .init(revision: 1, scanID: "old")
+        state.inspect("finding:cache")
+        let protectedLocations = FindingLocationsState.Options(scope: .protected, query: "Masters", byName: true)
+        state.locations.options = protectedLocations
+
+        state.read = .init(revision: 1, scanID: "old", includesIgnored: true)
+        state.inspect("finding:cache")
+        #expect(state.locations.options == protectedLocations)
+        state.inspect("finding:installer")
+        #expect(state.locations.options == .init())
+
+        state.locations.options = protectedLocations
+        state.showsSelection = true
+        state.inspect("finding:installer")
+        state.locations.options = .init(scope: .forReview, query: "Downloads")
+        state.read = .init(revision: 2, scanID: "new")
+        #expect(state.locations.options == .init())
+        state.showsSelection = false
+        #expect(state.inspectedKey == "finding:installer")
+        #expect(state.locations.options == .init())
     }
 
     @Test func outcomeMatchesSafetyOverridesAndProtectedFindingsWithoutChangingTheReviewDraft() {

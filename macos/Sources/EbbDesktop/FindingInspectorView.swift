@@ -12,7 +12,6 @@ struct FindingInspectorView: View {
     let showSummary: (() -> Void)?
     @State private var ignoring = false
     @State private var showsNote = false
-    @State private var locationScope: FindingLocationsScope = .all
 
     init(store: EbbStore, finding: FindingView, page: Binding<FindingInspectorPage>, locationsState: FindingLocationsState,
          scope: CleanupReviewScope? = nil, sourceUnavailable: Bool = false, inspectionKey: String? = nil,
@@ -64,14 +63,14 @@ struct FindingInspectorView: View {
             WorkspaceDivider()
             if page == .locations {
                 FindingLocationsView(targets: finding.targets, findingID: finding.id, protectedCount: finding.keptLocations,
-                    reviewCount: finding.partiallyProtectedReviewCount, scope: $locationScope, state: locationsState,
+                    reviewCount: finding.partiallyProtectedReviewCount, state: locationsState,
                     reveal: revealLocation)
             } else {
                 WorkspaceScrollView {
                     FindingDetailView(store: store, finding: finding, context: page == .details ? .details : .inspector,
-                        showLocations: { locationScope = .all; page = .locations },
-                        showProtectedLocations: { locationScope = .protected; page = .locations },
-                        showReviewLocations: { locationScope = .forReview; page = .locations }, sourceUnavailable: sourceUnavailable)
+                        showLocations: { openLocations(.all) },
+                        showProtectedLocations: { openLocations(.protected) },
+                        showReviewLocations: { openLocations(.forReview) }, sourceUnavailable: sourceUnavailable)
                         .padding(CleanupWorkspaceMetrics.inspectorInset)
                         .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel,
                             bottomPadding: CleanupWorkspaceMetrics.inspectorInset).frame(width: 0, height: 0))
@@ -120,5 +119,10 @@ struct FindingInspectorView: View {
                 }
             }.frame(height: CleanupWorkspaceMetrics.footerHeight).padding(.horizontal, CleanupWorkspaceMetrics.inspectorInset)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func openLocations(_ scope: FindingLocationsScope) {
+        locationsState.options = .init(scope: scope, byName: locationsState.options.byName)
+        page = .locations
     }
 }
