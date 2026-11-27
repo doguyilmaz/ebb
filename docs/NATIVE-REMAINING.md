@@ -596,6 +596,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+Build 665 has paired warm-APFS scan and file-operation timings, native opening, 100 foreground Storage/Browse changes, and process CPU and memory before and after navigation. A separate trace reproduced AppKit allocation buildup during the chart’s accessibility retirement path. [Measurements, raw samples and scope](qa/native-resources-665.md).
+
 Performance evidence for the release candidate is required for final verification. Measure the signed desktop and packaged helper separately on the same host and fixtures, alongside the retained comparison build.
 
 | Workload | Record |
