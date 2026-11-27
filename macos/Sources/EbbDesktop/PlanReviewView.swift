@@ -23,6 +23,7 @@ struct PlanReviewView: View {
     @State private var sourceChanged = false
     @State private var savedLocationIssue: SavedLocationIssue?
     @State private var execution: PlanExecutionOutcome?
+    @State private var resultRows: PlanReviewResults?
     @State private var resultClient: EbbClient?
     @State private var error: String?
     @State private var details: Details?
@@ -80,15 +81,17 @@ struct PlanReviewView: View {
     }
     private var onlyTrash: Bool { actions.movesToTrash && actions.runnableCount == plan.items.count }
     private var groupsActions: Bool { actions.tallies.count > 1 }
+    private var searchSource: PlanReviewFilter.Source { resultRows.map(PlanReviewFilter.Source.results) ?? .plan(plan.items) }
     private var showsItemSearch: Bool {
-        !finished && (plan.items.count > 12 || (showsDuplicateScopes && plan.duplicateKeepPaths.count > 12))
+        (!finished || resultRows != nil) &&
+            (searchSource.count > 12 || (showsDuplicateScopes && plan.duplicateKeepPaths.count > 12))
     }
     private var searchQuery: String {
         showsItemSearch ? itemQuery.trimmingCharacters(in: .whitespacesAndNewlines) : ""
     }
     private var backgroundQuery: String? {
         let query = searchQuery
-        return plan.items.count >= PlanReviewFilter.backgroundThreshold && !query.isEmpty ? query : nil
+        return searchSource.count >= PlanReviewFilter.backgroundThreshold && !query.isEmpty ? query : nil
     }
     private var searchIsPending: Bool {
         guard let backgroundQuery else { return false }
@@ -156,7 +159,9 @@ struct PlanReviewView: View {
     private func review(using scroll: ScrollViewProxy) -> some View {
         let query = searchQuery
         let requestedQuery = backgroundQuery
-        let filter = requestedQuery == nil ? PlanReviewFilter(query: query, items: plan.items) : backgroundFilter
+        let source = searchSource
+        let searchingResults = resultRows != nil
+        let filter = requestedQuery == nil ? PlanReviewFilter(query: query, source: source) : backgroundFilter
         let searching = searchIsPending
         let unavailableActions = filter.map { filtered in
             Set(actions.itemIndices.keys.filter { filtered.groups[$0] == nil })
@@ -253,8 +258,8 @@ struct PlanReviewView: View {
                 backgroundFilter = nil
                 return
             }
-            if let result = await PlanReviewFilter.searchInBackground(query: requestedQuery, items: plan.items),
-               !Task.isCancelled, backgroundQuery == requestedQuery {
+            if let result = await PlanReviewFilter.searchInBackground(query: requestedQuery, source: source),
+               !Task.isCancelled, backgroundQuery == requestedQuery, searchingResults == (resultRows != nil) {
                 backgroundFilter = result
             }
         }
@@ -321,7 +326,7 @@ struct PlanReviewView: View {
                         .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
                         .help("Forget this review. Files and your selections stay unchanged.")
                 }
-                if searchIsPending && !showingKeptCopies {
+                if !finished && searchIsPending && !showingKeptCopies {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                     clearItemSearch
                 } else if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
@@ -395,16 +400,14 @@ struct PlanReviewView: View {
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if showsItemSearch { Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true) }
-                    if let result {
-                        ForEach(result.ops) { operation in
-                            resultRow(operation, in: result)
-                        }
-                        let processed = max(0, plan.items.count - result.unprocessed)
-                        ForEach(plan.items.indices.prefix(processed).filter { plan.items[$0].action.kind == "manual" }, id: \.self) { index in
-                            itemRow(index, showsSafety: true)
-                        }
-                        ForEach(plan.items.indices.dropFirst(processed), id: \.self) { index in
-                            itemRow(index, showsSafety: false, unprocessed: true)
+                    if let resultRows, let result {
+                        if filter?.indices.isEmpty == true {
+                            Text(searching ? "Searching results…" : "No matching results")
+                                .foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+                        } else if let filter {
+                            resultList(filter.indices, rows: resultRows, result: result)
+                        } else {
+                            resultList(resultRows.indices, rows: resultRows, result: result)
                         }
                     } else if plan.items.isEmpty {
                         Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
@@ -445,6 +448,17 @@ struct PlanReviewView: View {
         }
     }
 
+    private func resultList<Indices: RandomAccessCollection>(_ indices: Indices, rows: PlanReviewResults, result: PlanResult) -> some View where Indices.Element == Int {
+        ForEach(indices, id: \.self) { index in
+            switch rows[index] {
+            case .receipt(let operation):
+                resultRow(operation, in: result)
+            case .planned(let index, _, let unprocessed):
+                itemRow(index, showsSafety: !unprocessed, unprocessed: unprocessed)
+            }
+        }
+    }
+
     private func resultRow(_ operation: EbbCore.Operation, in result: PlanResult) -> some View {
         let openReceipt: (() -> Void)? = resultClient.flatMap { client in
             guard OperationReceipt(operation: operation, restored: false).isSavedResult(for: result.planId) else { return nil }
@@ -461,12 +475,17 @@ struct PlanReviewView: View {
     }
 
     private func itemSearchBar(matching filter: PlanReviewFilter?, searching: Bool) -> some View {
-        let total = plan.items.count.formatted()
-        let scope = "All \(total) remain in this review"
-        let state = searching ? "Searching… · Showing previous items" :
-            filter.map { "\($0.indices.count.formatted()) shown · \(scope)" } ?? "\(total) items in review"
+        let total = searchSource.count.formatted()
+        let state: String
+        if resultRows != nil {
+            state = searching ? "Searching results… · Showing previous rows" :
+                filter.map { "\($0.indices.count.formatted()) of \(total) results" } ?? "\(total) results"
+        } else {
+            state = searching ? "Searching… · Showing previous items" :
+                filter.map { "\($0.indices.count.formatted()) shown · All \(total) remain in this review" } ?? "\(total) items in review"
+        }
         return HStack(spacing: 16) {
-            EbbSearchField(prompt: "Find a file or location", text: $itemQuery)
+            EbbSearchField(prompt: resultRows == nil ? "Find a file or location" : "Find in results", text: $itemQuery)
                 .frame(width: 248).disabled(busy)
             Spacer(minLength: 0)
             Text(state)
@@ -554,7 +573,13 @@ struct PlanReviewView: View {
         error = nil
         defer { running = false }
         do {
-            execution = try await store.execute(plan, approveOnly: approveOnly)
+            let outcome = try await store.execute(plan, approveOnly: approveOnly)
+            if let outcome {
+                resultRows = PlanReviewResults(result: outcome.result, items: plan.items)
+                itemQuery = ""
+                backgroundFilter = nil
+            }
+            execution = outcome
             resultClient = client
             finished = true
         } catch EbbClientError.http(_, let message, let code) {

@@ -8,18 +8,38 @@ struct PlanReviewFilter: Sendable {
     let indices: [Int]
     let groups: [PlanReviewAction: [Int]]
 
+    enum Source: Sendable {
+        case plan([PlanItem])
+        case results(PlanReviewResults)
+
+        var count: Int {
+            switch self {
+            case .plan(let items): items.count
+            case .results(let results): results.indices.count
+            }
+        }
+    }
+
     init?(query: String, items: [PlanItem]) {
+        self.init(query: query, source: .plan(items))
+    }
+
+    init?(query: String, source: Source) {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
         var indices: [Int] = []
         var groups: [PlanReviewAction: [Int]] = [:]
-        for (index, item) in items.enumerated() {
+        for index in 0..<source.count {
             if index.isMultiple(of: 128), Task.isCancelled { return nil }
-            let matches = item.path.localizedStandardContains(query) ||
-                ((item.title != nil || item.appContext != nil) && PlanItemPresentation(item: item).title.localizedStandardContains(query))
-            guard matches else { continue }
-            indices.append(index)
-            groups[PlanReviewAction(item: item), default: []].append(index)
+            switch source {
+            case .plan(let items):
+                let item = items[index]
+                guard Self.matches(item, query: query) else { continue }
+                indices.append(index)
+                groups[PlanReviewAction(item: item), default: []].append(index)
+            case .results(let results):
+                if results[index].matches(query) { indices.append(index) }
+            }
         }
         self.query = query
         self.indices = indices
@@ -27,12 +47,21 @@ struct PlanReviewFilter: Sendable {
     }
 
     static func searchInBackground(query: String, items: [PlanItem]) async -> Self? {
-        let worker = Task.detached(priority: .userInitiated) { Self(query: query, items: items) }
+        await searchInBackground(query: query, source: .plan(items))
+    }
+
+    static func searchInBackground(query: String, source: Source) async -> Self? {
+        let worker = Task.detached(priority: .userInitiated) { Self(query: query, source: source) }
         return await withTaskCancellationHandler {
             let result = await worker.value
             return Task.isCancelled ? nil : result
         } onCancel: {
             worker.cancel()
         }
+    }
+
+    static func matches(_ item: PlanItem, query: String) -> Bool {
+        item.path.localizedStandardContains(query) ||
+            ((item.title != nil || item.appContext != nil) && PlanItemPresentation(item: item).title.localizedStandardContains(query))
     }
 }
