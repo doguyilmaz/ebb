@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.449 /695** adds **Stay here** to pending Browse List and Large files navigation. The previous verified rows become interactive again, including when the destination map has already finished. A cancelled or superseded read cannot take over the table. [Verification and foreground limits](qa/native-browse-file-cancel-695.md).
+
 Checkpoint **0.8.448 /694** shows which scan had limited coverage in Storage details and History. In a signed replay, losing access to a folder produced a recorded size difference while the file itself remained byte for byte identical. [Verification and layout evidence](qa/native-scan-comparison-coverage-694.md).
 
 Checkpoint **0.8.447 /693** makes observed scan read gaps visible in the Storage header and toolbar's Scan details. The prepared helper keeps a folder whose contents were not fully read, and a verified full rescan clears the warning when access returns. [Verification and measurements](qa/native-scan-read-coverage-693.md).

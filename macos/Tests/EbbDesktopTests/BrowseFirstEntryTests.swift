@@ -563,6 +563,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 1)
         XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
         XCTAssertFalse(table.isEnabled)
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Updating file list"])["Updating file list"])
         await DesktopTransport.shared.release()
 
         let query = DirectoryQuery(path: root, scanID: scan.id, revision: store.exploreState.directoryRevision,
@@ -932,6 +933,75 @@ final class BrowseFirstEntryTests: XCTestCase {
             table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
             XCTAssertEqual(table.keyHandler?(space), true)
             XCTAssertEqual(store.selectedPaths, [existingDraft, destination + "/" + filename])
+            await store.stop()
+        }
+    }
+
+    func testStayingInFileModesRestoresTheVerifiedRowsWithoutAnotherRead() async throws {
+        for (mode, endpoint, filename) in [(ExplorerMode.list, "directory", "small"), (.list, "children", "item"), (.files, "files", "item")] {
+            await DesktopTransport.shared.reset()
+            let root = "/scan", destination = "/scan/Archive Studio"
+            let store = try fixture(path: root)
+            if endpoint == "children" { store.engineCapabilities = [] }
+            store.section = .explore
+            await store.load()
+            let suite = "ebb.browse-stay-in-table." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1200, height: 740))
+            defer { window.contentView = nil }
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            let table = try XCTUnwrap(table(in: host))
+            let initial = try panelEdges(in: host)
+            let oldMap = try XCTUnwrap(store.slice)
+            let draft = root + "/" + filename
+            store.selectedPaths = [draft]
+            let oldDirectory = store.exploreState.directory.latest?.query
+            let oldFiles = store.exploreState.cachedLargeFiles?.query
+
+            await DesktopTransport.shared.holdOverviewRead(endpoint)
+            await store.openFolder(destination)
+            await DesktopTransport.shared.waitUntilHeld()
+            host.layoutSubtreeIfNeeded()
+            let request = store.pages.request
+            let feedback = Result {
+                try render(host, stage: "stay-in-file-mode-" + endpoint)
+                return try RenderedViewText.frames(in: host, labels: ["Stay here", "Opening Archive Studio"],
+                    region: CGRect(x: 100, y: 52, width: 1080, height: 108))
+            }
+            XCTAssertEqual(store.slice?.path, destination)
+            XCTAssertFalse(table.isEnabled)
+            XCTAssertTrue(store.stayInBrowseFileFolder(root, cancelling: destination, request: request))
+            if let oldDirectory { store.exploreState.restoreDirectoryAfterCancelling(to: oldDirectory) }
+            if let oldFiles { store.exploreState.restoreLargeFilesAfterCancelling(to: oldFiles) }
+            await waitForLayout(in: host) { table.isEnabled }
+            XCTAssertTrue(table.isEnabled, endpoint)
+            XCTAssertEqual(store.slice, oldMap)
+            XCTAssertEqual(store.browsePath, root)
+            XCTAssertEqual(store.selectedPaths, [draft])
+            XCTAssertTrue(try panelEdges(in: host) == initial)
+
+            await DesktopTransport.shared.release()
+            host.layoutSubtreeIfNeeded()
+            let reads = await DesktopTransport.shared.count(endpoint)
+            XCTAssertEqual(reads, 2, "Return uses the verified rows for \(endpoint).")
+            XCTAssertTrue(table === self.table(in: host))
+            XCTAssertEqual(table.numberOfRows, 1)
+            XCTAssertEqual(store.browsePath, root)
+            XCTAssertNotNil(try feedback.get()["Stay here"])
+            XCTAssertNotNil(try feedback.get()["Opening Archive Studio"])
+
+            await DesktopTransport.shared.holdOverviewRead(endpoint)
+            await store.openFolder(destination)
+            await DesktopTransport.shared.waitUntilHeld()
+            XCTAssertFalse(store.stayInBrowseFileFolder(root, cancelling: destination, request: request),
+                "An earlier Stay here action cannot cancel a newer opening for the same destination.")
+            await DesktopTransport.shared.release()
+            await waitForLayout(in: host) { table.isEnabled && store.browsePath == destination }
+            XCTAssertTrue(table.isEnabled)
+            XCTAssertEqual(store.browsePath, destination)
             await store.stop()
         }
     }

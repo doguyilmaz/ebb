@@ -69,6 +69,19 @@ extension EbbStore {
         pendingFolderPath = nil
     }
 
+    func stayInBrowseFileFolder(_ folder: String, cancelling destination: String, request: UUID) -> Bool {
+        guard section == .explore, expandedChart == nil, !folder.isEmpty, folder != destination,
+              pages.request == request, browseTargetPath == destination else { return false }
+        let previousMap = slice?.path == folder ? slice : pages.folders[folder]
+        cancelPageLoad()
+        pendingFolderPath = nil
+        exploreState.folderFailure = nil
+        path = folder
+        // The destination chart may already have displaced the previous map.
+        if slice?.path != folder { slice = previousMap }
+        return true
+    }
+
     func canUseBrowseChart(at path: String, revision: Int) -> Bool {
         section == .explore && browsePath == path && resultsRevision == revision && !browseChartIsStale
     }

@@ -134,10 +134,12 @@ struct ExploreView: View {
                 let openingPath = graphMode ? (root != nil ? store.pendingFolderPath : nil)
                     : (fileReadPendingForAnotherFolder ? targetPath : nil)
                 let opening = graphMode && store.expandedChart == nil ? store.cancellableBrowseOpening : nil
+                let stayHere = graphMode ? opening.map { request in { store.cancelBrowseOpening(request) } }
+                    : stayInDisplayedFileFolder
                 ExplorerNavigationFeedback(path: openingPath,
                     failure: graphMode && root != nil ? state.folderFailure : nil, retry: open,
                     staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading,
-                    stayHere: opening.map { request in { store.cancelBrowseOpening(request) } })
+                    stayHere: stayHere)
                 if graphMode {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
@@ -146,6 +148,21 @@ struct ExploreView: View {
                 }
             }.frame(height: 36)
         }.padding(.bottom, 6).frame(height: StorageWorkspaceLayout.headerHeight)
+    }
+
+    private var stayInDisplayedFileFolder: (() -> Void)? {
+        guard fileReadPendingForAnotherFolder, let displayed = retainedFilePath else { return nil }
+        let destination = targetPath
+        let request = store.pages.request
+        let directory = directoryQuery
+        let files = largeFilesQuery
+        return {
+            guard fileReadPendingForAnotherFolder, retainedFilePath == displayed, targetPath == destination,
+                  directoryQuery == directory, largeFilesQuery == files,
+                  store.stayInBrowseFileFolder(displayed, cancelling: destination, request: request) else { return }
+            if let restored = directoryQuery { state.restoreDirectoryAfterCancelling(to: restored) }
+            if let restored = largeFilesQuery { state.restoreLargeFilesAfterCancelling(to: restored) }
+        }
     }
 
     private var parentPath: String? {
@@ -386,6 +403,8 @@ struct ExploreView: View {
             }
         } else if !supportsDirectory {
             Text("Small files require an updated engine.")
+        } else if !fileResultsReady, state.directory.hasRetainedRows(for: directoryQuery) {
+            Text("Updating file list…").help("The previous results stay visible while the new list loads.")
         } else if fileResultsReady, case .live(let response) = directoryResponse {
             if response.truncated {
                 Text("\(response.items.count.formatted()) of \(response.matched.formatted()) matches · Search to narrow")

@@ -13,7 +13,7 @@ extension ExploreState {
             directory = .loaded(query, .scanned(cached.response))
             return
         }
-        let previous = directory.latest.flatMap { query.canRetainRows(from: $0.query) ? $0 : nil }
+        let previous = directory.latest.flatMap { query.sharesScope(with: $0.query) ? $0 : nil }
         directory = .loading(previous: previous)
         do {
             let listing: DirectoryListing
@@ -46,6 +46,17 @@ extension ExploreState {
         } catch {
             guard directoryRequest == request else { return }
             directory = Task.isCancelled ? .idle : .failed(query, error.localizedDescription)
+        }
+    }
+
+    func restoreDirectoryAfterCancelling(to query: DirectoryQuery) {
+        directoryRequest = UUID()
+        let previous = directory.latest.flatMap { query.canRetainRows(from: $0.query) || query == $0.query ? $0 : nil }
+        if let previous, previous.query == query {
+            if directory.response(for: query) == nil { directory = .loaded(query, previous.listing) }
+        } else {
+            // A filter change while opening the folder needs a fresh read.
+            directory = .loading(previous: previous)
         }
     }
 

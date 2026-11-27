@@ -28,6 +28,13 @@ extension ExploreState {
         }
     }
 
+    func restoreLargeFilesAfterCancelling(to query: LargeFilesQuery) {
+        filesRequest = UUID()
+        if let cachedLargeFiles, cachedLargeFiles.query == query, largeFiles.items(for: query) == nil {
+            largeFiles = .ready(query, cachedLargeFiles.items)
+        }
+    }
+
     func invalidateLargeFiles() {
         filesRequest = UUID()
         cachedLargeFiles = nil
