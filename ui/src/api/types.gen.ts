@@ -512,6 +512,7 @@ export interface PlanItem {
   warnings?: string[] | null;
   blocked?: string;
   appContext?: AppReviewContext | null;
+  duplicateKeeperPath?: string;
   trashContents?: TrashReviewEntry[] | null;
 }
 

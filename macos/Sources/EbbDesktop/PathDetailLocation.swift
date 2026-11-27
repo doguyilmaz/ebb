@@ -5,6 +5,7 @@ struct PathDetailLocation: View {
     let path: String
     var showsFullPath = false
     var title = "Location"
+    var annotation: String? = nil
     @State private var expanded = false
 
     var body: some View {
@@ -28,7 +29,12 @@ struct PathDetailLocation: View {
     }
 
     private var locationLabel: some View {
-        Text(title).font(EbbTheme.caption.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: 9) {
+            Text(title).font(EbbTheme.caption.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+            if let annotation {
+                Text(annotation).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).fixedSize()
+            }
+        }
     }
 
     private var fullPath: some View {

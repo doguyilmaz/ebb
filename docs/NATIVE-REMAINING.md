@@ -688,6 +688,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [ ] Keep the folder name readable in Browse when a file-list open fails. At 1050 points the inactive search field still takes 200 points, and **Archive Studio** is reduced to **A…io** beside **Stay here** and **Retry**. Live, recorded and Large files replays reproduced the same failure. Keep the native table and its current selection in place through both recovery actions. [Mounted evidence](qa/native-duplicate-keeper-748.md#verification).
+
 - [x] Build 669 verifies both Browse response orders. The three mounted file sources keep the earlier document in place and disable its actions while the destination’s files are held. The live List replay verifies the Rings-to-List entry, held directory, and parent return. [Evidence](qa/native-browse-file-handoff-669.md).
 
 - [x] Build 618 removes the initial Storage focus outline while another page is selected. Real keyboard focus still draws its outline. A mounted window keeps the same field editor and text selection across page changes from outside the rail. [Evidence](qa/native-sidebar-focus-618.md).
@@ -883,6 +885,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 748 carries the verified keeper relationship into exact-copy review. Details show which copy a proposed Trash item matches, and the retained list distinguishes the selected keeper from unchecked copies. The client discards a review with a contradictory keeper. [Verification and comparison](qa/native-duplicate-keeper-748.md).
 
 - [x] Build 735 keeps the prepared Exact copies list with the active result. In the 160-match fixture, the 72 filtered matches and the selected pair are present on the first layout after returning. Removing or replacing the result retires the prepared list. [First-layout comparison and verification](qa/native-duplicate-result-return-735.md).
 

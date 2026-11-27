@@ -24,6 +24,18 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
     public let scanLocation: ScanLocation?
     public let folderLocation: String?
 
+    /// Identifies the selected keepers only when the plan recorded every pair.
+    public var recordedDuplicateKeepers: Set<String>? {
+        guard !duplicateKeepPaths.isEmpty, !items.isEmpty else { return nil }
+        let retained = Set(duplicateKeepPaths)
+        var keepers: Set<String> = []
+        for item in items {
+            guard let path = item.duplicateKeeperPath, path.hasPrefix("/"), retained.contains(path) else { return nil }
+            keepers.insert(path)
+        }
+        return keepers.isDisjoint(with: items.lazy.map(\.path)) ? keepers : nil
+    }
+
     public init(id: String, created: String, expires: String, source: String, items: [PlanItem] = [], bytes: UInt64 = 0,
                 needsApproval: Bool = false, approved: Bool = false, duplicateKeepPaths: [String] = [], appReview: AppReviewScope? = nil,
                 scanLocation: ScanLocation? = nil, folderLocation: String? = nil) {

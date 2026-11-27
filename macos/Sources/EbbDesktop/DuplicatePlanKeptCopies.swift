@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DuplicatePlanKeptCopies: View {
     let paths: [String]
+    var keepers: Set<String>? = nil
     let showsSearch: Bool
     let visible: Bool
     let disabled: Bool
@@ -48,7 +49,8 @@ struct DuplicatePlanKeptCopies: View {
                                 .padding(.vertical, 16)
                         }
                         ForEach(matchingPaths ?? [], id: \.self) { path in
-                            PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent)
+                            PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent,
+                                               annotation: keepers.map { $0.contains(path) ? "Selected keeper" : "Left unchecked" })
                                 .padding(.vertical, 12)
                                 .overlay(alignment: .bottom) { WorkspaceDivider() }
                         }

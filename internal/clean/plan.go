@@ -39,6 +39,7 @@ type Item struct {
 	Warnings                   []string           `json:"warnings,omitempty"`
 	Blocked                    string             `json:"blocked,omitempty"`
 	AppContext                 *AppReviewContext  `json:"appContext,omitempty"`
+	DuplicateKeeperPath        string             `json:"duplicateKeeperPath,omitempty"` // Presentation derived from private proof.
 	TrashContents              []TrashReviewEntry `json:"trashContents,omitempty"`
 	duplicate                  *duplicateProof
 	folderDuplicate            *dupes.FolderSelection
@@ -220,6 +221,9 @@ func (p *Planner) planItems(ctx context.Context, items []Item, source string) (*
 			return nil, err
 		}
 		p.check(ctx, &items[i], processSnapshot)
+		if proof := items[i].duplicate; proof != nil {
+			items[i].DuplicateKeeperPath = proof.keepPath
+		}
 	}
 	if err := p.sizeSmallItems(ctx, items); err != nil {
 		return nil, err

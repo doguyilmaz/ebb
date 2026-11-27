@@ -11,6 +11,7 @@ actor DesktopTransport {
     private var comparisonFailure = false
     private var scanRequest: ScanRequest?
     private var planRequest: PlanRequest?
+    private var duplicateKeeperOverride: String?
     private var duplicateRequest: DuplicatesRequest?
     private var folderDuplicateRequest: FolderDuplicatesRequest?
     private var imageCatalogRequest: ImageCatalogRequest?
@@ -61,6 +62,7 @@ actor DesktopTransport {
     func retainOldScan() { retainsOldScan = true }
     func lastScanRequest() -> ScanRequest? { scanRequest }
     func lastPlanRequest() -> PlanRequest? { planRequest }
+    func setDuplicateKeeperOverride(_ path: String?) { duplicateKeeperOverride = path }
     func lastDuplicateRequest() -> DuplicatesRequest? { duplicateRequest }
     func lastFolderDuplicateRequest() -> FolderDuplicatesRequest? { folderDuplicateRequest }
     func rejectStalePlan(code: String = "duplicates-changed") { stalePlan = true; stalePlanCode = code }
@@ -146,7 +148,9 @@ actor DesktopTransport {
                 planRequest = try JSONDecoder().decode(PlanRequest.self, from: body(of: request))
                 if stalePlan { return try JSONSerialization.data(withJSONObject: ["code": stalePlanCode, "error": "The duplicate result is stale."]) }
                 let paths = planRequest?.duplicates?.copyGroups?.flatMap(\.targetPaths) ?? []
-                let items = paths.map { PlanItem(path: $0, safety: "caution", action: .init(kind: "trash")) }
+                let items = paths.map {
+                    PlanItem(path: $0, safety: "caution", action: .init(kind: "trash"), duplicateKeeperPath: duplicateKeeperOverride)
+                }
                 return try JSONEncoder().encode(Plan(id: "review-plan", created: "2026-11-14T03:00:00Z", expires: "2026-11-14T03:10:00Z", source: "ui", items: items, needsApproval: true))
             }
             return try JSONEncoder().encode(PendingPlans())

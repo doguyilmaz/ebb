@@ -45,6 +45,9 @@ struct PlanItemPresentation {
 
     var detailFields: [(String, String)] {
         var fields: [(String, String)] = [(item.path.hasPrefix("/") ? "Location" : "Target", item.path)]
+        if let keeper = item.duplicateKeeperPath, keeper.hasPrefix("/"), keeper != item.path {
+            fields.append(("Selected keeper", keeper))
+        }
         if let context = item.appContext {
             fields.append(("Application", context.name))
             if context.role == "data", context.relation == "recent-documents" {

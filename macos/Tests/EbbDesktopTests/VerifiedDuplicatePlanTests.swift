@@ -5,6 +5,34 @@ import XCTest
 
 @MainActor
 final class VerifiedDuplicatePlanTests: XCTestCase {
+    func testAnUnrelatedKeeperInTheReturnedReviewRetiresThatReview() async throws {
+        await DesktopTransport.shared.reset()
+        await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1", "duplicate-copy-selection-v1"])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [DesktopURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47340/api/v1")),
+                                   token: "fixture", session: session)
+        let store = EbbStore()
+        store.connection = .ready(client)
+        let kept = "/scan/Originals/Harbor.pdf", unchecked = "/scan/Archive/Harbor.pdf", extra = "/scan/Inbox/Harbor.pdf"
+        let group = DuplicateGroup(size: 2_000_000, copies: [.init(path: kept), .init(path: unchecked), .init(path: extra)])
+        let result = DuplicateResult(root: "/scan", time: "shown", groups: [group], verification: "stable-files-v1")
+        store.duplicates = .init(result: result)
+        let choices = store.duplicateChoices
+        choices.keep(kept, in: group)
+        choices.includeCopy(false, path: unchecked, in: group, revision: choices.resultRevision)
+        await DesktopTransport.shared.setDuplicateKeeperOverride(unchecked)
+        await store.reviewDuplicateMatches(result, groups: [group.id], draft: choices.reviewDraft)
+        await DesktopTransport.shared.setDuplicateKeeperOverride(nil)
+        XCTAssertNil(store.reviewPlan)
+        XCTAssertTrue(store.error?.contains("didn’t match the selected copies") == true)
+        let discardCount = await DesktopTransport.shared.count("discard")
+        XCTAssertEqual(discardCount, 1)
+        await store.stop()
+    }
+
     func testChangedPreviewBlocksPreparedPlanBeforeApprovalOrExecution() async throws {
         for duringApproval in [false, true] {
             await DesktopTransport.shared.reset()

@@ -42,7 +42,7 @@ func TestDuplicatePlanAPIRefusesAChangedKeptCopyAndPreservesApprovalAndUndo(t *t
 	var recorded clean.Plan
 	if code, _ := c.get("/api/v1/plans/"+id, &recorded); code != 200 ||
 		len(recorded.DuplicateKeepPaths) != 1 || recorded.DuplicateKeepPaths[0] != kept ||
-		len(recorded.Items) != 1 || recorded.Items[0].Path != extra {
+		len(recorded.Items) != 1 || recorded.Items[0].Path != extra || recorded.Items[0].DuplicateKeeperPath != kept {
 		t.Fatalf("reopened duplicate review: %d %+v", code, recorded)
 	}
 	if code, _ := c.post("/api/v1/plans/"+id+"/execute", "", true, ""); code != 409 {

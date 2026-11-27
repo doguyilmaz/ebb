@@ -588,8 +588,15 @@ final class EbbStore: ObservableObject {
             let ownsFindingScan = request.findingScanId.map { status?.last?.id == $0 } ?? true
             let ownsDuplicates = request.duplicates == nil || ownsDuplicateSelection()
             let agreesWithCopies = request.duplicates?.copyGroups.map { groups in
-                let paths = Set(groups.flatMap(\.targetPaths))
-                return prepared.needsApproval && prepared.items.count == paths.count && Set(prepared.items.map(\.path)) == paths
+                var expectedKeepers: [String: String] = [:]
+                for group in groups {
+                    for path in group.targetPaths { expectedKeepers[path] = group.keepPath }
+                }
+                return prepared.needsApproval && prepared.items.count == expectedKeepers.count &&
+                    Set(prepared.items.map(\.path)) == Set(expectedKeepers.keys) &&
+                    prepared.items.allSatisfy { item in
+                        item.duplicateKeeperPath.map { $0 == expectedKeepers[item.path] } ?? true
+                    }
             } ?? true
             let locationAvailable = !usesSavedFiles || currentSavedLocationIssue == nil
             guard self.client === client, !Task.isCancelled, ownsBrowseScan, ownsFindingScan, ownsFolder, ownsDuplicates, agreesWithCopies, locationAvailable,

@@ -12,8 +12,10 @@ public struct PlanItem: Codable, Sendable, Equatable {
     public let blocked: String?
     public let appContext: AppReviewContext?
     public let trashContents: [TrashReviewEntry]
+    public let duplicateKeeperPath: String?
 
-    public init(path: String, title: String? = nil, bytes: UInt64 = 0, safety: String, action: FindingAction, command: [String] = [], findingId: String? = nil, warnings: [String] = [], blocked: String? = nil, appContext: AppReviewContext? = nil, trashContents: [TrashReviewEntry] = []) {
+    public init(path: String, title: String? = nil, bytes: UInt64 = 0, safety: String, action: FindingAction, command: [String] = [], findingId: String? = nil, warnings: [String] = [], blocked: String? = nil, appContext: AppReviewContext? = nil, trashContents: [TrashReviewEntry] = [],
+                duplicateKeeperPath: String? = nil) {
         self.path = path
         self.title = title
         self.bytes = bytes
@@ -25,9 +27,10 @@ public struct PlanItem: Codable, Sendable, Equatable {
         self.blocked = blocked
         self.appContext = appContext
         self.trashContents = trashContents
+        self.duplicateKeeperPath = duplicateKeeperPath
     }
 
-    private enum CodingKeys: String, CodingKey { case path, title, bytes, safety, action, command, findingId, warnings, blocked, appContext, trashContents }
+    private enum CodingKeys: String, CodingKey { case path, title, bytes, safety, action, command, findingId, warnings, blocked, appContext, trashContents, duplicateKeeperPath }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -42,5 +45,6 @@ public struct PlanItem: Codable, Sendable, Equatable {
         blocked = try c.decodeIfPresent(String.self, forKey: .blocked)
         appContext = try c.decodeIfPresent(AppReviewContext.self, forKey: .appContext)
         trashContents = try decodeArray(TrashReviewEntry.self, from: c, forKey: .trashContents)
+        duplicateKeeperPath = try c.decodeIfPresent(String.self, forKey: .duplicateKeeperPath)
     }
 }

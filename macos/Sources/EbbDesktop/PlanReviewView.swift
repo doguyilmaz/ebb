@@ -11,6 +11,7 @@ struct PlanReviewView: View {
     private let retainedApplication: String?
     private let locations: [Int: String]
     private let keeperLocation: String?
+    private let duplicateKeepers: Set<String>?
     private let expiration: Date?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -54,6 +55,7 @@ struct PlanReviewView: View {
         actions = PlanActionSummary(plan: plan)
         retainedApplication = approveOnly ? nil : plan.retainedApplicationName
         locations = PlanReviewLocations.labels(for: plan.items, keeping: plan.duplicateKeepPaths)
+        duplicateKeepers = plan.recordedDuplicateKeepers
         keeperLocation = plan.duplicateKeepPaths.count == 1
             ? plan.duplicateKeepPaths.first.map { PlanReviewLocations.keeperLabel(for: $0, alongside: plan.items) }
             : nil
@@ -216,6 +218,7 @@ struct PlanReviewView: View {
                     DuplicatePlanScopeBar(itemCount: plan.items.count, movesToTrash: onlyTrash,
                                           keptCount: plan.duplicateKeepPaths.count, keeperLocation: keeperLocation,
                                           keeperPath: keeperLocation == nil ? nil : plan.duplicateKeepPaths.first,
+                                          primaryKeeperCount: duplicateKeepers?.count,
                                           bytes: result?.freed ?? plan.bytes, completion: result,
                                           showingKept: showingKeptCopies, disabled: busy || readingDetails,
                                           focus: $duplicateScopeFocused, select: selectDuplicateScope)
@@ -238,7 +241,7 @@ struct PlanReviewView: View {
                         .disabled(readingKeptLocations)
                         .accessibilityHidden(readingKeptLocations)
                     if showsDuplicateScopes {
-                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths,
+                        DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths, keepers: duplicateKeepers,
                                                 showsSearch: showsItemSearch || plan.duplicateKeepPaths.count > 12,
                                                 visible: showingKeptCopies, disabled: busy, recorded: result != nil)
                             .opacity(showingKeptCopies ? 1 : 0)

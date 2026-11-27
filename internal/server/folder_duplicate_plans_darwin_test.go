@@ -47,6 +47,7 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 	var plan clean.Plan
 	if code := appInspectionHTTP(t, c, "POST", "/api/v1/plans", "secret", request, &plan); code != 200 ||
 		len(plan.Items) != 1 || plan.Items[0].Path != extra || !plan.NeedsApproval ||
+		plan.Items[0].DuplicateKeeperPath != keep ||
 		!slices.Equal(plan.DuplicateKeepPaths, []string{keep, left}) || plan.ScanLocation != nil || plan.FolderLocation != root {
 		t.Fatalf("review: %d %+v", code, plan)
 	}
@@ -54,6 +55,11 @@ func TestFolderDuplicateHTTPReviewRequiresLocalOwnerApprovalAndKeepsExactCopy(t 
 		t.Fatal("private review entered paired queue")
 	}
 	base := "/api/v1/plans/" + plan.ID
+	var recorded clean.Plan
+	if code := appInspectionHTTP(t, c, "GET", base, "secret", nil, &recorded); code != 200 ||
+		len(recorded.Items) != 1 || recorded.Items[0].DuplicateKeeperPath != keep {
+		t.Fatalf("reopened review lost its keeper: %d %+v", code, recorded)
+	}
 	for _, route := range []struct{ method, suffix string }{{"GET", ""}, {"POST", "/approve"}, {"POST", "/execute"}} {
 		if code := appInspectionHTTP(t, c, route.method, base+route.suffix, paired, nil, nil); code != 403 {
 			t.Fatalf("paired private %s: %d", route.suffix, code)

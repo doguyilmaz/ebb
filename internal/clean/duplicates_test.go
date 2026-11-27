@@ -126,7 +126,7 @@ func TestExplicitDuplicateReviewLeavesUnselectedCopyInPlace(t *testing.T) {
 	}}
 	plan, err := pl.Plan(request)
 	if err != nil || len(plan.Items) != 1 || plan.Items[0].Path != paths[2] || !plan.NeedsApproval ||
-		!slices.Equal(plan.DuplicateKeepPaths, paths[:2]) {
+		plan.Items[0].DuplicateKeeperPath != paths[0] || !slices.Equal(plan.DuplicateKeepPaths, paths[:2]) {
 		t.Fatalf("selected target review: %+v %v", plan, err)
 	}
 	plan.Approved = true

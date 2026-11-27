@@ -7,6 +7,7 @@ struct DuplicatePlanScopeBar: View {
     let keptCount: Int
     let keeperLocation: String?
     let keeperPath: String?
+    var primaryKeeperCount: Int? = nil
     let bytes: UInt64
     var completion: PlanResult? = nil
     let showingKept: Bool
@@ -19,7 +20,7 @@ struct DuplicatePlanScopeBar: View {
             scope(kept: false, count: itemCount, title: resultTitle, caption: resultCaption,
                   symbol: completion != nil ? "list.bullet" : movesToTrash ? "trash" : "list.bullet")
             scope(kept: true, count: keptCount, title: completion == nil ? "Stay in place" : "Left out of cleanup",
-                  caption: keeperLocation ?? (completion == nil ? "Kept copies and their locations" : "Locations from the review"),
+                  caption: keptCaption,
                   symbol: "checkmark.circle")
             WorkspaceDivider(axis: .vertical).frame(height: 38)
             VStack(alignment: .trailing, spacing: 3) {
@@ -37,6 +38,15 @@ struct DuplicatePlanScopeBar: View {
     }
 
     private var resultTitle: String { completion != nil ? "Results" : movesToTrash ? "To Trash" : "In review" }
+
+    private var keptCaption: String {
+        if let keeperLocation { return keeperLocation }
+        if let primaryKeeperCount, primaryKeeperCount < keptCount {
+            let title = primaryKeeperCount == 1 ? "keeper" : "keepers"
+            return "\(primaryKeeperCount.formatted()) \(title) · \((keptCount - primaryKeeperCount).formatted()) left unchecked"
+        }
+        return completion == nil ? "Kept copies and their locations" : "Locations from the review"
+    }
 
     private var resultCaption: String {
         guard let completion else { return movesToTrash ? "Moves after confirmation" : "Proposed actions" }

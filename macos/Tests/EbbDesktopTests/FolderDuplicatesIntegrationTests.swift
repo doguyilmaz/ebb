@@ -131,6 +131,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         let filteredPlan = try XCTUnwrap(store.reviewPlan)
         XCTAssertEqual(filteredPlan.items.map(\.path), [extra.path])
         XCTAssertEqual(filteredPlan.duplicateKeepPaths, [keeper, archive.path])
+        XCTAssertEqual(filteredPlan.items.first?.duplicateKeeperPath, keeper)
         try await store.discardReview(filteredPlan)
         XCTAssertNil(store.reviewPlan)
         choices.include(true, group: skipped, revision: choices.resultRevision)
@@ -142,6 +143,11 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertEqual(Set(plan.items.map(\.path)), copies)
         XCTAssertEqual(plan.duplicateKeepPaths.count, originals.count + archives.count)
         XCTAssertEqual(Set(plan.duplicateKeepPaths), originals.union(archives))
+        XCTAssertEqual(plan.recordedDuplicateKeepers, originals)
+        for item in plan.items {
+            let paired = try XCTUnwrap(item.duplicateKeeperPath)
+            XCTAssertEqual(URL(fileURLWithPath: paired).pathExtension, URL(fileURLWithPath: item.path).pathExtension)
+        }
         XCTAssertTrue(plan.items.allSatisfy { $0.blocked == nil || $0.blocked == "" })
         do {
             let _: PlanResult = try await client.post("/plans/\(plan.id)/execute")

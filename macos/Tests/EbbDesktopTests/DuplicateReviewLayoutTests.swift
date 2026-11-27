@@ -6,10 +6,40 @@ import XCTest
 
 @MainActor
 final class DuplicateReviewLayoutTests: XCTestCase {
+    func testExtraDetailsShowTheExactKeeperAlongsideTheTrashTarget() throws {
+        let target = "/SampleDisk/Inbox/Harbor.pdf"
+        let keeper = "/SampleDisk/Originals/Harbor.pdf"
+        let encoded = try JSONSerialization.data(withJSONObject: [
+            "path": target, "bytes": 8192, "safety": "caution", "action": ["kind": "trash"],
+            "duplicateKeeperPath": keeper,
+        ])
+        let item = try JSONDecoder().decode(PlanItem.self, from: encoded)
+        for scheme in [ColorScheme.light, .dark] {
+            let details = PlanItemDetails(item: item) {}.environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(details, size: CGSize(width: 820, height: 450),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            try capture(host, named: "duplicate-keeper-details", scheme: scheme)
+            let labels = [target, "Selected keeper", keeper, "Restore from Trash"]
+            let visible = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(visible[label], label) }
+        }
+    }
+
+    private func capture(_ host: NSView, named name: String, scheme: ColorScheme) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let file = "\(name)-\(scheme == .dark ? "dark" : "light").png"
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            .write(to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+    }
+
     func testLegacyPlanDecodesAndUsesOrdinaryReviewHeading() throws {
         let data = Data(#"{"id":"fixture","created":"","expires":"","source":"native-duplicates","items":[],"bytes":0}"#.utf8)
         let plan = try JSONDecoder().decode(Plan.self, from: data)
         XCTAssertTrue(plan.duplicateKeepPaths.isEmpty)
+        XCTAssertNil(plan.recordedDuplicateKeepers)
         let review = PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false)
         let (host, window) = AppLibraryFixture.mount(review, size: CGSize(width: 820, height: 450))
         defer { window.contentView = nil }
@@ -17,6 +47,44 @@ final class DuplicateReviewLayoutTests: XCTestCase {
         XCTAssertNotNil(labels["Review the cleanup"])
         XCTAssertNil(labels["Stay in place"])
         XCTAssertNil(labels["Kept file and location"])
+    }
+
+    func testRetainedScopeLabelsTheSelectedKeeperAndTheUncheckedCopy() throws {
+        let keeper = "/SampleDisk/Originals/Harbor.pdf"
+        let archive = "/SampleDisk/Archive/Harbor.pdf"
+        let targets = ["/SampleDisk/Inbox/Harbor.pdf", "/SampleDisk/Send/Harbor.pdf"]
+        func plan(_ paths: [String?]) -> Plan {
+            Plan(id: "paired", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                 items: zip(targets, paths).map { target, selected in
+                     PlanItem(path: target, bytes: 8192, safety: "caution", action: .init(kind: "trash"),
+                              duplicateKeeperPath: selected)
+                 }, bytes: 16_384, needsApproval: true, duplicateKeepPaths: [keeper, archive])
+        }
+        let prepared = plan([keeper, keeper])
+        XCTAssertEqual(prepared.recordedDuplicateKeepers, [keeper])
+        XCTAssertNil(plan([nil, nil]).recordedDuplicateKeepers)
+        XCTAssertNil(plan([keeper, nil]).recordedDuplicateKeepers)
+        XCTAssertNil(plan([keeper, targets[0]]).recordedDuplicateKeepers)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = PlanReviewView(store: EbbStore(), plan: prepared, approveOnly: false).environment(\.colorScheme, scheme)
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let (review, reviewWindow) = AppLibraryFixture.mount(view, size: CGSize(width: 820, height: 560), appearance: appearance)
+            defer { reviewWindow.contentView = nil }
+            let summary = try RenderedViewText.frames(in: review, labels: ["1 keeper", "1 left unchecked", "Size going to Trash"])
+            XCTAssertEqual(summary.count, 3)
+            let list = DuplicatePlanKeptCopies(paths: prepared.duplicateKeepPaths, keepers: prepared.recordedDuplicateKeepers,
+                                               showsSearch: false, visible: true, disabled: false)
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(list, size: CGSize(width: 820, height: 246), appearance: appearance)
+            defer { window.contentView = nil }
+            let labels = [keeper, archive, "Selected keeper", "Left unchecked", "Copy location"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            let between = abs(try XCTUnwrap(frames[keeper]).midY - XCTUnwrap(frames[archive]).midY)
+            XCTAssertLessThan(abs(try XCTUnwrap(frames["Selected keeper"]).midY - XCTUnwrap(frames[keeper]).midY), between / 2)
+            XCTAssertLessThan(abs(try XCTUnwrap(frames["Left unchecked"]).midY - XCTUnwrap(frames[archive]).midY), between / 2)
+            try capture(host, named: "duplicate-keeper-retained", scheme: scheme)
+        }
     }
 
     func testKeeperControlAndExactLocationsFitInBothAppearances() throws {
