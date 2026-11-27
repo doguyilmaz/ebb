@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 752 identifies the Browse and Clean up sources of a mixed file-detail review. The two held-response replays discard an earlier review if the checked files change or the same detail is reopened. The scrolled native list retains its viewport, selection and keyboard focus. [Verification and limits](qa/native-browse-detail-review-752.md).
+
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
 - [x] Build 687 verifies the initial scan, largest-folder entry, exact file inspection, Storage draft review, discard and return to the checked file. The same panel fits manual and automatic routes in the minimum dark window. Mounted checks cover both widths and appearances, including a 12,501-selection draft and held first-scan states. [Native journey](qa/native-first-journey-draft-687.md).
 - [x] Build 680 keeps the normal or expanded Storage chart open behind exact file details. The signed flow verifies review, discard and return without changing the data. Mounted tests verify unchanged chart geometry and restored native focus. [Verification and limits](qa/native-storage-file-detail-680.md).

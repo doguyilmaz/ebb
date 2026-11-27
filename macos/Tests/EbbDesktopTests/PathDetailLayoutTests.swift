@@ -137,6 +137,54 @@ final class PathDetailLayoutTests: XCTestCase {
         }
     }
 
+    func testMixedCleanupScopeAndRecoveryFitWithoutMovingTheReviewAction() throws {
+        let root = "/Owned samples"
+        let item = FileItem(path: root + "/Final delivery — Arşiv 東京.pdf", name: "Final delivery — Arşiv 東京.pdf",
+                            kind: "file", alloc: 7_340_032, bytes: 7_340_032, files: 1, modified: 1_794_613_234)
+        for (scheme, appearance) in [(ColorScheme.light, NSAppearance.Name.aqua), (.dark, .darkAqua)] {
+            let store = EbbStore(), state = PathDetailState()
+            store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "layout-only"))
+            store.status = Status(version: "1.0.0", scan: .init(running: false),
+                last: Meta(id: "owned", time: "2026-11-25T00:00:00Z", root: root, scanned: item.alloc, files: 2),
+                defaultRoot: root, fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
+            store.findingsState.read = .init(revision: store.resultsRevision, scanID: "owned")
+            state.phase = .loaded(PathExplanation(item: item))
+            store.selectedPaths = [item.path, root + "/Other.pdf"]
+            store.selectedFindings = ["cache"]
+            let panel = PathDetailPanel(store: store, state: state, path: item.path, layout: .file, dismiss: {}, retry: {})
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(panel, size: PathDetailLayout.file.size, appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let action = "Review 3 selected"
+            let ready = try RenderedViewText.frames(in: host, labels: ["2 Browse items", "1 cleanup suggestion", action, "Copy location"])
+            XCTAssertNotNil(ready["2 Browse items"])
+            XCTAssertNotNil(ready["1 cleanup suggestion"])
+            let initial = try XCTUnwrap(ready[action])
+            let location = try XCTUnwrap(ready["Copy location"])
+            try captureCleanupScope(host, appearance: appearance, phase: "ready")
+            store.findingsState.read.error = "Selected suggestions could not be checked."
+            host.layoutSubtreeIfNeeded()
+            let failed = try RenderedViewText.frames(in: host, labels: ["Recheck selected suggestions in Clean up", action, "Copy location"])
+            XCTAssertNotNil(failed["Recheck selected suggestions in Clean up"])
+            XCTAssertEqual(try XCTUnwrap(failed[action]).midY, initial.midY, accuracy: 2)
+            XCTAssertEqual(try XCTUnwrap(failed["Copy location"]).midY, location.midY, accuracy: 2)
+            XCTAssertEqual(host.fittingSize, PathDetailLayout.file.size)
+            try captureCleanupScope(host, appearance: appearance, phase: "recheck")
+            store.findingsState.read.error = nil
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["1 cleanup suggestion"])["1 cleanup suggestion"])
+        }
+    }
+
+    private func captureCleanupScope(_ host: NSView, appearance: NSAppearance.Name, phase: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let mode = appearance == .darkAqua ? "dark" : "light"
+        let path = URL(fileURLWithPath: directory).appendingPathComponent("path-detail-review-\(phase)-\(mode).png")
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: path)
+    }
+
     func testProtectedFileShowsTheReasonAtTheCleanupDecision() throws {
         let name = "Arşiv 東京 — Final delivery 2026-11-25 (approved).zip"
         let item = FileItem(path: "/SampleDisk/MEGA/Projects/" + name, name: name, kind: "file",

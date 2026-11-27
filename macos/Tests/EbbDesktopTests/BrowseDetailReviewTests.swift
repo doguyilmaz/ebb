@@ -22,8 +22,23 @@ final class BrowseDetailReviewTests: XCTestCase {
             XCTAssertEqual(request.method, "POST")
             XCTAssertEqual(request.path, "/api/v1/plans")
             XCTAssertEqual(try JSONDecoder().decode(PlanRequest.self, from: request.body),
-                           PlanRequest(findingIds: ["cache"], paths: [other, file], pathScanId: "original", source: "ui"))
+                           PlanRequest(findingIds: ["cache"], findingScanId: "original", paths: [other, file],
+                                       pathScanId: "original", source: "ui"))
             XCTAssertEqual(store.reviewPlan?.id, "detail-review")
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            XCTAssertEqual(store.selectedFindings, ["cache"])
+        }
+    }
+
+    func testMixedDraftWaitsForCurrentCleanupSuggestions() async throws {
+        try await fixture { store, token in
+            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            store.findingsState.read.error = "Suggestions could not be refreshed"
+            XCTAssertNil(BrowseDetailReview(store: store, path: file))
+            await draft.open(in: store)
+            let writes = await ReviewFixtureTransport.shared.writes(token)
+            XCTAssertTrue(writes.isEmpty)
+            XCTAssertNil(store.reviewPlan)
             XCTAssertEqual(store.selectedPaths, [file, other])
             XCTAssertEqual(store.selectedFindings, ["cache"])
         }
@@ -45,6 +60,48 @@ final class BrowseDetailReviewTests: XCTestCase {
             XCTAssertTrue(requests.isEmpty)
             XCTAssertNil(store.reviewPlan)
             XCTAssertEqual(store.selectedPaths, [file, other])
+        }
+    }
+
+    func testChangingTheCheckedFilesWhilePreparingDiscardsTheRetiredReview() async throws {
+        try await fixture { store, token in
+            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let preparing = Task { await draft.open(in: store) }
+            await gate.waitUntilHeld()
+            store.togglePath(other)
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertEqual(store.exploreState.detailTarget?.path, file)
+            XCTAssertEqual(store.selectedPaths, [file])
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
+        }
+    }
+
+    func testReturningToTheSameFileDoesNotReopenAnEarlierPendingReview() async throws {
+        try await fixture { store, token in
+            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            let transport = ReviewFixtureTransport.shared
+            let gate = await transport.hold(token, endpoint: "plans")
+            let preparing = Task { await draft.open(in: store) }
+            await gate.waitUntilHeld()
+            let target = store.exploreState.detailTarget
+            store.exploreState.detailTarget = nil
+            store.exploreState.detailTarget = target
+            await gate.release()
+            await preparing.value
+
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            XCTAssertEqual(store.exploreState.detailTarget, target)
+            XCTAssertEqual(store.selectedPaths, [file, other])
+            let writes = await transport.writes(token)
+            XCTAssertEqual(writes, ["plans", "discard"])
         }
     }
 
@@ -169,8 +226,10 @@ final class BrowseDetailReviewTests: XCTestCase {
         store.connection = .ready(try client(token: token))
         store.engineCapabilities = ["browse-review-scan-v1"]
         store.status = status(scanID: "original")
+        store.findingsState.read = .init(revision: store.resultsRevision, scanID: "original")
         store.selectedPaths = [file, other]
         store.selectedFindings = ["cache"]
+        store.exploreState.detailTarget = PathDetailTarget(path: file, layout: .file)
         let plan = Plan(id: "detail-review", created: "", expires: "2100-01-01T00:00:00Z",
                         source: "ui", needsApproval: true)
         let data = try JSONEncoder().encode(plan)

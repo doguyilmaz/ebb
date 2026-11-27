@@ -53,7 +53,10 @@ final class ExploreState: ObservableObject {
     @Published var recordedDirectory: RecordedDirectoryScope?
     var directoryRequest = UUID()
     var scannedDirectories: [(query: DirectoryQuery, response: ChildrenResponse)] = []
-    @Published var detailTarget: PathDetailTarget?
+    private(set) var detailPresentationID = UUID()
+    @Published var detailTarget: PathDetailTarget? {
+        didSet { if detailTarget != oldValue { detailPresentationID = UUID() } }
+    }
     @Published var folderFailure: ExplorerFolderFailure?
 
     func visibleDirectoryItems(for query: DirectoryQuery?) -> [FileItem]? {

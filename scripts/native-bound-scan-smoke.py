@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
@@ -42,7 +43,33 @@ def settled(base, token):
     raise RuntimeError("owned scan did not settle")
 
 
-def run(engine, check_duplicates=False):
+def verify_review(base, token, scan, finding, file, generated, original, generated_bytes):
+    path, suggestion = str(file), str(generated.parent)
+    code, details = request(base, token, "GET", "/explain?path=" + quote(path))
+    check(code == 200 and details["item"]["path"] == path, "file details returned a different path")
+    draft = {"paths": [path], "pathScanId": scan["id"], "findingIds": [finding["id"]],
+             "findingScanId": scan["id"], "source": "ui"}
+    code, plan = request(base, token, "POST", "/plans", draft)
+    check(code == 200 and plan["needsApproval"] and not plan["approved"], "review lacks an explicit approval boundary")
+    items = {item["path"]: item for item in plan["items"]}
+    check(len(plan["items"]) == 2 and set(items) == {path, suggestion}, "review targets differ from the mixed draft")
+    check(items[path]["action"]["kind"] == "trash" and not items[path].get("blocked"), "file does not have the proposed Trash action")
+    check(items[suggestion]["action"]["kind"] == "delete" and not items[suggestion].get("blocked") and
+          items[suggestion]["findingId"] == finding["id"], "suggestion lost its proposed action or identity")
+    check(plan.get("scanLocation") == {"path": scan["root"], "identity": scan["rootIdentity"]}, "review lost the bound location")
+    code, reviews = request(base, token, "GET", "/reviews")
+    check(code == 200 and [review["plan"]["id"] for review in reviews["reviews"]] == [plan["id"]], "the single draft is missing from the queue")
+    code, _ = request(base, token, "POST", f"/plans/{plan['id']}/discard")
+    check(code == 204, "review was not discarded")
+    for endpoint, field in [("/reviews", "reviews"), ("/ops", "ops")]:
+        code, result = request(base, token, "GET", endpoint)
+        check(code == 200 and field in result and not result[field], f"discard left records in {field}")
+    check(file.read_bytes() == original and generated.read_bytes() == generated_bytes and settled(base, token)["last"] == scan,
+          "review changed the owned file or saved scan")
+    print("ok    exact file details, mixed Trash and permanent review, and byte-for-byte preservation after discard")
+
+
+def run(engine, check_duplicates=False, check_review=False):
     scratch = Path(tempfile.mkdtemp(prefix="ebb-bound-scan-smoke-")).resolve()
     home = scratch / "home"
     folder = home / "Documents"
@@ -55,14 +82,24 @@ def run(engine, check_duplicates=False):
     alias.symlink_to(home, target_is_directory=True)
     rule_dir = home / ".config/ebb/rules"
     rule_dir.mkdir(parents=True)
-    (rule_dir / "owned-fixture.toml").write_text('''[[rule]]
+    rule_target = folder
+    action = ""
+    if check_review:
+        generated = folder / "Generated Previews" / "Report.tmp"
+        generated.parent.mkdir()
+        generated_bytes = b"owned generated report preview\n" * 65536
+        generated.write_bytes(generated_bytes)
+        rule_target = generated.parent
+        action = 'action = { kind = "delete" }'
+    (rule_dir / "owned-fixture.toml").write_text(f'''[[rule]]
 id = "qa.bound-home"
 title = "Owned fixture"
 category = "package-cache"
 safety = "caution"
-paths = ["~/Documents"]
+paths = ["~/{rule_target.relative_to(home)}"]
 min_size = "1MiB"
 min_target = "1MiB"
+{action}
 ''')
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -113,12 +150,14 @@ min_target = "1MiB"
                 code, found = request(base, token, "GET", "/findings")
                 matches = [item for item in found.get("findings", []) if item.get("ruleId") == "qa.bound-home"]
                 check(code == 200 and len(matches) == 1, "canonical bound scan lost the aliased home's finding")
-                check([item["path"] for item in matches[0]["targets"]] == [str(folder)], "finding target did not retain scanned path")
+                check([item["path"] for item in matches[0]["targets"]] == [str(rule_target)], "finding target did not retain scanned path")
                 if previous:
                     check(last["id"] != previous["id"], "rescan reused old result")
                 previous = last
             print("ok    packaged capture, catalog observation, bound scan/rescan and saved identity")
             print("ok    home-relative findings retained through canonical bound scan and rescan")
+            if check_review:
+                verify_review(base, token, previous, matches[0], folder / "keep.bin", generated, original, generated_bytes)
             if check_duplicates:
                 duplicate_query = {"path": str(folder), "minSize": 1 << 20}
                 code, _ = request(base, token, "POST", "/duplicates", duplicate_query)
@@ -195,7 +234,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", type=Path)
     parser.add_argument("--check-duplicates", action="store_true")
+    parser.add_argument("--check-review", action="store_true")
     args = parser.parse_args()
     engine = args.engine.resolve(strict=True)
     check(engine.is_file() and os.access(engine, os.X_OK), "engine must be executable")
-    run(engine, check_duplicates=args.check_duplicates)
+    run(engine, check_duplicates=args.check_duplicates, check_review=args.check_review)

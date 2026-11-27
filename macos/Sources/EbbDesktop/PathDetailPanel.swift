@@ -4,14 +4,28 @@ import SwiftUI
 struct PathDetailPanel: View {
     @ObservedObject var store: EbbStore
     @ObservedObject var state: PathDetailState
+    @ObservedObject private var findings: FindingsState
     let path: String
-    var layout: PathDetailLayout = .standard
+    let layout: PathDetailLayout
     let dismiss: () -> Void
     let retry: () -> Void
-    var review: () -> Void = {}
-    var recordedOnly = false
+    let review: () -> Void
+    let recordedOnly: Bool
     @State private var showsNote = false
     @State private var savedLocationIssue: SavedLocationIssue?
+
+    init(store: EbbStore, state: PathDetailState, path: String, layout: PathDetailLayout = .standard,
+         dismiss: @escaping () -> Void, retry: @escaping () -> Void, review: @escaping () -> Void = {}, recordedOnly: Bool = false) {
+        self.store = store
+        self.state = state
+        findings = store.findingsState
+        self.path = path
+        self.layout = layout
+        self.dismiss = dismiss
+        self.retry = retry
+        self.review = review
+        self.recordedOnly = recordedOnly
+    }
 
     private var item: FileItem? { state.phase.details?.item }
     private var protection: CleanupProtection? { item?.cleanupProtection }
@@ -25,9 +39,25 @@ struct PathDetailPanel: View {
         if showingSavedData { return "Saved scan · Location unavailable" }
         if state.phase.refreshError != nil { return "Showing last details · Refresh failed" }
         guard let details = state.phase.details else { return "Details" }
+        if selected, protection == nil { return selectionSubtitle }
         let kind = details.item.kind == "dir" ? "Folder details" : "File details"
         let count = details.findings.count
         return count == 0 ? kind : "\(kind) · \(count) \(count == 1 ? "finding" : "findings")"
+    }
+
+    private var suggestionsNeedCheck: Bool {
+        !store.selectedFindings.isEmpty && !store.canReviewCleanupFindings
+    }
+
+    private var selectionSubtitle: String {
+        if suggestionsNeedCheck {
+            return findings.read.error == nil ? "Check selected suggestions in Clean up" : "Recheck selected suggestions in Clean up"
+        }
+        let paths = store.selectedPaths.count
+        let suggestions = store.selectedFindings.count
+        let browse = "\(paths.formatted()) Browse \(paths == 1 ? "item" : "items")"
+        if suggestions == 0 { return browse + " selected for cleanup" }
+        return browse + " · \(suggestions.formatted()) cleanup \(suggestions == 1 ? "suggestion" : "suggestions")"
     }
 
     var body: some View {
@@ -65,6 +95,7 @@ struct PathDetailPanel: View {
                     .fixedSize(horizontal: false, vertical: true).help(name).accessibilityAddTraits(.isHeader)
                 Text(subtitle)
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.muted)
+                    .lineLimit(1).help(subtitle)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if let error = state.phase.refreshError {
                 Button("Retry details", action: retry).help(error).accessibilityHint(error)
@@ -214,7 +245,9 @@ struct PathDetailPanel: View {
                     Button(action: review) {
                         Text("Review \(count.formatted()) selected").frame(minWidth: 144)
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(showingSavedData || !state.phase.isCurrent || store.client == nil || store.status?.last == nil || store.working)
+                        .disabled(showingSavedData || !state.phase.isCurrent || store.client == nil || store.status?.last == nil ||
+                                  store.working || store.reviewPlan != nil || suggestionsNeedCheck)
+                        .accessibilityValue(subtitle)
                         .help("See every selected item and its cleanup action before confirming.")
                 } else {
                     Button { store.togglePath(path, isProtected: protection != nil) } label: {

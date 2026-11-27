@@ -35,10 +35,9 @@ struct PathDetailView: View {
     }
 
     private func prepareReview() {
-        guard target.recordedItem == nil, let review = BrowseDetailReview(store: store, path: path) else { return }
-        Task {
-            guard store.section == source, store.exploreState.detailTarget == target else { return }
-            await review.open(in: store)
-        }
+        guard store.section == source, store.exploreState.detailTarget == target, state.phase.isCurrent,
+              let item = state.phase.details?.item, item.cleanupProtection == nil,
+              let review = BrowseDetailReview(store: store, path: path) else { return }
+        Task { await review.open(in: store) }
     }
 }
