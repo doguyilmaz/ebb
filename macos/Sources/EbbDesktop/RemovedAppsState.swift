@@ -37,7 +37,8 @@ final class RemovedAppsState: ObservableObject {
         self.freshness = freshness ?? AppLibraryFreshnessState(); self.waitForKeepalive = waitForKeepalive
         freshnessChanges = self.freshness.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
-    var selected: RemovedAppEntry? { listing.first { $0.id == selectedID } }
+    var selected: RemovedAppEntry? { entries.first { $0.id == selectedID } }
+    var selectionOutsideSearch: Bool { selected != nil && !listing.contains { $0.id == selectedID } }
     var count: Int { entries.count }
     var isChecking: Bool { phase == .starting || operation == .refresh }
     var isRequesting: Bool { operation != nil }
@@ -265,7 +266,7 @@ final class RemovedAppsState: ObservableObject {
         let metadata = listing.map(\.application)
         if appListing.entries != metadata.map(ApplicationLibraryEntry.live) { appListing = InstalledAppsListing(catalogue: metadata) }
         captions = Dictionary(listing.map { ($0.application.path, $0.candidate.state == "missing" ? "Files to check" : "Location unavailable") }, uniquingKeysWith: { first, _ in first })
-        if !listing.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
+        if selected == nil { selectedID = text.isEmpty ? listing.first?.id : nil }
     }
     private func clearSnapshot() {
         read = nil; operation = nil; session = nil; entries = []; listing = []; appListing = InstalledAppsListing(catalogue: []); captions = [:]; selectedID = nil; unsupportedPaths = []; waitingForTask = false

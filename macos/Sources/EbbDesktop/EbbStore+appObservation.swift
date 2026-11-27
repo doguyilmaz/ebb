@@ -40,13 +40,13 @@ extension EbbStore {
         showAppsPage(.leftovers)
     }
     func inspectRemovedApplication(_ entry: RemovedAppEntry, force: Bool = false) {
-        guard supportsAppObservation, let client, let session = removedApps.session,
-              removedApps.phase == .watching, entry.canCheck,
+        guard supportsAppObservation, let client, let selection = removedApps.selection,
+              let selected = removedApps.selected, selected.id == entry.id,
+              selected.application.path.utf8.elementsEqual(entry.application.path.utf8),
               !scanRunning, !duplicateRunning, !cleaning, busyAction == nil,
               !maintenanceState.isRunning, !brewState.isRunning, !backgroundItemsState.isRunning else { return }
-        let selection = ApplicationPresenceSelection(session: session.id, candidate: entry.id)
         if !force, appInspection.presenceSelection == selection, !appInspection.phase.allowsAutomaticCheck { return }
-        appInspection.inspect(entry.application, presence: selection, client: client) { [weak observation = removedApps] in
+        appInspection.inspect(selected.application, presence: selection, client: client) { [weak observation = removedApps] in
             guard let observation else { throw CancellationError() }
             try await observation.waitForCurrentRead()
         }

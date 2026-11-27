@@ -14,10 +14,15 @@ struct RemovedAppDetail: View {
         self.store = store; self.entry = entry; inspection = store.appInspection
     }
     private var app: ApplicationMetadata { entry.application }
-    private var phase: AppInspectionPhase { inspection.presenceSelection?.candidate == entry.id ? inspection.phase : .idle }
+    private var phase: AppInspectionPhase {
+        guard let checked = inspection.presenceSelection, checked.candidate == entry.id,
+              checked.session == store.removedApps.session?.id,
+              inspection.phase.path?.utf8.elementsEqual(app.path.utf8) == true else { return .idle }
+        return inspection.phase
+    }
     private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
     private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
-    private var current: Bool { store.removedApps.phase == .watching && entry.canCheck }
+    private var current: Bool { store.removedApps.selection?.candidate == entry.id }
     private var focusedHelper: RemovedAppHelper? {
         guard let helper = store.removedApps.helper, helper.candidateID == entry.id else { return nil }
         return helper
@@ -192,9 +197,10 @@ struct RemovedAppDetail: View {
         }.padding(.horizontal, 20).frame(height: 88).background(EbbTheme.panel)
     }
     private func review() {
-        guard current, let ready = phase.ready, !selection.isEmpty else { return }
-        let paths = selection.sorted()
-        Task { await store.plan(PlanRequest(app: app.path, appPaths: paths, appInspection: ready.id, source: "native-left-behind")) }
+        Task {
+            guard !Task.isCancelled, current, let ready = phase.ready, !selection.isEmpty else { return }
+            await store.plan(PlanRequest(app: app.path, appPaths: selection.sorted(), appInspection: ready.id, source: "native-left-behind"))
+        }
     }
     private var statusTitle: String {
         if !entry.canCheck { return "Earlier app location needs a check" }

@@ -150,6 +150,31 @@ final class RemovedAppsStateTests: XCTestCase {
         XCTAssertTrue(state.listing.isEmpty); XCTAssertNil(state.selectedID); XCTAssertNil(state.selection)
     }
 
+    func testFilteringDoesNotTakeOverAnAppAndAReappearingAppLosesItsSelection() async {
+        let earlier = AppPresenceFixtureClient.candidate(1, name: "Archive Studio")
+        let other = AppPresenceFixtureClient.candidate(2, name: "Motion Mixer")
+        let feed = AppLibraryFeedFixture()
+        let client = AppPresenceFixtureClient(initialCandidates: [earlier, other])
+        let state = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))
+        addTeardownBlock { await client.releaseAll(); await state.stop(); feed.continuation.finish() }
+        await start(state, client)
+        state.selectedID = earlier.id
+        let selected = state.selection
+        state.query = "Motion Mixer"
+        XCTAssertEqual(state.listing.map(\.id), [other.id])
+        XCTAssertEqual(state.selection, selected)
+        XCTAssertTrue(state.selectionOutsideSearch)
+
+        await client.setCandidates([other])
+        await state.refresh().value
+        XCTAssertNil(state.selected)
+        XCTAssertNil(state.selection)
+        XCTAssertFalse(state.selectionOutsideSearch)
+        XCTAssertEqual(state.listing.map(\.id), [other.id])
+        state.selectedID = other.id
+        XCTAssertEqual(state.selection?.candidate, other.id)
+    }
+
     func testFailedReleaseBlocksSameClientReplacementUntilExplicitRetry() async {
         let feed = AppLibraryFeedFixture(), client = AppPresenceFixtureClient()
         let state = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))

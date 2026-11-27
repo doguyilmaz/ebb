@@ -30,21 +30,40 @@ struct RemovedAppsView: View {
                     VStack(spacing: 12) {
                         EbbSearchField(prompt: "Find an app", text: $state.query).padding(.horizontal, 18).padding(.top, 16)
                         HStack {
-                            Text("\(state.listing.count) \(state.listing.count == 1 ? "app" : "apps")")
+                            Text(listCount).monospacedDigit()
                             Spacer()
-                            Text("Recent first")
-                        }.font(.system(size: 13)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 18)
-                        InstalledAppsList(listing: state.appListing, running: [], selection: Binding(get: { state.selected?.application.path }, set: { path in state.selectedID = state.listing.first { $0.application.path == path }?.id }), captions: state.captions, accessibilityLabel: "Applications with files to review")
-                    }.frame(width: 330)
+                            Text(state.selectionOutsideSearch ? "Open app outside search" : "Recent first")
+                        }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1).padding(.horizontal, 18)
+                        InstalledAppsList(listing: state.appListing, running: [],
+                                          selection: Binding(get: { state.selectionOutsideSearch ? nil : state.selected?.application.path },
+                                                             set: { path in
+                                                                 if let match = state.listing.first(where: { $0.application.path == path }) {
+                                                                     state.selectedID = match.id
+                                                                 }
+                                                             }),
+                                          captions: state.captions, accessibilityLabel: "Applications with files to review")
+                            .overlay(alignment: .top) {
+                                if state.listing.isEmpty {
+                                    Text("No matching apps").font(EbbTheme.body).foregroundStyle(EbbTheme.secondary)
+                                        .padding(.top, 22)
+                                }
+                            }
+                    }.frame(width: AppWorkspaceMetrics.libraryWidth)
                     Divider()
                     if let selected = state.selected { RemovedAppDetail(store: store, entry: selected).id(selected.id) }
-                    else { EmptyState(title: "No matching apps", message: "Try another name or bundle identifier.", symbol: "magnifyingglass") { EmptyView() } }
+                    else { EmptyState(title: "Select an earlier app", message: "Its remaining files and check status appear here.", symbol: "app.dashed") { EmptyView() } }
                 }.background(EbbTheme.panel.opacity(0.35))
             }
         }.task(id: state.phase == .watching ? state.selectedID : nil) {
             guard let selected = state.selected else { return }
             store.inspectRemovedApplication(selected)
         }
+    }
+
+    private var listCount: String {
+        let visible = state.listing.count
+        if visible != state.count { return "\(visible.formatted()) of \(state.count.formatted()) apps" }
+        return "\(visible.formatted()) \(visible == 1 ? "app" : "apps")"
     }
 
     private var toolbar: some View {

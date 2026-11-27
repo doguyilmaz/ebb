@@ -190,9 +190,67 @@ final class RemovedAppsLayoutTests: XCTestCase {
         await store.stop()
     }
 
-    private func fixture() async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
+    func testFilteringEarlierAppsKeepsTheOpenReportAndItsSelectedPath() async throws {
+        let other = AppPresenceFixtureClient.candidate(2, name: "Motion Mixer")
+        let (store, backend, feed, inspector) = try await fixture(additional: [other])
+        addTeardownBlock { await backend.releaseAll(); await inspector.releaseWaits(); await store.stop(); feed.continuation.finish() }
+        let removed = store.removedApps
+        let ready = try XCTUnwrap(store.appInspection.phase.ready)
+        let open = try XCTUnwrap(removed.selected)
+        let path = try XCTUnwrap(ready.inventory.removablePaths.sorted().first)
+        store.appInspection.selected = [path]
+
+        for dark in [false, true] {
+            let (host, window) = AppLibraryFixture.mount(
+                RemovedAppsView(store: store).buttonStyle(EbbButtonStyle())
+                    .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper),
+                size: .init(width: 900, height: 640), appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let list = try XCTUnwrap(tables(in: host).first { $0.accessibilityLabel() == "Applications with files to review" })
+            let files = try XCTUnwrap(outline(in: host))
+            let fileBounds = files.convert(files.bounds, to: host)
+            let search = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let action = try XCTUnwrap(search.action)
+            func searchFor(_ value: String) async {
+                search.stringValue = value
+                XCTAssertTrue(NSApp.sendAction(action, to: search.target, from: search))
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                host.layoutSubtreeIfNeeded()
+            }
+            await searchFor("Motion Mixer")
+            XCTAssertEqual(list.numberOfRows, 1)
+            XCTAssertEqual(list.selectedRow, -1)
+            XCTAssertEqual(removed.selected?.id, open.id)
+            XCTAssertTrue(outline(in: host) === files)
+            XCTAssertEqual(files.convert(files.bounds, to: host), fileBounds)
+            let labels = ["Open app outside search", "Motion Mixer", "Review selected files"]
+            let words = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(words[label], label) }
+            XCTAssertEqual(store.appInspection.phase.ready?.id, ready.id)
+            XCTAssertEqual(store.appInspection.selected, [path])
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_LEFT_BEHIND_SEARCH_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let name = dark ? "left-behind-search-dark.png" : "left-behind-search-light.png"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+            }
+
+            await searchFor("No matching app name")
+            XCTAssertEqual(list.numberOfRows, 0)
+            XCTAssertTrue(outline(in: host) === files)
+            await searchFor("")
+            XCTAssertEqual(list.numberOfRows, 2)
+            XCTAssertGreaterThanOrEqual(list.selectedRow, 0)
+            XCTAssertEqual(store.appInspection.selected, [path])
+        }
+        removed.selectedID = other.id
+        store.inspectRemovedApplication(open, force: true)
+        XCTAssertEqual(store.appInspection.presenceSelection?.candidate, open.id, "A stale detail action cannot restart the earlier app check")
+    }
+
+    private func fixture(additional: [ApplicationPresenceCandidate] = []) async throws -> (EbbStore, AppPresenceFixtureClient, AppLibraryFeedFixture, AppInspectionFixtureClient) {
         let candidate = AppPresenceFixtureClient.candidate(name: "Archive Studio — customer workspace 東京 — production projects and shared media")
-        let backend = AppPresenceFixtureClient(initialCandidates: [candidate]), feed = AppLibraryFeedFixture()
+        let backend = AppPresenceFixtureClient(initialCandidates: [candidate] + additional), feed = AppLibraryFeedFixture()
         let removed = RemovedAppsState(freshness: AppLibraryFreshnessState(open: { _ in feed.feed }))
         let configuration = URLSessionConfiguration.ephemeral; configuration.protocolClasses = [ReviewURLProtocol.self]
         let session = URLSession(configuration: configuration)
@@ -205,6 +263,7 @@ final class RemovedAppsLayoutTests: XCTestCase {
         let observation = removed.$phase.sink { if $0 == .watching { watched.fulfill() } }
         removed.start(client: backend, paths: [])
         await fulfillment(of: [watched], timeout: 2); observation.cancel()
+        removed.selectedID = candidate.id
         store.watchesRemovedApps = true
         let report = ApplicationInspectionReport(application: candidate.application, locations: [
             ApplicationInspectionLocation(path: "/Users/sample/Library/Caches/org.example.NativeObservation1", relation: "identifier", role: "data", state: "measured", bytes: 52_428_800, alloc: 52_428_800),

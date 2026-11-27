@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.454 /700** keeps the open Left behind app and its selected files in place while searching for another app. The watch controls which candidates remain available, and the detail report is scoped to the current watch and exact path. [Verification and comparison](qa/native-left-behind-filter-700.md).
+
 Checkpoint **0.8.453 /699** keeps file and location search available in long cleanup results. The mounted light and dark flow finds the exact unprocessed file after a simulated partial completion, with full outcome totals still visible. [Verification and comparison](qa/native-cleanup-result-search-699.md).
 
 Checkpoint **0.8.452 /698** keeps an independent Contents viewport per Browse folder and sort, reuses the sorted map entries while filtering, and shows the number of matches beside the full map count. [Reproduction, tests and timing](qa/native-browse-contents-sort-698.md).
