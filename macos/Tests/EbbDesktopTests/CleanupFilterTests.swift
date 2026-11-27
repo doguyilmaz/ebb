@@ -214,6 +214,46 @@ struct CleanupFilterTests {
         #expect(store.cleanupReviewScope.scanID == nil)
     }
 
+    @Test func aRetiredCleanupInspectorCannotSubmitAnotherItemsReview() async throws {
+        await DesktopTransport.shared.reset()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DesktopURLProtocol.self]
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!,
+                                  token: "owned-cleanup-review-scope", session: session)
+        let store = CleanupWorkspaceFixture.store()
+        store.connection = .ready(client)
+        store.section = .findings
+        store.accept(.init(version: "1.0.0", scan: .init(running: false),
+            last: .init(id: "owned", time: "", root: "/scan"), defaultRoot: "/scan",
+            fullDiskAccess: true, access: .init(kind: "app"), askAvailable: false, sandboxed: true))
+        let (finding, _) = CleanupWorkspaceFixture.protectedFindings()
+        let other = CleanupWorkspaceFixture.findings()[3]
+        store.acceptCleanupFindings(.init(findings: [finding, other], scanId: "owned"), includesIgnored: false)
+        store.selectedFindings = [other.id]
+        let selection = CleanupReviewSelection([finding])
+        let inspectionKey = "finding:" + finding.id
+        store.findingsState.inspect(inspectionKey)
+        let scope = store.cleanupReviewScope
+        store.findingsState.inspect("finding:" + other.id)
+        #expect(store.cleanupReviewScope == scope)
+
+        await store.prepareCleanupReview(selection, scope: scope, inspectionKey: inspectionKey, on: client)
+        #expect(await DesktopTransport.shared.lastPlanRequest() == nil)
+        #expect(store.reviewPlan == nil)
+
+        store.findingsState.inspect(inspectionKey)
+        store.findingsState.locations.presentation.options = .init(scope: .protected, query: "Arşiv")
+        await store.prepareCleanupReview(selection, scope: scope, inspectionKey: inspectionKey, on: client)
+        let sent = try #require(await DesktopTransport.shared.lastPlanRequest())
+        #expect(sent.findingIds == [finding.id])
+        #expect(sent.findingScanId == "owned")
+        #expect(sent.paths.isEmpty)
+        #expect(store.selectedFindings == [other.id])
+        await store.stop()
+    }
+
     @Test func anOutdatedFindingReviewRefreshesTheListWithoutOpeningAPlan() async throws {
         let token = "cleanup-review-" + UUID().uuidString
         let transport = ReviewFixtureTransport.shared

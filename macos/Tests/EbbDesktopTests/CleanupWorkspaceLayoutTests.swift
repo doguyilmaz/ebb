@@ -280,9 +280,9 @@ struct CleanupWorkspaceLayoutTests {
                     print("CLEANUP_LAYOUT \(fixture) \(appearance) master=\(master.visibleRect.height) locations=\(targets.visibleRect.height) rows=\(targets.numberOfRows)")
                 }
                 if fixture == "selected" {
-                    let labels = try RenderedViewText.frames(in: host, labels: ["Review all 2", "Review this item", "outside filter", "Show selected", "Clear"])
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Review all 2", "Review whole item", "outside filter", "Show selected", "Clear"])
                     let selectedAction = try #require(labels["Review all 2"])
-                    let itemAction = try #require(labels["Review this item"])
+                    let itemAction = try #require(labels["Review whole item"])
                     #expect(abs(selectedAction.midY - itemAction.midY) <= 2, "Related review actions must share the same visual baseline")
                     #expect(labels["outside filter"] != nil)
                     #expect(labels["Show selected"] != nil)

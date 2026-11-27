@@ -44,6 +44,57 @@ final class CleanupDecisionLayoutTests: XCTestCase {
         }
     }
 
+    func testLocationFiltersKeepTheWholeItemReviewScopeVisible() async throws {
+        let (finding, _) = CleanupWorkspaceFixture.protectedFindings()
+        for (width, appearance) in [(524.0, NSAppearance.Name.aqua), (690.0, .darkAqua)] {
+            let store = EbbStore()
+            store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!,
+                                                    token: "owned-location-scope"))
+            store.section = .findings
+            store.acceptCleanupFindings(.init(findings: [finding]), includesIgnored: false)
+            let key = "finding:" + finding.id
+            store.findingsState.inspect(key)
+            let locations = store.findingsState.locations
+            locations.presentation.options = .init(scope: .protected, query: "Arşiv")
+            let (host, window) = AppLibraryFixture.mount(
+                FindingInspectorView(store: store, finding: finding, page: .constant(.locations),
+                    locationsState: locations, inspectionKey: key, showSummary: {})
+                    .buttonStyle(EbbButtonStyle()).foregroundStyle(EbbTheme.ink).background(EbbTheme.paper),
+                size: CGSize(width: width, height: 520), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            func table() -> NativeFileTableView? {
+                AppLibraryFixture.views(host).compactMap { $0 as? NativeFileTableView }.first
+            }
+            func waitForRows(_ count: Int, query: String) async throws {
+                let deadline = ContinuousClock.now + .seconds(2)
+                repeat {
+                    host.layoutSubtreeIfNeeded()
+                    if table()?.numberOfRows == count && locations.phase.isReady && locations.currentRequest?.query == query { return }
+                    try await Task.sleep(for: .milliseconds(10))
+                } while ContinuousClock.now < deadline
+                XCTFail("Locations did not present the requested filter")
+            }
+            try await waitForRows(1, query: "Arşiv")
+            let viewport = try XCTUnwrap(table()?.enclosingScrollView)
+            let bounds = viewport.convert(viewport.bounds, to: host)
+            try render(host, name: "whole-item-locations-\(Int(width))")
+            let footer = CGRect(x: 0, y: host.isFlipped ? host.bounds.height - 80 : 0, width: width, height: 80)
+            let labels = ["Select whole item", "Review whole item", "1 for review", "1 protected", "Note", "Ignore this item"]
+            let initial = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+            for label in labels { XCTAssertNotNil(initial[label], label) }
+
+            locations.presentation.options.query = "does not match"
+            try await waitForRows(0, query: "does not match")
+            XCTAssertTrue(table()?.enclosingScrollView === viewport)
+            XCTAssertEqual(viewport.convert(viewport.bounds, to: host), bounds)
+            let empty = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+            for label in labels {
+                XCTAssertNotNil(empty[label], label)
+                XCTAssertEqual(empty[label], initial[label], label)
+            }
+        }
+    }
+
     func testProtectedDecisionFitsAndKeepsTheAvailableActionDistinct() throws {
         let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {

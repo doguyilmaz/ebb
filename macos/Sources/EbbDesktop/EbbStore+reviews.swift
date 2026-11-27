@@ -2,6 +2,15 @@ import EbbCore
 import AppKit
 
 extension EbbStore {
+    func prepareCleanupReview(_ selection: CleanupReviewSelection, scope: CleanupReviewScope,
+                              checkedIDs: Set<String>? = nil, inspectionKey: String? = nil, on client: EbbClient) async {
+        guard !Task.isCancelled, section == .findings, self.client === client, cleanupReviewScope == scope,
+              canReviewCleanupFindings, !selection.isEmpty,
+              checkedIDs == nil || checkedIDs == selectedFindings,
+              inspectionKey == nil || inspectionKey == findingsState.inspectedKey else { return }
+        await plan(selection.request(scanID: scope.scanID))
+    }
+
     func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?) -> SavedLocationIssue? {
         guard let source = plan.scanLocation else { return nil }
         guard let saved = status?.last else { return .unavailable(source.path) }

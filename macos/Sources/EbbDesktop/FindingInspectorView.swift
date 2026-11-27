@@ -24,6 +24,14 @@ struct FindingInspectorView: View {
         self.showSummary = showSummary
     }
     private var ignored: Bool { finding.ignored }
+    private var showsWholeItemScope: Bool { page == .locations || scope.locationQuery != nil }
+
+    private var recordedLocationScope: String {
+        let protected = finding.keptLocations
+        let available = finding.targets.count - protected
+        let count = "\(available.formatted()) for review"
+        return protected == 0 ? count : count + " · \(protected.formatted()) protected"
+    }
 
     private var revealLocation: ((String) -> Void)? {
         guard !sourceUnavailable else { return nil }
@@ -80,7 +88,7 @@ struct FindingInspectorView: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     if finding.canReview, let inspectionKey {
-                        Toggle(scope.locationQuery == nil ? "Select for review" : "Select whole item", isOn: Binding(
+                        Toggle(showsWholeItemScope ? "Select whole item" : "Select for review", isOn: Binding(
                             get: { store.selectedFindings.contains(finding.id) },
                             set: { selected in
                                 guard let client, !sourceUnavailable, !ignoring else { return }
@@ -88,8 +96,15 @@ struct FindingInspectorView: View {
                             }))
                             .toggleStyle(.checkbox).font(EbbTheme.caption)
                             .disabled(!store.canReviewCleanupFindings || store.working || sourceUnavailable || ignoring)
-                            .help(scope.locationQuery == nil ? "Include this item in the shared cleanup selection." : "The selection includes the whole item. Protected locations stay in place.")
+                            .help(showsWholeItemScope ? "Include the whole item in the selection. Location filters change only the list." : "Include this item in the shared cleanup selection.")
                             .accessibilityIdentifier("cleanup.inspector.selection")
+                    }
+                    if page == .locations && finding.canReview && !finding.targets.isEmpty && store.client != nil {
+                        Text(recordedLocationScope)
+                            .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
+                            .lineLimit(1).minimumScaleFactor(0.9)
+                            .accessibilityLabel("Recorded locations for the whole item. " + recordedLocationScope)
+                            .help("Recorded locations for the whole item. Review checks the exact paths before confirmation.")
                     }
                     Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
                         let undo = ignored
@@ -112,7 +127,8 @@ struct FindingInspectorView: View {
                     }
                 if finding.canReview {
                     CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope,
-                                        title: scope.locationQuery == nil ? "Review this item…" : "Review whole item…")
+                                        title: showsWholeItemScope ? "Review whole item…" : "Review this item…",
+                                        inspectionKey: inspectionKey)
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
                 } else {
                     Text(finding.cleanupActionTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)

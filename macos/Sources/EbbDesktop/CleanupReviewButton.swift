@@ -7,15 +7,15 @@ struct CleanupReviewButton: View {
     let scope: CleanupReviewScope
     let title: String
     var checkedIDs: Set<String>? = nil
+    var inspectionKey: String? = nil
     @State private var locationIssue: SavedLocationIssue? = nil
     var body: some View {
         let client = store.client
         Button(title) {
-            guard let client, canPrepare(on: client) else { return }
-            let request = selection.request(scanID: scope.scanID)
+            guard let client else { return }
             Task {
-                guard !Task.isCancelled, canPrepare(on: client) else { return }
-                await store.plan(request)
+                await store.prepareCleanupReview(selection, scope: scope, checkedIDs: checkedIDs,
+                    inspectionKey: inspectionKey, on: client)
             }
         }.disabled(selection.isEmpty || !store.canReviewCleanupFindings || store.working || sourceUnavailable)
             .help(sourceUnavailable ? "Choose a location and scan again before preparing a review." :
@@ -27,10 +27,5 @@ struct CleanupReviewButton: View {
     private var sourceUnavailable: Bool {
         guard let locationIssue else { return false }
         return locationIssue.root == store.status?.last?.root
-    }
-
-    private func canPrepare(on client: EbbClient) -> Bool {
-        store.client === client && store.cleanupReviewScope == scope && store.canReviewCleanupFindings &&
-            (checkedIDs == nil || checkedIDs == store.selectedFindings)
     }
 }
