@@ -12,9 +12,17 @@ struct HistoryComparisonPanel: View {
         return source.contains(current)
     }
 
+    private func coverage(for key: HistoryComparisonKey, diff: DiffResponse?) -> ScanComparisonCoverage? {
+        guard let source = key.source, key.from != key.to,
+              let from = diff?.from ?? snapshots.first(where: { $0.id == key.from && source.contains($0) }),
+              let to = diff?.to ?? snapshots.first(where: { $0.id == key.to && source.contains($0) }) else { return nil }
+        return ScanComparisonCoverage(from: from, to: to)
+    }
+
     var body: some View {
         let activeKey = key
         let diff = state.comparison(for: activeKey)
+        let coverage = coverage(for: activeKey, diff: diff)
         let rows = diff.map { HistoryChangeListing.rows(in: $0, query: state.filter, filter: state.changeFilter) } ?? []
         let loading = state.comparisonKey == activeKey && state.loading
         let error = state.comparisonKey == activeKey ? state.error : nil
@@ -51,17 +59,21 @@ struct HistoryComparisonPanel: View {
                             }
                         } else { ProgressView("Preparing comparison…").controlSize(.small) }
                     } else if rows.isEmpty {
-                        Text(state.filter.isEmpty && state.changeFilter == .all ? "No folder changes of 10 MB or more." : "No changes match this filter.")
+                        Text(emptyMessage(limited: coverage != nil))
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.muted)
                     }
                 }
             WorkspaceDivider()
             HStack(spacing: 14) {
-                Text(status(count: rows.count, loading: loading, failed: error != nil, hasResult: diff != nil))
+                Text(status(count: rows.count, loading: loading, failed: error != nil, hasResult: diff != nil, limited: coverage != nil))
                 Spacer(minLength: 10)
-                Text(currentSource ? "Changes of 10 MB or more" : store.status?.last == nil ? "Scan this source to browse its folders" : "Current scan is from another source")
-                    .lineLimit(1)
-                    .help(currentSource ? "Folder changes may overlap. Browse opens the current scan for this source." : "Copy location is available from a changed folder’s menu.")
+                if let coverage {
+                    ScanComparisonCoverageNote(title: coverage.title(from: "From", to: "To"))
+                } else {
+                    Text(currentSource ? "Changes of 10 MB or more" : store.status?.last == nil ? "Scan this source to browse its folders" : "Current scan is from another source")
+                        .lineLimit(1)
+                        .help(currentSource ? "Folder changes may overlap. Browse opens the current scan for this source." : "Copy location is available from a changed folder’s menu.")
+                }
                 Button {
                     if let selected { open(selected) }
                 } label: { Label("Open in Browse", systemImage: "arrow.right") }
@@ -71,11 +83,18 @@ struct HistoryComparisonPanel: View {
         }
     }
 
-    private func status(count: Int, loading: Bool, failed: Bool, hasResult: Bool) -> String {
+    private func emptyMessage(limited: Bool) -> String {
+        guard state.filter.isEmpty && state.changeFilter == .all else { return "No changes match this filter." }
+        return limited ? "No recorded differences of 10 MB or more." : "No folder changes of 10 MB or more."
+    }
+
+    private func status(count: Int, loading: Bool, failed: Bool, hasResult: Bool, limited: Bool) -> String {
         if loading { return "Comparing…" }
         if failed { return "Comparison unavailable" }
         if !hasResult { return store.client == nil ? "Not connected" : "Preparing comparison…" }
-        return "\(count.formatted()) \(count == 1 ? "folder change" : "folder changes")"
+        let unit = limited ? (count == 1 ? "recorded difference" : "recorded differences")
+            : (count == 1 ? "folder change" : "folder changes")
+        return "\(count.formatted()) \(unit)"
     }
 
     private func canOpen(_ path: String, comparison: HistoryComparisonKey) -> Bool {

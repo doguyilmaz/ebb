@@ -1,10 +1,49 @@
 import AppKit
+import EbbCore
 import SwiftUI
 import Testing
 @testable import EbbDesktop
 
 @MainActor
 struct HistoryWorkspaceLayoutTests {
+    @Test func coverageFollowsTheSelectedPairWithoutMovingTheNativeTable() throws {
+        let first = HistoryWorkspaceFixture.from
+        let second = HistoryWorkspaceFixture.to
+        let limited = Meta(id: first.id, time: first.time, root: first.root, scanned: first.scanned,
+            readCoverage: .init(skipped: 1))
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let store = HistoryWorkspaceFixture.store(variant: "normal")
+            let state = store.historyState
+            store.history = [second, limited]
+            var tableFrame: CGRect?
+            for (from, to, loading, label) in [
+                (limited, second, true, "From scan had gaps"),
+                (limited, second, false, "From scan had gaps"),
+                (second, limited, false, "To scan had gaps"),
+            ] {
+                (state.from, state.to) = (from.id, to.id)
+                state.comparisonKey = store.historyComparisonKey
+                state.loading = loading
+                state.diff = loading ? nil : DiffResponse(from: from, to: to)
+                let panel = HistoryComparisonPanel(store: store, state: state, snapshots: store.history)
+                let (host, window) = AppLibraryFixture.mount(panel.font(EbbTheme.body).foregroundStyle(EbbTheme.ink)
+                    .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                    size: CGSize(width: 900, height: 550), appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let table = try #require(AppLibraryFixture.views(host).compactMap { $0 as? HistoryChangesContainer }.first)
+                let frame = table.scroll.convert(table.scroll.bounds, to: host)
+                if let tableFrame { #expect(frame == tableFrame) }
+                else { tableFrame = frame }
+                let labels = [label, "Available files may differ between scans", "Open in Browse"]
+                    + (loading ? [] : ["No recorded differences"])
+                let frames = try RenderedViewText.frames(in: host, labels: labels)
+                for label in labels {
+                    #expect(host.bounds.insetBy(dx: -1, dy: -1).contains(try #require(frames[label], "\(label)")))
+                }
+            }
+        }
+    }
+
     @Test func fixedComparisonSpaceSurvivesDataLoadingFailureAndFilters() throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             var listHeight: CGFloat?

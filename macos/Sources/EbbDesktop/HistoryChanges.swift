@@ -3,6 +3,7 @@ import SwiftUI
 
 struct HistoryChanges: View {
     let diff: DiffResponse
+    let limitedCoverage: Bool
     let open: (String) -> Void
 
     var body: some View {
@@ -10,7 +11,8 @@ struct HistoryChanges: View {
         let rows = Array(allRows.prefix(40))
         let maximum = Double(max(1, rows.map { $0.delta.magnitude }.max() ?? 1))
         if rows.isEmpty {
-            Text("No folder changes of 10 MB or more.").foregroundStyle(EbbTheme.muted).padding(.vertical, 16)
+            Text(limitedCoverage ? "No recorded differences of 10 MB or more." : "No folder changes of 10 MB or more.")
+                .foregroundStyle(EbbTheme.muted).padding(.vertical, 16)
         } else {
             ForEach(rows, id: \.path) { change in
                 Button { open(change.path) } label: {

@@ -267,4 +267,52 @@ final class OverviewWindowLayoutTests: XCTestCase {
             try capture(host, name: "storage-scan-details-\(scheme == .dark ? "dark" : "light")")
         }
     }
+
+    func testScanDetailsSeparateCurrentCoverageFromTheComparisonWithoutMovingItsHeading() throws {
+        let size = CGSize(width: 1112, height: 704)
+        for scheme in [ColorScheme.light, .dark] {
+            let store = try OverviewFixture.store()
+            let original = try XCTUnwrap(store.status?.last)
+            let to = Meta(id: original.id, time: original.time, root: original.root, scanned: original.scanned,
+                onlineOnly: .init(files: 0, folders: 1), readCoverage: .init(skipped: 2))
+            let from = Meta(id: "earlier", time: "2026-11-14T12:00:00Z", root: to.root,
+                readCoverage: .init(skipped: 0, earlier: true))
+            store.status = Status(version: "0.8.448", scan: .init(running: false), last: to, defaultRoot: to.root,
+                fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true)
+            let changes = (1...40).map { row in
+                Change(path: to.root + "/Project \(row)", before: 50_000_000, delta: -50_000_000)
+            }
+            let anchors = ["Back to Storage", "Since the previous scan", "Open History", "Limited scan coverage", "2 read issues", "1 folder online-only"]
+            func measure(_ phase: OverviewReadPhase, _ diff: DiffResponse?) throws -> Data {
+                store.overviewReads[.comparison] = phase
+                store.latestDiff = diff
+                let (host, window) = AppLibraryFixture.mount(OverviewView(store: store, showDetails: true)
+                    .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper).environment(\.colorScheme, scheme),
+                    size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let warning = phase == .ready ? ["Both scans had gaps", "Available files may differ between scans", "Project 1"] : ["Comparing scans"]
+                let words = try RenderedViewText.frames(in: host, labels: anchors + warning)
+                for label in anchors + warning {
+                    XCTAssertTrue(host.bounds.insetBy(dx: -1, dy: -1).contains(try XCTUnwrap(words[label], label)))
+                }
+                if phase == .ready {
+                    let scrollers = SourcesFixture.views(host).compactMap { $0 as? NSScrollView }
+                    XCTAssertEqual(scrollers.count, 1)
+                    let scroll = try XCTUnwrap(scrollers.first)
+                    XCTAssertGreaterThan(scroll.contentSize.height, 260)
+                    XCTAssertLessThan(scroll.convert(scroll.bounds, to: host).maxY, try XCTUnwrap(words["Both scans had gaps"]).minY)
+                    try capture(host, name: "storage-scan-details-coverage-\(scheme == .dark ? "dark" : "light")")
+                }
+                // Compare the actual fixed header and both card headings. Vision
+                // can include the condition icon or misplace a multiline box.
+                let headerHeight: CGFloat = 150
+                let header = CGRect(x: 0, y: host.isFlipped ? 0 : size.height - headerHeight,
+                    width: size.width, height: headerHeight)
+                return try RenderedViewPixels.bytes(in: host, region: header)
+            }
+            let pending = try measure(.pending, nil)
+            let loaded = try measure(.ready, DiffResponse(from: from, to: to, changes: changes))
+            XCTAssertTrue(pending == loaded, "Loading the comparison must keep the header and its controls stationary")
+        }
+    }
 }
