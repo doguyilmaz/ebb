@@ -74,7 +74,8 @@ struct ContentsScrollAnchor: NSViewRepresentable {
         }
 
         private func ownsViewport(in store: EbbStore) -> Bool {
-            store.browsePath == path && store.exploreState.filter == filter && store.exploreState.folderOrder == sort.order
+            store.browsePath == path && store.exploreState.contentsFilter(at: path) == filter
+                && store.exploreState.folderOrder == sort.order
         }
     }
 }

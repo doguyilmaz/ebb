@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.468 /714** keeps Browse Contents queries with each folder. A new folder shows its own rows while back navigation restores the earlier query. The AppKit viewport remains mounted through the handoff and the current breadcrumb describes the location without reopening it. [Verification and comparison](qa/native-browse-folder-search-714.md).
+
 Checkpoint **0.8.467 /713** maps short and physical APFS journal paths back into the recorded tree. A previously omitted edit now matches a full scan, and the signed bound control retains the selected identity. The full Go suite also passes with an explicit `/private/tmp` directory. [Verification and comparison](qa/native-journal-paths-713.md).
 
 Checkpoint **0.8.466 /712** prepares the scan history with fewer node and path allocations. Seven paired signed-helper runs measured the stage in a deep fixture, and both builds loaded the mixed snapshots and returned the same exact changes. The wide workload confirms equivalent result and restore scope, with mixed full-scan timings. [Measurements and comparison](qa/native-history-scan-712.md).

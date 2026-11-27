@@ -14,7 +14,7 @@ struct ExploreFolderList: View {
     var body: some View {
         let base = store.browsePath
         let revision = store.resultsRevision
-        let filter = state.filter
+        let filter = state.contentsFilter(at: base)
         let sort = ContentsSort(order: state.folderOrder, unique: unique)
         let rows = state.contentsRows(root: root, at: base, sort: sort, filter: filter)
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
@@ -41,7 +41,14 @@ struct ExploreFolderList: View {
                     .accessibilityLabel("Sort contents · " + state.folderOrder.title)
                     .help(state.folderOrder.title).disabled(root == nil)
             }.frame(height: 24)
-            EbbSearchField(prompt: "Filter map contents", text: $state.filter).disabled(root == nil)
+            EbbSearchField(prompt: "Filter map contents", text: Binding(
+                get: { state.contentsFilter(at: base) },
+                set: { value in
+                    guard store.browsePath == base else { return }
+                    state.setContentsFilter(value, at: base)
+                }))
+                // Retire the AppKit field editor when a new folder arrives.
+                .id(base).disabled(root == nil)
             WorkspaceScrollView {
                 LazyVStack(spacing: 4) {
                     ForEach(rows) { entry in
@@ -83,7 +90,7 @@ struct ExploreFolderList: View {
             Spacer(minLength: 0)
             Button {
                 Task {
-                    guard store.canUseBrowseChart(at: base, revision: revision), state.filter == filter else { return }
+                    guard store.canUseBrowseChart(at: base, revision: revision), state.contentsFilter(at: base) == filter else { return }
                     await store.showFolderContents(base, matching: filter)
                 }
             } label: {

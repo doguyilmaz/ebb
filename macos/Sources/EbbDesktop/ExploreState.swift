@@ -30,7 +30,8 @@ final class ExploreState: ObservableObject {
     var tablePositions: [String: CGFloat] = [:]
     private var filteredTablePositions: [String: CGFloat] = [:]
     private var contentsPositions: [String: [ContentsSort: CGFloat]] = [:]
-    private var contentsPositionOrder: [String] = []
+    private var recentContentsFolders: [String] = []
+    @Published private var contentsFilters: [String: String] = [:]
     private var contentsProjection: ContentsProjection?
     @Published var filter = "" {
         didSet {
@@ -107,13 +108,28 @@ final class ExploreState: ObservableObject {
 
     func contentsPosition(for path: String, sort: ContentsSort) -> CGFloat { contentsPositions[path]?[sort] ?? 0 }
 
+    func contentsFilter(at path: String) -> String { contentsFilters[path] ?? "" }
+
+    func setContentsFilter(_ filter: String, at path: String) {
+        guard !path.isEmpty, contentsFilter(at: path) != filter else { return }
+        contentsFilters[path] = filter.isEmpty ? nil : filter
+        rememberContentsFolder(path)
+    }
+
     func rememberContentsPosition(_ position: CGFloat, at path: String, sort: ContentsSort) {
         guard !path.isEmpty, position.isFinite else { return }
         contentsPositions[path, default: [:]][sort] = max(0, position)
-        if contentsPositionOrder.last != path {
-            contentsPositionOrder.removeAll { $0 == path }
-            contentsPositionOrder.append(path)
-            if contentsPositionOrder.count > 24 { contentsPositions.removeValue(forKey: contentsPositionOrder.removeFirst()) }
+        rememberContentsFolder(path)
+    }
+
+    private func rememberContentsFolder(_ path: String) {
+        guard recentContentsFolders.last != path else { return }
+        recentContentsFolders.removeAll { $0 == path }
+        recentContentsFolders.append(path)
+        if recentContentsFolders.count > 24 {
+            let expired = recentContentsFolders.removeFirst()
+            contentsPositions.removeValue(forKey: expired)
+            if contentsFilters[expired] != nil { contentsFilters.removeValue(forKey: expired) }
         }
     }
 
@@ -127,7 +143,8 @@ final class ExploreState: ObservableObject {
         directoryLimit = 2000
         tablePositions.removeAll()
         contentsPositions.removeAll()
-        contentsPositionOrder.removeAll()
+        recentContentsFolders.removeAll()
+        contentsFilters.removeAll()
         contentsProjection = nil
         filter = ""
         detailTarget = nil

@@ -596,7 +596,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(ExplorerMode.sunburst.rawValue, forKey: "explore.mode")
-        store.exploreState.filter = "small"
+        store.exploreState.setContentsFilter("small", at: root)
         store.selectedPaths = [root + "/Keep.dat"]
         XCTAssertEqual(map.root.map { ExploreFolderEntry.listing(root: $0, base: root, query: "small", unique: false, order: .largest).count }, 0)
 
@@ -612,6 +612,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                                    client: ObjectIdentifier(client), source: .live(filter: "small", limit: 2000))
         XCTAssertEqual(store.exploreState.directory.response(for: query)?.items.map(\.path), [root + "/small"])
         XCTAssertEqual(store.exploreState.filter, "small")
+        XCTAssertEqual(store.exploreState.contentsFilter(at: root), "small")
         XCTAssertEqual(store.selectedPaths, [root + "/Keep.dat"])
         XCTAssertEqual(store.slice, map)
         XCTAssertEqual(try panelEdges(in: host), edges)

@@ -6,6 +6,90 @@ import XCTest
 
 @MainActor
 final class ExploreFolderListLayoutTests: XCTestCase {
+    func testOpeningAnotherMapKeepsEachFoldersOwnContentsSearch() async throws {
+        let parent = try OverviewFixture.map(), path = parent.path + "/Projects"
+        let child = try JSONDecoder().decode(DiskSlice.self, from: Data(#"""
+        {"path":"/SampleDisk/Projects","root":{"id":12,"name":"Projects","kind":0,"alloc":4200000000,"unique":4200000000,"files":2,"children":[
+        {"id":13,"name":"Drawing notes.txt","kind":1,"alloc":1200000000,"unique":1200000000,"files":1},
+        {"id":14,"name":"Spec archive.zip","kind":1,"alloc":3000000000,"unique":3000000000,"files":1}]}}
+        """#.utf8))
+        let suite = "ebb.contents-folder-search." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(ExplorerMode.treemap.rawValue, forKey: "explore.mode")
+
+        for dark in [false, true] {
+            let store = try OverviewFixture.store()
+            store.section = .explore
+            store.slice = parent
+            store.selectedPaths = [path]
+            let view = ExploreView(store: store).defaultAppStorage(defaults).buttonStyle(EbbButtonStyle())
+                .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1112, height: 704),
+                appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+
+            func field() throws -> NSSearchField {
+                try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            }
+            func settle() async {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                host.layoutSubtreeIfNeeded()
+            }
+            func type(_ text: String, in field: NSSearchField) throws {
+                field.stringValue = text
+                XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(field.action), to: field.target, from: field))
+            }
+            let parentField = try field()
+            let oldAction = try XCTUnwrap(parentField.action), oldTarget = parentField.target
+            let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
+            let viewportFrame = viewport.convert(viewport.bounds, to: host)
+            try type("Projects", in: parentField)
+            await settle()
+            store.pendingFolderPath = path
+            await settle()
+            XCTAssertTrue(try field() === parentField)
+            XCTAssertEqual(parentField.stringValue, "Projects", "The retained parent still owns the search while loading")
+
+            store.slice = child
+            store.pendingFolderPath = nil
+            await settle()
+            if let directory = ProcessInfo.processInfo.environment["EBB_LANDING_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let name = "browse-folder-search-child-\(dark ? "dark" : "light").png"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+            }
+            let childField = try field()
+            XCTAssertEqual(childField.stringValue, "", "A new folder starts with an unfiltered list")
+            let rows = try RenderedViewText.frames(in: host, labels: ["Drawing notes.txt", "Spec archive.zip"],
+                region: CGRect(x: 718, y: 202, width: 366, height: 410))
+            XCTAssertNotNil(rows["Drawing notes.txt"])
+            XCTAssertNotNil(rows["Spec archive.zip"])
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === viewport })
+            XCTAssertEqual(viewport.convert(viewport.bounds, to: host), viewportFrame)
+            XCTAssertFalse(childField === parentField)
+            XCTAssertNil(parentField.target)
+
+            parentField.stringValue = "Retired query"
+            _ = NSApp.sendAction(oldAction, to: oldTarget, from: parentField)
+            await settle()
+            XCTAssertEqual(childField.stringValue, "")
+            try type("Spec", in: childField)
+            await settle()
+            store.slice = parent
+            await settle()
+            XCTAssertEqual(try field().stringValue, "Projects")
+            store.slice = child
+            await settle()
+            XCTAssertEqual(try field().stringValue, "Spec")
+            XCTAssertEqual(store.exploreState.filter, "", "Contents editing leaves the file-list query alone")
+            XCTAssertEqual(store.selectedPaths, [path])
+        }
+    }
+
     func testContentsRemembersEachFolderViewportAndStartsNewFoldersAtTheTop() async throws {
         let store = try OverviewFixture.store()
         let parent = "/SampleDisk", child = "/SampleDisk/Work"
@@ -50,15 +134,15 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         await settle()
         XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1)
 
-        store.exploreState.filter = "File 2"
+        store.exploreState.setContentsFilter("File 2", at: parent)
         await settle()
         XCTAssertTrue(try scroll() === contents)
         XCTAssertEqual(clip.bounds.minY, 0, accuracy: 1, "Start each filter at its first result")
         clip.scroll(to: CGPoint(x: 0, y: 155)); contents.reflectScrolledClipView(clip)
-        store.exploreState.filter = "No matching filename"
+        store.exploreState.setContentsFilter("No matching filename", at: parent)
         await settle()
         XCTAssertEqual(clip.bounds.minY, 0, accuracy: 1)
-        store.exploreState.filter = ""
+        store.exploreState.setContentsFilter("", at: parent)
         await settle()
         XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1, "Filtering should preserve the full list's viewport")
 
@@ -137,7 +221,7 @@ final class ExploreFolderListLayoutTests: XCTestCase {
             let ready = try RenderedViewText.frames(in: host, labels: ["Open file list"])
             let open = try XCTUnwrap(ready["Open file list"])
 
-            store.exploreState.filter = "Q3 Board Deck — FINAL (revised) v12"
+            store.exploreState.setContentsFilter("Q3 Board Deck — FINAL (revised) v12", at: "/SampleDisk")
             await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
             host.layoutSubtreeIfNeeded()
             XCTAssertTrue(SourcesFixture.views(host).contains { $0 === scroll })

@@ -28,12 +28,16 @@ struct FolderBreadcrumbs: View {
         }.font(.system(size: 13)).help(path)
     }
 
-    private func crumb(_ item: FolderBreadcrumb, current: Bool) -> some View {
-        Button { open(item.path) } label: {
-            Text(item.name).lineLimit(1).truncationMode(.middle)
-                .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder private func crumb(_ item: FolderBreadcrumb, current: Bool) -> some View {
+        let label = Text(item.name).lineLimit(1).truncationMode(.middle)
+            .fixedSize(horizontal: false, vertical: true)
+        if current {
+            label.font(.system(size: 13, weight: .medium)).foregroundStyle(EbbTheme.ink)
+                .help(item.path).accessibilityLabel("Current folder " + item.path)
+        } else {
+            Button { open(item.path) } label: { label }
+                .buttonStyle(.borderless).foregroundStyle(EbbTheme.muted)
+                .help(item.path).accessibilityLabel("Open " + item.path)
         }
-            .buttonStyle(.borderless).foregroundStyle(current ? EbbTheme.ink : EbbTheme.muted)
-            .help(item.path).accessibilityLabel("Open " + item.path)
     }
 }
