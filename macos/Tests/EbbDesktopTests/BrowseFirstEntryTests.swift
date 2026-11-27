@@ -956,6 +956,10 @@ final class BrowseFirstEntryTests: XCTestCase {
             let table = try XCTUnwrap(table(in: host))
             let initial = try panelEdges(in: host)
             let oldMap = try XCTUnwrap(store.slice)
+            let footer = CGRect(x: 88, y: host.isFlipped ? host.bounds.height - 36 : 0, width: 450, height: 36)
+            let initialFooter = try RenderedViewPixels.bytes(in: host, region: footer)
+            let footerWords = try RenderedViewText.frames(in: host, labels: ["Scan location"], region: footer)
+            XCTAssertNotNil(footerWords["Scan location"])
             let draft = root + "/" + filename
             store.selectedPaths = [draft]
             let oldDirectory = store.exploreState.directory.latest?.query
@@ -973,6 +977,8 @@ final class BrowseFirstEntryTests: XCTestCase {
             }
             XCTAssertEqual(store.slice?.path, destination)
             XCTAssertFalse(table.isEnabled)
+            XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: footer) == initialFooter,
+                "The status bar must stay anchored to scan-wide totals while a different folder opens.")
             XCTAssertTrue(store.stayInBrowseFileFolder(root, cancelling: destination, request: request))
             if let oldDirectory { store.exploreState.restoreDirectoryAfterCancelling(to: oldDirectory) }
             if let oldFiles { store.exploreState.restoreLargeFilesAfterCancelling(to: oldFiles) }

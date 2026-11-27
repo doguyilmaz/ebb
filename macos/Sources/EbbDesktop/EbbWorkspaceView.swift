@@ -227,14 +227,13 @@ private struct WorkspaceStatusLocation: View {
         return store.status?.scan.root ?? store.status?.defaultRoot
     }
 
-    private var statusPath: String? {
-        if store.section == .explore, !store.browsePath.isEmpty { return store.browsePath }
-        return store.status?.last?.root
-    }
+    private var statusPath: String? { store.status?.last?.root }
 
     private var statusLocation: String {
-        if let pending = store.pendingFolderPath { return "Opening " + DiskFormat.locationName(pending) }
-        if let statusPath { return DiskFormat.locationName(statusPath) }
+        if let statusPath {
+            let name = DiskFormat.locationName(statusPath)
+            return store.displayedSection == .explore ? "Scan location · " + name : name
+        }
         if let notice = live.notice { return notice.summary }
         return live.stopped ? "Scan stopped" : "Ready to scan"
     }
