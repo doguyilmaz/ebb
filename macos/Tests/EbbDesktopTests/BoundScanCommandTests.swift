@@ -120,6 +120,26 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test func aSpecificCustomFolderRefusalLeavesTheSavedLocationUsable() async throws {
+        for (path, failure) in [("/Volumes/Read-only archive", ScanLocationFailure.identityUnavailable),
+                                ("/Volumes/Workspace/Online documents", .onlineOnly)] {
+            try await fixture { store, _, token in
+                let previous = store.status?.last
+                await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                    data: try JSONSerialization.data(withJSONObject: ["code": failure.rawValue, "error": "Fixture refusal"]))
+                await store.scan(root: path, bindChosenLocation: true)
+                let notice = try #require(store.liveScan.notice)
+                #expect(notice.unavailableLocation == path && notice.locationFailure == failure && notice.needsLocationChoice)
+                #expect(store.status?.last == previous && !store.savedLocationNeedsChoice && store.error == nil)
+                let requests = await ReviewFixtureTransport.shared.requests(token)
+                #expect(requests.map(\.path) == ["/api/v1/storage/selection"])
+                let request = try #require(requests.first)
+                let body = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+                #expect(body["reportLocationReason"] as? Bool == true)
+            }
+        }
+    }
+
     @Test func rejectedSavedScanDisablesLiveActionsUntilTheSameIdentityIsVerified() async throws {
         for matches in [true, false] {
             try await fixture { store, _, token in

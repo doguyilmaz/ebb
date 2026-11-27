@@ -19,6 +19,7 @@ struct WorkspaceContextBar: View {
     private var active: Bool { scanRunning || live.command.isPending }
     private var root: String {
         if case .starting(_, let root) = live.command { return root }
+        if !scanRunning, let diagnosed = live.displayedNotice?.diagnosedLocation { return diagnosed }
         return (model.status?.scan.running == true ? model.status?.scan.root : nil) ?? model.status?.last?.root ?? model.status?.defaultRoot ?? ""
     }
     private var subtitle: String {

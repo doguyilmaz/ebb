@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -21,13 +22,14 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 		Path                   string `json:"path"`
 		ExpectedObjectIdentity string `json:"expectedObjectIdentity,omitempty"`
 		ExpectedRootIdentity   string `json:"expectedRootIdentity,omitempty"`
+		ReportLocationReason   bool   `json:"reportLocationReason,omitempty"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
 	}
 	identity, err := walk.CaptureScanRootIdentity(r.Context(), req.Path)
 	if err != nil {
-		return nil, coded(http.StatusConflict, "scan-location-unavailable", "this location could not be bound for scanning; check its availability and choose it again")
+		return nil, storageSelectionError(err, req.ReportLocationReason)
 	}
 	// Match the catalog observation before passing the captured identity on to
 	// scan admission. The identity is from the same descriptor in both checks.
@@ -41,4 +43,16 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 		Identity       string `json:"identity"`
 		ObjectIdentity string `json:"objectIdentity"`
 	}{req.Path, identity, parts[1] + ":" + parts[2]}, nil
+}
+
+func storageSelectionError(err error, reportReason bool) error {
+	if reportReason {
+		switch {
+		case errors.Is(err, walk.ErrScanRootDataless):
+			return coded(http.StatusConflict, "scan-location-online-only", "Download this folder in Finder before scanning it.")
+		case errors.Is(err, walk.ErrScanRootNoVolumeID):
+			return coded(http.StatusConflict, "scan-location-identity-unavailable", "This disk did not supply a verifiable identity. Choose another location.")
+		}
+	}
+	return coded(http.StatusConflict, "scan-location-unavailable", "this location could not be bound for scanning; check its availability and choose it again")
 }

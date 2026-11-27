@@ -6,5 +6,10 @@ typedef struct {
     unsigned char volume[16];
 } ebb_scan_root;
 
+enum {
+    EBB_SCAN_ROOT_DATALESS = -1,
+    EBB_SCAN_ROOT_NO_VOLUME_ID = -2,
+};
+
 int ebb_scan_root_open(const char *path, int metadata_only);
 int ebb_scan_root_stat(int fd, ebb_scan_root *out);

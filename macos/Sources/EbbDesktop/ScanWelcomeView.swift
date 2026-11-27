@@ -26,7 +26,7 @@ struct ScanWelcomeView: View {
     private var location: String {
         if case .starting(_, let root) = live.command { return root }
         if store.scanRunning, let root = store.status?.scan.root { return root }
-        if case .locationUnavailable(let path?) = live.notice { return path }
+        if let path = live.notice?.unavailableLocation { return path }
         return live.firstScanLocation?.path ?? store.status?.defaultRoot ?? "/System/Volumes/Data"
     }
 
@@ -56,7 +56,7 @@ struct ScanWelcomeView: View {
                     if let feedback {
                         Text(feedback).font(EbbTheme.caption).monospacedDigit().lineLimit(1)
                             .foregroundStyle(live.notice == nil && !locationNeedsChoice ? EbbTheme.secondary : EbbTheme.orange)
-                            .help(feedback)
+                            .help(live.notice?.detail ?? feedback)
                     }
                 }.frame(height: 40).padding(.top, 19)
 

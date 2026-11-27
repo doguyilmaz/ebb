@@ -182,9 +182,9 @@ final class StoragePickerLayoutTests: XCTestCase {
         let folder = try XCTUnwrap(catalog.folders.first)
         let id = StoragePickerSource.folder(folder).id
         for scheme in [ColorScheme.light, .dark] {
-            func panel(unavailable: Bool) -> some View {
+            func panel(unavailable: Bool, advice: String? = nil) -> some View {
                 StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(id), checking: false,
-                    unavailableIDs: unavailable ? [id] : [], actionMessage: nil, busy: false,
+                    unavailableIDs: unavailable ? [id] : [], actionMessage: advice, busy: false,
                     refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
                 .environment(\.colorScheme, scheme)
             }
@@ -211,6 +211,16 @@ final class StoragePickerLayoutTests: XCTestCase {
                 host.cacheDisplay(in: host.bounds, to: bitmap)
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
                     to: URL(fileURLWithPath: directory).appendingPathComponent("storage-picker-unavailable-\(scheme).png"))
+            }
+
+            for (failure, advice) in [(ScanLocationFailure.onlineOnly, "Download this folder in Finder"),
+                                      (.identityUnavailable, "Choose another location")] {
+                host.rootView = AnyView(panel(unavailable: true, advice: failure.advice).frame(width: 740, height: 548))
+                host.layoutSubtreeIfNeeded()
+                let specific = try RenderedViewText.frames(in: host, labels: [advice, "Choose folder"])
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(specific[advice], advice)))
+                XCTAssertEqual(try XCTUnwrap(specific["Choose folder"]).midY,
+                               try XCTUnwrap(before["Choose folder"]).midY, accuracy: 1)
             }
         }
     }

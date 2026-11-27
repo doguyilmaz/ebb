@@ -2,12 +2,38 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/storage"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
+
+func TestStorageSelectionReportsSpecificNativeFailuresOnlyWhenRequested(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code string
+	}{
+		{walk.ErrScanRootDataless, "scan-location-online-only"},
+		{walk.ErrScanRootNoVolumeID, "scan-location-identity-unavailable"},
+		{errors.New("metadata could not be opened"), "scan-location-unavailable"},
+	} {
+		for _, report := range []bool{false, true} {
+			want := "scan-location-unavailable"
+			if report {
+				want = tc.code
+			}
+			var response *httpError
+			err := storageSelectionError(fmt.Errorf("capture: %w", tc.err), report)
+			if !errors.As(err, &response) || response.status != http.StatusConflict || response.code != want {
+				t.Fatalf("report=%v, capture=%v: expected %s, got %+v", report, tc.err, want, response)
+			}
+		}
+	}
+}
 
 func TestStorageLocationsReturnsDisplayOnlyCatalog(t *testing.T) {
 	c := newClient(t)

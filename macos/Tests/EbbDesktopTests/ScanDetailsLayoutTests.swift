@@ -6,6 +6,40 @@ import XCTest
 
 @MainActor
 final class ScanDetailsLayoutTests: XCTestCase {
+    func testSpecificRefusalNamesTheAttemptedLocationAndLabelsTheSavedCheck() throws {
+        let store = EbbStore()
+        let saved = "/Volumes/Studio Drive"
+        let rejected = "/Volumes/Travel Vault"
+        store.status = Status(version: "0.8.12", scan: ScanState(running: false),
+            last: Meta(id: "layout", time: "2026-11-14T12:00:00Z", root: saved, rootIdentity: "saved-id"),
+            defaultRoot: saved, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
+        let endpoint = try XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1"))
+        store.connection = .ready(try EbbClient(baseURL: endpoint, token: "scan-location-layout"))
+        store.engineCapabilities.insert("bound-scan-update-v1")
+        store.liveScan.notice = .locationUnavailable(rejected, failure: .identityUnavailable)
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let bar = WorkspaceContextBar(store: store).background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (header, window) = AppLibraryFixture.mount(bar, size: CGSize(width: 400, height: 52), appearance: appearance)
+            defer { window.contentView = nil }
+            let status = try RenderedViewText.frames(in: header,
+                labels: ["Travel Vault", "Studio Drive", "Disk identity unavailable"])
+            XCTAssertNotNil(status["Travel Vault"])
+            XCTAssertNil(status["Studio Drive"])
+            XCTAssertNotNil(status["Disk identity unavailable"])
+
+            let details = ScanDetailsView(store: store, root: rejected, chooseLocation: {})
+                .background(EbbTheme.paper).environment(\.colorScheme, scheme)
+            let (inspector, inspectorWindow) = AppLibraryFixture.mount(details,
+                size: NSHostingView(rootView: details).fittingSize, appearance: appearance)
+            defer { inspectorWindow.contentView = nil }
+            let actions = try RenderedViewText.frames(in: inspector, labels: ["Travel Vault", "Check saved location", "verifiable identity"])
+            for label in ["Travel Vault", "Check saved location", "verifiable identity"] {
+                XCTAssertTrue(inspector.bounds.contains(try XCTUnwrap(actions[label], label)))
+            }
+        }
+    }
+
     func testUnavailableLocationKeepsItsPathAndRecoveryVisibleInBothAppearances() throws {
         let store = EbbStore()
         let root = "/Volumes/Studio Drive"

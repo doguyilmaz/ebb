@@ -76,7 +76,7 @@ final class StoragePickerState: ObservableObject {
         defer { if selectionRequest == current { checking = false } }
         do {
             let request = StorageSelectionRequest(path: selected.path, expectedObjectIdentity: selected.objectIdentity,
-                expectedRootIdentity: selected.rootIdentity)
+                expectedRootIdentity: selected.rootIdentity, reportLocationReason: true)
             let captured: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
             try Task.checkCancellation()
             guard selectionRequest == current else { return }
@@ -101,8 +101,10 @@ final class StoragePickerState: ObservableObject {
             } else if case EbbClientError.http(_, _, let code) = error, code == "scan-location-changed" {
                 selectedID = nil
                 actionMessage = "This location changed. Refresh and choose it again."
-            } else if case EbbClientError.http(_, _, let code) = error, code == "scan-location-unavailable" {
+            } else if case EbbClientError.http(_, _, let code) = error,
+                      code == "scan-location-unavailable" || ScanLocationFailure(code: code) != nil {
                 unavailableIDs.insert(selected.id)
+                actionMessage = ScanLocationFailure(code: code)?.advice
             } else { actionMessage = "Couldn’t verify this location. Check access, then refresh and try again." }
         }
     }

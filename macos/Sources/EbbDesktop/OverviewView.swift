@@ -141,7 +141,7 @@ struct OverviewView: View {
         let current = canOpen()
         let issue = savedLocationIssue.flatMap { $0.root == snapshot.root ? $0 : nil }
         let needsLocationChoice = issue != nil || scanNotice?.needsLocationChoice == true
-        let sourceUnavailable = issue != nil || scanNotice == .locationUnavailable(snapshot.root)
+        let sourceUnavailable = issue != nil || scanNotice?.unavailableLocation == snapshot.root
         let canCheckConnection = issue?.canRecheck == true && store.engineCapabilities.contains("bound-scan-root-v1")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 24) {

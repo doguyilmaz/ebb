@@ -33,7 +33,7 @@ extension EbbStore {
 
     var savedLocationNeedsChoice: Bool {
         guard let root = status?.last?.root else { return false }
-        return currentSavedLocationIssue != nil || liveScan.notice == .locationUnavailable(root)
+        return currentSavedLocationIssue != nil || liveScan.notice?.unavailableLocation == root
     }
 
     func resetSavedLocationCheck(keeping issue: SavedLocationIssue? = nil) {
@@ -85,7 +85,7 @@ extension EbbStore {
                 if issue == nil {
                     unmountedScanVolumes = unmountedScanVolumes.filter { !contains(saved.root, inVolume: $0) }
                     exploreState.invalidateDirectory()
-                    if liveScan.notice == .locationUnavailable(saved.root) { liveScan.notice = nil }
+                    if liveScan.notice?.unavailableLocation == saved.root { liveScan.notice = nil }
                     liveScan.savedLocationIssue = nil
                 } else if issue == .changed(saved.root) {
                     liveScan.savedLocationIssue = issue
@@ -93,7 +93,7 @@ extension EbbStore {
             } else if liveScan.savedLocationIssue == nil, let issue {
                 liveScan.savedLocationIssue = issue
             } else if issue == nil, liveScan.savedLocationIssue == nil,
-                      earlierNotice == .locationUnavailable(saved.root), liveScan.notice == earlierNotice {
+                      earlierNotice?.unavailableLocation == saved.root, liveScan.notice == earlierNotice {
                 liveScan.notice = nil
             }
         }

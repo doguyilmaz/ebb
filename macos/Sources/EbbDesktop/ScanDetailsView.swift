@@ -27,13 +27,13 @@ struct ScanDetailsView: View {
                     Text(progress.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.muted).lineLimit(3).truncationMode(.middle)
                 }
             } else if let notice = live.displayedNotice {
-                let issue = store.currentSavedLocationIssue.flatMap { notice == .locationUnavailable($0.root) ? $0 : nil }
-                Text(issue?.title ?? notice.title).font(EbbTheme.heading)
-                if case .locationUnavailable(let path?) = notice, path != root {
+                let issue = store.currentSavedLocationIssue.flatMap { notice.unavailableLocation == $0.root ? $0 : nil }
+                Text(notice.locationFailure?.title ?? issue?.title ?? notice.title).font(EbbTheme.heading)
+                if let path = notice.unavailableLocation, path != root {
                     Text(path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(path)
                 }
-                Text(issue?.canRecheck == true
+                Text(notice.locationFailure == nil && issue?.canRecheck == true
                      ? "Your saved scan is available. Reconnect this location and check its connection."
                      : notice.detail)
                     .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
@@ -62,7 +62,9 @@ struct ScanDetailsView: View {
                 Divider()
                 let saved = store.status?.last
                 let needsFullScan = saved?.rootIdentity != nil && !store.supportsBoundChangeChecks
-                Button(needsFullScan ? "Scan saved location" : "Check for changes") {
+                let showsOtherLocation = live.displayedNotice?.diagnosedLocation.map { $0 != saved?.root } == true
+                let action = needsFullScan ? "Scan saved location" : showsOtherLocation ? "Check saved location" : "Check for changes"
+                Button(action) {
                     Task { await store.scanSavedLocation(full: needsFullScan) }
                 }.disabled(store.working || saved == nil)
                 Text(needsFullScan ? "Verifies the saved location and reads every accessible folder again."

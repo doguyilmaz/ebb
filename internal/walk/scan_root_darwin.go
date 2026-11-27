@@ -30,7 +30,13 @@ func scanRootOpen(path string, metadata bool) (int, error) {
 
 func scanRootIdentity(fd int) (string, uint64, error) {
 	var value C.ebb_scan_root
-	if code := C.ebb_scan_root_stat(C.int(fd), &value); code != 0 {
+	switch code := C.ebb_scan_root_stat(C.int(fd), &value); code {
+	case 0:
+	case C.EBB_SCAN_ROOT_DATALESS:
+		return "", 0, ErrScanRootDataless
+	case C.EBB_SCAN_ROOT_NO_VOLUME_ID:
+		return "", 0, ErrScanRootNoVolumeID
+	default:
 		return "", 0, syscall.Errno(code)
 	}
 	volume := C.GoBytes(unsafe.Pointer(&value.volume[0]), 16)

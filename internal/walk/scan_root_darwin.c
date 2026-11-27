@@ -19,7 +19,8 @@ int ebb_scan_root_open(const char *path, int metadata_only) {
 int ebb_scan_root_stat(int fd, ebb_scan_root *out) {
     struct stat st;
     if (fstat(fd, &st) != 0) return errno;
-    if (!S_ISDIR(st.st_mode) || (st.st_flags & SF_DATALESS)) return EINVAL;
+    if (!S_ISDIR(st.st_mode)) return ENOTDIR;
+    if (st.st_flags & SF_DATALESS) return EBB_SCAN_ROOT_DATALESS;
     struct attrlist attrs = {0};
     attrs.bitmapcount = ATTR_BIT_MAP_COUNT;
     attrs.commonattr = ATTR_CMN_RETURNED_ATTRS;
@@ -29,11 +30,14 @@ int ebb_scan_root_stat(int fd, ebb_scan_root *out) {
         attribute_set_t returned;
         unsigned char uuid[16];
     } data = {0};
-    if (fgetattrlist(fd, &attrs, &data, sizeof data, FSOPT_PACK_INVAL_ATTRS) != 0) return errno;
-    if (data.length != sizeof data || !(data.returned.volattr & ATTR_VOL_UUID)) return ENOTSUP;
+    if (fgetattrlist(fd, &attrs, &data, sizeof data, FSOPT_PACK_INVAL_ATTRS) != 0) {
+        const int error = errno;
+        return error == ENOTSUP || error == EOPNOTSUPP ? EBB_SCAN_ROOT_NO_VOLUME_ID : error;
+    }
+    if (data.length != sizeof data || !(data.returned.volattr & ATTR_VOL_UUID)) return EBB_SCAN_ROOT_NO_VOLUME_ID;
     unsigned char nonzero = 0;
     for (int i = 0; i < 16; i++) nonzero |= data.uuid[i];
-    if (!nonzero) return ENOTSUP;
+    if (!nonzero) return EBB_SCAN_ROOT_NO_VOLUME_ID;
     *out = (ebb_scan_root){.device = st.st_dev, .inode = st.st_ino, .generation = st.st_gen};
     memcpy(out->volume, data.uuid, sizeof out->volume);
     return 0;

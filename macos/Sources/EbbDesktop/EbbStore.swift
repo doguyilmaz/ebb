@@ -401,7 +401,8 @@ final class EbbStore: ObservableObject {
         do {
             if bindChosenLocation {
                 busyAction = "Checking location…"
-                let selection: StorageSelection = try await client.post("/storage/selection", body: StorageSelectionRequest(path: location), timeout: 12)
+                let request = StorageSelectionRequest(path: location, reportLocationReason: true)
+                let selection: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
                 guard self.client === client, !Task.isCancelled else { return }
                 guard selection.path == location, !selection.identity.isEmpty, selection.identity.count <= 160 else {
                     error = "This location couldn’t be verified. Choose it again."
@@ -428,9 +429,10 @@ final class EbbStore: ObservableObject {
             }
         } catch EbbClientError.http(let status, _, _) where requiresBinding && (status == 404 || status == 405) {
             if self.client === client, !Task.isCancelled { error = "Update the background service before scanning this location. Your previous results are still available." }
-        } catch EbbClientError.http(_, _, let code) where requiresBinding && (code == "scan-location-changed" || code == "scan-location-unavailable") {
+        } catch EbbClientError.http(_, _, let code) where requiresBinding &&
+                    (code == "scan-location-changed" || code == "scan-location-unavailable" || ScanLocationFailure(code: code) != nil) {
             guard self.client === client, !Task.isCancelled else { return }
-            liveScan.notice = .locationUnavailable(location)
+            liveScan.notice = .locationUnavailable(location, failure: ScanLocationFailure(code: code))
             if let saved = status?.last, saved.root == location, markSavedLocationUnavailable(saved),
                saved != previous || saved.rootIdentity != identity {
                 checkSavedLocation(on: client, recovering: .unavailable(saved.root))

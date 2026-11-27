@@ -7,11 +7,15 @@ struct StorageLocationPicker: View {
     @StateObject private var state = StoragePickerState()
     @State private var reload = UUID()
 
+    private var locationAdvice: String? {
+        state.actionMessage ?? (state.selectedID == nil ? store.liveScan.notice?.locationFailure?.advice : nil)
+    }
+
     var body: some View {
         StoragePickerPanel(phase: state.phase, selectedID: $state.selectedID, checking: state.checking,
             refreshing: state.refreshing, selectionReady: state.prepared != nil, unmountedVolumes: state.unmountedVolumes,
             unavailableIDs: state.unavailableIDs,
-            actionMessage: state.actionMessage, busy: store.working,
+            actionMessage: locationAdvice, busy: store.working,
             refresh: { reload = UUID() }, cancel: { store.showStoragePicker = false },
             chooseFolder: { store.pendingStorageAction = .chooseFolder; store.showStoragePicker = false },
             scan: {

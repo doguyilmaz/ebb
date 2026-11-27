@@ -8,6 +8,8 @@ import (
 
 var ErrScanRootChanged = errors.New("the selected scan location changed or is no longer available; choose it again")
 var ErrScanRootBindingUnsupported = errors.New("this reader cannot bind a scan to the selected location")
+var ErrScanRootDataless = errors.New("the selected folder is online only")
+var ErrScanRootNoVolumeID = errors.New("the selected volume did not provide a verifiable identity")
 var ErrBoundUpdateNeedsFull = errors.New("a changed folder needs a full scan")
 
 // CaptureScanRootIdentity observes the actual directory and volume identity.

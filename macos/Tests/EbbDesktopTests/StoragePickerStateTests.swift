@@ -49,8 +49,11 @@ final class StoragePickerStateTests: XCTestCase {
         let captures = requests.filter { $0.method == "POST" }
         XCTAssertEqual(captures.count, 2)
         for capture in captures {
-            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: capture.body) as? [String: String])
-            XCTAssertEqual(body, ["path": folder.path, "expectedObjectIdentity": folder.objectIdentity!])
+            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: capture.body) as? [String: Any])
+            XCTAssertEqual(body["path"] as? String, folder.path)
+            XCTAssertEqual(body["expectedObjectIdentity"] as? String, folder.objectIdentity)
+            XCTAssertEqual(body["reportLocationReason"] as? Bool, true)
+            XCTAssertEqual(body.count, 3)
         }
         let writes = await ReviewFixtureTransport.shared.writes(token)
         XCTAssertEqual(writes, ["selection", "selection"])
@@ -292,6 +295,33 @@ final class StoragePickerStateTests: XCTestCase {
         await transport.unregister(token)
     }
 
+    func testOnlineOnlyCaptureShowsDownloadAdviceAndRequiresFreshVerification() async throws {
+        let token = "ebb.storage-online-folder.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let catalog = try StoragePickerFixture.data(cleanupProtected: true)
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+            data: Data(#"{"code":"scan-location-online-only","error":"became a placeholder"}"#.utf8))
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.selected, folder)
+        XCTAssertEqual(state.actionMessage, "Download this folder in Finder, then choose it again.")
+        XCTAssertEqual(state.unavailableIDs, [folder.id])
+        XCTAssertNil(state.preparedSelection(client: client))
+        await state.inspectSelection(client: client)
+        let attempts = await transport.writes(token)
+        XCTAssertEqual(attempts, ["selection"])
+        await state.load(client: client)
+        XCTAssertNil(state.actionMessage)
+        XCTAssertNil(state.preparedSelection(client: client))
+        await transport.unregister(token)
+    }
+
     func testAbsentEjectedVolumeStillRefreshesOnMountAndNeedsAnExplicitNewChoice() async throws {
         let token = "ebb.storage-absent-volume.\(UUID())"
         let transport = ReviewFixtureTransport.shared
@@ -351,8 +381,11 @@ final class StoragePickerStateTests: XCTestCase {
         let captures = requests.filter { $0.method == "POST" }
         XCTAssertEqual(captures.count, 2)
         for request in captures {
-            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.body) as? [String: String])
-            XCTAssertEqual(body, ["path": disk.path, "expectedRootIdentity": listedIdentity])
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+            XCTAssertEqual(body["path"] as? String, disk.path)
+            XCTAssertEqual(body["expectedRootIdentity"] as? String, listedIdentity)
+            XCTAssertEqual(body["reportLocationReason"] as? Bool, true)
+            XCTAssertEqual(body.count, 3)
         }
         await ReviewFixtureTransport.shared.unregister(token)
     }

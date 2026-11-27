@@ -23,8 +23,9 @@ struct StoragePickerPanel: View {
         if checking { return "Checking this location…" }
         if refreshing { return "Refreshing locations…" }
         if selectedAvailability == .disconnected { return "Disk disconnected. Reconnect it or choose another location." }
+        if let actionMessage { return actionMessage }
         if selectedAvailability == .unavailable { return "Location unavailable. Refresh when it’s available again." }
-        return actionMessage ?? phase.status
+        return phase.status
     }
 
     var body: some View {
