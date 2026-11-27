@@ -141,24 +141,38 @@ struct ExploreView: View {
             }.frame(height: 52)
             HStack(spacing: 10) {
                 ExplorerModePicker(selection: $mode).fixedSize(horizontal: true, vertical: false)
-                let openingPath = graphMode ? (root != nil ? store.pendingFolderPath : nil)
-                    : (fileReadPendingForAnotherFolder ? targetPath : nil)
-                let opening = graphMode && store.expandedChart == nil ? store.cancellableBrowseOpening : nil
-                let stayHere = graphMode ? opening.map { request in { store.cancelBrowseOpening(request) } }
-                    : stayInDisplayedFileFolder
-                ExplorerNavigationFeedback(path: openingPath,
-                    failure: graphMode ? (root != nil ? state.folderFailure : nil) : fileOpeningFailure,
-                    retry: graphMode ? open : retryFileOpening,
-                    staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading,
-                    stayHere: stayHere, isFileFailure: !graphMode)
                 if graphMode {
+                    let opening = store.expandedChart == nil ? store.cancellableBrowseOpening : nil
+                    ExplorerNavigationFeedback(path: root != nil ? store.pendingFolderPath : nil,
+                        failure: root != nil ? state.folderFailure : nil, retry: open,
+                        staleMapPath: store.browseChartIsStale ? path : nil, isLoading: store.loading,
+                        stayHere: opening.map { request in { store.cancelBrowseOpening(request) } })
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
                 } else {
-                    fileSearchField
+                    fileNavigationControls
                 }
             }.frame(height: 36)
         }.padding(.bottom, 6).frame(height: StorageWorkspaceLayout.headerHeight)
+    }
+
+    private var fileNavigationControls: some View {
+        let failure = fileOpeningFailure
+        let stayHere = stayInDisplayedFileFolder
+        return ZStack(alignment: .trailing) {
+            HStack(spacing: 10) {
+                ExplorerNavigationFeedback(path: fileReadPendingForAnotherFolder ? targetPath : nil,
+                    failure: nil, retry: retryFileOpening, stayHere: stayHere, isFileFailure: true)
+                fileSearchField
+            }
+            .opacity(failure == nil ? 1 : 0)
+            .allowsHitTesting(failure == nil)
+            .accessibilityHidden(failure != nil)
+            if let failure {
+                ExplorerNavigationFeedback(path: nil, failure: failure, retry: retryFileOpening,
+                    stayHere: stayHere, isFileFailure: true)
+            }
+        }
     }
 
     private var fileSearchField: some View {

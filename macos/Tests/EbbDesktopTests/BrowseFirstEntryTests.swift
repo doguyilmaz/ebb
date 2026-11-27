@@ -1217,11 +1217,21 @@ final class BrowseFirstEntryTests: XCTestCase {
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame, endpoint)
             try render(host, stage: "failed-file-open-" + endpoint)
             let feedback = try RenderedViewText.frames(in: host,
-                labels: ["open Ar", "Stay here", "Retry"],
+                labels: ["Archive Studio", "Stay here", "Retry", "Filter this folder"],
                 region: CGRect(x: 84, y: 55, width: 960, height: 54))
-            XCTAssertNotNil(feedback["open Ar"], endpoint)
-            XCTAssertNotNil(feedback["Stay here"], endpoint)
-            XCTAssertNotNil(feedback["Retry"], endpoint)
+            XCTAssertNil(feedback["Filter this folder"], endpoint)
+            let name = try XCTUnwrap(feedback["Archive Studio"], endpoint)
+            let stay = try XCTUnwrap(feedback["Stay here"], endpoint)
+            let retry = try XCTUnwrap(feedback["Retry"], endpoint)
+            XCTAssertLessThan(name.maxX, stay.minX, endpoint)
+            // Vision can extend the recognized boxes into the gap between controls.
+            let boundary = ceil((stay.maxX + retry.minX) / 2)
+            let actions = stay.union(retry).insetBy(dx: -4, dy: -4)
+            let stayInk = try RenderedViewPixels.inkBounds(in: host, region: CGRect(
+                x: actions.minX, y: actions.minY, width: boundary - actions.minX, height: actions.height))
+            let retryInk = try RenderedViewPixels.inkBounds(in: host, region: CGRect(
+                x: boundary, y: actions.minY, width: actions.maxX - boundary, height: actions.height))
+            XCTAssertGreaterThanOrEqual(retryInk.minX - stayInk.maxX, 4, endpoint)
 
             let request = store.pages.request
             XCTAssertTrue(store.stayInBrowseFileFolder(root, cancelling: destination, request: request))
