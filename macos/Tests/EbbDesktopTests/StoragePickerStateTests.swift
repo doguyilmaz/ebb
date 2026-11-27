@@ -18,6 +18,31 @@ final class StoragePickerStateTests: XCTestCase {
         XCTAssertNil(store.pendingStorageAction)
     }
 
+    func testSyncedFolderHandoffRequiresAnAdmittedConnectionAndKeepsItsOwner() async throws {
+        let (original, originalSession) = try client("original-picker")
+        let (replacement, replacementSession) = try client("replacement-picker")
+        defer { originalSession.invalidateAndCancel(); replacementSession.invalidateAndCancel() }
+        let store = EbbStore()
+        store.connection = .ready(original)
+        store.showStoragePicker = true
+        store.requestSyncedFolderChoice(using: original)
+        XCTAssertNil(store.pendingStorageAction)
+        XCTAssertTrue(store.showStoragePicker)
+
+        store.engineCapabilities = ["bound-scan-root-v1", "settings-compare-v1", "protected-scan-settings-v1"]
+        store.requestSyncedFolderChoice(using: original)
+        guard case .chooseSyncedFolder(let owner) = store.pendingStorageAction else {
+            return XCTFail("A supported synced-folder action must survive dismissal")
+        }
+        XCTAssertTrue(owner === original)
+        XCTAssertFalse(store.showStoragePicker)
+
+        store.connection = .ready(replacement)
+        store.finishStoragePickerDismissal()
+        XCTAssertNil(store.pendingStorageAction)
+        await store.stop()
+    }
+
     private func client(_ token: String) throws -> (EbbClient, URLSession) {
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [ReviewURLProtocol.self]
         let session = URLSession(configuration: config)

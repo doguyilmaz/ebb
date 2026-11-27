@@ -475,20 +475,29 @@ final class EbbStore: ObservableObject {
         } catch { if self.client === client, !Task.isCancelled { self.error = error.localizedDescription } }
     }
 
-    func browseForScan() async {
+    func browseForScan(protectingFolder: Bool = false) async {
         guard !working, let owner = client else { return }
+        if protectingFolder && !supportsKeepingScanFolder {
+            error = "Update the background service to scan a synced folder with protection."
+            return
+        }
         let picker = NSOpenPanel()
         picker.canChooseDirectories = true
         picker.canChooseFiles = false
         picker.allowsMultipleSelection = false
-        picker.prompt = "Scan folder"
-        let protection = supportsKeepingScanFolder ? ScanFolderProtectionView() : nil
+        if protectingFolder {
+            picker.prompt = "Protect and scan"
+            picker.message = "Choose the local folder used by your sync app. ebb saves a cleanup protection rule before scanning."
+        } else {
+            picker.prompt = "Scan folder"
+        }
+        let protection = supportsKeepingScanFolder && !protectingFolder ? ScanFolderProtectionView() : nil
         if let protection {
             picker.accessoryView = protection
             picker.isAccessoryViewDisclosed = true
         }
         guard await picker.begin() == .OK, let url = picker.url, client === owner, !Task.isCancelled else { return }
-        await scan(root: url.path, bindChosenLocation: true, keepChosenLocation: protection?.keepsFolder == true)
+        await scan(root: url.path, bindChosenLocation: true, keepChosenLocation: protectingFolder || protection?.keepsFolder == true)
     }
 
     func openFolder(_ requestedPath: String) async {

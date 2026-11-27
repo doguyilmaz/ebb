@@ -76,6 +76,35 @@ final class StoragePickerLayoutTests: XCTestCase {
         }
     }
 
+    func testSyncedFolderChoiceFitsBesideTheOtherActionsInBothAppearances() throws {
+        let catalog = try StoragePickerFixture.catalog(cleanupProtected: true)
+        for scheme in [ColorScheme.light, .dark] {
+            let view = StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(nil),
+                checking: false, actionMessage: nil, busy: false, refresh: {}, cancel: {},
+                chooseFolder: { XCTFail("Rendering must not open Finder") },
+                chooseSyncedFolder: { XCTFail("Rendering must not open Finder") }, scan: { XCTFail("Rendering must not start a scan") })
+                .environment(\.colorScheme, scheme)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = ["Choose folder", "Choose synced folder", "Cancel", "Scan location"]
+            let footer = CGRect(x: 0, y: host.isFlipped ? 470 : 0, width: 740, height: 78)
+            let frames = try RenderedViewText.frames(in: host, labels: labels, region: footer)
+            let buttons = try labels.map { try XCTUnwrap(frames[$0], $0) }
+            for button in buttons {
+                XCTAssertTrue(host.bounds.contains(button))
+                XCTAssertEqual(button.midY, buttons[0].midY, accuracy: 3)
+            }
+            for (left, right) in zip(buttons, buttons.dropFirst()) { XCTAssertLessThan(left.maxX, right.minX) }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let url = URL(fileURLWithPath: directory).appendingPathComponent("synced-folder-\(scheme == .dark ? "dark" : "light").png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: url)
+            }
+        }
+    }
+
     func testLongLocationListReachesItsLastRowWithoutMovingActions() throws {
         let catalog = try StoragePickerFixture.catalog(count: 80)
         func panel(_ phase: StoragePickerPhase) -> StoragePickerPanel {

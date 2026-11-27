@@ -13,6 +13,7 @@ struct StoragePickerPanel: View {
     let refresh: () -> Void
     let cancel: () -> Void
     let chooseFolder: () -> Void
+    var chooseSyncedFolder: (() -> Void)? = nil
     let scan: () -> Void
     @State var showingDetails = false
 
@@ -61,6 +62,11 @@ struct StoragePickerPanel: View {
             }.frame(height: 34)
             HStack(spacing: 10) {
                 Button("Choose folder…", action: chooseFolder).disabled(busy)
+                if let chooseSyncedFolder {
+                    Button("Choose synced folder…", action: chooseSyncedFolder).disabled(busy)
+                        .help("Scan a custom sync location and save a rule that keeps its files out of cleanup.")
+                        .accessibilityHint("Saves a cleanup protection rule before scanning the folder you choose.")
+                }
                 Spacer()
                 Button(showingDetails ? "Back to locations" : "Cancel") {
                     if showingDetails { showingDetails = false } else { cancel() }

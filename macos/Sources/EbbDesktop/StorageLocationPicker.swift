@@ -12,6 +12,11 @@ struct StorageLocationPicker: View {
         state.actionMessage ?? (state.selectedID == nil ? store.liveScan.notice?.locationFailure?.advice : nil)
     }
 
+    private var chooseSyncedFolder: (() -> Void)? {
+        guard let owner = store.client, store.supportsKeepingScanFolder else { return nil }
+        return { store.requestSyncedFolderChoice(using: owner) }
+    }
+
     var body: some View {
         StoragePickerPanel(phase: state.phase, selectedID: $state.selectedID, checking: state.checking,
             refreshing: state.refreshing, selectionReady: state.prepared != nil, unmountedVolumes: state.unmountedVolumes,
@@ -19,6 +24,7 @@ struct StorageLocationPicker: View {
             actionMessage: locationAdvice, busy: store.working,
             refresh: { reload = UUID() }, cancel: { store.showStoragePicker = false },
             chooseFolder: { store.pendingStorageAction = .chooseFolder; store.showStoragePicker = false },
+            chooseSyncedFolder: chooseSyncedFolder,
             scan: {
                 guard !store.working else { return }
                 scanAttempt = state.scanAttempt(client: store.client)

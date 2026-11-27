@@ -190,6 +190,12 @@ extension EbbStore {
         }
     }
 
+    func requestSyncedFolderChoice(using owner: EbbClient) {
+        guard showStoragePicker, client === owner, !working, supportsKeepingScanFolder else { return }
+        pendingStorageAction = .chooseSyncedFolder(owner)
+        showStoragePicker = false
+    }
+
     func finishStoragePickerDismissal() {
         guard let action = pendingStorageAction else { return }
         pendingStorageAction = nil
@@ -197,6 +203,8 @@ extension EbbStore {
         case .scan(let selection, let owner):
             Task { if client === owner { await scan(root: selection.path, full: true, expectedRootIdentity: selection.identity) } }
         case .chooseFolder: Task { await browseForScan() }
+        case .chooseSyncedFolder(let owner):
+            Task { if client === owner { await browseForScan(protectingFolder: true) } }
         }
     }
 }
