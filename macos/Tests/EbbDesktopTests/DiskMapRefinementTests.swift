@@ -55,7 +55,7 @@ struct DiskMapRefinementTests {
     }
 
     @Test func rectangularMapsUseDistinctFolderTintsForMatchingDescendants() throws {
-        let folders = ["Delivery", "Editorial", "Visuals"]
+        let folders = ["Delivery", "Editorial", "Visuals", "Audio", "Photography", "Source", "Drafts", "Research"]
         let nodes = folders.enumerated().map { index, name in
             ["id": index + 2, "name": name, "kind": 0, "alloc": 300, "unique": 300, "files": 3,
              "children": (1...3).map { file in
@@ -63,10 +63,13 @@ struct DiskMapRefinementTests {
                   "alloc": 100, "unique": 100, "files": 1, "modified": 1_700_000_000] as [String: Any]
              }] as [String: Any]
         }
-        let projects: [String: Any] = ["id": 1, "name": "Projects", "kind": 0, "alloc": 900, "unique": 900, "files": 9, "children": nodes]
-        let reference: [String: Any] = ["id": 5, "name": "Reference.pdf", "kind": 1, "alloc": 300, "unique": 300, "files": 1]
+        let bytes = folders.count * 300
+        let projects: [String: Any] = ["id": 1, "name": "Projects", "kind": 0, "alloc": bytes, "unique": bytes,
+                                      "files": folders.count * 3, "children": nodes]
+        let reference: [String: Any] = ["id": 99, "name": "Reference.pdf", "kind": 1, "alloc": 300, "unique": 300, "files": 1]
         let root = try JSONDecoder().decode(DiskNode.self, from: JSONSerialization.data(withJSONObject: [
-            "id": 0, "name": "Studio", "kind": 0, "alloc": 1200, "unique": 1200, "files": 10, "children": [projects, reference]
+            "id": 0, "name": "Studio", "kind": 0, "alloc": bytes + 300, "unique": bytes + 300,
+            "files": folders.count * 3 + 1, "children": [projects, reference]
         ]))
         let base = "/Studio"
         for size in [CGSize(width: 615, height: 510), CGSize(width: 805, height: 575)] {
@@ -89,8 +92,33 @@ struct DiskMapRefinementTests {
                     let filePaths = folderPaths.map { $0 + "/Frame-1.mov" }
                     let folderFills = try folderPaths.map(color)
                     let fileFills = try filePaths.map(color)
+                    if size.width == 615, let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                        let window = NSWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+                        window.appearance = view.appearance
+                        window.contentView = view
+                        defer { window.contentView = nil }
+                        window.layoutIfNeeded()
+                        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+                        view.cacheDisplay(in: view.bounds, to: bitmap)
+                        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                        let filename = "folder-tints-\(mode.rawValue)-\(dark ? "dark" : "light").png"
+                        try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent(filename))
+                    }
                     #expect(Set(folderFills).count == folders.count)
                     #expect(Set(fileFills).count == folders.count)
+                    if mode == .icicle, size.height == 575 {
+                        for path in filePaths {
+                            let index = try #require(view.regions.firstIndex { $0.part.path == path })
+                            let layer = view.regionLayers[index]
+                            let name = try #require(layer.nameText)
+                            let amount = try #require(layer.sizeText)
+                            #expect(!name.isHidden && !amount.isHidden)
+                            #expect(name.string as? String == "Frame-1.mov")
+                            #expect(name.fontSize == 12 && amount.alignmentMode == .right)
+                            #expect(view.regions[index].shapeBounds.contains(name.frame))
+                            #expect(view.regions[index].shapeBounds.contains(amount.frame))
+                        }
+                    }
                     #expect(try Set((1...3).map { try color(folderPaths[0] + "/Frame-\($0).mov") }).count == 3)
                     #expect(view.regions.filter { $0.part.depth > 1 }.allSatisfy { $0.part.colorIndex == 0 })
                     let builds = view.geometryBuilds

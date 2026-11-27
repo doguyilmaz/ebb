@@ -11,7 +11,8 @@ struct DiskMapRectangularPalette {
         let treatment: Treatment
     }
 
-    private static let folderAccents = [0, 1, 2, 4]
+    // Keep the first groups familiar, then spread sibling tints across the palette.
+    private static let folderAccents = [0, 1, 2, 4, 3, 6, 8, 11, 5, 7, 9, 10]
     private static let folderFileShades: [CGFloat] = [0.04, 0.15, 0.27, 0.10]
     private static let branchFileSwatches: [(accent: Int, shade: CGFloat)] = [(0, 0.04), (2, 0.22), (5, 0.11), (3, 0.32)]
     private var fills: [Key: NSColor] = [:]

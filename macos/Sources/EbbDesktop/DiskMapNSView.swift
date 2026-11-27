@@ -350,7 +350,7 @@ final class DiskMapNSView: NSView {
     private func updateAccessibility() {
         retireAccessibility(); accessibilityChanged = false
         accessibleRegions = regions.map { region in
-            let action = DiskMapAction(generation: generation, key: region.part.layerKey)
+            let action = DiskMapAction(generation: generation, item: region.part.hoverItem)
             let element = DiskMapAccessibilityElement { [weak self] in self?.perform(action, keyboard: true) }
             let summary = region.part.node.isMapSummary
             let enabled = isInteractive && (region.part.node.kind < 3 || summary && showContents != nil)

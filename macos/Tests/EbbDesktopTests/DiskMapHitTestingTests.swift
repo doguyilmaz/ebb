@@ -18,7 +18,7 @@ final class DiskMapHitTestingTests: XCTestCase {
         let folder = try XCTUnwrap(view.region(at: CGPoint(x: 780, y: first.shapeBounds.midY)))
         var opened: String?
         view.open = { opened = $0 }
-        view.perform(.init(generation: view.generation, key: view.regions[folder].part.layerKey), keyboard: false)
+        view.perform(.init(generation: view.generation, item: view.regions[folder].part.hoverItem), keyboard: false)
         XCTAssertEqual(opened, "/DenseMap/Workspace-1")
 
         view.setFrameSize(CGSize(width: 800, height: 1200))
@@ -29,7 +29,7 @@ final class DiskMapHitTestingTests: XCTestCase {
         XCTAssertLessThan(parent.shapeBounds.width, view.bounds.width * 0.3)
         let parentHit = try XCTUnwrap(view.region(at: CGPoint(x: parent.shapeBounds.midX, y: parent.shapeBounds.midY)))
         opened = nil
-        view.perform(.init(generation: view.generation, key: view.regions[parentHit].part.layerKey), keyboard: false)
+        view.perform(.init(generation: view.generation, item: view.regions[parentHit].part.hoverItem), keyboard: false)
         XCTAssertEqual(opened, "/DenseMap/Workspace-1")
         let leaf = try XCTUnwrap(view.regions.first { $0.part.path == "/DenseMap/Workspace-1/Project-1.bin" })
         XCTAssertGreaterThan(leaf.shapeBounds.width, view.bounds.width * 0.7)
@@ -38,7 +38,7 @@ final class DiskMapHitTestingTests: XCTestCase {
         let file = try XCTUnwrap(view.region(at: CGPoint(x: leaf.shapeBounds.midX, y: leaf.shapeBounds.midY)))
         var inspected: String?
         view.inspect = { inspected = $0 }
-        view.perform(.init(generation: view.generation, key: view.regions[file].part.layerKey), keyboard: false)
+        view.perform(.init(generation: view.generation, item: view.regions[file].part.hoverItem), keyboard: false)
         XCTAssertEqual(inspected, leaf.part.path)
     }
 
@@ -80,7 +80,7 @@ final class DiskMapHitTestingTests: XCTestCase {
                 let hit = try XCTUnwrap(view.region(at: center))
                 var opened: String?
                 view.open = { opened = $0 }
-                view.perform(.init(generation: view.generation, key: view.regions[hit].part.layerKey), keyboard: false)
+                view.perform(.init(generation: view.generation, item: view.regions[hit].part.hoverItem), keyboard: false)
                 XCTAssertEqual(opened, "/Projects/Design")
             }
         }

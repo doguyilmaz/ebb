@@ -77,7 +77,7 @@ extension DiskMapNSView {
         guard readyForInteraction, event.clickCount <= 1 else { return }
         window?.makeFirstResponder(self)
         let point = convert(event.locationInWindow, from: nil)
-        if let index = region(at: point) { perform(DiskMapAction(generation: generation, key: regions[index].part.layerKey), keyboard: false) }
+        if let index = region(at: point) { perform(DiskMapAction(generation: generation, item: regions[index].part.hoverItem), keyboard: false) }
         else if let configuration, configuration.mode == .sunburst, configuration.canGoUp,
                 hypot(point.x - bounds.midX, point.y - bounds.midY) < max(1, min(bounds.width, bounds.height) / 2 - 18) * 0.34 {
             goUp(generation: generation, keyboard: false)
@@ -98,15 +98,15 @@ extension DiskMapNSView {
         open(parent)
     }
     private func currentPart(_ action: DiskMapAction) -> DiskChartPart? {
-        guard readyForInteraction, action.generation == generation else { return nil }
-        return regions.first { $0.part.layerKey == action.key }?.part
+        guard readyForInteraction, action.generation == generation, let index = hoverIndices[action.item] else { return nil }
+        return regions[index].part
     }
 
     func contextMenu(_ event: NSEvent) -> NSMenu? {
         guard let index = region(at: convert(event.locationInWindow, from: nil)) else { return nil }
         let part = regions[index].part
         let menu = NSMenu()
-        let target = DiskMapAction(generation: generation, key: part.layerKey)
+        let target = DiskMapAction(generation: generation, item: part.hoverItem)
         func addItem(_ title: String, action: Selector, command: Any) {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = self
@@ -164,7 +164,7 @@ extension DiskMapNSView {
         switch event.keyCode {
         case 123, 126: highlight(max(0, (hovered ?? 1) - 1), animated: false, controlsCursor: false)
         case 124, 125: if !regions.isEmpty { highlight(min(regions.count - 1, (hovered ?? -1) + 1), animated: false, controlsCursor: false) }
-        case 36: if let hovered { perform(DiskMapAction(generation: generation, key: regions[hovered].part.layerKey), keyboard: true) }
+        case 36: if let hovered { perform(DiskMapAction(generation: generation, item: regions[hovered].part.hoverItem), keyboard: true) }
         case 49:
             guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   let hovered, regions.indices.contains(hovered), regions[hovered].part.node.kind < 3 else { return false }

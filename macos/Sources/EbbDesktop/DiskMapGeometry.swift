@@ -64,7 +64,8 @@ enum DiskMapGeometry {
             let left = CGFloat(part.depth - 1) * ancestorWidth
             let right = isBranch ? CGFloat(part.depth) * ancestorWidth : bounds.maxX
             let rect = CGRect(x: left, y: y, width: right - left, height: height).insetBy(dx: inset, dy: inset)
-            let labelInset: CGFloat = rect.height < 36 ? 2 : 8
+            // Thin lanes keep their existing tile gaps and use a tighter text inset.
+            let labelInset: CGFloat = rect.height < 24 ? 1 : rect.height < 36 ? 2 : 8
             return DiskMapRegion(part: part, shape: CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil),
                                  labelRect: rect.insetBy(dx: 10, dy: labelInset), showsSize: rect.height > 50, isBranch: isBranch)
         }

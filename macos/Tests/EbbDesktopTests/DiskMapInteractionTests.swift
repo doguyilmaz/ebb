@@ -19,7 +19,7 @@ struct DiskMapInteractionTests {
             let summaries = view.regions.filter { $0.part.node.isMapSummary }
             #expect(summaries.count == 2)
             for region in summaries {
-                view.perform(.init(generation: view.generation, key: region.part.layerKey), keyboard: false)
+                view.perform(.init(generation: view.generation, item: region.part.hoverItem), keyboard: false)
                 let element = try #require(elements(view).first { $0.accessibilityLabel()?.hasPrefix(region.part.node.mapTitle + ",") == true })
                 #expect(element.accessibilityPerformPress())
             }
@@ -40,7 +40,7 @@ struct DiskMapInteractionTests {
         var browsed: String?
         view.showContents = { browsed = $0 }; view.layoutSubtreeIfNeeded()
         let region = try #require(view.regions.first { $0.part.node.kind == summary.kind })
-        view.perform(.init(generation: view.generation, key: region.part.layerKey), keyboard: false)
+        view.perform(.init(generation: view.generation, item: region.part.hoverItem), keyboard: false)
         #expect(browsed == "/SampleDisk/Work")
     }
 
@@ -267,7 +267,7 @@ struct DiskMapInteractionTests {
             let child = try #require(view.renderingLayer(for: "/SampleDisk/Work/report.bin") as? DiskMapLayer)
             view.highlight(index, animated: !keyboard)
             if keyboard { #expect(view.handleKey(try key(36))) }
-            else { view.perform(.init(generation: view.generation, key: view.regions[index].part.layerKey), keyboard: false) }
+            else { view.perform(.init(generation: view.generation, item: view.regions[index].part.hoverItem), keyboard: false) }
             view.configure(try workConfiguration(reduceMotion: false)); view.layoutSubtreeIfNeeded()
             #expect(view.renderingLayer(for: "/SampleDisk/Work/report.bin") === child)
             if keyboard {

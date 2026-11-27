@@ -17,6 +17,16 @@ final class DiskMapResponseMeasurements: XCTestCase {
                 view.highlight(index % view.regions.count, controlsCursor: false)
                 checksum += view.hovered ?? 0
             }
+            let actions = view.regions.filter { $0.part.node.kind < 3 }.map {
+                DiskMapAction(generation: view.generation, item: $0.part.hoverItem)
+            }
+            var actionChecksum = 0
+            view.open = { actionChecksum += $0.utf8.count }
+            view.inspect = view.open
+            try sample("mapAction", mode: mode, count: 2_000) { index in
+                view.perform(actions[index % actions.count], keyboard: false)
+            }
+            XCTAssertGreaterThan(actionChecksum, 0)
             XCTAssertEqual(view.geometryBuilds, builds)
             try sample("byteLabel", mode: mode, count: 600) { index in
                 checksum += DiskFormat.bytes(UInt64(index + 1) * 1_234_567).count

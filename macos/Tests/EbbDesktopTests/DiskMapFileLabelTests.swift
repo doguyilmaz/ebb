@@ -59,7 +59,7 @@ struct DiskMapFileLabelTests {
             #expect(view.toolTip?.hasSuffix("\n" + path) == true)
             var inspected: String?
             view.inspect = { inspected = $0 }
-            view.perform(.init(generation: view.generation, key: view.regions[index].part.layerKey), keyboard: false)
+            view.perform(.init(generation: view.generation, item: view.regions[index].part.hoverItem), keyboard: false)
             #expect(inspected == path)
         }
     }
