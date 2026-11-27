@@ -254,27 +254,33 @@ final class AppReviewPresentationTests: XCTestCase {
             })
             scroll.contentView.scroll(to: CGPoint(x: 0, y: 54))
             scroll.reflectScrolledClipView(scroll.contentView)
-            let offset = scroll.documentVisibleRect.minY
-            XCTAssertGreaterThan(offset, 20)
             try await Task.sleep(for: .milliseconds(20))
-            XCTAssertEqual(scroll.documentVisibleRect.minY, offset, accuracy: 1, "The scroll position must settle before switching")
+            XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 20)
+            let viewport = host.convert(scroll.bounds, from: scroll)
+            let rowLabels = ["Clip-2.mov", "Clip-3.mov", "Clip-4.mov"]
+            let beforeRows = try RenderedViewText.frames(in: host, labels: rowLabels, region: viewport)
+            XCTAssertEqual(beforeRows.count, rowLabels.count)
+            try recordReview(host, name: "app-review-before", scheme: scheme)
             try sendKey("2", code: 19, modifiers: .command, window: window)
             try await Task.sleep(for: .milliseconds(20))
             host.layoutSubtreeIfNeeded()
             XCTAssertEqual(try searchField("Find locations or evidence", in: host).stringValue, "Harbor Archive")
             XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["1 of 2 locations"])["1 of 2 locations"])
-            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
-                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-                host.cacheDisplay(in: host.bounds, to: bitmap)
-                let file = "app-review-retained-locations-\(scheme == .dark ? "dark" : "light").png"
-                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(file))
-            }
+            try recordReview(host, name: "app-review-retained-locations", scheme: scheme)
             try sendKey("\u{1b}", code: 53, window: window)
             try await Task.sleep(for: .milliseconds(20))
             host.layoutSubtreeIfNeeded()
             XCTAssertEqual(try searchField("Find a file or location", in: host).stringValue, "Studio Footage")
             XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
-            XCTAssertEqual(scroll.documentVisibleRect.minY, offset, accuracy: 1)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), viewport)
+            // Lazy stacks can revise estimated heights above the viewport.
+            // Measure the displayed rows rather than the document's clip origin.
+            let returnedRows = try RenderedViewText.frames(in: host, labels: rowLabels, region: viewport)
+            for label in rowLabels {
+                XCTAssertEqual(try XCTUnwrap(returnedRows[label], label).midY,
+                               try XCTUnwrap(beforeRows[label], label).midY, accuracy: 2, label)
+            }
+            try recordReview(host, name: "app-review-returned", scheme: scheme)
             try search("", using: find)
             host.layoutSubtreeIfNeeded()
             try sendKey("\r", code: 36, window: window)
@@ -285,6 +291,14 @@ final class AppReviewPresentationTests: XCTestCase {
             let controlWrites = await ReviewFixtureTransport.shared.writes(token)
             XCTAssertEqual(controlWrites, ["approve", "execute"])
         }
+    }
+
+    private func recordReview(_ host: NSView, name: String, scheme: ColorScheme) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let file = "\(name)-\(scheme == .dark ? "dark" : "light").png"
+        try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(file))
     }
 
     private func sendKey(_ key: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [], window: NSWindow) throws {
