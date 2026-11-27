@@ -28,6 +28,7 @@ struct DuplicateComparisonPreviews: View {
                     DuplicatePreviewCard(request: request, kept: kept, previewHeight: height, cache: cache,
                         pdfPages: request.isPDF ? pages : nil,
                         linkedPeer: isLinked && showsPDFLink ? (kept ? comparedRequest : keptRequest) : nil,
+                        linkedPageStatus: isLinked && showsPDFLink ? pages.status : .idle,
                         viewportLink: showsPhotoLink ? inspection : nil)
                         .frame(width: width).id(request)
                 } else {
@@ -44,6 +45,7 @@ struct DuplicateComparisonPreviews: View {
                 ComparisonLinkButton(linked: isLinked, pdfPages: showsPDFLink) {
                     if isLinked {
                         linked = []
+                        pages.cancel()
                         inspection.unlink()
                     } else {
                         linked = pair
@@ -54,7 +56,14 @@ struct DuplicateComparisonPreviews: View {
             }
         }
         .onChange(of: pair) { updated in
-            if updated != linked && !linked.isEmpty { linked = []; inspection.unlink() }
+            if updated != linked && !linked.isEmpty {
+                linked = []
+                pages.cancel()
+                inspection.unlink()
+            }
+        }
+        .onChange(of: pages.status) { status in
+            if status == .copyChanged { linked = [] }
         }
     }
 

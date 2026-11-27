@@ -106,6 +106,118 @@ final class DuplicatePaginationTests: XCTestCase {
         XCTAssertNil(cache.preview(for: request.selectingPage(2)))
     }
 
+    func testLinkedTurnKeepsThePairOnTheLastVerifiedPageUntilBothCopiesAreReady() async throws {
+        let kept = request("kept.pdf")
+        let compared = request("compared.pdf", inode: 2)
+        let cache = DuplicatePreviewCache()
+        let first = try image()
+        let second = try pixels(image())
+        for request in [kept, compared] {
+            cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
+        }
+        let gate = DuplicatePreviewGate()
+        let source = DuplicatePreviewState(load: { _ in
+            .init(image: second, detail: "Page 2 of 3", pageCount: 3)
+        }, cache: cache, request: kept)
+        let peer = DuplicatePreviewState(load: { _ in try await gate.load() }, cache: cache, request: compared)
+        let link = DuplicatePDFPageLink()
+        link.attach(source, for: kept)
+        link.attach(peer, for: compared)
+        let sourceContent = source.contentID
+        let peerContent = peer.contentID
+
+        link.turn(from: kept, to: compared, page: 2)
+        await gate.waitUntilStarted()
+        let held = expectation(description: "Allow the first copy to finish while the other is held")
+        Task { @MainActor in await Task.yield(); held.fulfill() }
+        await fulfillment(of: [held], timeout: 3)
+        XCTAssertEqual(source.pageNumber, 1)
+        XCTAssertEqual(peer.pageNumber, 1)
+        XCTAssertEqual(source.contentID, sourceContent)
+        XCTAssertEqual(peer.contentID, peerContent)
+        XCTAssertEqual(link.status, .reading(2))
+
+        let failed = expectation(description: "The linked read reports one unavailable copy")
+        let failure = DuplicatePDFPageLink.Status.failed(page: 2, initiator: kept,
+            message: DuplicatePreviewError.unavailable.localizedDescription, canRetry: true)
+        let failureSubscription = link.$status.filter { $0 == failure }.sink { _ in failed.fulfill() }
+        await gate.fail(with: .unavailable)
+        await fulfillment(of: [failed], timeout: 3)
+        failureSubscription.cancel()
+        XCTAssertEqual(source.contentID, sourceContent)
+        XCTAssertEqual(peer.contentID, peerContent)
+        XCTAssertNil(cache.preview(for: kept.selectingPage(2)))
+
+        let completed = expectation(description: "Both copies open page 2 on retry")
+        let subscription = link.$status.filter { $0 == .idle }.sink { _ in completed.fulfill() }
+        link.turn(from: kept, to: compared, page: 2)
+        await gate.waitUntilStarted()
+        await gate.release(.init(image: second, detail: "Page 2 of 3", pageCount: 3))
+        await fulfillment(of: [completed], timeout: 3)
+        subscription.cancel()
+        XCTAssertEqual(source.pageNumber, 2)
+        XCTAssertEqual(peer.pageNumber, 2)
+        XCTAssertEqual(link.status, .idle)
+    }
+
+    func testLinkedTurnRetiresOnlyTheChangedCopy() async throws {
+        let kept = request("kept.pdf")
+        let compared = request("compared.pdf", inode: 2)
+        let cache = DuplicatePreviewCache()
+        let bitmap = try image()
+        let second = try pixels(image())
+        for request in [kept, compared] {
+            cache.insert(bitmap, detail: "Page 1 of 3", pageCount: 3, for: request)
+        }
+        let source = DuplicatePreviewState(load: { _ in .init(image: second, detail: "Page 2 of 3", pageCount: 3) },
+                                           cache: cache, request: kept)
+        let peer = DuplicatePreviewState(load: { _ in throw DuplicatePreviewError.changed }, cache: cache, request: compared)
+        let link = DuplicatePDFPageLink()
+        link.attach(source, for: kept)
+        link.attach(peer, for: compared)
+        let failed = expectation(description: "One copy changed after the search")
+        let subscription = link.$status.filter { $0 == .copyChanged }.sink { _ in failed.fulfill() }
+        link.turn(from: kept, to: compared, page: 2)
+        await fulfillment(of: [failed], timeout: 3)
+        subscription.cancel()
+        XCTAssertEqual(source.pageNumber, 1)
+        guard case let .ready(image, _) = source.phase else { return XCTFail("The verified first copy should stay open") }
+        XCTAssertTrue(image === bitmap)
+        guard case .failed(_, retry: nil) = peer.phase else { return XCTFail("The changed copy cannot stay on screen") }
+        XCTAssertNil(cache.preview(for: compared))
+        XCTAssertNil(cache.preview(for: kept.selectingPage(2)))
+    }
+
+    func testLinkingAlreadyAlignedPagesDoesNotInterruptTheOpenDetailRead() async throws {
+        let kept = request("kept.pdf")
+        let compared = request("compared.pdf", inode: 2)
+        let cache = DuplicatePreviewCache()
+        let bitmap = try image()
+        for request in [kept, compared] {
+            cache.insert(bitmap, detail: "Page 1 of 3", pageCount: 3, for: request)
+        }
+        let gate = DuplicatePreviewGate()
+        let source = DuplicatePreviewState(load: { request in
+            XCTAssertEqual(request.resolution, .inspection)
+            return try await gate.load()
+        }, cache: cache, request: kept)
+        let peer = DuplicatePreviewState(cache: cache, request: compared)
+        let link = DuplicatePDFPageLink()
+        link.attach(source, for: kept)
+        link.attach(peer, for: compared)
+        source.improveDetail()
+        await gate.waitUntilStarted()
+        link.align(keeping: kept, compared: compared)
+        XCTAssertTrue(source.isLoadingDetail)
+        XCTAssertEqual(peer.pageNumber, 1)
+        let finished = expectation(description: "The in-progress detail is published")
+        let observer = source.$isLoading.dropFirst().filter { !$0 }.sink { _ in finished.fulfill() }
+        await gate.release(.init(image: try pixels(bitmap), detail: "Page 1 of 3", pageCount: 3))
+        await fulfillment(of: [finished], timeout: 3)
+        observer.cancel()
+        XCTAssertNotNil(cache.preview(for: kept.selectingResolution(.inspection)))
+    }
+
     func testPendingPageKeepsTheVisibleImageAndOnlyCommitsItsNumberOnSuccess() async throws {
         let gate = DuplicatePreviewGate(), cache = DuplicatePreviewCache(), request = request(), first = try image()
         cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
@@ -245,6 +357,59 @@ final class DuplicatePaginationTests: XCTestCase {
                 for frame in [page, count] {
                     XCTAssertTrue(footer.contains(frame))
                     XCTAssertFalse(image.intersects(frame), "Pagination must have its own space inside the preview well")
+                }
+            }
+        }
+    }
+
+    func testLinkedReadAndRetryKeepTheSamePreviewAndControlsAtCompactWidth() throws {
+        let kept = request("kept.pdf")
+        let compared = request("compared.pdf", inode: 2)
+        let page = 12
+        let pending = DuplicatePDFPageLink.Status.reading(page)
+        let failure = DuplicatePDFPageLink.Status.failed(page: page, initiator: kept,
+            message: "The comparison copy is temporarily unavailable.", canRetry: true)
+        let width = 214.0
+        let height = 100.0
+        let cache = DuplicatePreviewCache()
+        let bitmap = try image()
+        for request in [kept, compared] {
+            cache.insert(bitmap, detail: "Page 11 of 120", pageCount: 120, for: request.selectingPage(11))
+        }
+
+        for dark in [false, true] {
+            var idleFrames: [CGRect] = []
+            for (status, identifier) in [(DuplicatePDFPageLink.Status.idle, "idle"), (pending, "reading"), (failure, "retry")] {
+                let content = HStack(spacing: 41) {
+                    DuplicatePreviewCard(request: kept, kept: true, previewHeight: height, cache: cache, linkedPeer: compared,
+                                         linkedPageStatus: status).frame(width: width)
+                    DuplicatePreviewCard(request: compared, kept: false, previewHeight: height, cache: cache, linkedPeer: kept,
+                                         linkedPageStatus: status).frame(width: width)
+                }
+                .font(EbbTheme.body).buttonStyle(EbbButtonStyle())
+                .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper)
+                let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                let (host, window) = AppLibraryFixture.mount(content, size: CGSize(width: 2 * width + 41, height: height),
+                                                             appearance: appearance)
+                defer { window.contentView = nil }
+                let frames = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateImageInspectionView }
+                    .map { $0.convert($0.bounds, to: host) }.sorted { $0.minX < $1.minX }
+                XCTAssertEqual(frames.count, 2)
+                XCTAssertTrue(frames.allSatisfy(host.bounds.contains))
+                if status == .idle { idleFrames = frames }
+                else { XCTAssertEqual(frames, idleFrames) }
+                if status == failure {
+                    let labels = try RenderedViewText.frames(in: host, labels: ["Page 12 unavailable", "Retry"])
+                    for label in ["Page 12 unavailable", "Retry"] {
+                        let frame = try XCTUnwrap(labels[label])
+                        XCTAssertLessThan(frame.maxX, width, "The notice must fit inside its own preview")
+                    }
+                }
+                if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+                    let image = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: image)
+                    let path = URL(fileURLWithPath: directory).appendingPathComponent("pdf-linked-\(identifier)-\(dark ? "dark" : "light").png")
+                    try XCTUnwrap(image.representation(using: .png, properties: [:])).write(to: path)
                 }
             }
         }

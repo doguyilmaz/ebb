@@ -24,12 +24,17 @@ struct PDFComparisonPreviewFrame {
     let pageCount: Int?
 
     init(_ preview: DuplicatePreview, request: DuplicatePreviewRequest) {
-        self.request = request
-        detail = preview.detail
-        pageCount = preview.pageCount
         let bitmap = NSBitmapImageRep(cgImage: preview.image)
-        image = NSImage(size: NSSize(width: preview.image.width, height: preview.image.height))
+        let image = NSImage(size: NSSize(width: preview.image.width, height: preview.image.height))
         image.addRepresentation(bitmap)
+        self.init(image: image, detail: preview.detail, pageCount: preview.pageCount, request: request)
+    }
+
+    init(image: NSImage, detail: String, pageCount: Int?, request: DuplicatePreviewRequest) {
+        self.image = image
+        self.detail = detail
+        self.pageCount = pageCount
+        self.request = request
     }
 }
 

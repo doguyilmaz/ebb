@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import EbbCore
 import EbbRuntime
@@ -76,6 +77,28 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
                 XCTAssertEqual(first.pageCount, 2)
                 let second = try await loader.load(previewRequest.selectingPage(2))
                 XCTAssertNotEqual(first.image.dataProvider?.data as Data?, second.image.dataProvider?.data as Data?)
+                let other = try XCTUnwrap(group.copies.first { copies.contains($0.path) })
+                let otherRequest = DuplicatePreviewRequest(path: other.path, logicalBytes: group.size, modified: other.mtime,
+                    resultTime: ready.result.time, stamp: other.stamp)
+                let otherFirst = try await loader.load(otherRequest)
+                let source = DuplicatePreviewState()
+                let peer = DuplicatePreviewState()
+                source.acceptVerifiedPDFFrame(.init(first, request: previewRequest))
+                peer.acceptVerifiedPDFFrame(.init(otherFirst, request: otherRequest))
+                let link = DuplicatePDFPageLink()
+                link.attach(source, for: previewRequest)
+                link.attach(peer, for: otherRequest)
+                let opened = expectation(description: "Both engine-stamped copies turn to the second page")
+                let observer = link.$status.dropFirst().filter { $0 == .idle }.sink { _ in opened.fulfill() }
+                link.turn(from: previewRequest, to: otherRequest, page: 2)
+                await fulfillment(of: [opened], timeout: 5)
+                observer.cancel()
+                for preview in [source, peer] {
+                    XCTAssertEqual(preview.pageNumber, 2)
+                    guard case let .ready(image, _) = preview.phase else { return XCTFail("The paired page did not open") }
+                    let pixels = (image.representations.first as? NSBitmapImageRep)?.cgImage?.dataProvider?.data as Data?
+                    XCTAssertEqual(pixels, second.image.dataProvider?.data as Data?)
+                }
             } else { XCTAssertEqual(first.detail, "768 × 768") }
             choices.kept[group.id] = keeper.path
             let archive = try XCTUnwrap(group.copies.first { archives.contains($0.path) })

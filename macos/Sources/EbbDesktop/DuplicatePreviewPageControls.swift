@@ -4,10 +4,11 @@ import SwiftUI
 struct DuplicatePreviewPageControls: View {
     @ObservedObject var preview: DuplicatePreviewState
     let role: String
+    var linkedRead = false
     let changePage: (Int) -> Void
     @State private var input = "1"
     @State private var invalid = false
-    private var changingPage: Bool { preview.isLoading && !preview.isLoadingDetail }
+    private var changingPage: Bool { linkedRead || (preview.isLoading && !preview.isLoadingDetail) }
 
     var body: some View {
         HStack(spacing: 8) {

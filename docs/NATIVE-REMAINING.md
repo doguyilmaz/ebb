@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.481 /727** turns linked Exact copies PDF pages together. The last verified pair remains in place during reads and temporary failures. A changed copy is retired without discarding the other preview. [Verification and comparison](qa/native-exact-pdf-linked-pages-727.md).
+
 Checkpoint **0.8.480 /726** adds **Needs attention** to mixed cleanup results. The filter combines with file search while totals and outcome controls stay in place. The signed helper refuses an exact target changed during review and restores the other thirteen files byte for byte after Trash. [Verification and comparison](qa/native-cleanup-attention-726.md).
 
 Checkpoint **0.8.479 /725** distinguishes stopping a Homebrew command from stopping the final inventory check. The named package retains its unverified result, and a fresh read can confirm the observed version without replaying the command. Both mounted appearances keep the same list frame. [Verification and comparison](qa/native-homebrew-stop-scope-725.md).

@@ -84,6 +84,49 @@ final class DuplicatePreviewState: ObservableObject {
         accept(frame.image, detail: frame.detail, pageCount: frame.pageCount, request: frame.request)
     }
 
+    func hasOpenPDF(_ request: DuplicatePreviewRequest) -> Bool {
+        request.isPDF && loadedRequest.map(document) == document(request) && pageCount != nil
+    }
+
+    func cachedLinkedPage(_ request: DuplicatePreviewRequest) -> PDFComparisonPreviewFrame? {
+        if let loadedRequest, loadedRequest.selectingResolution(.thumbnail) == request,
+           case let .ready(image, detail) = phase {
+            return .init(image: image, detail: detail, pageCount: pageCount, request: loadedRequest)
+        }
+        guard let restored = cache?.bestRequest(for: request), let cached = cache?.preview(for: restored) else { return nil }
+        return .init(image: cached.image, detail: cached.detail, pageCount: cached.pageCount, request: restored)
+    }
+
+    func readLinkedPage(_ request: DuplicatePreviewRequest) async throws -> PDFComparisonPreviewFrame {
+        let preview = try await load(request)
+        try Task.checkCancellation()
+        return PDFComparisonPreviewFrame(preview, request: request)
+    }
+
+    func stopIndependentRead() {
+        guard task != nil else { return }
+        if isLoadingDetail { detailAttempted = false }
+        task?.cancel()
+        task = nil
+        generation = UUID()
+        pendingRequest = nil
+        isLoading = false
+    }
+
+    func acceptLinkedPage(_ frame: PDFComparisonPreviewFrame) {
+        detailFailure = nil
+        failedPage = nil
+        cache?.insert(frame.image, detail: frame.detail, pageCount: frame.pageCount, for: frame.request)
+        accept(frame.image, detail: frame.detail, pageCount: frame.pageCount, request: frame.request)
+    }
+
+    func rejectChangedLinkedFile(_ request: DuplicatePreviewRequest, message: String) {
+        guard hasOpenPDF(request) else { return }
+        cache?.discardFile(for: request)
+        cancel()
+        phase = .failed(message, retry: nil)
+    }
+
     func start(_ request: DuplicatePreviewRequest) {
         read(request, keepingOpenPage: false)
     }
