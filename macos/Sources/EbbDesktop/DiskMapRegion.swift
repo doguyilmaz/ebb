@@ -21,3 +21,40 @@ struct DiskMapRegion {
         return shape.contains(point)
     }
 }
+
+struct DiskMapHitIndex {
+    private static let bandCount = 16
+    private let height: CGFloat
+    private let bands: [[Int]]
+
+    init(_ regions: [DiskMapRegion] = [], height: CGFloat = 0) {
+        self.height = height
+        guard regions.count >= 32, height.isFinite, height > 0 else {
+            bands = []
+            return
+        }
+        var bands = Array(repeating: [Int](), count: Self.bandCount)
+        for index in regions.indices {
+            let bounds = regions[index].shapeBounds
+            guard !bounds.isNull else { continue }
+            let first = Self.band(at: bounds.minY, height: height)
+            let last = Self.band(at: bounds.maxY, height: height)
+            for band in first...last { bands[band].append(index) }
+        }
+        self.bands = bands
+    }
+
+    func region(at point: CGPoint, in regions: [DiskMapRegion]) -> Int? {
+        if bands.isEmpty {
+            return regions.indices.reversed().first { regions[$0].contains(point) }
+        }
+        // Use exact path containment and keep overlapping regions front-to-back.
+        let band = Self.band(at: point.y, height: height)
+        return bands[band].reversed().first { regions[$0].contains(point) }
+    }
+
+    private static func band(at y: CGFloat, height: CGFloat) -> Int {
+        let fraction = min(max(y / height, 0), 1)
+        return min(Int(fraction * CGFloat(bandCount)), bandCount - 1)
+    }
+}

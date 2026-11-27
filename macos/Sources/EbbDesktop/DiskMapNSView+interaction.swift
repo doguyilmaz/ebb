@@ -66,7 +66,7 @@ extension DiskMapNSView {
     func region(at point: CGPoint) -> Int? {
         guard readyForInteraction, point.x.isFinite, point.y.isFinite else { return nil }
         if pathMorph == nil {
-            return regions.indices.reversed().first { regions[$0].contains(point) }
+            return hitIndex.region(at: point, in: regions)
         }
         return regions.indices.reversed().first { index in
             let rendered = regionLayers[index].presentation()?.path ?? regions[index].shape

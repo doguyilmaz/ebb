@@ -22,6 +22,7 @@ final class DiskMapNSView: NSView {
     }
     private(set) var geometryBuilds = 0
     private(set) var regions: [DiskMapRegion] = []
+    private(set) var hitIndex = DiskMapHitIndex()
     private(set) var hierarchy = DiskMapHierarchy()
     private(set) var configuration: DiskMapConfiguration?
     private(set) var regionLayers: [DiskMapLayer] = []
@@ -154,6 +155,7 @@ final class DiskMapNSView: NSView {
         let clearedHover = hovered != nil
         hovered = nil; toolTip = nil
         regions = DiskMapGeometry.regions(configuration, size: bounds.size)
+        hitIndex = DiskMapHitIndex(regions, height: bounds.height)
         hierarchy = DiskMapHierarchy(regions)
         hoverIndices.removeAll(keepingCapacity: true)
         for (index, region) in regions.enumerated() { hoverIndices[region.part.hoverItem] = index }
@@ -401,6 +403,7 @@ final class DiskMapNSView: NSView {
         for shape in regionLayers { shape.removeFromSuperlayer() }
         regionLayers = []; layersByPath = [:]; regions = []; configuration = nil; renderedLayout = nil
         fileLabels = DiskMapFileLabels()
+        hitIndex = DiskMapHitIndex()
         hierarchy = DiskMapHierarchy()
         hovered = nil; toolTip = nil; keyboardNavigation = nil
         keyboardFocusOnLayout = nil

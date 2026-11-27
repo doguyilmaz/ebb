@@ -186,15 +186,21 @@ final class DiskMapHitTestingTests: XCTestCase {
     func testDenseHitQueriesMatchTheOriginalFrontToBackPathSearch() throws {
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
             let view = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 800, height: 600))
-            view.configure(try DenseDiskMapFixture.configuration(mode: mode)); view.layoutSubtreeIfNeeded()
-            let builds = view.geometryBuilds
-            let points = (-1...20).flatMap { x in (-1...18).map { y in CGPoint(x: Double(x) * 800 / 19, y: Double(y) * 600 / 17) } }
-            for point in points {
-                let reference = view.regions.indices.reversed().first { view.regions[$0].shape.contains(point) }
-                XCTAssertEqual(view.region(at: point), reference, "\(mode) at \(point)")
+            defer { view.detach() }
+            view.configure(try DenseDiskMapFixture.configuration(mode: mode))
+            for size in [CGSize(width: 800, height: 600), CGSize(width: 570, height: 430)] {
+                view.setFrameSize(size)
+                view.layoutSubtreeIfNeeded()
+                let builds = view.geometryBuilds
+                for x in -1...20 {
+                    for y in -1...33 {
+                        let point = CGPoint(x: CGFloat(x) * size.width / 19, y: CGFloat(y) * size.height / 32)
+                        let reference = view.regions.indices.reversed().first { view.regions[$0].shape.contains(point) }
+                        XCTAssertEqual(view.region(at: point), reference, "\(mode) at \(point) in \(size)")
+                    }
+                }
+                XCTAssertEqual(view.geometryBuilds, builds)
             }
-            XCTAssertEqual(view.geometryBuilds, builds)
-            view.detach()
         }
     }
     func testMeasuredDenseHitQueriesConsumeEveryResultWithoutRebuildingGeometry() throws {
