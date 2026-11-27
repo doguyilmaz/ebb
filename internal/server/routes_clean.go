@@ -1,9 +1,11 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/app"
@@ -68,6 +70,21 @@ func (s *Server) cleanRoutes() {
 			return nil, coded(http.StatusInternalServerError, "duplicate-review-locations-unavailable", "the retained locations record could not be read")
 		}
 		return locations, nil
+	})
+	s.local("GET /api/v1/ops/{id}/configuration-references", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		references, err := s.app.AppConfigurationReferences(ctx, r.PathValue("id"))
+		switch {
+		case errors.Is(err, app.ErrAppConfigurationRecord):
+			return nil, coded(http.StatusNotFound, "app-removal-record-unavailable", err.Error())
+		case errors.Is(err, app.ErrAppConfigurationReturned):
+			return nil, coded(http.StatusConflict, "app-location-in-use", err.Error())
+		case err != nil:
+			return nil, coded(http.StatusServiceUnavailable, "configuration-check-unavailable", "the settings could not be checked")
+		default:
+			return references, nil
+		}
 	})
 	s.api("POST /api/v1/ops/{id}/undo", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		if err := s.app.Undo(r.PathValue("id")); err != nil {

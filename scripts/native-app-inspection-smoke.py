@@ -37,13 +37,13 @@ def request(base, token, method, path, body=None):
         return response.status, json.loads(raw) if raw else None
 
 
-def run(engine, output):
+def run(engine, output, configuration_references=False):
     scratch = Path(tempfile.mkdtemp(prefix="ebb-native-app-inspection-"))
     identity = scratch.stat()
     owner = {"safeToRemove": True}
     result = None
     try:
-        result = run_owned(engine, scratch, owner)
+        result = run_owned(engine, scratch, owner, configuration_references)
     finally:
         if owner["safeToRemove"]:
             current = scratch.lstat()
@@ -56,7 +56,7 @@ def run(engine, output):
     print("all packaged app inspection, review, reset, removal and undo checks passed")
 
 
-def run_owned(engine, scratch, owner):
+def run_owned(engine, scratch, owner, configuration_references=False):
     home = scratch / "home"
     home.mkdir(mode=0o700)
     temporary = scratch / "tmp"
@@ -387,13 +387,33 @@ def run_owned(engine, scratch, owner):
             code, _ = request(base, token, "POST", "/ops/" + reset["ops"][0]["id"] + "/undo")
             check(code == 204 and preferences.read_bytes() == expected[preferences], "owned reset receipt could not restore exact data")
             result["checks"].append("data-only reset and exact undo")
+            if configuration_references:
+                check("app-configuration-references-v1" in health["capabilities"], "signed configuration-check capability missing")
+                settings = home / ".zshrc"
+                settings.write_text(f'FixturePrivateValue=owned-private-sentinel\nexport TOOL="{executable}"\n# "{app}.backup"\n')
+                expected[settings] = settings.read_bytes()
+                code, _ = request(base, token, "GET", "/ops/" + reset["ops"][0]["id"] + "/configuration-references")
+                check(code == 404, "data-only receipt could request configuration lookup")
             removal = execute(review(inspect(), [app, preferences, cache, registration, container]), 5)
             check(not app.exists() and not preferences.exists() and not cache.exists() and not registration.exists() and not container.exists(), "owned app removal left a selected path behind")
             check(all(file.read_bytes() == expected[file] for file in group_files), "app removal changed shared group data")
+            if configuration_references:
+                app_operation = next(op for op in removal["ops"] if op["path"] == str(app))
+                references_route = "/ops/" + app_operation["id"] + "/configuration-references"
+                before = (state / "oplog.jsonl").read_bytes()
+                code, references = request(base, token, "GET", references_route)
+                check(code == 200 and references["operationId"] == app_operation["id"] and references["originalPath"] == str(app)
+                      and references["locations"] == [{"path": str(settings), "line": 2}], "wrong recorded app configuration matches")
+                check("owned-private-sentinel" not in json.dumps(references) and settings.read_bytes() == expected[settings]
+                      and (state / "oplog.jsonl").read_bytes() == before, "configuration check changed data or returned settings text")
             for operation in reversed(removal["ops"]):
                 code, _ = request(base, token, "POST", "/ops/" + operation["id"] + "/undo")
                 check(code == 204, "owned app operation could not be restored")
             check(all(path.read_bytes() == data for path, data in expected.items()), "restored owned content differs")
+            if configuration_references:
+                code, _ = request(base, token, "GET", references_route)
+                check(code == 409, "restored application could request configuration lookup")
+                result["checks"].append("read-only configuration check returns the exact app reference and retires after Undo")
             result["checks"].append("app and related files removed to owned Trash and restored")
             code, history = request(base, token, "GET", "/ops/page?limit=100")
             check(code == 200, "recorded history could not be read")
@@ -444,7 +464,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--check-configuration-references", action="store_true")
     arguments = parser.parse_args()
     engine = arguments.engine.resolve(strict=True)
     check(engine.is_file() and os.access(engine, os.X_OK), "engine must be an executable file")
-    run(engine, arguments.output)
+    run(engine, arguments.output, arguments.check_configuration_references)

@@ -18,7 +18,7 @@ func engineCapabilities() []string {
 		capabilities = append(capabilities, "independent-folder-duplicates-v1", "independent-folder-duplicate-removal-v1", "image-candidate-catalog-v1", "pdf-candidate-catalog-v1")
 	}
 	if apps.DirectInspectionSupported {
-		capabilities = append(capabilities, "direct-app-inspection-v1", "app-observation-review-v1")
+		capabilities = append(capabilities, "direct-app-inspection-v1", "app-observation-review-v1", "app-configuration-references-v1")
 	}
 	return capabilities
 }

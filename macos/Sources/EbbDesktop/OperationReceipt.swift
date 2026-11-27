@@ -20,6 +20,7 @@ struct OperationReceipt: Identifiable, Equatable {
     var hasReceiptWarning: Bool { !(operation.logError ?? "").isEmpty }
     var needsAttention: Bool { operation.result != "done" || hasReceiptWarning || !(operation.error ?? "").isEmpty }
     var canRestore: Bool { trashLocation != nil && !hasReceiptWarning && !operation.path.isEmpty && !(operation.trashIdentity ?? "").isEmpty }
+    var canCheckConfiguration: Bool { canRestore && operation.appContext?.role == "application" }
     var showsReviewedSize: Bool { operation.result != "done" || operation.trashOutcome != nil || remainderLocation != nil }
     var remainderLocation: String? {
         guard let path = operation.retainedPath, !path.isEmpty else { return nil }

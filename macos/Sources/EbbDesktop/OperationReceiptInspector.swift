@@ -9,6 +9,13 @@ struct OperationReceiptInspector: View {
     @State private var showDetails = false
     @State private var trashResult: EbbCore.Operation?
     @State private var duplicateReview: DuplicateReviewRequest?
+    @State private var configurationCheck: ConfigurationCheckRequest?
+
+    private struct ConfigurationCheckRequest: Identifiable {
+        let operation: EbbCore.Operation
+        let owner: EbbClient
+        var id: String { operation.id }
+    }
 
     private struct DuplicateReviewRequest: Identifiable {
         let operation: EbbCore.Operation
@@ -54,6 +61,7 @@ struct OperationReceiptInspector: View {
                         location(receipt)
                         outcome(receipt)
                         duplicateLocations(receipt)
+                        configurationReferences(receipt)
                         details(receipt)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
                 }.id(receipt.id)
@@ -85,6 +93,26 @@ struct OperationReceiptInspector: View {
                     duplicateReview = nil
                 }
             }
+            .sheet(item: $configurationCheck) { request in
+                AppConfigurationReferencesView(store: store, owner: request.owner, operation: request.operation) {
+                    configurationCheck = nil
+                }
+            }
+    }
+
+    @ViewBuilder private func configurationReferences(_ receipt: OperationReceipt) -> some View {
+        if receipt.canCheckConfiguration, store.engineCapabilities.contains("app-configuration-references-v1") {
+            Button {
+                guard let owner = store.client else { return }
+                configurationCheck = ConfigurationCheckRequest(operation: receipt.operation, owner: owner)
+            } label: {
+                Label("Check configuration references…", systemImage: "doc.text.magnifyingglass")
+            }
+            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+            .disabled(store.client == nil)
+            .help("Find settings files that mention this app’s earlier location")
+            .accessibilityIdentifier("history.app.configuration-references")
+        }
     }
 
     private var pendingRecordMessage: String {
