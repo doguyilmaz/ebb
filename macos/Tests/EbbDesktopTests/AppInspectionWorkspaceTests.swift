@@ -151,6 +151,99 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         XCTAssertEqual(state.selected, [cache])
     }
 
+    func testLibraryReloadRetiresTheOldCheckWhenAnAppChangesAtTheSamePath() async throws {
+        let original = ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.3.1", path: app.path,
+            metadataRevision: "original")
+        let replacement = ApplicationMetadata(name: "Render Studio", bundleId: "com.example.Render", version: "1.0.0", path: app.path,
+            metadataRevision: "replacement")
+        let oldCache = "/Users/sample/Library/Caches/Previous Studio cache"
+        let storedReport = ApplicationInspectionReport(application: original, locations: [
+            .init(path: original.path, role: "application", state: "measured", bytes: 4096, alloc: 4096),
+            .init(path: oldCache, relation: "identifier", role: "data", state: "measured", bytes: 8192, alloc: 8192)
+        ], complete: true, catalogueRevision: "old-catalogue")
+        let transport = ReviewFixtureTransport.shared
+        let token = "app-identity-catalogue-" + UUID().uuidString
+        await transport.register(token, reviews: [])
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ReviewURLProtocol.self]
+        let session = URLSession(configuration: config)
+        let client = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session)
+        let store = EbbStore()
+        store.connection = .ready(client)
+        store.engineCapabilities = ["direct-app-inspection-v1"]
+        store.section = .apps
+        store.appsState.replaceCatalogue(.init(apps: [original], complete: true, revision: "old-catalogue"))
+        let inspection = store.appInspection
+        let previous = AppInspectionFixtureClient(report: storedReport)
+        let completed = expectation(description: "Initial inspection is verified")
+        let oldObservation = inspection.$phase.sink { if $0.ready != nil { completed.fulfill() } }
+        inspection.inspect(original, client: previous, paths: [])
+        await fulfillment(of: [completed], timeout: 2)
+        oldObservation.cancel()
+        let priorID = try XCTUnwrap(inspection.phase.ready?.id)
+        inspection.selected = [oldCache]
+        await transport.respondWith(token, method: "POST", path: "/apps/catalogue",
+            data: try JSONEncoder().encode(ApplicationCatalogue(apps: [replacement], complete: true, revision: "new-catalogue")))
+        await transport.respondWith(token, method: "POST", path: "/apps/inspections", status: 503,
+            data: Data(#"{"error":"Fixture stops after recording the new check"}"#.utf8))
+        let gate = await transport.hold(token, endpoint: "inspections")
+        addTeardownBlock { await gate.release(); await store.stop(); session.invalidateAndCancel(); await transport.unregister(token) }
+
+        await store.load(force: true)
+        XCTAssertEqual(store.appsState.entry(at: replacement.path), .live(replacement))
+        XCTAssertNil(inspection.phase.displayed, "The old file list belongs to a different app.")
+        XCTAssertNil(inspection.phase.ready)
+        XCTAssertTrue(inspection.selected.isEmpty)
+        let oldReview = PlanRequest(app: replacement.path, appPaths: [oldCache], appInspection: priorID, source: "native-apps")
+        XCTAssertFalse(store.ownsAppReview(oldReview, entry: .live(replacement)))
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let (host, window) = AppLibraryFixture.mount(
+                LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: replacement)
+                    .environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                size: CGSize(width: 740, height: 540), appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            XCTAssertNil(outline(in: host))
+            let labels = ["Render Studio", "Checking this app", "Ready to review"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            XCTAssertNotNil(frames[labels[0]])
+            XCTAssertNotNil(frames[labels[1]])
+            XCTAssertNil(frames[labels[2]])
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(
+                    to: URL(fileURLWithPath: directory).appendingPathComponent("app-identity-reload-\(appearance).png"))
+            }
+        }
+        let deadline = ContinuousClock.now + .seconds(2)
+        var outgoing: RecordedFixtureRequest?
+        repeat {
+            outgoing = await transport.requests(token).first { $0.method == "POST" && $0.path.hasSuffix("/apps/inspections") }
+            if outgoing != nil { break }
+            try await Task.sleep(for: .milliseconds(10))
+        } while ContinuousClock.now < deadline
+        let request = try JSONDecoder().decode(ApplicationInspectionRequest.self, from: try XCTUnwrap(outgoing).body)
+        XCTAssertEqual(request.path, replacement.path)
+        let newReport = ApplicationInspectionReport(application: replacement, locations: [
+            .init(path: replacement.path, role: "application", state: "measured", bytes: 1024, alloc: 1024)
+        ], complete: true, catalogueRevision: "new-catalogue")
+        let ready = expectation(description: "The replacement completes its own check")
+        let newObservation = inspection.$phase.sink {
+            if $0.ready?.report.application == replacement { ready.fulfill() }
+        }
+        await transport.respondWith(token, method: "POST", path: "/apps/inspections", data: try JSONEncoder().encode(
+            ApplicationInspection(id: request.id, path: replacement.path, state: "ready", created: Date().ISO8601Format(),
+                expires: Date().addingTimeInterval(300).ISO8601Format(), report: newReport)))
+        await store.load(force: true)
+        await gate.release()
+        await fulfillment(of: [ready], timeout: 2)
+        newObservation.cancel()
+        let requests = await transport.requests(token).filter { $0.method == "POST" && $0.path.hasSuffix("/apps/inspections") }
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(inspection.phase.ready?.inventory.removablePaths, [replacement.path])
+        XCTAssertTrue(inspection.selected.isEmpty)
+    }
+
     func testEarlierResultsBelongToOneAppRevisionScopeAndService() async throws {
         let app = ApplicationMetadata(name: self.app.name, bundleId: self.app.bundleId, path: self.app.path, metadataRevision: "fixture-a")
         let replacement = ApplicationMetadata(name: app.name, bundleId: app.bundleId, path: app.path, metadataRevision: "fixture-b")

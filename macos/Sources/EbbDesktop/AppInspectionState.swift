@@ -221,22 +221,41 @@ final class AppInspectionState: ObservableObject {
         else if phase.canStop { cancel() }
     }
 
-    func reconcileCatalogue(_ catalogue: ApplicationCatalogue, previous: ApplicationMetadata?) {
+    @discardableResult
+    func reconcileCatalogue(_ catalogue: ApplicationCatalogue, previous: ApplicationMetadata?) -> ApplicationMetadata? {
         earlierChecks.removeAll { check in
-            if let current = catalogue.revision, let captured = check.result.report.catalogueRevision, current != captured {
+            guard let row = catalogue.apps.first(where: { $0.path == check.scope.app.path }) else { return catalogue.complete }
+            if catalogue.complete, let current = catalogue.revision, let captured = check.result.report.catalogueRevision, current != captured {
                 return true
             }
-            return catalogue.apps.first { $0.path == check.scope.app.path } != check.scope.app
+            return row != check.scope.app
         }
-        guard let displayed = phase.displayed else { return }
-        if let current = catalogue.revision, let captured = displayed.report.catalogueRevision {
-            if current != captured { libraryChanged(path: displayed.report.application.path) }
-            return
+        guard presenceSelection == nil, let scope = liveScope, phase.path == scope.app.path else { return nil }
+        let row = catalogue.apps.first { $0.path == scope.app.path }
+        if let row {
+            let checked = phase.displayed?.report.application ?? scope.app
+            let earlier = previous?.path == scope.app.path ? (previous ?? scope.app) : scope.app
+            let sameBundle = row.bundleId == checked.bundleId
+            let matchesObservation: Bool
+            if let observed = checked.metadataRevision, let current = row.metadataRevision {
+                matchesObservation = observed == current
+            } else {
+                matchesObservation = row == earlier || row == checked
+            }
+            if sameBundle && matchesObservation {
+                if catalogue.complete, let current = catalogue.revision,
+                   let captured = phase.displayed?.report.catalogueRevision, current != captured {
+                    libraryChanged(path: row.path)
+                }
+                return nil
+            }
+        } else if !catalogue.complete {
+            return nil
         }
-        // Older helpers have no observation tags; retain their metadata-based
-        // behavior without treating a UI-supplied token as execution proof.
-        if let previous, previous.path == displayed.report.application.path,
-           catalogue.apps.first(where: { $0.path == previous.path }) != previous { libraryChanged(path: previous.path) }
+        // A different bundle or metadata observation cannot inherit file rows.
+        cancel()
+        selected.removeAll()
+        return row
     }
 
     private func fail(_ app: ApplicationMetadata, message: String) {

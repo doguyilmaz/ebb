@@ -267,7 +267,7 @@ extension EbbStore {
                     let catalogue = try await client.applicationCatalogue(paths: appsState.chosenPaths)
                     try Task.checkCancellation()
                     guard pages.request == request, self.client === client else { return }
-                    appsState.replaceCatalogue(catalogue)
+                    acceptLiveAppCatalogue(catalogue)
                     supportsAppRemovalSelection = true
                     resolvePendingApplication()
                     break

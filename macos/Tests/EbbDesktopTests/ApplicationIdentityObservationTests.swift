@@ -56,6 +56,23 @@ final class ApplicationIdentityObservationTests: XCTestCase {
             }
         }
     }
+    func testIncompleteCatalogueAbsenceKeepsACheckAndAnObservedReplacementRetiresIt() async throws {
+        let state = AppInspectionState()
+        let client = AppInspectionFixtureClient(report: report(old, revision: "catalogue-before"))
+        let ready = expectation(description: "Initial observation is ready")
+        let observation = state.$phase.sink { if $0.ready != nil { ready.fulfill() } }
+        state.inspect(old, client: client, paths: [])
+        await fulfillment(of: [ready], timeout: 2)
+        observation.cancel()
+        let firstID = try XCTUnwrap(state.phase.ready?.id)
+        XCTAssertNil(state.reconcileCatalogue(.init(apps: [], complete: false, revision: "partial"), previous: old))
+        XCTAssertEqual(state.phase.ready?.id, firstID)
+        XCTAssertEqual(state.reconcileCatalogue(.init(apps: [current], complete: false, revision: "observed-change"), previous: old), current)
+        XCTAssertNil(state.phase.displayed)
+        XCTAssertTrue(state.selected.isEmpty)
+        await state.stop()
+    }
+
     func testMatchingCatalogueKeepsAFreshCheckAndOtherAppChangesExpireIt() async throws {
         let capture = report(current, revision: "catalogue-current"), state = AppInspectionState()
         let client = AppInspectionFixtureClient(report: capture), settled = expectation(description: "Owned report is ready")
