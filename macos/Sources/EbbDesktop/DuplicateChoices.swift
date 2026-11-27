@@ -44,6 +44,9 @@ final class DuplicateChoices: ObservableObject {
     let previews = DuplicatePreviewCache()
 
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
+    var reviewDraft: DuplicateReviewDraft {
+        .init(revision: resultRevision, filter: resultFilter, keepers: kept, skippedGroups: skippedGroups, leftCopies: leftCopies)
+    }
 
     func resetResultChoices(for result: DuplicateResult? = nil, replacing previous: DuplicateResult? = nil) {
         let carry = carriedMatches(from: previous, to: result)

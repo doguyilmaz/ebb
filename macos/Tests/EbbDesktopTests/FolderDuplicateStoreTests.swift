@@ -46,7 +46,7 @@ final class FolderDuplicateStoreTests: XCTestCase {
         let group = try XCTUnwrap(ready.result.groups.first)
         let keeper = try XCTUnwrap(group.copies.last?.path)
         store.duplicateChoices.kept[group.id] = keeper
-        await store.reviewDuplicateMatches(ready.result, groups: [group.id], keeping: store.duplicateChoices.kept)
+        await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
         let sent = await DesktopTransport.shared.lastPlanRequest()
         let request = try XCTUnwrap(sent)
         XCTAssertEqual(request.folderSearch, ready.id)
@@ -60,7 +60,7 @@ final class FolderDuplicateStoreTests: XCTestCase {
     func testExpiredOrChangedOwnerCannotSendAFallbackPlan() async throws {
         let store = try await makeStore(), ready = try await search(store)
         store.folderDuplicateSearch.invalidate(id: ready.id)
-        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), keeping: store.duplicateChoices.kept)
+        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), draft: store.duplicateChoices.reviewDraft)
         await store.plan(.init(folderSearch: ready.id, source: "ui", duplicates: ready.result.removalSelection()))
         let plans = await DesktopTransport.shared.count("plans")
         XCTAssertEqual(plans, 0)
@@ -72,7 +72,7 @@ final class FolderDuplicateStoreTests: XCTestCase {
     func testChangedFileResponseRevokesOnlyTheReviewedSearch() async throws {
         let store = try await makeStore(), ready = try await search(store)
         await DesktopTransport.shared.rejectStalePlan(code: "folder-duplicates-changed")
-        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), keeping: store.duplicateChoices.kept)
+        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), draft: store.duplicateChoices.reviewDraft)
         XCTAssertNil(store.folderDuplicateSearch.phase.ready)
         XCTAssertEqual(store.folderDuplicateSearch.phase.displayed?.id, ready.id)
         XCTAssertNil(store.reviewPlan); XCTAssertNil(store.error)
@@ -82,7 +82,7 @@ final class FolderDuplicateStoreTests: XCTestCase {
     func testLatePlanIsDiscardedWhenItsConnectionChanges() async throws {
         let store = try await makeStore(), ready = try await search(store)
         await DesktopTransport.shared.holdPlan()
-        let review = Task { await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), keeping: store.duplicateChoices.kept) }
+        let review = Task { await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), draft: store.duplicateChoices.reviewDraft) }
         await DesktopTransport.shared.waitUntilHeld()
         store.connection = .failed("Fixture connection changed")
         await DesktopTransport.shared.release(); await review.value

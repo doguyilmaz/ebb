@@ -25,8 +25,9 @@ struct ExactDuplicatesView: View {
         let presentation = projection.display(request, keeping: choices.kept)
         let current = presentation.projection
         let visible = current.groups
-        let resultRevision = choices.resultRevision
-        let scope = DuplicateReviewScope(current, skipping: choices.skippedGroups, keeping: choices.kept, leaving: choices.leftCopies)
+        let draft = choices.reviewDraft
+        let resultRevision = draft.revision
+        let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
         let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
@@ -122,7 +123,7 @@ struct ExactDuplicatesView: View {
                     canChangeReviewScope: !presentation.updating && !store.working,
                     updatingMatches: presentation.updating, filterHits: current.filterHits,
                     scanDetails: store.scanDetailsPresentation, supportsCopyReview: store.supportsDuplicateCopySelection) { group in
-                        requestReview(presentation.reviewRequest, groups: [group.id])
+                        requestReview(presentation.reviewRequest, groups: [group.id], draft: draft)
                     }
                     // Keep the copies viewport alive when the matches sidebar
                     // enters or leaves. Native sizing already fits its columns
@@ -191,7 +192,7 @@ struct ExactDuplicatesView: View {
                 Button(reviewTitle(count: scope.groups.count, filtered: resultFiltered, skipped: scope.skippedCount > 0,
                                    updating: presentation.updating)) {
                     if let committed = presentation.reviewRequest {
-                        requestReview(committed, groups: Set(scope.groups.map(\.id)))
+                        requestReview(committed, groups: Set(scope.groups.map(\.id)), draft: draft)
                     }
                 }.buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
                     .disabled(presentation.updating || !scope.hasExtras || store.working || !review.canReview)
@@ -232,10 +233,9 @@ struct ExactDuplicatesView: View {
         return filtered ? "Review \(count.formatted()) visible \(match)" : "Review \(count.formatted()) \(match)"
     }
 
-    private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>) {
+    private func requestReview(_ request: DuplicateProjectionRequest?, groups: Set<String>, draft: DuplicateReviewDraft) {
         guard let request, !groups.isEmpty, ownsProjection(request) else { return }
-        let keepers = choices.kept
-        Task { await store.reviewDuplicateMatches(request.result, groups: groups, keeping: keepers) }
+        Task { await store.reviewDuplicateMatches(request.result, groups: groups, draft: draft) }
     }
 
     private func openComparison(_ request: DuplicateProjectionRequest?) -> Bool {

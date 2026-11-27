@@ -104,7 +104,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertEqual(scope.extraBytes, extra.bytes)
         XCTAssertEqual(projection.filterHits[included.id]?.first, keeper)
         XCTAssertFalse(extra.path.localizedCaseInsensitiveContains(filter.query))
-        await store.reviewDuplicateMatches(ready.result, groups: Set(scope.groups.map(\.id)), keeping: choices.kept)
+        await store.reviewDuplicateMatches(ready.result, groups: Set(scope.groups.map(\.id)), draft: choices.reviewDraft)
         let filteredPlan = try XCTUnwrap(store.reviewPlan)
         XCTAssertEqual(filteredPlan.items.map(\.path), [extra.path])
         XCTAssertEqual(filteredPlan.duplicateKeepPaths, [keeper, archive.path])
@@ -112,7 +112,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         XCTAssertNil(store.reviewPlan)
         choices.include(true, group: skipped, revision: choices.resultRevision)
 
-        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), keeping: store.duplicateChoices.kept)
+        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), draft: store.duplicateChoices.reviewDraft)
         XCTAssertNil(store.error)
         let plan = try XCTUnwrap(store.reviewPlan)
         XCTAssertTrue(plan.needsApproval)

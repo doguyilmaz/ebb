@@ -63,17 +63,17 @@ extension EbbStore {
         duplicateChoices.clearReference()
     }
 
-    func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>, keeping keepers: [String: String]) async {
-        guard !Task.isCancelled, !working, displayedDuplicates?.result == result,
+    func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>, draft: DuplicateReviewDraft) async {
+        guard !Task.isCancelled, !working, duplicateChoices.reviewDraft == draft, displayedDuplicates?.result == result,
               staleDuplicateResultTime != result.time else { return }
-        let selection = result.removalSelection(keeping: keepers, including: groups.subtracting(duplicateChoices.skippedGroups),
-            leaving: duplicateChoices.leftCopies)
+        let selection = result.removalSelection(keeping: draft.keepers, including: groups.subtracting(draft.skippedGroups),
+            leaving: draft.leftCopies)
         guard selection.hasTargets else { return }
         if duplicateChoices.independentFolder != nil {
             guard let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
-            await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection))
+            await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection), duplicateDraft: draft)
         } else {
-            await plan(.init(source: "ui", duplicates: selection))
+            await plan(.init(source: "ui", duplicates: selection), duplicateDraft: draft)
         }
     }
 }

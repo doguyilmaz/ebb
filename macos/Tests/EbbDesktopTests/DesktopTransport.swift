@@ -145,7 +145,9 @@ actor DesktopTransport {
             if request.httpMethod == "POST" {
                 planRequest = try JSONDecoder().decode(PlanRequest.self, from: body(of: request))
                 if stalePlan { return try JSONSerialization.data(withJSONObject: ["code": stalePlanCode, "error": "The duplicate result is stale."]) }
-                return try JSONEncoder().encode(Plan(id: "review-plan", created: "2026-11-14T03:00:00Z", expires: "2026-11-14T03:10:00Z", source: "ui", needsApproval: true))
+                let paths = planRequest?.duplicates?.copyGroups?.flatMap(\.targetPaths) ?? []
+                let items = paths.map { PlanItem(path: $0, safety: "caution", action: .init(kind: "trash")) }
+                return try JSONEncoder().encode(Plan(id: "review-plan", created: "2026-11-14T03:00:00Z", expires: "2026-11-14T03:10:00Z", source: "ui", items: items, needsApproval: true))
             }
             return try JSONEncoder().encode(PendingPlans())
         case "discard": return Data("{}".utf8)

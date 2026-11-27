@@ -495,12 +495,16 @@ final class EbbStore: ObservableObject {
         if alreadyExploring { await load() }
     }
 
-    func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil) async {
+    func plan(_ request: PlanRequest, appEntry: ApplicationLibraryEntry? = nil, duplicateDraft: DuplicateReviewDraft? = nil) async {
         guard !Task.isCancelled, let client, !working, ownsAppReview(request, entry: appEntry) else { return }
         let usesSavedFiles = request.duplicates == nil && request.app == nil && request.appInspection == nil &&
             (!request.paths.isEmpty || !request.findingIds.isEmpty || request.preset != nil)
         let savedScanID = status?.last?.id
         let duplicateRevision = duplicateChoices.resultRevision
+        func ownsDuplicateSelection() -> Bool {
+            duplicateRevision == duplicateChoices.resultRevision &&
+                (duplicateDraft.map { $0 == duplicateChoices.reviewDraft } ?? true)
+        }
         let refreshBrowseSelection = "A newer scan is available. Select your files again in Browse before reviewing cleanup."
         let refreshFindingSelection = "A newer scan is available. Select your items again in Clean up before reviewing."
         if let scanID = request.findingScanId, status?.last?.id != scanID {
@@ -539,7 +543,7 @@ final class EbbStore: ObservableObject {
             }
             if let duplicateSelection = request.duplicates {
                 let health: Health = try await client.get("/health")
-                guard self.client === client, !Task.isCancelled, duplicateRevision == duplicateChoices.resultRevision else { return }
+                guard self.client === client, !Task.isCancelled, ownsDuplicateSelection() else { return }
                 supportsVerifiedDuplicateRemoval = health.capabilities?.contains("verified-duplicate-removal-v1") == true
                 let supported: Bool
                 if let id = request.folderSearch {
@@ -560,7 +564,7 @@ final class EbbStore: ObservableObject {
             let ownsFolder = request.folderSearch.map { folderDuplicateSearch.owns(id: $0, resultTime: request.duplicates?.resultTime ?? "") } ?? true
             let ownsBrowseScan = request.pathScanId.map { status?.last?.id == $0 } ?? true
             let ownsFindingScan = request.findingScanId.map { status?.last?.id == $0 } ?? true
-            let ownsDuplicates = request.duplicates == nil || duplicateRevision == duplicateChoices.resultRevision
+            let ownsDuplicates = request.duplicates == nil || ownsDuplicateSelection()
             let agreesWithCopies = request.duplicates?.copyGroups.map { groups in
                 let paths = Set(groups.flatMap(\.targetPaths))
                 return prepared.needsApproval && prepared.items.count == paths.count && Set(prepared.items.map(\.path)) == paths
@@ -614,7 +618,10 @@ final class EbbStore: ObservableObject {
                 error = message
             }
         } catch {
-            if self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry) { self.error = error.localizedDescription }
+            if self.client === client, !Task.isCancelled, ownsAppReview(request, entry: appEntry),
+               request.duplicates == nil || ownsDuplicateSelection() {
+                self.error = error.localizedDescription
+            }
         }
     }
 

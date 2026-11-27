@@ -19,7 +19,7 @@ final class VerifiedDuplicatePlanTests: XCTestCase {
             let original = DuplicateResult(root: "/scan", time: "original", groups: [group], verification: "stable-files-v1")
             store.duplicates = .init(result: original)
             await DesktopTransport.shared.holdOverviewRead(endpoint)
-            let task = Task { await store.reviewDuplicateMatches(original, groups: [group.id], keeping: [:]) }
+            let task = Task { await store.reviewDuplicateMatches(original, groups: [group.id], draft: store.duplicateChoices.reviewDraft) }
             await DesktopTransport.shared.waitUntilHeld()
             store.duplicates = .init(result: DuplicateResult(root: "/scan", time: "replacement", groups: [group], verification: "stable-files-v1"))
             await DesktopTransport.shared.release()
@@ -34,7 +34,7 @@ final class VerifiedDuplicatePlanTests: XCTestCase {
         }
     }
 
-    func testReviewKeepsTheClickedChoiceAndRejectsARetiredDisplayedResult() async throws {
+    func testReviewRejectsAStaleKeeperAndARetiredDisplayedResult() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1"])
         let configuration = URLSessionConfiguration.ephemeral
@@ -46,18 +46,61 @@ final class VerifiedDuplicatePlanTests: XCTestCase {
         let earlier = DuplicateResult(root: "/scan", time: "earlier", groups: [group], verification: "stable-files-v1")
         let shown = DuplicateResult(root: "/scan", time: "shown", groups: [group], verification: "stable-files-v1")
         store.duplicates = .init(result: shown)
-        await store.reviewDuplicateMatches(earlier, groups: [group.id], keeping: [:])
-        await store.reviewDuplicateMatches(shown, groups: [], keeping: [:])
+        await store.reviewDuplicateMatches(earlier, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
+        await store.reviewDuplicateMatches(shown, groups: [], draft: store.duplicateChoices.reviewDraft)
         let rejectedCount = await DesktopTransport.shared.count("plans")
         XCTAssertEqual(rejectedCount, 0)
 
-        let clickedKeepers = [group.id: "/scan/copy"]
+        store.duplicateChoices.keep("/scan/copy", in: group)
+        let clickedDraft = store.duplicateChoices.reviewDraft
         store.duplicateChoices.keep("/scan/original", in: group)
-        await store.reviewDuplicateMatches(shown, groups: [group.id], keeping: clickedKeepers)
+        await store.reviewDuplicateMatches(shown, groups: [group.id], draft: clickedDraft)
+        let staleDraftRequests = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(staleDraftRequests, 0)
+        await store.reviewDuplicateMatches(shown, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
         let request = await DesktopTransport.shared.lastPlanRequest()
-        XCTAssertEqual(request?.duplicates?.keepPaths, ["/scan/copy"])
+        XCTAssertEqual(request?.duplicates?.keepPaths, ["/scan/original"])
         XCTAssertEqual(request?.duplicates?.resultTime, shown.time)
         await store.stop()
+    }
+
+    func testChangingTheFilterOrReincludingACopyRetiresThePendingReview() async throws {
+        for endpoint in ["health", "plans"] {
+            await DesktopTransport.shared.reset()
+            await DesktopTransport.shared.setCapabilities(["verified-duplicate-removal-v1", "duplicate-copy-selection-v1"])
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [DesktopURLProtocol.self]
+            let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47340/api/v1")!, token: "fixture",
+                                       session: URLSession(configuration: configuration))
+            let store = EbbStore()
+            store.connection = .ready(client)
+            let keeper = "/scan/Original/Harbor.dat", archive = "/scan/Archive/Harbor.dat", target = "/scan/Delivery/Harbor.dat"
+            let group = DuplicateGroup(size: 2_000_000, copies: [.init(path: keeper), .init(path: archive), .init(path: target)])
+            let result = DuplicateResult(root: "/scan", time: "shown", groups: [group], verification: "stable-files-v1")
+            store.duplicates = .init(result: result)
+            let choices = store.duplicateChoices
+            choices.keep(keeper, in: group)
+            choices.includeCopy(false, path: archive, in: group, revision: choices.resultRevision)
+            let draft = choices.reviewDraft
+            await DesktopTransport.shared.holdOverviewRead(endpoint)
+            let task = Task { await store.reviewDuplicateMatches(result, groups: [group.id], draft: draft) }
+            await DesktopTransport.shared.waitUntilHeld()
+            if endpoint == "health" { choices.filter = "Delivery" }
+            else { choices.includeCopy(true, path: archive, in: group, revision: choices.resultRevision) }
+            await DesktopTransport.shared.release()
+            await task.value
+            let requests = await DesktopTransport.shared.count("plans")
+            let discarded = await DesktopTransport.shared.count("discard")
+            XCTAssertEqual(requests, endpoint == "health" ? 0 : 1)
+            XCTAssertEqual(discarded, endpoint == "health" ? 0 : 1)
+            if endpoint == "plans" {
+                let sent = await DesktopTransport.shared.lastPlanRequest()
+                XCTAssertEqual(sent?.duplicates?.copyGroups, [.init(keepPath: keeper, targetPaths: [target])])
+            }
+            XCTAssertNil(store.reviewPlan)
+            XCTAssertTrue(store.reviews.isEmpty)
+            await store.stop()
+        }
     }
 
     func testReviewExcludesSkippedMatchesEvenFromAnEarlierSelection() async throws {
@@ -79,13 +122,13 @@ final class VerifiedDuplicatePlanTests: XCTestCase {
         store.duplicates = .init(result: result)
         let choices = store.duplicateChoices
         choices.include(false, group: north, revision: choices.resultRevision)
-        await store.reviewDuplicateMatches(result, groups: [north.id], keeping: choices.kept)
+        await store.reviewDuplicateMatches(result, groups: [north.id], draft: choices.reviewDraft)
         let sentBefore = await DesktopTransport.shared.count("plans")
         XCTAssertEqual(sentBefore, 0)
 
         let keeper = south.copies[1].path
         choices.keep(keeper, in: south)
-        await store.reviewDuplicateMatches(result, groups: [north.id, south.id], keeping: choices.kept)
+        await store.reviewDuplicateMatches(result, groups: [north.id, south.id], draft: choices.reviewDraft)
         let request = await DesktopTransport.shared.lastPlanRequest()
         XCTAssertEqual(request?.duplicates?.keepPaths, [keeper])
         XCTAssertTrue(request?.paths.isEmpty == true)
