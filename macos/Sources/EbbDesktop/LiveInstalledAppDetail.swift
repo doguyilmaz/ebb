@@ -39,7 +39,11 @@ struct LiveInstalledAppDetail: View {
         }) {
             AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working,
                 helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), files: fileWorkspace)
-        }.onChange(of: app.path) { _ in showsIdentity = false; evidencePage = nil }
+        }.onChange(of: app) { _ in
+            showsIdentity = false
+            evidencePage = nil
+            fileNavigation = AppFileFilterNavigation()
+        }
             .onChange(of: phase.displayed == nil) { missing in if missing { evidencePage = nil } }
             .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
                 if missing, evidencePage == .selectionChanges { showEvidence(nil) }
@@ -124,8 +128,12 @@ struct LiveInstalledAppDetail: View {
             if let message = phase.failureDetails { AppInspectionFailureDetails(message: message) }
             Group {
                 if phase.isBusy { Button("Stop") { inspection.stopCheck() }.disabled(!phase.canStop) }
+                else if case .catalogueChanged = phase {
+                    Button("Refresh library") { Task { await store.load(force: true) } }
+                        .disabled(store.loading || store.working || store.client == nil)
+                }
                 else { Button("Check again") { store.inspectApplication(app, force: true) }.disabled(store.working || store.client == nil) }
-            }.frame(width: 98, alignment: .trailing)
+            }.frame(width: 112, alignment: .trailing)
         }
     }
 
@@ -161,7 +169,7 @@ struct LiveInstalledAppDetail: View {
     private var statusColor: Color {
         switch phase {
         case .ready(let ready): ready.report.complete ? EbbTheme.tide : EbbTheme.orange
-        case .expired, .failed, .refreshFailed: EbbTheme.orange
+        case .expired, .failed, .refreshFailed, .catalogueChanged: EbbTheme.orange
         case .stopped(_, _, .unconfirmed): EbbTheme.orange
         default: EbbTheme.ink
         }
@@ -171,7 +179,7 @@ struct LiveInstalledAppDetail: View {
         switch phase {
         case .ready(let ready): ready.report.complete ? "checkmark.circle" : "exclamationmark.circle"
         case .expired: "clock"
-        case .failed, .refreshFailed: "exclamationmark.circle"
+        case .failed, .refreshFailed, .catalogueChanged: "exclamationmark.circle"
         case .stopped(_, _, .confirmed): "stop.circle"
         case .stopped(_, _, .unconfirmed): "exclamationmark.circle"
         default: "doc.text.magnifyingglass"
@@ -197,9 +205,11 @@ struct LiveInstalledAppDetail: View {
         case .expired: "Earlier results · check again"
         case .refreshFailed: "Check failed · earlier results"
         case .failed: "Couldn’t check this app"
+        case .catalogueChanged: "App changed since it was listed"
         }
     }
     private var freshnessDetail: String {
+        if case .catalogueChanged = phase { return "Refresh to check the app now at this location." }
         if let displayed = phase.displayed {
             let date = displayed.receivedAt.formatted(date: .abbreviated, time: .shortened)
             if phase.ready == nil { return "Previous check · " + date }
@@ -208,10 +218,11 @@ struct LiveInstalledAppDetail: View {
         return "Checks this app directly · no disk scan needed"
     }
     private var placeholderTitle: String {
-        switch phase { case .checking, .refreshing: "Checking this app"; case .failed: "Check unavailable"; case .cancelling: "Stopping check"; default: "Check this app’s files" }
+        switch phase { case .checking, .refreshing: "Checking this app"; case .failed: "Check unavailable"; case .catalogueChanged: "Refresh the app library"; case .cancelling: "Stopping check"; default: "Check this app’s files" }
     }
     private var placeholderMessage: String {
         if case .failed(_, let message) = phase { return message }
+        if case .catalogueChanged = phase { return "The app at this location changed during the check. Refresh to see its current files." }
         if case .stopped = phase { return "Use Check again when you’re ready to check these files." }
         return "The app and its related files appear here. A full disk scan isn’t needed."
     }

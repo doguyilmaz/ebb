@@ -48,7 +48,8 @@ final class AbsentAppInspectionStateTests: XCTestCase {
     }
 
     func testAlreadyRetiredServerOwnerCountsAsReleasedAndDoesNotBlockNextInspection() async {
-        let client = AppInspectionFixtureClient(cancelGone: true), state = AppInspectionState()
+        let report = ApplicationInspectionReport(application: app, locations: [], complete: true)
+        let client = AppInspectionFixtureClient(report: report, cancelGone: true), state = AppInspectionState()
         let ready = expectation(description: "Live check ready")
         let observation = state.$phase.sink { if $0.ready != nil { ready.fulfill() } }
         state.inspect(app, client: client, paths: [])

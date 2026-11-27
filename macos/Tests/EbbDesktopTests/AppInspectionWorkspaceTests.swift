@@ -10,6 +10,57 @@ import XCTest
 final class AppInspectionWorkspaceTests: XCTestCase {
     private let app = ApplicationMetadata(name: "Archive Studio", bundleId: "com.example.Studio", path: "/Applications/Archive Studio.app", systemProtected: false)
 
+    func testMismatchedReadyReportRequestsCatalogueRefreshWithoutPublishingItsFiles() async throws {
+        let store = try OverviewFixture.store()
+        store.section = .apps
+        let original = ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "1.0.0", path: app.path, metadataRevision: "first")
+        let replacement = ApplicationMetadata(name: "Render Studio", bundleId: "com.example.Render", version: "1.0.0", path: app.path, metadataRevision: "second")
+        let report = ApplicationInspectionReport(application: replacement, locations: [
+            .init(path: replacement.path, role: "application", state: "measured", bytes: 4096, alloc: 4096)
+        ], complete: true)
+        let client = AppInspectionFixtureClient(report: report)
+        let state = store.appInspection
+        store.appsState.replaceCatalogue(.init(apps: [original], complete: true))
+        addTeardownBlock { await store.stop() }
+        let changed = expectation(description: "Older helper returned a report for a different app")
+        let observation = state.$phase.sink { if case .catalogueChanged = $0 { changed.fulfill() } }
+        state.inspect(original, client: client, paths: [])
+        await fulfillment(of: [changed], timeout: 3); observation.cancel()
+        await client.waitForCancellations(1)
+        let requests = await client.startedRequests()
+        XCTAssertEqual(requests.first?.expectedMetadataRevision, original.metadataRevision)
+        XCTAssertNil(state.phase.displayed)
+        XCTAssertTrue(state.selected.isEmpty)
+        XCTAssertFalse(store.ownsAppReview(.init(app: original.path, appPaths: [original.path], appInspection: requests.first?.id, source: "native-apps"), entry: .live(original)))
+
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let view = LiveInstalledAppDetail(store: store, activity: AppActivity(runningPaths: []), app: original)
+                .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 720, height: 610),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let labels = try RenderedViewText.frames(in: host, labels: ["App changed since it was listed", "Refresh library", "Ready to review", "Render Studio"])
+            XCTAssertNotNil(labels["App changed since it was listed"])
+            XCTAssertNotNil(labels["Refresh library"])
+            XCTAssertNil(labels["Ready to review"])
+            XCTAssertNil(labels["Render Studio"])
+            if let directory = ProcessInfo.processInfo.environment["EBB_APP_IDENTITY_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
+                    .appendingPathComponent("app-check-location-changed-\(appearance).png"))
+            }
+        }
+        let newCatalogue = ApplicationCatalogue(apps: [replacement], complete: true)
+        store.appsState.replaceCatalogue(newCatalogue)
+        XCTAssertEqual(state.reconcileCatalogue(newCatalogue, previous: original), replacement)
+        let ready = expectation(description: "The current catalogue app completes its own check")
+        let fresh = state.$phase.sink { if $0.ready?.report.application == replacement { ready.fulfill() } }
+        state.inspect(replacement, client: client, paths: [])
+        await fulfillment(of: [ready], timeout: 3); fresh.cancel()
+        XCTAssertEqual(state.phase.ready?.inventory.removablePaths, [replacement.path])
+    }
+
     func testLiveCatalogueLoadsWithoutAScanAndKeepsUnknownSizesDistinct() async throws {
         let token = "live-apps-" + UUID().uuidString
         await ReviewFixtureTransport.shared.register(token, reviews: [])
@@ -36,6 +87,7 @@ final class AppInspectionWorkspaceTests: XCTestCase {
         state.inspect(app, client: client, paths: [])
         await client.waitForStarts(1)
         let next = ApplicationMetadata(name: "Second", bundleId: "com.example.Second", path: "/Applications/Second.app")
+        await client.setReport(.init(application: next, locations: [], complete: true))
         let ready = expectation(description: "Only the latest selection publishes")
         let observation = state.$phase.sink { phase in if phase.ready?.report.application.path == next.path { ready.fulfill() } }
         state.inspect(next, client: client, paths: [])

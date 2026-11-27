@@ -7,13 +7,13 @@ struct AppIconLifecycleTests {
     @Test func recreatedWarmCellDisplaysTheSameImageSynchronouslyWithoutAnotherRead() async throws {
         let gate = AppIconReadGate(), cache = AppIconImageCache()
         let first = AppIconNSView(read: { await gate.read($0.path) }, cache: cache)
-        first.configure(path: "/Warm.app", name: "Warm", revision: "one")
+        first.configure(path: "/Warm.app", name: "Warm", revision: "one", bundleID: "com.example.warm")
         let task = try #require(first.task)
         await gate.waitUntilRequested("/Warm.app"); await gate.release("/Warm.app", image: try bitmap(.red)); await task.value
         let image = try #require(first.image.image)
         first.detach()
         let replacement = AppIconNSView(read: { _ in Issue.record("Warm cell should not start a read"); return nil }, cache: cache)
-        replacement.configure(path: "/Warm.app", name: "Warm", revision: "one")
+        replacement.configure(path: "/Warm.app", name: "Warm", revision: "one", bundleID: "com.example.warm")
         #expect(replacement.image.image === image)
         #expect(replacement.task == nil)
         replacement.detach()
@@ -28,6 +28,7 @@ struct AppIconLifecycleTests {
         #expect(cache.image(for: b) == nil)
         #expect(cache.image(for: a) === image)
         #expect(cache.image(for: AppIconRequest(path: "/A.app", revision: "two")) == nil)
+        #expect(cache.image(for: AppIconRequest(path: "/A.app", revision: "one", bundleID: "com.example.replacement")) == nil)
     }
 
     @Test func overlappingCellsShareOnePresentationOfTheSameBitmap() async throws {
@@ -45,13 +46,13 @@ struct AppIconLifecycleTests {
         let shown = try #require(detailIcon.image.image)
         #expect(listIcon.image.image === shown)
     }
-    @Test func samePathRevisionChangesKeepTheirImageWhileLoadingAndRejectLatePixels() async throws {
+    @Test func samePathRevisionChangesClearTheirEarlierIconAndRejectLatePixels() async throws {
         let gate = AppIconReadGate()
         let view = AppIconNSView(read: { await gate.read($0.path + "|" + ($0.revision ?? "")) })
         view.configure(path: "/A.app", name: "Archive", revision: "one"); let first = try #require(view.task)
         await gate.waitUntilRequested("/A.app|one"); await gate.release("/A.app|one", image: try bitmap(.red)); await first.value
         view.configure(path: "/A.app", name: "Archive", revision: "two"); let old = try #require(view.task)
-        #expect(view.image.image != nil)
+        #expect(view.image.image == nil)
         await gate.waitUntilRequested("/A.app|two")
         view.configure(path: "/A.app", name: "Archive", revision: "three"); let current = try #require(view.task)
         await gate.waitUntilRequested("/A.app|three"); await gate.release("/A.app|three", image: try bitmap(.blue)); await current.value

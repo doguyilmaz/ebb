@@ -58,6 +58,64 @@ func readyInspection(t *testing.T, a *App, path, id string) api.AppInspectionSta
 	return state
 }
 
+func TestAppInspectionBindsTheCatalogueObservationBeforeReadingRelatedFiles(t *testing.T) {
+	a, path, data := inspectionApp(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	catalogue, err := a.AppCatalogue(ctx, []string{path})
+	if err != nil || len(catalogue.Bundles) != 1 || catalogue.Bundles[0].MetadataRevision == "" {
+		t.Fatalf("catalogue: %+v %v", catalogue, err)
+	}
+	old := catalogue.Bundles[0].MetadataRevision
+	info := filepath.Join(path, "Contents", "Info.plist")
+	bytes, err := os.ReadFile(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(info, []byte(strings.ReplaceAll(string(bytes), "1.0.0", "2.0.0")), 0600); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	seenProgress := make(chan struct{}, 1)
+	_, err = a.StartAppInspection(api.AppInspectionRequest{ID: id, Path: path, ExpectedMetadataRevision: old}, func(api.AppInspectionState) {
+		select {
+		case seenProgress <- struct{}{}:
+		default:
+		}
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed, err := a.AppInspection(ctx, id, true)
+	if err != nil || failed.State != "failed" || failed.ErrorCode != "app-inspection-catalogue-changed" || failed.Report != nil {
+		t.Fatalf("stale observation: %+v %v", failed, err)
+	}
+	select {
+	case <-seenProgress:
+		t.Fatal("mismatched app started a related-file walk")
+	default:
+	}
+	paths := []string{data}
+	if _, err := a.PlanContext(ctx, clean.Request{App: path, AppInspection: id, AppPaths: &paths, Source: "native-app-reset"}); err == nil {
+		t.Fatal("stale check produced a cleanup plan")
+	}
+	current, err := a.AppCatalogue(ctx, []string{path})
+	if err != nil || len(current.Bundles) != 1 || current.Bundles[0].MetadataRevision == old {
+		t.Fatalf("refresh: %+v %v", current, err)
+	}
+	id = strings.Repeat("b", 32)
+	if _, err := a.StartAppInspection(api.AppInspectionRequest{ID: id, Path: path, ExpectedMetadataRevision: current.Bundles[0].MetadataRevision}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	ready, err := a.AppInspection(ctx, id, true)
+	if err != nil || ready.State != "ready" || ready.Report == nil || ready.Report.Application.Version != "2.0.0" {
+		t.Fatalf("current observation: %+v %v", ready, err)
+	}
+	if info, err := os.Stat(data); err != nil || info.Size() != 512 {
+		t.Fatalf("app data changed: %v %v", info, err)
+	}
+}
+
 func TestAppInspectionRemovesAndRestoresOwnedAppWithoutAGlobalScan(t *testing.T) {
 	a, path, data := inspectionApp(t)
 	id := strings.Repeat("a", 32)

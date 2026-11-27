@@ -34,7 +34,7 @@ final class AppGridTile: NSView {
         name.stringValue = app.name
         let parent = URL(fileURLWithPath: app.path).deletingLastPathComponent().lastPathComponent
         detail.stringValue = caption ?? app.measuredBytes.map { DiskFormat.bytes($0) + " · " + parent } ?? parent
-        icon.configure(path: app.path, name: app.name, revision: app.iconRevision)
+        icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId)
         toolTip = app.name + "\n" + app.path
         setAccessibilityLabel(app.name + ", " + detail.stringValue + ", " + app.path + (running ? ", Running" : ""))
         needsDisplay = true; needsLayout = true

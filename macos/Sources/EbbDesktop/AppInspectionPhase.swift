@@ -28,6 +28,7 @@ enum AppInspectionPhase {
     case expired(AppInspectionReady)
     case refreshFailed(AppInspectionReady, String)
     case failed(ApplicationMetadata, String)
+    case catalogueChanged(ApplicationMetadata)
 
     var isBusy: Bool {
         switch self { case .checking, .refreshing, .cancelling: true; default: false }
@@ -41,7 +42,7 @@ enum AppInspectionPhase {
     var application: ApplicationMetadata? {
         switch self {
         case .idle: nil
-        case .checking(let app), .cancelling(let app, _), .stopped(let app, _, _), .failed(let app, _): app
+        case .checking(let app), .cancelling(let app, _), .stopped(let app, _, _), .failed(let app, _), .catalogueChanged(let app): app
         case .ready(let value), .refreshing(let value), .expired(let value), .refreshFailed(let value, _): value.report.application
         }
     }

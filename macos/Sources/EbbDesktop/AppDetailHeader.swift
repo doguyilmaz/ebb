@@ -13,7 +13,7 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 14) {
-                InstalledAppIcon(path: path, name: name, size: 48, revision: iconRevision)
+                InstalledAppIcon(path: path, name: name, size: 48, revision: iconRevision, bundleID: bundleID)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(name).accessibilityAddTraits(.isHeader)

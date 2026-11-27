@@ -82,7 +82,7 @@ final class AppInspectionState: ObservableObject {
     var isBusy: Bool { phase.isBusy }
 
     func inspect(_ app: ApplicationMetadata, client: any AppInspectionClient, paths: [String]) {
-        inspect(app, client: client, request: ApplicationInspectionRequest(path: app.path, paths: paths))
+        inspect(app, client: client, request: ApplicationInspectionRequest(path: app.path, paths: paths, expectedMetadataRevision: app.metadataRevision))
     }
 
     func inspect(_ app: ApplicationMetadata, presence: ApplicationPresenceSelection, client: any AppInspectionClient, beforeStart: (@MainActor () async throws -> Void)? = nil) {
@@ -137,7 +137,17 @@ final class AppInspectionState: ObservableObject {
                 let result = started.isTerminal ? started : try await client.waitForApplicationInspection(id: request.request.id)
                 try Task.checkCancellation()
                 guard self?.revision == token else { _ = await request.release(); return }
-                guard result.id == request.request.id, result.path == app.path, let ready = AppInspectionReady(result), ready.expires > Date() else {
+                guard result.id == request.request.id, result.path == app.path else { throw EbbClientError.invalidResponse }
+                if scope != nil, result.errorCode == "app-inspection-catalogue-changed" ||
+                    result.report.map({ !app.matchesInspection(of: $0.application) }) == true {
+                    self?.selected.removeAll()
+                    self?.earlierChecks.removeAll { $0.scope.app.path == app.path }
+                    self?.phase = .catalogueChanged(app)
+                    let released = await request.release()
+                    if !released, self?.revision == token { self?.pendingRetirement = request }
+                    return
+                }
+                guard let ready = AppInspectionReady(result), ready.expires > Date() else {
                     self?.fail(app, message: result.error ?? "This check is no longer available. Check the app again.")
                     _ = await request.release()
                     return

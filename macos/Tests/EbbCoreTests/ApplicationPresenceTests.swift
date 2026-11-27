@@ -14,11 +14,11 @@ final class ApplicationPresenceTests: XCTestCase {
         XCTAssertNil(object["path"]); XCTAssertNil(object["paths"]); XCTAssertNil(object["application"])
         XCTAssertEqual((object["presence"] as? [String: String])?["session"], selection.session)
         XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionRequest.self, from: data), request)
-        for extra in ["path": "/Applications/Other.app", "paths": ["/Applications/Other.app"]] as [String: Any] {
+        for extra in ["path": "/Applications/Other.app", "paths": ["/Applications/Other.app"], "expectedMetadataRevision": "catalogue-observation"] as [String: Any] {
             var mixed = object; mixed[extra.key] = extra.value
             XCTAssertThrowsError(try JSONDecoder().decode(ApplicationInspectionRequest.self, from: JSONSerialization.data(withJSONObject: mixed)))
         }
-        let installed = ApplicationInspectionRequest(path: "/Applications/Other.app", paths: ["/Chosen/Other.app"])
+        let installed = ApplicationInspectionRequest(path: "/Applications/Other.app", paths: ["/Chosen/Other.app"], expectedMetadataRevision: "catalogue-observation")
         XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionRequest.self, from: JSONEncoder().encode(installed)), installed)
         XCTAssertNil(installed.presence)
     }

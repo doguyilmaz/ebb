@@ -17,8 +17,8 @@ final class AppLibraryRefreshTests: XCTestCase {
         store.appsState.replaceCatalogue(ApplicationCatalogue(apps: [app], locations: ["/owned/Apps"], complete: true))
         return (store, client, token, session)
     }
-    private func respond(_ token: String, apps: [ApplicationMetadata], complete: Bool = true) async throws {
-        let catalogue = ApplicationCatalogue(apps: apps, locations: ["/owned/Apps"], complete: complete, issues: complete ? [] : [ApplicationCatalogueIssue(path: "/owned/Apps", message: "Owned partial read")])
+    private func respond(_ token: String, apps: [ApplicationMetadata], complete: Bool = true, revision: String? = nil) async throws {
+        let catalogue = ApplicationCatalogue(apps: apps, locations: ["/owned/Apps"], complete: complete, issues: complete ? [] : [ApplicationCatalogueIssue(path: "/owned/Apps", message: "Owned partial read")], revision: revision)
         await ReviewFixtureTransport.shared.respondWith(token, method: "POST", path: "/apps/catalogue", data: try JSONEncoder().encode(catalogue))
     }
     func testQuietReadUpdatesMetadataWithoutAGlobalLoadingPanelAndPartialReadKeepsRows() async throws {
@@ -78,7 +78,8 @@ final class AppLibraryRefreshTests: XCTestCase {
     }
     func testManualReadKeepsTheOpenCheckAndOnlyExpiresItAfterAChangedCatalogue() async throws {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
-        let inspection = AppInspectionFixtureClient(), ready = expectation(description: "Owned inspection ready")
+        let report = ApplicationInspectionReport(application: app, locations: [], complete: true, catalogueRevision: "first-proof")
+        let inspection = AppInspectionFixtureClient(report: report), ready = expectation(description: "Owned inspection ready")
         let subscription = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
         store.appInspection.inspect(app, client: inspection, paths: [])
         await fulfillment(of: [ready], timeout: 2); subscription.cancel()
@@ -88,7 +89,7 @@ final class AppLibraryRefreshTests: XCTestCase {
         let read: @MainActor () async throws -> AppLibraryRefreshOutcome = {
             try await store.refreshLiveAppLibrary(client: client, paths: [])
         }
-        try await respond(token, apps: [app])
+        try await respond(token, apps: [app], revision: "first-proof")
         let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
         let manual = Task { await freshness.refreshManually(read) }
         await gate.waitUntilHeld()
@@ -107,7 +108,7 @@ final class AppLibraryRefreshTests: XCTestCase {
         XCTAssertTrue(store.appsState.listing === listing)
         XCTAssertEqual(store.appInspection.phase.ready?.id, id)
         XCTAssertEqual(store.appInspection.selected, selected)
-        try await respond(token, apps: [ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.0.0", path: app.path)])
+        try await respond(token, apps: [app], revision: "second-proof")
         await freshness.refreshManually(read)
         XCTAssertFalse(freshness.phase.needsAttention)
         XCTAssertTrue(freshness.issues.isEmpty)

@@ -10,10 +10,11 @@ type AppCatalogueRequest struct {
 }
 
 type AppInspectionRequest struct {
-	ID       string                `json:"id"`
-	Path     string                `json:"path,omitempty"`
-	Paths    []string              `json:"paths,omitempty"`
-	Presence *AppPresenceSelection `json:"presence,omitempty"`
+	ID                       string                `json:"id"`
+	Path                     string                `json:"path,omitempty"`
+	Paths                    []string              `json:"paths,omitempty"`
+	Presence                 *AppPresenceSelection `json:"presence,omitempty"`
+	ExpectedMetadataRevision string                `json:"expectedMetadataRevision,omitempty"`
 }
 
 // AppPresenceSelection names helper-owned history, never client-owned past
@@ -24,12 +25,13 @@ type AppPresenceSelection struct {
 }
 
 type AppInspectionState struct {
-	ID       string                  `json:"id"`
-	Path     string                  `json:"path"`
-	State    string                  `json:"state"` // running | cancelling | ready | cancelled | failed | expired
-	Created  time.Time               `json:"created"`
-	Expires  time.Time               `json:"expires"`
-	Progress *Progress               `json:"progress,omitempty"`
-	Report   *apps.InspectionSummary `json:"report,omitempty"`
-	Error    string                  `json:"error,omitempty"`
+	ID        string                  `json:"id"`
+	Path      string                  `json:"path"`
+	State     string                  `json:"state"` // running | cancelling | ready | cancelled | failed | expired
+	Created   time.Time               `json:"created"`
+	Expires   time.Time               `json:"expires"`
+	Progress  *Progress               `json:"progress,omitempty"`
+	Report    *apps.InspectionSummary `json:"report,omitempty"`
+	Error     string                  `json:"error,omitempty"`
+	ErrorCode string                  `json:"errorCode,omitempty"`
 }

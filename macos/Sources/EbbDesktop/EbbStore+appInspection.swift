@@ -21,6 +21,7 @@ extension EbbStore {
         }
         if let id = request.appInspection {
             guard let ready = appInspection.phase.ready, ready.id == id, ready.report.application.path == request.app else { return false }
+            if case .live(let app) = entry, !app.matchesInspection(of: ready.report.application) { return false }
         }
         return true
     }

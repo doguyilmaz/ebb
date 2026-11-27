@@ -24,19 +24,19 @@ final class AppIconNSView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
     deinit { task?.cancel() }
 
-    func configure(path: String, name: String, revision: String? = nil) {
+    func configure(path: String, name: String, revision: String? = nil, bundleID: String? = nil) {
         guard !isDetached else { return }
-        initial.stringValue = String(name.prefix(1))
-        let source = AppIconRequest(path: path, revision: revision)
+        let letter = String(name.prefix(1))
+        if initial.stringValue != letter { initial.stringValue = letter }
+        let source = AppIconRequest(path: path, revision: revision, bundleID: bundleID)
         guard representedSource != source else { return }
-        let changedApp = representedSource?.path != path
         representedSource = source; request = UUID()
         task?.cancel(); task = nil
         if let cached = cache.image(for: source) {
             image.image = cached; initial.isHidden = true; needsDisplay = true
             return
         }
-        if changedApp { image.image = nil; initial.isHidden = false }
+        image.image = nil; initial.isHidden = false
         needsDisplay = true
         let token = request; let reader = read
         task = Task { [weak self] in

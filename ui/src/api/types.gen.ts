@@ -331,6 +331,7 @@ export interface AppInspectionRequest {
   path?: string;
   paths?: string[] | null;
   presence?: AppPresenceSelection | null;
+  expectedMetadataRevision?: string;
 }
 
 export interface AppSignature {
@@ -445,6 +446,7 @@ export interface AppInspectionState {
   progress?: Progress | null;
   report?: InspectionSummary | null;
   error?: string;
+  errorCode?: string;
 }
 
 export interface AppPresenceRequest {

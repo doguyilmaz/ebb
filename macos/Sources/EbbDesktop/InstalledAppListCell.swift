@@ -34,7 +34,7 @@ final class InstalledAppListCell: NSTableCellView {
         detail.stringValue = caption ?? size.map { $0 + " · " + parent } ?? parent
         detail.font = caption == nil ? .monospacedDigitSystemFont(ofSize: 13, weight: .regular) : .systemFont(ofSize: 13)
         accessibilityName = app.name + ", " + (caption ?? size ?? "Not checked") + ", " + app.path + (app.apple ? ", Apple app" : "")
-        icon.configure(path: app.path, name: app.name, revision: app.iconRevision)
+        icon.configure(path: app.path, name: app.name, revision: app.iconRevision, bundleID: app.bundleId)
         setRunning(running)
         toolTip = app.name + "\n" + app.path
         needsLayout = true

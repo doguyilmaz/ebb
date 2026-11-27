@@ -118,7 +118,7 @@ struct RemovedAppDetail: View {
     private func header(openHelpers: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
-                InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version)
+                InstalledAppIcon(path: app.path, name: app.name, size: 54, revision: app.metadataRevision ?? app.version, bundleID: app.bundleId)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(app.name).font(EbbTheme.title).lineLimit(2).truncationMode(.middle)
                         .fixedSize(horizontal: false, vertical: true).help(app.name)
@@ -212,7 +212,7 @@ struct RemovedAppDetail: View {
         case .ready(let ready): return ready.report.complete ? "Files checked" : "Some locations are kept"
         case .expired: return "Check again before removal"
         case .refreshFailed: return "Check failed · earlier results"
-        case .failed: return "Couldn’t check these files"
+        case .failed, .catalogueChanged: return "Couldn’t check these files"
         }
     }
     private var placeholderTitle: String {

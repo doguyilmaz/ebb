@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class AppInspectionRetirementTests: XCTestCase {
-    private let app = ApplicationMetadata(name: "Original", bundleId: "org.example.original", path: "/Applications/Original.app")
+    private let app = ApplicationMetadata(name: "Original", bundleId: "com.example.Studio", path: "/Applications/Original.app")
 
     func testRapidSelectionsRetainTheOwnerWhoseCancellationFailed() async throws {
         let client = AppInspectionFixtureClient(), state = AppInspectionState()

@@ -19,6 +19,7 @@ const appInspectionLifetime = 5 * time.Minute
 const maxAppInspectionBytes = 128 << 20
 
 var ErrNoAppInspection = errors.New("application inspection expired or is unavailable; inspect the app again")
+var errAppInspectionCatalogueChanged = errors.New("the application changed since it was listed; refresh the library")
 
 type appInspectionEntry struct {
 	state     api.AppInspectionState
@@ -83,6 +84,9 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 	if !validAppInspectionID(req.ID) {
 		return api.AppInspectionState{}, errors.New("application inspection needs a new 32-character lowercase hexadecimal id")
 	}
+	if len(req.ExpectedMetadataRevision) > 128 || strings.ContainsFunc(req.ExpectedMetadataRevision, func(r rune) bool { return r < 33 || r > 126 }) {
+		return api.AppInspectionState{}, errors.New("invalid application observation revision")
+	}
 	cfg := a.reloadConfig()
 	configStamp := a.appInspectionConfigStamp(cfg)
 	var source apps.CatalogueSource
@@ -96,7 +100,7 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 		if err != nil {
 			return api.AppInspectionState{}, err
 		}
-	} else if req.Path != "" || len(req.Paths) != 0 || !validAppInspectionID(req.Presence.Session) || !validAppInspectionID(req.Presence.Candidate) {
+	} else if req.Path != "" || len(req.Paths) != 0 || req.ExpectedMetadataRevision != "" || !validAppInspectionID(req.Presence.Session) || !validAppInspectionID(req.Presence.Candidate) {
 		return api.AppInspectionState{}, errors.New("a leftover review needs only its observation session and candidate")
 	}
 	a.mu.Lock()
@@ -187,6 +191,9 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 			case workErr != nil:
 				entry.state.State = "failed"
 				entry.state.Error = workErr.Error()
+				if errors.Is(workErr, errAppInspectionCatalogueChanged) {
+					entry.state.ErrorCode = "app-inspection-catalogue-changed"
+				}
 			default:
 				entry.bytes = result.RetainedBytes()
 				if !a.Env.Now().Before(entry.state.Expires) {
@@ -255,12 +262,16 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 			result, workErr = apps.InspectAbsentApplication(ctx, options, absent, catalogue, progressFn)
 			return
 		}
-		catalogue, err := source.Read(ctx)
+		bundle, err := apps.ReadBundle(ctx, req.Path)
 		if err != nil {
 			workErr = err
 			return
 		}
-		bundle, err := apps.ReadBundle(ctx, req.Path)
+		if req.ExpectedMetadataRevision != "" && req.ExpectedMetadataRevision != bundle.MetadataRevision {
+			workErr = errAppInspectionCatalogueChanged
+			return
+		}
+		catalogue, err := source.Read(ctx)
 		if err != nil {
 			workErr = err
 			return

@@ -27,6 +27,7 @@ struct InspectedAppsBrowser: View {
         case .ready(let ready): status = ready.report.complete ? "Ready to review" : "Partial check"
         case .expired: status = "Check again"
         case .failed, .refreshFailed: status = "Check unavailable"
+        case .catalogueChanged: status = "Refresh library"
         }
         let parent = URL(fileURLWithPath: path).deletingLastPathComponent().lastPathComponent
         return [path: status + " · " + parent]

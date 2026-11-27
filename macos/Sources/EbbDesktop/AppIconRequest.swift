@@ -2,5 +2,8 @@
 struct AppIconRequest: Hashable, Sendable {
     let path: String
     let revision: String?
-    init(path: String, revision: String? = nil) { self.path = path; self.revision = revision }
+    let bundleID: String?
+    init(path: String, revision: String? = nil, bundleID: String? = nil) {
+        self.path = path; self.revision = revision; self.bundleID = bundleID
+    }
 }
