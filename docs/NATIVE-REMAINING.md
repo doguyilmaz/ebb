@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.431 /677** refreshes the Apps library without resetting the selected app’s file check or draft. The signed run verified a four-location data review after refresh, then kept the earlier result read-only after an actual app version change. [Verification and resource samples](qa/native-app-library-refresh-677.md).
+
 Checkpoint **0.8.430 /676** keeps the open image or PDF comparison while the next search options change. The foreground run verified the previous candidate and paths, then the 127-match replacement. The verification record includes separate desktop and helper CPU, RSS, physical footprint and disk I/O samples. [Verification and limits](qa/native-visual-search-handoff-676.md).
 
 Checkpoint **0.8.429 /675** opens the exact history receipt from a completed Clean up row. The isolated two-file replay keeps the requested path while its same-named counterpart is the only receipt on the first page, then restores the intended file byte for byte. [Verification and limits](qa/native-cleanup-exact-receipt-675.md).

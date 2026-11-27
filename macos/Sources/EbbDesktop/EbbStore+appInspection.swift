@@ -25,13 +25,6 @@ extension EbbStore {
         return true
     }
 
-    func refreshAppLibrary() async {
-        await appInspection.stop()
-        guard section == .apps, appsState.page == .library, !Task.isCancelled else { return }
-        await load(force: true)
-        if case .live(let app) = appsState.entry(at: appsState.selectedPath) { inspectApplication(app) }
-    }
-
     func showScannedAppInventory() async {
         guard let client, status?.last != nil, !working else { return }
         let request = UUID(); appsState.sourceRequest = request

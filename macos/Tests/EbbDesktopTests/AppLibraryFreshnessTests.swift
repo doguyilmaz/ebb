@@ -6,6 +6,35 @@ import XCTest
 
 @MainActor
 final class AppLibraryFreshnessTests: XCTestCase {
+    func testManualReadSerializesWithFolderChangesAndRepeatedClicks() async throws {
+        let fixture = AppLibraryFeedFixture(), gate = ReviewResponseGate(endpoint: "manual")
+        let state = AppLibraryFreshnessState(open: { _ in fixture.feed })
+        let watching = expectation(description: "File observation opened")
+        let observation = state.$phase.sink { if $0 == .watching { watching.fulfill() } }
+        var active = 0, reads = 0
+        let pending = expectation(description: "One queued automatic read after the manual read")
+        let watch = Task { await state.observe(paths: ["/owned"]) {
+            XCTAssertEqual(active, 0)
+            reads += 1; pending.fulfill()
+            return .updated
+        } }
+        await fulfillment(of: [watching], timeout: 2); observation.cancel()
+        let manual = Task { await state.refreshManually {
+            active += 1
+            await gate.pause("manual")
+            active -= 1
+            return .updated
+        } }
+        await gate.waitUntilHeld()
+        fixture.continuation.yield(.changed)
+        await state.refreshManually { XCTFail("Repeated activation started a competing read"); return .updated }
+        XCTAssertEqual(reads, 0)
+        await gate.release(); await manual.value
+        await fulfillment(of: [pending], timeout: 2)
+        watch.cancel(); await watch.value
+        XCTAssertEqual(reads, 1)
+    }
+
     func testBurstDuringHeldReadRetainsOnePendingRefreshAndDrainsOnCancellation() async throws {
         let fixture = AppLibraryFeedFixture(), gate = ReviewResponseGate(endpoint: "refresh")
         let state = AppLibraryFreshnessState(open: { _ in fixture.feed })

@@ -102,7 +102,7 @@ struct InstalledAppsView: View {
         freshness.setEligible(canRefreshQuietly)
         await freshness.observe(paths: key.paths) { [weak store] in
             guard let store else { return .retired }
-            return try await store.refreshObservedAppLibrary(client: client, paths: paths)
+            return try await store.refreshLiveAppLibrary(client: client, paths: paths)
         }
     }
 

@@ -12,13 +12,40 @@ final class AppLibraryFreshnessState: ObservableObject {
     private var feed: AppLibraryChangeFeed?
     private var readiness: AsyncStream<Bool>.Continuation?
     private var worker: Task<Void, Never>?
+    private var manual: (id: UUID, task: Task<Void, Never>)?
     private var eligible = true
+    private var canRefreshAutomatically: Bool { eligible && manual == nil }
 
     init(open: @escaping @Sendable ([String]) async throws -> AppLibraryChangeFeed = AppLibraryChangeFeed.native) { self.open = open }
     func setEligible(_ value: Bool) { eligible = value; readiness?.yield(value) }
+
+    func refreshManually(_ refresh: @escaping @MainActor () async throws -> AppLibraryRefreshOutcome) async {
+        guard !Task.isCancelled, manual == nil, !phase.isWorking else { return }
+        let id = UUID(), resting = phase
+        phase = .refreshing
+        let task = Task { [weak self] in
+            defer { self?.finishManual(id, resting: resting) }
+            guard !Task.isCancelled else { return }
+            do {
+                let outcome = try await refresh()
+                guard !Task.isCancelled, let self, phase == .refreshing else { return }
+                switch outcome {
+                case .updated: issues = []; phase = feed == nil ? .off : .watching
+                case .incomplete(let issues): reportIncomplete(issues)
+                case .retired, .deferred: break
+                }
+            } catch {
+                guard !Task.isCancelled, self?.phase == .refreshing else { return }
+                self?.reportFailure(error)
+            }
+        }
+        manual = (id, task)
+        await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+    }
+
     func observe(paths: [String], refresh: @escaping @MainActor () async throws -> AppLibraryRefreshOutcome) async {
-        let previous = worker
-        previous?.cancel()
+        let previous = worker, previousManual = manual?.task
+        previous?.cancel(); previousManual?.cancel()
         let id = UUID(); owner = id
         feed?.cancel(); feed = nil; readiness?.finish(); readiness = nil
         clearDiagnostics(); phase = .preparing
@@ -27,6 +54,7 @@ final class AppLibraryFreshnessState: ObservableObject {
             // A stopped/opening/refreshing predecessor still owns its native
             // resources until it drains. Never open a parallel replacement.
             await previous?.value
+            await previousManual?.value
             guard self?.owns(id) == true, !Task.isCancelled else { self?.finish(id, cancelled: true); return }
             let (availability, ready) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
             self?.readiness = ready
@@ -40,9 +68,9 @@ final class AppLibraryFreshnessState: ObservableObject {
                     for await _ in source.changes {
                         var pending = true, deferred = false
                         while pending && self?.owns(id) == true && !Task.isCancelled {
-                            if self?.eligible != true || deferred {
+                            if self?.canRefreshAutomatically != true || deferred {
                                 for await available in availability {
-                                    if self?.owns(id) != true || Task.isCancelled || available && self?.eligible == true { break }
+                                    if self?.owns(id) != true || Task.isCancelled || available && self?.canRefreshAutomatically == true { break }
                                 }
                             }
                             guard self?.owns(id) == true, !Task.isCancelled else { break }
@@ -54,13 +82,11 @@ final class AppLibraryFreshnessState: ObservableObject {
                                 case .updated: self?.issues = []; self?.phase = .watching
                                 case .retired: self?.phase = .watching
                                 case .deferred: deferred = true; pending = true; self?.phase = .watching
-                                case .incomplete(let values):
-                                    self?.issues = values
-                                    self?.phase = .needsRefresh("Some locations couldn’t be checked. The previous library is kept.", "Refresh manually to try again.")
+                                case .incomplete(let values): self?.reportIncomplete(values)
                                 }
                             } catch {
                                 guard self?.owns(id) == true, !Task.isCancelled else { break }
-                                self?.phase = .needsRefresh("The library couldn’t update. Your current list is kept.", Self.details(error))
+                                self?.reportFailure(error)
                             }
                         }
                     }
@@ -76,13 +102,27 @@ final class AppLibraryFreshnessState: ObservableObject {
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
     func stop() async {
-        let previous = worker
+        let previous = worker, previousManual = manual?.task
         owner = nil; readiness?.finish(); readiness = nil
-        feed?.cancel(); feed = nil; previous?.cancel()
+        feed?.cancel(); feed = nil; previous?.cancel(); previousManual?.cancel()
         clearDiagnostics(); phase = .off
         await previous?.value
+        await previousManual?.value
     }
-    func didReadCatalogue() { if feed != nil { issues = []; phase = .watching } }
+    func didReadCatalogue() { if feed != nil, phase != .refreshing { issues = []; phase = .watching } }
+    private func finishManual(_ id: UUID, resting: AppLibraryFreshnessPhase) {
+        guard manual?.id == id else { return }
+        manual = nil
+        if phase == .refreshing { phase = resting }
+        readiness?.yield(eligible)
+    }
+    private func reportIncomplete(_ issues: [ApplicationCatalogueIssue]) {
+        self.issues = issues
+        phase = .needsRefresh("Some locations couldn’t be checked. The previous library is kept.", "Refresh manually to try again.")
+    }
+    private func reportFailure(_ error: Error) {
+        phase = .needsRefresh("The library couldn’t update. Your current list is kept.", Self.details(error))
+    }
     private static func details(_ error: Error) -> String {
         let bytes = Array(error.localizedDescription.utf8.prefix(8193))
         return String(decoding: bytes.prefix(8192), as: UTF8.self) + (bytes.count > 8192 ? "\nMessage shortened." : "")
@@ -92,7 +132,7 @@ final class AppLibraryFreshnessState: ObservableObject {
     private func finish(_ id: UUID, cancelled: Bool) {
         guard owns(id) else { return }
         feed = nil; readiness?.finish(); readiness = nil
-        if cancelled { clearDiagnostics(); phase = .off }
+        if cancelled { manual?.task.cancel(); clearDiagnostics(); phase = .off }
     }
-    deinit { worker?.cancel(); feed?.cancel(); readiness?.finish() }
+    deinit { worker?.cancel(); manual?.task.cancel(); feed?.cancel(); readiness?.finish() }
 }

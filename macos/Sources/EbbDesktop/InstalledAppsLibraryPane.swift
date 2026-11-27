@@ -142,9 +142,15 @@ struct InstalledAppsLibraryPane: View {
             }.frame(width: 102).disabled(exporting || listed.isEmpty)
             Spacer(minLength: 0)
             if state.usesLiveCatalogue {
-                Button { Task { await store.refreshAppLibrary() } } label: { Image(systemName: "arrow.clockwise") }
+                Button {
+                    guard let client = store.client else { return }
+                    let paths = state.chosenPaths
+                    Task {
+                        await freshness.refreshManually { try await store.refreshLiveAppLibrary(client: client, paths: paths) }
+                    }
+                } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).help("Refresh app library").accessibilityLabel("Refresh app library")
-                    .disabled(store.loading || store.working)
+                    .disabled(store.loading || store.working || store.reviewPlan != nil || state.choosingApplication || freshness.phase.isWorking)
             }
         }.controlSize(.large).padding(.horizontal, 18)
             .frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)

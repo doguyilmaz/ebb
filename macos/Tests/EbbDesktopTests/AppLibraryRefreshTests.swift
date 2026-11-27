@@ -25,27 +25,27 @@ final class AppLibraryRefreshTests: XCTestCase {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         let updated = ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.0.0", path: app.path)
         try await respond(token, apps: [updated])
-        let result = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        let result = try await store.refreshLiveAppLibrary(client: client, paths: [])
         guard case .updated = result else { XCTFail("Current complete read should publish"); return }
         XCTAssertEqual(store.appsState.catalogue?.apps, [updated]); XCTAssertFalse(store.loading); XCTAssertNil(store.error)
         let listing = store.appsState.listing
         try await respond(token, apps: [], complete: false)
-        let partial = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        let partial = try await store.refreshLiveAppLibrary(client: client, paths: [])
         guard case .incomplete = partial else { XCTFail("Missing rows in partial data are not removals"); return }
         XCTAssertTrue(store.appsState.listing === listing); XCTAssertEqual(store.appsState.selectedPath, app.path)
         let requests = await ReviewFixtureTransport.shared.writes(token); XCTAssertEqual(requests, ["catalogue", "catalogue"])
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
-    func testAReadRetiredByManualRefreshCannotReplaceItsNewerLibrary() async throws {
+    func testAReadRetiredByPageReloadCannotReplaceItsNewerLibrary() async throws {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         try await respond(token, apps: [])
         let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
-        let old = Task { try await store.refreshObservedAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
+        let old = Task { try await store.refreshLiveAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
         let updated = ApplicationMetadata(name: "New app", bundleId: "org.example.New", path: "/owned/Apps/New.app")
         try await respond(token, apps: [updated])
         await store.load(force: true)
         await gate.release(); let result = try await old.value
-        guard case .retired = result else { XCTFail("Manual refresh owns the newer page request"); return }
+        guard case .retired = result else { XCTFail("Page reload owns the newer page request"); return }
         XCTAssertEqual(store.appsState.catalogue?.apps, [updated]); XCTAssertNil(store.status?.last)
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
@@ -53,13 +53,13 @@ final class AppLibraryRefreshTests: XCTestCase {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         try await respond(token, apps: [])
         let listing = store.appsState.listing, gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
-        let read = Task { try await store.refreshObservedAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
+        let read = Task { try await store.refreshLiveAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
         store.busyAction = "Owned mutation fixture"
         await gate.release(); let result = try await read.value
         guard case .deferred = result else { XCTFail("An active mutation should defer publication"); return }
         XCTAssertTrue(store.appsState.listing === listing)
         store.busyAction = nil
-        let resumed = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        let resumed = try await store.refreshLiveAppLibrary(client: client, paths: [])
         guard case .updated = resumed else { XCTFail("Idle request should publish"); return }
         XCTAssertTrue(store.appsState.listing.entries.isEmpty)
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
@@ -68,7 +68,7 @@ final class AppLibraryRefreshTests: XCTestCase {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         try await respond(token, apps: [])
         let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
-        let old = Task { try await store.refreshObservedAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
+        let old = Task { try await store.refreshLiveAppLibrary(client: client, paths: []) }; await gate.waitUntilHeld()
         let replacement = try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: "new-owned-fixture", session: session)
         store.connection = .ready(replacement)
         await gate.release(); let result = try await old.value
@@ -76,15 +76,41 @@ final class AppLibraryRefreshTests: XCTestCase {
         XCTAssertEqual(store.appsState.catalogue?.apps, [app])
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
-    func testUpdatedSelectedAppRetiresThePreviousRemovalContext() async throws {
+    func testManualReadKeepsTheOpenCheckAndOnlyExpiresItAfterAChangedCatalogue() async throws {
         let (store, client, token, session) = try await workspace(); defer { session.invalidateAndCancel(); UserDefaults(suiteName: token)?.removePersistentDomain(forName: token) }
         let inspection = AppInspectionFixtureClient(), ready = expectation(description: "Owned inspection ready")
         let subscription = store.appInspection.$phase.sink { if $0.ready != nil { ready.fulfill() } }
         store.appInspection.inspect(app, client: inspection, paths: [])
         await fulfillment(of: [ready], timeout: 2); subscription.cancel()
         let id = try XCTUnwrap(store.appInspection.phase.ready?.id)
+        let selected = store.appInspection.selected, listing = store.appsState.listing
+        let freshness = AppLibraryFreshnessState()
+        let read: @MainActor () async throws -> AppLibraryRefreshOutcome = {
+            try await store.refreshLiveAppLibrary(client: client, paths: [])
+        }
+        try await respond(token, apps: [app])
+        let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "catalogue")
+        let manual = Task { await freshness.refreshManually(read) }
+        await gate.waitUntilHeld()
+        XCTAssertEqual(freshness.phase, .refreshing)
+        XCTAssertFalse(store.loading)
+        XCTAssertEqual(store.appInspection.phase.ready?.id, id)
+        XCTAssertEqual(store.appInspection.selected, selected)
+        await gate.release(); await manual.value
+        XCTAssertTrue(store.appsState.listing === listing)
+        XCTAssertEqual(store.appInspection.phase.ready?.id, id)
+
+        try await respond(token, apps: [], complete: false)
+        await freshness.refreshManually(read)
+        XCTAssertTrue(freshness.phase.needsAttention)
+        XCTAssertEqual(freshness.issues.count, 1)
+        XCTAssertTrue(store.appsState.listing === listing)
+        XCTAssertEqual(store.appInspection.phase.ready?.id, id)
+        XCTAssertEqual(store.appInspection.selected, selected)
         try await respond(token, apps: [ApplicationMetadata(name: app.name, bundleId: app.bundleId, version: "2.0.0", path: app.path)])
-        _ = try await store.refreshObservedAppLibrary(client: client, paths: [])
+        await freshness.refreshManually(read)
+        XCTAssertFalse(freshness.phase.needsAttention)
+        XCTAssertTrue(freshness.issues.isEmpty)
         XCTAssertNil(store.appInspection.phase.ready)
         XCTAssertEqual(store.appInspection.phase.displayed?.id, id)
         guard case .expired = store.appInspection.phase else { XCTFail("Changed app needs another review"); return }
