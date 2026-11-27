@@ -85,7 +85,7 @@ final class ExploreFolderListLayoutTests: XCTestCase {
             store.slice = child
             await settle()
             XCTAssertEqual(try field().stringValue, "Spec")
-            XCTAssertEqual(store.exploreState.filter, "", "Contents editing leaves the file-list query alone")
+            XCTAssertEqual(store.exploreState.fileFilter(at: path), "", "Contents editing leaves the file-list query alone")
             XCTAssertEqual(store.selectedPaths, [path])
         }
     }

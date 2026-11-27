@@ -77,7 +77,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
         if filterChanged { pendingParentHighlight = nil }
         if !sameContext || displayedBasePath != basePath || columnsChanged || source != items {
             let position = self.key == key && !filterChanged ? (scroll?.retainedPosition ?? 0)
-                : state.tablePosition(for: key, filter: filter)
+                : state.tablePosition(for: key, path: basePath, filter: filter)
             if !sameContext {
                 pendingParentHighlight = nil
                 if sameDirectoryOwner, let previous = displayedDirectory, let directory,
@@ -105,7 +105,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             restoreHighlight()
             refreshChecks(force: true)
         } else {
-            if filterChanged { scroll?.restore(to: state.tablePosition(for: key, filter: filter)) }
+            if filterChanged { scroll?.restore(to: state.tablePosition(for: key, path: basePath, filter: filter)) }
             refreshChecks()
         }
         if columnsChanged { header?.invalidateColumns() }
@@ -115,7 +115,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
     func didScroll(_ y: CGFloat) {
         guard !updating, !key.isEmpty else { return }
         pendingParentHighlight = nil
-        state.rememberTablePosition(y, for: key, filter: displayedFilter)
+        state.rememberTablePosition(y, for: key, path: displayedBasePath, filter: displayedFilter)
     }
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }

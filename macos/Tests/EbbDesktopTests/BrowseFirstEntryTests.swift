@@ -371,10 +371,10 @@ final class BrowseFirstEntryTests: XCTestCase {
             _ = table.keyHandler?(space)
         }
         XCTAssertEqual(store.selectedPaths, [root + "/item"])
-        store.exploreState.filter = "unmatched"
+        store.exploreState.setFileFilter("unmatched", at: root)
         await waitForLayout(in: host) { table?.numberOfRows == 0 }
         XCTAssertEqual(table?.numberOfRows, 0)
-        store.exploreState.filter = ""
+        store.exploreState.setFileFilter("", at: root)
         await waitForLayout(in: host) { table?.numberOfRows == 1 }
         XCTAssertEqual(table?.numberOfRows, 1)
         let reads = await DesktopTransport.shared.count("children")
@@ -557,7 +557,7 @@ final class BrowseFirstEntryTests: XCTestCase {
 
         await DesktopTransport.shared.holdOverviewRead("directory")
         await DesktopTransport.shared.failListing(at: root)
-        store.exploreState.filter = "small"
+        store.exploreState.setFileFilter("small", at: root)
         await DesktopTransport.shared.waitUntilHeld()
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(table.numberOfRows, 1)
@@ -582,6 +582,94 @@ final class BrowseFirstEntryTests: XCTestCase {
         XCTAssertTrue(table.isEnabled)
         XCTAssertEqual(try panelEdges(in: host), initialBounds)
         await store.stop()
+    }
+
+    func testListSearchFollowsTheVerifiedFolderAndRestoresEachFoldersQuery() async throws {
+        await DesktopTransport.shared.reset()
+        let root = "/scan", child = root + "/Archive"
+        func item(_ folder: String, _ name: String) -> FileItem {
+            FileItem(path: folder + "/" + name, name: name, kind: "file", alloc: 4096, bytes: 4096, files: 1, modified: 1)
+        }
+        let proof = item(root, "North Proof.pdf"), archive = item(child, "Archive Reference.mov")
+        await DesktopTransport.shared.listDirectory(root, items: [proof, item(root, "Production Notes.pdf")])
+        await DesktopTransport.shared.listDirectory(child, items: [archive, item(child, "Master Export.mov")])
+        let store = try fixture(path: root)
+        store.section = .explore
+        let suite = "ebb.browse-folder-file-search." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+            size: CGSize(width: 1200, height: 740), appearance: NSAppearance(named: .aqua))
+        defer { window.contentView = nil }
+        addTeardownBlock { await store.stop() }
+
+        func searchField() throws -> NSSearchField {
+            try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first {
+                $0.placeholderAttributedString?.string == "Filter this folder"
+            })
+        }
+        func type(_ text: String, in field: NSSearchField) throws {
+            field.stringValue = text
+            XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(field.action), to: field.target, from: field))
+        }
+        await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 2 }
+        let table = try XCTUnwrap(table(in: host))
+        let scroll = try XCTUnwrap(table.enclosingScrollView)
+        let originalFrame = scroll.convert(scroll.bounds, to: host)
+        let originField = try searchField()
+        let fieldFrame = originField.convert(originField.bounds, to: host)
+        let retiredAction = try XCTUnwrap(originField.action)
+        let retiredTarget = try XCTUnwrap(originField.target)
+        try type("proof", in: originField)
+        await waitForLayout(in: host) { store.exploreState.directory.response?.items == [proof] && table.isEnabled }
+        XCTAssertEqual(store.exploreState.directory.response?.items, [proof])
+        store.selectedPaths = [proof.path]
+
+        await DesktopTransport.shared.holdOverviewRead("directory")
+        let navigation = Task { await store.openFolder(child) }
+        await DesktopTransport.shared.waitUntilHeld()
+        await navigation.value
+        host.layoutSubtreeIfNeeded()
+        let pending = Result {
+            XCTAssertTrue(try searchField() === originField)
+            XCTAssertFalse(originField.isEnabled, "Input stays with the visible folder while another folder loads.")
+            XCTAssertEqual(originField.stringValue, "proof")
+            XCTAssertFalse(table.isEnabled)
+            XCTAssertEqual(table.numberOfRows, 1)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), originalFrame)
+            try render(host, stage: "file-search-held")
+        }
+        await DesktopTransport.shared.release()
+        try pending.get()
+        await waitForLayout(in: host) { store.exploreState.directory.response?.path == child && table.isEnabled }
+        let childField = try searchField()
+        XCTAssertNotIdentical(childField, originField)
+        XCTAssertTrue(childField.isEnabled)
+        XCTAssertEqual(childField.stringValue, "")
+        XCTAssertEqual(table.numberOfRows, 2)
+        XCTAssertEqual(childField.convert(childField.bounds, to: host), fieldFrame)
+        XCTAssertTrue(self.table(in: host) === table)
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: host), originalFrame)
+        try render(host, stage: "file-search-arrived")
+
+        originField.stringValue = "stale editor"
+        _ = NSApp.sendAction(retiredAction, to: retiredTarget, from: originField)
+        host.layoutSubtreeIfNeeded()
+        XCTAssertEqual(childField.stringValue, "")
+        try type("reference", in: childField)
+        await waitForLayout(in: host) { store.exploreState.directory.response?.items == [archive] && table.isEnabled }
+        XCTAssertEqual(store.exploreState.directory.response?.items, [archive])
+
+        await store.openFolder(root)
+        await waitForLayout(in: host) { store.exploreState.directory.response?.path == root && table.isEnabled }
+        XCTAssertEqual(try searchField().stringValue, "proof")
+        XCTAssertEqual(store.exploreState.directory.response?.items, [proof])
+        await store.openFolder(child)
+        await waitForLayout(in: host) { store.exploreState.directory.response?.path == child && table.isEnabled }
+        XCTAssertEqual(try searchField().stringValue, "reference")
+        XCTAssertEqual(store.exploreState.directory.response?.items, [archive])
+        XCTAssertEqual(store.selectedPaths, [proof.path])
     }
 
     func testSearchHandoffReadsTheSameFolderWithTheSameFilterAndKeepsItsMapAndSelection() async throws {
@@ -611,7 +699,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         let query = DirectoryQuery(path: root, scanID: scan.id, revision: store.exploreState.directoryRevision,
                                    client: ObjectIdentifier(client), source: .live(filter: "small", limit: 2000))
         XCTAssertEqual(store.exploreState.directory.response(for: query)?.items.map(\.path), [root + "/small"])
-        XCTAssertEqual(store.exploreState.filter, "small")
+        XCTAssertEqual(store.exploreState.fileFilter(at: root), "small")
         XCTAssertEqual(store.exploreState.contentsFilter(at: root), "small")
         XCTAssertEqual(store.selectedPaths, [root + "/Keep.dat"])
         XCTAssertEqual(store.slice, map)
@@ -745,7 +833,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         let edges = try panelEdges(in: host)
         let client = try XCTUnwrap(store.client)
         await DesktopTransport.shared.failListing(at: root, code: "scan-location-changed")
-        store.exploreState.filter = "small"
+        store.exploreState.setFileFilter("small", at: root)
         let query = DirectoryQuery(path: root, scanID: previous.id, revision: store.exploreState.directoryRevision,
                                    client: ObjectIdentifier(client), source: .live(filter: "small", limit: 2000))
         await waitForLayout(in: host) { store.exploreState.directory.sourceChanged(for: query) }
@@ -775,7 +863,7 @@ final class BrowseFirstEntryTests: XCTestCase {
                                    client: ObjectIdentifier(client), source: .scanned)
         await waitForLayout(in: host) { store.exploreState.directory.response(for: saved) != nil && table.isEnabled }
         XCTAssertEqual(table.numberOfRows, 0, "The live filter must also apply to the saved rows.")
-        store.exploreState.filter = ""
+        store.exploreState.setFileFilter("", at: root)
         await waitForLayout(in: host) { table.numberOfRows == 1 }
         XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
         XCTAssertTrue(table.isEnabled)
@@ -1278,7 +1366,7 @@ final class BrowseFirstEntryTests: XCTestCase {
             XCTAssertGreaterThan(position, 500)
 
             if mode == .list && live { await DesktopTransport.shared.holdOverviewRead("directory") }
-            store.exploreState.filter = "Board"
+            store.exploreState.setFileFilter("Board", at: path)
             if mode == .list && live {
                 await DesktopTransport.shared.waitUntilHeld()
                 host.layoutSubtreeIfNeeded()
@@ -1293,10 +1381,10 @@ final class BrowseFirstEntryTests: XCTestCase {
             XCTAssertEqual((table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NativeFileCell)?.check.filePath, files[3].path)
             XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
 
-            store.exploreState.filter = "Missing filename"
+            store.exploreState.setFileFilter("Missing filename", at: path)
             await waitForLayout(in: host) { table.numberOfRows == 0 && table.isEnabled }
             XCTAssertEqual(table.numberOfRows, 0)
-            store.exploreState.filter = ""
+            store.exploreState.setFileFilter("", at: path)
             await waitForLayout(in: host) { table.numberOfRows == files.count && table.isEnabled }
             XCTAssertTrue(table === self.table(in: host))
             XCTAssertEqual(table.numberOfRows, files.count)

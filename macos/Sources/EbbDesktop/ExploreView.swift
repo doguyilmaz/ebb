@@ -58,7 +58,7 @@ struct ExploreView: View {
         guard mode == .list, viewingSavedList || liveDirectoryIssue == nil, store.expandedChart == nil,
               !targetPath.isEmpty, let scope = directoryScope else { return nil }
         let source: DirectoryQuery.Source = supportsDirectory && !viewingSavedList
-            ? .live(filter: state.filter, limit: state.directoryLimit) : .scanned
+            ? .live(filter: state.fileFilter(at: targetPath), limit: state.directoryLimit) : .scanned
         return DirectoryQuery(path: targetPath, scanID: scope.scanID, revision: state.directoryRevision, client: scope.client, source: source)
     }
     private var directoryResponse: DirectoryListing? { state.directory.response(for: directoryQuery) }
@@ -144,10 +144,21 @@ struct ExploreView: View {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
                 } else {
-                    EbbSearchField(prompt: "Filter this folder", text: $state.filter).frame(width: 200)
+                    fileSearchField
                 }
             }.frame(height: 36)
         }.padding(.bottom, 6).frame(height: StorageWorkspaceLayout.headerHeight)
+    }
+
+    private var fileSearchField: some View {
+        let folder = path
+        return EbbSearchField(prompt: "Filter this folder", text: Binding(
+            get: { state.fileFilter(at: folder) },
+            set: { value in
+                guard path == folder, targetPath == folder else { return }
+                state.setFileFilter(value, at: folder)
+            }))
+            .id(folder).frame(width: 200).disabled(folder.isEmpty || folder != targetPath)
     }
 
     private var stayInDisplayedFileFolder: (() -> Void)? {
@@ -250,7 +261,7 @@ struct ExploreView: View {
         let query = directoryQuery
         let recorded = viewingSavedList
         return NativeFileTable(items: visible, state: state, contextKey: path + "|" + mode.rawValue, basePath: path,
-            filter: state.filter, showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
+            filter: state.fileFilter(at: path), showsFileCount: mode != .files, selection: $store.selectedPaths, open: open, inspect: { path in
             if recorded || viewingSavedList {
                 guard recorded, viewingSavedList, let item = visible.first(where: { $0.path == path }) else { return }
                 state.detailTarget = PathDetailTarget(item: item, recorded: true)
@@ -297,7 +308,7 @@ struct ExploreView: View {
                 ProgressView(viewingSavedList ? "Reading saved list…" : "Reading folder…")
             }
         } else if visible.isEmpty {
-            Text(state.filter.isEmpty ? "No files or folders to show." : "No matching files in this folder.")
+            Text(state.fileFilter(at: path).isEmpty ? "No files or folders to show." : "No matching files in this folder.")
                 .foregroundStyle(EbbTheme.secondary)
         }
     }

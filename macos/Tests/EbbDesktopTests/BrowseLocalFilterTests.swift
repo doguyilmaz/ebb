@@ -15,7 +15,7 @@ final class BrowseLocalFilterTests: XCTestCase {
         let largerCopy = item("/scan/Archive/RÉSUMÉ.pdf", name: "RÉSUMÉ.pdf", bytes: 2 << 20)
         state.directory = .loaded(directory, .scanned(.init(path: directory.path, items: [original, other])))
         state.largeFiles = .ready(files, [largerCopy])
-        state.filter = "résumé"
+        state.setFileFilter("résumé", at: directory.path)
         XCTAssertEqual(state.visibleDirectoryItems(for: directory), [original])
         XCTAssertEqual(state.visibleDirectoryItems(for: directory), [original])
         XCTAssertEqual(state.visibleLargeFiles(for: files), [largerCopy])
@@ -24,12 +24,12 @@ final class BrowseLocalFilterTests: XCTestCase {
         let protected = item(original.path, name: original.name, bytes: 1024, protected: true)
         state.directory = .loaded(directory, .scanned(.init(path: directory.path, items: [protected, other])))
         XCTAssertEqual(state.visibleDirectoryItems(for: directory), [protected])
-        state.filter = "東京"
+        state.setFileFilter("東京", at: directory.path)
         XCTAssertEqual(state.visibleDirectoryItems(for: directory), [other])
         XCTAssertEqual(state.visibleLargeFiles(for: files), [])
         state.largeFiles = .ready(files, [other])
         XCTAssertEqual(state.visibleLargeFiles(for: files), [other])
-        state.filter = ""
+        state.setFileFilter("", at: directory.path)
         XCTAssertEqual(state.visibleDirectoryItems(for: directory), [protected, other])
 
         state.invalidateDirectory()
@@ -40,9 +40,9 @@ final class BrowseLocalFilterTests: XCTestCase {
 
     func testLiveListUsesTheEngineMatches() throws {
         let state = ExploreState()
-        state.filter = "location"
+        state.setFileFilter("location", at: "/scan")
         let query = DirectoryQuery(path: "/scan", scanID: "live", revision: 0, client: ObjectIdentifier(self),
-                                   source: .live(filter: state.filter, limit: 2000))
+                                   source: .live(filter: state.fileFilter(at: "/scan"), limit: 2000))
         let response = try JSONDecoder().decode(DirectoryResponse.self, from: Data("""
         {"path":"/scan","total":1,"matched":1,"truncated":false,"unreadable":0,"changed":0,
         "items":[{"path":"/scan/clip.mov","name":"clip.mov","kind":"file","alloc":4096,"bytes":4096,"files":1,"modified":1}]}
@@ -59,9 +59,10 @@ final class BrowseLocalFilterTests: XCTestCase {
             let name = index.isMultiple(of: 7) ? "Harbor — Livraison finale \(index).mov" : "Harbor — Référence 東京 \(index).pdf"
             return item("/scan/\(name)", name: name)
         }
-        state.filter = "livraison"
+        let filter = "livraison"
+        state.setFileFilter(filter, at: query.path)
         state.directory = .loaded(query, .scanned(.init(path: query.path, items: inventory)))
-        let expected = inventory.filter { $0.name.localizedCaseInsensitiveContains(state.filter) }
+        let expected = inventory.filter { $0.name.localizedCaseInsensitiveContains(filter) }
         XCTAssertEqual(state.visibleDirectoryItems(for: query), expected)
         XCTAssertEqual(state.visibleDirectoryItems(for: query), expected)
 
@@ -78,7 +79,7 @@ final class BrowseLocalFilterTests: XCTestCase {
 
             var previous: [Double] = []
             var cached: [Double] = []
-            let before = { inventory.filter { $0.name.localizedCaseInsensitiveContains(state.filter) } }
+            let before = { inventory.filter { $0.name.localizedCaseInsensitiveContains(filter) } }
             let after = { state.visibleDirectoryItems(for: query) ?? [] }
             for sample in 0..<9 {
                 if sample.isMultiple(of: 2) { previous.append(elapsed(before)); cached.append(elapsed(after)) }
@@ -86,6 +87,27 @@ final class BrowseLocalFilterTests: XCTestCase {
             }
             print("BROWSE_FILTER_US rows=\(inventory.count) matched=\(expected.count) previous=\(previous) retained=\(cached)")
         }
+    }
+
+    func testFilteredScrollPositionsFollowEachFolderAndAreDiscardedWithTheirQuery() {
+        let state = ExploreState()
+        let parent = "/scan", child = parent + "/Archive"
+        let list = parent + "|List", large = child + "|Files"
+        state.setFileFilter("proof", at: parent)
+        state.setFileFilter("master", at: child)
+        state.rememberTablePosition(92, for: list, path: parent, filter: "proof")
+        state.rememberTablePosition(164, for: large, path: child, filter: "master")
+        state.setFileFilter("reference", at: child)
+        state.rememberTablePosition(40, for: large, path: child, filter: "master")
+        XCTAssertEqual(state.tablePosition(for: list, path: parent, filter: "proof"), 92)
+        XCTAssertEqual(state.tablePosition(for: large, path: child, filter: "reference"), 0)
+        state.setFileFilter("master", at: child)
+        XCTAssertEqual(state.tablePosition(for: large, path: child, filter: "master"), 0)
+        for index in 0..<24 { state.setFileFilter("media", at: parent + "/Folder-\(index)") }
+        XCTAssertEqual(state.fileFilter(at: parent), "")
+        XCTAssertEqual(state.tablePosition(for: list, path: parent, filter: "proof"), 0)
+        state.reset()
+        XCTAssertEqual(state.fileFilter(at: parent + "/Folder-23"), "")
     }
 
     private func item(_ path: String, name: String, bytes: UInt64 = 4096, protected: Bool = false) -> FileItem {

@@ -28,19 +28,13 @@ final class ExploreState: ObservableObject {
     var tableSortColumn = "size"
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
-    private var filteredTablePositions: [String: CGFloat] = [:]
+    private var filteredTablePositions: [String: [String: CGFloat]] = [:]
     private var contentsPositions: [String: [ContentsSort: CGFloat]] = [:]
     private var recentContentsFolders: [String] = []
     @Published private var contentsFilters: [String: String] = [:]
     private var contentsProjection: ContentsProjection?
-    @Published var filter = "" {
-        didSet {
-            if filter != oldValue {
-                filteredTablePositions.removeAll()
-                localFileMatches = nil
-            }
-        }
-    }
+    @Published private var fileFilters: [String: String] = [:]
+    private var recentFileFilterFolders: [String] = []
     @Published var folderOrder: ExploreFolderOrder = .largest
     @Published var largeFiles: LargeFilesPhase = .idle {
         didSet { localFileMatches = nil }
@@ -66,16 +60,16 @@ final class ExploreState: ObservableObject {
         guard let query, let response = directory.response(for: query) else { return nil }
         switch response {
         case .live(let listing): return listing.items
-        case .scanned(let listing): return localMatches(in: listing.items, source: .recorded(query))
+        case .scanned(let listing): return localMatches(in: listing.items, source: .recorded(query), filter: fileFilter(at: query.path))
         }
     }
 
     func visibleLargeFiles(for query: LargeFilesQuery?) -> [FileItem]? {
         guard let query, let items = largeFiles.items(for: query) else { return nil }
-        return localMatches(in: items, source: .largeFiles(query))
+        return localMatches(in: items, source: .largeFiles(query), filter: fileFilter(at: query.path))
     }
 
-    private func localMatches(in items: [FileItem], source: LocalFileSource) -> [FileItem] {
+    private func localMatches(in items: [FileItem], source: LocalFileSource, filter: String) -> [FileItem] {
         guard !filter.isEmpty else { return items }
         let locale = Locale.current
         if let matches = localFileMatches, matches.source == source, matches.locale == locale { return matches.items }
@@ -84,16 +78,38 @@ final class ExploreState: ObservableObject {
         return matches
     }
 
-    func tablePosition(for context: String, filter displayedFilter: String) -> CGFloat {
-        if displayedFilter.isEmpty { return tablePositions[context] ?? 0 }
-        return filter == displayedFilter ? (filteredTablePositions[context] ?? 0) : 0
+    func fileFilter(at path: String) -> String { fileFilters[path] ?? "" }
+
+    func setFileFilter(_ filter: String, at path: String) {
+        guard !path.isEmpty, fileFilter(at: path) != filter else { return }
+        var filters = fileFilters
+        filteredTablePositions.removeValue(forKey: path)
+        localFileMatches = nil
+        recentFileFilterFolders.removeAll { $0 == path }
+        if filter.isEmpty {
+            filters.removeValue(forKey: path)
+        } else {
+            filters[path] = filter
+            recentFileFilterFolders.append(path)
+            if recentFileFilterFolders.count > 24 {
+                let expired = recentFileFilterFolders.removeFirst()
+                filters.removeValue(forKey: expired)
+                filteredTablePositions.removeValue(forKey: expired)
+            }
+        }
+        fileFilters = filters
     }
 
-    func rememberTablePosition(_ position: CGFloat, for context: String, filter displayedFilter: String) {
+    func tablePosition(for context: String, path: String, filter displayedFilter: String) -> CGFloat {
+        if displayedFilter.isEmpty { return tablePositions[context] ?? 0 }
+        return fileFilter(at: path) == displayedFilter ? (filteredTablePositions[path]?[context] ?? 0) : 0
+    }
+
+    func rememberTablePosition(_ position: CGFloat, for context: String, path: String, filter displayedFilter: String) {
         if displayedFilter.isEmpty {
             tablePositions[context] = position
-        } else if filter == displayedFilter {
-            filteredTablePositions[context] = position
+        } else if fileFilter(at: path) == displayedFilter {
+            filteredTablePositions[path, default: [:]][context] = position
         }
     }
 
@@ -146,7 +162,9 @@ final class ExploreState: ObservableObject {
         recentContentsFolders.removeAll()
         contentsFilters.removeAll()
         contentsProjection = nil
-        filter = ""
+        fileFilters.removeAll()
+        recentFileFilterFolders.removeAll()
+        filteredTablePositions.removeAll()
         detailTarget = nil
         folderFailure = nil
     }

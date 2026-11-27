@@ -72,9 +72,11 @@ final class NativeTableTests: XCTestCase {
 
     func testSameFilterRestoresItsOwnPositionWhenReopeningTheTable() throws {
         let state = ExploreState()
-        let key = "/scan|list"
+        let folder = "/scan"
+        let key = folder + "|list"
         let items = (0..<150).map { item("Report-\($0)", size: UInt64($0)) }
         let (container, coordinator, table) = try scrollFixture(state: state)
+        coordinator.basePath = folder
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 600),
                               styleMask: [.titled], backing: .buffered, defer: false)
         defer { window.contentView = nil }
@@ -86,8 +88,8 @@ final class NativeTableTests: XCTestCase {
         let unfiltered = container.scroll.contentView.bounds.minY
         XCTAssertGreaterThan(unfiltered, 500)
 
-        state.filter = "Report"
-        coordinator.update(items: items, key: key, filter: state.filter)
+        state.setFileFilter("Report", at: folder)
+        coordinator.update(items: items, key: key, filter: state.fileFilter(at: folder))
         container.layoutSubtreeIfNeeded()
         XCTAssertEqual(container.scroll.contentView.bounds.minY, 0, accuracy: 1)
         table.scrollRowToVisible(35)
@@ -98,12 +100,13 @@ final class NativeTableTests: XCTestCase {
 
         coordinator.close()
         let (reopened, restored, _) = try scrollFixture(state: state)
+        restored.basePath = folder
         window.contentView = reopened
-        restored.update(items: items, key: key, filter: state.filter)
+        restored.update(items: items, key: key, filter: state.fileFilter(at: folder))
         reopened.layoutSubtreeIfNeeded()
         XCTAssertEqual(reopened.scroll.contentView.bounds.minY, filtered, accuracy: 1)
-        state.filter = ""
-        restored.update(items: items, key: key, filter: state.filter)
+        state.setFileFilter("", at: folder)
+        restored.update(items: items, key: key, filter: state.fileFilter(at: folder))
         reopened.layoutSubtreeIfNeeded()
         XCTAssertEqual(reopened.scroll.contentView.bounds.minY, unfiltered, accuracy: 1)
     }

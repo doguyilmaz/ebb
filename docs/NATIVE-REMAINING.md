@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.473 /719** keeps Browse List and Large files search and filtered scroll position with their folder. While the new folder loads, the previous table stays in place and its search editor pauses. The mounted replay verifies the same table frame, both folder queries and unchanged cleanup selection. [Verification and before/after captures](qa/native-browse-file-search-719.md).
+
 Checkpoint **0.8.472 /718** keeps the app, proposed outcome and confirmation footer visible while switching between planned items and protected or unselected locations. The mounted keyboard replay verifies fixed controls, restored search and scroll position and zero confirmation writes in the outside view. Signed helper tests verify exact review, Trash, Undo and configuration-reference paths. [Verification and comparison](qa/native-app-review-scopes-718.md).
 
 Checkpoint **0.8.471 /717** collects exact duplicate candidates directly from the recorded tree, with cancellation checks inside wide directories. The signed 55,279-directory comparison lowers the engine's median search from 16.47 to 10.33 ms and verifies saved-node equality, content digests, file stamps and Trash/Undo. The probe records per-operation helper resources and separate desktop and helper launch observations. [Measurements and comparison](qa/native-saved-scan-duplicates-717.md).

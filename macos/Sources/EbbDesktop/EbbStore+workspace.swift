@@ -18,10 +18,11 @@ extension EbbStore {
     }
 
     func showLargeFiles() {
+        let folder = status?.last?.root ?? path
         UserDefaults.standard.set(ExplorerMode.files.rawValue, forKey: "explore.mode")
         UserDefaults.standard.set(0, forKey: "explore.fileAge")
-        exploreState.filter = ""
-        Task { await openFolder(status?.last?.root ?? path) }
+        exploreState.setFileFilter("", at: folder)
+        Task { await openFolder(folder) }
     }
 
     func showCleanup(category: String? = nil) {
@@ -42,13 +43,14 @@ extension EbbStore {
     }
 
     func showFolderContents(_ path: String, matching filter: String = "", defaults: UserDefaults = .standard) async {
+        let folder = status?.last.flatMap { FolderBreadcrumb.recordedPath(path, root: $0.root) } ?? path
+        exploreState.setFileFilter(filter, at: folder)
         defaults.set(ExplorerMode.list.rawValue, forKey: "explore.mode")
-        if exploreState.filter != filter { exploreState.filter = filter }
         expandedChart = nil
         exploreState.mapFocusRequest = nil
-        if canUseBrowseChart(at: path, revision: resultsRevision), browseChartSlice?.path == path,
+        if canUseBrowseChart(at: folder, revision: resultsRevision), browseChartSlice?.path == folder,
            pendingFolderPath == nil, exploreState.folderFailure == nil { return }
-        await openFolder(path)
+        await openFolder(folder)
     }
 
     func showSavedFolderMap(_ path: String) async {
