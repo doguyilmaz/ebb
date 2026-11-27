@@ -40,6 +40,23 @@ final class PlanReviewSearchTests: XCTestCase {
         XCTAssertNil(cancelledMatch)
     }
 
+    func testOnlyRunnablePermanentActionsHiddenBySearchCountAgainstConfirmation() {
+        let items = [
+            PlanItem(path: "/Studio/Footage/Opening Shot.mov", safety: "caution", action: .init(kind: "trash")),
+            PlanItem(path: "/Studio/Render Cache/Proxy.mov", safety: "regenerable", action: .init(kind: "delete")),
+            PlanItem(path: "/Studio/.Trash", title: "Studio Trash contents", safety: "caution", action: .init(kind: "empty-trash")),
+            PlanItem(path: "/Studio/Originals/Camera Master.mov", safety: "caution", action: .init(kind: "delete"), blocked: "Protected original")
+        ]
+        let plan = Plan(id: "permanent-actions", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: items, bytes: 0, needsApproval: true)
+        let actions = PlanActionSummary(plan: plan)
+        XCTAssertEqual(actions.permanentActionsOutside(nil), 0)
+        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "/Studio/", items: items)), 0)
+        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "Render Cache", items: items)), 1)
+        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "Studio Trash contents", items: items)), 1)
+        XCTAssertEqual(actions.permanentActionsOutside(.init(query: "Opening Shot", items: items)), 2)
+    }
+
     func testPendingSearchKeepsLastVerifiedRowsAndShowsARecoveryAction() async throws {
         let items = (0..<PlanReviewFilter.backgroundThreshold).map { index in
             let filename = index == 0 ? "Opening Shot.mov" : "Render-\(index).mov"
@@ -125,12 +142,13 @@ final class PlanReviewSearchTests: XCTestCase {
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
             let shown = "remain in this review"
-            let filtered = try RenderedViewText.frames(in: host, labels: controls + [shown, "Proxy-Target.mov", "Delete permanently", firstTitle])
+            let filtered = try RenderedViewText.frames(in: host, labels: controls + [shown, "Proxy-Target.mov", "Delete permanently", firstTitle, "Show all to continue"])
             XCTAssertNotNil(filtered[shown])
             XCTAssertNotNil(filtered["Proxy-Target.mov"])
             XCTAssertNotNil(filtered["Delete permanently"])
             XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["12 actions outside search"])["12 actions outside search"])
             XCTAssertNil(filtered[firstTitle])
+            XCTAssertNil(filtered["Show all to continue"], "The permanent action is already shown")
             for label in controls {
                 let initial = try XCTUnwrap(before[label], label)
                 let current = try XCTUnwrap(filtered[label], label)
@@ -142,12 +160,12 @@ final class PlanReviewSearchTests: XCTestCase {
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
             let footer = CGRect(x: 0, y: host.isFlipped ? 566 : 0, width: 820, height: 74)
-            let scope = try RenderedViewText.frames(in: host, labels: ["12 actions outside search", "1 permanent deletion", "Run 13 actions", "Show all"], region: footer)
-            XCTAssertNotNil(scope["12 actions outside search"])
+            let scope = try RenderedViewText.frames(in: host, labels: ["12 hidden", "1 permanent deletion", "Run 13 actions", "Show all to continue"], region: footer)
+            XCTAssertNotNil(scope["12 hidden"])
             XCTAssertNotNil(scope["1 permanent deletion"], "The runnable permanent action must remain visible; the protected original is excluded")
             XCTAssertNotNil(scope["Run 13 actions"])
-            XCTAssertNotNil(scope["Show all"])
-            XCTAssertLessThan(try XCTUnwrap(scope["1 permanent deletion"]).maxX, try XCTUnwrap(scope["Show all"]).minX)
+            XCTAssertNotNil(scope["Show all to continue"])
+            XCTAssertLessThan(try XCTUnwrap(scope["1 permanent deletion"]).maxX, try XCTUnwrap(scope["Show all to continue"]).minX)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_MIXED_REVIEW_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -159,17 +177,17 @@ final class PlanReviewSearchTests: XCTestCase {
             field.stringValue = "Outtakes"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
-            let onlyPermanent = try RenderedViewText.frames(in: host, labels: ["1 action outside search", "1 permanent deletion"], region: footer)
-            XCTAssertNotNil(onlyPermanent["1 action outside search"])
+            let onlyPermanent = try RenderedViewText.frames(in: host, labels: ["1 hidden", "1 permanent deletion"], region: footer)
+            XCTAssertNotNil(onlyPermanent["1 hidden"])
             XCTAssertNotNil(onlyPermanent["1 permanent deletion"])
 
             field.stringValue = "No such target"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
-            let empty = try RenderedViewText.frames(in: host, labels: ["No matching files or locations", "Run 13 actions", "13 actions outside search"])
+            let empty = try RenderedViewText.frames(in: host, labels: ["No matching files or locations", "Run 13 actions", "13 hidden"])
             XCTAssertNotNil(empty["No matching files or locations"])
             XCTAssertNotNil(empty["Run 13 actions"])
-            XCTAssertNotNil(empty["13 actions outside search"])
+            XCTAssertNotNil(empty["13 hidden"])
 
             field.stringValue = ""
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))

@@ -41,6 +41,11 @@ struct PlanActionSummary {
     var movesToTrash: Bool { kinds == ["trash"] }
     var needsCaution: Bool { runnableCount > 0 && !movesToTrash }
 
+    func permanentActionsOutside(_ filter: PlanReviewFilter?) -> Int {
+        guard let filter else { return 0 }
+        return (itemIndices[.permanent]?.count ?? 0) - (filter.groups[.permanent]?.count ?? 0)
+    }
+
     init(plan: Plan) {
         var kinds: Set<String> = []
         var itemIndices: [PlanReviewAction: [Int]] = [:]

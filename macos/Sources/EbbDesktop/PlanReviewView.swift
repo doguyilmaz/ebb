@@ -77,7 +77,9 @@ struct PlanReviewView: View {
         !busy && !finished && !approvedElsewhere && !readingDetails && !readingKeptLocations && !store.cleaning && !invalidReview &&
             !sourceChanged && locationIssue == nil && !duplicatePreviewChanged && !reviewExpired && !searchIsPending && actions.runnableCount > 0
     }
-    private var canConfirm: Bool { canOfferConfirmation && (!plan.needsApproval || confirmed) }
+    private func canConfirm(filter: PlanReviewFilter?) -> Bool {
+        canOfferConfirmation && actions.permanentActionsOutside(filter) == 0 && (!plan.needsApproval || confirmed)
+    }
     private var showsDuplicateScopes: Bool {
         !plan.duplicateKeepPaths.isEmpty && ((!finished && !approvedElsewhere) || result != nil)
     }
@@ -98,6 +100,9 @@ struct PlanReviewView: View {
     private var searchIsPending: Bool {
         guard let backgroundQuery else { return false }
         return backgroundFilter?.query != backgroundQuery
+    }
+    private var currentItemFilter: PlanReviewFilter? {
+        backgroundQuery == nil ? PlanReviewFilter(query: searchQuery, source: searchSource) : backgroundFilter
     }
     private var reviewHeight: CGFloat {
         let headings = groupsActions ? CGFloat(actions.tallies.count) * 28 : 0
@@ -165,7 +170,7 @@ struct PlanReviewView: View {
         let requestedQuery = backgroundQuery
         let source = searchSource
         let searchingResults = resultRows != nil
-        let filter = requestedQuery == nil ? PlanReviewFilter(query: query, source: source) : backgroundFilter
+        let filter = currentItemFilter
         let searching = searchIsPending
         let unavailableActions = filter.map { filtered in
             Set(actions.itemIndices.keys.filter { filtered.groups[$0] == nil })
@@ -344,11 +349,11 @@ struct PlanReviewView: View {
                 }
                 if !finished && searchIsPending && !readingKeptLocations {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
-                    clearItemSearch
+                    clearItemSearch(revealsPermanentActions: false)
                 } else if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
                     Text(scope.message).font(EbbTheme.caption).lineLimit(1)
                         .foregroundStyle(scope.hasPermanentDeletion ? EbbTheme.warning : EbbTheme.secondary)
-                    clearItemSearch
+                    clearItemSearch(revealsPermanentActions: scope.hasPermanentDeletion)
                 }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
@@ -379,19 +384,20 @@ struct PlanReviewView: View {
                 }
                 if !finished && !approvedElsewhere {
                     if actions.movesToTrash && !approveOnly && !searchIsActive && !readingKeptLocations {
-                        confirmButton(actions).keyboardShortcut(.defaultAction)
+                        confirmButton(filter: filter).keyboardShortcut(.defaultAction)
                     } else {
-                        confirmButton(actions)
+                        confirmButton(filter: filter)
                     }
                 }
             }
         }.padding(20).background(EbbTheme.panel)
     }
 
-    private var clearItemSearch: some View {
-        Button("Show all") { itemQuery = "" }
+    private func clearItemSearch(revealsPermanentActions: Bool) -> some View {
+        Button(revealsPermanentActions ? "Show all to continue" : "Show all") { itemQuery = "" }
             .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
             .accessibilityLabel("Show all items in the review")
+            .accessibilityHint(revealsPermanentActions ? "Reveal the permanent actions before confirming." : "")
     }
 
     private func actionsOutsideSearch(_ filter: PlanReviewFilter) -> (message: String, hasPermanentDeletion: Bool)? {
@@ -399,11 +405,11 @@ struct PlanReviewView: View {
         let hiddenActions = actions.runnableCount - visibleActions
         guard hiddenActions > 0 else { return nil }
 
-        let hiddenPermanent = (actions.itemIndices[.permanent]?.count ?? 0) - (filter.groups[.permanent]?.count ?? 0)
+        let hiddenPermanent = actions.permanentActionsOutside(filter)
         let actionCount = "\(hiddenActions.formatted()) \(hiddenActions == 1 ? "action" : "actions") outside search"
         guard hiddenPermanent > 0 else { return (actionCount, false) }
         let permanentCount = "\(hiddenPermanent.formatted()) permanent \(hiddenPermanent == 1 ? "deletion" : "deletions")"
-        return (actionCount + " · " + permanentCount, true)
+        return ("\(hiddenActions.formatted()) hidden · \(permanentCount)", true)
     }
 
     private func items(matching filter: PlanReviewFilter?, searching: Bool, scroll: ScrollViewProxy) -> some View {
@@ -590,11 +596,11 @@ struct PlanReviewView: View {
             .overlay(alignment: .bottom) { WorkspaceDivider() }
     }
 
-    private func confirmButton(_ actions: PlanActionSummary) -> some View {
+    private func confirmButton(filter: PlanReviewFilter?) -> some View {
         Button(approveOnly ? "Approve for client" : actions.actionTitle,
                role: actions.needsCaution ? .destructive : nil) { Task { await run() } }
             .buttonStyle(EbbButtonStyle(tone: .primary))
-            .disabled(!canConfirm)
+            .disabled(!canConfirm(filter: filter))
     }
 
     private func observeExpiration() async {
@@ -610,7 +616,7 @@ struct PlanReviewView: View {
     }
 
     private func run() async {
-        guard canConfirm else { return }
+        guard canConfirm(filter: currentItemFilter) else { return }
         let client = store.client
         running = true
         error = nil
