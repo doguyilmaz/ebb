@@ -18,8 +18,11 @@ final class DuplicatePreviewState: ObservableObject {
     private var detailAttempted = false
     private let load: @Sendable (DuplicatePreviewRequest) async throws -> DuplicatePreview
     private let cache: DuplicatePreviewCache?
-    init(load: @escaping @Sendable (DuplicatePreviewRequest) async throws -> DuplicatePreview = { try await DuplicatePreviewLoader.shared.load($0) }, cache: DuplicatePreviewCache? = nil, request: DuplicatePreviewRequest? = nil) {
-        self.load = load; self.cache = cache
+    private let fileChanged: @MainActor () -> Void
+    init(load: @escaping @Sendable (DuplicatePreviewRequest) async throws -> DuplicatePreview = { try await DuplicatePreviewLoader.shared.load($0) },
+         cache: DuplicatePreviewCache? = nil, request: DuplicatePreviewRequest? = nil,
+         fileChanged: @escaping @MainActor () -> Void = {}) {
+        self.load = load; self.cache = cache; self.fileChanged = fileChanged
         if let request, let restored = cache?.mostRecentPage(for: request), let cached = cache?.preview(for: restored) {
             phase = .ready(cached.image, cached.detail); pageNumber = restored.page; pageCount = cached.pageCount
             loadedRequest = restored
@@ -120,11 +123,16 @@ final class DuplicatePreviewState: ObservableObject {
         accept(frame.image, detail: frame.detail, pageCount: frame.pageCount, request: frame.request)
     }
 
-    func rejectChangedLinkedFile(_ request: DuplicatePreviewRequest, message: String) {
+    func rejectChangedLinkedFile(_ request: DuplicatePreviewRequest, error: DuplicatePreviewError) {
         guard hasOpenPDF(request) else { return }
+        invalidatePreview(request, error: error)
+    }
+
+    private func invalidatePreview(_ request: DuplicatePreviewRequest, error: DuplicatePreviewError) {
         cache?.discardFile(for: request)
         cancel()
-        phase = .failed(message, retry: nil)
+        phase = .failed(error.localizedDescription, retry: nil)
+        if error == .changed { fileChanged() }
     }
 
     func start(_ request: DuplicatePreviewRequest) {
@@ -160,9 +168,9 @@ final class DuplicatePreviewState: ObservableObject {
             } catch {
                 guard !Task.isCancelled, let self, self.generation == generation else { return }
                 switch error {
-                case DuplicatePreviewError.changed, DuplicatePreviewError.unverified:
-                    cache?.discardFile(for: request)
-                    phase = .failed(error.localizedDescription, retry: nil); loadedRequest = nil
+                case let issue as DuplicatePreviewError where issue == .changed || issue == .unverified:
+                    invalidatePreview(request, error: issue)
+                    return
                 case DuplicatePreviewError.unavailable where paging:
                     failedPage = request
                 case DuplicatePreviewError.unsupported, DuplicatePreviewError.tooLarge, DuplicatePreviewError.invalidPage:

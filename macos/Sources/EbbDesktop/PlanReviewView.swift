@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PlanReviewView: View {
     @ObservedObject var store: EbbStore
+    @ObservedObject private var duplicateChoices: DuplicateChoices
     let plan: Plan
     let approveOnly: Bool
     private let actions: PlanActionSummary
@@ -45,6 +46,7 @@ struct PlanReviewView: View {
 
     init(store: EbbStore, plan: Plan, approveOnly: Bool) {
         self.store = store
+        duplicateChoices = store.duplicateChoices
         self.plan = plan
         self.approveOnly = approveOnly
         _savedLocationIssue = State(initialValue: store.currentSavedLocationIssue)
@@ -70,9 +72,10 @@ struct PlanReviewView: View {
     }
     private var readingAppLocations: Bool { appReviewPage == .outside }
     private var readingKeptLocations: Bool { showingKeptCopies || readingAppLocations }
+    private var duplicatePreviewChanged: Bool { duplicateChoices.previewInvalidatedReview(plan) }
     private var canOfferConfirmation: Bool {
         !busy && !finished && !approvedElsewhere && !readingDetails && !readingKeptLocations && !store.cleaning && !invalidReview &&
-            !sourceChanged && locationIssue == nil && !reviewExpired && !searchIsPending && actions.runnableCount > 0
+            !sourceChanged && locationIssue == nil && !duplicatePreviewChanged && !reviewExpired && !searchIsPending && actions.runnableCount > 0
     }
     private var canConfirm: Bool { canOfferConfirmation && (!plan.needsApproval || confirmed) }
     private var showsDuplicateScopes: Bool {
@@ -141,6 +144,7 @@ struct PlanReviewView: View {
             .onChange(of: locationIssue) { issue in
                 if issue != nil { confirmed = false }
             }
+            .onChange(of: duplicatePreviewChanged) { if $0 { confirmed = false } }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
                 expirationCheck &+= 1
             }
@@ -303,6 +307,9 @@ struct PlanReviewView: View {
                 } else if let locationIssue, !finished {
                     Label(PlanReviewError.location(locationIssue).localizedDescription, systemImage: "externaldrive.badge.exclamationmark")
                         .foregroundStyle(EbbTheme.warning).help(locationIssue.root)
+                } else if duplicatePreviewChanged && !finished {
+                    Label(PlanReviewError.duplicatePreviewChanged.localizedDescription, systemImage: "exclamationmark.circle")
+                        .foregroundStyle(EbbTheme.warning)
                 } else if approvedElsewhere || (finished && approveOnly) {
                     Text("No files changed here. The requesting client can run the approved review.")
                 } else if showingKeptCopies {
@@ -323,7 +330,7 @@ struct PlanReviewView: View {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
                             .toggleStyle(.checkbox).lineLimit(2)
-                            .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || sourceChanged || locationIssue != nil || searchIsPending)
+                            .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -345,7 +352,7 @@ struct PlanReviewView: View {
                 }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
-                if plan.folderLocation != nil && (locationIssue != nil || invalidReview) && !finished {
+                if !finished && (duplicatePreviewChanged || plan.folderLocation != nil && (locationIssue != nil || invalidReview)) {
                     Button("Back to Duplicates") {
                         store.duplicateMode = .exact
                         store.section = .duplicates

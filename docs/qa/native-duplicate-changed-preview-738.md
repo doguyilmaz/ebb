@@ -1,0 +1,13 @@
+# Changed copies in Exact copies
+
+With the 737 source, a failed preview could remove the opened image while the match stayed in the removal draft. Build **0.8.492 /738** treats a verified mismatch during a thumbnail, detail or linked PDF read as a change to the current match. It discards that copy’s cached pages, labels the match as recorded and keeps the copies and locations available. The keeper and review controls for that match require another search. Other matching groups remain available.
+
+For a manual comparison, use an owned folder with two byte-identical PDFs and a second match. Open **Duplicates → Exact copies → Compare**, load the first pair and replace an owned PDF after searching. Read a page that has not been opened yet or request more detail. Check the match header, affected preview, review estimate and open copy list. Run the same search again to establish a fresh match before preparing a new review.
+
+The review draft drops only the affected match. A captured draft cannot open a new review after its selection changes. The native client checks a prepared plan’s keepers for an affected match before approval and again before execution, including when the preview finishes during the approval request. The helper still validates file identities and selected paths. Permission and I/O errors retain the ordinary retry behavior and do not mark a match as changed.
+
+## Verification
+
+The exact-preview read rejected a same-size replacement with the same modification second. Detail and linked PDF tests cleared the changed copy and its cache while preserving a still-valid peer. An ordinary read error kept the valid thumbnail and its retry. The window test at 1112 × 704 verified warning text, disabled keeper and review controls, a corrected selection estimate and an unchanged native copy viewport in both appearances. The approval test verified zero execution requests whether the change arrived before approval or while approval was pending. [Native captures](../../dist/native/Comparisons/737-738/duplicates.html).
+
+The broad selection passed 184 of 188 XCTest cases and all three Swift Testing cases. Two XCTest cases were skipped there. The signed 738 package passed strict signature verification. Its separate folder integration passed guarded PNG and PDF reads, keeper review, Trash and Undo in an owned fixture. The other skip was an optional authored universal fixture. Two pre-existing Compare layout cases failed in the same way on 737 and 738. The size-estimate test reported text bounds just beyond its two-point tolerance. The other test could not recognize the `Keep this` label in its cropped image. The tests are still active and these checks remain open.

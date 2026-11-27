@@ -14,7 +14,7 @@ struct DuplicatePreviewCard: View {
     init(request: DuplicatePreviewRequest, kept: Bool, previewHeight: CGFloat, cache: DuplicatePreviewCache,
          pdfPages: DuplicatePDFPageLink? = nil, linkedPeer: DuplicatePreviewRequest? = nil,
          linkedPageStatus: DuplicatePDFPageLink.Status = .idle,
-         viewportLink: DuplicateImageViewportLink? = nil) {
+         viewportLink: DuplicateImageViewportLink? = nil, fileChanged: @escaping @MainActor () -> Void = {}) {
         self.request = request
         self.kept = kept
         self.previewHeight = previewHeight
@@ -22,7 +22,7 @@ struct DuplicatePreviewCard: View {
         self.linkedPeer = linkedPeer
         self.linkedPageStatus = linkedPageStatus
         self.viewportLink = viewportLink
-        _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request))
+        _preview = StateObject(wrappedValue: DuplicatePreviewState(cache: cache, request: request, fileChanged: fileChanged))
     }
     static func offersPreview(_ copy: DuplicateCopy) -> Bool {
         copy.stamp != nil && DuplicatePreviewRequest.supports(path: copy.path)

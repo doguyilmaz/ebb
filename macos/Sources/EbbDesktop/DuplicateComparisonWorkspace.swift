@@ -44,6 +44,7 @@ struct DuplicateComparisonWorkspace: View {
                 let other = pair.compared
                 let left = choices.leftCopies[group.id] ?? []
                 let matchSkipped = choices.skippedGroups.contains(group.id)
+                let needsSearch = choices.previewChangedMatches.contains(group.id)
                 let copyList = DuplicateCopyListFilter(scope: choices.comparisonCopyScope, keeper: keeper.path,
                                                        leftInPlace: left, matchSkipped: matchSkipped)
                 let reviewCount = copyList.reviewCount(total: group.copies.count)
@@ -63,7 +64,8 @@ struct DuplicateComparisonWorkspace: View {
                 let availableRowsHeight = max(0, geometry.size.height - fixedHeight - (hasPreview ? spacing + previewHeight : 0))
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text("\(group.copies.count.formatted()) identical copies").font(EbbTheme.heading)
+                        Text("\(group.copies.count.formatted()) \(needsSearch ? "recorded" : "identical") copies")
+                            .font(EbbTheme.heading).lineLimit(1)
                         if enlarged && matches.count > 1 {
                             DuplicateComparisonNavigation(subject: .match, position: selectedIndex + 1,
                                 count: matches.count, isAvailable: !updatingMatches) { forward in
@@ -84,7 +86,8 @@ struct DuplicateComparisonWorkspace: View {
                             : "Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
                         Button(reviewTitle) { reviewMatch(group) }
                             .disabled(!canReview || reviewCount == 0)
-                            .help(matchSkipped ? "Include this match first to review its extra copies."
+                            .help(needsSearch ? "Search again to verify this match before review."
+                                  : matchSkipped ? "Include this match first to review its extra copies."
                                   : "Review the selected extra copies in this match, including selections outside the comparison.")
                         comparisonSizeButton(closesCopiesFirst: showsExpandedCopies)
                     }.frame(width: contentWidth, height: headingHeight)
@@ -97,7 +100,7 @@ struct DuplicateComparisonWorkspace: View {
                                 comparedWith: copy.path == keeper.path ? other.path : keeper.path,
                                 showsFullLocation: showLocations, compactActions: previewWidth < 260,
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
-                                canChangeReview: canChangeReviewScope, reveal: reveal, showLocation: {
+                                canChangeReview: canChangeReviewScope && !needsSearch, reveal: reveal, showLocation: {
                                     if revision == choices.resultRevision {
                                         location = .init(path: copy.path, title: kept ? "Kept copy" : "Comparison copy")
                                     }
@@ -136,7 +139,9 @@ struct DuplicateComparisonWorkspace: View {
                     if hasPreview {
                         ZStack {
                             DuplicateComparisonPreviews(keeper: keeper, compared: other, bytes: group.size, resultTime: result.time,
-                                width: previewWidth, height: previewHeight, cache: choices.previews)
+                                width: previewWidth, height: previewHeight, cache: choices.previews,
+                                fileChanged: { choices.markPreviewChanged(in: group, revision: revision) })
+                                .id(revision)
                                 .opacity(showsExpandedCopies ? 0 : 1)
                                 .allowsHitTesting(!showsExpandedCopies)
                                 .disabled(showsExpandedCopies)

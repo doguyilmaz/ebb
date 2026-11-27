@@ -642,12 +642,14 @@ final class EbbStore: ObservableObject {
         guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
         guard plan.isUnexpired else { throw PlanReviewError.unavailable }
+        guard !duplicateChoices.previewInvalidatedReview(plan) else { throw PlanReviewError.duplicatePreviewChanged }
         if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
         cleaning = true
         liveOperations.cleanup = nil
         defer { cleaning = false }
         let _: Plan = try await client.post("/plans/\(plan.id)/approve")
         guard self.client === client else { throw CancellationError() }
+        guard !duplicateChoices.previewInvalidatedReview(plan) else { throw PlanReviewError.duplicatePreviewChanged }
         if approveOnly {
             await refreshReviews()
             return nil

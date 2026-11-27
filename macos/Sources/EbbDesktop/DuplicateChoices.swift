@@ -13,6 +13,7 @@ final class DuplicateChoices: ObservableObject {
     @Published private(set) var skippedGroups: Set<String> = []
     @Published private(set) var leftCopies: [String: Set<String>] = [:]
     @Published private(set) var changedMatches: Set<String> = []
+    @Published private(set) var previewChangedMatches: Set<String> = []
     @Published var selectedGroupID: String?
     @Published var compared: [String: String] = [:]
     @Published var filter = ""
@@ -44,6 +45,7 @@ final class DuplicateChoices: ObservableObject {
     var comparisonScrollPositions: [String: [DuplicateCopyListScope: CGFloat]] = [:]
     private var groupHandoff: GroupHandoff?
     private var comparisonReveal: (groupID: String, copyPath: String)?
+    private var previewChangedGroupPaths: Set<String> = []
     private(set) var resultRevision = 0
     let previews = DuplicatePreviewCache()
     let resultProjection = DuplicateResultProjectionCache()
@@ -86,6 +88,10 @@ final class DuplicateChoices: ObservableObject {
         if self.compared != compared { self.compared = compared }
         let changed = changedMatches.intersection(carry.unchanged).union(carry.changed)
         if changedMatches != changed { changedMatches = changed }
+        if !previewChangedMatches.isEmpty {
+            previewChangedGroupPaths.removeAll()
+            previewChangedMatches.removeAll()
+        }
         if showingExpandedCopies { showingExpandedCopies = false }
         if comparisonCopyScope != .all { comparisonCopyScope = .all }
         comparisonScrollPositions.removeAll()
@@ -167,13 +173,24 @@ final class DuplicateChoices: ObservableObject {
 
     func include(_ included: Bool, group: DuplicateGroup, revision: Int) {
         let wasIncluded = !skippedGroups.contains(group.id)
-        guard resultRevision == revision, wasIncluded != included else { return }
+        guard resultRevision == revision, wasIncluded != included, !previewChangedMatches.contains(group.id) else { return }
         if included {
             skippedGroups.remove(group.id)
             if changedMatches.contains(group.id) { changedMatches.remove(group.id) }
         }
         else { skippedGroups.insert(group.id) }
         focus(group)
+    }
+
+    func markPreviewChanged(in group: DuplicateGroup, revision: Int) {
+        guard revision == resultRevision, !previewChangedMatches.contains(group.id) else { return }
+        previewChangedGroupPaths.formUnion(group.copies.lazy.map(\.path))
+        skippedGroups.insert(group.id)
+        previewChangedMatches.insert(group.id)
+    }
+
+    func previewInvalidatedReview(_ plan: Plan) -> Bool {
+        !previewChangedGroupPaths.isEmpty && plan.duplicateKeepPaths.contains(where: previewChangedGroupPaths.contains)
     }
 
     func includeCopy(_ included: Bool, path: String, in group: DuplicateGroup, revision: Int) {
@@ -193,7 +210,7 @@ final class DuplicateChoices: ObservableObject {
     func reference(for root: String?) -> String? { root == referenceRoot ? referencePath : nil }
     func clearReference() { referencePath = nil; referenceRoot = nil }
     func keep(_ path: String, in group: DuplicateGroup, filterHit: DuplicateFilterHit? = nil) {
-        guard group.copies.contains(where: { $0.path == path }) else { return }
+        guard !previewChangedMatches.contains(group.id), group.copies.contains(where: { $0.path == path }) else { return }
         let previousKeeper = group.copyToKeep(preferred: kept[group.id])?.path
         if comparison(in: group, filterHit: filterHit)?.path == path {
             compared[group.id] = previousKeeper

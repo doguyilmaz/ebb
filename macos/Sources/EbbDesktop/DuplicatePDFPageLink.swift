@@ -101,9 +101,9 @@ final class DuplicatePDFPageLink: ObservableObject {
                 let message = error.localizedDescription
                 let retry: Bool
                 switch error {
-                case DuplicatePreviewError.changed, DuplicatePreviewError.unverified:
+                case let issue as DuplicatePreviewError where issue == .changed || issue == .unverified:
                     let affected = reading == firstPage ? source : peer
-                    affected.rejectChangedLinkedFile(reading, message: message)
+                    affected.rejectChangedLinkedFile(reading, error: issue)
                     finish(.copyChanged)
                     return
                 case DuplicatePreviewError.unsupported, DuplicatePreviewError.invalidPage, DuplicatePreviewError.tooLarge:

@@ -6,6 +6,63 @@ import XCTest
 
 @MainActor
 final class DuplicateResultContinuityTests: XCTestCase {
+    func testChangedPreviewLocksOnlyItsMatchAndReportsItWithoutMovingTheViewport() async throws {
+        let store = try OverviewFixture.store()
+        store.section = .duplicates
+        store.supportsVerifiedDuplicateRemoval = true
+        store.engineCapabilities = ["duplicate-copy-selection-v1"]
+        let affected = stampedGroup("Studio", offset: 11, fileExtension: "pdf")
+        let stable = stampedGroup("Archive", offset: 21, fileExtension: "pdf")
+        let result = DuplicateResult(root: "/SampleDisk", time: "shown", groups: [affected, stable], verification: "stable-files-v1")
+        store.duplicates = .init(result: result)
+        let choices = store.duplicateChoices
+        choices.focus(affected, copy: affected.copies[1].path)
+        let revision = choices.resultRevision
+        let suite = "ebb.preview-changed." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set(true, forKey: "duplicates.comparison")
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for scheme in [ColorScheme.light, .dark] {
+            let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle())
+                .defaultAppStorage(defaults).environment(\.colorScheme, scheme).background(EbbTheme.paper), size: CGSize(width: 1112, height: 704),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
+            let bounds = viewport.convert(viewport.bounds, to: host)
+            choices.markPreviewChanged(in: affected, revision: revision)
+            choices.include(true, group: affected, revision: revision)
+            choices.keep(affected.copies[1].path, in: affected)
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let labels = ["3 recorded copies", "Search again to review", "Review 1 included match"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            XCTAssertEqual(viewport.convert(viewport.bounds, to: host), bounds)
+            XCTAssertEqual(choices.reviewDraft.skippedGroups, [affected.id])
+            XCTAssertNil(choices.kept[affected.id])
+            XCTAssertEqual(choices.comparison(in: affected)?.path, affected.copies[1].path)
+            let row = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCopyRowCell }
+                .first(where: { $0.nameCell.toolTip == affected.copies[1].path }))
+            XCTAssertFalse(row.keepCell.button.isEnabled)
+            XCTAssertFalse(row.reviewCell.button.isEnabled)
+            XCTAssertTrue(row.metadataCell.size.isHidden)
+            if let directory = ProcessInfo.processInfo.environment["EBB_DUPLICATE_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory)
+                    .appendingPathComponent("preview-changed-\(scheme == .dark ? "dark" : "light").png"))
+            }
+        }
+
+        let replacement = stampedGroup("Studio", offset: 11, modified: 2, fileExtension: "pdf")
+        store.duplicates = .init(result: .init(root: result.root, time: "checked", groups: [replacement, stable],
+                                               verification: result.verification))
+        choices.markPreviewChanged(in: replacement, revision: revision)
+        XCTAssertTrue(choices.previewChangedMatches.isEmpty)
+        XCTAssertEqual(choices.changedMatches, [replacement.id])
+        choices.include(true, group: replacement, revision: choices.resultRevision)
+        XCTAssertTrue(choices.skippedGroups.isEmpty)
+    }
     func testRepeatingVerifiedSearchRetainsChoicesAndSkipsAnEditedMatchWhoseFilesChanged() throws {
         let store = try OverviewFixture.store()
         let stable = stampedGroup("Stable", offset: 1)
@@ -66,11 +123,11 @@ final class DuplicateResultContinuityTests: XCTestCase {
         XCTAssertTrue(choices.changedMatches.isEmpty)
     }
 
-    private func stampedGroup(_ name: String, offset: UInt64, modified: Int64 = 1) -> DuplicateGroup {
+    private func stampedGroup(_ name: String, offset: UInt64, modified: Int64 = 1, fileExtension: String = "bin") -> DuplicateGroup {
         let size = UInt64(12_000_000)
         let copies = (0..<3).map { index in
             let stamp = DuplicateFileStamp(dev: 7, ino: offset + UInt64(index), size: Int64(size), modified: modified, changed: modified, mode: 0o100600, links: 1)
-            return DuplicateCopy(path: "/SampleDisk/\(name)/Copy \(index).bin", mtime: modified, bytes: size, stamp: stamp)
+            return DuplicateCopy(path: "/SampleDisk/\(name)/Copy \(index).\(fileExtension)", mtime: modified, bytes: size, stamp: stamp)
         }
         return DuplicateGroup(size: size, copies: copies, wasted: 2 * size, contentHash: String(repeating: String(offset / 10), count: 64))
     }

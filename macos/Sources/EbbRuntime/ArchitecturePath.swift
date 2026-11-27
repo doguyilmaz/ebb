@@ -44,7 +44,11 @@ final class ArchitecturePath {
         guard file >= 0 else { throw ApplicationArchitectureError.unavailable }
         let stamp = BackgroundFileIdentity(info)
         var opened = stat()
-        guard fstat(file, &opened) == 0, sameIdentity(BackgroundFileIdentity(opened), stamp) else {
+        guard fstat(file, &opened) == 0 else {
+            close(file)
+            throw ApplicationArchitectureError.unavailable
+        }
+        guard sameIdentity(BackgroundFileIdentity(opened), stamp) else {
             close(file)
             throw ApplicationArchitectureError.changed
         }
@@ -54,8 +58,12 @@ final class ArchitecturePath {
         try Task.checkCancellation()
         for edge in edges {
             var pathInfo = stat(), opened = stat()
-            guard fstatat(edge.parent, edge.name, &pathInfo, AT_SYMLINK_NOFOLLOW) == 0, fstat(edge.file, &opened) == 0,
-                  sameIdentity(BackgroundFileIdentity(pathInfo), edge.stamp), sameIdentity(BackgroundFileIdentity(opened), edge.stamp) else { throw ApplicationArchitectureError.changed }
+            guard fstatat(edge.parent, edge.name, &pathInfo, AT_SYMLINK_NOFOLLOW) == 0 else {
+                throw errno == ENOENT ? ApplicationArchitectureError.changed : ApplicationArchitectureError.unavailable
+            }
+            guard fstat(edge.file, &opened) == 0 else { throw ApplicationArchitectureError.unavailable }
+            guard sameIdentity(BackgroundFileIdentity(pathInfo), edge.stamp),
+                  sameIdentity(BackgroundFileIdentity(opened), edge.stamp) else { throw ApplicationArchitectureError.changed }
         }
     }
     private func sameIdentity(_ value: BackgroundFileIdentity, _ expected: BackgroundFileIdentity) -> Bool {
@@ -72,6 +80,7 @@ final class ArchitecturePath {
                 try Task.checkCancellation()
                 let result = pread(descriptor, buffer.baseAddress!.advanced(by: consumed), count - consumed, off_t(offset) + off_t(consumed))
                 if result < 0 && errno == EINTR { continue }
+                guard result >= 0 else { throw ApplicationArchitectureError.unavailable }
                 guard result > 0 else { throw ApplicationArchitectureError.changed }
                 consumed += result
             }

@@ -169,9 +169,11 @@ final class DuplicatePaginationTests: XCTestCase {
         for request in [kept, compared] {
             cache.insert(bitmap, detail: "Page 1 of 3", pageCount: 3, for: request)
         }
+        var changed = 0
         let source = DuplicatePreviewState(load: { _ in .init(image: second, detail: "Page 2 of 3", pageCount: 3) },
-                                           cache: cache, request: kept)
-        let peer = DuplicatePreviewState(load: { _ in throw DuplicatePreviewError.changed }, cache: cache, request: compared)
+                                           cache: cache, request: kept, fileChanged: { XCTFail("The keeper still matches") })
+        let peer = DuplicatePreviewState(load: { _ in throw DuplicatePreviewError.changed }, cache: cache, request: compared,
+                                        fileChanged: { changed += 1 })
         let link = DuplicatePDFPageLink()
         link.attach(source, for: kept)
         link.attach(peer, for: compared)
@@ -184,6 +186,7 @@ final class DuplicatePaginationTests: XCTestCase {
         guard case let .ready(image, _) = source.phase else { return XCTFail("The verified first copy should stay open") }
         XCTAssertTrue(image === bitmap)
         guard case .failed(_, retry: nil) = peer.phase else { return XCTFail("The changed copy cannot stay on screen") }
+        XCTAssertEqual(changed, 1)
         XCTAssertNil(cache.preview(for: compared))
         XCTAssertNil(cache.preview(for: kept.selectingPage(2)))
     }

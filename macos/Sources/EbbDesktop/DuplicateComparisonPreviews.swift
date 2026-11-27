@@ -10,6 +10,7 @@ struct DuplicateComparisonPreviews: View {
     let width: CGFloat
     let height: CGFloat
     let cache: DuplicatePreviewCache
+    var fileChanged: @MainActor () -> Void = {}
     @StateObject private var pages = DuplicatePDFPageLink()
     @StateObject private var inspection = DuplicateImageViewportLink()
     @State private var linked: Set<DuplicatePreviewRequest> = []
@@ -29,7 +30,12 @@ struct DuplicateComparisonPreviews: View {
                         pdfPages: request.isPDF ? pages : nil,
                         linkedPeer: isLinked && showsPDFLink ? (kept ? comparedRequest : keptRequest) : nil,
                         linkedPageStatus: isLinked && showsPDFLink ? pages.status : .idle,
-                        viewportLink: showsPhotoLink ? inspection : nil)
+                        viewportLink: showsPhotoLink ? inspection : nil,
+                        fileChanged: {
+                            linked = []
+                            inspection.unlink()
+                            fileChanged()
+                        })
                         .frame(width: width).id(request)
                 } else {
                     Text(DuplicatePreviewRequest.supports(path: copy.path)

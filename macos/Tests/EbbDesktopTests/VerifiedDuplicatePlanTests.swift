@@ -5,6 +5,41 @@ import XCTest
 
 @MainActor
 final class VerifiedDuplicatePlanTests: XCTestCase {
+    func testChangedPreviewBlocksPreparedPlanBeforeApprovalOrExecution() async throws {
+        for duringApproval in [false, true] {
+            await DesktopTransport.shared.reset()
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [DesktopURLProtocol.self]
+            let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47340/api/v1")!,
+                                       token: "fixture", session: URLSession(configuration: configuration))
+            let store = EbbStore()
+            store.connection = .ready(client)
+            let group = DuplicateGroup(size: 2_000_000, copies: [.init(path: "/scan/original.pdf"), .init(path: "/scan/copy.pdf")])
+            let choices = store.duplicateChoices
+            store.duplicates = .init(result: .init(root: "/scan", time: "shown", groups: [group], verification: "stable-files-v1"))
+            let plan = Plan(id: "review-plan", created: "", expires: Date().addingTimeInterval(600).ISO8601Format(),
+                            source: "ui", items: [.init(path: "/scan/copy.pdf", safety: "caution", action: .init(kind: "trash"))],
+                            needsApproval: true, duplicateKeepPaths: ["/scan/original.pdf"])
+            if duringApproval { await DesktopTransport.shared.holdOverviewRead("approve") }
+            else { choices.markPreviewChanged(in: group, revision: choices.resultRevision) }
+
+            let task = Task { try await store.execute(plan, approveOnly: false) }
+            if duringApproval {
+                await DesktopTransport.shared.waitUntilHeld()
+                choices.markPreviewChanged(in: group, revision: choices.resultRevision)
+                await DesktopTransport.shared.release()
+            }
+            do { _ = try await task.value; XCTFail("The outdated review executed") }
+            catch PlanReviewError.duplicatePreviewChanged {}
+            let approvals = await DesktopTransport.shared.count("approve")
+            let executions = await DesktopTransport.shared.count("execute")
+            XCTAssertEqual(approvals, duringApproval ? 1 : 0)
+            XCTAssertEqual(executions, 0)
+            XCTAssertFalse(store.cleaning)
+            await store.stop()
+        }
+    }
+
     func testReplacingTheDiskSearchRetiresItsPendingDuplicateReview() async throws {
         for endpoint in ["health", "plans"] {
             await DesktopTransport.shared.reset()

@@ -51,6 +51,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             leftCopies = paths
             refreshVisibleChoices()
         }.store(in: &choiceObservations)
+        choices.$previewChangedMatches.dropFirst().sink { [weak self] changed in
+            self?.refreshVisibleChoices(changedPreviews: changed)
+        }.store(in: &choiceObservations)
     }
 
     func update(_ groups: [DuplicateGroup], root: String? = nil, filterHits: [String: DuplicateFilterHit] = [:],
@@ -362,29 +365,34 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     func menu(row: Int) -> NSMenu? {
-        guard let node = table?.item(atRow: row) as? DuplicateOutlineNode, case .copy = node.content else { return nil }
+        guard let node = table?.item(atRow: row) as? DuplicateOutlineNode, case .copy(let groupID, _) = node.content else { return nil }
         let menu = NSMenu()
+        menu.autoenablesItems = false
         for (title, selector) in [("Keep this copy", #selector(keepMenu(_:))), ("Copy location", #selector(copyMenu(_:))), ("Show in Finder", #selector(revealMenu(_:)))] {
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
             item.target = self
             item.representedObject = node
+            item.isEnabled = selector != #selector(keepMenu(_:)) || !choices.previewChangedMatches.contains(groupID)
             menu.addItem(item)
         }
         return menu
     }
 
-    private func configure(_ button: DuplicateFileButton, node: DuplicateOutlineNode) {
+    private func configure(_ button: DuplicateFileButton, node: DuplicateOutlineNode, changedPreviews: Set<String>? = nil) {
         guard case let .copy(groupID, copy) = node.content else { return }
         let kept = keptPaths[groupID] == copy.path
         button.setButtonType(.radio)
         button.state = kept ? .on : .off
         button.title = kept ? "Kept" : "Keep this"
+        let needsSearch = (changedPreviews ?? choices.previewChangedMatches).contains(groupID)
+        button.isEnabled = !needsSearch
         let indicator = NSImage(systemSymbolName: kept ? "largecircle.fill.circle" : "circle", accessibilityDescription: nil)
         button.image = indicator
         button.alternateImage = indicator
         button.contentTintColor = kept ? EbbTheme.nativeTide : .secondaryLabelColor
         button.setAccessibilityLabel("Keep \(copy.path)")
-        button.toolTip = kept ? "This copy stays on your Mac" : "Keep this copy instead"
+        button.toolTip = needsSearch ? "Search again before changing the keeper."
+            : kept ? "This copy stays on your Mac" : "Keep this copy instead"
     }
 
     private func configureReview(_ cell: DuplicateCopyRowCell, node: DuplicateOutlineNode) {
@@ -411,7 +419,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         button.toolTip = "Clear to leave this copy in place."
     }
 
-    private func refreshVisibleChoices(comparing compared: [String: String]? = nil) {
+    private func refreshVisibleChoices(comparing compared: [String: String]? = nil, changedPreviews: Set<String>? = nil) {
         let previousComparison = comparisonRow
         updateComparisonRow(comparing: compared)
         guard let table else { return }
@@ -429,7 +437,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         for row in visible.location..<visible.upperBound {
             guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell,
                   let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
-            configure(cell.keepCell.button, node: node)
+            configure(cell.keepCell.button, node: node, changedPreviews: changedPreviews)
             configureReview(cell, node: node)
             cell.metadataCell.updateSavings(for: copy, disposition: disposition(for: copy, in: groupID))
             cell.comparisonMarker.isHidden = node.rowIdentity != comparisonRow
@@ -438,7 +446,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
 
     private func disposition(for copy: DuplicateCopy, in groupID: String) -> DuplicateCopyDisposition {
         DuplicateCopyDisposition(isKeeper: keptPaths[groupID] == copy.path, leftInPlace: leftCopies[groupID]?.contains(copy.path) == true,
-                                 matchSkipped: skippedGroups.contains(groupID))
+                                 matchSkipped: choices.skippedGroups.contains(groupID))
     }
 
     private func updateComparisonRow(comparing compared: [String: String]? = nil) {

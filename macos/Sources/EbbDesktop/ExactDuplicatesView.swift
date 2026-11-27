@@ -35,6 +35,7 @@ struct ExactDuplicatesView: View {
         let resultRevision = draft.revision
         let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
         let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
+        let previewChanged = !choices.previewChangedMatches.isEmpty && visible.contains { choices.previewChangedMatches.contains($0.id) }
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let locationIssue = store.duplicateFolderLocationIssue ?? store.duplicateSavedLocationIssue
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
@@ -210,7 +211,8 @@ struct ExactDuplicatesView: View {
                         .font(EbbTheme.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                     let note = presentation.updating ? "Review is available when the matches are ready." :
                         store.duplicateFolderLocationIssue?.recoveryAdvice ??
-                            scopeNote(scope, changedCount: changedCount, filtered: resultFiltered, readiness: review)
+                            scopeNote(scope, changedCount: changedCount, previewChanged: previewChanged,
+                                      filtered: resultFiltered, readiness: review)
                     Text(note)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(note)
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -244,8 +246,10 @@ struct ExactDuplicatesView: View {
         }
     }
 
-    private func scopeNote(_ scope: DuplicateReviewScope, changedCount: Int, filtered: Bool, readiness: DuplicateReviewReadiness) -> String {
+    private func scopeNote(_ scope: DuplicateReviewScope, changedCount: Int, previewChanged: Bool, filtered: Bool,
+                           readiness: DuplicateReviewReadiness) -> String {
         guard readiness.canReview else { return readiness.message }
+        if previewChanged { return "Search again to review matches with changed copies." }
         if changedCount == 1 { return "1 changed match stays out of review." }
         if changedCount > 1 { return "\(changedCount.formatted()) changed matches stay out of review." }
         if scope.leftCopyCount > 0 {

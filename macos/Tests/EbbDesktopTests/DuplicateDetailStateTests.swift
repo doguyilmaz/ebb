@@ -80,7 +80,8 @@ final class DuplicateDetailStateTests: XCTestCase {
         let cache = DuplicatePreviewCache(), first = try image(), request = request
         cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
         let reads = expectation(description: "Initial detail and explicit retry only"); reads.expectedFulfillmentCount = 2
-        let state = DuplicatePreviewState(load: { _ in reads.fulfill(); throw DuplicatePreviewError.unavailable }, cache: cache, request: request)
+        let state = DuplicatePreviewState(load: { _ in reads.fulfill(); throw DuplicatePreviewError.unavailable }, cache: cache, request: request,
+                                          fileChanged: { XCTFail("An unavailable file is not evidence of a changed copy") })
         for retry in [false, true] {
             let completed = expectation(description: "Detail failure reported")
             let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
@@ -98,12 +99,15 @@ final class DuplicateDetailStateTests: XCTestCase {
         let cache = DuplicatePreviewCache(), first = try image(), request = request
         cache.insert(first, detail: "Page 2 of 3", pageCount: 3, for: request.selectingPage(2))
         cache.insert(first, detail: "Page 1 of 3", pageCount: 3, for: request)
-        let state = DuplicatePreviewState(load: { _ in throw DuplicatePreviewError.changed }, cache: cache, request: request)
+        var changed = 0
+        let state = DuplicatePreviewState(load: { _ in throw DuplicatePreviewError.changed }, cache: cache, request: request,
+                                          fileChanged: { changed += 1 })
         let completed = expectation(description: "Changed file rejected")
         let subscription = state.$isLoading.dropFirst().filter { !$0 }.sink { _ in completed.fulfill() }
         state.improveDetail()
         await fulfillment(of: [completed], timeout: 3); subscription.cancel()
         guard case .failed = state.phase else { return XCTFail("A known changed file must not remain presented as a current preview") }
+        XCTAssertEqual(changed, 1)
         XCTAssertNil(cache.mostRecentPage(for: request)); XCTAssertEqual(cache.decodedBytes, 0)
     }
 }

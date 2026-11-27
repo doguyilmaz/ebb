@@ -151,6 +151,7 @@ actor DesktopTransport {
             }
             return try JSONEncoder().encode(PendingPlans())
         case "discard": return Data("{}".utf8)
+        case "approve": return try JSONEncoder().encode(Plan(id: "review-plan", created: "", expires: "", source: "ui", approved: true))
         case "apps": return try JSONEncoder().encode(AppsResponse())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
         case "findings": return try JSONEncoder().encode(FindingsResponse())

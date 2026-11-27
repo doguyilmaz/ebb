@@ -97,4 +97,10 @@ final class ApplicationArchitectureReaderTests: XCTestCase {
         let task = Task { withUnsafeCurrentTask { $0?.cancel() }; return try await reader.read(app) }
         do { _ = try await task.value; XCTFail("Cancelled read succeeded") } catch is CancellationError {} catch { XCTFail("Expected cancellation") }
     }
+
+    func testReadErrorDoesNotReportAChangedFile() {
+        XCTAssertThrowsError(try ArchitecturePath.bytes(-1, offset: 0, count: 1, size: 1)) { error in
+            guard case ApplicationArchitectureError.unavailable = error else { return XCTFail("Expected a read error, got \(error)") }
+        }
+    }
 }
