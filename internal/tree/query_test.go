@@ -3,7 +3,9 @@ package tree
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -87,6 +89,47 @@ func TestWalkDirsSkipsSubtree(t *testing.T) {
 	})
 	if fmt.Sprint(seen) != "[/r b a]" && fmt.Sprint(seen) != "[/r a b]" {
 		t.Fatalf("seen %v", seen)
+	}
+}
+
+func TestWalkFilesKeepsTheSelectedSubtreeAndPrunesSkippedDirectories(t *testing.T) {
+	tr := New("/SampleDisk")
+	var scope, expected ID
+	tr.Write(func(w *Writer) {
+		scope = w.AddDir(tr.Root(), []byte("scope"), 10, 0)
+		deeper := w.AddDir(scope, []byte("deeper"), 20, 0)
+		expected = w.AddFile(deeper, []byte("candidate"), KindFile, 8192, 4096, 12000, 30, FlagClone)
+		hidden := w.AddDir(deeper, []byte("hidden"), 40, 0)
+		w.AddFile(hidden, []byte("excluded"), KindFile, 8192, 8192, 12000, 41, 0)
+		w.AddFile(deeper, []byte("link"), KindLink, 0, 0, 12000, 42, 0)
+		w.AddFile(tr.Root(), []byte("outside"), KindFile, 8192, 8192, 12000, 43, 0)
+	})
+	tr.Finish()
+	var visited []FileEntry
+	err := tr.WalkFiles(context.Background(), scope, func(name string) bool { return name != "hidden" },
+		func(file FileEntry) { visited = append(visited, file) })
+	want := []FileEntry{{ID: expected, Logical: 12000, Unique: 4096, Mtime: 30, Flags: FlagClone}}
+	if err != nil || !slices.Equal(visited, want) {
+		t.Fatalf("visited %v, want %v: %v", visited, want, err)
+	}
+}
+
+func TestWalkFilesObservesCancellationInsideOneWideDirectory(t *testing.T) {
+	tr := New("/SampleDisk")
+	tr.Write(func(w *Writer) {
+		for i := range 4096 {
+			w.AddFile(tr.Root(), []byte(fmt.Sprint(i)), KindFile, 4096, 4096, 4096, 1, 0)
+		}
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var visited int
+	err := tr.WalkFiles(ctx, tr.Root(), func(string) bool { return true }, func(FileEntry) {
+		visited++
+		cancel()
+	})
+	if !errors.Is(err, context.Canceled) || visited == 0 || visited > 256 {
+		t.Fatalf("cancellation visited %d files: %v", visited, err)
 	}
 }
 

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.471 /717** collects exact duplicate candidates directly from the recorded tree, with cancellation checks inside wide directories. The signed 55,279-directory comparison lowers the engine's median search from 16.47 to 10.33 ms and verifies saved-node equality, content digests, file stamps and Trash/Undo. The probe records per-operation helper resources and separate desktop and helper launch observations. [Measurements and comparison](qa/native-saved-scan-duplicates-717.md).
+
 Checkpoint **0.8.470 /716** adds a draggable Overlay in Similar images. The mounted comparison keeps the labels and divider control in place while both verified photos arrive. The signed helper refuses changed or retired pairs. [Verification and comparison](qa/native-photo-wipe-716.md). The [local comparison catalog](qa/native-comparison-catalog.md) preserves design families, reference pairs and the latest five Native builds.
 
 Checkpoint **0.8.469 /715** checks bounded configuration references from a completed app removal receipt. The native result shows locations and line numbers, and the signed fixture verifies the exact match, preserved bytes and rejection after Undo. [Verification and comparison](qa/native-app-configuration-references-715.md).
@@ -705,6 +707,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] Follow-up 375: reproduced the incomplete reference/broad result in a fresh isolated current package. Native controls receive their draw callbacks with valid bounds and clips containing the controls; this rules out missing callbacks for the observed transition, not compositor/capture faults. Explicit per-control clipping also failed a repeated transition and was reverted. The broad profiler recording did not contain the target transition. Native chooser acceptance remains open; exact fixture/API reproduction and preservation are recorded in [the callback investigation](qa/native-duplicate-paint-callbacks.md). No speculative production change remains.
 
 ## 3. Measured performance and resources — open
+
+- [x] Build 717 has stage-specific helper CPU, RSS, physical footprint, disk bytes and wakeup observations for exact copies, review, Trash and Undo. Signed paired workloads compare the complete saved nodes and restored files across three local APFS layouts. [Measurements and limits](qa/native-saved-scan-duplicates-717.md).
 
 - [x] Build 706’s launch probe records process and helper CPU, memory and I/O after the in-process mount milestone without Accessibility polling. Three pairs against 705 verify a generated wide saved scan, a settled idle window and helper shutdown. [Measurements and limits](qa/native-homebrew-version-sources-706.md#startup-and-idle-measurement).
 

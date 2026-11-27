@@ -116,40 +116,32 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 	if progress == nil {
 		progress = func(Progress) {}
 	}
-	// The walk holds the tree's read lock: folders first, their files after.
-	var dirs []tree.ID
-	t.WalkDirs(root, func(n tree.Node) bool {
-		if n.ID != root && skipped(n.Name) {
-			return false
-		}
-		dirs = append(dirs, n.ID)
-		return true
-	})
 	bySize := map[uint64][]cand{}
 	var selected *cand
 	var referenceSize uint64
 	if reference != tree.None {
 		referenceSize = t.Node(reference).Logical
 	}
-	for _, d := range dirs {
-		if err := ctx.Err(); err != nil {
-			return Result{}, err
+	err := t.WalkFiles(ctx, root, func(name string) bool { return !skipped(name) }, func(file tree.FileEntry) {
+		if file.Logical < minSize || file.Flags&tree.FlagShared != 0 || file.Flags&tree.FlagClone != 0 && file.Unique == 0 ||
+			reference != tree.None && file.Logical != referenceSize {
+			return
 		}
-		for _, c := range t.Children(d) {
-			f := t.Node(c)
-			if f.Kind != tree.KindFile || f.Logical < minSize || f.Flags&tree.FlagShared != 0 || f.Flags&tree.FlagClone != 0 && f.Unique == 0 || reference != tree.None && f.Logical != referenceSize {
-				continue
-			}
-			bySize[f.Logical] = append(bySize[f.Logical], cand{id: c, size: f.Logical, mtime: f.MaxMtime})
-			if c == reference {
-				selected = &cand{id: c, path: t.Path(c), size: f.Logical, mtime: f.MaxMtime}
-			}
+		candidate := cand{id: file.ID, size: file.Logical, mtime: file.Mtime}
+		bySize[file.Logical] = append(bySize[file.Logical], candidate)
+		if file.ID == reference {
+			selected = new(cand)
+			*selected = candidate
 		}
+	})
+	if err != nil {
+		return Result{}, err
 	}
 	if reference != tree.None {
 		if selected == nil {
 			return Result{}, ErrReferenceUnavailable
 		}
+		selected.path = t.Path(reference)
 		if _, err := read(ctx, selected, true); err != nil {
 			if ctx.Err() != nil {
 				return Result{}, ctx.Err()

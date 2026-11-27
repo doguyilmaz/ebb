@@ -3,6 +3,7 @@ package tree
 import (
 	"bytes"
 	"container/heap"
+	"context"
 	"path"
 	"strings"
 )
@@ -105,6 +106,52 @@ func (t *Tree) walkDirs(id ID, visit func(ID) bool) {
 			}
 		}
 	}
+}
+
+// FileEntry is the stored metadata needed to select candidates before any
+// file paths or live file attributes are read.
+type FileEntry struct {
+	ID              ID
+	Logical, Unique uint64
+	Mtime           int64
+	Flags           Flag
+}
+
+// WalkFiles visits stored regular files beneath root. Returning false from
+// descend skips the named directory. Both callbacks run under the read lock
+// and must not call back into the tree.
+func (t *Tree) WalkFiles(ctx context.Context, root ID, descend func(name string) bool, visit func(FileEntry)) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	visited := 0
+	for id := ID(t.first[root]); id != None; {
+		if visited%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		visited++
+		switch t.kind[id] {
+		case KindDir:
+			if child := ID(t.first[id]); child != None && descend(string(t.name(id))) {
+				id = child
+				continue
+			}
+		case KindFile:
+			visit(FileEntry{ID: id, Logical: t.logical[id], Unique: t.unique[id], Mtime: t.maxMtime[id], Flags: t.flags[id]})
+		}
+		for id != root && ID(t.next[id]) == None {
+			id = ID(t.parent[id])
+		}
+		if id == root {
+			break
+		}
+		id = ID(t.next[id])
+	}
+	return ctx.Err()
 }
 
 // Dir is the directory evidence kept in scan history. The type name and fields
