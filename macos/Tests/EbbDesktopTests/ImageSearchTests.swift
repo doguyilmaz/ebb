@@ -45,19 +45,30 @@ final class ImageSearchTests: XCTestCase {
         XCTAssertEqual(oldStarts.count, 1); XCTAssertEqual(newStarts.map(\.id), [replacement.id])
         await state.stop()
     }
-    func testRecheckFailureRetainsPreviousResultButNewReferenceDoesNot() async {
+    func testEarlierResultSurvivesDifferentOptionsFailureStopAndRetryForSameClient() async {
         let client = ImageSearchFixtureClient(), probe = ImageSearchComparisonProbe(), state = search(probe)
         let original = request()
         await state.search(original, referencePath: "/selected/ref.png", client: client).value
         await probe.failNext()
-        await state.search(request(), referencePath: "/selected/ref.png", client: client).value
+        let changedOptions = request("/other")
+        await state.search(changedOptions, referencePath: "/other/second.png", client: client).value
         guard case .failed = state.phase else { return XCTFail("Changed check was not surfaced") }
         XCTAssertEqual(state.phase.displayed?.id, original.id)
         await probe.holdNext()
-        let changed = state.search(request(), referencePath: "/selected/other.png", client: client)
+        let changed = state.search(request("/other"), referencePath: "/other/second.png", client: client)
+        XCTAssertEqual(state.phase.displayed?.id, original.id)
+        XCTAssertFalse(state.canLoadPreviews(for: original.id))
+        await probe.waitForComparison()
+        let stop = state.cancel()
+        await probe.release(); await changed.value; await stop.value
+        XCTAssertEqual(state.phase.displayed?.id, original.id)
+        let retry = state.search(request("/other"), referencePath: "/other/second.png", client: client)
+        XCTAssertEqual(state.phase.displayed?.id, original.id)
+        await retry.value
+        XCTAssertEqual(state.phase.displayed?.comparison.reference.path, "/other/second.png")
+        let replacement = state.search(request("/other"), referencePath: "/other/second.png", client: ImageSearchFixtureClient())
         XCTAssertNil(state.phase.displayed)
-        await probe.waitForComparison(); await probe.release(); await changed.value
-        XCTAssertEqual(state.phase.displayed?.comparison.reference.path, "/selected/other.png")
+        await replacement.value
         await state.stop()
     }
     func testRepeatedReplacementCannotLoseFailedRetirement() async {

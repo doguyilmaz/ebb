@@ -54,11 +54,12 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             defer { window.contentView = nil }
             let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
             let scroll = try XCTUnwrap(table.enclosingScrollView)
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: 150))
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: table.rect(ofRow: 2).minY - 10))
             scroll.reflectScrolledClipView(scroll.contentView)
             let readingPosition = scroll.contentView.bounds.origin
             let viewport = scroll.convert(scroll.bounds, to: host)
             XCTAssertGreaterThan(readingPosition.y, 100)
+            XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 2)))
             let nextCopy = try XCTUnwrap(table.view(atColumn: 0, row: 2, makeIfNecessary: false) as? DuplicateCopyRowCell)
             XCTAssertTrue(nextCopy.comparisonMarker.isHidden)
 

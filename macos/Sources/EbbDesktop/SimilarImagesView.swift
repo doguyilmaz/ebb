@@ -16,6 +16,7 @@ struct SimilarImagesView: View {
         let status = ImageSearchStatus(owner.phase, isPDF: isPDF)
         let supported = store.supportsVisualSearch(kind) && store.client != nil
         let canChoose = supported && !store.working && !choices.choosing
+        let earlier = result.map { $0.summary.root != choices.folder || $0.comparison.reference.path != choices.reference } ?? false
         let type = isPDF ? "PDF" : "image"
         let plural = isPDF ? "PDFs" : "images"
         VStack(spacing: 0) {
@@ -24,9 +25,12 @@ struct SimilarImagesView: View {
                 selection(title: "Reference " + type, value: choices.reference.map { URL(fileURLWithPath: $0).lastPathComponent } ?? (isPDF ? "Choose a PDF" : "Choose an image"),
                           symbol: isPDF ? "doc.richtext" : "photo", disabled: !canChoose || choices.folder == nil) { Task { await store.chooseImageReference(kind: kind) } }
                 if owner.isBusy {
-                    Button("Stop search") { Task { await store.stopDuplicates() } }.buttonStyle(EbbButtonStyle()).frame(width: 140)
+                    Button("Stop search") {
+                        if case .cancelling = owner.phase { return }
+                        if owner.isBusy { owner.cancel() }
+                    }.buttonStyle(EbbButtonStyle()).frame(width: 140)
                 } else {
-                    Button(result == nil ? "Compare " + plural : "Compare again") {
+                    Button(result == nil || earlier ? "Compare " + plural : "Compare again") {
                         if let folder = choices.folder, let reference = choices.reference { store.findSimilarVisuals(in: folder, referencePath: reference, kind: kind) }
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).frame(width: 140)
                         .disabled(!canChoose || choices.folder == nil || choices.reference == nil)
@@ -37,10 +41,29 @@ struct SimilarImagesView: View {
                 Text(supported ? status.title : "Reconnect to an updated ebb engine to compare \(plural).")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 Spacer(minLength: 8)
+                if earlier, let result {
+                    let reference = result.comparison.reference.path
+                    Label {
+                        Text("Earlier · \(URL(fileURLWithPath: reference).lastPathComponent)")
+                            .lineLimit(1).truncationMode(.middle)
+                    } icon: { Image(systemName: "clock.arrow.circlepath") }
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    .frame(maxWidth: 260, alignment: .trailing)
+                    .help("Showing the earlier comparison of \(reference) in \(result.summary.root).")
+                    .accessibilityLabel("Earlier comparison of \(reference) in \(result.summary.root)")
+                }
                 if !supported { Button("Reconnect") { Task { await store.reconnect() } }.buttonStyle(.borderless).disabled(store.working) }
                 Button { details = true } label: { Image(systemName: "info.circle") }.buttonStyle(.borderless).accessibilityLabel("Comparison details")
                     .popover(isPresented: $details) {
-                        WorkspaceScrollView { Text(status.detail).font(.system(size: 14)).textSelection(.enabled).padding(18).frame(maxWidth: .infinity, alignment: .leading) }.frame(width: 380, height: 180)
+                        WorkspaceScrollView {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text(status.detail).font(.system(size: 14)).textSelection(.enabled)
+                                if let result {
+                                    PathDetailLocation(path: result.summary.root, showsFullPath: true, title: "Compared folder")
+                                    PathDetailLocation(path: result.comparison.reference.path, showsFullPath: true, title: "Compared reference")
+                                }
+                            }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                        }.frame(width: 400, height: result == nil ? 180 : 260)
                     }
             }.frame(height: 40).padding(.horizontal, 24)
             if let result {

@@ -12,6 +12,7 @@ final class ImageSearch: ObservableObject {
     private let compare: Compare
     private var job: ImageSearchJob?
     private var pendingRetirement: ImageSearchJob?
+    private weak var displayClient: (any ImageCatalogClient)?
     private var worker: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var revision = UUID()
@@ -30,8 +31,9 @@ final class ImageSearch: ObservableObject {
     func search(_ request: ImageCatalogRequest, referencePath: String, client: any ImageCatalogClient) -> Task<Void, Never> {
         let previous = pendingRetirement ?? job, previousWork = worker
         let display = phase.displayed.flatMap {
-            previous?.client === client && $0.summary.root == request.path && $0.comparison.reference.path == referencePath ? $0 : nil
+            displayClient === client && ($0.comparison.pdfPageCount != nil) == (request.kind == .pdf) ? $0 : nil
         }
+        if display == nil { displayClient = nil }
         previousWork?.cancel(); expiry?.cancel()
         let previews = retirePreviews()
         let token = UUID(), next = ImageSearchJob(client: client, request: request), compare = compare
@@ -74,7 +76,7 @@ final class ImageSearch: ObservableObject {
                 guard result.id == request.id, result.summary.root == request.path,
                       (result.comparison.pdfPageCount != nil) == (request.kind == .pdf),
                       result.comparison.reference.path == referencePath, result.expires > Date() else { throw EbbClientError.invalidResponse }
-                self?.accept(result, token: token)
+                self?.accept(result, client: client, token: token)
             } catch {
                 let cancelled = Task.isCancelled
                 let released = await next.release()
@@ -91,10 +93,11 @@ final class ImageSearch: ObservableObject {
     func cancel(clear: Bool = false) -> Task<Void, Never> {
         let request = pendingRetirement ?? job, previousWork = worker
         let display = clear ? nil : phase.displayed
+        if clear { displayClient = nil }
         previousWork?.cancel(); expiry?.cancel()
         let previews = retirePreviews()
         let token = UUID(); revision = token
-        phase = request == nil ? .idle : .cancelling(display)
+        phase = request == nil && display == nil ? .idle : .cancelling(display)
         let task = Task { [weak self] in
             for preview in previews { _ = await preview.result }
             let released = await request?.release() ?? true
@@ -171,7 +174,8 @@ final class ImageSearch: ObservableObject {
         guard revision == token, !Task.isCancelled, progressGate.accepts(progress) else { return }
         phase = .comparing(progress, previous: previous)
     }
-    private func accept(_ result: ImageCatalogComparisonResult, token: UUID) {
+    private func accept(_ result: ImageCatalogComparisonResult, client: any ImageCatalogClient, token: UUID) {
+        displayClient = client
         phase = .ready(result)
         expiry = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: UInt64(min(86_400, max(0, result.expires.timeIntervalSinceNow)) * 1_000_000_000)) }

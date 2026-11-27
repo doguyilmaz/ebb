@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.430 /676** keeps the open image or PDF comparison while the next search options change. The foreground run verified the previous candidate and paths, then the 127-match replacement. The verification record includes separate desktop and helper CPU, RSS, physical footprint and disk I/O samples. [Verification and limits](qa/native-visual-search-handoff-676.md).
+
 Checkpoint **0.8.429 /675** opens the exact history receipt from a completed Clean up row. The isolated two-file replay keeps the requested path while its same-named counterpart is the only receipt on the first page, then restores the intended file byte for byte. [Verification and limits](qa/native-cleanup-exact-receipt-675.md).
 
 Checkpoint **0.8.427 /673** retains each Homebrew installation’s pending result when switching prefixes and verifies the exact package on return. Launch instrumentation places the slow first-run sample before the Swift entry point, in the same interval as a system execution-policy evaluation. [Homebrew verification](qa/native-homebrew-installation-recovery-673.md) and [startup measurements](qa/native-startup-entry-673.md).
@@ -737,6 +739,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 676 holds the earlier visual comparison, selected candidate and PDF reading position while the folder or reference changes. The earlier reference is identified in the status line, and the details show both recorded paths. Replacement, cancellation and client ownership have focused coverage. [Evidence and measurements](qa/native-visual-search-handoff-676.md).
 
 - [x] Build 671 selects and reveals the actual compared path in All copies after arrows, a filter-match action, or a return from Groups. The same 32-copy prepared fixture verifies the preview, proposed paths and that the discarded review leaves every source file intact. [Evidence and limits](qa/native-duplicate-comparison-selection-671.md).
 

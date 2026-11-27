@@ -236,6 +236,18 @@ final class ImageSearchLayoutTests: XCTestCase {
         let offset = scroll.contentView.bounds.minY
         XCTAssertGreaterThan(offset, 1400)
 
+        choices.folder = "/Another location/International Coastal Documentary — Preliminary Proofs 2026"
+        choices.reference = choices.folder.map { $0 + "/Approved for distribution — master colour proof revised.pdf" }
+        host.layoutSubtreeIfNeeded()
+        let earlier = "Earlier"
+        let changedOptions = try RenderedViewText.frames(in: host, labels: [earlier, "Page 7 of 12", "Compare PDFs"])
+        for label in [earlier, "Page 7 of 12", "Compare PDFs"] { XCTAssertNotNil(changedOptions[label], label) }
+        XCTAssertEqual(changedOptions["Page 7 of 12"], before["Page 7 of 12"])
+        XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+        XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
+        XCTAssertTrue(owner.canLoadPreviews(for: original.id))
+        choices.folder = folder; choices.reference = reference
+
         await client.holdStart()
         let next = ImageCatalogRequest(id: String(repeating: "e", count: 32), path: folder, kind: .pdf)
         let checking = owner.search(next, referencePath: reference, client: client)
