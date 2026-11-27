@@ -6,6 +6,13 @@ struct PlanReviewResults: Sendable {
         case receipt(EbbCore.Operation)
         case planned(index: Int, item: PlanItem, unprocessed: Bool)
 
+        var needsAttention: Bool {
+            switch self {
+            case .receipt(let operation): OperationReceipt(operation: operation, restored: false).needsAttention
+            case .planned(_, _, let unprocessed): unprocessed
+            }
+        }
+
         func matches(_ query: String) -> Bool {
             switch self {
             case .receipt(let operation):
@@ -22,13 +29,18 @@ struct PlanReviewResults: Sendable {
     private let items: [PlanItem]
     private let manualIndices: [Int]
     private let processed: Int
+    let attentionIndices: [Int]
 
     init(result: PlanResult, items: [PlanItem]) {
         let processed = items.count - min(items.count, max(0, result.unprocessed))
         self.processed = processed
         self.items = items
         operations = result.ops
-        manualIndices = (0..<processed).filter { items[$0].action.kind == "manual" }
+        let manual = (0..<processed).filter { items[$0].action.kind == "manual" }
+        manualIndices = manual
+        let tailStart = result.ops.count + manual.count
+        attentionIndices = result.ops.indices.filter { Row.receipt(result.ops[$0]).needsAttention }
+            + (tailStart..<(tailStart + items.count - processed))
     }
 
     var indices: Range<Int> { 0..<(operations.count + manualIndices.count + (items.count - processed)) }

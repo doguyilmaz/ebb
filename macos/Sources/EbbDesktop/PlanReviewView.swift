@@ -36,6 +36,7 @@ struct PlanReviewView: View {
     @State private var appReviewPage: PlanAppReviewPage?
     @FocusState private var appReviewFocused: PlanAppReviewPage?
     @State private var showingExecutionIssue = false
+    @State private var showingAttentionOnly = false
 
     private enum Details {
         case item(Int)
@@ -101,7 +102,13 @@ struct PlanReviewView: View {
         return min(640, 340 + CGFloat(max(1, plan.items.count)) * 110 + headings + appEvidence)
     }
     private var title: String {
-        if finished { return approveOnly ? "Review approved" : execution?.requiresAttention == true ? "Cleanup needs attention" : "Cleanup result" }
+        if finished {
+            if approveOnly { return "Review approved" }
+            if execution?.requiresAttention == true || resultRows?.attentionIndices.isEmpty == false {
+                return "Cleanup needs attention"
+            }
+            return "Cleanup result"
+        }
         if approvedElsewhere {
             if reviewExpired { return "Review expired" }
             return locationIssue == nil ? "Waiting for the client" : "Review unavailable"
@@ -399,15 +406,17 @@ struct PlanReviewView: View {
             }
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if showsItemSearch { Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true) }
+                    if showsItemSearch || resultRows != nil {
+                        Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true)
+                    }
                     if let resultRows, let result {
-                        if filter?.indices.isEmpty == true {
-                            Text(searching ? "Searching results…" : "No matching results")
-                                .foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+                        if showingAttentionOnly {
+                            resultList(filter?.attentionIndices ?? resultRows.attentionIndices, rows: resultRows, result: result,
+                                       searching: searching)
                         } else if let filter {
-                            resultList(filter.indices, rows: resultRows, result: result)
+                            resultList(filter.indices, rows: resultRows, result: result, searching: searching)
                         } else {
-                            resultList(resultRows.indices, rows: resultRows, result: result)
+                            resultList(resultRows.indices, rows: resultRows, result: result, searching: searching)
                         }
                     } else if plan.items.isEmpty {
                         Text("No files in this review").foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
@@ -445,16 +454,23 @@ struct PlanReviewView: View {
             .id(result != nil)
             .frame(maxHeight: .infinity)
                 .onChange(of: filter?.query) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
+                .onChange(of: showingAttentionOnly) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
         }
     }
 
-    private func resultList<Indices: RandomAccessCollection>(_ indices: Indices, rows: PlanReviewResults, result: PlanResult) -> some View where Indices.Element == Int {
-        ForEach(indices, id: \.self) { index in
-            switch rows[index] {
-            case .receipt(let operation):
-                resultRow(operation, in: result)
-            case .planned(let index, _, let unprocessed):
-                itemRow(index, showsSafety: !unprocessed, unprocessed: unprocessed)
+    @ViewBuilder private func resultList<Indices: RandomAccessCollection>(_ indices: Indices, rows: PlanReviewResults,
+                                                                            result: PlanResult, searching: Bool) -> some View where Indices.Element == Int {
+        if indices.isEmpty {
+            Text(searching ? "Searching results…" : "No matching results")
+                .foregroundStyle(EbbTheme.secondary).padding(.vertical, 16)
+        } else {
+            ForEach(indices, id: \.self) { index in
+                switch rows[index] {
+                case .receipt(let operation):
+                    resultRow(operation, in: result)
+                case .planned(let index, _, let unprocessed):
+                    itemRow(index, showsSafety: !unprocessed, unprocessed: unprocessed)
+                }
             }
         }
     }
@@ -477,9 +493,11 @@ struct PlanReviewView: View {
     private func itemSearchBar(matching filter: PlanReviewFilter?, searching: Bool) -> some View {
         let total = searchSource.count.formatted()
         let state: String
-        if resultRows != nil {
+        if let resultRows {
+            let resultCount = showingAttentionOnly ? resultRows.attentionIndices.count.formatted() : total
+            let matchCount = showingAttentionOnly ? filter?.attentionIndices.count : filter?.indices.count
             state = searching ? "Searching results… · Showing previous rows" :
-                filter.map { "\($0.indices.count.formatted()) of \(total) results" } ?? "\(total) results"
+                matchCount.map { "\($0.formatted()) of \(resultCount) results" } ?? "\(resultCount) results"
         } else {
             state = searching ? "Searching… · Showing previous items" :
                 filter.map { "\($0.indices.count.formatted()) shown · All \(total) remain in this review" } ?? "\(total) items in review"
@@ -543,6 +561,11 @@ struct PlanReviewView: View {
             HStack(spacing: 10) {
                 Text("File and location").accessibilityAddTraits(.isHeader)
                 if !showingResult, let safety = actions.uniformSafety { EbbBadge(text: safety) }
+                if let resultRows, !resultRows.attentionIndices.isEmpty, resultRows.attentionIndices.count < resultRows.indices.count {
+                    Spacer(minLength: 4)
+                    PlanReviewAttentionToggle(count: resultRows.attentionIndices.count, isOn: $showingAttentionOnly)
+                        .fixedSize()
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             Text(showingResult ? "Outcome" : "Action").frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)

@@ -20,9 +20,12 @@ final class PlanReviewResultSearchTests: XCTestCase {
         let results = PlanReviewResults(result: result, items: items)
         let source = PlanReviewFilter.Source.results(results)
         XCTAssertEqual(source.count, 4)
+        XCTAssertEqual(results.attentionIndices, [1, 3])
         XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.indices, [0, 2, 3])
+        XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.attentionIndices, [3])
         XCTAssertEqual(PlanReviewFilter(query: "Recorded Remainder", source: source)?.indices, [1])
         let south = await PlanReviewFilter.searchInBackground(query: "South/Master", source: source)
+        XCTAssertEqual(south?.attentionIndices, [3])
         let match = try XCTUnwrap(south?.indices.first)
         guard case .planned(let index, let item, let unprocessed) = results[match] else {
             return XCTFail("The untouched file must keep its planned identity")
@@ -35,6 +38,17 @@ final class PlanReviewResultSearchTests: XCTestCase {
         }
         XCTAssertEqual(manualIndex, 1)
         XCTAssertFalse(manualUnprocessed)
+    }
+
+    func testSuccessfulRowWithReceiptWarningRemainsInAttentionScope() throws {
+        let item = PlanItem(path: "/Studio/Archive.mov", safety: "caution", action: .init(kind: "trash"))
+        let receipt = EbbCore.Operation(id: "receipt-0", planId: "receipt", path: item.path,
+                                        action: "trash", time: "", result: "done", logError: "Receipt could not be saved")
+        let result = PlanResult(planId: "receipt", done: 1, ops: [receipt])
+        let rows = PlanReviewResults(result: result, items: [item])
+        XCTAssertEqual(rows.attentionIndices, [0])
+        XCTAssertEqual(PlanReviewFilter(query: "Archive", source: .results(rows))?.attentionIndices, [0])
+        XCTAssertEqual(PlanReviewTally.completed(result).first?.title, "In Trash")
     }
 
     func testSearchRunsOnTheCompletedSheetAndKeepsOriginalOutcomeTotals() async throws {
@@ -77,8 +91,8 @@ final class PlanReviewResultSearchTests: XCTestCase {
             let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
             let action = try XCTUnwrap(field.action)
             XCTAssertEqual(field.placeholderAttributedString?.string, "Find in results")
-            let baseline = try RenderedViewText.frames(in: host, labels: ["Outcome", "Close", "14 results"])
-            for label in ["Outcome", "Close", "14 results"] { XCTAssertNotNil(baseline[label], label) }
+            let baseline = try RenderedViewText.frames(in: host, labels: ["Outcome", "Close", "14 results", "Needs attention (2)"])
+            for label in ["Outcome", "Close", "14 results", "Needs attention (2)"] { XCTAssertNotNil(baseline[label], label) }
             field.stringValue = "South Footage"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
@@ -88,6 +102,24 @@ final class PlanReviewResultSearchTests: XCTestCase {
             for label in ["Outcome", "Close"] {
                 XCTAssertEqual(try XCTUnwrap(filtered[label]).midY, try XCTUnwrap(baseline[label]).midY, accuracy: 2)
             }
+            field.stringValue = "North Footage"
+            XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+            host.layoutSubtreeIfNeeded()
+            let toggle = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "review.results.attention" })
+            XCTAssertEqual(toggle.state, .off)
+            toggle.performClick(nil)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(toggle.state, .on)
+            let attentionLabels = ["1 of 2 results", "Take-1.mov", "Take-2.mov", "In Trash", "Outcome", "Close"]
+            let attention = try RenderedViewText.frames(in: host, labels: attentionLabels)
+            for label in attentionLabels where label != "Take-2.mov" { XCTAssertNotNil(attention[label], label) }
+            XCTAssertNil(attention["Take-2.mov"])
+            for label in ["Outcome", "Close"] {
+                XCTAssertEqual(try XCTUnwrap(attention[label]).midY, try XCTUnwrap(baseline[label]).midY, accuracy: 2)
+            }
+            let writesAfterFiltering = await ReviewFixtureTransport.shared.writes(token)
+            XCTAssertEqual(writesAfterFiltering, writes)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RESULT_REVIEW_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)

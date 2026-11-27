@@ -7,6 +7,7 @@ struct PlanReviewFilter: Sendable {
     let query: String
     let indices: [Int]
     let groups: [PlanReviewAction: [Int]]
+    let attentionIndices: [Int]
 
     enum Source: Sendable {
         case plan([PlanItem])
@@ -29,6 +30,7 @@ struct PlanReviewFilter: Sendable {
         guard !query.isEmpty else { return nil }
         var indices: [Int] = []
         var groups: [PlanReviewAction: [Int]] = [:]
+        var attentionIndices: [Int] = []
         for index in 0..<source.count {
             if index.isMultiple(of: 128), Task.isCancelled { return nil }
             switch source {
@@ -38,12 +40,17 @@ struct PlanReviewFilter: Sendable {
                 indices.append(index)
                 groups[PlanReviewAction(item: item), default: []].append(index)
             case .results(let results):
-                if results[index].matches(query) { indices.append(index) }
+                let row = results[index]
+                if row.matches(query) {
+                    indices.append(index)
+                    if row.needsAttention { attentionIndices.append(index) }
+                }
             }
         }
         self.query = query
         self.indices = indices
         self.groups = groups
+        self.attentionIndices = attentionIndices
     }
 
     static func searchInBackground(query: String, items: [PlanItem]) async -> Self? {
