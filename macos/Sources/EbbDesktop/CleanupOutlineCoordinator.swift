@@ -36,8 +36,8 @@ final class CleanupOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutl
         let wasShowingSelection = reviewScope.selectedIDs != nil
         let changedMode = wasShowingSelection != showsSelection
         let changedOutcome = reviewScope.outcome != scope.outcome
-        let isFlat = showsSelection || scope.outcome != nil
-        let wasFlat = wasShowingSelection || reviewScope.outcome != nil
+        let isFlat = showsSelection || scope.outcome != nil || scope.locationQuery != nil
+        let wasFlat = wasShowingSelection || reviewScope.outcome != nil || reviewScope.locationQuery != nil
         let changed = previous != input || isFlat != wasFlat || changedMode
         let interactive = canChangeSelection()
         if changed || reviewScope != scope || wasInteractive != interactive { menuRevision += 1 }

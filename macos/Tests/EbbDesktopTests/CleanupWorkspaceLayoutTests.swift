@@ -6,6 +6,60 @@ import Testing
 
 @MainActor
 struct CleanupWorkspaceLayoutTests {
+    @Test func pathSearchOpensTheMatchedLocationsAndKeepsTheFullReviewSelection() async throws {
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
+            let store = CleanupWorkspaceFixture.store()
+            store.connection = .ready(try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-path-fixture"))
+            let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+            store.findings += [mixed, kept]
+            let state = store.findingsState
+            store.selectedFindings = ["installers"]
+            let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).environment(\.colorScheme, scheme)
+                .buttonStyle(EbbButtonStyle()).background(EbbTheme.paper), size: CGSize(width: 1112, height: 704),
+                appearance: NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let table = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
+            let tableFrame = table.enclosingScrollView?.frame
+            #expect(try RenderedViewText.frames(in: host, labels: ["Find item or path"])["Find item or path"] != nil)
+            state.filter = "/scan/Studio [A]/"
+            let query = try #require(store.cleanupReviewScope.locationQuery)
+            let request = CleanupPathSearchRequest(readID: state.read.id, query: query, findings: store.findings)
+            await state.searchLocations(request)
+            host.layoutSubtreeIfNeeded()
+            #expect(table.numberOfRows == 2 && table.enclosingScrollView?.frame == tableFrame)
+            let item = try #require((0..<table.numberOfRows).first { (table.item(atRow: $0) as? CleanupOutlineNode)?.key == "finding:" + mixed.id })
+            table.selectRowIndexes(IndexSet(integer: item), byExtendingSelection: false)
+            #expect(state.inspectedKey == "finding:" + mixed.id && state.inspectorPage == .locations)
+            #expect(state.locations.presentation.options.query == query)
+            for _ in 0..<150 {
+                host.layoutSubtreeIfNeeded()
+                if state.locations.phase.isReady { break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            host.layoutSubtreeIfNeeded()
+            let locations = try #require(nativeViews(in: host).compactMap { $0 as? NativeFileTableView }.first)
+            #expect(locations.numberOfRows == 1 && state.locations.phase.rows == [mixed.targets[0]])
+            #expect(state.locations.phase.rows.first?.cleanupProtection != nil)
+            #expect(store.selectedFindings == ["installers"])
+            let labels = ["Matching items", "with matching paths", "Review whole item", "Select whole item", "1 outside filter"]
+            let text = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { #expect(text[label] != nil, "\(label)") }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-path-search-\(appearance).png"))
+            }
+            state.showsSelection = true
+            host.layoutSubtreeIfNeeded()
+            #expect(table.numberOfRows == 1 && state.inspectorPage == .overview)
+            state.showsSelection = false
+            host.layoutSubtreeIfNeeded()
+            #expect(table.numberOfRows == 2 && state.inspectorPage == .locations && state.locations.presentation.options.query == query)
+            #expect(store.selectedFindings == ["installers"] && table.enclosingScrollView?.frame == tableFrame)
+        }
+    }
+
     @Test func ejectRetainsCleanupSelectionAndOffersALocationInsteadOfReview() throws {
         let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: "cleanup-ejected")
         let root = "/Volumes/Studio"

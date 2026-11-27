@@ -13,7 +13,7 @@ final class BrowseControlAppearanceTests: XCTestCase {
                 activity: AppActivity(runningPaths: []), freshness: AppLibraryFreshnessState(), exporting: false,
                 export: { _, _, _ in }))),
             ("homebrew", "Find a package", AnyView(BrewView(store: store))),
-            ("cleanup", "Find cleanup items", AnyView(FindingsView(store: store)))
+            ("cleanup", "Find item or path", AnyView(FindingsView(store: store)))
         ]
         for (name, prompt, workspace) in workspaces {
             for (theme, scheme, appearanceName) in [("light", ColorScheme.light, NSAppearance.Name.aqua),

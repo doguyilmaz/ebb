@@ -80,7 +80,7 @@ struct FindingInspectorView: View {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     if finding.canReview, let inspectionKey {
-                        Toggle("Select for review", isOn: Binding(
+                        Toggle(scope.locationQuery == nil ? "Select for review" : "Select whole item", isOn: Binding(
                             get: { store.selectedFindings.contains(finding.id) },
                             set: { selected in
                                 guard let client, !sourceUnavailable, !ignoring else { return }
@@ -88,7 +88,7 @@ struct FindingInspectorView: View {
                             }))
                             .toggleStyle(.checkbox).font(EbbTheme.caption)
                             .disabled(!store.canReviewCleanupFindings || store.working || sourceUnavailable || ignoring)
-                            .help("Include this item in the shared cleanup selection.")
+                            .help(scope.locationQuery == nil ? "Include this item in the shared cleanup selection." : "The selection includes the whole item. Protected locations stay in place.")
                             .accessibilityIdentifier("cleanup.inspector.selection")
                     }
                     Button(ignoring ? "Updating…" : ignored ? "Stop ignoring" : "Ignore this item") {
@@ -111,7 +111,8 @@ struct FindingInspectorView: View {
                         NoteEditor(client: store.client, key: "finding:\(finding.id)", initial: finding.userNote ?? "").padding(22).frame(width: 420)
                     }
                 if finding.canReview {
-                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope, title: "Review this item…")
+                    CleanupReviewButton(store: store, selection: CleanupReviewSelection([finding]), scope: scope,
+                                        title: scope.locationQuery == nil ? "Review this item…" : "Review whole item…")
                         .buttonStyle(EbbButtonStyle(tone: store.selectedFindings.isEmpty ? .primary : .secondary)).disabled(ignoring)
                 } else {
                     Text(finding.cleanupActionTitle).font(.system(size: 14, weight: .medium)).foregroundStyle(EbbTheme.muted)

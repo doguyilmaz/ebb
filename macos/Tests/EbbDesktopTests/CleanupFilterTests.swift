@@ -24,6 +24,59 @@ struct CleanupFilterTests {
         #expect(state.visible(all, category: "app-cache").isEmpty)
     }
 
+    @Test func pathQueryFindsRecordedLocationsWithoutChangingTheReviewScope() async throws {
+        let state = FindingsState()
+        let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let all = CleanupWorkspaceFixture.findings(targetCount: 12_501) + [mixed, kept]
+        state.filter = "  Preview-12500/  "
+        let longSearch = CleanupPathSearchRequest(readID: state.read.id, query: "Preview-12500/", findings: all)
+        await state.searchLocations(longSearch)
+        #expect(state.locationMatches(longSearch) == ["cache-previews"])
+
+        state.filter = "/scan/Studio [A]/"
+        let request = CleanupPathSearchRequest(readID: state.read.id, query: state.filter, findings: all)
+        await state.searchLocations(request)
+        let matches = try #require(state.locationMatches(request))
+        let visible = state.visible(all, category: "app-cache", locationMatches: matches)
+        #expect(visible.map(\.id) == [mixed.id, kept.id])
+        #expect(state.visible(all, category: "installer", locationMatches: matches).isEmpty)
+        state.openLocationMatch("finding:" + mixed.id, request: request)
+        #expect(state.inspectorPage == .locations && state.locations.presentation.options.query == request.query)
+        let reviewed = CleanupReviewSelection(visible).request(scanID: "owned-scan")
+        #expect(reviewed.findingIds == [mixed.id] && reviewed.paths.isEmpty)
+        #expect(reviewed.findingScanId == "owned-scan")
+    }
+
+    @Test func staleLocationMatchesCannotOpenOnAnotherReadOrQuery() async throws {
+        let gate = ReviewResponseGate(endpoint: "/earlier/")
+        let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
+        let state = FindingsState(searchPaths: { request in
+            await gate.pause(request.query)
+            return request.query == "/earlier/" ? [mixed.id] : [kept.id]
+        })
+        state.filter = "/earlier/"
+        let earlier = CleanupPathSearchRequest(readID: state.read.id, query: state.filter, findings: [mixed])
+        let pending = Task { await state.searchLocations(earlier) }
+        await gate.waitUntilHeld()
+        state.read = .init(revision: 2, scanID: "current")
+        state.filter = "/current/"
+        let current = CleanupPathSearchRequest(readID: state.read.id, query: state.filter, findings: [kept])
+        await state.searchLocations(current)
+        await gate.release()
+        await pending.value
+        #expect(state.locationMatches(earlier) == nil && state.locationMatches(current) == [kept.id])
+        state.openLocationMatch("finding:" + mixed.id, request: earlier)
+        #expect(state.inspectedKey == nil)
+        state.openLocationMatch("finding:" + kept.id, request: current)
+        #expect(state.inspectedKey == "finding:" + kept.id && state.locations.presentation.options.query == current.query)
+        state.showsSelection = true
+        #expect(state.inspectedKey == nil)
+        state.openLocationMatch("finding:" + kept.id, request: current)
+        #expect(state.inspectedKey == nil)
+        state.showsSelection = false
+        #expect(state.inspectedKey == "finding:" + kept.id && state.locations.presentation.options.query == current.query)
+    }
+
     @Test func directReviewContainsOnlyItsEligibleItemsAndNoOtherSelections() throws {
         let store = CleanupWorkspaceFixture.store()
         store.selectedPaths = ["/Users/sample/Documents/keep.txt"]

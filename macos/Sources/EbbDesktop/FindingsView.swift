@@ -21,11 +21,15 @@ struct FindingsView: View {
     var body: some View {
         let all = state.showIgnored ? state.all : store.findings
         let selected = state.selectedItems(store.findings, ids: store.selectedFindings)
-        let summary = state.showsSelection ? selected : state.visible(all, category: store.findingCategory)
+        let scope = store.cleanupReviewScope
+        let pathRequest = scope.locationQuery.map { CleanupPathSearchRequest(readID: state.read.id, query: $0, findings: all) }
+        let matches = pathRequest.flatMap(state.locationMatches)
+        let findingLocations = pathRequest != nil && matches == nil
+        let summary = state.showsSelection ? selected : state.visible(all, category: store.findingCategory,
+                                                                       locationMatches: pathRequest == nil ? nil : matches ?? [])
         let listed = state.matchingOutcome(summary)
         let groups = CleanupGroup.grouped(listed)
         let inspected = inspection(groups: groups, findings: listed)
-        let scope = store.cleanupReviewScope
         let client = store.client
         VStack(spacing: 0) {
             HStack(spacing: 20) {
@@ -35,9 +39,14 @@ struct FindingsView: View {
                         .disabled(store.loading || store.client == nil).help(error)
                 }
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
-                        DiskFormat.bytes(listed.reduce(0) { $0 + (state.showsSelection ? $1.reviewBytes : $1.bytes) })).font(EbbTheme.number)
-                    Text(state.showsSelection ? "Estimated size for review" : "Recorded size shown").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
+                    if pathRequest != nil {
+                        Text(findingLocations ? "—" : listed.count.formatted()).font(EbbTheme.number)
+                        Text("Matching items").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                    } else {
+                        Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
+                            DiskFormat.bytes(listed.reduce(0) { $0 + (state.showsSelection ? $1.reviewBytes : $1.bytes) })).font(EbbTheme.number)
+                        Text(state.showsSelection ? "Estimated size for review" : "Recorded size shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                    }
                 }.fixedSize()
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
@@ -47,18 +56,25 @@ struct FindingsView: View {
                     Text("Checked items across all filters").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     Spacer(minLength: 0)
                 } else {
-                    filters(all: all, listed: listed, scope: scope)
+                    filters(all: all, listed: listed, scope: scope, findingLocations: findingLocations)
                 }
             }.frame(height: 32).padding(.horizontal, 24).padding(.bottom, 18)
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    listHeading(itemCount: listed.count, categoryCount: groups.count)
+                    listHeading(itemCount: listed.count, categoryCount: groups.count, scope: scope, findingLocations: findingLocations)
                     ZStack {
                         CleanupOutline(groups: groups, highlightedKey: inspected?.key, scope: scope, selection: $store.selectedFindings, expanded: $state.expandedGroups,
                             canChangeSelection: {
-                                scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
+                                !findingLocations && scope == store.cleanupReviewScope && store.client === client && store.canReviewCleanupFindings
                             },
-                            inspect: state.inspect, showLocations: { state.inspectorPage = .locations }, sourceUnavailable: sourceIssue != nil)
+                            inspect: { key in
+                                if let pathRequest {
+                                    guard scope == store.cleanupReviewScope else { return }
+                                    state.openLocationMatch(key, request: pathRequest)
+                                } else {
+                                    state.inspect(key)
+                                }
+                            }, showLocations: { state.inspectorPage = .locations }, sourceUnavailable: sourceIssue != nil)
                         if listed.isEmpty && !summary.isEmpty {
                             Text("No items with this action").foregroundStyle(EbbTheme.secondary).allowsHitTesting(false)
                         }
@@ -94,6 +110,8 @@ struct FindingsView: View {
                         state.outcome = scope.outcome == outcome ? nil : outcome
                         state.inspect(nil)
                     }
+                } else if findingLocations {
+                    EmptyState(title: "Finding matching locations…", message: "Looking in the paths recorded by this scan.", symbol: "magnifyingglass") { EmptyView() }
                 } else {
                     emptyPanel(hasItems: !all.isEmpty)
                 }
@@ -103,11 +121,12 @@ struct FindingsView: View {
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
         }.onChange(of: state.showIgnored) { _ in Task { await store.load(force: true) } }
             .onReceive(store.liveScan.$savedLocationIssue) { savedLocationIssue = $0 }
+            .task(id: pathRequest) { await state.searchLocations(pathRequest) }
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
     }
 
-    private func listHeading(itemCount: Int, categoryCount: Int) -> some View {
+    private func listHeading(itemCount: Int, categoryCount: Int, scope: CleanupReviewScope, findingLocations: Bool) -> some View {
         let items = "\(itemCount.formatted()) \(itemCount == 1 ? "item" : "items")"
         return HStack(spacing: 8) {
             if let outcome = state.outcome {
@@ -116,6 +135,10 @@ struct FindingsView: View {
                 Button("All actions") { state.outcome = nil }
                     .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
                     .accessibilityLabel("Clear action filter")
+            } else if findingLocations {
+                Text("Looking up locations…")
+            } else if scope.locationQuery != nil {
+                Text("\(items) with matching paths")
             } else if !state.showsSelection {
                 Text("\(categoryCount.formatted()) \(categoryCount == 1 ? "category" : "categories") · " + items)
             } else {
@@ -132,10 +155,11 @@ struct FindingsView: View {
             .padding(.leading, 18).padding(.trailing, 38)
     }
 
-    @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope) -> some View {
+    @ViewBuilder private func filters(all: [FindingView], listed: [FindingView], scope: CleanupReviewScope, findingLocations: Bool) -> some View {
         NativeSafetyPicker(selection: $state.safety).frame(width: 520, height: 24)
         Spacer(minLength: 0)
-        EbbSearchField(prompt: "Find cleanup items", text: $state.filter).frame(width: 220)
+        EbbSearchField(prompt: "Find item or path", text: $state.filter).frame(width: 220)
+            .help("Search item names or enter a path such as Caches/Archive.")
         Menu {
             Button("All kinds") { store.findingCategory = nil }
             ForEach(Array(Set(all.map(\.category))).sorted(), id: \.self) { category in
@@ -148,10 +172,10 @@ struct FindingsView: View {
         Menu {
             Toggle("Show ignored", isOn: $state.showIgnored)
             Divider()
-            Button("Select all shown") {
-                guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
+            Button(scope.locationQuery == nil ? "Select all shown" : "Select shown items") {
+                guard !findingLocations, scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
                 store.selectedFindings.formUnion(listed.filter(\.canReview).map(\.id))
-            }.disabled(!store.canReviewCleanupFindings)
+            }.disabled(findingLocations || !store.canReviewCleanupFindings)
             Button("Select all app-generated items") {
                 guard scope == store.cleanupReviewScope, store.canReviewCleanupFindings else { return }
                 store.selectedFindings.formUnion(store.findings.filter { $0.safety == "regenerable" && $0.canReview }.map(\.id))
@@ -197,7 +221,8 @@ struct FindingsView: View {
         } else if state.showsSelection {
             EmptyState(title: "Nothing selected for review", message: "Return to your filters to check cleanup items.", symbol: "checkmark.square") { EmptyView() }
         } else if hasItems {
-            EmptyState(title: "No matching cleanup items", message: "Clear the search and filters to see the full list.", symbol: "magnifyingglass") {
+            let searchesLocations = store.cleanupReviewScope.locationQuery != nil
+            EmptyState(title: searchesLocations ? "No matching locations" : "No matching cleanup items", message: "Clear the search and filters to see the full list.", symbol: "magnifyingglass") {
                 Button("Clear filters") {
                     state.filter = ""
                     state.safety = "all"
@@ -216,7 +241,7 @@ struct FindingsView: View {
 
     private func inspection(groups: [CleanupGroup], findings: [FindingView]) -> (key: String, content: CleanupOutlineContent)? {
         if let key = state.inspectedKey {
-            if !state.showsSelection, state.outcome == nil,
+            if !state.showsSelection, state.outcome == nil, store.cleanupReviewScope.locationQuery == nil,
                let group = groups.first(where: { "category:" + $0.category == key }) { return (key, .category(group)) }
             if let finding = findings.first(where: { "finding:" + $0.id == key }) { return (key, .finding(finding)) }
         }

@@ -12,6 +12,9 @@ struct CleanupReviewScope: Equatable {
     var showIgnored = false
     var outcome: CleanupFindingOutcome?
     var selectedIDs: Set<String>?
+    var locationQuery: String? {
+        selectedIDs == nil ? CleanupPathSearchRequest.query(in: filter) : nil
+    }
 }
 
 @MainActor
@@ -28,13 +31,19 @@ final class FindingsState: ObservableObject {
     @Published var all: [FindingView] = []
     @Published var read = Read() {
         didSet {
+            if read.id != oldValue.id, locationResult != nil { locationResult = nil }
             if read.revision != oldValue.revision || read.scanID != oldValue.scanID {
                 locations.presentation = .init()
                 filteredInspection?.locations = .init()
             }
         }
     }
-    @Published var filter = ""
+    @Published var filter = "" {
+        didSet {
+            if !showsSelection, inspectedKey != nil, let query = CleanupPathSearchRequest.query(in: filter),
+               CleanupPathSearchRequest.query(in: oldValue) != query { inspect(nil) }
+        }
+    }
     @Published var expandedGroups: Set<String> = []
     @Published var showIgnored = false
     @Published var outcome: CleanupFindingOutcome?
@@ -57,8 +66,18 @@ final class FindingsState: ObservableObject {
     @Published var safety = "all"
     @Published var inspectedKey: String?
     @Published var inspectorPage: FindingInspectorPage = .overview
+    @Published private var locationResult: LocationResult?
+    private let searchPaths: @Sendable (CleanupPathSearchRequest) async throws -> Set<String>
     private var filteredInspection: (key: String?, page: FindingInspectorPage, outcome: CleanupFindingOutcome?,
                                      locations: FindingLocationsState.Presentation)?
+
+    private struct LocationResult {
+        let request: CleanupPathSearchRequest
+        let findingIDs: Set<String>
+    }
+
+    init(search: CleanupPathSearch = CleanupPathSearch()) { searchPaths = { try await search.matches($0) } }
+    init(searchPaths: @escaping @Sendable (CleanupPathSearchRequest) async throws -> Set<String>) { self.searchPaths = searchPaths }
 
     func inspect(_ key: String?) {
         if key == nil || (key != inspectedKey && inspectorPage == .details) { inspectorPage = .overview }
@@ -66,11 +85,32 @@ final class FindingsState: ObservableObject {
         inspectedKey = key
     }
 
-    func visible(_ findings: [FindingView], category: String?) -> [FindingView] {
-        findings.filter {
-            $0.matchesCleanupSafety(safety) &&
-            EbbCategory.matches($0.category, filter: category) &&
-            (filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter))
+    func openLocationMatch(_ key: String, request: CleanupPathSearchRequest) {
+        guard key.hasPrefix("finding:"), locationMatches(request)?.contains(String(key.dropFirst("finding:".count))) == true,
+              read.id == request.readID, !showsSelection, CleanupPathSearchRequest.query(in: filter) == request.query else { return }
+        inspect(key)
+        locations.presentation.options = .init(query: request.query)
+        inspectorPage = .locations
+    }
+
+    func locationMatches(_ request: CleanupPathSearchRequest) -> Set<String>? {
+        guard locationResult?.request == request else { return nil }
+        return locationResult?.findingIDs
+    }
+
+    func searchLocations(_ request: CleanupPathSearchRequest?) async {
+        guard let request, !Task.isCancelled, locationMatches(request) == nil,
+              let matches = try? await searchPaths(request), !Task.isCancelled,
+              read.id == request.readID, !showsSelection, CleanupPathSearchRequest.query(in: filter) == request.query else { return }
+        locationResult = .init(request: request, findingIDs: matches)
+    }
+
+    func visible(_ findings: [FindingView], category: String?, locationMatches: Set<String>? = nil) -> [FindingView] {
+        let term = filter.trimmingCharacters(in: .whitespacesAndNewlines)
+        return findings.filter { finding in
+            finding.matchesCleanupSafety(safety) &&
+            EbbCategory.matches(finding.category, filter: category) &&
+            (locationMatches.map { $0.contains(finding.id) } ?? (term.isEmpty || finding.title.localizedCaseInsensitiveContains(term)))
         }
     }
 
