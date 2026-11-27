@@ -9,7 +9,7 @@ final class PaletteSearchState: ObservableObject {
             invalidateSearch()
         }
     }
-    @Published var scope: PaletteScope = .all {
+    @Published var scope: PaletteScope {
         didSet {
             guard oldValue != scope else { return }
             invalidateSearch()
@@ -23,6 +23,8 @@ final class PaletteSearchState: ObservableObject {
     private var resultSource: SavedScanSource?
     private var request = UUID()
     private var diskRequest = UUID()
+
+    init(scope: PaletteScope = .all) { self.scope = scope }
 
     private func invalidateSearch() {
         retireFileResults()

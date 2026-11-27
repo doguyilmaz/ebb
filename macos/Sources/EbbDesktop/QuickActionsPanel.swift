@@ -29,7 +29,7 @@ struct QuickActionsPanel: View {
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 }
                 Spacer(minLength: 0)
-                QuickActionSearchButton(usesKeyboard: input.usesKeyboard) { choose(.search) }
+                QuickActionSearchButton(usesKeyboard: input.usesKeyboard) { choose(.search(selectedGroup)) }
             }.padding(.horizontal, 6)
             Picker("Quick action group", selection: $selectedGroup) {
                 ForEach(QuickActionGroup.allCases) { group in

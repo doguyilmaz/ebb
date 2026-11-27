@@ -21,6 +21,19 @@ final class PaletteCatalogTests: XCTestCase {
         for id in ["changes", "full", "choose", "help"] { XCTAssertTrue(entries.contains { $0.id == id }) }
     }
 
+    func testQuickActionSearchPrioritizesTheChosenGroupAndExposesSpecializedTasks() {
+        let store = EbbStore()
+        for group in QuickActionGroup.allCases {
+            let entries = PaletteCatalog.commands(in: store, disks: nil, query: "", taskGroup: group)
+            XCTAssertEqual(Array(entries.prefix(3).map(\.id)), group.actions.map { "action:" + $0.rawValue })
+            for id in ["similar-images", "similar-pdfs", "app-left-behind", "homebrew-updates"] {
+                XCTAssertTrue(entries.contains { $0.id == id })
+            }
+            let matches = PaletteCatalog.commands(in: store, disks: nil, query: "exact copies", taskGroup: group)
+            XCTAssertEqual(matches.first?.id, "action:duplicates")
+        }
+    }
+
     func testEverydayTaskWordsReachTheIntendedAction() {
         let store = EbbStore()
         for (query, expected) in [

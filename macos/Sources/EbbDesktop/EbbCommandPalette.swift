@@ -5,18 +5,24 @@ struct EbbCommandPalette: View {
     @ObservedObject var store: EbbStore
     @ObservedObject private var state: PaletteSearchState
     @State private var retryID = UUID()
+    private let taskGroup: QuickActionGroup?
 
     init(store: EbbStore, state: PaletteSearchState? = nil) {
         self.store = store
-        self.state = state ?? store.paletteSearch
+        let group = store.commandSearchGroup
+        taskGroup = group
+        self.state = state ?? (group == nil ? store.paletteSearch : PaletteSearchState(scope: .tasks))
     }
 
     private var commands: [PaletteCommand] {
         let source = SavedScanSource(store: store)
-        return (PaletteCatalog.commands(in: store, disks: state.disks, query: state.query) + state.files(from: source).map { item in
+        return (PaletteCatalog.commands(in: store, disks: state.disks, query: state.query,
+            taskGroup: state.scope == .tasks ? taskGroup : nil) + state.files(from: source).map { item in
             PaletteCommand.scannedFile(item, source: source)
         }).filter { state.scope.includes($0.group) }
     }
+
+    private var diskClient: EbbClient? { state.scope.includes(.disks) ? store.client : nil }
 
     var body: some View {
         let choices = commands
@@ -77,7 +83,9 @@ struct EbbCommandPalette: View {
                 }.fixedSize()
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).padding(.horizontal, 18).frame(height: 36)
         }.frame(width: 640).foregroundStyle(EbbTheme.ink).modifier(StorageWorkspacePanel())
-            .task(id: store.client.map(ObjectIdentifier.init)) { await state.loadDisks(client: store.client) }
+            .task(id: diskClient.map(ObjectIdentifier.init)) {
+                if let client = diskClient { await state.loadDisks(client: client) }
+            }
             .task(id: SearchRequest(query: state.query, scope: state.scope, source: source, retry: retryID)) {
                 await state.search(source: source)
             }

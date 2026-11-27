@@ -168,8 +168,11 @@ final class EbbStore: ObservableObject {
     @Published var sourcePhase: InsightsReadPhase = .unloaded
     @Published var packagePhase: InsightsReadPhase = .unloaded
     @Published var findingCategory: String?
-    @Published var showCommands = false
+    @Published var showCommands = false {
+        didSet { if !showCommands { commandSearchGroup = nil } }
+    }
     let paletteSearch = PaletteSearchState()
+    var commandSearchGroup: QuickActionGroup?
     weak var commandSearchOwner: NSWindow?
     var pendingPaletteDestination: PaletteDestination?
     @Published var showHelp = false

@@ -1,7 +1,7 @@
 import Foundation
 
 enum QuickActionDestination {
-    case task(WorkspaceQuickAction), chooseScanLocation, changes(SavedScanSource), refresh, service, help, search
+    case task(WorkspaceQuickAction), chooseScanLocation, changes(SavedScanSource), refresh, service, help, search(QuickActionGroup)
 
     @MainActor func perform(in store: EbbStore) {
         switch self {
@@ -11,7 +11,10 @@ enum QuickActionDestination {
         case .refresh: Task { await store.refresh() }
         case .service: if store.reviewPlan == nil { store.showServiceSettings = true }
         case .help: store.showHelp = true
-        case .search: store.showCommands = true
+        case .search(let group):
+            guard !store.showCommands else { return }
+            store.commandSearchGroup = group
+            store.showCommands = true
         }
     }
 }

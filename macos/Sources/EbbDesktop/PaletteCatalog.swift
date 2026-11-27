@@ -3,10 +3,13 @@ import Foundation
 
 @MainActor
 enum PaletteCatalog {
-    static func commands(in store: EbbStore, disks: DiskShortcuts?, query: String) -> [PaletteCommand] {
+    static func commands(in store: EbbStore, disks: DiskShortcuts?, query: String, taskGroup: QuickActionGroup? = nil) -> [PaletteCommand] {
         let source = SavedScanSource(store: store)
         let needsLocation = store.savedLocationNeedsChoice
-        var result = WorkspaceQuickAction.allCases.map { action in
+        let hasQuery = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let leading = hasQuery ? [] : taskGroup?.actions ?? []
+        let actions = leading + WorkspaceQuickAction.allCases.filter { !leading.contains($0) }
+        var result = actions.map { action in
             PaletteCommand(id: "action:" + action.rawValue, title: action.title, symbol: action.symbol,
                 hint: action.searchHint, keywords: action.searchKeywords, destination: .task(action))
         }
@@ -21,7 +24,7 @@ enum PaletteCatalog {
             PaletteCommand(id: "choose", title: "Choose a scan location…", symbol: "externaldrive.badge.plus", keywords: ["choose folder", "location", "directory", "cloud", "disk"], destination: .chooseFolder),
             PaletteCommand(id: "help", title: "Help and Full Disk Access", symbol: "questionmark.circle", keywords: ["permissions", "privacy", "access", "support"], destination: .help),
         ]
-        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if hasQuery || taskGroup != nil {
             result += [
                 PaletteCommand(id: "similar-images", title: DuplicateMode.images.title, symbol: "photo.on.rectangle",
                     hint: "Compare photos against a reference image",

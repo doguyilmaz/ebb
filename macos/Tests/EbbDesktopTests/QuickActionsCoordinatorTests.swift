@@ -60,16 +60,19 @@ final class QuickActionsCoordinatorTests: XCTestCase {
         let button = NSButton(); window.contentView = button
         coordinator.toggle(button)
         let panel = try XCTUnwrap(popover.contentViewController as? NSHostingController<QuickActionsPanel>).rootView
-        panel.choose(.search)
+        panel.choose(.search(.apps))
         XCTAssertFalse(store.showCommands)
         XCTAssertNil(store.commandSearchOwner)
+        XCTAssertNil(store.commandSearchGroup)
         popover.finishClosing()
         XCTAssertTrue(store.showCommands)
         XCTAssertTrue(store.commandSearchOwner === window)
+        XCTAssertEqual(store.commandSearchGroup, .apps)
         store.showCommands = false; store.commandSearchOwner = nil
         coordinator.popoverDidClose(Notification(name: NSPopover.didCloseNotification, object: popover))
         XCTAssertFalse(store.showCommands)
         XCTAssertNil(store.commandSearchOwner)
+        XCTAssertNil(store.commandSearchGroup)
     }
 
     func testPopoverAnchorStaysInsideItsPositioningViewAndTheWindowAtTheTrailingEdge() throws {

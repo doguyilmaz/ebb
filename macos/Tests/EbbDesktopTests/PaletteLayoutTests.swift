@@ -52,6 +52,40 @@ final class PaletteLayoutTests: XCTestCase {
         XCTAssertTrue(table.visibleRect.contains(table.rect(ofRow: 5)), "The fifth result must be visible without scrolling")
     }
 
+    func testQuickActionSearchMountsAnIndependentTaskSession() throws {
+        let store = EbbStore()
+        store.paletteSearch.scope = .files
+        store.paletteSearch.query = "Harbor Report"
+        store.paletteSearch.selectedID = "path:prior-file"
+
+        QuickActionDestination.search(.apps).perform(in: store)
+        let taskHost = NSHostingController(rootView: EbbCommandPalette(store: store))
+        let size = CommandSearchPanel.contentSize
+        let panel = CommandSearchPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        defer { panel.contentViewController = nil }
+        panel.installContent(taskHost, size: size)
+        taskHost.view.layoutSubtreeIfNeeded()
+        let taskField = try XCTUnwrap(taskHost.view.paletteSearchField())
+        let table = try XCTUnwrap(findScroll(in: taskHost.view)?.documentView as? PaletteTableView)
+        let first = try XCTUnwrap(table.view(atColumn: 0, row: 1, makeIfNecessary: true) as? PaletteResultCell)
+        XCTAssertEqual(first.name.stringValue, WorkspaceQuickAction.apps.title)
+        XCTAssertEqual(taskField.placeholderString, PaletteScope.tasks.placeholder)
+        XCTAssertTrue(taskField.stringValue.isEmpty)
+        taskField.stringValue = "compare PDF"
+        taskField.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: taskField))
+        XCTAssertEqual(store.paletteSearch.query, "Harbor Report")
+        XCTAssertEqual(store.paletteSearch.scope, .files)
+        XCTAssertEqual(store.paletteSearch.selectedID, "path:prior-file")
+
+        store.showCommands = false
+        let generalHost = NSHostingController(rootView: EbbCommandPalette(store: store))
+        panel.installContent(generalHost, size: size)
+        generalHost.view.layoutSubtreeIfNeeded()
+        let generalField = try XCTUnwrap(generalHost.view.paletteSearchField())
+        XCTAssertEqual(generalField.stringValue, "Harbor Report")
+        XCTAssertEqual(generalField.placeholderString, PaletteScope.files.placeholder)
+    }
+
     private func findScroll(in view: NSView) -> NSScrollView? {
         if let scroll = view as? NSScrollView { return scroll }
         for child in view.subviews { if let scroll = findScroll(in: child) { return scroll } }

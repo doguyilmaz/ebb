@@ -9,7 +9,7 @@ struct QuickActionSearchButton: View {
     var body: some View {
         let showsFocus = usesKeyboard && focused
         Button(action: choose) {
-            Label("Search…", systemImage: "magnifyingglass")
+            Label("Find a task…", systemImage: "magnifyingglass")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(EbbTheme.ink)
                 .padding(.horizontal, 10).frame(height: 28)
@@ -21,6 +21,6 @@ struct QuickActionSearchButton: View {
         }.buttonStyle(.plain).focused($focused).modifier(QuietFocusStyle())
             .accessibilityIdentifier("quick-actions.search")
             .onHover { hovered = $0 }
-            .help("Search all tasks, files and pages · ⌘K")
+            .help("Search tasks in ebb, starting with this group")
     }
 }
