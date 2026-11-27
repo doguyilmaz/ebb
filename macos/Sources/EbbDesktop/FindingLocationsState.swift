@@ -10,7 +10,12 @@ final class FindingLocationsState: ObservableObject {
         var byName = false
     }
 
-    @Published var options = Options()
+    @MainActor struct Presentation {
+        var options = Options()
+        let viewport = FindingLocationViewport()
+    }
+
+    @Published var presentation = Presentation()
     @Published private(set) var phase: FindingLocationsPhase = .loading([])
     private(set) var currentRequest: FindingLocationsRequest?
     private var lastRequest: FindingLocationsRequest?

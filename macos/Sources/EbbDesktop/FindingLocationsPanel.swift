@@ -10,6 +10,7 @@ struct FindingLocationsPanel: View {
     @Binding var byName: Bool
     let reveal: ((String) -> Void)?
     let retry: () -> Void
+    var viewport: FindingLocationViewport?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -39,7 +40,8 @@ struct FindingLocationsPanel: View {
                 Text("Estimated size")
             }.font(.system(size: 12)).foregroundStyle(EbbTheme.muted).frame(height: 22).padding(.horizontal, 24)
             Divider()
-            FindingTargetsTable(targets: phase.rows, contextKey: contextKey, reveal: reveal, isUpdating: !phase.isReady)
+            FindingTargetsTable(targets: phase.rows, contextKey: contextKey, reveal: reveal,
+                                isUpdating: !phase.isReady, viewport: viewport)
                 .overlay {
                     if case .ready(let rows) = phase, rows.isEmpty {
                         VStack(spacing: 8) {

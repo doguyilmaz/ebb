@@ -19,7 +19,7 @@ struct FindingLocationsView: View {
 
     var body: some View {
         let scopes: [FindingLocationsScope] = protectedCount == 0 ? [.all] : reviewCount == nil ? [.all, .protected] : [.all, .forReview, .protected]
-        let options = state.options
+        let options = state.presentation.options
         let effectiveScope = scopes.contains(options.scope) ? options.scope : .all
         let request = FindingLocationsRequest(findingID: findingID, targets: targets, query: options.query, byName: options.byName,
             scope: effectiveScope, retry: revision)
@@ -30,9 +30,10 @@ struct FindingLocationsView: View {
         }
         FindingLocationsPanel(phase: state.display(for: request), total: total,
             contextKey: findingID + "|\(effectiveScope.rawValue)|\(options.byName)|" + options.query, scopes: scopes,
-            scope: Binding(get: { effectiveScope }, set: { state.options.scope = $0 }),
-            query: $state.options.query, byName: $state.options.byName, reveal: reveal, retry: { revision += 1 })
-            .onChange(of: scopes) { if !$0.contains(state.options.scope) { state.options.scope = .all } }
+            scope: Binding(get: { effectiveScope }, set: { state.presentation.options.scope = $0 }),
+            query: $state.presentation.options.query, byName: $state.presentation.options.byName,
+            reveal: reveal, retry: { revision += 1 }, viewport: state.presentation.viewport)
+            .onChange(of: scopes) { if !$0.contains(state.presentation.options.scope) { state.presentation.options.scope = .all } }
             .task(id: request) { await state.load(request) }
     }
 }

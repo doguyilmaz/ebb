@@ -51,7 +51,8 @@ struct CleanupFilterTests {
         state.inspect("finding:cache-previews")
         state.inspectorPage = .locations
         let protectedLocations = FindingLocationsState.Options(scope: .protected, query: "Masters", byName: true)
-        state.locations.options = protectedLocations
+        state.locations.presentation.options = protectedLocations
+        let filteredViewport = state.locations.presentation.viewport
         store.selectedFindings = ["cache-previews", "installers", "cache-ignored", "system", "missing"]
         let filtered = state.matchingOutcome(state.visible(state.all, category: store.findingCategory))
         let initialScope = store.cleanupReviewScope
@@ -60,7 +61,8 @@ struct CleanupFilterTests {
         #expect(state.inspectedKey == nil)
         #expect(state.inspectorPage == .overview)
         #expect(state.outcome == nil)
-        #expect(state.locations.options == .init())
+        #expect(state.locations.presentation.options == .init())
+        #expect(state.locations.presentation.viewport !== filteredViewport)
         let checked = state.selectedItems(state.all, ids: store.selectedFindings)
         #expect(Set(checked.map(\.id)) == ["cache-previews", "installers"])
         #expect(CleanupReviewSelection(checked).request().findingIds == ["cache-previews", "installers"])
@@ -68,7 +70,7 @@ struct CleanupFilterTests {
         #expect(checkedScope != initialScope)
         state.inspect("finding:installers")
         state.inspectorPage = .details
-        state.locations.options = .init(scope: .forReview, query: "Downloads")
+        state.locations.presentation.options = .init(scope: .forReview, query: "Downloads")
         store.selectedFindings.remove("installers")
         #expect(store.cleanupReviewScope != checkedScope)
 
@@ -76,7 +78,8 @@ struct CleanupFilterTests {
         #expect(state.inspectedKey == "finding:cache-previews")
         #expect(state.inspectorPage == .locations)
         #expect(state.outcome == .trash)
-        #expect(state.locations.options == protectedLocations)
+        #expect(state.locations.presentation.options == protectedLocations)
+        #expect(state.locations.presentation.viewport === filteredViewport)
         #expect(store.cleanupReviewScope == initialScope)
         #expect(state.matchingOutcome(state.visible(state.all, category: store.findingCategory)) == filtered)
         #expect(store.selectedFindings == ["cache-previews", "cache-ignored", "system", "missing"])
@@ -87,23 +90,25 @@ struct CleanupFilterTests {
         state.read = .init(revision: 1, scanID: "old")
         state.inspect("finding:cache")
         let protectedLocations = FindingLocationsState.Options(scope: .protected, query: "Masters", byName: true)
-        state.locations.options = protectedLocations
+        state.locations.presentation.options = protectedLocations
 
         state.read = .init(revision: 1, scanID: "old", includesIgnored: true)
         state.inspect("finding:cache")
-        #expect(state.locations.options == protectedLocations)
+        #expect(state.locations.presentation.options == protectedLocations)
         state.inspect("finding:installer")
-        #expect(state.locations.options == .init())
+        #expect(state.locations.presentation.options == .init())
 
-        state.locations.options = protectedLocations
+        state.locations.presentation.options = protectedLocations
+        let oldViewport = state.locations.presentation.viewport
         state.showsSelection = true
         state.inspect("finding:installer")
-        state.locations.options = .init(scope: .forReview, query: "Downloads")
+        state.locations.presentation.options = .init(scope: .forReview, query: "Downloads")
         state.read = .init(revision: 2, scanID: "new")
-        #expect(state.locations.options == .init())
+        #expect(state.locations.presentation.options == .init())
         state.showsSelection = false
         #expect(state.inspectedKey == "finding:installer")
-        #expect(state.locations.options == .init())
+        #expect(state.locations.presentation.options == .init())
+        #expect(state.locations.presentation.viewport !== oldViewport)
     }
 
     @Test func outcomeMatchesSafetyOverridesAndProtectedFindingsWithoutChangingTheReviewDraft() {

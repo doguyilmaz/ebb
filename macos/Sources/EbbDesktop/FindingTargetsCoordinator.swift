@@ -8,6 +8,8 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
     var reveal: ((String) -> Void)?
     private var targets: [Target] = []
     private var contextKey: String?
+    private var viewport: FindingLocationViewport?
+    private var reloading = false
     private(set) var isDetached = false
     private(set) var hasSnapshot = false
     private var interactive = true
@@ -26,17 +28,43 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         }
     }
 
-    func update(_ targets: [Target], key: String) {
-        guard !isDetached, let table, targets != self.targets || key != contextKey else { return }
-        let sameContext = key == contextKey
-        let offset = sameContext ? scroll?.retainedPosition ?? 0 : 0
-        let selected = sameContext && self.targets.indices.contains(table.selectedRow) ? self.targets[table.selectedRow].path : nil
-        self.targets = targets; contextKey = key
+    func update(_ targets: [Target], key: String, viewport: FindingLocationViewport? = nil) {
+        guard !isDetached, let table else { return }
+        let activeViewport = interactive ? viewport : nil
+        let sameContext = key == contextKey && self.viewport === activeViewport
+        guard targets != self.targets || !sameContext else { return }
+
+        let position = sameContext ? tablePosition(table) : activeViewport?.position(for: key) ?? .init()
+        reloading = true
+        self.viewport = activeViewport
+        activeViewport?.owner = self
+        self.targets = targets
+        contextKey = key
         hasSnapshot = true
         table.reloadData()
-        if let selected, let row = targets.firstIndex(where: { $0.path == selected }) { table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false) }
-        else { table.deselectAll(nil) }
-        scroll?.restore(to: offset)
+        if let selected = position.selectedPath, let row = targets.firstIndex(where: { $0.path == selected }) {
+            table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        } else {
+            table.deselectAll(nil)
+        }
+        scroll?.restore(to: position.offset)
+        reloading = false
+        recordViewport()
+    }
+
+    private func tablePosition(_ table: NSTableView) -> FindingLocationViewport.Position {
+        let row = table.selectedRow
+        return .init(offset: scroll?.retainedPosition ?? 0,
+                     selectedPath: targets.indices.contains(row) ? targets[row].path : nil)
+    }
+
+    func recordViewport() {
+        guard !isDetached, interactive, !reloading, let viewport, let contextKey, let table else { return }
+        viewport.record(tablePosition(table), key: contextKey, from: self)
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        recordViewport()
     }
     func numberOfRows(in tableView: NSTableView) -> Int { targets.count }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
@@ -120,6 +148,8 @@ final class FindingTargetsCoordinator: NSObject, NSTableViewDataSource, NSTableV
             table.contextMenuProvider = nil; table.keyHandler = nil
             table.target = nil; table.doubleAction = nil; table.dataSource = nil; table.delegate = nil; table.reloadData()
         }
+        scroll?.didScroll = nil
+        viewport = nil
         table = nil; scroll = nil; targets = []; contextKey = nil; hasSnapshot = false; reveal = nil
     }
 }

@@ -7,6 +7,7 @@ struct FindingTargetsTable: NSViewRepresentable {
     let contextKey: String
     let reveal: ((String) -> Void)?
     var isUpdating = false
+    var viewport: FindingLocationViewport?
     func makeCoordinator() -> FindingTargetsCoordinator { FindingTargetsCoordinator() }
     func makeNSView(context: Context) -> NativeFileScrollView { Self.makeScrollView(coordinator: context.coordinator) }
 
@@ -41,6 +42,7 @@ struct FindingTargetsTable: NSViewRepresentable {
         scroll.scrollerStyle = .overlay; scroll.verticalScroller?.controlSize = .small
         scroll.documentView = table
         coordinator.table = table; coordinator.scroll = scroll
+        scroll.didScroll = { [weak coordinator] _ in coordinator?.recordViewport() }
         return scroll
     }
 
@@ -53,7 +55,7 @@ struct FindingTargetsTable: NSViewRepresentable {
         // A newly mounted table may need the retained snapshot. Existing
         // documents stay in place until the next prepared result arrives.
         guard !isUpdating || !context.coordinator.hasSnapshot || targets.isEmpty else { return }
-        context.coordinator.update(targets, key: contextKey)
+        context.coordinator.update(targets, key: contextKey, viewport: viewport)
     }
     static func dismantleNSView(_ scroll: NativeFileScrollView, coordinator: FindingTargetsCoordinator) {
         coordinator.detach(); scroll.documentView = nil

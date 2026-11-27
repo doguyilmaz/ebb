@@ -122,7 +122,7 @@ struct FindingInspectorView: View {
     }
 
     private func openLocations(_ scope: FindingLocationsScope) {
-        locationsState.options = .init(scope: scope, byName: locationsState.options.byName)
+        locationsState.presentation.options = .init(scope: scope, byName: locationsState.presentation.options.byName)
         page = .locations
     }
 }
