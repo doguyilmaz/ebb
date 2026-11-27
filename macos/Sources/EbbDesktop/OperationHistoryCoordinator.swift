@@ -54,7 +54,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
     func selectionShouldChange(in tableView: NSTableView) -> Bool { interactive && !isDetached }
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard interactive, !updating, !isDetached, let row = table?.selectedRow else { return }
-        state.selectedID = rows.indices.contains(row) ? rows[row].id : nil
+        state.selectReceipt(rows.indices.contains(row) ? rows[row].id : nil)
     }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { NativeFileRowView() }
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
@@ -91,7 +91,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
         guard !isDetached, interactive, action.generation == generation else { return nil }
         return rows.first { $0.id == action.id }
     }
-    @objc func inspectSelected() { if let row = table?.selectedRow, let action = action(row: row), let receipt = receipt(for: action) { state.selectedID = receipt.id } }
+    @objc func inspectSelected() { if let row = table?.selectedRow, let action = action(row: row), let receipt = receipt(for: action) { state.selectReceipt(receipt.id) } }
     func handleKey(_ event: NSEvent) -> Bool { guard interactive, !isDetached, event.keyCode == 36 else { return false }; inspectSelected(); return true }
     func menu(row: Int) -> NSMenu? {
         guard let action = action(row: row), let receipt = receipt(for: action) else { return nil }

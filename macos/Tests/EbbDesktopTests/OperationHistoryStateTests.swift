@@ -44,7 +44,7 @@ struct OperationHistoryStateTests {
             state.positionContext = originalContext
 
             state.showResult(.init(planId: first.planId, ops: [first, second]), client: client)
-            #expect(state.listing.isEmpty && state.selectedID == first.id)
+            #expect(state.listing.isEmpty && state.selection == nil && state.pendingResultOperation == first)
             await ReviewFixtureTransport.shared.setOperations(token, operations: [second, unrelated, first])
             await state.load(client: client, paged: false)
             #expect(state.listing.map(\.id) == [second.id, first.id])
@@ -74,7 +74,7 @@ struct OperationHistoryStateTests {
             #expect(!state.showResult(.init(planId: deleted.planId, ops: [unsaved, unrelated]), client: client))
             #expect(state.resultPlanID == nil && state.selection?.id == unrelated.id)
             #expect(state.showResult(.init(planId: deleted.planId, ops: [deleted, remainder, unsaved]), client: client))
-            #expect(state.selectedID == remainder.id)
+            #expect(state.selection == nil && state.pendingResultOperation == remainder)
 
             await ReviewFixtureTransport.shared.setOperations(token, operations: [remainder, unrelated, deleted])
             await state.load(client: client, paged: false)
@@ -95,6 +95,31 @@ struct OperationHistoryStateTests {
         let result = PlanResult(planId: deleted.planId, ops: [deleted])
         let receipt = OperationReceipt.preferredResult(in: result)
         #expect(receipt?.id == deleted.id && receipt?.canRestore == false)
+    }
+    @Test func theResultShortcutWaitsForItsExactReceiptAcrossHistoryPages() async throws {
+        try await fixture { state, client, token in
+            let intended = OperationHistoryFixture.operation("restorable")
+            let newer = OperationHistoryFixture.operation("newer", action: "delete")
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: [
+                "": .init(ops: [newer], nextCursor: "older", source: "log"),
+                "older": .init(ops: [intended], source: "log")
+            ])
+            #expect(state.showResult(.init(planId: intended.planId, ops: [intended, newer]), client: client))
+            await state.load(client: client, paged: true)
+            #expect(state.listing.map(\.id) == [newer.id])
+            #expect(state.selection == nil && state.pendingResultOperation == intended)
+            await state.load(client: client, paged: true, older: true)
+            #expect(state.selection?.operation == intended && state.pendingResultOperation == nil)
+
+            let reusedID = OperationHistoryFixture.operation(intended.id, identity: "replacement")
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: [
+                "": .init(ops: [newer, reusedID], source: "replacement-log")
+            ])
+            await state.load(client: client, paged: true)
+            #expect(state.selection == nil && state.pendingResultOperation == intended)
+            state.selectReceipt(newer.id)
+            #expect(state.selection?.operation == newer && state.pendingResultOperation == nil)
+        }
     }
     @Test func refreshReadsUntilThePreviouslyLoadedTailAndKeepsSelection() async throws {
         try await fixture { state, client, token in

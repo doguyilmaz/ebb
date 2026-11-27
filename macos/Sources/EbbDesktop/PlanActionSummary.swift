@@ -143,13 +143,15 @@ struct PlanActionSummary {
             return "See Removed files for restore options. Emptying Trash frees the space used by the trashed items."
         }
         if result.ops.contains(where: { $0.result == "done" && $0.action == "trash" }) {
-            return "These files still use disk space in Trash. Open Trash in Finder to see them."
+            let hasLocation = result.ops.contains { OperationReceipt(operation: $0, restored: false).trashLocation != nil }
+            return hasLocation ? "Files in Trash still use disk space. Use Show in Trash to find an item in Finder." :
+                "Files in Trash still use disk space. The recorded Trash locations are unavailable."
         }
         if result.done == 0 { return "No changes were completed." }
         return "Completed actions are listed above. Permanent actions cannot be undone in ebb."
     }
 
     static func hasRestorableItems(in result: PlanResult) -> Bool {
-        result.ops.contains { OperationReceipt(operation: $0, restored: false).canRestore }
+        OperationReceipt.preferredResult(in: result)?.canRestore == true
     }
 }

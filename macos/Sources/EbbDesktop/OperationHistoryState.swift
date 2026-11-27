@@ -4,7 +4,12 @@ import Foundation
 
 @MainActor
 final class OperationHistoryState: ObservableObject {
-    @Published var operations: [EbbCore.Operation] = [] { didSet { updateReceipts() } }
+    @Published var operations: [EbbCore.Operation] = [] {
+        didSet {
+            updateReceipts()
+            selectResultReceiptIfLoaded()
+        }
+    }
     @Published var query = ""
     @Published var filter: OperationHistoryFilter = .all
     @Published var selectedID: String?
@@ -21,6 +26,7 @@ final class OperationHistoryState: ObservableObject {
     private var session = UUID()
     private weak var owner: EbbClient?
     private weak var resultClient: EbbClient?
+    private var requestedResultOperation: EbbCore.Operation?
     private var fullHistory: (query: String, filter: OperationHistoryFilter, selectedID: String?, position: CGFloat, context: String)?
     private var acknowledgedRestores: [String: EbbCore.Operation] = [:]
     private var receipts: [OperationReceipt] = []
@@ -35,6 +41,7 @@ final class OperationHistoryState: ObservableObject {
         }
     }
     var selection: OperationReceipt? { listing.first { $0.id == selectedID } }
+    var pendingResultOperation: EbbCore.Operation? { selectedID == nil ? requestedResultOperation : nil }
     var contextKey: String { "\(session)|\(source)|\(resultPlanID ?? "")|\(query)|\(filter.rawValue)" }
 
     @discardableResult
@@ -47,13 +54,33 @@ final class OperationHistoryState: ObservableObject {
         resultPlanID = result.planId
         query = ""
         filter = .all
-        selectedID = preferred.id
+        requestedResultOperation = preferred.operation
+        selectResultReceiptIfLoaded()
         return true
+    }
+
+    func selectReceipt(_ id: String?) {
+        requestedResultOperation = nil
+        selectedID = id
+    }
+
+    private func selectResultReceiptIfLoaded() {
+        guard let target = requestedResultOperation else { return }
+        guard let record = operations.first(where: { $0.id == target.id && $0.planId == target.planId }),
+              record.path == target.path, record.action == target.action, record.time == target.time,
+              record.result == target.result, record.bytes == target.bytes,
+              record.trashUrl == target.trashUrl, record.trashIdentity == target.trashIdentity
+        else {
+            selectedID = nil
+            return
+        }
+        selectedID = record.id
     }
 
     func showAllHistory() {
         resultClient = nil
         resultPlanID = nil
+        requestedResultOperation = nil
         guard let fullHistory else { return }
         self.fullHistory = nil
         query = fullHistory.query
@@ -173,7 +200,9 @@ final class OperationHistoryState: ObservableObject {
                 } else { operations = receipts }
                 nextCursor = cursor.isEmpty ? nil : cursor; source = responseSource; legacyLimited = false
             }
-            if !operations.contains(where: { $0.id == selectedID }) { selectedID = listing.first?.id }
+            if requestedResultOperation == nil, !operations.contains(where: { $0.id == selectedID }) {
+                selectedID = listing.first?.id
+            }
             phase = .idle
         } catch {
             guard self.request == request, owner === client else { return }

@@ -79,4 +79,42 @@ final class OperationHistoryTransitionLayoutTests: XCTestCase {
         await ReviewFixtureTransport.shared.unregister(token)
         await store.stop()
     }
+
+    func testWaitingForAnExactReceiptShowsItsPathAndKeepsTheTableInPlace() throws {
+        let target = OperationHistoryFixture.operation("Target")
+        let other = OperationHistoryFixture.operation("Other", action: "delete")
+        for scheme in [ColorScheme.light, .dark] {
+            let store = OperationHistoryFixture.store("empty")
+            let client = try XCTUnwrap(store.client)
+            let state = store.operationHistory
+            XCTAssertTrue(state.showResult(.init(planId: target.planId, ops: [target, other]), client: client))
+            state.operations = [other]
+            let (host, window) = AppLibraryFixture.mount(
+                ActivityView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme),
+                size: CGSize(width: scheme == .light ? 1112 : 1292, height: 704),
+                appearance: NSAppearance(named: scheme == .light ? .aqua : .darkAqua))
+            defer { window.contentView = nil }
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? OperationHistoryContainer }.first)
+            let tableFrame = table.convert(table.bounds, to: host)
+            let inspector = CGRect(x: tableFrame.maxX, y: host.bounds.minY,
+                                   width: host.bounds.maxX - tableFrame.maxX, height: host.bounds.height)
+            let initial = try RenderedViewText.frames(in: host,
+                labels: ["Find this cleanup record", "Archive-Target.data", "Put back"], region: inspector)
+            XCTAssertNotNil(initial["Find this cleanup record"])
+            XCTAssertNotNil(initial["Archive-Target.data"])
+            XCTAssertNil(initial["Put back"])
+            XCTAssertEqual(table.table.selectedRow, -1)
+
+            state.operations = [other, target]
+            host.layoutSubtreeIfNeeded()
+            let loaded = try RenderedViewText.frames(in: host,
+                labels: ["Find this cleanup record", "Original location", "Put back"], region: inspector)
+            XCTAssertNil(loaded["Find this cleanup record"])
+            XCTAssertNotNil(loaded["Original location"])
+            XCTAssertNotNil(loaded["Put back"])
+            XCTAssertEqual(table.table.selectedRow, 1)
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === table })
+            XCTAssertEqual(table.convert(table.bounds, to: host), tableFrame)
+        }
+    }
 }

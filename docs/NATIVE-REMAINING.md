@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.416 /662** puts **Show in Trash** beside a recorded Trash result and keeps **Open Removed files** tied to the intended receipt across history pages. Two signed foreground runs verified exact-file Trash and Put back, including a receipt behind 250 synthetic refused records. The same-named neighboring file and unrelated file kept their contents. [Verification and limits](qa/native-cleanup-record-selection-662.md).
+
 Checkpoint **0.8.415 /661** restores the departed branch when returning to an ancestor in Rings, Blocks and Columns. The map, Contents row and caption agree while the cleanup draft and list position are retained. Two isolated foreground Rings runs cover the two-level return. [Verification and limits](qa/native-browse-ancestor-661.md).
 
 Checkpoint **0.8.401 /647** lets the Clean up inspector check or uncheck its finding in the shared draft. Individual and selected-item reviews retain their distinct scopes. Live prepared reviews verified the exact targets, both action kinds and returning from the checked view. [Verification](qa/native-cleanup-inspector-selection-647.md).

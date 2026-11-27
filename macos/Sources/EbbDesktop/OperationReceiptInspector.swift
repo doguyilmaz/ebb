@@ -57,6 +57,16 @@ struct OperationReceiptInspector: View {
                         details(receipt)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(22)
                 }.id(receipt.id)
+            } else if let target = history.pendingResultOperation {
+                EmptyState(title: "Find this cleanup record", message: pendingRecordMessage,
+                           symbol: "doc.text.magnifyingglass", background: .clear) {
+                    VStack(spacing: 6) {
+                        Text(OperationReceipt(operation: target, restored: false).name)
+                            .font(EbbTheme.body.weight(.semibold)).lineLimit(2).truncationMode(.middle)
+                        Text(target.path).font(EbbTheme.mono).foregroundStyle(EbbTheme.secondary)
+                            .lineLimit(3).truncationMode(.middle).textSelection(.enabled).help(target.path)
+                    }
+                }
             } else {
                 EmptyState(title: "Select an item", message: "Its original location and recovery options will appear here.", symbol: "doc.text.magnifyingglass", background: .clear) { EmptyView() }
             }
@@ -75,6 +85,13 @@ struct OperationReceiptInspector: View {
                     duplicateReview = nil
                 }
             }
+    }
+
+    private var pendingRecordMessage: String {
+        if history.phase.loading { return "Reading cleanup history…" }
+        if history.phase.isFailure { return "Use the history controls to try again." }
+        if history.nextCursor != nil { return "Load older records to find this item." }
+        return "This record hasn’t appeared in the available history."
     }
 
     @ViewBuilder private func duplicateLocations(_ receipt: OperationReceipt) -> some View {

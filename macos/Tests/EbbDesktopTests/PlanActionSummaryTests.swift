@@ -97,10 +97,16 @@ final class PlanActionSummaryTests: XCTestCase {
         let mixed = PlanResult(planId: "fixture", done: 2, ops: [deletion, trash(identity: "identity")])
         XCTAssertTrue(summary(mixed).contains("Removed files"))
         XCTAssertTrue(PlanActionSummary.hasRestorableItems(in: mixed))
-        XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[1]), "See Removed files")
+        XCTAssertNil(PlanResultRow.recovery(for: mixed.ops[1]))
         XCTAssertEqual(PlanResultRow.recovery(for: mixed.ops[0]), "No Undo in ebb")
-        XCTAssertEqual(PlanResultRow.recovery(for: trash(identity: "identity", logError: "History unavailable")), "See Trash in Finder")
+        XCTAssertNil(PlanResultRow.recovery(for: trash(identity: "identity", logError: "History unavailable")))
         XCTAssertNil(PlanResultRow.recovery(for: trash(result: "refused")))
+        let unknownTrash = Operation(id: "unknown", planId: "fixture", path: "/owned/file", action: "trash", time: "",
+                                     result: "done", trashUrl: "relative/file", trashIdentity: "identity")
+        XCTAssertEqual(PlanResultRow.recovery(for: unknownTrash), "Trash location unavailable")
+        let unknownTrashResult = PlanResult(planId: "fixture", done: 1, ops: [unknownTrash])
+        XCTAssertFalse(PlanActionSummary.hasRestorableItems(in: unknownTrashResult))
+        XCTAssertTrue(summary(unknownTrashResult).contains("locations are unavailable"))
         let partial = Operation(id: "empty", planId: "fixture", path: "/owned/.Trash", action: "empty-trash", time: "",
                                 result: "failed")
         XCTAssertTrue(summary(.init(planId: "fixture", failed: 1, ops: [partial])).contains("could not be fully emptied"))

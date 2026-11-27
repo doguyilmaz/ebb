@@ -10,7 +10,7 @@ struct PlanResultRow: View {
     nonisolated static func recovery(for operation: EbbCore.Operation) -> String? {
         guard operation.result == "done" else { return nil }
         switch operation.action {
-        case "trash": return OperationReceipt(operation: operation, restored: false).canRestore ? "See Removed files" : "See Trash in Finder"
+        case "trash": return OperationReceipt(operation: operation, restored: false).trashLocation == nil ? "Trash location unavailable" : nil
         case "delete", "empty-trash", "command": return "No Undo in ebb"
         default: return nil
         }
@@ -57,19 +57,21 @@ struct PlanResultRow: View {
                             .accessibilityHint(operation.path)
                     }
                 }
-                if operation.logError != nil {
-                    Text(operation.trashUrl == nil ? "This action could not be saved to cleanup history." : "History could not be saved. Restore this item in Finder from its Trash location.")
+                if presentation.hasReceiptWarning {
+                    Text(presentation.trashLocation == nil ? "This action could not be saved to cleanup history." : "History could not be saved. Check the item in Finder.")
                         .font(.system(size: 13)).foregroundStyle(EbbTheme.orange)
-                }
-                if operation.logError != nil, let trash = operation.trashUrl {
-                    Button("Show in Trash") { reveal(trash) }.font(.system(size: 13))
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 5) {
                 Label(outcome, systemImage: operation.result == "done" ? "checkmark.circle" : operation.result == "refused" ? "lock" : "exclamationmark.circle")
                     .font(EbbTheme.caption.weight(.semibold))
                     .foregroundStyle(operation.result == "done" ? EbbTheme.green : operation.result == "refused" ? EbbTheme.secondary : EbbTheme.orange)
-                if let recovery = Self.recovery(for: operation) {
+                if let trash = presentation.trashLocation {
+                    Button("Show in Trash") { reveal(trash) }
+                        .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        .accessibilityLabel("Show \(presentation.name) in Trash")
+                        .accessibilityHint(trash)
+                } else if let recovery = Self.recovery(for: operation) {
                     Text(recovery).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                 }
             }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
