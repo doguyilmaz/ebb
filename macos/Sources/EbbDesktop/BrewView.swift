@@ -151,6 +151,10 @@ struct BrewView: View {
                      ?? "Catalog freshness unknown").lineLimit(1)
             }
             Spacer(minLength: 8)
+            if let change = state.lastPackageChange {
+                BrewLastPackageChangeButton(change: change) { state.showLastPackageChange(change) }
+                    .id(change.id).fixedSize()
+            }
             if store.status?.sandboxed == false {
                 if state.installations.contains(where: { $0 != state.selectedInstallation }) {
                     installationPicker

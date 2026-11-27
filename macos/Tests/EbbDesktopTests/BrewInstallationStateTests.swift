@@ -85,11 +85,14 @@ struct BrewInstallationStateTests {
         await state.prepare(try #require(state.installedPackage(packageID)))
         await state.perform(try #require(state.review))
         #expect(state.needsResultVerification)
+        #expect(state.lastPackageChange?.needsAttention == true)
+        #expect(state.lastPackageChange?.installation == .appleSilicon)
 
         await state.switchInstallation(.intel)
         #expect(state.inventory == intel && !state.inventoryNeedsRefresh)
         #expect(state.resultConfirmed == nil && state.operationPackage == nil && !state.hasUnreadResult)
         #expect(state.needsResultVerification(in: .appleSilicon))
+        #expect(state.lastPackageChange == nil)
         await state.prepare(try #require(state.installedPackage(packageID)))
         await state.perform(try #require(state.review))
         #expect(state.needsResultVerification)
@@ -106,14 +109,65 @@ struct BrewInstallationStateTests {
         #expect(state.inventory == intelUpdated && state.resultConfirmed == true)
         #expect(state.upgradeResult == .confirmed(previous: "1.4.0", installed: "2.0.0"))
         #expect(state.selected?.id == packageID && state.selectedOutsideResults)
+        let intelResult = try #require(state.lastPackageChange)
+        #expect(intelResult.installation == .intel && !intelResult.needsAttention)
 
         armReadFailure.enabled = false
         await state.switchInstallation(.appleSilicon)
         #expect(state.inventory == armUpdated && state.resultConfirmed == true)
         #expect(state.upgradeResult == .confirmed(previous: "1.0.0", installed: "2.0.0"))
         #expect(state.selected?.id == packageID && state.selectedOutsideResults)
+        let armResult = try #require(state.lastPackageChange)
+        #expect(armResult.installation == .appleSilicon && !armResult.needsAttention)
+        #expect(armResult.id != intelResult.id)
         #expect(state.installations.allSatisfy { !state.needsResultVerification(in: $0) })
         #expect(commands == [arm.executable, intel.executable])
+    }
+
+    @Test func aReadOrCancelledReviewKeepsTheLastChangeInItsOriginalInstallation() async throws {
+        let arm = try BrewFixture.inventory(count: 4)
+        let after = try BrewFixture.inventory(count: 4, firstVersions: ["2.0.0"])
+        let intel = try BrewFixture.inventory(count: 4, firstVersions: ["1.4.0"], installation: .intel)
+        let package = try #require(arm.packages.first { $0.canUpgrade && $0.kind == .formula })
+        var selected = BrewInstallation.appleSilicon
+        var updated = false, commands = 0
+        let state = BrewState(read: { selected == .intel ? intel : updated ? after : arm },
+            prepare: { BrewReview(executable: selected.executable, package: $0) },
+            performWithProgress: { _, progress in
+                commands += 1
+                await progress(.applying)
+                await progress(.checkingInventory)
+                updated = true
+                return after
+            }, discover: { BrewInstallation.allCases }, choose: { selected = $0 })
+        await state.read()
+        await state.prepare(package)
+        await state.perform(try #require(state.review))
+        let recorded = try #require(state.lastPackageChange)
+        #expect(recorded.installation == .appleSilicon && recorded.package.id == package.id)
+        #expect(recorded.title == "\(package.name) updated" && !recorded.needsAttention)
+
+        await state.read()
+        #expect(state.lastPackageChange == recorded && state.operationPackage == nil)
+        #expect(state.notice.contains("Installed versions read"))
+        await state.prepare(nil)
+        state.cancelReview()
+        #expect(state.lastPackageChange == recorded)
+        state.showLastPackageChange(recorded)
+        #expect(state.selected?.id == package.id && state.selected?.installed == ["2.0.0"])
+        #expect(state.selectedOutsideResults)
+
+        await state.switchInstallation(.intel)
+        #expect(state.lastPackageChange == nil)
+        state.selectedID = state.listing.last?.id
+        let selectedIntelID = state.selectedID
+        #expect(selectedIntelID != package.id)
+        state.showLastPackageChange(recorded)
+        #expect(state.selectedID == selectedIntelID)
+
+        await state.switchInstallation(.appleSilicon)
+        #expect(state.lastPackageChange == recorded)
+        #expect(commands == 1)
     }
 
     @Test func onlyExplicitChoiceIsRestoredBeforeInventoryOrReviewInANewSession() async throws {

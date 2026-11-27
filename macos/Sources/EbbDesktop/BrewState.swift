@@ -69,16 +69,19 @@ final class BrewState: ObservableObject {
     private(set) var upgradeResult: BrewUpgradeResult?
     private var inventoryExecutable: String?
     private var inventoryRecovery: [String: InventoryRecovery] = [:]
+    private var lastPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
     private var recoveredConfirmation: Bool?
+    private var operationRevealPackageID: String?
     private var currentRecovery: InventoryRecovery? { inventoryExecutable.flatMap { inventoryRecovery[$0] } }
     var inventoryNeedsRefresh: Bool { currentRecovery != nil }
     var isVerifyingResult: Bool { work == .reading && readingVerification != nil }
     var needsResultVerification: Bool { currentRecovery?.verification != nil }
     var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
+    var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastPackageChanges[$0] } }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
         guard let selectedID else { return listing.first }
-        return installedPackage(selectedID) ?? (operationPackage?.id == selectedID ? operationPackage : nil) ?? listing.first
+        return inspectablePackage(selectedID) ?? listing.first
     }
     var selectedOutsideResults: Bool {
         guard let selected, installedPackage(selected.id) != nil else { return false }
@@ -87,20 +90,40 @@ final class BrewState: ObservableObject {
 
     func installedPackage(_ id: String) -> BrewPackage? { inventory?.packages.first { $0.id == id } }
 
+    private func inspectablePackage(_ id: String) -> BrewPackage? {
+        if let installed = installedPackage(id) { return installed }
+        if let operationPackage, operationPackage.id == id { return operationPackage }
+        if let lastPackageChange, lastPackageChange.package.id == id { return lastPackageChange.package }
+        return nil
+    }
+
     func needsResultVerification(in installation: BrewInstallation) -> Bool {
         inventoryRecovery[installation.executable]?.verification != nil
     }
 
     func showOperationPackage(_ id: String) {
         guard operationPackage?.id == id else { return }
+        revealPackage(id)
+    }
+
+    func showLastPackageChange(_ change: BrewLastPackageChange) {
+        guard lastPackageChange?.id == change.id else { return }
+        revealPackage(change.package.id)
+    }
+
+    private func revealPackage(_ id: String) {
         selectedID = id
-        operationRevealRequest = listing.contains { $0.id == id } ? UUID() : nil
+        let listed = listing.contains { $0.id == id }
+        operationRevealPackageID = listed ? id : nil
+        operationRevealRequest = listed ? UUID() : nil
     }
 
     func takeOperationRevealRequest() -> UUID? {
         guard let request = operationRevealRequest else { return nil }
+        let packageID = operationRevealPackageID
+        operationRevealPackageID = nil
         operationRevealRequest = nil
-        guard let id = selectedID, operationPackage?.id == id, listing.contains(where: { $0.id == id }) else { return nil }
+        guard let id = selectedID, id == packageID, listing.contains(where: { $0.id == id }) else { return nil }
         return request
     }
 
@@ -233,7 +256,7 @@ final class BrewState: ObservableObject {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
-        if operationRevealRequest != nil { operationRevealRequest = nil }
+        if operationRevealRequest != nil { operationRevealPackageID = nil; operationRevealRequest = nil }
         operationPackage = reviewed?.package ?? package
         activePackageName = operationPackage?.name
         packageResultHeading = nil
@@ -336,6 +359,11 @@ final class BrewState: ObservableObject {
                 }
             }
             guard owner == id else { return }
+            if let reviewed, let package = reviewed.package {
+                recordLastPackageChange(package, executable: reviewed.executable)
+            } else if verifiedResult, let verification = readingVerification, let executable = inventoryExecutable {
+                recordLastPackageChange(verification.package, executable: executable)
+            }
             hasUnreadResult = work.reportsResult || verifiedResult || (readingVerification != nil && needsResultVerification)
             if readingVerification != nil { readingVerification = nil }
             owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
@@ -343,6 +371,14 @@ final class BrewState: ObservableObject {
         owned = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
     }
+
+    private func recordLastPackageChange(_ package: BrewPackage, executable: String) {
+        guard let installation = BrewInstallation(executable: executable), installation == selectedInstallation else { return }
+        lastPackageChanges[installation] = .init(installation: installation, package: package,
+            title: notice, detail: noticeDetail, recordedAt: Date(),
+            needsAttention: error != nil || needsResultVerification || resultConfirmed == false)
+    }
+
     private func rebuild(resetPosition: Bool) {
         if resetPosition { listContext = UUID(); position = 0 }
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -350,7 +386,7 @@ final class BrewState: ObservableObject {
             filter.includes(package) && (filter != .updates || updateScope.includes(package)) &&
                 (words.isEmpty || ([package.name, package.token, package.summary] + package.installed + [package.available ?? ""]).contains { $0.localizedCaseInsensitiveContains(words) })
         }
-        if keepsInspection, let selectedID, installedPackage(selectedID) != nil || operationPackage?.id == selectedID { return }
+        if keepsInspection, let selectedID, inspectablePackage(selectedID) != nil { return }
         keepsInspection = false
         if inspectedID != listing.first?.id { inspectedID = listing.first?.id }
     }
