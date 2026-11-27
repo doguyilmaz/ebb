@@ -25,13 +25,18 @@ final class DuplicateCopyRowCell: NSTableCellView {
     override func layout() {
         super.layout()
         let width = max(0, bounds.width)
-        let gap = min(8, width / 8)
-        let metadataWidth = min(140, width * 0.24)
-        let keepWidth = min(112, width * 0.20)
-        let finderWidth = min(38, width * 0.07)
-        let reviewWidth = reviewCell.isHidden ? 0 : min(84, width * 0.16)
+        let gap = min(6, width / 8)
+        let metadataWidth = min(140, width * 0.20)
+        let keepWidth = min(100, width * 0.185)
+        let finderWidth = min(32, width * 0.07)
+        let reviewWidth = reviewCell.isHidden ? 0 : min(76, width * 0.15)
         let reviewGap = reviewCell.isHidden ? 0 : gap
         let nameWidth = max(0, width - metadataWidth - keepWidth - reviewWidth - finderWidth - gap * 3 - reviewGap)
+        let hideSymbol = nameWidth < 236
+        if nameCell.symbol.isHidden != hideSymbol {
+            nameCell.symbol.isHidden = hideSymbol
+            nameCell.needsLayout = true
+        }
         var x: CGFloat = 0
         for (view, width) in [(nameCell, nameWidth), (metadataCell, metadataWidth), (keepCell, keepWidth),
                               (reviewCell, reviewWidth), (finderCell, finderWidth)] {

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.458 /704** gives narrow duplicate copy rows more name space and puts the distinguishing directory branch next to each copy in both Compare and Groups. [Verification and comparison](qa/native-duplicate-copy-rows-704.md).
+
 Checkpoint **0.8.457 /703** fits the exact-copy role and review controls in narrow comparison cards, with separate accessible location and Finder actions. [Verification and comparison](qa/native-compact-duplicate-actions-703.md).
 
 Checkpoint **0.8.456 /702** binds saved-scan duplicate content reads to the verified root. A disconnected location keeps previous matches visible while current searches and review are paused. [Verification and comparison](qa/native-bound-duplicate-location-702.md).

@@ -29,6 +29,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var handoffExpansion: String?
     private var updating = false
     private var choiceObservations: Set<AnyCancellable> = []
+    private var folderLabels: (groupID: String, byPath: [String: DistinctFileFolders.Caption])?
 
     init(choices: DuplicateChoices) {
         self.choices = choices
@@ -79,6 +80,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             if let handoff { handoffExpansion = handoff.copyPath == nil ? nil : handoff.groupID }
             if let handoffExpansion, !groups.contains(where: { $0.id == handoffExpansion }) { self.handoffExpansion = nil }
             updating = true
+            if self.groups != groups || presentedRevision != choices.resultRevision { folderLabels = nil }
             self.groups = groups
             self.copyListFilter = copyListFilter
             keptPaths = groups.reduce(into: [:]) { paths, group in
@@ -163,9 +165,9 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let visible = table.rows(in: table.visibleRect)
             if visible.location != NSNotFound {
                 for row in visible.location..<visible.upperBound {
-                    guard let node = table.item(atRow: row) as? DuplicateOutlineNode, case let .copy(_, copy) = node.content,
+                    guard let node = table.item(atRow: row) as? DuplicateOutlineNode, case let .copy(groupID, copy) = node.content,
                           let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell else { continue }
-                    cell.nameCell.location.stringValue = DiskFormat.parentLocation(copy.path, relativeTo: root)
+                    configureLocation(cell.nameCell, path: copy.path, groupID: groupID)
                 }
             }
         }
@@ -286,8 +288,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let url = URL(fileURLWithPath: copy.path)
             let name = cell.nameCell
             name.name.stringValue = url.lastPathComponent
-            name.location.stringValue = DiskFormat.parentLocation(copy.path, relativeTo: root)
-            name.location.setAccessibilityHelp(url.deletingLastPathComponent().path)
+            configureLocation(name, path: copy.path, groupID: groupID)
             name.symbol.image = NSImage(systemSymbolName: DuplicateFileCategory.category(path: copy.path).symbol, accessibilityDescription: nil)
             name.symbol.contentTintColor = .secondaryLabelColor
             name.toolTip = copy.path
@@ -314,9 +315,20 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             finder.action = #selector(revealCopy(_:))
             finder.toolTip = "Show in Finder"
             finder.setAccessibilityLabel("Show \(url.lastPathComponent) in Finder")
+            finder.setAccessibilityHelp(copy.path)
             cell.needsLayout = true
             return cell
         }
+    }
+
+    private func configureLocation(_ cell: DuplicateFileNameCell, path: String, groupID: String) {
+        if folderLabels?.groupID != groupID {
+            let paths = groups.first { $0.id == groupID }?.copies.map(\.path) ?? []
+            let labels = zip(paths, DistinctFileFolders.captions(for: paths))
+            folderLabels = (groupID, Dictionary(labels, uniquingKeysWith: { first, _ in first }))
+        }
+        cell.configureLocation(folderLabels?.byPath[path], fallback: DiskFormat.parentLocation(path, relativeTo: root),
+                               fullPath: (path as NSString).deletingLastPathComponent)
     }
 
     func outlineViewItemDidCollapse(_ notification: Notification) {

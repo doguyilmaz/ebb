@@ -20,7 +20,7 @@ enum PlanReviewLocations {
 
         var labels: [Int: String] = [:]
         for group in groups.values where group.count > 1 {
-            for (entry, label) in zip(group, distinctFolders(for: group.map(\.path))) {
+            for (entry, label) in zip(group, DistinctFileFolders.labels(for: group.map(\.path))) {
                 if let index = entry.index { labels[index] = label }
             }
         }
@@ -29,35 +29,7 @@ enum PlanReviewLocations {
 
     static func keeperLabel(for path: String, alongside items: [PlanItem]) -> String {
         let targets = items.map(\.path).filter { $0.hasPrefix("/") }
-        guard path.hasPrefix("/"), let folder = distinctFolders(for: [path] + targets).first else { return path }
+        guard path.hasPrefix("/"), let folder = DistinctFileFolders.labels(for: [path] + targets).first else { return path }
         return folder + " › " + (path as NSString).lastPathComponent
-    }
-
-    private static func distinctFolders(for paths: [String]) -> [String] {
-        let folders = paths.map { ($0 as NSString).deletingLastPathComponent.split(separator: "/") }
-        guard let first = folders.first else { return [] }
-        var commonStart = first.count
-        for folder in folders.dropFirst() {
-            commonStart = zip(first.prefix(commonStart), folder).prefix { $0.0 == $0.1 }.count
-        }
-        guard folders.contains(where: { $0.count != commonStart }) else { return [] }
-        // Keep the enclosing folder named when another copy is in its descendant.
-        if commonStart > 0, folders.contains(where: { $0.count == commonStart }) {
-            commonStart -= 1
-        }
-
-        let relative = folders.map { $0.dropFirst(commonStart) }
-        let last = relative[0].reversed()
-        var commonEnd = last.count
-        for folder in relative.dropFirst() {
-            commonEnd = zip(last.prefix(commonEnd), folder.reversed()).prefix { $0.0 == $0.1 }.count
-        }
-        return relative.map { folder in
-            let omit = min(commonEnd - 1, folder.count - 2)
-            if omit > 0, let finalFolder = folder.last {
-                return folder.dropLast(omit + 1).joined(separator: " › ") + " › … › " + finalFolder
-            }
-            return folder.isEmpty ? "/" : folder.joined(separator: " › ")
-        }
     }
 }
