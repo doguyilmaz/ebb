@@ -50,6 +50,32 @@ func TestPropagation(t *testing.T) {
 	}
 }
 
+func TestPathPreservesDeepComponentsAndNameBytes(t *testing.T) {
+	for _, root := range []string{"/", "/Volumes/Fixture/"} {
+		tr := New(root)
+		want := root
+		parent := tr.Root()
+		tr.Write(func(w *Writer) {
+			for range 30 {
+				parent = w.AddDir(parent, []byte("Çalışma 東京"), 1, 0)
+				want += "Çalışma 東京/"
+			}
+			name := []byte{0xff, '.', 'd', 'a', 't'}
+			parent = w.AddFile(parent, name, KindFile, 1, 1, 1, 1, 0)
+			want += string(name)
+		})
+		if got := tr.Path(tr.Root()); got != root {
+			t.Fatalf("root path %q, want %q", got, root)
+		}
+		if got := tr.Path(parent); got != want {
+			t.Fatalf("path %q, want %q", got, want)
+		}
+		if got, ok := tr.Lookup(want); !ok || got != parent {
+			t.Fatalf("lookup got %v, %v; want %v", got, ok, parent)
+		}
+	}
+}
+
 func TestChildrenSortedBySize(t *testing.T) {
 	tr := New("/r")
 	tr.Write(func(w *Writer) {

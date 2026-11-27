@@ -336,15 +336,20 @@ func (t *Tree) path(id ID) string {
 	if id == 0 {
 		return t.rootPath
 	}
-	var parts [][]byte
+	root := strings.TrimSuffix(t.rootPath, "/")
+	length := len(root)
+	var commonDepth [24]ID
+	parts := commonDepth[:0]
 	for ; id != 0; id = ID(t.parent[id]) {
-		parts = append(parts, t.name(id))
+		parts = append(parts, id)
+		length += 1 + int(t.nameLen[id])
 	}
 	var b strings.Builder
-	b.WriteString(strings.TrimSuffix(t.rootPath, "/"))
+	b.Grow(length)
+	b.WriteString(root)
 	for i := len(parts) - 1; i >= 0; i-- {
 		b.WriteByte('/')
-		b.Write(parts[i])
+		b.Write(t.name(parts[i]))
 	}
 	return b.String()
 }

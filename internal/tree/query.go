@@ -88,11 +88,15 @@ func (t *Tree) Find(pattern string, limit int) []ID {
 func (t *Tree) WalkDirs(id ID, fn func(n Node) bool) {
 	t.mu.RLock()
 	defer t.mu.RUnlock()
+	t.walkDirs(id, func(id ID) bool { return fn(t.node(id)) })
+}
+
+func (t *Tree) walkDirs(id ID, visit func(ID) bool) {
 	stack := []ID{id}
 	for len(stack) > 0 {
 		cur := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if !fn(t.node(cur)) {
+		if !visit(cur) {
 			continue
 		}
 		for c := ID(t.first[cur]); c != None; c = ID(t.next[c]) {
@@ -101,6 +105,36 @@ func (t *Tree) WalkDirs(id ID, fn func(n Node) bool) {
 			}
 		}
 	}
+}
+
+// Dir is the directory evidence kept in scan history. The type name and fields
+// are also used by the history snapshot's gob encoding.
+type Dir struct {
+	Path     string
+	Alloc    uint64
+	Unique   uint64
+	Files    uint32
+	MaxMtime int64
+}
+
+// DirectorySummaries takes a consistent observation while omitting branches
+// whose allocation cannot meet the threshold.
+func (t *Tree) DirectorySummaries(min uint64) []Dir {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	var ids []ID
+	t.walkDirs(t.Root(), func(id ID) bool {
+		if t.alloc[id] < min {
+			return false
+		}
+		ids = append(ids, id)
+		return true
+	})
+	dirs := make([]Dir, len(ids))
+	for i, id := range ids {
+		dirs[i] = Dir{Path: t.path(id), Alloc: t.alloc[id], Unique: t.unique[id], Files: t.files[id], MaxMtime: t.maxMtime[id]}
+	}
+	return dirs
 }
 
 // FlagAbove reports whether id or a folder above it carries f.

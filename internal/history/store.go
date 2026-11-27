@@ -60,13 +60,7 @@ type ScanReadCoverage struct {
 	Earlier bool   `json:"earlier"`
 }
 
-type Dir struct {
-	Path     string
-	Alloc    uint64
-	Unique   uint64
-	Files    uint32
-	MaxMtime int64
-}
+type Dir = tree.Dir
 
 type Snapshot struct {
 	Meta   Meta
@@ -82,18 +76,9 @@ func Open(stateDir string) *Store { return &Store{dir: filepath.Join(stateDir, "
 
 // FromTree keeps directories of at least min bytes, with display paths.
 func FromTree(t *tree.Tree, min uint64, display func(string) string) []Dir {
-	var ids []tree.ID
-	t.WalkDirs(t.Root(), func(n tree.Node) bool {
-		if n.Alloc < min {
-			return false
-		}
-		ids = append(ids, n.ID)
-		return true
-	})
-	dirs := make([]Dir, 0, len(ids))
-	for _, id := range ids {
-		n := t.Node(id)
-		dirs = append(dirs, Dir{Path: display(t.Path(id)), Alloc: n.Alloc, Unique: n.Unique, Files: n.Files, MaxMtime: n.MaxMtime})
+	dirs := t.DirectorySummaries(min)
+	for i := range dirs {
+		dirs[i].Path = display(dirs[i].Path)
 	}
 	slices.SortFunc(dirs, func(a, b Dir) int { return cmp.Compare(a.Path, b.Path) })
 	return dirs

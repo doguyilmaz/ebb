@@ -147,12 +147,59 @@ func TestFromTree(t *testing.T) {
 	tr := tree.New("/r")
 	tr.Write(func(w *tree.Writer) {
 		a := w.AddDir(tr.Root(), []byte("a"), 1, 0)
-		w.AddFile(a, []byte("f"), tree.KindFile, 20<<20, 20<<20, 20<<20, 5, 0)
+		w.AddFile(a, []byte("f"), tree.KindFile, 10<<20, 5<<20, 12<<20, 5, 0)
 		s := w.AddDir(tr.Root(), []byte("small"), 1, 0)
 		w.AddSmall(s, 1, 1000, 1000, 1000, 1)
+		removed := w.AddDir(tr.Root(), []byte("removed"), 1, 0)
+		w.AddFile(removed, []byte("f"), tree.KindFile, 10<<20, 10<<20, 10<<20, 3, 0)
+		w.Remove(removed)
 	})
-	dirs := FromTree(tr, 10<<20, func(p string) string { return "D" + p })
-	if len(dirs) != 2 || dirs[0].Path != "D/r" || dirs[1].Path != "D/r/a" || dirs[1].MaxMtime != 5 {
-		t.Fatalf("%+v", dirs)
+	dirs := FromTree(tr, 10<<20, func(p string) string {
+		if p == "/r/a" {
+			return "/display-a"
+		}
+		return "/source" + p
+	})
+	want := []Dir{
+		{Path: "/display-a", Alloc: 10 << 20, Unique: 5 << 20, Files: 1, MaxMtime: 5},
+		{Path: "/source/r", Alloc: (10 << 20) + 1000, Unique: (5 << 20) + 1000, Files: 2, MaxMtime: 5},
+	}
+	if !slices.Equal(dirs, want) {
+		t.Fatalf("directories %+v, want %+v", dirs, want)
+	}
+}
+
+func BenchmarkFromTree(b *testing.B) {
+	for _, size := range []struct {
+		name  string
+		bytes uint64
+	}{
+		{"mostly-small-folders", 4 << 10},
+		{"large-folders", 16 << 20},
+	} {
+		b.Run(size.name, func(b *testing.B) {
+			tr := tree.New("/private/var/fixtures/Workspace")
+			tr.Write(func(w *tree.Writer) {
+				for i := range 1000 {
+					top := w.AddDir(tr.Root(), fmt.Appendf(nil, "Project %04d", i), 1, 0)
+					for j := range 100 {
+						dir := w.AddDir(top, fmt.Appendf(nil, "Workstream %03d", j), 1, 0)
+						w.AddFile(dir, []byte("Item.dat"), tree.KindFile, size.bytes, size.bytes, size.bytes, 2, 0)
+					}
+				}
+			})
+			tr.Finish()
+			want := 1
+			if size.bytes >= 10<<20 {
+				want = 101001
+			}
+			display := func(path string) string { return path }
+			b.ReportAllocs()
+			for b.Loop() {
+				if dirs := FromTree(tr, 10<<20, display); len(dirs) != want {
+					b.Fatalf("snapshot has %d folders, want %d", len(dirs), want)
+				}
+			}
+		})
 	}
 }
