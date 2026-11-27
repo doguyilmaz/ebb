@@ -24,6 +24,7 @@ type Env interface {
 	Home() string
 	SharedLaunchAgentDirectory() string
 	SystemLaunchDaemonDirectory() string
+	SystemBrowserLibrary() string
 	OS() string
 	Arch() string
 	Hostname() string
@@ -63,6 +64,13 @@ func (r real) SystemLaunchDaemonDirectory() string {
 		return ""
 	}
 	return "/Library/LaunchDaemons"
+}
+
+func (r real) SystemBrowserLibrary() string {
+	if r.SharedLaunchAgentDirectory() == "" {
+		return ""
+	}
+	return "/Library"
 }
 
 func (real) Hostname() string {
@@ -154,4 +162,11 @@ func (o overlay) SystemLaunchDaemonDirectory() string {
 		return ""
 	}
 	return o.Env.SystemLaunchDaemonDirectory()
+}
+
+func (o overlay) SystemBrowserLibrary() string {
+	if o.OS() != "darwin" || Sandboxed(o) || o.Getenv(HomeEnv) != "" {
+		return ""
+	}
+	return o.Env.SystemBrowserLibrary()
 }

@@ -60,6 +60,20 @@ struct AppFileEvidence {
             }
             return
         }
+        if relation == "native-host", let host = location.nativeHost {
+            let system = host.scope == "system"
+            let historical = host.historical == true
+            title = system ? "System-wide browser connection" : "Browser connection"
+            explanation = historical ? "The \(host.browser) registration points to this app’s earlier location." :
+                "The \(host.browser) registration points to a program inside this app."
+            source = historical ? "Earlier app location" : "Selected-app check"
+            target = host.program
+            targetTitle = "Configured program"
+            identifier = nil
+            effect = system || historical ? nil : "Removing this registration can disable the browser connection."
+            selectionNote = system || historical ? nil : "Not selected by default."
+            return
+        }
         source = "Selected-app check"
         switch relation {
         case "recent-documents":
@@ -68,16 +82,13 @@ struct AppFileEvidence {
         case "container-metadata":
             effect = "Can remove documents and settings stored by this app."
             selectionNote = "Not selected by default. Shared or unverified data stays kept."
-        case "native-host":
-            effect = "Removing this registration can disable the browser connection."
-            selectionNote = "Not selected by default."
         case "name":
             effect = nil
             selectionNote = "Not selected by default. Include it only if it belongs to this app."
         default: effect = nil; selectionNote = nil
         }
         identifier = location.relation == "container-metadata" ? location.containerMetadata?.identifier : nil
-        target = location.relation == "native-host" ? location.nativeHost?.program : location.relation == "container-metadata" ? location.containerMetadata?.metadataPath : nil
+        target = location.relation == "container-metadata" ? location.containerMetadata?.metadataPath : nil
         targetTitle = location.relation == "container-metadata" ? "Identity metadata" : "Connects to"
         if location.role == "application" {
             title = "Selected application"
@@ -106,8 +117,7 @@ struct AppFileEvidence {
                 explanation = "The container’s recorded identifier matches this app."
             case "native-host":
                 title = "Browser connection"
-                let browser = location.nativeHost?.browser ?? "The browser"
-                explanation = "\(browser) registration points to this app."
+                explanation = "The check reported a browser registration without its configured program."
             case "recent-documents":
                 title = "Recent document history"
                 explanation = "This per-app list matches the exact bundle identifier."

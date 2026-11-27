@@ -216,6 +216,43 @@ func TestAbsentInspectionKeepsABinarySystemDaemonWithAnEarlierProgramPath(t *tes
 	}
 }
 
+func TestAbsentInspectionKeepsRegistrationsReferringToTheEarlierBundle(t *testing.T) {
+	env, observed, app, _ := absentFixture(t)
+	library, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(app, "Contents/MacOS/Worker")
+	user := filepath.Join(env.Home(), "Library/Application Support/Microsoft Edge Beta/NativeMessagingHosts/example.json")
+	system := filepath.Join(library, "Application Support/Mozilla/NativeMessagingHosts/example.json")
+	writeNativeHostFixture(t, user, program)
+	writeNativeHostFixture(t, system, program)
+	writeNativeHostFixture(t, filepath.Join(filepath.Dir(system), "neighbor.json"), app+"-Other/Worker")
+	ctx := context.Background()
+	absent, catalogue, err := observed.VerifyAbsent(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inspection, err := InspectAbsentApplication(ctx, InspectionOptions{Home: env.Home(), SystemBrowserLibrary: library}, absent, catalogue, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := inspection.Summary().Locations
+	if len(items) != 2 {
+		t.Fatalf("expected both historical registrations only: %+v", items)
+	}
+	for _, item := range items {
+		host := item.NativeHost
+		if host == nil || !host.Historical || host.Program != program || item.State != "kept" || !item.Uncertain ||
+			item.Bytes != nil || item.Reason == "" || item.Shared != (item.Path == system) || (host.Scope == "system") != item.Shared {
+			t.Fatalf("incorrect historical evidence: %+v", item)
+		}
+		if _, _, err := inspection.Selection([]string{item.Path}); err == nil {
+			t.Fatal("historical registration became eligible for removal")
+		}
+	}
+}
+
 func TestAbsentInspectionMeasuresFreshExactDataAndKeepsHistoricalAndSharedMatches(t *testing.T) {
 	env, observation, app, _ := absentFixture(t)
 	files := map[string]int{

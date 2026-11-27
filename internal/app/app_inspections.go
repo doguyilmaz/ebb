@@ -235,6 +235,7 @@ func (a *App) StartAppInspectionContext(requestCtx context.Context, req api.AppI
 		options := apps.InspectionOptions{
 			Home: a.Env.Home(), Links: a.Links, Threads: cfg.Scan.Threads,
 			SharedLaunchAgents: a.Env.SharedLaunchAgentDirectory(), SystemLaunchDaemons: a.Env.SystemLaunchDaemonDirectory(),
+			SystemBrowserLibrary: a.Env.SystemBrowserLibrary(),
 		}
 		if presence != nil {
 			var absent apps.AbsentApplication

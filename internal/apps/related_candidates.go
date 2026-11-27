@@ -39,14 +39,17 @@ func (c *RelatedCandidates) recordSharedMatch(location *RelatedLocation, match *
 	}
 }
 
+type relatedRoots struct {
+	home, sharedLaunchAgents, systemLaunchDaemons, systemBrowserLibrary string
+}
+
 type RelatedCandidates struct {
 	Locations []RelatedLocation `json:"locations"`
 	Complete  bool              `json:"complete"` // requested matching places only, not all possible app data
 	Issues    []CatalogueIssue  `json:"issues,omitempty"`
 
-	home, resolvedHome     string
-	sharedLaunchAgents     string
-	systemLaunchDaemons    string
+	relatedRoots
+	resolvedHome           string
 	homeStamp              fileIdentity
 	bundle                 Bundle
 	catalogue              CatalogueProof
@@ -66,14 +69,15 @@ var errRelatedBudget = errors.New("related-file discovery reached its bounds")
 // DiscoverRelated lists immediate Library entries, documented defaults and bounded
 // browser native-host manifests. It never walks a matched subtree or runs a tool.
 func DiscoverRelated(ctx context.Context, home string, bundle Bundle, catalogue Catalogue) (RelatedCandidates, error) {
-	return discoverRelated(ctx, home, "", "", bundle, catalogue, nil)
+	return discoverRelated(ctx, relatedRoots{home: home}, bundle, catalogue, nil)
 }
 
 func DiscoverAbsentRelated(ctx context.Context, home string, absent AbsentApplication, catalogue Catalogue) (RelatedCandidates, error) {
-	return discoverRelated(ctx, home, "", "", absent.bundle, catalogue, &absent)
+	return discoverRelated(ctx, relatedRoots{home: home}, absent.bundle, catalogue, &absent)
 }
 
-func discoverRelated(ctx context.Context, home, sharedLaunchAgents, systemLaunchDaemons string, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
+func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, catalogue Catalogue, absent *AbsentApplication) (RelatedCandidates, error) {
+	home := roots.home
 	if err := ctx.Err(); err != nil {
 		return RelatedCandidates{}, err
 	}
@@ -127,7 +131,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents, systemLaunch
 		return RelatedCandidates{}, err
 	}
 	homeStamp.size, homeStamp.modified, homeStamp.changed, homeStamp.links = 0, 0, 0, 0
-	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, home: home, resolvedHome: resolved, sharedLaunchAgents: sharedLaunchAgents, systemLaunchDaemons: systemLaunchDaemons,
+	out := RelatedCandidates{Locations: []RelatedLocation{}, Complete: true, relatedRoots: roots, resolvedHome: resolved,
 		homeStamp: homeStamp, bundle: bundle, catalogue: proof, absent: absent, valid: true}
 	launchAgentDirectory := filepath.Join("Library", "LaunchAgents")
 	launchAgentRoot := filepath.Join(home, launchAgentDirectory)
@@ -231,7 +235,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents, systemLaunch
 					if agent.simpleSession {
 						pendingHistorical[path] = historicalLaunchAgent{
 							observedLaunchAgent: observedLaunchAgent{configuration: agent.configuration, digest: agent.digest},
-							label:               agent.reference.Label, shared: sharedLaunchAgents, absence: absent,
+							label:               agent.reference.Label, shared: roots.sharedLaunchAgents, absence: absent,
 						}
 					}
 				}
@@ -435,7 +439,7 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents, systemLaunch
 			return RelatedCandidates{}, err
 		}
 	}
-	if !limited && absent == nil {
+	if !limited {
 		if err := discoverNativeHosts(ctx, &out, catalogue, seen, &retained, issue); err != nil {
 			return RelatedCandidates{}, err
 		}
@@ -450,21 +454,21 @@ func discoverRelated(ctx context.Context, home, sharedLaunchAgents, systemLaunch
 			return RelatedCandidates{}, err
 		}
 	}
-	if !limited && sharedLaunchAgents != "" {
+	if !limited && roots.sharedLaunchAgents != "" {
 		if err := out.readSharedLaunchAgents(ctx, agentLabels, &retained); err != nil {
 			if ctx.Err() != nil {
 				return RelatedCandidates{}, ctx.Err()
 			}
 			launchAgentCoverageComplete = false
-			issue(sharedLaunchAgents, "The shared LaunchAgent folder could only be partly checked.")
+			issue(roots.sharedLaunchAgents, "The shared LaunchAgent folder could only be partly checked.")
 		}
 	}
-	if !limited && systemLaunchDaemons != "" {
+	if !limited && roots.systemLaunchDaemons != "" {
 		if err := out.readSystemLaunchDaemons(ctx, &retained); err != nil {
 			if ctx.Err() != nil {
 				return RelatedCandidates{}, ctx.Err()
 			}
-			issue(systemLaunchDaemons, "The LaunchDaemon folder could only be partly checked.")
+			issue(roots.systemLaunchDaemons, "The LaunchDaemon folder could only be partly checked.")
 		}
 	}
 	after, err := os.Stat(home)

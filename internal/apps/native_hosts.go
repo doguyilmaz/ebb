@@ -17,8 +17,10 @@ import (
 // NativeHostReference describes a browser connection, not exclusive ownership.
 // Removal authority stays in the private inspection and exact-file proof.
 type NativeHostReference struct {
-	Browser string `json:"browser"`
-	Program string `json:"program"`
+	Browser    string `json:"browser"`
+	Program    string `json:"program"`
+	Scope      string `json:"scope,omitempty"`
+	Historical bool   `json:"historical,omitempty"`
 }
 
 type nativeHostProof struct {
@@ -37,13 +39,25 @@ func (p nativeHostProof) revalidate(ctx context.Context) error {
 	return nil
 }
 
-// These are documented per-user registry roots, not guessed browser profiles.
-// System-wide, custom-profile and other browser registries remain separate work.
-var nativeHostRegistries = []struct{ browser, relative string }{
-	{"Google Chrome", "Library/Application Support/Google/Chrome/NativeMessagingHosts"},
-	{"Chrome for Testing", "Library/Application Support/Google/ChromeForTesting/NativeMessagingHosts"},
-	{"Chromium", "Library/Application Support/Chromium/NativeMessagingHosts"},
-	{"Firefox", "Library/Application Support/Mozilla/NativeMessagingHosts"},
+// Default per-user paths are relative to the home. System paths are relative
+// to the host's enabled Library root. Browser profiles are never enumerated.
+var nativeHostRegistries = []struct {
+	browser, relative string
+	system            bool
+}{
+	{"Google Chrome", "Library/Application Support/Google/Chrome/NativeMessagingHosts", false},
+	{"Chrome for Testing", "Library/Application Support/Google/ChromeForTesting/NativeMessagingHosts", false},
+	{"Chromium", "Library/Application Support/Chromium/NativeMessagingHosts", false},
+	{"Firefox", "Library/Application Support/Mozilla/NativeMessagingHosts", false},
+	{"Microsoft Edge", "Library/Application Support/Microsoft Edge/NativeMessagingHosts", false},
+	{"Microsoft Edge Beta", "Library/Application Support/Microsoft Edge Beta/NativeMessagingHosts", false},
+	{"Microsoft Edge Dev", "Library/Application Support/Microsoft Edge Dev/NativeMessagingHosts", false},
+	{"Microsoft Edge Canary", "Library/Application Support/Microsoft Edge Canary/NativeMessagingHosts", false},
+	{"Google Chrome", "Google/Chrome/NativeMessagingHosts", true},
+	{"Chrome for Testing", "Google/ChromeForTesting/NativeMessagingHosts", true},
+	{"Chromium", "Application Support/Chromium/NativeMessagingHosts", true},
+	{"Firefox", "Application Support/Mozilla/NativeMessagingHosts", true},
+	{"Microsoft Edge", "Microsoft/Edge/NativeMessagingHosts", true},
 }
 
 func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalogue Catalogue, seen map[string]bool, retained *int, issue func(string, string)) error {
@@ -51,8 +65,16 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 	defer cancel()
 	remainingBytes := int64(4 << 20)
 	var retainedProofBytes uint64
+	historical := out.absent != nil
 	for _, registry := range nativeHostRegistries {
-		display := filepath.Join(out.home, registry.relative)
+		displayRoot, physicalRoot := out.home, out.resolvedHome
+		if registry.system {
+			if out.systemBrowserLibrary == "" {
+				continue
+			}
+			displayRoot, physicalRoot = out.systemBrowserLibrary, out.systemBrowserLibrary
+		}
+		display := filepath.Join(displayRoot, registry.relative)
 		if err := ctx.Err(); err != nil {
 			if parent.Err() != nil {
 				return parent.Err()
@@ -60,7 +82,7 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 			issue(display, "Browser registration discovery reached its time budget.")
 			break
 		}
-		physical := filepath.Join(out.resolvedHome, registry.relative)
+		physical := filepath.Join(physicalRoot, registry.relative)
 		directory, proof, err := openRelatedObject(ctx, physical, true)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -116,16 +138,28 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 				issue(display, "App-data discovery reached its result budget.")
 				return parent.Err()
 			}
-			reference := &NativeHostReference{Browser: registry.browser, Program: program}
-			location := RelatedLocation{Path: path, Relation: "native-host", NativeHost: reference, Uncertain: !catalogue.Complete}
+			reference := &NativeHostReference{Browser: registry.browser, Program: program, Historical: historical}
+			location := RelatedLocation{Path: path, Relation: "native-host", NativeHost: reference,
+				Shared: registry.system, Uncertain: historical || !catalogue.Complete}
+			if registry.system {
+				reference.Scope = "system"
+				location.KeptBecause = "This registration is shared across users and stays outside app removal."
+			} else if historical {
+				location.KeptBecause = "This registration points into the app’s earlier location. Its current ownership is unverified."
+			}
 			record := nativeHostProof{manifest: manifest, digest: sha256.Sum256(data)}
-			target, targetProof, targetErr := openRelatedObject(ctx, filepath.Join(out.bundle.stamp.resolved, relative), false)
-			if targetErr == nil {
-				target.Close()
-				record.program, record.hasProgram = targetProof, true
-			} else {
-				location.Uncertain = true
-				location.KeptBecause = "The registration points inside this app, but its program could not be verified. This connection stays kept."
+			physicalProgram := filepath.Join(out.bundle.stamp.resolved, relative)
+			if !historical {
+				target, targetProof, targetErr := openRelatedObject(ctx, physicalProgram, false)
+				if targetErr == nil {
+					target.Close()
+					record.program, record.hasProgram = targetProof, true
+				} else {
+					location.Uncertain = true
+					if !registry.system {
+						location.KeptBecause = "The registration points inside this app, but its program could not be verified. This connection stays kept."
+					}
+				}
 			}
 			for _, sibling := range catalogue.Bundles {
 				if sameBundleDirectory(sibling, out.bundle) {
@@ -135,14 +169,16 @@ func discoverNativeHosts(parent context.Context, out *RelatedCandidates, catalog
 				switch {
 				case strings.EqualFold(sibling.BundleID, out.bundle.BundleID):
 					kind = "same-identifier"
-				case relatedWithin(filepath.Join(out.bundle.stamp.resolved, relative), sibling.stamp.resolved):
+				case relatedWithin(physicalProgram, sibling.stamp.resolved):
 					kind = "program-location"
 				}
 				if kind == "" {
 					continue
 				}
 				out.recordSharedMatch(&location, applicationMatch(sibling, kind))
-				location.KeptBecause = "Another installed app may use this browser connection. It stays kept."
+				if !registry.system && !historical {
+					location.KeptBecause = "Another installed app may use this browser connection. It stays kept."
+				}
 				break
 			}
 			if location.Uncertain && location.KeptBecause == "" {

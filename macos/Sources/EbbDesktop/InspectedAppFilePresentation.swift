@@ -30,7 +30,10 @@ struct InspectedAppFilePresentation {
             return agent.scope == "shared" ? label + " · All users" : label
         }
         switch location.relation {
-        case "native-host": return location.nativeHost?.browser ?? "Browser registration"
+        case "native-host":
+            guard let host = location.nativeHost else { return "Browser registration" }
+            if host.scope == "system" { return host.browser + " · All users" }
+            return host.historical == true ? host.browser + " · Earlier app" : host.browser
         case "container-metadata": return location.containerMetadata?.identifier ?? "Container metadata"
         case "recent-documents": return "Recently opened document shortcuts"
         default:

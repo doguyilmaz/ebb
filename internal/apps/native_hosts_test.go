@@ -95,6 +95,37 @@ func TestNativeHostDiscoveryBindsProgramAndNeverPublishesPrivateOrProfileData(t 
 	}
 }
 
+func TestEdgeDiscoveryChecksDocumentedDefaultChannelRoots(t *testing.T) {
+	home, app, program, _ := nativeHostFixture(t)
+	registrations := map[string]string{}
+	for _, browser := range []string{"Microsoft Edge", "Microsoft Edge Beta", "Microsoft Edge Dev", "Microsoft Edge Canary"} {
+		path := filepath.Join(home, "Library/Application Support", browser, "NativeMessagingHosts/example.json")
+		writeNativeHostFixture(t, path, program)
+		registrations[path] = browser
+	}
+	profile := filepath.Join(home, "Library/Application Support/Microsoft Edge/Default/NativeMessagingHosts/private.json")
+	writeNativeHostFixture(t, profile, program)
+	catalogue := relatedCatalogue(t, filepath.Join(home, "Applications"))
+	got, err := DiscoverRelated(context.Background(), home, relatedBundle(t, catalogue, app), catalogue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, location := range got.Locations {
+		if location.Path == profile {
+			t.Fatal("profile contents must stay out of discovery")
+		}
+		if browser := registrations[location.Path]; browser != "" {
+			if location.NativeHost == nil || location.NativeHost.Browser != browser || location.NativeHost.Program != program || location.Uncertain || location.Shared {
+				t.Fatalf("incorrect registry result: %+v", location)
+			}
+			delete(registrations, location.Path)
+		}
+	}
+	if len(registrations) != 0 {
+		t.Fatalf("missing documented Edge registries: %v", registrations)
+	}
+}
+
 func TestNativeHostDiscoveryKeepsUnverifiedAndSharedPrograms(t *testing.T) {
 	for _, change := range []string{"missing-program", "linked-program", "duplicate-app", "incomplete-catalogue"} {
 		t.Run(change, func(t *testing.T) {

@@ -349,6 +349,8 @@ export interface Bundle {
 export interface NativeHostReference {
   browser: string;
   program: string;
+  scope?: string;
+  historical?: boolean;
 }
 
 export interface ContainerMetadataReference {

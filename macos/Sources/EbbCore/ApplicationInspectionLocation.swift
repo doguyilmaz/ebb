@@ -19,6 +19,7 @@ public struct ApplicationInspectionLocation: Codable, Sendable, Equatable, Ident
     public var id: String { path }
     public var canSelectForRemoval: Bool {
         state == "measured" && bytes != nil && alloc != nil && !shared && !uncertain && otherApplication == nil && (reason?.isEmpty ?? true)
+            && nativeHost?.scope != "system" && nativeHost?.historical != true
             && launchAgent?.match != "earlier-path"
             && (launchAgent?.match != "verified-earlier" || launchAgent?.registration == "not-registered")
     }
