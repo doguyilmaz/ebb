@@ -102,6 +102,8 @@ def sample_summary(samples):
 def app_timing_summary(samples):
     phases = (
         ("initialization", None, "appInitialized"),
+        ("processToEntry", None, "entryPoint"),
+        ("entryToAppInit", "entryPoint", "appInitialized"),
         ("startConnection", "appInitialized", "connectionStarted"),
         ("connectEngine", "connectionStarted", "engineConnected"),
         ("fetchAndDecodeStatus", "engineConnected", "statusDecoded"),

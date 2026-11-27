@@ -6,6 +6,16 @@ import Foundation
 final class BrewState: ObservableObject {
     static let installationPreferenceKey = "brew.preferredInstallation"
 
+    private enum InventoryRecovery {
+        case read
+        case verify(BrewPendingVerification)
+
+        var verification: BrewPendingVerification? {
+            if case .verify(let request) = self { return request }
+            return nil
+        }
+    }
+
     @Published private(set) var inventory: BrewInventory? {
         didSet { updateCounts = inventory.map { BrewUpdateCounts($0.packages) } }
     }
@@ -19,7 +29,7 @@ final class BrewState: ObservableObject {
     @Published private(set) var hasUnreadResult = false
     @Published private(set) var operationRevealRequest: UUID?
     @Published private(set) var notice = "Read Homebrew to see what’s installed on this Mac."
-    @Published private(set) var inventoryNeedsRefresh = false
+    @Published private var readingVerification: BrewPendingVerification?
     @Published var review: BrewReview?
     @Published var query = "" { didSet { if query != oldValue { rebuild(resetPosition: true) } } }
     @Published var filter: BrewFilter = .updates {
@@ -57,14 +67,13 @@ final class BrewState: ObservableObject {
     private(set) var operationPackage: BrewPackage?
     private(set) var packageResultHeading: String?
     private(set) var upgradeResult: BrewUpgradeResult?
-    private var pendingVerification: BrewPendingVerification?
+    private var inventoryExecutable: String?
+    private var inventoryRecovery: [String: InventoryRecovery] = [:]
     private var recoveredConfirmation: Bool?
-    var isVerifyingResult: Bool { work == .reading && pendingVerification != nil }
-    var needsResultVerification: Bool {
-        guard inventoryNeedsRefresh, let pendingVerification else { return false }
-        let executable = selectedInstallation?.executable ?? inventory?.executable
-        return executable == nil || executable == pendingVerification.executable
-    }
+    private var currentRecovery: InventoryRecovery? { inventoryExecutable.flatMap { inventoryRecovery[$0] } }
+    var inventoryNeedsRefresh: Bool { currentRecovery != nil }
+    var isVerifyingResult: Bool { work == .reading && readingVerification != nil }
+    var needsResultVerification: Bool { currentRecovery?.verification != nil }
     var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
@@ -77,6 +86,10 @@ final class BrewState: ObservableObject {
     }
 
     func installedPackage(_ id: String) -> BrewPackage? { inventory?.packages.first { $0.id == id } }
+
+    func needsResultVerification(in installation: BrewInstallation) -> Bool {
+        inventoryRecovery[installation.executable]?.verification != nil
+    }
 
     func showOperationPackage(_ id: String) {
         guard operationPackage?.id == id else { return }
@@ -122,6 +135,7 @@ final class BrewState: ObservableObject {
         let saved = preferences?.string(forKey: Self.installationPreferenceKey).flatMap(BrewInstallation.init(rawValue:))
         installationToRestore = saved
         selectedInstallation = saved
+        inventoryExecutable = saved?.executable
     }
     func acknowledgeResult() { hasUnreadResult = false }
     func loadInstallations() async {
@@ -129,7 +143,7 @@ final class BrewState: ObservableObject {
         if !Task.isCancelled, installations != available { installations = available }
     }
     func read() async {
-        await run(.reading, verification: pendingVerification) {
+        await run(.reading) {
             await self.loadInstallations()
             try await self.restoreInstallationIfNeeded()
             return .inventory(try await self.readSelectedInventory())
@@ -137,15 +151,14 @@ final class BrewState: ObservableObject {
     }
     func switchInstallation(_ installation: BrewInstallation) async {
         guard review == nil, installations.contains(installation), selectedInstallation != installation else { return }
-        await run(.reading, verification: pendingVerification) {
+        await run(.reading) {
             try await self.chooseInstallation(installation)
             self.installationToRestore = nil
             self.preferences?.set(installation.rawValue, forKey: Self.installationPreferenceKey)
+            self.inventoryExecutable = installation.executable
             self.selectedInstallation = installation
             self.inventory = nil
             self.selectedID = nil
-            self.operationPackage = nil
-            self.activePackageName = nil
             self.rebuild(resetPosition: true)
             try Task.checkCancellation()
             return .inventory(try await self.readSelectedInventory())
@@ -190,27 +203,38 @@ final class BrewState: ObservableObject {
     }
 
     private func readSelectedInventory() async throws -> BrewInventory {
+        if let verification = currentRecovery?.verification {
+            operationPackage = verification.package
+            activePackageName = verification.package.name
+            if selectedID == nil { selectedID = verification.package.id }
+            readingVerification = verification
+        }
         let value = try await readInventory()
-        if let selectedInstallation, value.executable != selectedInstallation.executable { throw BrewError.staleReview }
+        if let inventoryExecutable, value.executable != inventoryExecutable { throw BrewError.staleReview }
         return value
     }
 
     private func checkedReview(_ value: BrewReview) throws -> BrewReview {
-        if let selectedInstallation, value.executable != selectedInstallation.executable { throw BrewError.staleReview }
+        if let inventoryExecutable, value.executable != inventoryExecutable { throw BrewError.staleReview }
         return value
+    }
+
+    private func recordRecovery(for review: BrewReview?, commandFinished: Bool) {
+        guard let review else { return }
+        inventoryRecovery[review.executable] = BrewPendingVerification(review: review, commandFinished: commandFinished)
+            .map(InventoryRecovery.verify) ?? .read
     }
     private func receive(_ phase: BrewExecutionPhase, owner: UUID?) {
         guard let owner, self.owner == owner, work != .stopping else { return }
         self.phase = phase
     }
     private func run(_ work: BrewWork, review reviewed: BrewReview? = nil, package: BrewPackage? = nil,
-                     verification: BrewPendingVerification? = nil,
                      operation: @escaping @MainActor () async throws -> BrewResponse) async {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
         if operationRevealRequest != nil { operationRevealRequest = nil }
-        operationPackage = reviewed?.package ?? package ?? verification?.package
+        operationPackage = reviewed?.package ?? package
         activePackageName = operationPackage?.name
         packageResultHeading = nil
         upgradeResult = nil
@@ -224,22 +248,19 @@ final class BrewState: ObservableObject {
                 guard owner == id else { return }
                 switch result {
                 case .inventory(let value):
-                    inventoryNeedsRefresh = false
+                    if let reviewed, reviewed.executable != value.executable { throw BrewError.staleReview }
+                    inventoryExecutable = value.executable
+                    inventoryRecovery[value.executable] = nil
                     let installation = BrewInstallation(executable: value.executable)
                     if selectedInstallation != installation { selectedInstallation = installation }
-                    if let verification, value.executable != verification.executable {
-                        operationPackage = nil
-                        selectedID = nil
-                    }
                     inventory = value; rebuild(resetPosition: false)
-                    if let verification {
+                    if let verification = readingVerification {
                         let outcome = verification.check(value)
                         notice = outcome.title
                         noticeDetail = outcome.detail
                         packageResultHeading = outcome.heading
                         recoveredConfirmation = outcome.confirmed
                         upgradeResult = outcome.upgrade
-                        pendingVerification = nil
                         verifiedResult = true
                     } else if case .upgrade(let package) = reviewed?.action {
                         let result = BrewUpgradeResult(reviewed: package, inventory: value)
@@ -252,15 +273,17 @@ final class BrewState: ObservableObject {
                         noticeDetail = "Inventory checked " + value.readAt.formatted(date: .abbreviated, time: .shortened)
                         packageResultHeading = work.packageCompletionHeading
                     }
-                case .review(let value): review = value
+                case .review(let value):
+                    if inventoryExecutable == nil { inventoryExecutable = value.executable }
+                    review = value
                 }
             } catch {
                 guard owner == id else { return }
+                let verification = readingVerification
                 if work.reportsResult, phase == .applying || phase == .checkingInventory {
-                    inventoryNeedsRefresh = true
-                    pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: phase == .checkingInventory)
+                    recordRecovery(for: reviewed, commandFinished: phase == .checkingInventory)
                 }
-                if needsResultVerification, work == .reading || phase == .checkingInventory {
+                if needsResultVerification, verification != nil || phase == .checkingInventory {
                     packageResultHeading = error is CancellationError ? "Verification stopped" : "Result needs verification"
                 }
                 if error is CancellationError {
@@ -289,14 +312,12 @@ final class BrewState: ObservableObject {
                     else { "Previous results are kept. Open details before retrying." }
                     switch error {
                     case BrewError.followUpFailed:
-                        inventoryNeedsRefresh = true
-                        pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: true) ?? pendingVerification
+                        recordRecovery(for: reviewed, commandFinished: true)
                         notice = activePackageName.map { "\($0) · inventory couldn’t be checked" } ?? "Homebrew finished · inventory couldn’t be checked"
                         noticeDetail = "The command completed. Read inventory again before another change."
                         if needsResultVerification { packageResultHeading = "Result needs verification" }
                     case BrewError.outcomeUnconfirmed:
-                        inventoryNeedsRefresh = true
-                        pendingVerification = BrewPendingVerification(review: reviewed, commandFinished: true) ?? pendingVerification
+                        recordRecovery(for: reviewed, commandFinished: true)
                         notice = activePackageName.map { "\($0) · requested result not confirmed" } ?? "Homebrew finished · requested result not confirmed"
                         noticeDetail = "Read inventory again and check the package before another change."
                         if needsResultVerification { packageResultHeading = "Result not confirmed" }
@@ -315,7 +336,8 @@ final class BrewState: ObservableObject {
                 }
             }
             guard owner == id else { return }
-            hasUnreadResult = work.reportsResult || verifiedResult || (verification != nil && needsResultVerification)
+            hasUnreadResult = work.reportsResult || verifiedResult || (readingVerification != nil && needsResultVerification)
+            if readingVerification != nil { readingVerification = nil }
             owner = nil; phase = nil; activePackageName = nil; self.work = nil; owned = nil
         }
         owned = task

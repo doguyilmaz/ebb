@@ -4,7 +4,7 @@ import Foundation
 @MainActor
 enum StartupTiming {
     enum Milestone: String, Hashable {
-        case appInitialized, openingAppeared, connectionStarted, engineConnected
+        case entryPoint, appInitialized, openingAppeared, connectionStarted, engineConnected
         case statusDecoded, connectionReady, workspaceAppeared, folderMapAppeared
         case overviewReadsStarted, folderMapReceived, folderMapReady
     }

@@ -72,8 +72,8 @@ struct BrewPackageInspector: View {
     private var canChange: Bool { enabled && installed && !needsRead }
     private var waitingUpdate: BrewUpgradeBlock? { package.reportsUpdate ? package.upgradeBlock : nil }
     private var footerTitle: String {
-        if !installed { return "Absent from the latest inventory" }
         if needsRead { return "Read inventory again to review a change" }
+        if !installed { return "Absent from the latest inventory" }
         if let waitingUpdate { return waitingUpdate.guidance }
         return "Changes are reviewed first"
     }

@@ -262,7 +262,8 @@ struct NativeLaunchProbe {
             else { throw Failure.invalidAppTiming }
             timings[String(fields[1])] = (uptime - startedAt) * 1000
         }
-        let ordered = ["appInitialized", "connectionStarted", "engineConnected", "statusDecoded", "connectionReady", "workspaceAppeared"]
+        let entry = timings["entryPoint"] == nil ? [] : ["entryPoint"]
+        let ordered = entry + ["appInitialized", "connectionStarted", "engineConnected", "statusDecoded", "connectionReady", "workspaceAppeared"]
         func validateOrder(_ milestones: [String]) throws {
             var previous = 0.0
             for milestone in milestones {

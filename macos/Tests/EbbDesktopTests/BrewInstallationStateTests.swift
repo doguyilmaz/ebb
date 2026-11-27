@@ -61,6 +61,61 @@ struct BrewInstallationStateTests {
         #expect(state.inventory == intel && state.error == nil)
     }
 
+    @Test func eachInstallationRetainsItsOwnPackageVerificationUntilItsInventoryCanBeRead() async throws {
+        let arm = try BrewFixture.inventory(count: 2)
+        let armUpdated = try BrewFixture.inventory(count: 2, firstVersions: ["2.0.0"])
+        let intel = try BrewFixture.inventory(count: 2, firstVersions: ["1.4.0"], installation: .intel)
+        let intelUpdated = try BrewFixture.inventory(count: 2, firstVersions: ["2.0.0"], installation: .intel)
+        let packageID = try #require(arm.packages.first { $0.kind == .formula && $0.canUpgrade }).id
+        var chosen = BrewInstallation.appleSilicon
+        var commands: [String] = []
+        let armReadFailure = ReadFailure()
+        armReadFailure.enabled = false
+        let state = BrewState(read: {
+            if chosen == .intel { return commands.contains(intel.executable) ? intelUpdated : intel }
+            if armReadFailure.enabled { throw BrewError.invalidInventory }
+            return commands.contains(arm.executable) ? armUpdated : arm
+        }, prepare: { BrewReview(executable: chosen.executable, package: $0) }, performWithProgress: { review, progress in
+            commands.append(review.executable)
+            await progress(.checkingInventory)
+            throw BrewError.followUpFailed("The fixture interrupted the inventory check.")
+        }, discover: { BrewInstallation.allCases }, choose: { chosen = $0 })
+
+        await state.read()
+        await state.prepare(try #require(state.installedPackage(packageID)))
+        await state.perform(try #require(state.review))
+        #expect(state.needsResultVerification)
+
+        await state.switchInstallation(.intel)
+        #expect(state.inventory == intel && !state.inventoryNeedsRefresh)
+        #expect(state.resultConfirmed == nil && state.operationPackage == nil && !state.hasUnreadResult)
+        #expect(state.needsResultVerification(in: .appleSilicon))
+        await state.prepare(try #require(state.installedPackage(packageID)))
+        await state.perform(try #require(state.review))
+        #expect(state.needsResultVerification)
+
+        armReadFailure.enabled = true
+        await state.switchInstallation(.appleSilicon)
+        #expect(state.inventory == nil && state.needsResultVerification)
+        #expect(state.resultConfirmed == nil && state.operationPackage?.id == packageID)
+        #expect(state.packageResultHeading == "Result needs verification")
+        await state.prepare(nil)
+        #expect(state.review == nil)
+
+        await state.switchInstallation(.intel)
+        #expect(state.inventory == intelUpdated && state.resultConfirmed == true)
+        #expect(state.upgradeResult == .confirmed(previous: "1.4.0", installed: "2.0.0"))
+        #expect(state.selected?.id == packageID && state.selectedOutsideResults)
+
+        armReadFailure.enabled = false
+        await state.switchInstallation(.appleSilicon)
+        #expect(state.inventory == armUpdated && state.resultConfirmed == true)
+        #expect(state.upgradeResult == .confirmed(previous: "1.0.0", installed: "2.0.0"))
+        #expect(state.selected?.id == packageID && state.selectedOutsideResults)
+        #expect(state.installations.allSatisfy { !state.needsResultVerification(in: $0) })
+        #expect(commands == [arm.executable, intel.executable])
+    }
+
     @Test func onlyExplicitChoiceIsRestoredBeforeInventoryOrReviewInANewSession() async throws {
         let suite = "ebb.brew-choice." + UUID().uuidString
         let preferences = try #require(UserDefaults(suiteName: suite))

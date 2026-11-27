@@ -175,23 +175,33 @@ struct BrewView: View {
     }
 
     private var installationPicker: some View {
-        Menu {
+        let anotherResult = state.installations.contains { $0 != state.selectedInstallation && state.needsResultVerification(in: $0) }
+        return Menu {
             ForEach(state.installations) { installation in
                 Button {
                     showingInstallation = false
                     Task { if allowed { await state.switchInstallation(installation) } }
                 } label: {
                     if installation == state.selectedInstallation { Label(installation.rawValue, systemImage: "checkmark") }
-                    else { Text(installation.rawValue) }
+                    else if state.needsResultVerification(in: installation) {
+                        Label(installation.rawValue + " · Verify result", systemImage: "exclamationmark.circle")
+                    } else { Text(installation.rawValue) }
                 }
             }
         } label: {
-            Label(state.selectedInstallation?.rawValue ?? "Choose installation…", systemImage: "externaldrive")
+            HStack(spacing: 6) {
+                Label(state.selectedInstallation?.rawValue ?? "Choose installation…", systemImage: "externaldrive")
+                if anotherResult {
+                    Image(systemName: "exclamationmark.circle").foregroundStyle(EbbTheme.warning).accessibilityHidden(true)
+                }
+            }
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
         .accessibilityLabel("Homebrew installation")
         .accessibilityValue(state.selectedInstallation?.rawValue ?? "Choose installation")
+        .accessibilityHint(anotherResult ? "Another Homebrew installation has a result to verify." : "")
+        .help(anotherResult ? "Another Homebrew installation has a result to verify." : "Choose the Homebrew installation to read.")
         .disabled(!allowed || state.isRunning || state.review != nil)
     }
 
