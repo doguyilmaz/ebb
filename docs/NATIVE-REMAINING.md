@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.465 /711** keeps a pending Settings update reachable after the last draft edit is undone. The review shows previous, currently saved and draft values, including newly saved protection rules. [Verification and comparison](qa/native-settings-saved-update-711.md).
+
 Checkpoint **0.8.464 /710** keeps the last verified PDF page pair visible until both previews of the requested page are ready. The paired checks and mounted fixture verify stale response, retry and changed-file handling. [Verification and comparison](qa/native-linked-pdf-paging-710.md).
 
 Checkpoint **0.8.463 /709** exposes the measured visual changes across ordered PDF pages. The native page strip keeps both preview frames stable and offers direct page selection. [Verification and comparison](qa/native-pdf-page-changes-709.md).

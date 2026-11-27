@@ -15,7 +15,7 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
             state.root = "/owned/Müşteri B/Project Archive"
             state.removeProtection("~/Documents/**")
             state.addProtection("~/Pictures/**")
-            state.accept(Settings(root: original.root, threads: 5, staleDays: 90, largeFile: "1GiB",
+            state.accept(Settings(root: "/owned/New Studio", threads: 5, staleDays: 90, largeFile: "1GiB",
                                   protect: ["~/Documents/**", "~/Projects/**"], backgroundScans: true, lowSpaceGb: 20))
             let (host, window) = AppLibraryFixture.mount(PreferencesReviewPane(state: state, close: {})
                 .environment(\.colorScheme, dark ? .dark : .light).foregroundStyle(EbbTheme.ink),
@@ -24,16 +24,54 @@ final class PreferencesFeedbackLayoutTests: XCTestCase {
             let comparison = PreferenceChange.between(original, try XCTUnwrap(state.draft))
             XCTAssertEqual(comparison.first?.saved, original.root)
             XCTAssertEqual(comparison.first?.draft, state.root)
-            let labels = ["Back to settings", "Review changes", "Update draft", "Previously saved", "Draft", "Old Project", "Project Archive", "Rule removed", "Add protection rule"]
+            let labels = ["Back to settings", "Review changes", "Update draft", "Previously saved", "Saved now", "Draft", "Old Project",
+                          "New Studio", "Project Archive", "Rule removed", "Add protection rule", "Parallel scan workers"]
             let frames = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(frames[label], label) }
-            XCTAssertLessThan(try XCTUnwrap(frames["Old Project"]).maxX, try XCTUnwrap(frames["Project Archive"]).minX)
+            let before = try XCTUnwrap(frames["Old Project"])
+            let current = try XCTUnwrap(frames["New Studio"])
+            let draft = try XCTUnwrap(frames["Project Archive"])
+            XCTAssertLessThan(before.maxX, current.minX)
+            XCTAssertLessThan(current.maxX, draft.minX)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
                 host.cacheDisplay(in: host.bounds, to: bitmap)
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
                     .write(to: URL(fileURLWithPath: directory).appendingPathComponent("preferences-conflict-\(dark ? "dark" : "light").png"))
             }
+        }
+    }
+
+    func testSavedUpdateStaysReachableAfterUndoingTheLastLocalEdit() throws {
+        for (appearance, scheme) in [(NSAppearance.Name.aqua, ColorScheme.light), (.darkAqua, .dark)] {
+            let store = EbbStore(), state = store.preferencesState
+            let settings = Settings(root: "/owned/Original", threads: 0, staleDays: 90, largeFile: "1GB", protect: ["~/Documents/**"], backgroundScans: true, lowSpaceGb: 20)
+            let latest = Settings(root: settings.root, threads: 5, staleDays: 90, largeFile: "1GB", protect: ["~/Documents/**", "~/Pictures/**"], backgroundScans: true, lowSpaceGb: 20)
+            store.settings = settings
+            state.accept(settings)
+            let (host, window) = AppLibraryFixture.mount(
+                PreferencesView(store: store, initialPage: .scanning).environment(\.colorScheme, scheme),
+                size: CGSize(width: 720, height: 740), appearance: NSAppearance(named: appearance)
+            )
+            defer { window.contentView = nil }
+            state.root = "/owned/Draft"
+            store.settings = latest
+            state.accept(latest)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(state.newerSettings, latest)
+            state.root = settings.root
+            XCTAssertFalse(state.dirty)
+            XCTAssertEqual(state.newerSettings, latest)
+            host.layoutSubtreeIfNeeded()
+
+            let labels = ["Saved preferences changed", "Review update", "Discard changes"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            XCTAssertLessThan(try XCTUnwrap(frames["Review update"]).maxX, try XCTUnwrap(frames["Discard changes"]).minX)
+            state.updateDraftFromSaved()
+            XCTAssertEqual(state.draft, latest)
+            XCTAssertFalse(state.dirty)
+            XCTAssertNil(state.newerSettings)
         }
     }
 

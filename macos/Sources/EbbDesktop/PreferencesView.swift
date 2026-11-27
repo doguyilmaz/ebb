@@ -51,7 +51,7 @@ struct PreferencesView: View {
                 if $0 == .connections { hasVisitedConnections = true }
                 if reviewingChanges { showReview(false) }
             }
-            .onChange(of: state.dirty) { if !$0 { reviewingChanges = false } }
+            .onChange(of: state.dirty) { if !$0 && state.newerSettings == nil { reviewingChanges = false } }
             .onExitCommand { if reviewingChanges { showReview(false) } }
             .task { if store.settings == nil { await store.loadSettings() } }
     }
@@ -134,8 +134,8 @@ struct PreferencesView: View {
                 if let invalidPage = state.firstInvalidPage {
                     Button("Show") { reviewingChanges = false; page = invalidPage }.buttonStyle(.borderless)
                         .accessibilityLabel("Show invalid preference")
-                } else if state.dirty && !reviewingChanges {
-                    Button("Review changes") { showReview(true) }.buttonStyle(.borderless)
+                } else if (state.dirty || state.newerSettings != nil) && !reviewingChanges {
+                    Button(state.newerSettings == nil ? "Review changes" : "Review update") { showReview(true) }.buttonStyle(.borderless)
                         .foregroundStyle(EbbTheme.tide).focused($reviewButtonFocused)
                 }
             }.frame(width: 110, height: 28).fixedSize()
@@ -149,11 +149,12 @@ struct PreferencesView: View {
     private var footerHint: String {
         if state.saving { return "Waiting for the engine to confirm your changes." }
         if let summary = state.validationSummary { return summary }
-        if state.newerSettings != nil { return "Review the draft with the latest saved values." }
+        if state.newerSettings != nil { return "Review the latest saved values." }
         if state.saveError != nil { return "Your edits are still here. Review the save details." }
         if state.dirty && store.client == nil { return "Reconnect to save your edits." }
         if state.dirty { return "Save all edits together." }
         if state.saved { return "Your scan and protection settings are up to date." }
+        if page == .scanning { return "The default location and worker count apply to your next scan." }
         if page == .protection { return "Save to apply folder rules." }
         return "Appearance and menu bar choices apply immediately."
     }

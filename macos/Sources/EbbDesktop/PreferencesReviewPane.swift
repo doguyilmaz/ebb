@@ -33,11 +33,33 @@ struct PreferenceChange: Identifiable {
     private static func space(_ value: Double) -> String { value == 0 ? "Off" : "\(value.formatted()) GB" }
 }
 
+struct PreferenceReviewRow: Identifiable {
+    let id: String
+    let title: String
+    let previous: String
+    let current: String?
+    let edit: String?
+
+    static func compare(previous: EbbCore.Settings, current: EbbCore.Settings?, draft: EbbCore.Settings) -> [Self] {
+        let edits = PreferenceChange.between(previous, draft)
+        let updates = current.map { PreferenceChange.between(previous, $0) } ?? []
+        let editsByID = Dictionary(uniqueKeysWithValues: edits.map { ($0.id, $0) })
+        let updatesByID = Dictionary(uniqueKeysWithValues: updates.map { ($0.id, $0) })
+        return (edits + updates.filter { editsByID[$0.id] == nil }).map { change in
+            Self(id: change.id, title: change.title, previous: change.saved,
+                 current: current.map { _ in updatesByID[change.id]?.draft ?? change.saved },
+                 edit: editsByID[change.id]?.draft)
+        }
+    }
+}
+
 struct PreferencesReviewPane: View {
     @ObservedObject var state: PreferencesState
     var focusOnOpen = false
     let close: () -> Void
     @FocusState private var backFocused: Bool
+
+    private var hasSavedUpdate: Bool { state.newerSettings != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -47,28 +69,36 @@ struct PreferencesReviewPane: View {
                     .focused($backFocused)
                 Text("Review changes").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                if state.newerSettings != nil {
-                    Button("Update draft") { state.updateDraftFromSaved() }
-                        .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(state.saving)
+                if hasSavedUpdate {
+                    Button(state.dirty ? "Update draft" : "Use saved values") {
+                        state.updateDraftFromSaved()
+                        if !state.dirty { close() }
+                    }.buttonStyle(EbbButtonStyle(tone: .primary)).disabled(state.saving)
                 }
             }.padding(.horizontal, 16).frame(height: 52)
             WorkspaceDivider()
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if state.newerSettings != nil {
-                        note("Saved preferences have changed. Update the draft to bring in the latest values and keep your edits.", symbol: "arrow.triangle.2.circlepath")
+                    if hasSavedUpdate {
+                        note(state.dirty
+                             ? "Update draft brings in the saved values and keeps your edits. You can review the result before saving."
+                             : "Use saved values to refresh Settings. This leaves the saved preferences as they are.",
+                             symbol: "arrow.triangle.2.circlepath")
                     } else if let error = state.saveError {
                         note(error, symbol: "exclamationmark.circle")
                     }
                     headings
                     if let baseline = state.baseline, let draft = state.draft {
-                        ForEach(PreferenceChange.between(baseline, draft)) { change in
+                        ForEach(PreferenceReviewRow.compare(previous: baseline, current: state.newerSettings, draft: draft)) { change in
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(change.title).font(.system(size: 14, weight: .semibold))
                                     .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 HStack(alignment: .top, spacing: 16) {
-                                    value(change.saved, label: "Saved", ink: EbbTheme.secondary)
-                                    value(change.draft, label: "Draft", ink: EbbTheme.ink)
+                                    value(change.previous, label: hasSavedUpdate ? "Previously saved" : "Saved", ink: EbbTheme.secondary)
+                                    if let current = change.current {
+                                        value(current, label: "Saved now", ink: EbbTheme.ink)
+                                    }
+                                    value(change.edit ?? "No edit", label: "Draft", ink: change.edit == nil ? EbbTheme.secondary : EbbTheme.ink)
                                 }
                             }.padding(.vertical, 14)
                             WorkspaceDivider()
@@ -82,7 +112,10 @@ struct PreferencesReviewPane: View {
 
     private var headings: some View {
         HStack(spacing: 16) {
-            Text(state.newerSettings == nil ? "Saved" : "Previously saved").frame(maxWidth: .infinity, alignment: .leading)
+            Text(hasSavedUpdate ? "Previously saved" : "Saved").frame(maxWidth: .infinity, alignment: .leading)
+            if hasSavedUpdate {
+                Text("Saved now").frame(maxWidth: .infinity, alignment: .leading)
+            }
             Text("Draft").frame(maxWidth: .infinity, alignment: .leading)
         }.font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary).frame(height: 36)
             .accessibilityHidden(true).overlay(alignment: .bottom) { WorkspaceDivider() }

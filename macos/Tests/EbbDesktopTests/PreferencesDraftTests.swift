@@ -5,6 +5,36 @@ import XCTest
 
 @MainActor
 final class PreferencesDraftTests: XCTestCase {
+    func testReviewShowsOverlappingEditsAndNewlySavedProtection() throws {
+        let state = PreferencesState()
+        let previous = Settings(root: "/owned/Original", threads: 0, staleDays: 30, largeFile: "1GiB", protect: ["~/Documents/**"], backgroundScans: true, lowSpaceGb: 10)
+        let latest = Settings(root: "/owned/External", threads: 5, staleDays: 30, largeFile: "1GiB",
+                              protect: ["~/Documents/**", "~/Pictures/**"], backgroundScans: true, lowSpaceGb: 10)
+        state.accept(previous)
+        state.root = "/owned/Draft"
+        state.removeProtection("~/Documents/**")
+        state.accept(latest)
+
+        let rows = PreferenceReviewRow.compare(previous: previous, current: latest, draft: try XCTUnwrap(state.draft))
+        let location = try XCTUnwrap(rows.first { $0.id == "root" })
+        XCTAssertEqual(location.previous, "/owned/Original")
+        XCTAssertEqual(location.current, "/owned/External")
+        XCTAssertEqual(location.edit, "/owned/Draft")
+        let added = try XCTUnwrap(rows.first { $0.title == "~/Pictures/**" })
+        XCTAssertEqual(added.previous, "Rule absent")
+        XCTAssertEqual(added.current, "Add protection rule")
+        XCTAssertNil(added.edit)
+        let removed = try XCTUnwrap(rows.first { $0.title == "~/Documents/**" })
+        XCTAssertEqual(removed.current, "Protected by this rule")
+        XCTAssertEqual(removed.edit, "Rule removed")
+
+        state.updateDraftFromSaved()
+        XCTAssertEqual(state.baseline, latest)
+        XCTAssertEqual(state.draft?.root, "/owned/Draft")
+        XCTAssertEqual(state.draft?.threads, 5)
+        XCTAssertEqual(state.protectionPatterns, ["~/Pictures/**"])
+    }
+
     func testFractionalReminderFromSavedPreferencesIsPreservedUntilEdited() {
         let state = PreferencesState()
         state.accept(Settings(root: "", threads: 0, staleDays: 30, largeFile: "1GiB", backgroundScans: true, lowSpaceGb: 12.5))
