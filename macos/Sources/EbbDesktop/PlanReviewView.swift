@@ -330,8 +330,7 @@ struct PlanReviewView: View {
                 }
                 if let result, let resultClient, let receipt = OperationReceipt.preferredResult(in: result) {
                     Button(receipt.canRestore ? "Open Removed files" : "Open cleanup history") {
-                        dismiss()
-                        store.openCleanupHistory(for: result, from: resultClient)
+                        if store.openCleanupHistory(for: result, from: resultClient) { dismiss() }
                     }.buttonStyle(EbbButtonStyle(tone: .primary))
                         .disabled(store.client !== resultClient)
                 }
@@ -376,13 +375,7 @@ struct PlanReviewView: View {
                     if showsItemSearch { Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true) }
                     if let result {
                         ForEach(result.ops) { operation in
-                            if let outcome = operation.trashOutcome {
-                                PlanResultRow(operation: operation, reveal: store.reveal, trashResultsFocus: $focusedTrashResult) {
-                                    EbbMotion.disclose(reduceMotion: reduceMotion) { details = .trashResult(operation, outcome) }
-                                }
-                            } else {
-                                PlanResultRow(operation: operation, reveal: store.reveal)
-                            }
+                            resultRow(operation, in: result)
                         }
                         let processed = max(0, plan.items.count - result.unprocessed)
                         ForEach(plan.items.indices.prefix(processed).filter { plan.items[$0].action.kind == "manual" }, id: \.self) { index in
@@ -427,6 +420,21 @@ struct PlanReviewView: View {
             .frame(maxHeight: .infinity)
                 .onChange(of: filter?.query) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
         }
+    }
+
+    private func resultRow(_ operation: EbbCore.Operation, in result: PlanResult) -> some View {
+        let openReceipt: (() -> Void)? = resultClient.flatMap { client in
+            guard OperationReceipt(operation: operation, restored: false).isSavedResult(for: result.planId) else { return nil }
+            return {
+                if store.openCleanupHistory(for: result, selecting: operation, from: client) { dismiss() }
+            }
+        }
+        let seeTrashResults = operation.trashOutcome.map { outcome in
+            { EbbMotion.disclose(reduceMotion: reduceMotion) { details = .trashResult(operation, outcome) } }
+        }
+        return PlanResultRow(operation: operation, reveal: store.reveal, trashResultsFocus: $focusedTrashResult,
+                            openReceipt: openReceipt, receiptUnavailable: store.client !== resultClient,
+                            seeTrashResults: seeTrashResults)
     }
 
     private func itemSearchBar(matching filter: PlanReviewFilter?, searching: Bool) -> some View {

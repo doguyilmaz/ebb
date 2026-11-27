@@ -11,7 +11,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
     var copy: (String) -> Void = { NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string) }
     private var rows: [OperationReceipt] = []
     private var context = ""
-    private var shownResult: String?
+    private var shownResultRequest: UUID?
     private var revealResultSelection = false
     private var updating = false
     private var interactive = true
@@ -21,9 +21,9 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
 
     func update(rows: [OperationReceipt], context: String) {
         guard !isDetached else { return }
-        if shownResult != state.resultPlanID {
-            shownResult = state.resultPlanID
-            revealResultSelection = shownResult != nil
+        if shownResultRequest != state.resultSelectionRequest {
+            shownResultRequest = state.resultSelectionRequest
+            revealResultSelection = shownResultRequest != nil
         }
         if self.rows != rows || self.context != context {
             let same = self.context == context
@@ -42,10 +42,7 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
         if table?.selectedRowIndexes != indexes { updating = true; table?.selectRowIndexes(indexes, byExtendingSelection: false); updating = false }
         if revealResultSelection, let selected, let table, let scroll {
             revealResultSelection = false
-            let row = table.rect(ofRow: selected)
-            if row.maxY > scroll.contentSize.height {
-                scroll.restore(to: table.rect(ofRow: max(0, selected - 1)).minY)
-            }
+            scroll.restore(to: scroll.retainedPosition, revealing: table.rect(ofRow: selected))
         }
     }
     func didScroll(_ position: CGFloat) { if !updating && !isDetached { state.position = position } }

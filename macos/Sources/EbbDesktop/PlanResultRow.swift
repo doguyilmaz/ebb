@@ -5,6 +5,8 @@ struct PlanResultRow: View {
     let operation: EbbCore.Operation
     let reveal: (String) -> Void
     var trashResultsFocus: FocusState<String?>.Binding? = nil
+    var openReceipt: (() -> Void)? = nil
+    var receiptUnavailable = false
     var seeTrashResults: (() -> Void)? = nil
 
     nonisolated static func recovery(for operation: EbbCore.Operation) -> String? {
@@ -73,6 +75,15 @@ struct PlanResultRow: View {
                         .accessibilityHint(trash)
                 } else if let recovery = Self.recovery(for: operation) {
                     Text(recovery).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                }
+                if let openReceipt {
+                    let location = presentation.location
+                    let label = "View receipt for \(presentation.name)" + (location.isEmpty ? "" : ", \(location)")
+                    Button("View receipt", action: openReceipt)
+                        .font(EbbTheme.caption).buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        .disabled(receiptUnavailable)
+                        .accessibilityLabel(label)
+                        .accessibilityHint(operation.path)
                 }
             }.frame(width: PlanReviewColumns.actionWidth, alignment: .leading)
             let size = DiskFormat.bytes(operation.bytes)

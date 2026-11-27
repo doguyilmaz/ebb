@@ -121,6 +121,38 @@ struct OperationHistoryStateTests {
             #expect(state.selection?.operation == newer && state.pendingResultOperation == nil)
         }
     }
+
+    @Test func anExplicitResultRowKeepsItsScopeEvenWhenAnotherReceiptIsPreferred() async throws {
+        try await fixture { state, client, token in
+            let north = EbbCore.Operation(id: "north", planId: "same-review", path: "/SampleDisk/North/Archive.data",
+                action: "trash", time: "2026-11-27T00:00:00Z", result: "done", trashUrl: "/FixtureTrash/North/archive", trashIdentity: "north-file")
+            let south = EbbCore.Operation(id: "south", planId: north.planId, path: "/SampleDisk/South/Archive.data",
+                action: "trash", time: north.time, result: "done", trashUrl: "/FixtureTrash/South/archive", trashIdentity: "south-file")
+            let unsaved = OperationHistoryFixture.operation("unsaved", logError: "Store unavailable", planID: north.planId)
+            let unrelated = OperationHistoryFixture.operation("unrelated")
+            let result = PlanResult(planId: north.planId, ops: [north, south, unsaved, unrelated])
+            #expect(OperationReceipt.preferredResult(in: result)?.operation == south)
+            await ReviewFixtureTransport.shared.setOperationPages(token, pages: [
+                "": .init(ops: [south], nextCursor: "older", source: "log"),
+                "older": .init(ops: [north], source: "log")
+            ])
+            #expect(state.showResult(result, selecting: north, client: client))
+            let request = try #require(state.resultSelectionRequest)
+            await state.load(client: client, paged: true)
+            #expect(state.selection == nil && state.pendingResultOperation == north)
+            #expect(!state.showResult(result, selecting: unsaved, client: client))
+            #expect(!state.showResult(result, selecting: unrelated, client: client))
+            #expect(!state.showResult(.init(planId: result.planId, ops: [south]), selecting: north, client: client))
+            #expect(state.resultSelectionRequest == request && state.pendingResultOperation == north)
+
+            await state.load(client: client, paged: true, older: true)
+            let receipt = try #require(state.selection)
+            #expect(receipt.operation == north && state.canRestore(receipt, client: client))
+            #expect(state.showResult(result, selecting: south, client: client))
+            #expect(state.resultSelectionRequest != request && state.selection?.operation == south)
+            #expect(!state.canRestore(receipt, client: client))
+        }
+    }
     @Test func refreshReadsUntilThePreviouslyLoadedTailAndKeepsSelection() async throws {
         try await fixture { state, client, token in
             await ReviewFixtureTransport.shared.setOperationPages(token, pages: ["": .init(ops: [OperationHistoryFixture.operation("b")], nextCursor: "old", source: "log"), "old": .init(ops: [OperationHistoryFixture.operation("a")], source: "log")])

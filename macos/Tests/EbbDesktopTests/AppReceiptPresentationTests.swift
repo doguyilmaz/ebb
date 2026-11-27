@@ -120,7 +120,8 @@ final class AppReceiptPresentationTests: XCTestCase {
                 XCTAssertTrue(cell.bounds.contains(cell.name.frame))
                 XCTAssertTrue(cell.bounds.contains(cell.location.frame))
                 XCTAssertFalse(cell.name.frame.intersects(cell.location.frame))
-                let result = NSHostingView(rootView: PlanResultRow(operation: receipt.operation, reveal: { _ in }).frame(width: 772).environment(\.colorScheme, scheme))
+                let result = NSHostingView(rootView: PlanResultRow(operation: receipt.operation, reveal: { _ in }, openReceipt: {})
+                    .frame(width: 772).environment(\.colorScheme, scheme))
                 XCTAssertLessThanOrEqual(result.fittingSize.height, 160)
                 if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                     try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)

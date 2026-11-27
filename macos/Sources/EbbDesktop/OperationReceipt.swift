@@ -63,10 +63,14 @@ struct OperationReceipt: Identifiable, Equatable {
             statusTitle.localizedStandardContains(query) || remainderLocation?.localizedStandardContains(query) == true
     }
 
+    func isSavedResult(for planID: String) -> Bool {
+        !planID.isEmpty && operation.planId == planID && !id.isEmpty && !hasReceiptWarning
+    }
+
     static func preferredResult(in result: PlanResult) -> OperationReceipt? {
         guard !result.planId.isEmpty else { return nil }
-        let saved = result.ops.reversed().lazy.filter { $0.planId == result.planId && !$0.id.isEmpty }
-            .map { OperationReceipt(operation: $0, restored: false) }.filter { !$0.hasReceiptWarning }
+        let saved = result.ops.reversed().lazy.map { OperationReceipt(operation: $0, restored: false) }
+            .filter { $0.isSavedResult(for: result.planId) }
         return saved.first(where: \.canRestore) ?? saved.first { $0.remainderLocation != nil } ??
             saved.first(where: \.needsAttention) ?? saved.first
     }

@@ -44,6 +44,22 @@ final class OperationHistoryTransitionLayoutTests: XCTestCase {
         coordinator.update(rows: state.listing, context: state.contextKey)
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(action.action), to: action.target, from: action))
         XCTAssertEqual(revealed, [target.retainedPath])
+
+        let first = try XCTUnwrap(state.operations.first)
+        let result = PlanResult(planId: target.planId, ops: [first, target])
+        XCTAssertTrue(state.showResult(result, selecting: target, client: client))
+        let resultContext = state.contextKey
+        coordinator.update(rows: state.listing, context: resultContext)
+        container.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(container.scroll.documentVisibleRect.minY, 0)
+        XCTAssertTrue(state.showResult(result, selecting: first, client: client))
+        XCTAssertEqual(state.contextKey, resultContext)
+        coordinator.update(rows: state.listing, context: state.contextKey)
+        container.layoutSubtreeIfNeeded()
+        XCTAssertEqual(container.table.selectedRow, 0)
+        let firstRow = container.table.rect(ofRow: 0)
+        XCTAssertLessThanOrEqual(container.scroll.documentVisibleRect.minY, firstRow.minY)
+        XCTAssertGreaterThanOrEqual(container.scroll.documentVisibleRect.maxY, firstRow.maxY)
     }
 
     func testRefreshingKeepsFooterTextAndTheNativeTableInPlace() async throws {

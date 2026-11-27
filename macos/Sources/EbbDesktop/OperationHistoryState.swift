@@ -18,6 +18,7 @@ final class OperationHistoryState: ObservableObject {
     @Published private(set) var source = ""
     @Published private(set) var legacyLimited = false
     @Published private(set) var resultPlanID: String?
+    @Published private(set) var resultSelectionRequest: UUID?
     @Published private(set) var restoring: EbbCore.Operation?
     @Published private(set) var restoreFailure: (operation: EbbCore.Operation, message: String)?
     var position: CGFloat = 0
@@ -45,8 +46,16 @@ final class OperationHistoryState: ObservableObject {
     var contextKey: String { "\(session)|\(source)|\(resultPlanID ?? "")|\(query)|\(filter.rawValue)" }
 
     @discardableResult
-    func showResult(_ result: PlanResult, client: EbbClient) -> Bool {
-        guard let preferred = OperationReceipt.preferredResult(in: result) else { return false }
+    func showResult(_ result: PlanResult, selecting operation: EbbCore.Operation? = nil, client: EbbClient) -> Bool {
+        let target: EbbCore.Operation
+        if let operation {
+            guard OperationReceipt(operation: operation, restored: false).isSavedResult(for: result.planId),
+                  result.ops.contains(operation) else { return false }
+            target = operation
+        } else {
+            guard let preferred = OperationReceipt.preferredResult(in: result) else { return false }
+            target = preferred.operation
+        }
         use(client)
         cancel()
         if fullHistory == nil { fullHistory = (query, filter, selectedID, position, positionContext) }
@@ -54,13 +63,15 @@ final class OperationHistoryState: ObservableObject {
         resultPlanID = result.planId
         query = ""
         filter = .all
-        requestedResultOperation = preferred.operation
+        requestedResultOperation = target
+        resultSelectionRequest = UUID()
         selectResultReceiptIfLoaded()
         return true
     }
 
     func selectReceipt(_ id: String?) {
         requestedResultOperation = nil
+        resultSelectionRequest = nil
         selectedID = id
     }
 
@@ -69,7 +80,8 @@ final class OperationHistoryState: ObservableObject {
         guard let record = operations.first(where: { $0.id == target.id && $0.planId == target.planId }),
               record.path == target.path, record.action == target.action, record.time == target.time,
               record.result == target.result, record.bytes == target.bytes,
-              record.trashUrl == target.trashUrl, record.trashIdentity == target.trashIdentity
+              record.trashUrl == target.trashUrl, record.trashIdentity == target.trashIdentity,
+              target.retainedPath == nil || record.retainedPath == target.retainedPath
         else {
             selectedID = nil
             return
@@ -81,6 +93,7 @@ final class OperationHistoryState: ObservableObject {
         resultClient = nil
         resultPlanID = nil
         requestedResultOperation = nil
+        resultSelectionRequest = nil
         guard let fullHistory else { return }
         self.fullHistory = nil
         query = fullHistory.query
