@@ -136,13 +136,13 @@ final class BrowsePathWorkspaceTests: XCTestCase {
           {"id":1,"name":"\(name)","kind":1,"alloc":4096,"unique":4096,"files":1},
           {"id":2,"name":"Archive","kind":0,"alloc":4096,"unique":4096,"files":1}]}}
         """
-        for expanded in [false, true] {
+        for (expanded, dark) in [(false, true), (true, false), (false, false), (true, true)] {
             await DesktopTransport.shared.reset()
             let store = try makeStore(root: "/SampleDisk", section: .overview)
             store.overviewSlice = try JSONDecoder().decode(DiskSlice.self, from: Data(tree.utf8))
             store.expandedChart = expanded ? .overviewMap : nil
             let size = expanded ? CGSize(width: 1380, height: 900) : CGSize(width: 1200, height: 740)
-            let (host, window) = try mount(store, mode: .sunburst, size: size, dark: !expanded)
+            let (host, window) = try mount(store, mode: .sunburst, size: size, dark: dark)
             defer { window.contentView = nil }
             let views = AppLibraryFixture.views(host)
             let map = try XCTUnwrap(views.compactMap { $0 as? DiskMapNSView }.first { $0.isInteractive })
@@ -170,6 +170,10 @@ final class BrowsePathWorkspaceTests: XCTestCase {
                 !map.isInteractive && (try? RenderedViewText.frames(in: host, labels: ["Copy location"]))?["Copy location"] != nil
             }
             XCTAssertFalse(map.isInteractive)
+            if let row = source as? OverviewMapItemButton {
+                XCTAssertFalse(row.isEnabled)
+                XCTAssertFalse(window.firstResponder === row, "The disabled row must release keyboard focus while details are open")
+            }
             let detail = try RenderedViewText.frames(in: host, labels: ["Back to Storage", "Copy location", "Add to cleanup"])
             for label in ["Back to Storage", "Copy location", "Add to cleanup"] {
                 XCTAssertTrue(host.bounds.contains(try XCTUnwrap(detail[label], label)))
@@ -190,6 +194,10 @@ final class BrowsePathWorkspaceTests: XCTestCase {
             XCTAssertEqual(map.geometryBuilds, builds)
             XCTAssertEqual(store.expandedChart, expanded ? .overviewMap : nil)
             if expanded { XCTAssertEqual(map.hovered, selectedRegion) }
+            if let row = source as? OverviewMapItemButton {
+                XCTAssertTrue(row.isEnabled)
+                XCTAssertTrue(row === AppLibraryFixture.views(host).compactMap { $0 as? OverviewMapItemButton }.first { $0.part.path == path })
+            }
 
             store.exploreState.detailTarget = PathDetailTarget(path: path)
             store.section = .explore

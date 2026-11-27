@@ -39,7 +39,7 @@ final class OverviewMapItemButton: NSButton, DiskMapHoverReceiver {
 
     func connect(state: DiskMapHoverState, context: UUID?, enabled: Bool) {
         guard !isDetached else { return }
-        isEnabled = enabled
+        updateEnabled(enabled)
         if binding?.state !== state || binding?.lease.context != context || !enabled { disconnect() }
         if enabled, binding == nil, let context,
            let lease = state.register(owner: owner, context: context, source: .row, receiver: self) {
@@ -127,9 +127,25 @@ final class OverviewMapItemButton: NSButton, DiskMapHoverReceiver {
         pointerInside = false
         if let old { old.state.unregister(old.lease) }
     }
+
+    private func updateEnabled(_ enabled: Bool) {
+        guard isEnabled != enabled else { return }
+        if !enabled, let window, window.firstResponder === self {
+            // AppKit's implicit search for the next key view would reenter
+            // the hosting view while SwiftUI is still laying it out.
+            window.makeFirstResponder(nil)
+        }
+        isEnabled = enabled
+    }
+
     func detach() {
         guard !isDetached else { return }
-        isDetached = true; disconnect(); activate = {}; target = nil; action = nil; isEnabled = false
+        isDetached = true
+        disconnect()
+        activate = {}
+        target = nil
+        action = nil
+        updateEnabled(false)
         if let tracking { removeTrackingArea(tracking) }; tracking = nil
     }
 }
