@@ -6,6 +6,75 @@ import XCTest
 
 @MainActor
 final class DuplicateResultContinuityTests: XCTestCase {
+    func testRepeatingVerifiedSearchRetainsChoicesAndSkipsAnEditedMatchWhoseFilesChanged() throws {
+        let store = try OverviewFixture.store()
+        let stable = stampedGroup("Stable", offset: 1)
+        let changed = stampedGroup("Changed", offset: 11)
+        let previouslySkipped = stampedGroup("Skipped", offset: 21)
+        let unedited = stampedGroup("Untouched", offset: 31)
+        let first = DuplicateResult(root: "/SampleDisk", time: "first", groups: [stable, changed, previouslySkipped],
+                                    minSize: 10_000_000, verification: "stable-files-v1")
+        store.duplicates = .init(result: first)
+        let choices = store.duplicateChoices
+        let revision = choices.resultRevision
+        let keeper = stable.copies[1].path, leaving = stable.copies[2].path
+        choices.keep(keeper, in: stable)
+        choices.includeCopy(false, path: leaving, in: stable, revision: revision)
+        choices.compare(leaving, in: stable)
+        choices.keep(changed.copies[1].path, in: changed)
+        choices.include(false, group: previouslySkipped, revision: revision)
+
+        let replacement = stampedGroup("Changed", offset: 11, modified: 2)
+        let second = DuplicateResult(root: first.root, time: "second", groups: [replacement, stable, unedited, previouslySkipped],
+                                     minSize: first.minSize, verification: first.verification)
+        store.duplicates = .init(result: second)
+
+        XCTAssertGreaterThan(choices.resultRevision, revision)
+        XCTAssertEqual(choices.kept, [stable.id: keeper])
+        XCTAssertEqual(choices.leftCopies, [stable.id: [leaving]])
+        XCTAssertEqual(choices.compared, [stable.id: leaving])
+        XCTAssertEqual(choices.skippedGroups, [previouslySkipped.id, replacement.id])
+        XCTAssertEqual(choices.changedMatches, [replacement.id])
+        let selection = second.removalSelection(keeping: choices.kept,
+            including: Set(second.groups.map(\.id)).subtracting(choices.skippedGroups), leaving: choices.leftCopies)
+        let reviewed = try XCTUnwrap(selection.copyGroups)
+        XCTAssertEqual(reviewed.first(where: { $0.keepPath == keeper })?.targetPaths, [stable.copies[0].path])
+        XCTAssertFalse(reviewed.flatMap(\.targetPaths).contains { path in replacement.copies.contains { $0.path == path } })
+        choices.include(true, group: replacement, revision: revision)
+        XCTAssertTrue(choices.skippedGroups.contains(replacement.id), "The earlier result cannot include a changed match")
+        choices.include(true, group: replacement, revision: choices.resultRevision)
+        XCTAssertFalse(choices.skippedGroups.contains(replacement.id))
+        XCTAssertTrue(choices.changedMatches.isEmpty)
+    }
+
+    func testDraftIsNotReusedForAnotherSearchScopeOrAnUnprovenMatch() throws {
+        let store = try OverviewFixture.store()
+        let match = stampedGroup("Studio", offset: 1)
+        let choices = store.duplicateChoices
+        let first = DuplicateResult(root: "/SampleDisk", time: "first", groups: [match], minSize: 1_048_576, verification: "stable-files-v1")
+        store.duplicates = .init(result: first)
+        choices.keep(match.copies[1].path, in: match)
+        let unknown = DuplicateGroup(size: match.size, copies: match.copies)
+        store.duplicates = .init(result: DuplicateResult(root: first.root, time: "unknown", groups: [unknown],
+            minSize: first.minSize, verification: first.verification))
+        XCTAssertTrue(choices.kept.isEmpty)
+        XCTAssertEqual(choices.changedMatches, [match.id])
+
+        store.duplicates = .init(result: DuplicateResult(root: first.root, time: "reference", groups: [match],
+            minSize: first.minSize, verification: first.verification, referencePath: match.copies[1].path))
+        XCTAssertTrue(choices.skippedGroups.isEmpty)
+        XCTAssertTrue(choices.changedMatches.isEmpty)
+    }
+
+    private func stampedGroup(_ name: String, offset: UInt64, modified: Int64 = 1) -> DuplicateGroup {
+        let size = UInt64(12_000_000)
+        let copies = (0..<3).map { index in
+            let stamp = DuplicateFileStamp(dev: 7, ino: offset + UInt64(index), size: Int64(size), modified: modified, changed: modified, mode: 0o100600, links: 1)
+            return DuplicateCopy(path: "/SampleDisk/\(name)/Copy \(index).bin", mtime: modified, bytes: size, stamp: stamp)
+        }
+        return DuplicateGroup(size: size, copies: copies, wasted: 2 * size, contentHash: String(repeating: String(offset / 10), count: 64))
+    }
+
     func testResultChangesClearKeepersEvenWhenDuplicatesIsNotMounted() throws {
         let store = try OverviewFixture.store()
         let group = DuplicateGroup(size: 4_000_000, copies: [

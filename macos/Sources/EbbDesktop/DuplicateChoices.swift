@@ -12,6 +12,7 @@ final class DuplicateChoices: ObservableObject {
     @Published var kept: [String: String] = [:]
     @Published private(set) var skippedGroups: Set<String> = []
     @Published private(set) var leftCopies: [String: Set<String>] = [:]
+    @Published private(set) var changedMatches: Set<String> = []
     @Published var selectedGroupID: String?
     @Published var compared: [String: String] = [:]
     @Published var filter = ""
@@ -27,7 +28,7 @@ final class DuplicateChoices: ObservableObject {
     @Published var referencePath: String?
     @Published var referenceRoot: String?
     @Published var choosingFolder = false
-    // Presentation survives refreshed result trees; removal choices do not.
+    // Presentation survives refreshed result trees independently of the draft.
     @Published var comparisonExpanded = false {
         didSet { if !comparisonExpanded && showingExpandedCopies { showingExpandedCopies = false } }
     }
@@ -43,14 +44,21 @@ final class DuplicateChoices: ObservableObject {
 
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
 
-    func resetResultChoices(for result: DuplicateResult? = nil) {
+    func resetResultChoices(for result: DuplicateResult? = nil, replacing previous: DuplicateResult? = nil) {
+        let carry = carriedMatches(from: previous, to: result)
         resultRevision &+= 1
         groupHandoff = nil
         comparisonReveal = nil
-        if !kept.isEmpty { kept.removeAll() }
-        if !skippedGroups.isEmpty { skippedGroups.removeAll() }
-        if !leftCopies.isEmpty { leftCopies.removeAll() }
-        if !compared.isEmpty { compared.removeAll() }
+        let kept = kept.filter { carry.unchanged.contains($0.key) }
+        if self.kept != kept { self.kept = kept }
+        let skipped = skippedGroups.intersection(carry.unchanged).union(carry.changed)
+        if skippedGroups != skipped { skippedGroups = skipped }
+        let left = leftCopies.filter { carry.unchanged.contains($0.key) }
+        if leftCopies != left { leftCopies = left }
+        let compared = compared.filter { carry.unchanged.contains($0.key) }
+        if self.compared != compared { self.compared = compared }
+        let changed = changedMatches.intersection(carry.unchanged).union(carry.changed)
+        if changedMatches != changed { changedMatches = changed }
         if showingExpandedCopies { showingExpandedCopies = false }
         comparisonScrollPositions.removeAll()
         if !collapsedGroups.isEmpty || !expandedGroups.isEmpty {
@@ -59,6 +67,36 @@ final class DuplicateChoices: ObservableObject {
             expandedGroups.formIntersection(groupIDs)
         }
         previews.clear()
+    }
+
+    private func carriedMatches(from previous: DuplicateResult?, to result: DuplicateResult?) -> (unchanged: Set<String>, changed: Set<String>) {
+        guard let previous, let result, previous.root == result.root, previous.referencePath == result.referencePath,
+              previous.minSize == result.minSize, previous.verification == result.verification,
+              let verification = result.verification, ["stable-files-v1", "owned-folder-v1"].contains(verification)
+        else { return ([], []) }
+        let edited = Set(kept.keys).union(skippedGroups).union(leftCopies.keys)
+        let relevant = edited.union(compared.keys)
+        guard !relevant.isEmpty else { return ([], []) }
+
+        var prior: [String: DuplicateGroup] = [:]
+        var editedPaths: Set<String> = []
+        for group in previous.groups where relevant.contains(group.id) {
+            prior[group.id] = group
+            if edited.contains(group.id) { editedPaths.formUnion(group.copies.lazy.map(\.path)) }
+        }
+        var unchanged: Set<String> = []
+        var changed: Set<String> = []
+        for group in result.groups {
+            if let old = prior[group.id], let hash = old.contentHash, !hash.isEmpty,
+               group.contentHash == hash, group.size == old.size, group.copies.count == old.copies.count,
+               zip(group.copies, old.copies).allSatisfy({ $0.path == $1.path && $0.stamp != nil && $0.stamp == $1.stamp }) {
+                unchanged.insert(group.id)
+            } else if group.copies.contains(where: { editedPaths.contains($0.path) }) {
+                // A changed match that touches a prior choice needs deliberate inclusion.
+                changed.insert(group.id)
+            }
+        }
+        return (unchanged, changed)
     }
 
     func focus(_ group: DuplicateGroup, copy: String? = nil) {
@@ -101,7 +139,10 @@ final class DuplicateChoices: ObservableObject {
     func include(_ included: Bool, group: DuplicateGroup, revision: Int) {
         let wasIncluded = !skippedGroups.contains(group.id)
         guard resultRevision == revision, wasIncluded != included else { return }
-        if included { skippedGroups.remove(group.id) }
+        if included {
+            skippedGroups.remove(group.id)
+            if changedMatches.contains(group.id) { changedMatches.remove(group.id) }
+        }
         else { skippedGroups.insert(group.id) }
         focus(group)
     }

@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.437 /683** preserves verified exact-copy choices when repeating the same search and excludes changed matches that touch a prior edit. The signed app showed one precise Trash target and two retained paths after a source stamp changed. [Verification and limits](qa/native-duplicates-draft-repeat-683.md).
+
 Checkpoint **0.8.436 /682** reports why a saved source cannot be verified and clears cleanup acknowledgment on source loss. A signed replay verified a same-path ISO replacement and return of the original APFS image while a review was open. [Verification and limits](qa/native-saved-location-diagnosis-682.md).
 
 Checkpoint **0.8.435 /681** renders application icons directly and shares their display image across cells. The 24-icon probe records elapsed time, CPU and peak RSS. The signed app verified List, Icons, return to Apps and exact removal review on owned fixtures. [Measurements and verification](qa/native-app-icon-raster-681.md).
@@ -755,6 +757,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [ ] Complete native chooser/drop/Open With, menu-bar and remaining host-level journeys. Never remove real user data for QA.
 
 ## 5. Duplicate discovery and comparison — partial
+
+- [x] Build 683 retains strictly matching duplicate choices across repeated searches. A changed edited match stays excluded until explicitly included. The signed app verified the exact selected files, and the independent-folder integration verified a replacement search with guarded PNG/PDF previews and owned-file Trash/Undo. [Verification and scope](qa/native-duplicates-draft-repeat-683.md).
 
 - [x] Build 676 holds the earlier visual comparison, selected candidate and PDF reading position while the folder or reference changes. The earlier reference is identified in the status line, and the details show both recorded paths. Replacement, cancellation and client ownership have focused coverage. [Evidence and measurements](qa/native-visual-search-handoff-676.md).
 

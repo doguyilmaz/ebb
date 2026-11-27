@@ -18,7 +18,9 @@ struct DuplicateReviewToggle: View {
         .font(EbbTheme.caption)
         .fixedSize()
         .disabled(!enabled || group == nil)
-        .help("Clear this checkbox to leave every copy of this match in place.")
+        .help(group.map { choices.changedMatches.contains($0.id) } == true
+              ? "This match changed since the last search. Check its copies before including it again."
+              : "Clear this checkbox to leave every copy of this match in place.")
         .accessibilityIdentifier("duplicates.include-match")
     }
 }

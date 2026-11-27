@@ -56,7 +56,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         store.supportsReviewLifecycle = store.engineCapabilities.contains("review-lifecycle-v1")
         store.status = status; store.section = .duplicates; store.duplicateChoices.independentFolder = selected.path
         addTeardownBlock { await store.stop() }
-        let ready = try await search(store)
+        var ready = try await search(store)
         XCTAssertEqual(ready.result.groups.count, 2)
         XCTAssertTrue(ready.result.groups.allSatisfy { $0.copies.count == 3 })
         XCTAssertEqual(ready.inventory.problems, 0)
@@ -82,9 +82,18 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
             comparison.reviewBinding(archive.path, in: group, revision: choices.resultRevision).wrappedValue = false
         }
         let filter = DuplicateResultFilter(query: "Original", category: .all, order: .name)
-        let projection = DuplicateResultProjectionCache().project(ready.result, filter: filter, keeping: choices.kept)
-        let skipped = try XCTUnwrap(projection.groups.first { $0.id.hasSuffix(".png") })
+        let skipped = try XCTUnwrap(ready.result.groups.first { $0.id.hasSuffix(".png") })
         choices.include(false, group: skipped, revision: choices.resultRevision)
+        let previousReady = ready
+        let chosenKeepers = choices.kept, retainedCopies = choices.leftCopies
+        ready = try await search(store)
+        XCTAssertNotEqual(ready.id, previousReady.id)
+        XCTAssertTrue(ready.result.groups.allSatisfy { $0.contentHash?.isEmpty == false })
+        XCTAssertEqual(choices.kept, chosenKeepers)
+        XCTAssertEqual(choices.leftCopies, retainedCopies)
+        XCTAssertEqual(choices.skippedGroups, [skipped.id])
+        XCTAssertTrue(choices.changedMatches.isEmpty)
+        let projection = DuplicateResultProjectionCache().project(ready.result, filter: filter, keeping: choices.kept)
         let scope = DuplicateReviewScope(projection, skipping: choices.skippedGroups, keeping: choices.kept, leaving: choices.leftCopies)
         let included = try XCTUnwrap(scope.groups.first)
         let keeper = try XCTUnwrap(choices.kept[included.id])
@@ -164,7 +173,7 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
 
     private func search(_ store: EbbStore, reference: String? = nil) async throws -> FolderDuplicateReady {
         let finished = expectation(description: "Real helper completes native folder search")
-        let observation = store.folderDuplicateSearch.$phase.sink { phase in
+        let observation = store.folderDuplicateSearch.$phase.dropFirst().sink { phase in
             if case .ready = phase { finished.fulfill() }
             else if case .failed = phase { finished.fulfill() }
         }

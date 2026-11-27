@@ -27,6 +27,7 @@ struct ExactDuplicatesView: View {
         let visible = current.groups
         let resultRevision = choices.resultRevision
         let scope = DuplicateReviewScope(current, skipping: choices.skippedGroups, keeping: choices.kept, leaving: choices.leftCopies)
+        let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
@@ -170,7 +171,7 @@ struct ExactDuplicatesView: View {
                     Text(presentation.updating ? "Updating matches…" : summary)
                         .font(EbbTheme.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                     let note = presentation.updating ? "Review is available when the matches are ready." :
-                        scopeNote(scope, filtered: resultFiltered, readiness: review)
+                        scopeNote(scope, changedCount: changedCount, filtered: resultFiltered, readiness: review)
                     Text(note)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(note)
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -204,8 +205,10 @@ struct ExactDuplicatesView: View {
         }
     }
 
-    private func scopeNote(_ scope: DuplicateReviewScope, filtered: Bool, readiness: DuplicateReviewReadiness) -> String {
+    private func scopeNote(_ scope: DuplicateReviewScope, changedCount: Int, filtered: Bool, readiness: DuplicateReviewReadiness) -> String {
         guard readiness.canReview else { return readiness.message }
+        if changedCount == 1 { return "1 changed match stays out of review." }
+        if changedCount > 1 { return "\(changedCount.formatted()) changed matches stay out of review." }
         if scope.leftCopyCount > 0 {
             let count = scope.leftCopyCount.formatted()
             let extras = scope.leftCopyCount == 1 ? "extra copy stays" : "extra copies stay"
