@@ -1,5 +1,7 @@
 package clean
 
+import "github.com/doguyilmaz/ebb/internal/apps"
+
 // AppReviewScope describes an inspection at review time. Only Items supplies
 // execution targets, and those targets are independently revalidated.
 type AppReviewScope struct {
@@ -11,7 +13,9 @@ type AppReviewScope struct {
 }
 
 type AppReviewLocation struct {
-	Path        string `json:"path"`
-	Reason      string `json:"reason"`
-	Disposition string `json:"disposition,omitempty"` // unselected | kept
+	Path             string                        `json:"path"`
+	Reason           string                        `json:"reason"`
+	Disposition      string                        `json:"disposition,omitempty"` // unselected | kept
+	OtherApplication *apps.RelatedApplicationMatch `json:"otherApplication,omitempty"`
+	LaunchAgent      *apps.LaunchAgentReference    `json:"launchAgent,omitempty"`
 }

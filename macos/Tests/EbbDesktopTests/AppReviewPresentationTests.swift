@@ -244,6 +244,53 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testOutsideReviewFindsRecordedAppAndServiceEvidence() throws {
+        let other = ApplicationRelatedMatch(name: "Harbor Archive", path: "/Applications/Harbor Evening Archive.app",
+                                            bundleId: "org.example.harbor", kind: "same-identifier")
+        let program = "/Applications/Harbor Earlier.app/Contents/MacOS/StudioWorker"
+        let duplicatePlist = "/Library/LaunchAgents/Conflicting Worker.plist"
+        let service = ApplicationLaunchAgentReference(label: "org.example.harbor.maintenance", target: program,
+            targetKind: "program", match: "earlier-path", conflictPath: duplicatePlist, scope: "shared")
+        let preferences = AppReviewLocation(path: "/SampleDisk/Preferences/harbor.plist", reason: "May share these preferences.",
+                                            disposition: "kept", otherApplication: other)
+        let agent = AppReviewLocation(path: "/SampleDisk/LaunchAgents/studio.plist", reason: "Earlier configuration stays in place.",
+                                      disposition: "kept", launchAgent: service)
+        let legacy = try JSONDecoder().decode(AppReviewLocation.self, from: Data(
+            #"{"path":"/SampleDisk/Earlier Receipt","reason":"Reason from an earlier helper."}"#.utf8))
+        XCTAssertNil(legacy.otherApplication)
+        XCTAssertNil(legacy.launchAgent)
+        for scheme in [ColorScheme.light, .dark] {
+            let (host, window) = AppLibraryFixture.mount(
+                PlanKeptLocationsView(appLocations: [preferences, agent, legacy], onClose: {}).environment(\.colorScheme, scheme),
+                size: CGSize(width: 720, height: 474), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
+            let action = try XCTUnwrap(field.action)
+            let fieldFrame = host.convert(field.bounds, from: field)
+            let initial = try RenderedViewText.frames(in: host, labels: [preferences.path, agent.path, "Copy app path", "Configured program"])
+            XCTAssertNotNil(initial[preferences.path])
+            XCTAssertNotNil(initial[agent.path])
+            XCTAssertNil(initial["Copy app path"])
+            XCTAssertNil(initial["Configured program"])
+            func assertSearch(_ query: String, sees labels: [String], hides hidden: String) throws {
+                field.stringValue = query
+                XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
+                host.layoutSubtreeIfNeeded()
+                XCTAssertEqual(host.convert(field.bounds, from: field), fieldFrame)
+                let frames = try RenderedViewText.frames(in: host, labels: labels + [hidden])
+                for label in labels { XCTAssertNotNil(frames[label], label) }
+                XCTAssertNil(frames[hidden])
+            }
+            try assertSearch("Evening Archive", sees: [preferences.path, "Matching app", other.name, "Show evidence"],
+                             hides: agent.path)
+            try assertSearch("StudioWorker", sees: [agent.path, "Service", "Show evidence"],
+                             hides: preferences.path)
+            try assertSearch("Conflicting Worker", sees: [agent.path, "Service", "Show evidence"],
+                             hides: preferences.path)
+            try assertSearch("Earlier Receipt", sees: [legacy.path, legacy.reason], hides: "Show evidence")
+        }
+    }
+
     func testReviewShowsTheActualActionAndRecoveryAboveTheSameFooter() throws {
         let size = CGSize(width: 820, height: 450)
         let fixtures = [

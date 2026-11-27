@@ -35,19 +35,19 @@ struct AppFileEvidenceView: View {
                         Text(note).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if let match = node.evidence.otherApplication { matchingApplication(match) }
+                    if let match = node.evidence.otherApplication { AppMatchingApplicationEvidence(match: match) }
                     if let label = node.evidence.serviceLabel {
-                        recordedValue("Service label", value: label, copyTitle: "Copy service label")
+                        AppRecordedEvidenceValue(title: "Service label", value: label, copyTitle: "Copy service label")
                     }
                     if let identifier = node.evidence.identifier {
-                        recordedValue("Recorded identifier", value: identifier, copyTitle: "Copy recorded identifier")
+                        AppRecordedEvidenceValue(title: "Recorded identifier", value: identifier, copyTitle: "Copy recorded identifier")
                     }
                     if let target = node.evidence.target {
-                        recordedValue(node.evidence.targetTitle, value: target,
-                                      copyTitle: node.evidence.identifier == nil ? "Copy program path" : "Copy metadata path")
+                        AppRecordedEvidenceValue(title: node.evidence.targetTitle, value: target,
+                                                 copyTitle: node.evidence.identifier == nil ? "Copy program path" : "Copy metadata path")
                     }
                     if let path = node.evidence.conflictingConfiguration {
-                        recordedValue("Other plist with this label", value: path, copyTitle: "Copy other plist path")
+                        AppRecordedEvidenceValue(title: "Other plist with this label", value: path, copyTitle: "Copy other plist path")
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.trailing, 12)
             }.id(node.path).frame(maxHeight: embedded ? .infinity : 230)
@@ -71,22 +71,6 @@ struct AppFileEvidenceView: View {
         }
     }
 
-    private func recordedValue(_ title: String, value: String, copyTitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text(title).fontWeight(.medium).foregroundStyle(EbbTheme.secondary)
-                Spacer(minLength: 4)
-                Button { copy(value, to: .general) } label: {
-                    Image(systemName: "document.on.document").frame(width: 22, height: 20).contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-                .accessibilityLabel(copyTitle).help(copyTitle)
-            }
-            Text(value).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
-                .fixedSize(horizontal: false, vertical: true).help(value)
-        }.font(EbbTheme.caption)
-    }
-
     private func location(_ path: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -101,29 +85,6 @@ struct AppFileEvidenceView: View {
             Text(path).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).textSelection(.enabled)
                 .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true).help(path)
         }
-    }
-
-    private func matchingApplication(_ match: ApplicationRelatedMatch) -> some View {
-        let label: String
-        switch match.kind {
-        case "same-identifier": label = "Same bundle identifier"
-        case "location-rule": label = "Also matches this location"
-        case "documented-overlap": label = "Known app location overlaps"
-        case "program-location": label = "Contains the configured program"
-        default: label = "Also associated with this location"
-        }
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Text("Matching app").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                Button("Copy app path") { copy(match.path, to: .general) }
-                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
-            }.font(EbbTheme.caption)
-            Text(match.name).font(EbbTheme.body.weight(.medium)).lineLimit(2).truncationMode(.middle).help(match.name)
-            Text(label + " · " + match.bundleId).lineLimit(2).truncationMode(.middle)
-                .accessibilityLabel(label + ", " + match.bundleId).help(match.bundleId)
-            Text(match.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle).help(match.path)
-        }.font(EbbTheme.caption)
     }
 
     func copyLocation(to pasteboard: NSPasteboard) {

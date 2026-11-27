@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.446 /692** keeps the matching app and service evidence beside the protected locations in app removal review. The signed fixture verifies the exact configured program and the one proposed bundle target without approval. [Verification and measurements](qa/native-app-review-evidence-692.md).
+
 Checkpoint **0.8.445 /691** shows all, proposed and staying copies separately inside Compare. The signed app verifies the exact path leaving the proposed list when unchecked, plus the final 29 proposed and three staying paths. [Verification and measurements](qa/native-duplicate-copy-scopes-691.md).
 
 Checkpoint **0.8.444 /690** retains previous rows and pauses confirmation while a large cleanup review search computes hidden actions. A signed 2,048-item review verified the exact permanent action, return to the full scope and discard. [Verification and limits](qa/native-review-search-690.md).
@@ -720,6 +722,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 692 makes matching app and service evidence searchable in the outside locations of a live app removal review. The signed replay and helper verify that both protected fixture locations stay outside its one bundle target. The overlap check's bench measures the size of the scope projection separately from scanning. [Verification and measurements](qa/native-app-review-evidence-692.md).
 
 - [x] Build 681 eliminates the TIFF and PNG handoff in application icon loading. Revision, cancellation and cell reuse pass focused tests. The signed fixture verifies the List, Icons and detail colours through navigation and review. [Measurements and limits](qa/native-app-icon-raster-681.md).
 

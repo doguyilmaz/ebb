@@ -48,11 +48,10 @@ func appReviewScope(plan *clean.Plan, report apps.InspectionSummary, links volum
 			targets = append(targets, path)
 		}
 	}
+	slices.Sort(targets)
 	for _, location := range report.Locations {
 		path := key(location.Path)
-		if listed[path] || slices.ContainsFunc(targets, func(target string) bool {
-			return within(path, target) || within(target, path)
-		}) {
+		if listed[path] || overlapsAppReviewTarget(path, targets) {
 			continue
 		}
 		reason := location.Reason
@@ -61,14 +60,36 @@ func appReviewScope(plan *clean.Plan, report apps.InspectionSummary, links volum
 		}
 		disposition := "kept"
 		if reason == "" {
-			if location.State == "measured" && location.Bytes != nil && location.Alloc != nil && !location.Shared && !location.Uncertain {
+			if location.State == "measured" && location.Bytes != nil && location.Alloc != nil && !location.Shared &&
+				!location.Uncertain && location.OtherApplication == nil {
 				reason, disposition = "Not selected for this review.", "unselected"
 			} else {
 				reason = "This location was not verified for removal."
 			}
 		}
-		scope.Outside = append(scope.Outside, clean.AppReviewLocation{Path: location.Path, Reason: reason, Disposition: disposition})
+		scope.Outside = append(scope.Outside, clean.AppReviewLocation{
+			Path: location.Path, Reason: reason, Disposition: disposition,
+			OtherApplication: location.OtherApplication, LaunchAgent: location.LaunchAgent,
+		})
 		listed[path] = true
 	}
 	return scope
+}
+
+func overlapsAppReviewTarget(path string, sorted []string) bool {
+	if len(sorted) == 0 {
+		return false
+	}
+	// A prefix ending at a directory boundary cannot match a sibling name.
+	prefix := strings.TrimSuffix(path, "/") + "/"
+	if first, _ := slices.BinarySearch(sorted, prefix); first < len(sorted) && strings.HasPrefix(sorted[first], prefix) {
+		return true
+	}
+	// path was cleaned before this lookup. Reuse its prefixes for ancestors.
+	for end := strings.LastIndexByte(path, '/'); end >= 0; end = strings.LastIndexByte(path[:end], '/') {
+		if _, planned := slices.BinarySearch(sorted, path[:max(end, 1)]); planned {
+			return true
+		}
+	}
+	return false
 }

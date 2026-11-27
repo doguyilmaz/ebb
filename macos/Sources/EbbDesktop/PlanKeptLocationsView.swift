@@ -22,13 +22,12 @@ struct PlanKeptLocationsView: View {
     var mode: Mode = .outsideReview
     let onClose: () -> Void
     @State private var query = ""
+    @State private var expandedEvidence: Set<String> = []
     @FocusState private var backFocused: Bool
 
     var body: some View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visible = term.isEmpty ? appLocations : appLocations.filter {
-            $0.path.localizedStandardContains(term) || $0.reason.localizedStandardContains(term)
-        }
+        let visible = term.isEmpty ? appLocations : appLocations.filter { matches($0, term: term) }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: mode == .outsideReview ? 14 : 9) {
                 Button(action: onClose) {
@@ -50,7 +49,7 @@ struct PlanKeptLocationsView: View {
                     .font(EbbTheme.caption).monospacedDigit().foregroundStyle(EbbTheme.secondary)
                     .fixedSize()
                     .accessibilityLabel(locationCount)
-                EbbSearchField(prompt: mode == .outsideReview ? "Find location or reason" : "Find locations", text: $query)
+                EbbSearchField(prompt: mode == .outsideReview ? "Find locations or evidence" : "Find locations", text: $query)
                     .frame(width: mode == .outsideReview ? 218 : 148)
             }.padding(.horizontal, 24).frame(height: 46)
             WorkspaceDivider()
@@ -60,7 +59,7 @@ struct PlanKeptLocationsView: View {
                         Color.clear.frame(height: 0).id("outsideReviewTop").accessibilityHidden(true)
                         if mode == .selectionChanges {
                             ForEach(visible, id: \.path) { location in
-                                row(location.path, reason: location.reason, symbol: "minus.circle")
+                                row(location, symbol: "minus.circle")
                             }
                         } else {
                             let groups = Dictionary(grouping: visible) { AppGroup(disposition: $0.disposition) }
@@ -68,7 +67,7 @@ struct PlanKeptLocationsView: View {
                                 if let locations = groups[group] {
                                     Section {
                                         ForEach(locations, id: \.path) { location in
-                                            row(location.path, reason: location.reason, symbol: group == .kept ? "lock" : "minus.circle")
+                                            row(location, symbol: group == .kept ? "lock" : "minus.circle")
                                         }
                                     } header: {
                                         groupHeading(group.rawValue, count: locations.count)
@@ -103,17 +102,57 @@ struct PlanKeptLocationsView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ path: String, reason: String, symbol: String) -> some View {
+    private func row(_ location: AppReviewLocation, symbol: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
                 .foregroundStyle(EbbTheme.secondary)
                 .frame(width: 16).padding(.top, 2).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                PathDetailLocation(path: path, showsFullPath: true, title: (path as NSString).lastPathComponent)
-                Text(reason).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                PathDetailLocation(path: location.path, showsFullPath: true, title: (location.path as NSString).lastPathComponent)
+                Text(location.reason).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if location.otherApplication != nil || location.launchAgent != nil {
+                    evidence(for: location)
+                }
             }
         }.padding(.vertical, 12)
             .overlay(alignment: .bottom) { WorkspaceDivider() }
+    }
+
+    private func evidence(for location: AppReviewLocation) -> some View {
+        let expanded = expandedEvidence.contains(location.path)
+        let shortPath = (location.path as NSString).lastPathComponent
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                if let match = location.otherApplication {
+                    Text("Matching app · \(match.name)").lineLimit(1).help(match.name)
+                }
+                if let service = location.launchAgent {
+                    Text(service.label.map { "Service · " + $0 } ?? "Recorded service")
+                        .lineLimit(1).help(service.label ?? "Recorded service")
+                }
+                Spacer(minLength: 8)
+                Button {
+                    if expanded { expandedEvidence.remove(location.path) }
+                    else { expandedEvidence.insert(location.path) }
+                } label: {
+                    Label(expanded ? "Hide evidence" : "Show evidence", systemImage: expanded ? "chevron.up" : "chevron.down")
+                }
+                .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                .accessibilityLabel("\(expanded ? "Hide" : "Show") evidence for \(shortPath)")
+            }.font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+            if expanded {
+                if let match = location.otherApplication { AppMatchingApplicationEvidence(match: match) }
+                if let service = location.launchAgent { AppRecordedServiceEvidence(service: service) }
+            }
+        }.padding(.top, 4)
+    }
+
+    private func matches(_ location: AppReviewLocation, term: String) -> Bool {
+        let match = location.otherApplication
+        let service = location.launchAgent
+        return [location.path, location.reason, match?.name, match?.path, match?.bundleId,
+                service?.label, service?.target, service?.conflictPath]
+            .contains { $0?.localizedStandardContains(term) == true }
     }
 }

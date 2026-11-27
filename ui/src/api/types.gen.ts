@@ -509,6 +509,8 @@ export interface AppReviewLocation {
   path: string;
   reason: string;
   disposition?: string;
+  otherApplication?: RelatedApplicationMatch | null;
+  launchAgent?: LaunchAgentReference | null;
 }
 
 export interface AppReviewScope {

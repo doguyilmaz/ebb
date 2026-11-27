@@ -253,7 +253,9 @@ func TestAppInspectionKeepsExactSystemDaemonReferencesOutsideRemoval(t *testing.
 	found = false
 	for _, item := range plan.AppReview.Outside {
 		if item.Path == daemon {
-			found = item.Disposition == "kept" && item.Reason == reason
+			found = item.Disposition == "kept" && item.Reason == reason &&
+				item.LaunchAgent != nil && item.LaunchAgent.Scope == "system" &&
+				item.LaunchAgent.Label == "org.fixture.system-service" && item.LaunchAgent.Target == program
 		}
 	}
 	if !found {

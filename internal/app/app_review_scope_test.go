@@ -1,7 +1,9 @@
 package app
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/apps"
@@ -9,6 +11,38 @@ import (
 	"github.com/doguyilmaz/ebb/internal/finding"
 	"github.com/doguyilmaz/ebb/internal/volume"
 )
+
+func BenchmarkAppReviewScope(b *testing.B) {
+	for _, size := range []struct {
+		name               string
+		locations, targets int
+	}{
+		{"Typical", 32, 4},
+		{"CatalogueLimit", 513, 256},
+	} {
+		b.Run(size.name, func(b *testing.B) {
+			plan := &clean.Plan{}
+			report := apps.InspectionSummary{}
+			bytes := uint64(4096)
+			for n := range size.locations {
+				path := fmt.Sprintf("/Users/studio/Library/Application Support/Harbor/Workspace %03d", n)
+				report.Locations = append(report.Locations, apps.InspectedLocation{
+					RelatedLocation: apps.RelatedLocation{Path: path}, State: "measured", Bytes: &bytes, Alloc: &bytes,
+				})
+				if n < size.targets {
+					plan.Items = append(plan.Items, clean.Item{Path: path, Action: finding.Action{Kind: "trash"}})
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				scope := appReviewScope(plan, report, volume.Firmlinks{})
+				if len(scope.Outside) != size.locations-size.targets {
+					b.Fatalf("wrong number of outside locations: %d", len(scope.Outside))
+				}
+			}
+		})
+	}
+}
 
 func TestAppReviewScopeOmitsLocationsCoveredByPlannedActions(t *testing.T) {
 	plan := &clean.Plan{Items: []clean.Item{
@@ -31,5 +65,50 @@ func TestAppReviewScopeOmitsLocationsCoveredByPlannedActions(t *testing.T) {
 	}
 	if !reflect.DeepEqual(scope.Outside, want) {
 		t.Fatalf("outside = %+v; want %+v", scope.Outside, want)
+	}
+}
+
+func TestAppReviewScopeKeepsRecordedEvidenceInExclusions(t *testing.T) {
+	match := &apps.RelatedApplicationMatch{Name: "Harbor Studio", Path: "/Applications/Harbor Archive.app",
+		BundleID: "org.example.harbor", Kind: "same-identifier"}
+	agent := &apps.LaunchAgentReference{Label: "org.example.harbor.shared", Scope: "system", Match: "earlier-path",
+		Target: "/Applications/Harbor Earlier.app/Contents/MacOS/Worker", ConflictPath: "/Library/LaunchAgents/Other.plist"}
+	const preferences = "/Users/studio/Library/Preferences/org.example.harbor.plist"
+	const service = "/Library/LaunchDaemons/Harbor.plist"
+	bytes := uint64(4096)
+	report := apps.InspectionSummary{Locations: []apps.InspectedLocation{
+		{State: "measured", Bytes: &bytes, Alloc: &bytes, RelatedLocation: apps.RelatedLocation{Path: preferences, OtherApplication: match}},
+		{State: "kept", RelatedLocation: apps.RelatedLocation{Path: service, KeptBecause: "System service stays kept.", LaunchAgent: agent}},
+	}}
+	plan := &clean.Plan{Items: []clean.Item{{Path: "/Applications/Harbor Studio.app", Action: finding.Action{Kind: "trash"}}}}
+	scope := appReviewScope(plan, report, volume.Firmlinks{})
+	want := []clean.AppReviewLocation{
+		{Path: preferences, Reason: "This location was not verified for removal.", Disposition: "kept", OtherApplication: match},
+		{Path: service, Reason: "System service stays kept.", Disposition: "kept", LaunchAgent: agent},
+	}
+	if !reflect.DeepEqual(scope.Outside, want) {
+		t.Fatalf("recorded exclusions = %+v; want %+v", scope.Outside, want)
+	}
+	if len(plan.Items) != 1 || plan.Items[0].Path != "/Applications/Harbor Studio.app" {
+		t.Fatalf("the outside evidence altered the proposed items: %+v", plan.Items)
+	}
+}
+
+func TestAppReviewOverlapPreservesDirectoryBoundaries(t *testing.T) {
+	paths := []string{"/", "/app", "/app-data", "/app/data", "/app/data/private", "/app/datastore", "/application/data",
+		"/app/data-archive", "/app/data/archive", "/app/data/archive-old", "/private/studio/a b/日本語"}
+	for _, targets := range [][]string{nil, {"/"}, {"/app/data"}, {"/app/data-archive", "/app/data/archive"}, {"/app-data", "/private/studio/a b/日本語"}} {
+		slices.Sort(targets)
+		for _, path := range paths {
+			want := slices.ContainsFunc(targets, func(target string) bool {
+				return target != path && (within(path, target) || within(target, path))
+			})
+			if slices.Contains(targets, path) {
+				continue // The caller excludes the exact target before checking overlap.
+			}
+			if got := overlapsAppReviewTarget(path, targets); got != want {
+				t.Errorf("targets %q path %q overlap = %v; want %v", targets, path, got, want)
+			}
+		}
 	}
 }
