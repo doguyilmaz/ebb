@@ -81,6 +81,10 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         scroll.verticalScroller?.controlSize = .small
         scroll.horizontalScrollElasticity = .none
         scroll.documentView = table
+        scroll.bottomFade = ScrollBottomFadeView.install(in: scroll, color: EbbTheme.nativePanel) { [weak table] in
+            guard let table, table.numberOfRows > 0 else { return 0 }
+            return table.rect(ofRow: table.numberOfRows - 1).maxY
+        }
         scroll.didScroll = { [weak coordinator] y in coordinator?.didScroll(y) }
         coordinator.table = table
         coordinator.scroll = scroll

@@ -24,7 +24,9 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             defer { window.contentView = nil }
             let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
             let scroll = try XCTUnwrap(outline.enclosingScrollView)
+            let readout = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateMatchReadoutView }.first)
             let initialFrame = scroll.convert(scroll.bounds, to: host)
+            let readoutFrame = readout.convert(readout.bounds, to: host)
             let header = CGRect(x: 0, y: host.isFlipped ? 0 : 406, width: width, height: 48)
             if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
                 let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -35,23 +37,23 @@ final class DuplicateComparisonDeckTests: XCTestCase {
 
             func check(_ estimate: UInt64?, each: UInt64, action: String) throws {
                 host.layoutSubtreeIfNeeded()
-                let amount = estimate.map { $0 == 0 ? "No estimated savings" : "Est. \(DiskFormat.bytes($0)) for this match" }
+                let amount = estimate.map { $0 == 0 ? "No estimated savings" : "Est. \(DiskFormat.bytes($0)) savings" }
                 let size = "\(DiskFormat.bytes(each)) each"
-                let labels = [size, action, "for this match"] + [amount].compactMap { $0 }
+                let labels = [size, action] + [amount].compactMap { $0 }
                 let frames = try RenderedViewText.frames(in: host, labels: labels, region: header)
                 let sizeFrame = try XCTUnwrap(frames[size], size)
                 let actionFrame = try XCTUnwrap(frames[action], action)
                 XCTAssertLessThan(sizeFrame.maxX, actionFrame.minX)
-                if let amount {
-                    if let estimateFrame = frames[amount] {
-                        XCTAssertLessThan(estimateFrame.maxX, actionFrame.minX)
-                        XCTAssertEqual(estimateFrame.maxX, sizeFrame.maxX, accuracy: 2)
-                    } else {
-                        XCTFail("Missing match estimate: \(amount)")
-                    }
-                } else {
-                    XCTAssertNil(frames["for this match"])
-                }
+                XCTAssertEqual(readout.fileSize.stringValue, size)
+                XCTAssertEqual(readout.estimate.stringValue, amount ?? "")
+                XCTAssertEqual(readout.estimate.isHidden, amount == nil)
+                XCTAssertEqual(readout.fileSize.alignment, .right)
+                XCTAssertEqual(readout.estimate.alignment, .right)
+                XCTAssertEqual(readout.fileSize.frame.maxX, readout.estimate.frame.maxX)
+                XCTAssertGreaterThanOrEqual(readout.fileSize.frame.width, readout.fileSize.singleLineWidth())
+                XCTAssertGreaterThanOrEqual(readout.estimate.frame.width, readout.estimate.singleLineWidth())
+                XCTAssertEqual(readout.convert(readout.bounds, to: host), readoutFrame)
+                if let amount { XCTAssertLessThan(try XCTUnwrap(frames[amount]).maxX, actionFrame.minX) }
                 XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame)
                 XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === outline })
             }
@@ -332,7 +334,12 @@ final class DuplicateComparisonDeckTests: XCTestCase {
             XCTAssertNotNil(right["Location"])
             XCTAssertNotNil(left["Kept copy"])
             XCTAssertNotNil(right["Compare with"])
-            XCTAssertEqual(try XCTUnwrap(left["Location"]).midY, try XCTUnwrap(right["Location"]).midY, accuracy: 1)
+            func firstLocationPixel(_ frame: CGRect) throws -> CGFloat {
+                try RenderedViewPixels.firstInkRow(in: host,
+                    topRect: CGRect(x: frame.minX, y: 49, width: frame.width, height: 28))
+            }
+            XCTAssertEqual(try firstLocationPixel(XCTUnwrap(left["Location"])),
+                           try firstLocationPixel(XCTUnwrap(right["Location"])))
 
             let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineView }.first)
             let frame = table.convert(table.visibleRect, to: host)
@@ -407,11 +414,22 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                     appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
                 let labels = ["Review copy", "Keep this", "Location"]
-                let comparisonHeading = CGRect(x: (width + (expanded ? 0 : 301)) / 2, y: host.isFlipped ? 46 : 454 - 80,
-                                               width: (width - (expanded ? 0 : 301)) / 2, height: 34)
+                let comparisonHeading = CGRect(x: (width + (expanded ? 0 : 301)) / 2, y: host.isFlipped ? 49 : 454 - 77,
+                                               width: (width - (expanded ? 0 : 301)) / 2, height: 28)
+                if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let name = "duplicate-actions-\(Int(width))-\(dark ? "dark" : "light").png"
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to:
+                        URL(fileURLWithPath: directory).appendingPathComponent(name))
+                }
                 let before = try RenderedViewText.frames(in: host, labels: labels, region: comparisonHeading)
                 let beforeKeep = try XCTUnwrap(before["Keep this"])
                 XCTAssertLessThan(try XCTUnwrap(before["Review copy"]).maxX, beforeKeep.minX)
+                let trailingActions = CGRect(x: width - 196, y: comparisonHeading.minY, width: 176, height: comparisonHeading.height)
+                XCTAssertTrue(trailingActions.contains(beforeKeep))
+                XCTAssertTrue(trailingActions.contains(try XCTUnwrap(before["Location"])))
+                let actionPixels = try RenderedViewPixels.bytes(in: host, region: trailingActions)
                 let caption = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
                     .first { $0.path == compared.path })
                 let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DuplicateOutlineScrollView }.first)
@@ -428,13 +446,7 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 XCTAssertEqual(outline.convert(outline.bounds, to: host), frame)
                 let after = try RenderedViewText.frames(in: host, labels: labels, region: comparisonHeading)
                 XCTAssertLessThan(try XCTUnwrap(after["Review copy"]).maxX, beforeKeep.minX)
-                for label in ["Keep this", "Location"] {
-                    let previous = try XCTUnwrap(before[label])
-                    let current = try XCTUnwrap(after[label])
-                    // OCR bounds can vary with the adjacent checkbox glyph.
-                    XCTAssertEqual(current.midX, previous.midX, accuracy: 1.5, label)
-                    XCTAssertEqual(current.midY, previous.midY, accuracy: 1, label)
-                }
+                XCTAssertEqual(try RenderedViewPixels.bytes(in: host, region: trailingActions), actionPixels)
                 let disposition = try RenderedViewText.frames(in: host, labels: ["Stays in place"],
                                                               region: caption.convert(caption.bounds, to: host))
                 XCTAssertNotNil(disposition["Stays in place"])
@@ -457,6 +469,13 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 XCTAssertNotNil(skipped["Match skipped"])
                 XCTAssertNotNil(skipped["No copies to review"])
                 XCTAssertEqual(outline.convert(outline.bounds, to: host), frame)
+                let table = try XCTUnwrap(outline.documentView as? NSOutlineView)
+                let fade = try XCTUnwrap(outline.bottomFade)
+                let lastRow = table.numberOfRows - 1
+                XCTAssertEqual(fade.isHidden, table.rect(ofRow: lastRow).maxY - outline.documentVisibleRect.maxY <= 1)
+                XCTAssertNil(fade.hitTest(CGPoint(x: fade.bounds.midX, y: fade.bounds.midY)))
+                table.scrollRowToVisible(lastRow)
+                XCTAssertTrue(fade.isHidden)
                 choices.resetResultChoices()
                 binding.wrappedValue = false
                 XCTAssertTrue(choices.leftCopies.isEmpty, "An old control cannot edit a newer result")

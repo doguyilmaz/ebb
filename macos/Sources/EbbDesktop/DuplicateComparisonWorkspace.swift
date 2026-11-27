@@ -17,7 +17,7 @@ struct DuplicateComparisonWorkspace: View {
     @State private var location: DuplicateLocationSheet.Selection?
     private var enlarged: Bool { choices.comparisonExpanded }
     private let railWidth: CGFloat = 300
-    private let headingHeight: CGFloat = 24
+    private let headingHeight = DuplicateMatchReadoutView.height
 
     var body: some View {
         let selectedIndex = choices.visibleMatchIndex(in: matches)
@@ -81,10 +81,14 @@ struct DuplicateComparisonWorkspace: View {
                                 .lineLimit(1).help("Use the search button above to verify current copies before opening previews.")
                         }
                         let recoverable = reviewCount > 0 ? group.extraBytes(keeping: choices.kept[group.id], leaving: left) : nil
-                        matchSizes(fileBytes: group.size, recoverable: recoverable)
+                        DuplicateMatchReadout(fileBytes: group.size, recoverable: recoverable)
+                            .frame(width: DuplicateMatchReadoutView.width, height: headingHeight)
                         let reviewTitle = reviewCount == 0 ? "No copies to review"
                             : "Review \(reviewCount.formatted()) \(reviewCount == 1 ? "extra copy" : "extra copies")…"
-                        Button(reviewTitle) { reviewMatch(group) }
+                        Button { reviewMatch(group) } label: {
+                            Text(reviewTitle).monospacedDigit().lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                .frame(minWidth: 150)
+                        }
                             .disabled(!canReview || reviewCount == 0)
                             .help(needsSearch ? "Search again to verify this match before review."
                                   : matchSkipped ? "Include this match first to review its extra copies."
@@ -171,18 +175,6 @@ struct DuplicateComparisonWorkspace: View {
         }.sheet(item: $location) { value in
             DuplicateLocationSheet(selection: value) { location = nil }
         }
-    }
-
-    private func matchSizes(fileBytes: UInt64, recoverable: UInt64?) -> some View {
-        let estimate = recoverable == 0 ? "No estimated savings" : "Est. \(DiskFormat.bytes(recoverable ?? 0)) for this match"
-        return VStack(alignment: .trailing, spacing: 0) {
-            Text("\(DiskFormat.bytes(fileBytes)) each").foregroundStyle(EbbTheme.secondary)
-            Text(estimate).fontWeight(.medium).foregroundStyle(EbbTheme.ink)
-                .opacity(recoverable == nil ? 0 : 1).accessibilityHidden(recoverable == nil)
-        }
-        .font(.system(size: 12)).monospacedDigit().fixedSize()
-        .accessibilityElement(children: .combine)
-        .help("Estimated recoverable space from the extra copies selected in this match. Files in Trash still use space.")
     }
 
     func reviewBinding(_ path: String, in group: DuplicateGroup, revision: Int) -> Binding<Bool> {

@@ -4,6 +4,7 @@ final class DuplicateOutlineScrollView: NSScrollView {
     var restorePosition: CGFloat?
     var revealRow: Int?
     var didScroll: ((CGFloat) -> Void)?
+    var bottomFade: ScrollBottomFadeView?
 
     override func layout() {
         super.layout()
@@ -32,6 +33,7 @@ final class DuplicateOutlineScrollView: NSScrollView {
             revealRow = nil
             if row < table.numberOfRows { table.scrollRowToVisible(row) }
         }
+        bottomFade?.update()
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {

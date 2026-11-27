@@ -21,31 +21,34 @@ struct DuplicateComparisonCopy: View {
                 reviewStatus
                     .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 4)
-                if !kept {
-                    Button("Keep this", action: keep).buttonStyle(.borderless)
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(EbbTheme.tide)
-                        .fixedSize()
-                        .disabled(!canChangeReview)
-                        .help("Keep this copy instead. Nothing is removed until you review and confirm.")
-                        .accessibilityLabel("Keep previewed copy: \(copy.path)")
-                }
-                Button(action: showLocation) {
-                    if compactActions {
-                        Image(systemName: "folder").frame(width: 20, height: 20)
-                    } else {
-                        Text("Location")
+                HStack(spacing: compactActions ? 6 : 10) {
+                    if !kept {
+                        Button("Keep this", action: keep).buttonStyle(.borderless)
+                            .font(.system(size: compactActions ? 12 : 13, weight: compactActions ? .medium : .semibold))
+                            .foregroundStyle(canChangeReview ? EbbTheme.tide : EbbTheme.muted)
+                            .fixedSize().disabled(!canChangeReview)
+                            .help("Keep this copy instead. Nothing is removed until you review and confirm.")
+                            .accessibilityLabel("Keep previewed copy: \(copy.path)")
+                            .accessibilityIdentifier("duplicates.keep-previewed-copy")
                     }
-                }
+                    Button(action: showLocation) {
+                        if compactActions {
+                            Image(systemName: "folder").frame(width: 20, height: 20)
+                        } else {
+                            Text("Location")
+                        }
+                    }
                     .font(EbbTheme.caption).buttonStyle(.borderless).fixedSize()
                     .foregroundStyle(EbbTheme.secondary)
                     .accessibilityLabel(kept ? "Show exact location of kept copy" : "Show exact location of comparison copy")
                     .help("Show the full recorded path")
-                Button { reveal(copy.path) } label: {
-                    Image(systemName: "arrow.up.forward.square").frame(width: 20, height: 20)
-                }
+                    Button { reveal(copy.path) } label: {
+                        Image(systemName: "arrow.up.forward.square").frame(width: 20, height: 20)
+                    }
                     .buttonStyle(.borderless).help("Show in Finder")
                     .accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
                     .accessibilityHint(copy.path)
+                }
             }.frame(height: 20)
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: DuplicateFileCategory.category(path: copy.path).symbol)
