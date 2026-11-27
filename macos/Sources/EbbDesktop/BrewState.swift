@@ -76,6 +76,7 @@ final class BrewState: ObservableObject {
     private var currentRecovery: InventoryRecovery? { inventoryExecutable.flatMap { inventoryRecovery[$0] } }
     var inventoryNeedsRefresh: Bool { currentRecovery != nil }
     var isVerifyingResult: Bool { work == .reading && readingVerification != nil }
+    var isReadingOperationResult: Bool { phase == .checkingInventory || readingVerification != nil }
     var needsResultVerification: Bool { currentRecovery?.verification != nil }
     var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
     var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastPackageChanges[$0] } }
@@ -311,6 +312,8 @@ final class BrewState: ObservableObject {
                 }
                 if needsResultVerification, verification != nil || phase == .checkingInventory {
                     packageResultHeading = error is CancellationError ? "Verification stopped" : "Result needs verification"
+                } else if needsResultVerification, phase == .applying, error is CancellationError {
+                    packageResultHeading = "Result needs verification"
                 }
                 if error is CancellationError {
                     if work == .preparing {
@@ -322,10 +325,14 @@ final class BrewState: ObservableObject {
                     } else if work == .reading || phase == .checkingInventory {
                         notice = "Homebrew finished · inventory check stopped"
                         if let verification, !verification.commandFinished { notice = "Stopped checking the reviewed result" }
-                        noticeDetail = "Read the inventory again before another change."
+                        if let activePackageName { notice = "\(activePackageName) · result check stopped" }
+                        noticeDetail = phase == .checkingInventory && activePackageName != nil
+                            ? "The command finished. Read the inventory again before another change."
+                            : "Read the inventory again before another change."
                     } else if phase == .applying {
-                        notice = "Stopped · changes already made may remain. Read again before retrying."
-                        noticeDetail = "Read the inventory again before another change."
+                        notice = activePackageName.map { "\($0) · stopped with result unverified" }
+                            ?? "Stopped · changes already made may remain. Read again before retrying."
+                        noticeDetail = "Changes already made may remain. Read the inventory again before another change."
                     } else {
                         notice = activePackageName.map { "\($0) · stopped before changes" } ?? "Homebrew stopped before changes"
                         noticeDetail = "The reviewed command didn’t start."

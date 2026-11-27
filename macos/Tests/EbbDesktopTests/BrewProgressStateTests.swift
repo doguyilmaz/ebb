@@ -132,7 +132,9 @@ struct BrewProgressStateTests {
             })
             await state.prepare(nil); let review = try #require(state.review)
             let work = Task { await state.perform(review) }; await gate.waitUntilHeld()
-            state.requestStop(); #expect(state.statusTitle == "Stopping Homebrew…")
+            state.requestStop()
+            #expect(state.statusTitle == (checking ? "Stopping inventory check…" : "Stopping Homebrew…"))
+            #expect(state.statusDetail.hasPrefix("The command finished") == checking)
             await gate.release(); await work.value
             #expect(state.inventory == nil && state.hasUnreadResult && state.phase == nil)
             #expect(checking ? state.notice == "Homebrew finished · inventory check stopped" : state.notice.contains("changes already made may remain"))

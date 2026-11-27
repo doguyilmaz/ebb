@@ -31,8 +31,9 @@ struct BrewOperationStatus: View {
                     Button("Details") { showError = true }.popover(isPresented: $showError) { MaintenanceFailureDetails(message: state.error ?? "") }
                 }
                 if state.isRunning {
-                    Button { state.requestStop() } label: { Label(state.work == .stopping ? "Stopping…" : "Stop", systemImage: "stop.fill") }
+                    Button { state.requestStop() } label: { Label(stopButtonTitle, systemImage: "stop.fill") }
                         .disabled(state.work == .stopping)
+                        .help(state.isReadingOperationResult ? "Stop checking the installed inventory." : "Stop the current Homebrew task.")
                 }
             }.frame(width: 104, height: 36)
         }.padding(.horizontal, 18).frame(height: 62)
@@ -64,10 +65,16 @@ struct BrewOperationStatus: View {
         return unavailable == nil ? state.packageResultHeading : nil
     }
 
+    private var stopButtonTitle: String {
+        if state.work == .stopping { return "Stopping…" }
+        return state.isReadingOperationResult ? "Stop check" : "Stop"
+    }
+
     private var detail: String {
         guard let phase = state.phase else { return state.statusDetail }
         if state.work == .stopping {
-            return phase == .validating ? "Stopping before changes." : "Completed changes may remain."
+            if state.isReadingOperationResult { return state.statusDetail }
+            return phase == .validating ? "Stopping before changes." : "Changes already made may remain."
         }
         switch phase {
         case .validating: return "Checking the package and setup."

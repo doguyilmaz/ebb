@@ -15,7 +15,7 @@ extension BrewState {
 
     var packageStatusHeading: String? {
         guard activePackageName != nil, let work else { return nil }
-        if work == .stopping { return "Stopping Homebrew" }
+        if work == .stopping { return isReadingOperationResult ? "Stopping verification" : "Stopping Homebrew" }
         if isVerifyingResult || phase == .checkingInventory { return "Verifying result" }
         if phase == .validating { return "Checking setup" }
         switch work {
@@ -30,7 +30,12 @@ extension BrewState {
 
     var statusTitle: String {
         guard let work else { return notice }
-        if work == .stopping { return activePackageName.map { "Stopping Homebrew · \($0)…" } ?? work.title }
+        if work == .stopping {
+            if isReadingOperationResult {
+                return activePackageName.map { "Stopping verification · \($0)…" } ?? "Stopping inventory check…"
+            }
+            return activePackageName.map { "Stopping Homebrew · \($0)…" } ?? work.title
+        }
         if isVerifyingResult, let activePackageName { return "Checking the reviewed result for \(activePackageName)…" }
         switch phase {
         case .validating: return activePackageName.map { "Checking \($0) before the change…" } ?? "Checking the reviewed Homebrew change…"
@@ -41,7 +46,11 @@ extension BrewState {
     var statusDetail: String {
         guard let work else { return noticeDetail }
         if work == .stopping, phase == .validating { return "Stopping the checks before applying changes." }
-        if work == .stopping { return work.detail }
+        if work == .stopping {
+            if phase == .checkingInventory { return "The command finished. Stopping the inventory check." }
+            if isReadingOperationResult { return "Stopping the inventory read. The package result is still unverified." }
+            return work.detail
+        }
         if isVerifyingResult { return "Reading fresh installed inventory for the reviewed package." }
         switch phase {
         case .validating: return "Rechecking the package and Homebrew setup before making changes."

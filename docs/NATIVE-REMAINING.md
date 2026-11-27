@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.479 /725** distinguishes stopping a Homebrew command from stopping the final inventory check. The named package retains its unverified result, and a fresh read can confirm the observed version without replaying the command. Both mounted appearances keep the same list frame. [Verification and comparison](qa/native-homebrew-stop-scope-725.md).
+
 Checkpoint **0.8.478 /724** keeps the estimate for one Duplicates match beside its review action. The amount follows the keeper and the selected extra copies. The native copy outline retains its frame and identity. The earlier header height is preserved, including in expanded reference-file results. [Verification and comparison](qa/native-duplicate-match-estimate-724.md).
 
 Checkpoint **0.8.477 /723** keeps the native location picker open while checking the selected identity just before a scan. A same-path replacement needs a fresh choice, while the original folder still completes a bound scan. The signed sandbox verifies both flows and preserves the earlier scan in the refused case. [Verification and provider limits](qa/native-picker-final-check-723.md).

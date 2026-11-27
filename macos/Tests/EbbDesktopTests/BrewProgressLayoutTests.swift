@@ -145,6 +145,95 @@ final class BrewProgressLayoutTests: XCTestCase {
         store.section = .settings; host.layoutSubtreeIfNeeded()
         XCTAssertNil(try RenderedViewText.frames(in: host, labels: ["Homebrew finished"], region: footer)["Homebrew finished"])
     }
+
+    func testStoppingAnUpdateKeepsItsTargetAndExplainsWhatStopped() async throws {
+        let inventory = try BrewFixture.inventory(count: 60)
+        let updated = try BrewFixture.inventory(count: 60, firstVersions: ["2.0.0"])
+        let target = try XCTUnwrap(inventory.packages.first { $0.kind == .formula && $0.canUpgrade })
+        for (phase, appearance, scheme) in [(BrewExecutionPhase.applying, "light", ColorScheme.light),
+                                           (.checkingInventory, "dark", .dark)] {
+            let gate = ReviewResponseGate(endpoint: "operation")
+            let readGate = ReviewResponseGate(endpoint: "verification")
+            var reads = 0, runs = 0
+            let state = BrewState(read: {
+                reads += 1
+                if reads == 2 {
+                    await readGate.pause("verification")
+                    try Task.checkCancellation()
+                }
+                return reads == 1 ? inventory : updated
+            }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, performWithProgress: { _, report in
+                runs += 1
+                await report(phase)
+                await gate.pause("operation")
+                try Task.checkCancellation()
+                return updated
+            })
+            let store = BrewFixture.store(state)
+            await state.read()
+            state.selectedID = target.id
+            await state.prepare(target)
+            let review = try XCTUnwrap(state.review)
+            let width = 900.0, height = 704.0
+            let (host, window) = AppLibraryFixture.mount(BrewView(store: store)
+                .buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper),
+                size: CGSize(width: width, height: height), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let frame = host.convert(scroll.bounds, from: scroll)
+            let row = try XCTUnwrap(state.listing.firstIndex { $0.id == target.id })
+            let header = CGRect(x: 0, y: host.isFlipped ? 78 : height - 140, width: width, height: 62)
+            let work = Task { await state.perform(review) }
+            await gate.waitUntilHeld()
+            if phase == .checkingInventory {
+                host.layoutSubtreeIfNeeded()
+                let available = try? RenderedViewText.frames(in: host, labels: ["Stop check"], region: header)
+                XCTAssertNotNil(available?["Stop check"])
+            }
+            state.requestStop()
+            host.layoutSubtreeIfNeeded()
+            let stopping = phase == .checkingInventory ? "Stopping verification" : "Stopping Homebrew"
+            let visible = try? RenderedViewText.frames(in: host, labels: [stopping, "The command finished"], region: header)
+            XCTAssertNotNil(visible?[stopping], appearance)
+            XCTAssertEqual(visible?["The command finished"] != nil, phase == .checkingInventory)
+            do { try capture(host, name: "brew-stop-active-\(appearance)") }
+            catch { XCTFail("\(error)") }
+            await gate.release()
+            await work.value
+
+            host.layoutSubtreeIfNeeded()
+            XCTAssertTrue(state.needsResultVerification)
+            XCTAssertEqual(state.inventory, inventory)
+            XCTAssertEqual(state.operationPackage?.id, target.id)
+            XCTAssertTrue(state.notice.contains(target.name))
+            XCTAssertEqual(state.packageActivity?.packageID, target.id)
+            XCTAssertTrue(state.packageActivity?.needsAttention == true)
+            let expected = phase == .checkingInventory ? "Verification stopped" : "Result needs verification"
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: false) as? BrewPackageCell)
+            XCTAssertEqual(cell.status.stringValue, expected)
+            XCTAssertEqual(host.convert(scroll.bounds, from: scroll), frame)
+            try capture(host, name: "brew-stop-result-\(appearance)")
+
+            let verification = Task { await state.read() }
+            await readGate.waitUntilHeld()
+            state.requestStop()
+            XCTAssertEqual(state.statusTitle, "Stopping verification · \(target.name)…")
+            XCTAssertEqual(state.statusDetail, "Stopping the inventory read. The package result is still unverified.")
+            await readGate.release()
+            await verification.value
+            XCTAssertTrue(state.needsResultVerification)
+            XCTAssertEqual(state.operationPackage?.id, target.id)
+            XCTAssertEqual(state.packageActivity?.title, "Verification stopped")
+
+            await state.read()
+            XCTAssertEqual(runs, 1, "Verification must only read the inventory")
+            XCTAssertEqual(state.inventory, updated)
+            XCTAssertEqual(state.resultConfirmed, true)
+            XCTAssertEqual(state.packageActivity?.title, phase == .checkingInventory ? "Updated" : "Reviewed version found")
+        }
+    }
+
     private func pixels(in host: NSView, topRect: CGRect) throws -> Data {
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
