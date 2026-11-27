@@ -29,8 +29,9 @@ final class ExploreState: ObservableObject {
     var tableSortAscending = false
     var tablePositions: [String: CGFloat] = [:]
     private var filteredTablePositions: [String: CGFloat] = [:]
-    private var contentsPositions: [String: CGFloat] = [:]
+    private var contentsPositions: [String: [ContentsSort: CGFloat]] = [:]
     private var contentsPositionOrder: [String] = []
+    private var contentsProjection: ContentsProjection?
     @Published var filter = "" {
         didSet {
             if filter != oldValue {
@@ -95,11 +96,20 @@ final class ExploreState: ObservableObject {
         }
     }
 
-    func contentsPosition(for path: String) -> CGFloat { contentsPositions[path] ?? 0 }
+    func contentsRows(root: DiskNode?, at path: String, sort: ContentsSort, filter: String) -> ContentsRows {
+        guard let root else { return ContentsRows(visible: [], total: 0) }
+        let locale = Locale.current
+        if contentsProjection?.matches(root: root, path: path, sort: sort, locale: locale) != true {
+            contentsProjection = ContentsProjection(root: root, path: path, sort: sort, locale: locale)
+        }
+        return contentsProjection?.rows(matching: filter) ?? ContentsRows(visible: [], total: 0)
+    }
 
-    func rememberContentsPosition(_ position: CGFloat, at path: String) {
+    func contentsPosition(for path: String, sort: ContentsSort) -> CGFloat { contentsPositions[path]?[sort] ?? 0 }
+
+    func rememberContentsPosition(_ position: CGFloat, at path: String, sort: ContentsSort) {
         guard !path.isEmpty, position.isFinite else { return }
-        contentsPositions[path] = max(0, position)
+        contentsPositions[path, default: [:]][sort] = max(0, position)
         if contentsPositionOrder.last != path {
             contentsPositionOrder.removeAll { $0 == path }
             contentsPositionOrder.append(path)
@@ -118,6 +128,7 @@ final class ExploreState: ObservableObject {
         tablePositions.removeAll()
         contentsPositions.removeAll()
         contentsPositionOrder.removeAll()
+        contentsProjection = nil
         filter = ""
         detailTarget = nil
         folderFailure = nil

@@ -35,6 +35,21 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         clip.scroll(to: CGPoint(x: 0, y: 370)); contents.reflectScrolledClipView(clip)
         XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1)
 
+        store.exploreState.folderOrder = .name
+        await settle()
+        XCTAssertTrue(try scroll() === contents)
+        XCTAssertEqual(clip.bounds.minY, 0, accuracy: 1, "A new ordering starts with its first match")
+        clip.scroll(to: CGPoint(x: 0, y: 240)); contents.reflectScrolledClipView(clip)
+        store.exploreState.folderOrder = .largest
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1, "The earlier ordering keeps its viewport")
+        store.exploreState.folderOrder = .name
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 240, accuracy: 1)
+        store.exploreState.folderOrder = .largest
+        await settle()
+        XCTAssertEqual(clip.bounds.minY, 370, accuracy: 1)
+
         store.exploreState.filter = "File 2"
         await settle()
         XCTAssertTrue(try scroll() === contents)
@@ -128,7 +143,7 @@ final class ExploreFolderListLayoutTests: XCTestCase {
             XCTAssertTrue(SourcesFixture.views(host).contains { $0 === scroll })
             XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
             XCTAssertEqual(store.selectedPaths, ["/SampleDisk/Shared.dat"])
-            let labels = ["No matches on this map", "0 map entries", "Search file list"]
+            let labels = ["No matches on this map", "of 5 map entries", "Search file list"]
             let filtered = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { XCTAssertNotNil(filtered[label], label) }
             XCTAssertEqual(try XCTUnwrap(filtered["Search file list"]).midY, open.midY, accuracy: 2)

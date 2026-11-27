@@ -15,18 +15,19 @@ struct ExploreFolderList: View {
         let base = store.browsePath
         let revision = store.resultsRevision
         let filter = state.filter
-        let rows = root.map { ExploreFolderEntry.listing(root: $0, base: base, query: filter, unique: unique, order: state.folderOrder) } ?? []
+        let sort = ContentsSort(order: state.folderOrder, unique: unique)
+        let rows = state.contentsRows(root: root, at: base, sort: sort, filter: filter)
         let hoverContext = root.flatMap { state.mapHover.contextID(root: $0, base: base) }
         let total = root.map { unique ? $0.unique : $0.alloc } ?? 0
         return VStack(spacing: 0) {
-            contents(rows: rows, total: total, base: base, revision: revision, hoverContext: hoverContext, filter: filter)
+            contents(rows: rows.visible, total: total, base: base, revision: revision, hoverContext: hoverContext, filter: filter, sort: sort)
                 .padding(.leading, 18).padding(.trailing, 18).padding(.top, 18)
             WorkspaceDivider()
-            footer(count: rows.count, matching: filter, base: base, revision: revision)
+            footer(count: rows.visible.count, total: rows.total, matching: filter, base: base, revision: revision)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func contents(rows: [ExploreFolderEntry], total: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String) -> some View {
+    private func contents(rows: [ExploreFolderEntry], total: UInt64, base: String, revision: Int, hoverContext: UUID?, filter: String, sort: ContentsSort) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Contents").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
@@ -67,14 +68,16 @@ struct ExploreFolderList: View {
                     }
                 }.padding(.trailing, 12).padding(.bottom, 24)
                     .background(ScrollBottomFadeAnchor(color: EbbTheme.nativePanel, bottomPadding: 24))
-                    .background(ContentsScrollAnchor(store: store, path: base, filter: filter).frame(width: 0, height: 0))
+                    .background(ContentsScrollAnchor(store: store, path: base, filter: filter, sort: sort).frame(width: 0, height: 0))
             }
         }
     }
 
-    private func footer(count: Int, matching filter: String, base: String, revision: Int) -> some View {
-        HStack(spacing: 12) {
-            Text("\(count.formatted()) map \(count == 1 ? "entry" : "entries")")
+    private func footer(count: Int, total: Int, matching filter: String, base: String, revision: Int) -> some View {
+        let entryCount = filter.isEmpty ? "\(count.formatted())" : "\(count.formatted()) of \(total.formatted())"
+        let unit = total == 1 ? "map entry" : "map entries"
+        return HStack(spacing: 12) {
+            Text("\(entryCount) \(unit)")
                 .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).monospacedDigit()
                 .lineLimit(1).opacity(root == nil ? 0 : 1).accessibilityHidden(root == nil)
             Spacer(minLength: 0)

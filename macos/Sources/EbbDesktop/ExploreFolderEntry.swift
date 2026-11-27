@@ -7,11 +7,14 @@ struct ExploreFolderEntry: Identifiable {
     let paletteIndex: Int
     var id: DiskMapHoverItem { DiskMapHoverItem(node: node, path: path) }
 
+    func matches(_ query: String) -> Bool { query.isEmpty || node.mapTitle.localizedCaseInsensitiveContains(query) }
+
     static func listing(root: DiskNode, base: String, query: String, unique: Bool, order: ExploreFolderOrder) -> [Self] {
+        let prefix = base.hasSuffix("/") ? base : base + "/"
         let entries = (root.children ?? []).enumerated().compactMap { index, node -> Self? in
             guard node.kind < 3 || node.isMapSummary,
                   query.isEmpty || node.mapTitle.localizedCaseInsensitiveContains(query) else { return nil }
-            return Self(node: node, path: (base.hasSuffix("/") ? base : base + "/") + node.name, paletteIndex: index)
+            return Self(node: node, path: prefix + node.name, paletteIndex: index)
         }
         return entries.sorted { first, second in
             switch order {
