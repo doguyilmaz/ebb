@@ -304,8 +304,29 @@ func TestBulkReadHonorsCancellationBeforeTheNextNativeBatch(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := &batch{}
-	hasChildDirectory, err := newBulkReader().readContext(ctx, fd, root, batch)
+	reader := newBulkReader()
+	sc := reader.takeScratch()
+	defer reader.putScratch(sc)
+	hasChildDirectory, err := reader.readContext(ctx, fd, root, batch, sc)
 	if !errors.Is(err, context.Canceled) || len(batch.entries) != 0 || hasChildDirectory {
 		t.Fatalf("canceled read continued: %d entries, child directory %t, %v", len(batch.entries), hasChildDirectory, err)
+	}
+}
+
+func TestBulkScratchSurvivesGCAndSeparatesConcurrentReads(t *testing.T) {
+	reader := newBulkReader()
+	first, second := reader.takeScratch(), reader.takeScratch()
+	if first == second {
+		t.Fatal("active readers share a native buffer")
+	}
+	reader.putScratch(first)
+	reader.putScratch(second)
+	runtime.GC()
+	reused := reader.takeScratch()
+	if reused != second {
+		t.Fatal("native buffers did not survive collection during the scan")
+	}
+	if got := reader.takeScratch(); got != first {
+		t.Fatal("second active reader did not reuse the remaining buffer")
 	}
 }

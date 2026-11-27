@@ -274,13 +274,15 @@ func TestBoundReaderPathFallbackStaysOnPinnedRootAfterReplacement(t *testing.T) 
 		t.Fatal(err)
 	}
 	r := newBulkReader()
-	fd, err := r.open(s, job{path: filepath.Join(root, "Child")})
+	sc := r.takeScratch()
+	defer r.putScratch(sc)
+	fd, err := sc.open(s, job{path: filepath.Join(root, "Child")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer syscall.Close(fd)
 	var b batch
-	if err := r.read(fd, "owned child", &b); err != nil {
+	if _, err := r.readContext(context.Background(), fd, "owned child", &b, sc); err != nil {
 		t.Fatal(err)
 	}
 	if len(b.entries) != 1 || string(b.name(&b.entries[0])) != "original.txt" {

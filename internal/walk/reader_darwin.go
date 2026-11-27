@@ -54,7 +54,10 @@ type scratch struct {
 }
 
 type bulkReader struct {
-	scratch sync.Pool
+	scratchMu sync.Mutex
+	// Keep only as many buffers as were needed concurrently. They belong to
+	// this reader for the duration of its scan, even when Go runs a GC.
+	freeScratch []*scratch
 	// noClones is set when the kernel rejects the clone attributes (older
 	// macOS); scans then fall back to the basic attribute set.
 	noClones atomic.Bool
@@ -64,21 +67,34 @@ type bulkReader struct {
 const oNoFollowAny = 0x20000000
 
 func newBulkReader() *bulkReader {
-	r := &bulkReader{}
-	r.scratch.New = func() any {
-		return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
+	return &bulkReader{}
+}
+
+func (r *bulkReader) takeScratch() *scratch {
+	r.scratchMu.Lock()
+	if last := len(r.freeScratch) - 1; last >= 0 {
+		sc := r.freeScratch[last]
+		r.freeScratch[last] = nil
+		r.freeScratch = r.freeScratch[:last]
+		r.scratchMu.Unlock()
+		return sc
 	}
-	return r
+	r.scratchMu.Unlock()
+	return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
+}
+
+func (r *bulkReader) putScratch(sc *scratch) {
+	r.scratchMu.Lock()
+	r.freeScratch = append(r.freeScratch, sc)
+	r.scratchMu.Unlock()
 }
 
 const openFlags = syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_CLOEXEC | oNoFollowAny
 
-func (r *bulkReader) open(s *Session, j job) (int, error) {
+func (sc *scratch) open(s *Session, j job) (int, error) {
 	if j.parent == nil && s.boundRoot == nil {
 		return syscall.Open(j.path, openFlags, 0)
 	}
-	sc := r.scratch.Get().(*scratch)
-	defer r.scratch.Put(sc)
 	parent, name := 0, j.path[strings.LastIndexByte(j.path, '/')+1:]
 	if j.parent != nil {
 		parent = j.parent.fd
@@ -100,7 +116,9 @@ func (r *bulkReader) open(s *Session, j job) (int, error) {
 
 func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 	path := j.path
-	fd, err := r.open(s, j)
+	sc := r.takeScratch()
+	defer r.putScratch(sc)
+	fd, err := sc.open(s, j)
 	if err != nil {
 		return &os.PathError{Op: "open", Path: path, Err: err}
 	}
@@ -119,7 +137,7 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 		}
 		b.directoryMtime = statFields(&st).mtime
 	}
-	hasChildDirectory, err := r.readContext(s.ctx, fd, path, b)
+	hasChildDirectory, err := r.readContext(s.ctx, fd, path, b, sc)
 	if err != nil {
 		syscall.Close(fd)
 		return err
@@ -136,13 +154,13 @@ func (r *bulkReader) readDir(s *Session, j job, b *batch) error {
 }
 
 func (r *bulkReader) read(fd int, path string, b *batch) error {
-	_, err := r.readContext(context.Background(), fd, path, b)
+	sc := r.takeScratch()
+	defer r.putScratch(sc)
+	_, err := r.readContext(context.Background(), fd, path, b, sc)
 	return err
 }
 
-func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch) (bool, error) {
-	sc := r.scratch.Get().(*scratch)
-	defer r.scratch.Put(sc)
+func (r *bulkReader) readContext(ctx context.Context, fd int, path string, b *batch, sc *scratch) (bool, error) {
 	hasChildDirectory := false
 	for {
 		if err := ctx.Err(); err != nil {
