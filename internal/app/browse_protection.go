@@ -6,16 +6,22 @@ import (
 	"github.com/doguyilmaz/ebb/internal/api"
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/volume"
 )
 
 type browseProtection struct {
-	cloud clean.CloudLocations
-	rules clean.ProtectionRules
+	cloud  clean.CloudLocations
+	rules  clean.ProtectionRules
+	mounts volume.MountAccess
 }
 
 func (a *App) browseProtection() browseProtection {
 	home := a.Env.Home()
-	return browseProtection{cloud: clean.KnownCloudLocations(home), rules: clean.NewProtectionRules(home, a.reloadConfig().Clean.Protect)}
+	return browseProtection{
+		cloud:  clean.KnownCloudLocations(home),
+		rules:  clean.NewProtectionRules(home, a.reloadConfig().Clean.Protect),
+		mounts: volume.CurrentMountAccess(a.Links),
+	}
 }
 
 func (p browseProtection) ruleReason(path string) string {
@@ -31,6 +37,7 @@ func (p browseProtection) ruleReason(path string) string {
 func (p browseProtection) item(item api.Item, t *tree.Tree, id tree.ID) api.Item {
 	item.CloudProtected = p.cloud.Contains(item.Path) || t.FlagAbove(id, tree.FlagSyncRoot)
 	item.RuleProtection = p.ruleReason(item.Path)
+	item.ReadOnlyVolume = p.mounts.ReadOnly(item.Path)
 	return item
 }
 
@@ -39,6 +46,7 @@ func (p browseProtection) item(item api.Item, t *tree.Tree, id tree.ID) api.Item
 func (p browseProtection) slice(node *tree.SliceNode, path string, t *tree.Tree, inherited bool) {
 	node.CloudProtected = inherited || p.cloud.Contains(path) || t.Node(node.ID).Flags&tree.FlagSyncRoot != 0
 	node.RuleProtection = p.ruleReason(path)
+	node.ReadOnlyVolume = p.mounts.ReadOnly(path)
 	for _, child := range node.Children {
 		if child.ID != tree.None && child.Kind != tree.KindSmall {
 			p.slice(child, filepath.Join(path, child.Name), t, node.CloudProtected)

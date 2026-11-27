@@ -13,6 +13,7 @@ extension CleanupProtection {
         case .containsCloud: "Contains synced items"
         case .folderRule: "Folder rule"
         case .containsRule: "Contains protected items"
+        case .readOnlyVolume: "Read-only disk"
         case .unknown: "Protected"
         }
     }
@@ -23,6 +24,7 @@ extension CleanupProtection {
         case .containsCloud: "Removing this folder would also remove synced files."
         case .folderRule: "A rule in Settings → Protection keeps this item in place."
         case .containsRule: "Removing this folder would also remove an item you’ve chosen to keep."
+        case .readOnlyVolume: "This disk is mounted read-only."
         case .unknown: "Cleanup keeps this item in place."
         }
     }

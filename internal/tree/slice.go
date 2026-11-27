@@ -14,6 +14,7 @@ type SliceNode struct {
 	Children       []*SliceNode `json:"children,omitempty"`
 	CloudProtected bool         `json:"cloudProtected,omitempty"`
 	RuleProtection string       `json:"ruleProtection,omitempty"` // rule | contains-rule
+	ReadOnlyVolume bool         `json:"readOnlyVolume,omitempty"`
 }
 
 // Slice is a level-of-detail view for charts: at most maxNodes nodes, depth

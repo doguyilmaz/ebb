@@ -12,12 +12,15 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
     public let note: String?
     public let cloudProtected: Bool
     public let ruleProtection: String?
+    public let readOnlyVolume: Bool
 
-    public var cleanupProtection: CleanupProtection? { CleanupProtection(cloud: cloudProtected, rule: ruleProtection) }
+    public var cleanupProtection: CleanupProtection? {
+        CleanupProtection(cloud: cloudProtected, rule: ruleProtection, readOnlyVolume: readOnlyVolume)
+    }
 
     public var id: String { path }
 
-    public init(path: String, name: String, kind: String, alloc: UInt64, bytes: UInt64, files: Int, modified: Int64, findings: [String] = [], note: String? = nil, cloudProtected: Bool = false, ruleProtection: String? = nil) {
+    public init(path: String, name: String, kind: String, alloc: UInt64, bytes: UInt64, files: Int, modified: Int64, findings: [String] = [], note: String? = nil, cloudProtected: Bool = false, ruleProtection: String? = nil, readOnlyVolume: Bool = false) {
         self.path = path
         self.name = name
         self.kind = kind
@@ -29,9 +32,10 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
         self.note = note
         self.cloudProtected = cloudProtected
         self.ruleProtection = ruleProtection
+        self.readOnlyVolume = readOnlyVolume
     }
 
-    private enum CodingKeys: String, CodingKey { case path, name, kind, alloc, bytes, files, modified, findings, note, cloudProtected, ruleProtection }
+    private enum CodingKeys: String, CodingKey { case path, name, kind, alloc, bytes, files, modified, findings, note, cloudProtected, ruleProtection, readOnlyVolume }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -46,5 +50,6 @@ public struct FileItem: Codable, Sendable, Equatable, Identifiable {
         note = try c.decodeIfPresent(String.self, forKey: .note)
         cloudProtected = try c.decodeIfPresent(Bool.self, forKey: .cloudProtected) ?? false
         ruleProtection = try c.decodeIfPresent(String.self, forKey: .ruleProtection)
+        readOnlyVolume = try c.decodeIfPresent(Bool.self, forKey: .readOnlyVolume) ?? false
     }
 }

@@ -111,6 +111,7 @@ export interface SliceNode {
   children?: SliceNode[] | null;
   cloudProtected?: boolean;
   ruleProtection?: string;
+  readOnlyVolume?: boolean;
 }
 
 export interface SliceResponse {
@@ -151,6 +152,7 @@ export interface Item {
   note?: string;
   cloudProtected?: boolean;
   ruleProtection?: string;
+  readOnlyVolume?: boolean;
 }
 
 export interface Target {

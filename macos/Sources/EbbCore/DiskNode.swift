@@ -12,6 +12,9 @@ public struct DiskNode: Decodable, Sendable, Equatable, Identifiable {
     public let children: [DiskNode]?
     public let cloudProtected: Bool?
     public let ruleProtection: String?
+    public let readOnlyVolume: Bool?
 
-    public var cleanupProtection: CleanupProtection? { CleanupProtection(cloud: cloudProtected == true, rule: ruleProtection) }
+    public var cleanupProtection: CleanupProtection? {
+        CleanupProtection(cloud: cloudProtected == true, rule: ruleProtection, readOnlyVolume: readOnlyVolume == true)
+    }
 }

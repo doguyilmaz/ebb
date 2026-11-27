@@ -119,6 +119,7 @@ type Item struct {
 	Note           string   `json:"note,omitempty"`
 	CloudProtected bool     `json:"cloudProtected,omitempty"`
 	RuleProtection string   `json:"ruleProtection,omitempty"` // rule | contains-rule
+	ReadOnlyVolume bool     `json:"readOnlyVolume,omitempty"`
 }
 
 type SmallFile struct {

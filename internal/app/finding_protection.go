@@ -10,7 +10,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/volume"
 )
 
-// This projection uses saved scan evidence and the current rules. Planning
+// This projection uses saved scan evidence, the current rules and mount access. Planning
 // and execution still verify live identity, boundaries and actual actions.
 type findingProtection struct {
 	policy         browseProtection
@@ -50,6 +50,9 @@ func (p *findingProtection) project(view api.FindingView) api.FindingView {
 func (p *findingProtection) reason(path string) string {
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return ""
+	}
+	if p.policy.mounts.ReadOnly(path) {
+		return "read-only"
 	}
 	if p.policy.cloud.Contains(path) {
 		return "cloud"

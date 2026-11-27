@@ -6,8 +6,9 @@ import XCTest
 
 @MainActor
 final class NativeTableInteractionTests: XCTestCase {
-    private func item(_ name: String, kind: String = "file", cloudProtected: Bool = false, ruleProtection: String? = nil) -> FileItem {
-        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1, cloudProtected: cloudProtected, ruleProtection: ruleProtection)
+    private func item(_ name: String, kind: String = "file", cloudProtected: Bool = false, ruleProtection: String? = nil, readOnlyVolume: Bool = false) -> FileItem {
+        FileItem(path: "/scan/" + name, name: name, kind: kind, alloc: 1, bytes: 1, files: 1, modified: 1,
+            cloudProtected: cloudProtected, ruleProtection: ruleProtection, readOnlyVolume: readOnlyVolume)
     }
 
     private func key(_ code: UInt16, repeat repeating: Bool = false, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
@@ -102,6 +103,31 @@ final class NativeTableInteractionTests: XCTestCase {
         table.selectRowIndexes(IndexSet(integersIn: 0..<2), byExtendingSelection: false)
         XCTAssertTrue(coordinator.handleKey(try key(49)))
         XCTAssertEqual(selected, ["/scan/B"])
+        withExtendedLifetime(container) {}
+    }
+
+    func testRefreshedReadOnlyLocationCanBeInspectedAndRemovedFromDraft() throws {
+        var selected: Set<String> = ["/scan/A"]
+        let coordinator = NativeFileTableCoordinator(state: ExploreState(), selection: Binding(get: { selected }, set: { selected = $0 }))
+        let container = NativeFileTable.makeContainer(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        coordinator.update(items: [item("A"), item("B")], key: "/scan")
+        coordinator.update(items: [item("A", readOnlyVolume: true), item("B")], key: "/scan")
+        table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertTrue(selected.isEmpty)
+        XCTAssertTrue(coordinator.handleKey(try key(49)))
+        XCTAssertTrue(selected.isEmpty)
+        let column = try XCTUnwrap(table.tableColumns.first)
+        let cell = try XCTUnwrap(coordinator.tableView(table, viewFor: column, row: 0) as? NativeFileCell)
+        XCTAssertTrue(cell.check.isHidden)
+        XCTAssertFalse(cell.protectedMark.isHidden)
+        XCTAssertTrue(cell.detail.stringValue.contains("Read-only disk"))
+        XCTAssertEqual(coordinator.menu(row: 0)?.items.last?.title, "Kept · Read-only disk")
+        var inspected: String?
+        coordinator.inspect = { inspected = $0 }
+        XCTAssertTrue(coordinator.handleKey(try key(36)))
+        XCTAssertEqual(inspected, "/scan/A")
         withExtendedLifetime(container) {}
     }
 

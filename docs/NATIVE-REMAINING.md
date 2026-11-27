@@ -931,6 +931,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 746 projects the current read-only mount status into Browse rows, maps, details and Clean up findings. Earlier draft choices can be removed and the location remains inspectable. The signed helper comparison covers both modes of the same APFS image and the unchanged review check. [Verification and timing](qa/native-read-only-browse-746.md).
+
 - [x] Build 736 retains Exact copies matches when the selected independent folder's volume is removed. It retires the search, discards a review that returns late, and requires an explicit folder choice for fresh work. The helper checks the folder identity before approval. [Verification and limits](qa/native-folder-volume-disconnect-736.md).
 
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
