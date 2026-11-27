@@ -724,6 +724,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 - [x] Build 717 has stage-specific helper CPU, RSS, physical footprint, disk bytes and wakeup observations for exact copies, review, Trash and Undo. Signed paired workloads compare the complete saved nodes and restored files across three local APFS layouts. [Measurements and limits](qa/native-saved-scan-duplicates-717.md).
 
+- [x] Builds 723 and 724 have paired internal launch and 25-second app/helper resource observations for the same wide saved scan. The packaged helper workload verified exact files through Trash and Undo in two series with opposite starting orders. The scan difference changed direction and the helpers' executable text differed only in the embedded Go build ID. The launch probe now rejects an inactive display before staging foreground fixtures, including the new exact-copy navigation fixture. [Measurements and open checks](qa/native-resources-724.md).
+
 - [x] Build 706’s launch probe records process and helper CPU, memory and I/O after the in-process mount milestone without Accessibility polling. Three pairs against 705 verify a generated wide saved scan, a settled idle window and helper shutdown. [Measurements and limits](qa/native-homebrew-version-sources-706.md#startup-and-idle-measurement).
 
 The dedicated 673 chart allocation control verifies 80 pointer-driven page changes with stable `leaks` totals and reproduces the reported buildup through AX press actions. The 674 on-demand child experiment repeated the buildup and was reverted. The input-path probe is available for future ownership changes and VoiceOver remains open. [Measurements and reproduction](qa/native-map-accessibility-allocations-674.md).

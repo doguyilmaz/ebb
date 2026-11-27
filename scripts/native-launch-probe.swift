@@ -98,8 +98,8 @@ struct NativeLaunchProbe {
     }
 
     private enum Failure: Error {
-        case usage, accessibilityUnavailable, helperAlreadyRunning
-        case missingMilestone, unexpectedWorkspace, appDidNotExit, helperDidNotExit
+        case usage, accessibilityUnavailable, displayUnavailable, helperAlreadyRunning
+        case missingMilestone(String), unexpectedWorkspace, appDidNotExit, helperDidNotExit
         case cpuTimebaseUnavailable, processCountersUnavailable(Int32), processChangedDuringSampling
         case invalidAppTiming, missingAppTiming(String)
     }
@@ -114,15 +114,21 @@ struct NativeLaunchProbe {
 
     private static func run() async throws {
         let args = CommandLine.arguments
+        if args.count == 2 && args[1] == "check-foreground" {
+            try checkForeground()
+            return
+        }
         let timingOnly = args.count == 9 && args[8] == "app-timing-only"
         let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
-        guard ((6...8).contains(args.count) || recordAppTiming),
+        let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
+        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
+              !duplicateNavigation || navigationCycles > 0,
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
-        guard timingOnly || (AXIsProcessTrusted() && !NSScreen.screens.isEmpty) else { throw Failure.accessibilityUnavailable }
+        if !timingOnly { try checkForeground() }
 
         let app = URL(fileURLWithPath: args[1], isDirectory: true)
         let home = URL(fileURLWithPath: args[2], isDirectory: true)
@@ -169,8 +175,14 @@ struct NativeLaunchProbe {
         if timingOnly {
             // Let the app report its milestones without requesting AX or window state during startup.
             try await Task.sleep(for: .seconds(3))
-            helperPID = recordedHelper(at: record, port: port)
-            completeAt = ProcessInfo.processInfo.systemUptime
+            while process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
+                if let pid = recordedHelper(at: record, port: port) {
+                    helperPID = pid
+                    completeAt = ProcessInfo.processInfo.systemUptime
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(30))
+            }
         }
         while let accessibility, process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
             if helperPID == nil, let pid = recordedHelper(at: record, port: port) {
@@ -212,14 +224,20 @@ struct NativeLaunchProbe {
             }
             try await Task.sleep(for: .milliseconds(12))
         }
-        guard let helperPID, process.isRunning, timingOnly || completeAt != nil else { throw Failure.missingMilestone }
+        guard let helperPID, process.isRunning, timingOnly || completeAt != nil else {
+            let diagnostic = "running=\(process.isRunning) window=\(sample.windowMS != nil) helper=\(helperPID != nil) "
+                + "workspace=\(sample.workspaceAccessibilityMS != nil) folderMap=\(sample.folderMapAccessibilityMS != nil) "
+                + "accessibilityReads=\(sample.accessibilityReads)"
+            throw Failure.missingMilestone(diagnostic)
+        }
         if idleSeconds > 0, let completeAt {
             sample.cpuTimebase = try CPUTimebase()
             sample.idle = try sampleIdle(process, helperPID: helperPID, startAt: completeAt + 3,
                                          seconds: idleSeconds, launchAt: start)
         }
         if navigationCycles > 0 {
-            sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles)
+            let route: NativeNavigationProbe.Route = duplicateNavigation ? .duplicates : .browse
+            sample.navigation = try await NativeNavigationProbe.measure(pid: process.pid, cycles: navigationCycles, route: route)
             if let before = sample.idle?.first {
                 let after = try sampleIdle(process, helperPID: helperPID,
                                            startAt: ProcessInfo.processInfo.systemUptime + 3,
@@ -247,6 +265,13 @@ struct NativeLaunchProbe {
         }
         let data = try JSONEncoder().encode(sample)
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    private static func checkForeground() throws {
+        let display = CGMainDisplayID()
+        guard !NSScreen.screens.isEmpty, CGDisplayIsActive(display) != 0, CGDisplayIsAsleep(display) == 0
+        else { throw Failure.displayUnavailable }
+        guard AXIsProcessTrusted() else { throw Failure.accessibilityUnavailable }
     }
 
     private static func recordedHelper(at record: URL, port: Int) -> Int32? {

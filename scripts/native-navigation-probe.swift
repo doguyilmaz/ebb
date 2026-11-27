@@ -4,6 +4,31 @@ import ScreenCaptureKit
 
 @MainActor
 enum NativeNavigationProbe {
+    enum Route {
+        case browse, duplicates
+    }
+
+    private struct Step {
+        let destination: String
+        let action: String
+        let requiredLabel: String
+        let checksSelection: Bool
+
+        init(section: String, heading: String) {
+            destination = section
+            action = section
+            requiredLabel = heading
+            checksSelection = true
+        }
+
+        init(comparisonForward: Bool) {
+            destination = "Compare copy"
+            action = comparisonForward ? "Next comparison copy" : "Previous comparison copy"
+            requiredLabel = comparisonForward ? "Extra copy 2 of 3" : "Extra copy 1 of 3"
+            checksSelection = false
+        }
+    }
+
     struct Observation: Encodable {
         let destination: String
         let pressReturnedMS: Double
@@ -18,10 +43,11 @@ enum NativeNavigationProbe {
     }
 
     private enum Failure: Error {
-        case permission, window, clock, press(String, AXError), missingButton(String), destination(String), movingBeforeInput, missingFrame(String)
+        case permission, window, clock, press(String, AXError), missingButton(String), destination(String, String)
+        case movingBeforeInput, missingFrame(String), inactiveWindow(String)
     }
 
-    static func measure(pid: pid_t, cycles: Int) async throws -> [Observation] {
+    static func measure(pid: pid_t, cycles: Int, route: Route) async throws -> [Observation] {
         guard CGPreflightScreenCaptureAccess() else { throw Failure.permission }
         let accessibility = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(accessibility, 0.25)
@@ -50,14 +76,24 @@ enum NativeNavigationProbe {
         try await stream.startCapture()
         var observations: [Observation] = []
         do {
-            for _ in 0..<cycles {
-                for destination in ["Browse", "Storage"] {
+            for cycle in 0..<cycles {
+                let storage = Step(section: "Storage", heading: "What is taking up space")
+                let steps: [Step]
+                switch route {
+                case .browse:
+                    steps = [.init(section: "Browse", heading: "Rings"), storage]
+                case .duplicates:
+                    steps = [.init(section: "Duplicates", heading: "4 identical copies"),
+                             .init(comparisonForward: cycle.isMultiple(of: 2)), storage]
+                }
+                for step in steps {
+                    let destination = step.destination
                     guard let mainWindow = mainWindow(accessibility) else { throw Failure.window }
                     if NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
                         AXUIElementSetAttributeValue(accessibility, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
                         AXUIElementPerformAction(mainWindow, kAXRaiseAction as CFString)
                     }
-                    let target = try button(destination, in: accessibility)
+                    let target = try button(step.action, in: accessibility)
                     guard let before = frame(mainWindow) else { throw Failure.window }
                     let settlingDeadline = ProcessInfo.processInfo.systemUptime + 3
                     while !collector.isQuiet(since: mach_absolute_time() - quietTicks) {
@@ -65,6 +101,7 @@ enum NativeNavigationProbe {
                         try await Task.sleep(for: .milliseconds(30))
                     }
                     let foregroundBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+                    guard foregroundBefore else { throw Failure.inactiveWindow(destination) }
                     let tick = mach_absolute_time()
                     let result = AXUIElementPerformAction(target, kAXPressAction as CFString)
                     let pressReturned = mach_absolute_time()
@@ -72,12 +109,15 @@ enum NativeNavigationProbe {
                     try await Task.sleep(for: .milliseconds(650))
                     let end = mach_absolute_time()
                     let foregroundAfter = NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+                    guard foregroundAfter else { throw Failure.inactiveWindow(destination) }
                     guard let after = frame(mainWindow) else { throw Failure.window }
-                    let selected = try button(destination, in: accessibility)
                     let labels = NativeLaunchProbe.windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.25)
-                    let heading = destination == "Browse" ? "Rings" : "What is taking up space"
-                    guard attribute(selected, kAXValueAttribute) as? String == "Selected", labels.contains(heading)
-                    else { throw Failure.destination(destination) }
+                    if step.checksSelection {
+                        let selected = try button(step.action, in: accessibility)
+                        guard attribute(selected, kAXValueAttribute) as? String == "Selected"
+                        else { throw Failure.destination(destination, "sidebar selection") }
+                    }
+                    guard labels.contains(step.requiredLabel) else { throw Failure.destination(destination, step.requiredLabel) }
                     let frames = collector.drain()
                     let quietStart = tick - quietTicks
                     guard let baseline = frames.last(where: { $0.tick < quietStart }) else { throw Failure.missingFrame(destination) }

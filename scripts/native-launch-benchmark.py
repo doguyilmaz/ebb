@@ -9,11 +9,13 @@ import plistlib
 import shutil
 import socket
 import statistics
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+import zlib
 
 
 SCENARIOS = {"empty": 0, "small": 4, "wide": 2400}
@@ -44,7 +46,22 @@ def available_port():
         return str(listener.getsockname()[1])
 
 
-def seed_fixture(home, leaves, helper, scratch):
+def seed_duplicate_photos(source):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    width, height = 768, 512
+    row = b"\0" + b"\x0d\x6e\x64" * (width // 2) + b"\xb4\xdf\xd4" * (width // 2)
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    photo = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+             + chunk(b"IDAT", zlib.compress(row * height, 0)) + chunk(b"IEND", b""))
+    paths = [source / f"Fixture branch {index}/Sample 0000/Harbor.png" for index in range(4)]
+    for path in paths:
+        path.write_bytes(photo)
+    return paths
+
+
+def seed_fixture(home, leaves, helper, scratch, navigation_route="browse"):
     home.mkdir(mode=0o700)
     if not leaves:
         return []
@@ -60,17 +77,22 @@ def seed_fixture(home, leaves, helper, scratch):
             file.write_bytes(f"ebb launch fixture {branch_index} {leaf_index}\n".encode())
             files.append(file)
 
+    growth_file = files[-1]
+    photos = seed_duplicate_photos(source) if navigation_route == "duplicates" else []
+    files.extend(photos)
+    environment = dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1", TMPDIR=str(scratch))
+
     def scan():
         result = json.loads(run_command(
             helper, "--json", "scan", source, "--full", stderr=subprocess.DEVNULL, timeout=120,
-            env=dict(os.environ, EBB_HOME=str(home), EBB_SANDBOX="1", TMPDIR=str(scratch)),
+            env=environment,
         ))
         if result["meta"]["files"] != len(files) or result["problems"] != 0:
             raise RuntimeError("saved fixture did not include all generated files")
         return result["meta"]["id"]
 
     previous = scan()
-    with files[-1].open("wb") as growth:
+    with growth_file.open("wb") as growth:
         block = b"ebb launch history fixture\n".ljust(1024 * 1024, b" ")
         for _ in range(12):
             growth.write(block)
@@ -83,7 +105,17 @@ def seed_fixture(home, leaves, helper, scratch):
     history = list((state / "snapshots").glob("*.snap"))
     if len(history) != 2:
         raise RuntimeError("expected two comparable saved snapshots")
-    return files + [state / "last.json", state / "last.tree", *history]
+    saved = [state / "last.json", state / "last.tree", *history]
+    if photos:
+        result = json.loads(run_command(helper, "--json", "dupes", source, "--min", "1MiB", env=environment, timeout=120))
+        groups = result.get("groups") or []
+        copies = groups[0]["copies"] if len(groups) == 1 else []
+        if (result.get("verification") != "stable-files-v1" or len(copies) != len(photos)
+                or not all(copy.get("stamp") for copy in copies)
+                or {copy["path"] for copy in copies} != {str(path) for path in photos}):
+            raise RuntimeError("saved duplicates did not verify the four generated photos")
+        saved.append(state / "duplicates.json")
+    return files + saved
 
 
 def distribution(values):
@@ -175,23 +207,29 @@ def stage_app(app, scratch, bundle_id, scenarios):
 
 
 def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
-            without_accessibility=False):
+            without_accessibility=False, navigation_route="browse"):
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
-        staged = [stage_app(app, scratch, bundle_id, scenarios) for app, bundle_id in zip(apps, bundle_ids)]
-        timed_copies = {app for app, _ in staged[:timed_apps]}
         timing_mode = "app-timing-only" if without_accessibility else "app-timing"
-        helper = staged[0][0] / "Contents/Helpers/ebb"
         probe = scratch / "launch-probe"
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
                     Path(__file__).with_name("native-launch-probe.swift"),
                     Path(__file__).with_name("native-navigation-probe.swift"), "-o", probe, timeout=120)
+        if not without_accessibility:
+            run_command(probe, "check-foreground", timeout=10)
+
+        staged = [stage_app(app, scratch, bundle_id, scenarios) for app, bundle_id in zip(apps, bundle_ids)]
+        timed_copies = {app for app, _ in staged[:timed_apps]}
+        helper = staged[0][0] / "Contents/Helpers/ebb"
 
         homes = {scenario: scratch / scenario for scenario in SCENARIOS}
         baseline = {}
         for scenario in scenarios:
-            baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch)))
+            baseline.update(fingerprint(seed_fixture(homes[scenario], SCENARIOS[scenario], helper, scratch, navigation_route)))
+            if navigation_route == "duplicates":
+                for _, build in staged:
+                    build["scenarios"][scenario]["files"] += 4
 
         try:
             for index in range(runs + 1):
@@ -201,12 +239,15 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                     mode = "empty" if scenario == "empty" else "saved"
                     order = staged if index % 2 == 0 else reversed(staged)
                     for fixture_app, build in order:
-                        timing_args = (timing_mode,) if fixture_app in timed_copies else ()
+                        probe_options = (timing_mode,) if fixture_app in timed_copies else ()
+                        if navigation_route == "duplicates":
+                            probe_options = (navigation_route,)
                         sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch,
-                                                        str(idle_seconds), str(navigation_cycles), *timing_args))
+                                                        str(idle_seconds), str(navigation_cycles), *probe_options))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations")
-                        if navigation_cycles and len(sample.get("navigation", [])) != navigation_cycles * 2:
+                        steps = 3 if navigation_route == "duplicates" else 2
+                        if navigation_cycles and len(sample.get("navigation", [])) != navigation_cycles * steps:
                             raise RuntimeError("incomplete navigation observations")
                         if idle_seconds and navigation_cycles and len(sample.get("afterNavigationIdle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations after navigation")
@@ -250,9 +291,9 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
             "seconds": idle_seconds,
             "settleSeconds": 3,
             "intervalSeconds": 1,
-            "anchor": "three-second startup observation" if without_accessibility else "accessibility milestone",
+            "anchor": "helper record observed after at least three seconds" if without_accessibility else "accessibility milestone",
         } if idle_seconds else None,
-        **({"navigationCycles": navigation_cycles} if navigation_cycles else {}),
+        **({"navigationCycles": navigation_cycles, "navigationRoute": navigation_route} if navigation_cycles else {}),
         "builds": [build for _, build in staged],
     }
 
@@ -265,7 +306,9 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
     parser.add_argument("--idle-seconds", type=int, default=0,
                         help="sample both processes after startup and again after any requested navigation")
-    parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible Storage/Browse round trips per launch")
+    parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible round trips from Storage per launch")
+    parser.add_argument("--navigation-route", choices=("browse", "duplicates"), default="browse",
+                        help="visit Browse or change a verified photo in Duplicates between Storage visits")
     timing = parser.add_mutually_exclusive_group()
     timing.add_argument("--app-timing", action="store_const", const=1, dest="timed_apps",
                         help="record in-process startup phases for the first app")
@@ -286,6 +329,8 @@ if __name__ == "__main__":
         parser.error("--navigation-cycles must be between zero and 20")
     if args.navigation_cycles and "empty" in scenarios:
         parser.error("foreground navigation requires saved --scenario small or wide")
+    if args.navigation_route == "duplicates" and not args.navigation_cycles:
+        parser.error("the duplicates route requires --navigation-cycles")
     timed_apps = args.timed_apps or 0
     if timed_apps > len(apps):
         parser.error("--app-timing-both requires --against")
@@ -294,4 +339,4 @@ if __name__ == "__main__":
     if args.without_accessibility and timed_apps != len(apps):
         parser.error("--without-accessibility requires in-process timing for all apps")
     print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, timed_apps,
-                             args.without_accessibility), indent=2))
+                             args.without_accessibility, args.navigation_route), indent=2))
