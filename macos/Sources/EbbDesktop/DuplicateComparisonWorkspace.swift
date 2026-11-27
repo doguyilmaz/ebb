@@ -93,7 +93,7 @@ struct DuplicateComparisonWorkspace: View {
                                                                        matchSkipped: matchSkipped)
                             DuplicateComparisonCopy(copy: copy, root: result.root, disposition: disposition,
                                 comparedWith: copy.path == keeper.path ? other.path : keeper.path,
-                                showsFullLocation: showLocations,
+                                showsFullLocation: showLocations, compactActions: previewWidth < 260,
                                 review: supportsCopyReview && !kept && !matchSkipped ? reviewBinding(copy.path, in: group, revision: revision) : nil,
                                 canChangeReview: canChangeReviewScope, reveal: reveal, showLocation: {
                                     if revision == choices.resultRevision {

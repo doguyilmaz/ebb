@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.457 /703** fits the exact-copy role and review controls in narrow comparison cards, with separate accessible location and Finder actions. [Verification and comparison](qa/native-compact-duplicate-actions-703.md).
+
 Checkpoint **0.8.456 /702** binds saved-scan duplicate content reads to the verified root. A disconnected location keeps previous matches visible while current searches and review are paused. [Verification and comparison](qa/native-bound-duplicate-location-702.md).
 
 Checkpoint **0.8.455 /701** uses one captured Duplicates review scope for keepers, matches and individually excluded copies. Changed drafts retire pending reviews before they can open. [Verification and comparison](qa/native-duplicate-review-draft-701.md).

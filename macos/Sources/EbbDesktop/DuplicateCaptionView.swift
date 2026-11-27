@@ -8,6 +8,7 @@ final class DuplicateCaptionView: NSView {
     let modified = NSTextField(labelWithString: "")
     private(set) var path = ""
     private var sharedFolderLocation: (summary: String, branch: String)?
+    private var recoverableSize: (full: String, compact: String)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -38,8 +39,13 @@ final class DuplicateCaptionView: NSView {
         sharedFolderLocation = comparedWith.flatMap { DiskFormat.comparisonFolder(for: copy.path, comparedWith: $0) }
         location.stringValue = sharedFolderLocation?.summary ?? DiskFormat.parentLocation(copy.path, relativeTo: root)
         location.lineBreakMode = sharedFolderLocation == nil ? .byTruncatingHead : .byTruncatingMiddle
-        if disposition.showsSavings { size.stringValue = DiskFormat.bytes(copy.bytes) + " recoverable" }
-        else { size.stringValue = disposition == .retained ? disposition.title : "" }
+        if disposition.showsSavings {
+            let bytes = DiskFormat.bytes(copy.bytes)
+            recoverableSize = (bytes + " recoverable", bytes)
+        } else {
+            recoverableSize = nil
+        }
+        size.stringValue = recoverableSize?.full ?? (disposition == .retained ? disposition.title : "")
         size.isHidden = size.stringValue.isEmpty
         modified.stringValue = DiskFormat.fileDate(copy.mtime)
         toolTip = copy.path
@@ -61,6 +67,11 @@ final class DuplicateCaptionView: NSView {
             if location.stringValue != text { location.stringValue = text }
         }
         let dateTextWidth = modified.singleLineWidth()
+        if let recovery = recoverableSize {
+            let fits = dateTextWidth + 6 + size.singleLineWidth(for: recovery.full) <= width
+            let value = fits ? recovery.full : recovery.compact
+            if size.stringValue != value { size.stringValue = value }
+        }
         let sizeTextWidth = size.isHidden ? 0 : size.singleLineWidth()
         let gap = size.isHidden ? 0 : min(12, max(6, width - dateTextWidth - sizeTextWidth))
         let dateWidth = min(dateTextWidth, max(0, (width - gap) / 2))

@@ -278,6 +278,46 @@ final class DuplicateComparisonDeckTests: XCTestCase {
         }
     }
 
+    func testNarrowCopyHeaderFitsItsRoleOrReviewControlBesideKeeperAction() throws {
+        let match = group("Very long same-named file with a distinguishing extension", extension: "dat", count: 3)
+        let result = DuplicateResult(root: "/SampleDisk", time: "fixture", groups: [match], verification: "stable-files-v1")
+        let size = CGSize(width: 852, height: 454)
+        for dark in [false, true] {
+            for supportsCopyReview in [false, true] {
+                let choices = DuplicateChoices()
+                choices.focus(match, copy: match.copies[1].path)
+                let view = DuplicateComparisonWorkspace(result: result, matches: [match], choices: choices,
+                    reveal: { _ in }, supportsCopyReview: supportsCopyReview)
+                let (host, window) = AppLibraryFixture.mount(view.buttonStyle(EbbButtonStyle())
+                    .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: size,
+                    appearance: NSAppearance(named: dark ? .darkAqua : .aqua))
+                defer { window.contentView = nil }
+                let heading = CGRect(x: 602, y: host.isFlipped ? 42 : size.height - 78, width: 230, height: 36)
+                let firstLabel = supportsCopyReview ? "Review copy" : "Compare with"
+                let words = try RenderedViewText.frames(in: host, labels: [firstLabel, "Keep this"], region: heading)
+                let role = try XCTUnwrap(words[firstLabel], firstLabel)
+                let keep = try XCTUnwrap(words["Keep this"])
+                XCTAssertLessThan(role.maxX, keep.minX)
+                XCTAssertEqual(role.midY, keep.midY, accuracy: 3)
+                XCTAssertGreaterThan(heading.maxX - keep.maxX, 39, "Reserve space for both location controls")
+                let captions = AppLibraryFixture.views(host).compactMap { $0 as? DuplicateCaptionView }
+                XCTAssertEqual(captions.count, 2)
+                let bounds = captions.map { $0.convert($0.bounds, to: host) }
+                XCTAssertEqual(bounds[0].minY, bounds[1].minY, accuracy: 1)
+                XCTAssertEqual(bounds[0].width, bounds[1].width, accuracy: 1)
+                let compared = try XCTUnwrap(captions.first { $0.path == match.copies[1].path })
+                XCTAssertEqual(compared.size.stringValue, DiskFormat.bytes(match.copies[1].bytes))
+                XCTAssertEqual(compared.size.accessibilityLabel(), "Recoverable space")
+                if supportsCopyReview, let directory = ProcessInfo.processInfo.environment["EBB_QA_COMPACT_COMPARE_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    let name = dark ? "compact-compare-dark.png" : "compact-compare-light.png"
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+                }
+            }
+        }
+    }
+
     func testPreviewedCopyHasItsOwnDraftControlWithoutMovingTheOtherActions() async throws {
         let match = group("Session tracking and invoices — İstanbul 東京", extension: "dat", count: 4)
         let keeper = match.copies[0], compared = match.copies[1]
@@ -319,8 +359,13 @@ final class DuplicateComparisonDeckTests: XCTestCase {
                 XCTAssertEqual(outline.convert(outline.bounds, to: host), frame)
                 let after = try RenderedViewText.frames(in: host, labels: labels, region: comparisonHeading)
                 XCTAssertLessThan(try XCTUnwrap(after["Review copy"]).maxX, beforeKeep.minX)
-                XCTAssertEqual(after["Keep this"], before["Keep this"])
-                XCTAssertEqual(after["Location"], before["Location"])
+                for label in ["Keep this", "Location"] {
+                    let previous = try XCTUnwrap(before[label])
+                    let current = try XCTUnwrap(after[label])
+                    // OCR bounds can vary with the adjacent checkbox glyph.
+                    XCTAssertEqual(current.midX, previous.midX, accuracy: 1.5, label)
+                    XCTAssertEqual(current.midY, previous.midY, accuracy: 1, label)
+                }
                 let disposition = try RenderedViewText.frames(in: host, labels: ["Stays in place"],
                                                               region: caption.convert(caption.bounds, to: host))
                 XCTAssertNotNil(disposition["Stays in place"])
