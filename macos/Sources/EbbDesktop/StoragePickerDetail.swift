@@ -1,34 +1,56 @@
+import EbbCore
 import SwiftUI
 
 struct StoragePickerDetail: View {
     let source: StoragePickerSource?
     var availability: StoragePickerAvailability = .listed
 
+    private var cleanupProtectionReason: String? {
+        availability == .listed ? source?.cleanupProtectionReason : nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let source {
-                Text(source.name).font(EbbTheme.title).lineLimit(2)
-                    .frame(minHeight: 52, alignment: .topLeading).help(source.name)
-                Text(source.path).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
-                    .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(source.path)
-                    .frame(height: 36, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(source.name).font(EbbTheme.title).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true).help(source.name)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(source.path).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(source.path)
+                }
                 Text(availability.title ?? source.summary).font(.system(size: 13, weight: .medium))
                     .foregroundStyle(availability == .listed ? EbbTheme.tide : EbbTheme.orange)
                     .frame(height: 20, alignment: .leading)
                 Text(source.explanation(for: availability))
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                if let cleanupProtectionReason {
+                    Divider()
+                    HStack(alignment: .top, spacing: 9) {
+                        Image(systemName: CleanupProtection.symbol)
+                            .font(.system(size: 13)).foregroundStyle(EbbTheme.tide)
+                            .frame(width: 16, height: 20).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Cleanup keeps files here").font(.system(size: 13, weight: .semibold))
+                            Text(cleanupProtectionReason).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
                 Spacer(minLength: 0)
-                Text(source.provenance ?? "Review cleanup suggestions separately after the scan.")
-                    .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(3)
+                if let provenance = source.provenance {
+                    Text(provenance).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(3)
+                } else if availability == .listed && source.canScan && cleanupProtectionReason == nil {
+                    Text("Review cleanup suggestions separately after the scan.")
+                        .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(3)
+                }
             } else {
                 Image(systemName: "externaldrive.badge.magnifyingglass").font(.system(size: 34, weight: .light)).foregroundStyle(EbbTheme.tide)
                     .padding(.top, 30)
                 Text("Where should we look?").font(EbbTheme.title)
                 Text("Choose a disk or folder to see its details. For another location, use Choose folder.")
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
-                Spacer(minLength: 0)
-                Text("You stay in control of what gets scanned.").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }

@@ -52,16 +52,30 @@ enum StoragePickerSource: Equatable, Identifiable {
         case .disk(let value):
             if value.network { return "Use Choose folder to select this network disk in Finder. Keep it connected while scanning." }
             if rootIdentity == nil { return "This disk couldn’t be verified from the list. Reconnect it and refresh, or select it using Choose folder." }
+            if value.readOnly { return "Scan and browse the files on this disk. Keep it connected while scanning." }
             return "Keep this disk connected while scanning. A scan reads its contents to show what takes up space."
         case .folder(let value):
             if value.state == "placeholder" { return "Download this folder in Finder first, then refresh this list. ebb does not download files to populate this list." }
             if !canScan { return "Open the location in Finder to check access, or choose a folder yourself. Refresh after resolving access." }
             if value.cleanupProtected == true {
-                return "Cleanup keeps files here. Scans show local disk use and may skip online-only items."
+                return "Scan downloaded contents to see their local disk use. Online-only items may be skipped."
             }
             return "Scan downloaded contents. Online-only items can be skipped. Changes to synced files can affect your other devices."
         }
     }
+
+    var cleanupProtectionReason: String? {
+        guard canScan else { return nil }
+        switch self {
+        case .disk(let disk) where disk.readOnly:
+            return "This disk is mounted read-only."
+        case .folder(let folder) where folder.cleanupProtected == true:
+            return "Removing synced files can also remove them from other devices."
+        default:
+            return nil
+        }
+    }
+
     var provenance: String? {
         guard case .folder(let value) = self else { return nil }
         return value.origin == "file-provider-container" ? "Found in CloudStorage. Provider availability may change." : "Found at a common cloud-folder location. The name alone does not confirm syncing."

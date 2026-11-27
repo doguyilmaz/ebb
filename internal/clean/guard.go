@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/storage"
+	"github.com/doguyilmaz/ebb/internal/volume"
 )
 
 const dataVolume = "/System/Volumes/Data"
@@ -78,7 +79,15 @@ func (g Guard) Check(path string) error {
 	if err := rg.checkName(resolved); err != nil {
 		return err
 	}
-	return rg.checkIdentity(resolved)
+	if err := rg.checkIdentity(resolved); err != nil {
+		return err
+	}
+	// Removing a directory entry writes to its parent filesystem, even
+	// when the entry itself is a symbolic link.
+	if volume.ReadOnlyAt(dir) {
+		return errors.New("this disk is mounted read-only")
+	}
+	return nil
 }
 
 // resolved returns the guard with home and roots spelled as the OS resolves

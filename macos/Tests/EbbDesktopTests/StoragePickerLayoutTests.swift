@@ -177,6 +177,49 @@ final class StoragePickerLayoutTests: XCTestCase {
         }
     }
 
+    func testReadOnlyDiskExplainsWhyCleanupKeepsFilesAndRetainsTheScanAction() throws {
+        let catalog = try StoragePickerFixture.catalog(cleanupProtected: true)
+        let writable = StoragePickerSource.disk(catalog.disks[0])
+        let readOnly = StoragePickerSource.disk(catalog.disks[1])
+        XCTAssertTrue(readOnly.canScan)
+
+        for scheme in [ColorScheme.light, .dark] {
+            func panel(_ selection: StoragePickerSource, unmounted: Set<String> = []) -> some View {
+                StoragePickerPanel(phase: .ready(catalog, legacy: false), selectedID: .constant(selection.id),
+                    checking: false, unmountedVolumes: unmounted, actionMessage: nil, busy: false,
+                    refresh: {}, cancel: {}, chooseFolder: {}, scan: {})
+                    .environment(\.colorScheme, scheme)
+            }
+            let (host, window) = AppLibraryFixture.mount(panel(writable), size: CGSize(width: 740, height: 548),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let footer = ["Choose folder", "Cancel", "Scan location"]
+            let before = try RenderedViewText.frames(in: host, labels: footer)
+            host.rootView = AnyView(panel(readOnly).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            let after = try RenderedViewText.frames(in: host, labels: footer + ["Read only", "Cleanup keeps files here"])
+            XCTAssertNotNil(after["Read only"])
+            XCTAssertNotNil(after["Cleanup keeps files here"])
+            for label in footer {
+                let expected = try XCTUnwrap(before[label])
+                let observed = try XCTUnwrap(after[label])
+                XCTAssertEqual(observed.midX, expected.midX, accuracy: 2)
+                XCTAssertEqual(observed.midY, expected.midY, accuracy: 2)
+            }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let out = URL(fileURLWithPath: directory).appendingPathComponent("read-only-picker-\(scheme).png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: out)
+            }
+            host.rootView = AnyView(panel(readOnly, unmounted: [readOnly.path]).frame(width: 740, height: 548))
+            host.layoutSubtreeIfNeeded()
+            let disconnected = try RenderedViewText.frames(in: host, labels: ["Disk disconnected", "Cleanup keeps files here"])
+            XCTAssertNotNil(disconnected["Disk disconnected"])
+            XCTAssertNil(disconnected["Cleanup keeps files here"])
+        }
+    }
+
     func testUnavailableFolderKeepsItsDetailsAndOffersAnInPlaceRefresh() throws {
         let catalog = try StoragePickerFixture.catalog(cleanupProtected: true)
         let folder = try XCTUnwrap(catalog.folders.first)
