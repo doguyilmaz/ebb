@@ -121,6 +121,7 @@ public final class EngineLauncher {
         var retryDelay: UInt64 = 20_000_000
         while Date() < deadline {
             try Task.checkCancellation()
+            let observed = handle.signal.observed
             let record = try readServerRecord(paths: paths)
             if let record, record.pid != Int(handle.process.processIdentifier),
                let existing = try await connectToExisting(paths: paths, excludingPID: Int(handle.process.processIdentifier), deadline: deadline) {
@@ -153,7 +154,7 @@ public final class EngineLauncher {
             }
             // Exit 75 means a cooperating engine owns startup; exit 0 may be
             // `serve` discovering that owner. Wait for its record, never relaunch.
-            try await Task.sleep(nanoseconds: retryDelay)
+            try await handle.signal.pause(nanoseconds: retryDelay, after: observed)
             retryDelay = min(100_000_000, retryDelay * 2)
         }
         throw EngineLauncherError.readinessTimedOut
@@ -164,8 +165,11 @@ public final class EngineLauncher {
         let process = Process()
         process.executableURL = helper
         process.arguments = ["serve", "--port", String(paths.port)]
-        process.environment = environment
-        process.standardOutput = FileHandle.nullDevice
+        var launchEnvironment = environment
+        launchEnvironment["EBB_NATIVE_READY_NOTIFY"] = "1"
+        process.environment = launchEnvironment
+        let stdout = Pipe()
+        process.standardOutput = stdout
 
         let stderrURL = fileManager.temporaryDirectory
             .appendingPathComponent("ebb-engine-\(UUID().uuidString).stderr")
@@ -187,7 +191,9 @@ public final class EngineLauncher {
             try? fileManager.removeItem(at: stderrURL)
             throw EngineLauncherError.launchFailed(error.localizedDescription)
         }
-        return EngineLaunchHandle(process: process, stderrURL: stderrURL, stderrHandle: stderrHandle)
+        try? stdout.fileHandleForWriting.close()
+        let signal = EngineLaunchSignal(reader: stdout.fileHandleForReading)
+        return EngineLaunchHandle(process: process, stderrURL: stderrURL, stderrHandle: stderrHandle, signal: signal)
     }
 
     private func waitForHealth(port: Int, process: Process?, deadline: Date) async throws {
@@ -270,6 +276,7 @@ public final class EngineLauncher {
     }
 
     private func finish(_ handle: EngineLaunchHandle) {
+        handle.signal.stop()
         try? handle.stderrHandle.close()
         try? fileManager.removeItem(at: handle.stderrURL)
         if launchHandle?.process === handle.process {

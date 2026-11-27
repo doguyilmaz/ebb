@@ -22,11 +22,16 @@ func newServeCmd(g *globals) *cobra.Command {
 		Short: "Run the local web UI and API on 127.0.0.1",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			notifyDesktop := !open && os.Getenv("EBB_NATIVE_READY_NOTIFY") == "1"
 			a, err := g.app()
 			if err != nil {
 				return err
 			}
 			if st, ok := server.Live(a.Env); ok {
+				if notifyDesktop {
+					fmt.Fprintln(cmd.OutOrStdout(), "ready")
+					return nil
+				}
 				token, err := server.LoadOrCreateToken(a.Env)
 				if err != nil {
 					return err
@@ -42,6 +47,10 @@ func newServeCmd(g *globals) *cobra.Command {
 				port = a.Config().Server.Port
 			}
 			return serveHere(cmd, a, port, func(url string) {
+				if notifyDesktop {
+					fmt.Fprintln(cmd.OutOrStdout(), "ready")
+					return
+				}
 				fmt.Fprintf(cmd.OutOrStdout(), "ebb is running: %s\nPress Ctrl-C or close this terminal to stop it. To keep it running in the background: ebb daemon install\n", url)
 				if open {
 					_ = window.Open(a.Env, url)
