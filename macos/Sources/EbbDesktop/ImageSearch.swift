@@ -116,6 +116,17 @@ final class ImageSearch: ObservableObject {
         try await loadPreviews([request], resultID: resultID)[0]
     }
 
+    func loadPhotoPair(_ request: PhotoWipeRequest) async throws -> [DuplicatePreview] {
+        guard let (_, result) = activePreviewCatalog(id: request.resultID), result.comparison.pdfPageCount == nil,
+              request.reference == result.comparison.reference, request.candidate.path != request.reference.path,
+              !request.reference.isPDF, !request.candidate.isPDF,
+              request.reference.page == 1, request.candidate.page == 1 else {
+            throw DuplicatePreviewError.unverified
+        }
+        return try await loadPreviews([request.reference, request.candidate].map { $0.selectingResolution(.inspection) },
+                                      resultID: request.resultID)
+    }
+
     func loadPDFPages(_ request: PDFComparisonPreviewRequest) async throws -> [DuplicatePreview] {
         guard let (_, result) = activePreviewCatalog(id: request.resultID), result.comparison.pdfPageCount != nil,
               result.comparison.reference.selectingPage(request.page) == request.reference,

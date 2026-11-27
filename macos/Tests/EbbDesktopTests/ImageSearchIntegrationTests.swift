@@ -58,6 +58,10 @@ final class ImageSearchIntegrationTests: XCTestCase {
         async let second = store.imageSearch.loadPreview(comparison, resultID: result.id)
         let pair = try await (first, second)
         XCTAssertGreaterThan(pair.0.image.width, 0); XCTAssertGreaterThan(pair.1.image.width, 0)
+        let wipeRequest = PhotoWipeRequest(resultID: result.id, reference: result.comparison.reference, candidate: comparison)
+        let wipe = try await store.imageSearch.loadPhotoPair(wipeRequest)
+        XCTAssertEqual(wipe.count, 2)
+        XCTAssertTrue(wipe.allSatisfy { $0.image.width == 512 && $0.image.height == 384 })
         let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, .light).background(EbbTheme.paper))
         defer { window.contentView = nil }
         let deadline = Date().addingTimeInterval(5)
@@ -73,9 +77,13 @@ final class ImageSearchIntegrationTests: XCTestCase {
         do { _ = try await store.imageSearch.loadPreview(foreign, resultID: result.id); XCTFail("Unowned preview admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         try Data("owned changed file".utf8).write(to: URL(fileURLWithPath: comparison.path), options: .atomic)
+        do { _ = try await store.imageSearch.loadPhotoPair(wipeRequest); XCTFail("Photo pair with a changed candidate admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         do { _ = try await store.imageSearch.loadPreview(comparison, resultID: result.id); XCTFail("Changed preview admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .changed) }
         await store.imageSearch.cancel().value
+        do { _ = try await store.imageSearch.loadPhotoPair(wipeRequest); XCTFail("Retired photo pair admitted") }
+        catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         do { _ = try await store.imageSearch.loadPreview(result.comparison.reference, resultID: result.id); XCTFail("Retired preview admitted") }
         catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
         XCTAssertNil(store.reviewPlan); XCTAssertNil(store.status?.last)

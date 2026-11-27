@@ -13,6 +13,7 @@ struct ImageComparisonWorkspace: View {
     @StateObject private var inspection = DuplicateImageViewportLink()
     @StateObject private var pdfPreview = PDFComparisonPreviewState()
     @State private var pageRetry = 0
+    @State private var showsPhotoWipe = false
     private struct PDFLoad: Equatable {
         let request: PDFComparisonPreviewRequest?
         let retry: Int
@@ -30,6 +31,9 @@ struct ImageComparisonWorkspace: View {
         let displayed = pdfRequest.flatMap(pdfPreview.displayed)
         let failure = pdfPreview.failure.flatMap { $0.request == pdfRequest ? $0 : nil }
         let canLoad = owner.canLoadPreviews(for: result.id)
+        let photoWipe = !isPDF && showsPhotoWipe ? candidate.map {
+            PhotoWipeRequest(resultID: result.id, reference: reference, candidate: $0)
+        } : nil
         let pdfLoading = pdfRequest != nil && canLoad && displayed?.request != pdfRequest && failure == nil
         let shownPage = displayed?.request.page ?? page
         let canInspectPDF = canLoad && displayed?.request == pdfRequest && failure == nil
@@ -59,15 +63,16 @@ struct ImageComparisonWorkspace: View {
                             pageControls(count: count, showing: shownPage, largestChange: selected?.largestDifferencePage)
                         }
                         else if let candidate {
+                            photoWipeButton(available: canLoad)
                             ComparisonLinkButton(linked: linkedCandidate == candidate) {
                                 if linkedCandidate == candidate { unlinkInspection() }
                                 else {
                                     linkedCandidate = candidate
                                     inspection.link(keeping: reference, compared: candidate)
                                 }
-                            }
+                            }.disabled(photoWipe != nil)
                         }
-                        if choices.expanded { resizeButton.keyboardShortcut(.cancelAction) }
+                        if choices.expanded && !showsPhotoWipe { resizeButton.keyboardShortcut(.cancelAction) }
                         else { resizeButton }
                     }.frame(height: 24)
                     if let pageCount = result.comparison.pdfPageCount {
@@ -90,6 +95,16 @@ struct ImageComparisonWorkspace: View {
                             }.foregroundStyle(EbbTheme.secondary).frame(width: cardWidth).frame(maxHeight: .infinity)
                         }
                     }.frame(maxHeight: .infinity)
+                        .opacity(photoWipe == nil ? 1 : 0)
+                        .allowsHitTesting(photoWipe == nil)
+                        .accessibilityHidden(photoWipe != nil)
+                        .disabled(photoWipe != nil)
+                        .overlay {
+                            if let photoWipe {
+                                PhotoWipeComparison(request: photoWipe, available: canLoad, load: owner.loadPhotoPair)
+                                    .id(photoWipe)
+                            }
+                        }
                 }.padding(20).frame(width: detailWidth)
             }.frame(width: geometry.size.width, height: geometry.size.height)
                 .background(EbbTheme.panel, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
@@ -99,15 +114,18 @@ struct ImageComparisonWorkspace: View {
             DuplicateLocationSheet(selection: value) { location = nil }
         }.onExitCommand {
             if location != nil { location = nil }
+            else if showsPhotoWipe { showsPhotoWipe = false }
             else { choices.expanded = false }
         }
             .onChange(of: candidate) { incoming in
                 if linkedCandidate != incoming { unlinkInspection() }
+                if incoming == nil { showsPhotoWipe = false }
             }
             .onAppear { choices.reconcilePDFPage(in: result) }
             .onChange(of: result.id) { _ in
                 choices.reconcilePDFPage(in: result)
                 unlinkInspection()
+                showsPhotoWipe = false
             }
     }
 
@@ -133,6 +151,24 @@ struct ImageComparisonWorkspace: View {
     private func unlinkInspection() {
         linkedCandidate = nil
         inspection.unlink()
+    }
+
+    private func photoWipeButton(available: Bool) -> some View {
+        Button {
+            showsPhotoWipe.toggle()
+        } label: {
+            Label("Overlay", systemImage: "rectangle.split.2x1")
+                .font(EbbTheme.caption.weight(.medium))
+                .foregroundStyle(showsPhotoWipe ? EbbTheme.tide : EbbTheme.secondary)
+                .padding(.horizontal, 7).frame(height: 24)
+                .background(showsPhotoWipe ? EbbTheme.selected : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+        }.buttonStyle(.borderless)
+            .fixedSize()
+            .disabled(!showsPhotoWipe && !available)
+            .accessibilityLabel(showsPhotoWipe ? "Return to side-by-side photos" : "Compare photos with a divider")
+            .accessibilityValue(showsPhotoWipe ? "On" : "Off")
+            .accessibilityIdentifier("duplicates.photo-wipe")
+            .help(showsPhotoWipe ? "Return to side by side" : "Drag a divider to compare photos in one frame")
     }
     private func pageControls(count: Int, showing shownPage: Int, largestChange: Int?) -> some View {
         HStack(spacing: 8) {

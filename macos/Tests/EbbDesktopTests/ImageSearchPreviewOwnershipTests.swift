@@ -5,6 +5,30 @@ import XCTest
 
 @MainActor
 final class ImageSearchPreviewOwnershipTests: XCTestCase {
+    func testPhotoWipeRequiresTheRecordedReferenceAndCandidate() async throws {
+        let (store, client) = try await ImageSearchLayoutFixture.store(count: 2)
+        let owner = store.imageSearch
+        addTeardownBlock { await store.stop() }
+        let result = try XCTUnwrap(owner.phase.displayed)
+        let reference = result.comparison.reference
+        let candidate = try XCTUnwrap(result.comparison.ranked.first?.candidate)
+        let unstamped = DuplicatePreviewRequest(path: candidate.path, logicalBytes: candidate.logicalBytes,
+            modified: candidate.modified, resultTime: candidate.resultTime)
+        for (left, right) in [(candidate, reference), (reference, reference),
+                              (reference, candidate.selectingPage(2)), (reference, unstamped)] {
+            do {
+                _ = try await owner.loadPhotoPair(.init(resultID: result.id, reference: left, candidate: right))
+                XCTFail("Unverified photo pair reached the catalog")
+            } catch { XCTAssertEqual(error as? DuplicatePreviewError, .unverified) }
+        }
+        do {
+            _ = try await owner.loadPhotoPair(.init(resultID: result.id, reference: reference, candidate: candidate))
+            XCTFail("Fixture should refuse its catalog check")
+        } catch { XCTAssertEqual(error as? EbbClientError, .invalidResponse) }
+        let checked = await client.checkedPaths()
+        XCTAssertEqual(checked, [[reference.path, candidate.path]])
+    }
+
     func testPairedPDFReadChecksBothRecordedPathsAndRejectsCrossPageRequests() async throws {
         let request = ImageCatalogRequest(id: "paired", path: ImageSearchLayoutFixture.folder, kind: .pdf)
         let client = ImageSearchFixtureClient()

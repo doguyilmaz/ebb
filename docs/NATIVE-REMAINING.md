@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.470 /716** adds a draggable Overlay in Similar images. The mounted comparison keeps the labels and divider control in place while both verified photos arrive. The signed helper refuses changed or retired pairs. [Verification and comparison](qa/native-photo-wipe-716.md). The [local comparison catalog](qa/native-comparison-catalog.md) preserves design families, reference pairs and the latest five Native builds.
+
 Checkpoint **0.8.469 /715** checks bounded configuration references from a completed app removal receipt. The native result shows locations and line numbers, and the signed fixture verifies the exact match, preserved bytes and rejection after Undo. [Verification and comparison](qa/native-app-configuration-references-715.md).
 
 Checkpoint **0.8.468 /714** keeps Browse Contents queries with each folder. A new folder shows its own rows while back navigation restores the earlier query. The AppKit viewport remains mounted through the handoff and the current breadcrumb describes the location without reopening it. [Verification and comparison](qa/native-browse-folder-search-714.md).
