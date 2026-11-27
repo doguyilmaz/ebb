@@ -74,9 +74,17 @@ struct AppUpdatesView: View {
             }
             Divider()
             HStack(spacing: 12) {
-                Text("Checks apps managed by Homebrew. Other apps use their own updater or the App Store.")
+                Text("For other apps, use their updater or the App Store.")
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
+                if let change = catalog.lastAppPackageChange {
+                    let installed = state.installedPackage(change.package.id) != nil
+                    BrewLastPackageChangeButton(change: change, title: "Last app result…",
+                                                actionTitle: installed ? "View app" : "View in Homebrew") {
+                        store.showAppPackageChange(change)
+                        if state.listing.contains(where: { $0.id == change.package.id }) { listRevealRequest = UUID() }
+                    }.font(EbbTheme.caption).fixedSize().id(change.id)
+                }
                 Button("Other packages…") { store.section = .homebrew }.buttonStyle(.borderless).font(.system(size: 12)).fixedSize()
                 Button("Open App Store") { store.openAppStore() }.font(.system(size: 13)).fixedSize()
             }.padding(.horizontal, 24).frame(height: 54)

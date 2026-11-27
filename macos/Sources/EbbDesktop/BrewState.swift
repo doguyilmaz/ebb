@@ -70,6 +70,7 @@ final class BrewState: ObservableObject {
     private var inventoryExecutable: String?
     private var inventoryRecovery: [String: InventoryRecovery] = [:]
     private var lastPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
+    private var lastAppPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
     private var recoveredConfirmation: Bool?
     private var operationRevealPackageID: String?
     private var currentRecovery: InventoryRecovery? { inventoryExecutable.flatMap { inventoryRecovery[$0] } }
@@ -78,6 +79,7 @@ final class BrewState: ObservableObject {
     var needsResultVerification: Bool { currentRecovery?.verification != nil }
     var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
     var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastPackageChanges[$0] } }
+    var lastAppPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastAppPackageChanges[$0] } }
     var isRunning: Bool { owner != nil }
     var selected: BrewPackage? {
         guard let selectedID else { return listing.first }
@@ -94,6 +96,7 @@ final class BrewState: ObservableObject {
         if let installed = installedPackage(id) { return installed }
         if let operationPackage, operationPackage.id == id { return operationPackage }
         if let lastPackageChange, lastPackageChange.package.id == id { return lastPackageChange.package }
+        if let lastAppPackageChange, lastAppPackageChange.package.id == id { return lastAppPackageChange.package }
         return nil
     }
 
@@ -107,7 +110,7 @@ final class BrewState: ObservableObject {
     }
 
     func showLastPackageChange(_ change: BrewLastPackageChange) {
-        guard lastPackageChange?.id == change.id else { return }
+        guard lastPackageChange?.id == change.id || lastAppPackageChange?.id == change.id else { return }
         revealPackage(change.package.id)
     }
 
@@ -374,9 +377,11 @@ final class BrewState: ObservableObject {
 
     private func recordLastPackageChange(_ package: BrewPackage, executable: String) {
         guard let installation = BrewInstallation(executable: executable), installation == selectedInstallation else { return }
-        lastPackageChanges[installation] = .init(installation: installation, package: package,
+        let change = BrewLastPackageChange(installation: installation, package: package,
             title: notice, detail: noticeDetail, recordedAt: Date(),
             needsAttention: error != nil || needsResultVerification || resultConfirmed == false)
+        lastPackageChanges[installation] = change
+        if package.isApplicationCask { lastAppPackageChanges[installation] = change }
     }
 
     private func rebuild(resetPosition: Bool) {

@@ -2,15 +2,18 @@ import SwiftUI
 
 struct BrewLastPackageChangeButton: View {
     let change: BrewLastPackageChange
+    var title = "Last result…"
+    var actionTitle = "View package"
     let showPackage: () -> Void
     @State private var showing = false
 
     var body: some View {
         Button { showing = true } label: {
-            Label("Last result…", systemImage: "clock.arrow.circlepath")
+            Label(title, systemImage: "clock.arrow.circlepath")
+                .foregroundStyle(change.needsAttention ? EbbTheme.warning : EbbTheme.tide)
         }
         .buttonStyle(.borderless)
-        .help("Last package result in \(change.installation.rawValue)")
+        .help("\(change.title) · \(change.installation.rawValue)")
         .popover(isPresented: $showing) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(change.title).font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
@@ -20,7 +23,7 @@ struct BrewLastPackageChangeButton: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text("\(change.installation.rawValue) · \(change.recordedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
-                Button("View package") { showing = false; showPackage() }.buttonStyle(EbbButtonStyle(tone: .secondary))
+                Button(actionTitle) { showing = false; showPackage() }.buttonStyle(EbbButtonStyle(tone: .secondary))
             }.padding(20).frame(width: 355, alignment: .leading)
         }
     }

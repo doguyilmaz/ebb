@@ -74,6 +74,59 @@ struct AppUpdatesTests {
         #expect(state.selected?.token == "studio-0")
     }
 
+    @Test func removedAppResultSurvivesOtherPackageWorkAndNeverFollowsASameNamedAppAcrossInstallations() async throws {
+        let arm = BrewInstallation.appleSilicon
+        let intel = BrewInstallation.intel
+        let original = try AppUpdateFixture.inventory(count: 6, executable: arm.executable)
+        let removed = try AppUpdateFixture.inventory(count: 6, removed: [3], executable: arm.executable)
+        let other = try AppUpdateFixture.inventory(count: 6, executable: intel.executable)
+        var installation = arm
+        var armInventory = original
+        let catalog = BrewState(read: { installation == arm ? armInventory : other },
+            prepare: { BrewReview(executable: installation.executable, package: $0) }, performWithProgress: { review, _ in
+                if case .remove = review.action { armInventory = removed }
+                return armInventory
+            }, manage: { _, package in
+                BrewReview(executable: installation.executable, action: .remove(package, .ready(preview: "Owned removal fixture")))
+            }, discover: { BrewInstallation.allCases }, choose: { installation = $0 })
+        let store = BrewFixture.store(catalog)
+        store.showAppsPage(.updates)
+        await catalog.read()
+        let app = try #require(store.appUpdates.installedPackage("cask:studio-3"))
+        await catalog.prepare(.remove, for: app)
+        await catalog.perform(try #require(catalog.review))
+        let result = try #require(catalog.lastAppPackageChange)
+        #expect(result.title.contains("removed") && !result.needsAttention)
+
+        let font = try #require(catalog.installedPackage("cask:owned-font"))
+        await catalog.prepare(font)
+        await catalog.perform(try #require(catalog.review))
+        await catalog.read()
+        #expect(catalog.lastPackageChange?.package.id == font.id)
+        #expect(catalog.lastAppPackageChange == result && catalog.operationPackage == nil)
+        store.showAppPackageChange(result)
+        #expect(store.section == .homebrew && catalog.selected?.id == app.id)
+        #expect(catalog.installedPackage(app.id) == nil)
+        let (host, window) = AppLibraryFixture.mount(BrewView(store: store), size: CGSize(width: 900, height: 704))
+        defer { window.contentView = nil }
+        let labels = ["Earlier package record", "Previously recorded version"]
+        let inspector = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels { #expect(inspector[label] != nil) }
+        let footerHeight: CGFloat = 140
+        let footerY = host.isFlipped ? host.bounds.height - footerHeight : 0
+        let footer = CGRect(x: 372, y: footerY, width: host.bounds.width - 372, height: footerHeight)
+        let actions = try RenderedViewText.frames(in: host, labels: ["Absent from the latest inventory", "Review update"], region: footer)
+        #expect(actions["Absent from the latest inventory"] != nil && actions["Review update"] == nil)
+
+        store.showAppsPage(.updates)
+        await catalog.switchInstallation(intel)
+        #expect(catalog.lastAppPackageChange == nil && store.appUpdates.installedPackage(app.id) != nil)
+        store.showAppPackageChange(result)
+        #expect(store.section == .apps && store.appUpdates.selected?.id != app.id)
+        await catalog.switchInstallation(arm)
+        #expect(catalog.lastAppPackageChange == result)
+    }
+
     @Test func aLibraryReviewRejectsAnEarlierPackage() async throws {
         let before = try AppUpdateFixture.inventory(count: 12)
         let after = try AppUpdateFixture.inventory(count: 12, updated: [3])

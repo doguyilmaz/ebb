@@ -5,6 +5,7 @@ struct BrewPackageInspector: View {
     let package: BrewPackage
     let enabled: Bool
     var installed = true
+    var hasInventory = true
     var needsRead = false
     var inventoryShowsEarlierRead = false
     var activity: BrewPackageActivity?
@@ -26,7 +27,7 @@ struct BrewPackageInspector: View {
                                 .lineLimit(2).truncationMode(.middle).help(package.token).textSelection(.enabled)
                         }
                     }
-                    BrewPackageVersions(package: package, earlierInventory: needsRead || inventoryShowsEarlierRead || !installed,
+                    BrewPackageVersions(package: package, earlierInventory: needsRead || inventoryShowsEarlierRead, historicalPackage: !installed,
                                         activity: activity?.packageID == package.id ? activity : nil)
                     if !package.summary.isEmpty {
                         BrewPackageDescription(text: package.summary)
@@ -73,7 +74,7 @@ struct BrewPackageInspector: View {
     private var waitingUpdate: BrewUpgradeBlock? { package.reportsUpdate ? package.upgradeBlock : nil }
     private var footerTitle: String {
         if needsRead { return "Read inventory again to review a change" }
-        if !installed { return "Absent from the latest inventory" }
+        if !installed { return hasInventory ? "Absent from the latest inventory" : "No current inventory to check" }
         if let waitingUpdate { return waitingUpdate.guidance }
         return "Changes are reviewed first"
     }

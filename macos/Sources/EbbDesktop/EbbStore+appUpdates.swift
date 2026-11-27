@@ -13,6 +13,15 @@ extension EbbStore {
         showAppsPage(.updates); appUpdates.show(package.id)
         await brewState.prepare(package)
     }
+    func showAppPackageChange(_ change: BrewLastPackageChange) {
+        guard brewState.lastAppPackageChange?.id == change.id else { return }
+        if appUpdates.installedPackage(change.package.id) != nil {
+            appUpdates.selectedID = change.package.id
+        } else {
+            brewState.showLastPackageChange(change)
+            section = .homebrew
+        }
+    }
     func openAppStore() {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.AppStore") else {
             error = "The App Store couldn’t be found on this Mac."; return

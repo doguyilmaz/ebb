@@ -4,10 +4,14 @@ import SwiftUI
 struct BrewPackageVersions: View {
     let package: BrewPackage
     var earlierInventory = false
+    var historicalPackage = false
     var activity: BrewPackageActivity?
     @State private var showingFullVersions = false
 
-    private var installedTitle: String { earlierInventory ? "Installed at last successful read" : "Installed through Homebrew" }
+    private var installedTitle: String {
+        if historicalPackage { return "Previously recorded version" }
+        return earlierInventory ? "Installed at last successful read" : "Installed through Homebrew"
+    }
     private let catalogTitle = "Version in catalog"
     private let bundleTitle = "App version reported by Homebrew"
     private var installed: String { package.installed.isEmpty ? "Not reported" : package.installed.joined(separator: ", ") }
@@ -16,8 +20,8 @@ struct BrewPackageVersions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(activity?.title ?? package.status).font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(needsAttention ? EbbTheme.orange : EbbTheme.tide)
+                Text(activity?.title ?? (historicalPackage ? "Earlier package record" : package.status))
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(statusColor)
                 Spacer(minLength: 0)
                 Text(package.kind.title).font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 Button { showingFullVersions = true } label: { Text("Full versions…").foregroundStyle(EbbTheme.tide) }
@@ -38,7 +42,11 @@ struct BrewPackageVersions: View {
             .accessibilityElement(children: .contain).accessibilityLabel("Package versions")
     }
 
-    private var needsAttention: Bool { activity?.needsAttention ?? (package.outdated == true && !package.selfUpdating) }
+    private var statusColor: Color {
+        if let activity { return activity.needsAttention ? EbbTheme.orange : EbbTheme.tide }
+        if historicalPackage { return EbbTheme.secondary }
+        return package.outdated == true && !package.selfUpdating ? EbbTheme.orange : EbbTheme.tide
+    }
 
     private var fullVersions: some View {
         WorkspaceScrollView {

@@ -130,7 +130,7 @@ struct BrewView: View {
         if let package = state.selected {
             let installed = state.installedPackage(package.id) != nil
             let executable = state.inventory?.executable
-            BrewPackageInspector(package: package, enabled: allowed, installed: installed, needsRead: state.inventoryNeedsRefresh,
+            BrewPackageInspector(package: package, enabled: allowed, installed: installed, hasInventory: state.inventory != nil, needsRead: state.inventoryNeedsRefresh,
                                  inventoryShowsEarlierRead: state.inventoryShowsEarlierRead, activity: state.packageActivity,
                                  reveal: store.reveal, manage: { operation in
                 Task { if canChange(package, from: executable) { await state.prepare(operation, for: package) } }

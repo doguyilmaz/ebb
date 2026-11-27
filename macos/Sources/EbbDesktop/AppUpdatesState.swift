@@ -28,7 +28,7 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
             inventoryExecutable = inventory?.executable
             if changedInstallation { selectedID = nil }
             hasInventory = inventory != nil
-            packages = inventory?.packages.filter { $0.kind == .cask && $0.cask?.artifactKinds.contains("app") == true } ?? []
+            packages = inventory?.packages.filter(\.isApplicationCask) ?? []
             rebuild(reset: changedInstallation)
         }
     }
@@ -54,4 +54,8 @@ final class AppUpdatesState: ObservableObject, BrewPackageListing {
             self.selectedID = nil
         }
     }
+}
+
+extension BrewPackage {
+    var isApplicationCask: Bool { kind == .cask && cask?.artifactKinds.contains("app") == true }
 }

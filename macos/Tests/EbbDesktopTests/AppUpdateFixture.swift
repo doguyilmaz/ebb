@@ -5,8 +5,8 @@ import Foundation
 @MainActor
 enum AppUpdateFixture {
     static func inventory(count: Int = 30, duplicate: Bool = false, long: Bool = false,
-                          updated: Set<Int> = [], executable: String = "/owned/bin/brew") throws -> BrewInventory {
-        var casks: [[String: Any]] = (0..<count).map { index in
+                          updated: Set<Int> = [], removed: Set<Int> = [], executable: String = "/owned/bin/brew") throws -> BrewInventory {
+        var casks: [[String: Any]] = (0..<count).filter { !removed.contains($0) }.map { index in
             let name = long && index == 0 ? String(repeating: "İstanbul 東京 Studio ", count: 8) : "Studio \(String(format: "%04d", index))"
             let isUpdated = updated.contains(index)
             return ["token": "studio-\(index)", "name": [name], "installed": isUpdated ? "2.0.0" : "1.0.0", "version": "2.0.0", "outdated": index % 3 == 0 && !isUpdated, "pinned": false, "disabled": false, "auto_updates": index == 0, "bundle_short_version": isUpdated ? "2.0.0" : "1.1.0", "sha256": String(repeating: "a", count: 64), "artifacts": [["app": [name + ".app"], "target": "/owned/Apps/Studio-\(index).app"]]] as [String: Any]

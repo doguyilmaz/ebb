@@ -62,9 +62,14 @@ struct AppUpdatesLayoutTests {
 
     @Test func verifiedAppStaysReadableWhenItLeavesTheFilteredNativeList() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
-            let initial = try AppUpdateFixture.inventory(count: 12)
-            let updated = try AppUpdateFixture.inventory(count: 12, updated: [3])
-            let catalog = BrewState(read: { initial }, prepare: { BrewReview(executable: initial.executable, package: $0) }, perform: { _ in updated })
+            let executable = BrewInstallation.appleSilicon.executable
+            let initial = try AppUpdateFixture.inventory(count: 12, executable: executable)
+            let updated = try AppUpdateFixture.inventory(count: 12, updated: [3], executable: executable)
+            var inventory = initial
+            let catalog = BrewState(read: { inventory }, prepare: { BrewReview(executable: executable, package: $0) }, perform: { _ in
+                inventory = updated
+                return updated
+            })
             let store = BrewFixture.store(catalog); store.showAppsPage(.updates)
             await catalog.read()
             let target = try #require(store.appUpdates.listing.first { $0.token == "studio-3" })
@@ -90,6 +95,21 @@ struct AppUpdatesLayoutTests {
             let painted = try RenderedViewText.frames(in: host, labels: labels)
             for label in labels { #expect(painted[label] != nil) }
             try render(host, name: "app-updates-retained-result-\(appearance)")
+
+            let result = try #require(catalog.lastAppPackageChange)
+            await catalog.read()
+            store.appUpdates.query = "studio-6"
+            host.layoutSubtreeIfNeeded()
+            let footerLabels = ["Last app result", "Other packages", "Open App Store"]
+            let footer = try RenderedViewText.frames(in: host, labels: footerLabels)
+            for label in footerLabels { #expect(footer[label] != nil) }
+            try render(host, name: "app-updates-last-result-\(appearance)")
+            let context = store.appUpdates.listContext
+            store.showAppPackageChange(result)
+            host.layoutSubtreeIfNeeded()
+            #expect(store.appUpdates.selected?.id == target.id && store.appUpdates.selected?.installed == ["2.0.0"])
+            #expect(store.appUpdates.query == "studio-6" && store.appUpdates.listContext == context)
+            #expect(host.convert(scroll.bounds, from: scroll) == frame && SourcesFixture.views(host).contains { $0 === table })
         }
     }
 
