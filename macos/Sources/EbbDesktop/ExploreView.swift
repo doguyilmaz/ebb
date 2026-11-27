@@ -82,9 +82,19 @@ struct ExploreView: View {
         return nil
     }
     private var fileResultsReady: Bool { mode == .files ? largeFiles != nil : directoryResponse != nil }
-    private var fileReadPendingForAnotherFolder: Bool {
+    private var fileReadError: String? {
+        mode == .files ? state.largeFiles.failure(for: largeFilesQuery) : directoryError
+    }
+    private var keepsEarlierFileFolder: Bool {
         guard !fileResultsReady, let retainedFilePath, retainedFilePath != targetPath else { return false }
-        return mode == .files ? state.largeFiles.failure(for: largeFilesQuery) == nil : directoryError == nil
+        return !state.directory.sourceChanged(for: directoryQuery)
+    }
+    private var fileReadPendingForAnotherFolder: Bool {
+        keepsEarlierFileFolder && fileReadError == nil
+    }
+    private var fileOpeningFailure: ExplorerFolderFailure? {
+        guard keepsEarlierFileFolder, let fileReadError else { return nil }
+        return ExplorerFolderFailure(path: targetPath, message: fileReadError)
     }
     private var visible: [FileItem] {
         guard fileResultsReady else { return [] }
@@ -137,9 +147,10 @@ struct ExploreView: View {
                 let stayHere = graphMode ? opening.map { request in { store.cancelBrowseOpening(request) } }
                     : stayInDisplayedFileFolder
                 ExplorerNavigationFeedback(path: openingPath,
-                    failure: graphMode && root != nil ? state.folderFailure : nil, retry: open,
+                    failure: graphMode ? (root != nil ? state.folderFailure : nil) : fileOpeningFailure,
+                    retry: graphMode ? open : retryFileOpening,
                     staleMapPath: graphMode && store.browseChartIsStale ? path : nil, isLoading: store.loading,
-                    stayHere: stayHere)
+                    stayHere: stayHere, isFileFailure: !graphMode)
                 if graphMode {
                     ExplorerDisplayMenu(unique: $unique, age: $age)
                     ChartExpandButton(chart: .explorer) { store.expandedChart = .explorer }.disabled(root == nil)
@@ -162,18 +173,24 @@ struct ExploreView: View {
     }
 
     private var stayInDisplayedFileFolder: (() -> Void)? {
-        guard fileReadPendingForAnotherFolder, let displayed = retainedFilePath else { return nil }
+        guard keepsEarlierFileFolder, let displayed = retainedFilePath else { return nil }
         let destination = targetPath
         let request = store.pages.request
         let directory = directoryQuery
         let files = largeFilesQuery
         return {
-            guard fileReadPendingForAnotherFolder, retainedFilePath == displayed, targetPath == destination,
+            guard keepsEarlierFileFolder, retainedFilePath == displayed, targetPath == destination,
                   directoryQuery == directory, largeFilesQuery == files,
                   store.stayInBrowseFileFolder(displayed, cancelling: destination, request: request) else { return }
             if let restored = directoryQuery { state.restoreDirectoryAfterCancelling(to: restored) }
             if let restored = largeFilesQuery { state.restoreLargeFilesAfterCancelling(to: restored) }
         }
+    }
+
+    private func retryFileOpening(_ destination: String) {
+        guard fileOpeningFailure?.path == destination else { return }
+        if mode == .files { largeFilesRetry &+= 1 }
+        else { directoryRetry &+= 1 }
     }
 
     private var parentPath: String? {
@@ -269,7 +286,7 @@ struct ExploreView: View {
                 state.detailTarget = visible.first(where: { $0.path == path }).map { PathDetailTarget(item: $0) } ?? PathDetailTarget(path: path)
             }
         }, reveal: store.revealSavedPath, isUpdating: !fileResultsReady,
-            showsRows: fileResultsReady || fileReadPendingForAnotherFolder || state.directory.hasRetainedRows(for: query),
+            showsRows: fileResultsReady || keepsEarlierFileFolder || state.directory.hasRetainedRows(for: query),
             allowsLiveFileActions: { !recorded && !viewingSavedList && store.currentSavedLocationIssue == nil }, directoryQuery: query)
             .disabled(!fileResultsReady)
             .overlay { fileListFeedback }
@@ -290,6 +307,9 @@ struct ExploreView: View {
     @ViewBuilder private var fileListFeedback: some View {
         if store.status?.last == nil {
             folderPlaceholder
+        } else if fileOpeningFailure != nil {
+            // The old table stays in place with recovery in the header.
+            EmptyView()
         } else if mode == .files {
             if let error = state.largeFiles.failure(for: largeFilesQuery) {
                 fileReadFailure(title: "Couldn’t read large files", message: error) { largeFilesRetry &+= 1 }
@@ -414,6 +434,8 @@ struct ExploreView: View {
             }
         } else if !supportsDirectory {
             Text("Small files require an updated engine.")
+        } else if fileOpeningFailure != nil {
+            openSavedListButton
         } else if !fileResultsReady, state.directory.hasRetainedRows(for: directoryQuery) {
             Text("Updating file list…").help("The previous results stay visible while the new list loads.")
         } else if fileResultsReady, case .live(let response) = directoryResponse {

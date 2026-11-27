@@ -14,6 +14,7 @@ extension ExploreState {
             return
         }
         let previous = directory.latest.flatMap { query.sharesScope(with: $0.query) ? $0 : nil }
+        let earlierFolder = previous.flatMap { $0.query.path != query.path ? $0 : nil }
         directory = .loading(previous: previous)
         do {
             let listing: DirectoryListing
@@ -32,7 +33,7 @@ extension ExploreState {
             try Task.checkCancellation()
             guard directoryRequest == request else { return }
             guard listing.path == query.path else {
-                directory = .failed(query, "The engine returned a different folder.")
+                directory = .failed(query, "The engine returned a different folder.", previous: earlierFolder)
                 return
             }
             if case .scanned(let response) = listing {
@@ -45,7 +46,7 @@ extension ExploreState {
             directory = Task.isCancelled ? .idle : .sourceChanged(query)
         } catch {
             guard directoryRequest == request else { return }
-            directory = Task.isCancelled ? .idle : .failed(query, error.localizedDescription)
+            directory = Task.isCancelled ? .idle : .failed(query, error.localizedDescription, previous: earlierFolder)
         }
     }
 

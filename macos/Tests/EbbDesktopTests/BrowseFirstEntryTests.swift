@@ -438,7 +438,7 @@ final class BrowseFirstEntryTests: XCTestCase {
         XCTAssertNil(store.error)
         XCTAssertEqual(store.browsePath, next)
         XCTAssertFalse(table.isEnabled, "A failed Archive request must not enable entries from the previous folder.")
-        XCTAssertTrue(table.enclosingScrollView?.isHidden == true)
+        XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
         if table.numberOfRows > 0 {
             table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         }
@@ -1101,6 +1101,78 @@ final class BrowseFirstEntryTests: XCTestCase {
         }
     }
 
+    func testFailedFileOpenKeepsTheMountedTableAndRestoresItsVerifiedRows() async throws {
+        for (mode, endpoint) in [(ExplorerMode.list, "directory"), (.list, "children"), (.files, "files")] {
+            await DesktopTransport.shared.reset()
+            let root = "/scan", destination = "/scan/Archive Studio"
+            let store = try fixture(path: root)
+            if endpoint == "children" { store.engineCapabilities = [] }
+            store.section = .explore
+            await store.load()
+            let suite = "ebb.browse-failed-open." + UUID().uuidString
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let appearance: NSAppearance.Name = mode == .files ? .darkAqua : .aqua
+            let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store).defaultAppStorage(defaults),
+                size: CGSize(width: 1050, height: 680), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            await waitForLayout(in: host) { self.table(in: host)?.numberOfRows == 1 }
+            let table = try XCTUnwrap(table(in: host))
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let initialFrame = scroll.convert(scroll.bounds, to: host)
+            let originalDirectory = store.exploreState.directory.latest?.query
+            let originalFiles = store.exploreState.cachedLargeFiles?.query
+            let draft = root + "/" + (endpoint == "directory" ? "small" : "item")
+            store.selectedPaths = [draft]
+
+            if endpoint == "files" {
+                await DesktopTransport.shared.failFiles(at: destination)
+            } else {
+                await DesktopTransport.shared.failListing(at: destination, code: "fixture-list-failure")
+            }
+            await store.openFolder(destination)
+            let destinationDirectory = originalDirectory.map {
+                DirectoryQuery(path: destination, scanID: $0.scanID, revision: $0.revision, client: $0.client, source: $0.source)
+            }
+            let destinationFiles = originalFiles.map {
+                LargeFilesQuery(path: destination, scanID: $0.scanID, revision: $0.revision, client: $0.client,
+                    minimumBytes: $0.minimumBytes, olderThanDays: $0.olderThanDays)
+            }
+            await waitForLayout(in: host) {
+                (store.exploreState.directory.error(for: destinationDirectory) ??
+                    store.exploreState.largeFiles.failure(for: destinationFiles)) != nil && !table.isEnabled
+            }
+            XCTAssertEqual(store.browseTargetPath, destination, endpoint)
+            XCTAssertTrue(table === self.table(in: host), endpoint)
+            XCTAssertFalse(table.isHiddenOrHasHiddenAncestor, endpoint)
+            XCTAssertFalse(table.isEnabled, endpoint)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame, endpoint)
+            try render(host, stage: "failed-file-open-" + endpoint)
+            let feedback = try RenderedViewText.frames(in: host,
+                labels: ["open Ar", "Stay here", "Retry"],
+                region: CGRect(x: 84, y: 55, width: 960, height: 54))
+            XCTAssertNotNil(feedback["open Ar"], endpoint)
+            XCTAssertNotNil(feedback["Stay here"], endpoint)
+            XCTAssertNotNil(feedback["Retry"], endpoint)
+
+            let request = store.pages.request
+            XCTAssertTrue(store.stayInBrowseFileFolder(root, cancelling: destination, request: request))
+            if let originalDirectory { store.exploreState.restoreDirectoryAfterCancelling(to: originalDirectory) }
+            if let originalFiles { store.exploreState.restoreLargeFilesAfterCancelling(to: originalFiles) }
+            XCTAssertTrue(originalDirectory.map { store.exploreState.directory.response(for: $0) != nil } ??
+                (store.exploreState.largeFiles.items(for: originalFiles) != nil), endpoint)
+            await waitForLayout(in: host) { table.isEnabled }
+            XCTAssertTrue(table.isEnabled, endpoint)
+            XCTAssertEqual(table.numberOfRows, 1, endpoint)
+            XCTAssertEqual(store.selectedPaths, [draft], endpoint)
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), initialFrame, endpoint)
+            let reads = await DesktopTransport.shared.count(endpoint)
+            XCTAssertEqual(reads, 2, endpoint)
+            await store.stop()
+        }
+    }
+
     func testNavigatingToAnUnreadableMapKeepsThePreviousMapAndShowsInlineRetry() async throws {
         await DesktopTransport.shared.reset()
         let store = try fixture(path: "/scan")
@@ -1261,7 +1333,7 @@ final class BrowseFirstEntryTests: XCTestCase {
             XCTAssertEqual(store.browsePath, root)
             XCTAssertEqual(store.browseTargetPath, destination)
             XCTAssertFalse(table.isEnabled)
-            XCTAssertTrue(table.isHiddenOrHasHiddenAncestor)
+            XCTAssertFalse(table.isHiddenOrHasHiddenAncestor)
             let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                 windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ",
                 isARepeat: false, keyCode: 49)
@@ -1269,7 +1341,7 @@ final class BrowseFirstEntryTests: XCTestCase {
             XCTAssertTrue(store.selectedPaths.isEmpty)
             XCTAssertEqual(try panelEdges(in: host), edges)
             let labels = ["open Archive", "Stay here", "Retry"]
-            let region = CGRect(x: 112, y: 190, width: 1064, height: 410)
+            let region = CGRect(x: 88, y: 55, width: 1112, height: 54)
             let failed = try RenderedViewText.frames(in: host, labels: labels, region: region)
             for label in labels { XCTAssertNotNil(failed[label], "\(mode.rawValue) must display \(label)") }
 

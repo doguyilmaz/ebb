@@ -2,7 +2,7 @@ enum DirectoryListingPhase {
     case idle
     case loading(previous: (query: DirectoryQuery, listing: DirectoryListing)?)
     case loaded(DirectoryQuery, DirectoryListing)
-    case failed(DirectoryQuery, String)
+    case failed(DirectoryQuery, String, previous: (query: DirectoryQuery, listing: DirectoryListing)?)
     case sourceChanged(DirectoryQuery)
 
     var response: DirectoryListing? {
@@ -18,7 +18,7 @@ enum DirectoryListingPhase {
     var latest: (query: DirectoryQuery, listing: DirectoryListing)? {
         switch self {
         case .loaded(let query, let listing): (query, listing)
-        case .loading(let previous): previous
+        case .loading(let previous), .failed(_, _, let previous): previous
         default: nil
         }
     }
@@ -31,7 +31,7 @@ enum DirectoryListingPhase {
     var isLoading: Bool { if case .loading = self { true } else { false } }
 
     func error(for query: DirectoryQuery?) -> String? {
-        if case .failed(let current, let message) = self, current == query { return message }
+        if case .failed(let current, let message, _) = self, current == query { return message }
         if sourceChanged(for: query) { return "The scan location changed. Choose it again to read its files." }
         return nil
     }
