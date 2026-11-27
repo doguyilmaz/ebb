@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.467 /713** maps short and physical APFS journal paths back into the recorded tree. A previously omitted edit now matches a full scan, and the signed bound control retains the selected identity. The full Go suite also passes with an explicit `/private/tmp` directory. [Verification and comparison](qa/native-journal-paths-713.md).
+
 Checkpoint **0.8.466 /712** prepares the scan history with fewer node and path allocations. Seven paired signed-helper runs measured the stage in a deep fixture, and both builds loaded the mixed snapshots and returned the same exact changes. The wide workload confirms equivalent result and restore scope, with mixed full-scan timings. [Measurements and comparison](qa/native-history-scan-712.md).
 
 Checkpoint **0.8.465 /711** keeps a pending Settings update reachable after the last draft edit is undone. The review shows previous, currently saved and draft values, including newly saved protection rules. [Verification and comparison](qa/native-settings-saved-update-711.md).

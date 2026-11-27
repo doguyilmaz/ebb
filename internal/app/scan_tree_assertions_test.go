@@ -1,9 +1,21 @@
 package app
 
 import (
-	"github.com/doguyilmaz/ebb/internal/tree"
 	"testing"
+
+	"github.com/doguyilmaz/ebb/internal/tree"
 )
+
+// Fixture paths use the input spelling. Assertions on a retained result must
+// use that tree's namespace, even when another result has since been published.
+func lookupScannedFixture(t *testing.T, a *App, result *ScanResult, path string) (tree.ID, bool) {
+	t.Helper()
+	recorded, err := a.scannedPath(result.Tree.RootPath(), path)
+	if err != nil {
+		t.Fatalf("fixture path %q is outside its recorded root %q: %v", path, result.Tree.RootPath(), err)
+	}
+	return result.Tree.Lookup(recorded)
+}
 
 // Compare every reachable node, independent of arena allocation order. Equal
 // totals must not hide a missing path or compensating metadata errors.

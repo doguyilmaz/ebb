@@ -25,7 +25,12 @@ func incrementalFixture(t *testing.T) (*App, string, *ScanResult) {
 	}
 	previous.Meta.EventID = 123
 	previous.Meta.FSEvents = "fixture-volume"
-	set := newChanges(func(path string) (string, bool) { return path, true }, a.statePath(""))
+	mapPath := a.pathMapper(previous.Tree.RootPath())
+	ignore, ok := mapPath(a.statePath(""))
+	if !ok {
+		t.Fatal("fixture state directory is outside its recorded scan")
+	}
+	set := newChanges(mapPath, ignore)
 	folder := filepath.Join(home, "w")
 	set.add([]fsevents.Event{{ID: 124, Path: folder, Flags: 0}, {ID: 125, Flags: fsevents.HistoryDone}})
 	watcher := &watcher{root: previous.Tree.RootPath(), set: set, flush: make(chan fsevents.FlushRequest), ended: make(chan struct{})}
@@ -213,14 +218,14 @@ func TestCancelledIncrementalScanKeepsSnapshotAndRetriesChanges(t *testing.T) {
 	if held != previous || held.Tree.Node(held.Tree.Root()) != before {
 		t.Fatal("cancellation changed the published snapshot")
 	}
-	if _, ok := held.Tree.Lookup(newPath); ok {
+	if _, ok := lookupScannedFixture(t, a, held, newPath); ok {
 		t.Fatal("cancelled file became visible")
 	}
 	retry, err := a.Scan(context.Background(), ScanOptions{Root: home}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := retry.Tree.Lookup(newPath); !ok || !retry.Meta.Incremental {
+	if _, ok := lookupScannedFixture(t, a, retry, newPath); !ok || !retry.Meta.Incremental {
 		t.Fatal("retry lost the cancelled scan's changes")
 	}
 }
@@ -311,7 +316,7 @@ func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	cache := filepath.Join(home, "w", "cache")
-	id, ok := held.Tree.Lookup(cache)
+	id, ok := lookupScannedFixture(t, a, held, cache)
 	if !ok {
 		t.Fatal("fixture has no cache")
 	}
@@ -328,7 +333,7 @@ func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := current.Tree.Lookup(cache); ok {
+	if _, ok := lookupScannedFixture(t, a, current, cache); ok {
 		t.Fatal("new working snapshot still includes removed cache")
 	}
 	root := current.Tree.Node(current.Tree.Root())
@@ -338,7 +343,7 @@ func TestCleanupDoesNotReindexAReadersPublishedSnapshot(t *testing.T) {
 	if current.Meta.Dirs != held.Meta.Dirs-1 {
 		t.Errorf("cleanup kept old folder count: before=%d after=%d", held.Meta.Dirs, current.Meta.Dirs)
 	}
-	if _, ok := held.Tree.Lookup(cache); !ok {
+	if _, ok := lookupScannedFixture(t, a, held, cache); !ok {
 		t.Fatal("already-running response lost its published cache node")
 	}
 	if got := held.Tree.Node(id); got != node {

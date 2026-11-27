@@ -72,7 +72,7 @@ func TestPlanExecuteUpdatesTreeAndFindings(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 	last, _ := a.Last()
-	if _, ok := last.Tree.Lookup(filepath.Join(home, "w", "cache")); ok {
+	if _, ok := lookupScannedFixture(t, a, last, filepath.Join(home, "w", "cache")); ok {
 		t.Fatal("deleted folder still in the tree")
 	}
 	for _, f := range last.Findings {
@@ -147,7 +147,7 @@ func TestEmptyTrashRefreshesRecordedContentsAfterRefusalAndSuccess(t *testing.T)
 		t.Fatal(err)
 	}
 	for _, file := range []string{original, added} {
-		if _, ok := current.Tree.Lookup(file); !ok {
+		if _, ok := lookupScannedFixture(t, a, current, file); !ok {
 			t.Fatalf("current scan does not show kept item %q", file)
 		}
 		if _, err := os.Stat(file); err != nil {
@@ -157,7 +157,7 @@ func TestEmptyTrashRefreshesRecordedContentsAfterRefusalAndSuccess(t *testing.T)
 	updated := false
 	for _, f := range current.Findings {
 		if f.ID == "trash" {
-			id, ok := current.Tree.Lookup(trash)
+			id, ok := lookupScannedFixture(t, a, current, trash)
 			updated = ok && f.Bytes == current.Tree.Reclaimable(id) && f.Bytes >= 15<<20
 		}
 	}
@@ -172,7 +172,7 @@ func TestEmptyTrashRefreshesRecordedContentsAfterRefusalAndSuccess(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := current.Tree.Lookup(original); ok {
+	if _, ok := lookupScannedFixture(t, a, current, original); ok {
 		t.Fatal("the refreshed scan still shows emptied contents")
 	}
 	for _, f := range current.Findings {
@@ -435,14 +435,14 @@ func TestUndoRefreshesTheWorkingTreeAndFindings(t *testing.T) {
 	if held.Tree.Node(held.Tree.Root()) != before {
 		t.Fatal("restore changed an existing reader's snapshot")
 	}
-	if _, ok := held.Tree.Lookup(path); ok {
+	if _, ok := lookupScannedFixture(t, a, held, path); ok {
 		t.Fatal("restore mutated the pre-restore tree")
 	}
 	last, err := a.Last()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := last.Tree.Lookup(path); !ok {
+	if _, ok := lookupScannedFixture(t, a, last, path); !ok {
 		t.Fatal("restored file missing from working tree")
 	}
 	found := false
@@ -462,7 +462,7 @@ func TestUndoRefreshesTheWorkingTreeAndFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := saved.Tree.Lookup(path); !ok {
+	if _, ok := lookupScannedFixture(t, fresh, saved, path); !ok {
 		t.Fatal("restore tree not persisted")
 	}
 	a.mu.Lock()

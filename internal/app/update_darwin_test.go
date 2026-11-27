@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,93 @@ import (
 	"github.com/doguyilmaz/ebb/internal/sys"
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
+
+func TestIncrementalScanMapsDataVolumeEventsIntoShortSystemRoot(t *testing.T) {
+	a, fixture := testApp(t)
+	resolved, err := filepath.EvalSymlinks(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	display := a.Links.Display(resolved)
+	root := strings.TrimPrefix(display, "/private")
+	physical := a.Links.Real(display)
+	if root == display || physical == display {
+		t.Skip("fixture needs both the short system alias and the APFS data-volume spelling")
+	}
+	for _, path := range []string{root, physical} {
+		original, err := os.Stat(fixture)
+		alias, aliasErr := os.Stat(path)
+		if err != nil || aliasErr != nil || !os.SameFile(original, alias) {
+			t.Fatalf("fixture alias %s does not name source %s: %v %v", path, fixture, aliasErr, err)
+		}
+	}
+	ctx := context.Background()
+	before, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Tree.RootPath() != root || before.Meta.EventID == 0 || before.Meta.FSEvents == "" {
+		t.Fatalf("fixture did not record a short-path journal baseline: %+v", before.Meta)
+	}
+	set := newChanges(a.pathMapper(before.Tree.RootPath()), a.statePath(""))
+	set.good = before.Meta.EventID
+	write(t, filepath.Join(root, "docs", "new.bin"), 3<<20)
+	stream := &fakeStreams{scripts: []func(func([]fsevents.Event)) error{
+		func(deliver func([]fsevents.Event)) error {
+			deliver([]fsevents.Event{
+				{Path: filepath.Join(physical, "docs"), ID: before.Meta.EventID + 1},
+				{Flags: fsevents.HistoryDone, ID: before.Meta.EventID + 2},
+			})
+			return nil
+		},
+	}}
+	w := startWatcher(ctx, before.Tree.RootPath(), before.Meta.EventID, set, nil, stream.watch)
+	a.watch = w
+	t.Cleanup(func() { w.stop(); <-w.ended })
+
+	updated, err := a.Scan(ctx, ScanOptions{Root: root}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated.Meta.Incremental || updated.Meta.Changed != 1 || updated.Meta.Files != before.Meta.Files+1 {
+		t.Fatalf("acknowledged event did not reach the recorded tree: before=%+v after=%+v", before.Meta, updated.Meta)
+	}
+	full, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertMatchingScanTrees(t, updated.Tree, full.Tree)
+}
+
+func TestJournalPathMapperPreservesTreeSpellingAndFolderBoundary(t *testing.T) {
+	a, _ := testApp(t)
+	for _, test := range []struct {
+		root, event, want string
+	}{
+		{dataVolume, "/private/var/log", dataVolume + "/private/var/log"},
+		{"/tmp/example", "/System/Volumes/Data/private/tmp/example/sub", "/tmp/example/sub"},
+		{"/System/Volumes/Data/private/tmp/example", "/tmp/example/sub", "/System/Volumes/Data/private/tmp/example/sub"},
+		{"/tmp/example", "/private/tmp/example", "/tmp/example"},
+		{"/tmp/example", "/private/tmp/examples/sub", ""},
+		{"/tmp/example", "/private/tmp/example-other/sub", ""},
+	} {
+		got, found := a.pathMapper(test.root)(test.event)
+		if got != test.want || found != (test.want != "") {
+			t.Errorf("root %q event %q mapped to %q, %t; want %q", test.root, test.event, got, found, test.want)
+		}
+	}
+}
+
+func TestVirtualFilesystemRootDoesNotUseOneVolumeJournal(t *testing.T) {
+	a, _ := testApp(t)
+	r := &ScanResult{Tree: tree.New("/")}
+	r.Meta.EventID, r.Meta.FSEvents = 1, "fixture"
+	why := ""
+	a.SetChangesUnknownHandler(func(reason string) { why = reason })
+	if _, _, ok := a.changesSince(context.Background(), r, false, nil); ok || !strings.Contains(why, "more than one volume") {
+		t.Fatalf("virtual root needs a full scan, got %q (incremental %t)", why, ok)
+	}
+}
 
 func TestNativeJournalUpdateMatchesFullScan(t *testing.T) {
 	a, root := testApp(t)
@@ -93,7 +181,8 @@ func TestFailedUpdateKeepsThePublishedScan(t *testing.T) {
 	// This tests rollback/retry after a failed publication. Native journal
 	// delivery is allowed to miss the interactive deadline and fall back to a
 	// full scan, so use one acknowledged script rather than a guessed sleep.
-	set := newChanges(a.pathMapper(root), a.statePath(""))
+	recordedRoot := first.Tree.RootPath()
+	set := newChanges(a.pathMapper(recordedRoot), a.statePath(""))
 	set.good = first.Meta.EventID
 	eventRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -105,7 +194,7 @@ func TestFailedUpdateKeepsThePublishedScan(t *testing.T) {
 			return nil
 		},
 	}}
-	w := startWatcher(ctx, root, first.Meta.EventID, set, nil, stream.watch)
+	w := startWatcher(ctx, recordedRoot, first.Meta.EventID, set, nil, stream.watch)
 	a.watch = w
 	t.Cleanup(func() { w.stop(); <-w.ended })
 

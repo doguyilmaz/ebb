@@ -23,7 +23,7 @@ func TestLegacyReviewRechecksSyncAtPreparationApprovalAndExecution(t *testing.T)
 	}
 	synced := false
 	a.readReviewSyncScope = func(_ context.Context, observed string) bool {
-		if observed != root {
+		if observed != previous.Tree.RootPath() {
 			t.Fatalf("read unexpected scope %q", observed)
 		}
 		return synced

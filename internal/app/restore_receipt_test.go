@@ -45,7 +45,7 @@ func TestUndoRefreshesTheWorkingTreeAfterReceiptAppendFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := last.Tree.Lookup(path); !ok {
+	if _, ok := lookupScannedFixture(t, a, last, path); !ok {
 		t.Error("working tree still says the successfully restored file is missing")
 	}
 }

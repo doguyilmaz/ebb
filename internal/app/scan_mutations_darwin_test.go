@@ -37,10 +37,10 @@ func TestImmediateFileGrowthAndFolderRenameMatchAFullScan(t *testing.T) {
 	// Immediate scans may use the safe full fallback when native event delivery
 	// misses the interactive deadline. Fresh content is required either way;
 	// TestNativeJournalUpdateMatchesFullScan separately requires incrementality.
-	if _, found := again.Tree.Lookup(filepath.Join(root, "renamed docs")); !found {
+	if _, found := lookupScannedFixture(t, a, again, filepath.Join(root, "renamed docs")); !found {
 		t.Fatal("renamed folder missing")
 	}
-	if _, found := again.Tree.Lookup(filepath.Join(root, "docs")); found {
+	if _, found := lookupScannedFixture(t, a, again, filepath.Join(root, "docs")); found {
 		t.Fatal("old folder still present")
 	}
 	full, err := a.Scan(context.Background(), ScanOptions{Root: root, Full: true}, nil)
@@ -62,7 +62,7 @@ func TestImmediateFileGrowthAndFolderRenameMatchAFullScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, found := deleted.Tree.Lookup(large); found {
+	if _, found := lookupScannedFixture(t, a, deleted, large); found {
 		t.Fatal("deleted file still present")
 	}
 	if deleted.Tree.Node(deleted.Tree.Root()).Files != 1 {

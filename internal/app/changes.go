@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -311,18 +312,34 @@ func (w *watcher) sync(ctx context.Context) bool {
 	return false
 }
 
-// pathMapper turns FSEvents paths (firmlinked display form, /Users/…) into
-// the tree's form of the scanned root.
+// pathMapper accepts both recorded and resolved spellings of the source.
+// FSEvents may describe the same location through a short system alias or an
+// APFS firmlink. Pending changes always use the tree's original spelling.
 func (a *App) pathMapper(root string) func(string) (string, bool) {
-	ioRoot := root
-	if r, err := filepath.EvalSymlinks(root); err == nil {
-		ioRoot = r
+	normalize := a.Links.Real
+	if runtime.GOOS == "darwin" {
+		normalize = func(path string) string {
+			return a.Links.Real(macOSPrivatePath(path))
+		}
 	}
-	return func(p string) (string, bool) {
-		for _, c := range []string{p, a.Links.Real(p)} {
-			if rest, ok := strings.CutPrefix(c, ioRoot); ok && (rest == "" || rest[0] == '/') {
-				return root + rest, true
-			}
+	ioRoot := root
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		ioRoot = resolved
+	}
+	recorded, resolved := normalize(root), normalize(ioRoot)
+	recordedPrefix := strings.TrimSuffix(recorded, "/") + "/"
+	resolvedPrefix := strings.TrimSuffix(resolved, "/") + "/"
+	treePrefix := strings.TrimSuffix(root, "/") + "/"
+	return func(path string) (string, bool) {
+		path = normalize(path)
+		if path == recorded || path == resolved {
+			return root, true
+		}
+		if relative, ok := strings.CutPrefix(path, resolvedPrefix); ok {
+			return treePrefix + relative, true
+		}
+		if relative, ok := strings.CutPrefix(path, recordedPrefix); ok {
+			return treePrefix + relative, true
 		}
 		return "", false
 	}
@@ -457,6 +474,10 @@ func (a *App) rewatch(r *ScanResult) {
 	if a.watch != nil {
 		a.watch.stop()
 	}
+	if root == "/" {
+		a.watch = nil
+		return
+	}
 	a.watch = a.follow(a.watchCtx, root, a.cur.Meta.EventID, a.cur.Meta.FSEvents, &a.watchers)
 }
 
@@ -466,6 +487,12 @@ func (a *App) rewatch(r *ScanResult) {
 func (a *App) changesSince(ctx context.Context, last *ScanResult, gentle bool, pulse func(time.Duration)) (changeSet, *changes, bool) {
 	timing := timingForScan(ctx)
 	root := last.Tree.RootPath()
+	if root == "/" {
+		// The virtual filesystem root spans volumes. A single cursor and
+		// delivery marker cannot attest all namespaces reached by that scan.
+		a.fullScanNeeded("the filesystem root spans more than one volume")
+		return changeSet{}, nil, false
+	}
 	if last.Meta.EventID == 0 || last.Meta.FSEvents == "" {
 		a.fullScanNeeded("the last scan did not record where the volume's change history stood")
 		return changeSet{}, nil, false

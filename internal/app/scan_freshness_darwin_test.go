@@ -35,7 +35,7 @@ func TestImmediateIncrementalScanFindsANewFolder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, exists := updated.Tree.Lookup(folder); !exists {
+			if _, exists := lookupScannedFixture(t, a, updated, folder); !exists {
 				t.Fatalf("new folder missing: before=%+v after=%+v", baseline.Meta, updated.Meta)
 			}
 			if !checked {
@@ -99,7 +99,7 @@ func TestLiveImmediateIncrementalScanFindsANewFolder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, exists := updated.Tree.Lookup(folder); !exists {
+			if _, exists := lookupScannedFixture(t, a, updated, folder); !exists {
 				t.Fatalf("live new folder missing: before=%+v after=%+v", baseline.Meta, updated.Meta)
 			}
 			if !checked {

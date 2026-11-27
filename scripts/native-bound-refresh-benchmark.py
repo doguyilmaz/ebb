@@ -135,7 +135,10 @@ def main():
                 meta = last[name]
                 incremental = meta.get("incremental", False)
                 expected_incremental = name == "after" or args.both_incremental
-                if incremental != expected_incremental or incremental and not 0 < meta["changed"] < meta["dirs"]:
+                # The first replay can coalesce fixture creation into the
+                # root. Keep exact result checks and require a scoped walk
+                # for the measured edits after the warm-up.
+                if incremental != expected_incremental or (iteration > 0 and incremental and not 0 < meta["changed"] < meta["dirs"]):
                     raise RuntimeError(f"unexpected scan mode for {name}: {meta}")
                 if meta["files"] != args.folders + 1:
                     raise RuntimeError("file count disagrees with the fixture")
