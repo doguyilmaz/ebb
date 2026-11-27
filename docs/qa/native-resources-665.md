@@ -62,4 +62,16 @@ Two isolated 665 processes, including the warmup, were traced separately with `M
 | Root array stacks through `DiskMapNSView.retireAccessibility`, before → after | 0 → 3,034 | 0 → 3,199 |
 | Helper reported bytes after navigation | 48 | 48 |
 
-Both pre-navigation desktop checks already showed three AppIntents/LinkServices XPC roots. The post-navigation report also shows arrays created through AppKit accessibility teardown and attribute handling. The map stacks include `setInteractive` and AppKit associated-object replacement during the Accessibility action. The helper’s one XPC date object is allocated from the Go runtime initialization path. These counts scope the reproducible path. They do not establish behaviour during physical input, full VoiceOver use or other windows.
+Both pre-navigation desktop checks already showed three AppIntents/LinkServices XPC roots. The post-navigation report also shows arrays created through AppKit accessibility teardown and attribute handling. The map stacks include `setInteractive` and AppKit associated-object replacement during the Accessibility action. The helper’s one XPC date object is allocated from the Go runtime initialization path. Physical input, full VoiceOver use and other windows have separate acceptance scope.
+
+Two experiments kept the chart’s accessible children in Swift and provided them through AppKit’s getter. The second also disabled each retired element immediately and deferred its release to a later main-actor turn. Both passed signature checks, exposed branch buttons to a separate Accessibility client, and completed forty recorded page changes per run. The deferred implementation passed 71 focused chart tests, including queued and retained actions from an earlier map. Neither experiment showed a consistent reduction in reported desktop allocations. Both were reverted.
+
+| Allocation report | Warmup bytes, before → after | Repeat bytes, before → after |
+| --- | ---: | ---: |
+| 665 production | 18,816 → 403,296 | 19,056 → 407,376 |
+| 666 getter experiment | 12,784 → 402,880 | 12,720 → 389,856 |
+| 667 deferred release experiment | 19,008 → 407,328 | 19,056 → 407,328 |
+
+The getter is documented for custom AppKit views that expose virtual children. The trace still allocated arrays when AppKit destroyed retired elements outside its child-property setter. [Apple’s AppKit accessibility integration guide](https://developer.apple.com/documentation/accessibility/integrating-accessibility-into-your-app).
+
+A control attempted targeted keyboard shortcuts and pointer events without querying the Accessibility tree during the page changes. The capture did not observe the first Browse content change, so that run supplies no unobserved navigation or leak result. A successful physical-input control and VoiceOver replay are still needed to establish when the allocation growth occurs.
