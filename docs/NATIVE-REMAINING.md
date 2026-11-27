@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.477 /723** keeps the native location picker open while checking the selected identity just before a scan. A same-path replacement needs a fresh choice, while the original folder still completes a bound scan. The signed sandbox verifies both flows and preserves the earlier scan in the refused case. [Verification and provider limits](qa/native-picker-final-check-723.md).
+
 Checkpoint **0.8.476 /722** releases AppKit row focus before a covered Storage button is disabled. The mounted regression runs without the earlier AttributeGraph cycle, and the signed keyboard replay returns to the exact row or expanded map. [Diagnosis and verification](qa/native-storage-detail-focus-722.md).
 
 Checkpoint **0.8.475 /721** clearly names which selections a Cleanup review will include. The pane reviews its checked cleanup items. When Browse also has checks, the status bar names both sources for the combined review. The mounted tests retain the outline frame at both window sizes and appearances. Signed probes verify the exact scoped requests, approval, Trash and byte-for-byte restoration. [Verification and captures](qa/native-cleanup-review-scope-721.md).

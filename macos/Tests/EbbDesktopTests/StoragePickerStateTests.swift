@@ -79,6 +79,102 @@ final class StoragePickerStateTests: XCTestCase {
         await ReviewFixtureTransport.shared.unregister(token)
     }
 
+    func testScanConfirmationUsesThePreparedRootAndRejectsAnUnexpectedReplacement() async throws {
+        let token = "ebb.storage-confirm.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        let (client, session) = try client(token)
+        defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        state.selectedID = folder.id
+        let identity = "mac1:1:2:0:original"
+        let object = try XCTUnwrap(folder.objectIdentity)
+        let original = try JSONSerialization.data(withJSONObject: [
+            "path": folder.path, "identity": identity, "objectIdentity": object
+        ])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: original)
+        await state.inspectSelection(client: client)
+        let choice = try XCTUnwrap(state.preparedSelection(client: client))
+        let retired = try XCTUnwrap(state.scanAttempt(client: client))
+        state.selectedID = nil
+        state.selectedID = folder.id
+        await state.inspectSelection(client: client)
+        let stale = await state.confirmSelection(retired)
+        XCTAssertNil(stale)
+        XCTAssertEqual(state.preparedSelection(client: client), choice)
+        let attempt = try XCTUnwrap(state.scanAttempt(client: client))
+        let confirmed = await state.confirmSelection(attempt)
+        XCTAssertEqual(confirmed, choice)
+
+        let replacement = try JSONSerialization.data(withJSONObject: [
+            "path": folder.path, "identity": "mac1:1:3:0:replacement", "objectIdentity": object
+        ])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: replacement)
+        let current = try XCTUnwrap(state.scanAttempt(client: client))
+        let refused = await state.confirmSelection(current)
+        XCTAssertNil(refused)
+        XCTAssertNil(state.preparedSelection(client: client))
+        XCTAssertNil(state.selectedID)
+        XCTAssertEqual(state.phase.sources.last, folder)
+        XCTAssertEqual(state.actionMessage, "This location changed. Refresh and choose it again.")
+
+        let requests = await transport.requests(token)
+        let captures = requests.filter { $0.method == "POST" && $0.path == "/api/v1/storage/selection" }
+        XCTAssertEqual(captures.count, 4)
+        for capture in captures.suffix(2) {
+            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: capture.body) as? [String: Any])
+            XCTAssertEqual(body["path"] as? String, folder.path)
+            XCTAssertEqual(body["expectedRootIdentity"] as? String, identity)
+            XCTAssertEqual(body["expectedObjectIdentity"] as? String, object)
+            XCTAssertEqual(body["reportLocationReason"] as? Bool, true)
+        }
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["selection", "selection", "selection", "selection"])
+        await transport.unregister(token)
+    }
+
+    func testHeldScanConfirmationCannotOutliveSelectionConnectionOrPresentation() async throws {
+        for change in ["choose another", "connection", "eject", "dismiss"] {
+            let token = "ebb.storage-confirm-held.\(UUID())"
+            let transport = ReviewFixtureTransport.shared
+            await transport.register(token, reviews: [])
+            await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+            let (client, session) = try client(token)
+            defer { session.invalidateAndCancel() }
+            let state = StoragePickerState()
+            await state.load(client: client)
+            let optionalDisk = state.phase.sources.first { $0.path == "/Volumes/Studio Archive" }
+            let disk = try XCTUnwrap(optionalDisk)
+            state.selectedID = disk.id
+            let identity = try XCTUnwrap(disk.rootIdentity)
+            let observed = try JSONSerialization.data(withJSONObject: ["path": disk.path, "identity": identity])
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", data: observed)
+            await state.inspectSelection(client: client)
+            XCTAssertNotNil(state.preparedSelection(client: client))
+            let gate = await transport.hold(token, endpoint: "selection")
+            let selected = try XCTUnwrap(state.scanAttempt(client: client))
+            let attempt = Task { await state.confirmSelection(selected) }
+            await gate.waitUntilHeld()
+            XCTAssertTrue(state.checking)
+            XCTAssertNil(state.preparedSelection(client: client))
+            switch change {
+            case "choose another": state.selectedID = state.phase.sources.last?.id
+            case "connection": await state.load(client: nil)
+            case "eject": state.volumeUnmounted(at: disk.path)
+            default: state.invalidate()
+            }
+            await gate.release()
+            let result = await attempt.value
+            XCTAssertNil(result, change)
+            XCTAssertNil(state.preparedSelection(client: client), change)
+            XCTAssertFalse(state.checking, change)
+            await transport.unregister(token)
+        }
+    }
+
     func testOnlyAnOlderEndpointFallsBackToDisks() async throws {
         let token = "ebb.storage-fallback.\(UUID())"
         await ReviewFixtureTransport.shared.register(token, reviews: [])

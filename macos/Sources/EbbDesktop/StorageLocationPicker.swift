@@ -6,6 +6,7 @@ struct StorageLocationPicker: View {
     @ObservedObject var store: EbbStore
     @StateObject private var state = StoragePickerState()
     @State private var reload = UUID()
+    @State private var scanAttempt: StoragePickerState.ScanAttempt?
 
     private var locationAdvice: String? {
         state.actionMessage ?? (state.selectedID == nil ? store.liveScan.notice?.locationFailure?.advice : nil)
@@ -19,16 +20,25 @@ struct StorageLocationPicker: View {
             refresh: { reload = UUID() }, cancel: { store.showStoragePicker = false },
             chooseFolder: { store.pendingStorageAction = .chooseFolder; store.showStoragePicker = false },
             scan: {
-                guard let client = store.client, let selection = state.preparedSelection(client: client), !store.working else { return }
-                store.pendingStorageAction = .scan(selection, client)
-                store.showStoragePicker = false
+                guard !store.working else { return }
+                scanAttempt = state.scanAttempt(client: store.client)
             })
             .task(id: reload) {
                 await state.load(client: store.client)
                 if !Task.isCancelled { await state.inspectSelection(client: store.client) }
             }
             .task(id: state.selectedID) { await state.inspectSelection(client: store.client) }
+            .task(id: scanAttempt?.id) { [attempt = scanAttempt] in
+                guard let attempt, store.showStoragePicker, store.client === attempt.client, !store.working,
+                      let selection = await state.confirmSelection(attempt), !Task.isCancelled,
+                      store.showStoragePicker, store.client === attempt.client, !store.working,
+                      state.preparedSelection(client: attempt.client) == selection else { return }
+                store.pendingStorageAction = .scan(selection, attempt.client)
+                store.showStoragePicker = false
+            }
+            .onChange(of: state.selectedID) { _ in scanAttempt = nil }
             .onChange(of: store.client.map(ObjectIdentifier.init)) { _ in
+                scanAttempt = nil
                 state.invalidate(); reload = UUID()
             }
             .onReceive(StorageVolumeEvent.publisher(in: NSWorkspace.shared.notificationCenter)) { event in
