@@ -54,7 +54,13 @@ extension DiskMapNSView {
         }
         guard changed else { return }
         hover(part)
-        toolTip = part.map { "\($0.node.mapTitle) · \(DiskFormat.bytes(configuration?.unique == true ? $0.node.unique : $0.node.alloc))" + ($0.node.isMapSummary && showContents != nil ? " · Browse folder contents" : "") }
+        toolTip = part.map { part in
+            let bytes = configuration?.unique == true ? part.node.unique : part.node.alloc
+            let title = "\(part.node.mapTitle) · \(DiskFormat.bytes(bytes))"
+            if part.node.isMapSummary && showContents != nil { return title + " · Browse folder contents" }
+            if !rings, part.node.kind == 1 || part.node.kind == 2 { return title + "\n" + part.path }
+            return title
+        }
     }
 
     func region(at point: CGPoint) -> Int? {

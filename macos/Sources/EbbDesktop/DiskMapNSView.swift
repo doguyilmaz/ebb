@@ -35,6 +35,7 @@ final class DiskMapNSView: NSView {
     }
     var keyboardNavigation: KeyboardNavigation?
     private var layersByPath: [String: DiskMapLayer] = [:]
+    private var fileLabels = DiskMapFileLabels()
     private var renderedLayout: DiskMapLayoutKey?
     private var renderedInteractionRevision: Int?
     private var accessibleRegions: [DiskMapAccessibilityElement] = []
@@ -284,7 +285,10 @@ final class DiskMapNSView: NSView {
         ).height : 20
         let nameHeight: CGFloat = compact ? min(18, rect.height) : min(40, max(20, ceil(measured)))
         let label = shape.showNameText()
-        label.string = region.part.node.mapTitle; label.font = font; label.fontSize = fontSize
+        let node = region.part.node
+        label.string = rectangular && !wraps && (node.kind == 1 || node.kind == 2)
+            ? fileLabels.label(node.mapTitle, width: nameWidth, font: font) : node.mapTitle
+        label.font = font; label.fontSize = fontSize
         label.isWrapped = wraps
         label.truncationMode = rectangular ? .middle : .end
         label.foregroundColor = ink; label.contentsScale = scale; label.setAffineTransform(.identity)
@@ -353,6 +357,9 @@ final class DiskMapNSView: NSView {
             let value = DiskFormat.bytes(configuration?.unique == true ? region.part.node.unique : region.part.node.alloc)
             let hint = summary && enabled ? "Browse folder contents" : region.part.node.cleanupProtection?.title
             element.setAccessibilityLabel("\(region.part.node.mapTitle), \(value)" + (hint.map { ". " + $0 } ?? ""))
+            if configuration?.mode != .sunburst, region.part.node.kind == 1 || region.part.node.kind == 2 {
+                element.setAccessibilityHelp(region.part.path)
+            }
             element.setAccessibilityParent(self)
             element.setAccessibilityFrameInParentSpace(accessibilityParentFrame(region.shapeBounds))
             return element
@@ -393,6 +400,7 @@ final class DiskMapNSView: NSView {
         if let tracking { removeTrackingArea(tracking) }; tracking = nil
         for shape in regionLayers { shape.removeFromSuperlayer() }
         regionLayers = []; layersByPath = [:]; regions = []; configuration = nil; renderedLayout = nil
+        fileLabels = DiskMapFileLabels()
         hierarchy = DiskMapHierarchy()
         hovered = nil; toolTip = nil; keyboardNavigation = nil
         keyboardFocusOnLayout = nil
