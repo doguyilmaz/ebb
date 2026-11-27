@@ -20,7 +20,7 @@ struct PlanKeptLocationsView: View {
 
     let appLocations: [AppReviewLocation]
     var mode: Mode = .outsideReview
-    let onClose: () -> Void
+    var onClose: (() -> Void)? = nil
     @State private var query = ""
     @State private var expandedEvidence: Set<String> = []
     @FocusState private var backFocused: Bool
@@ -30,15 +30,17 @@ struct PlanKeptLocationsView: View {
         let visible = term.isEmpty ? appLocations : appLocations.filter { matches($0, term: term) }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: mode == .outsideReview ? 14 : 9) {
-                Button(action: onClose) {
-                    Label(mode == .outsideReview ? "Back to items" : "Back to files", systemImage: "chevron.left")
-                        .foregroundStyle(EbbTheme.tide)
-                        .padding(.horizontal, 7).frame(height: 26)
+                if let onClose {
+                    Button(action: onClose) {
+                        Label(mode == .outsideReview ? "Back to items" : "Back to files", systemImage: "chevron.left")
+                            .foregroundStyle(EbbTheme.tide)
+                            .padding(.horizontal, 7).frame(height: 26)
+                    }
+                    .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: backFocused))
+                    .focused($backFocused).modifier(QuietFocusStyle())
+                    .fixedSize(horizontal: mode == .selectionChanges, vertical: false)
                 }
-                .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: backFocused))
-                .focused($backFocused).modifier(QuietFocusStyle())
-                .fixedSize(horizontal: mode == .selectionChanges, vertical: false)
-                Text(mode == .outsideReview ? "Outside this review" : "Selections cleared").font(EbbTheme.heading)
+                Text(mode == .outsideReview ? (onClose == nil ? "Locations and reasons" : "Outside this review") : "Selections cleared").font(EbbTheme.heading)
                     .lineLimit(1).fixedSize(horizontal: mode == .selectionChanges, vertical: false)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -85,7 +87,7 @@ struct PlanKeptLocationsView: View {
             }
         }
         .foregroundStyle(EbbTheme.ink).background(EbbTheme.paper)
-        .onAppear { backFocused = true }
+        .onAppear { if onClose != nil { backFocused = true } }
     }
 
     private func groupHeading(_ title: String, count: Int) -> some View {

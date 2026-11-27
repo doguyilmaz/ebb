@@ -33,13 +33,13 @@ struct PlanReviewView: View {
     @FocusState private var focusedTrashResult: String?
     @State private var showingKeptCopies = false
     @FocusState private var duplicateScopeFocused: Bool?
-    @FocusState private var outsideAppReviewFocused: Bool
+    @State private var appReviewPage: PlanAppReviewPage?
+    @FocusState private var appReviewFocused: PlanAppReviewPage?
     @State private var showingExecutionIssue = false
 
     private enum Details {
         case item(Int)
         case trashResult(EbbCore.Operation, TrashOutcome)
-        case outsideAppReview
     }
 
     init(store: EbbStore, plan: Plan, approveOnly: Bool) {
@@ -67,12 +67,10 @@ struct PlanReviewView: View {
     private var locationIssue: SavedLocationIssue? {
         store.reviewLocationIssue(for: plan, observedIssue: savedLocationIssue)
     }
-    private var readingOutsideAppReview: Bool {
-        if case .outsideAppReview = details { return true }
-        return false
-    }
+    private var readingAppLocations: Bool { appReviewPage == .outside }
+    private var readingKeptLocations: Bool { showingKeptCopies || readingAppLocations }
     private var canOfferConfirmation: Bool {
-        !busy && !finished && !approvedElsewhere && !readingDetails && !showingKeptCopies && !store.cleaning && !invalidReview &&
+        !busy && !finished && !approvedElsewhere && !readingDetails && !readingKeptLocations && !store.cleaning && !invalidReview &&
             !sourceChanged && locationIssue == nil && !reviewExpired && !searchIsPending && actions.runnableCount > 0
     }
     private var canConfirm: Bool { canOfferConfirmation && (!plan.needsApproval || confirmed) }
@@ -127,16 +125,8 @@ struct PlanReviewView: View {
     var body: some View {
         ScrollViewReader { scroll in review(using: scroll) }
             .frame(width: 820, height: reviewHeight).font(.system(size: 14)).foregroundStyle(EbbTheme.ink)
-            .opacity(readingOutsideAppReview ? 0 : 1).allowsHitTesting(!readingOutsideAppReview)
-            .accessibilityHidden(readingOutsideAppReview)
-            .overlay {
-                if readingOutsideAppReview, let scope = plan.appReview {
-                    PlanKeptLocationsView(appLocations: scope.outside, onClose: closeDetails)
-                        .transition(.opacity)
-                }
-            }
             .background(EbbTheme.paper).buttonStyle(EbbButtonStyle())
-            .interactiveDismissDisabled(busy || readingDetails || showingKeptCopies || showingExecutionIssue)
+            .interactiveDismissDisabled(busy || readingDetails || readingKeptLocations || showingExecutionIssue)
             .task(id: expirationCheck) { await observeExpiration() }
             .onReceive(store.liveScan.$savedLocationIssue) { issue in
                 savedLocationIssue = issue
@@ -152,6 +142,7 @@ struct PlanReviewView: View {
                 if showingExecutionIssue { showingExecutionIssue = false }
                 else if readingDetails { closeDetails() }
                 else if showingKeptCopies { selectDuplicateScope(false) }
+                else if readingAppLocations { selectAppReviewPage(.items) }
                 else if !busy { dismiss() }
             }
     }
@@ -173,9 +164,9 @@ struct PlanReviewView: View {
                     if !finished, !approveOnly, let scope = plan.appReview {
                         PlanAppReviewHeader(scope: scope,
                             applicationItem: plan.items.first(where: { $0.path == scope.path }),
-                            unavailable: busy || readingDetails, focus: $outsideAppReviewFocused) {
-                            EbbMotion.disclose(reduceMotion: reduceMotion) { details = .outsideAppReview }
-                        }.accessibilityHidden(readingDetails)
+                            itemCount: plan.items.count, page: appReviewPage ?? .items,
+                            unavailable: busy || readingDetails, focus: $appReviewFocused,
+                            select: selectAppReviewPage).accessibilityHidden(readingDetails)
                     } else if !finished, let retainedApplication {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("The app stays installed. Review the selected data below.")
@@ -210,7 +201,7 @@ struct PlanReviewView: View {
                                       bytes: result?.freed ?? plan.bytes, completed: result != nil,
                                       jump: groupsActions && result == nil ? { action in
                                           EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
-                                      } : nil, jumpDisabled: busy || readingDetails || searching, unavailableActions: unavailableActions)
+                                      } : nil, jumpDisabled: busy || readingDetails || readingAppLocations || searching, unavailableActions: unavailableActions)
                 }
             }
             .padding(.horizontal, 24)
@@ -218,10 +209,10 @@ struct PlanReviewView: View {
             VStack(spacing: 0) {
                 ZStack {
                     items(matching: filter, searching: searching, scroll: scroll)
-                        .opacity(showingKeptCopies ? 0 : 1)
-                        .allowsHitTesting(!showingKeptCopies)
-                        .disabled(showingKeptCopies)
-                        .accessibilityHidden(showingKeptCopies)
+                        .opacity(readingKeptLocations ? 0 : 1)
+                        .allowsHitTesting(!readingKeptLocations)
+                        .disabled(readingKeptLocations)
+                        .accessibilityHidden(readingKeptLocations)
                     if showsDuplicateScopes {
                         DuplicatePlanKeptCopies(paths: plan.duplicateKeepPaths,
                                                 showsSearch: showsItemSearch || plan.duplicateKeepPaths.count > 12,
@@ -230,6 +221,13 @@ struct PlanReviewView: View {
                             .allowsHitTesting(showingKeptCopies)
                             .disabled(!showingKeptCopies)
                             .accessibilityHidden(!showingKeptCopies)
+                    }
+                    if appReviewPage != nil, let scope = plan.appReview {
+                        PlanKeptLocationsView(appLocations: scope.outside)
+                            .opacity(readingAppLocations ? 1 : 0)
+                            .allowsHitTesting(readingAppLocations)
+                            .disabled(!readingAppLocations)
+                            .accessibilityHidden(!readingAppLocations)
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -248,7 +246,7 @@ struct PlanReviewView: View {
                 case .trashResult(let operation, let outcome):
                     TrashResultDetails(operation: operation, outcome: outcome, onClose: closeDetails)
                         .transition(.opacity)
-                case .outsideAppReview, nil:
+                case nil:
                     EmptyView()
                 }
             }
@@ -301,6 +299,8 @@ struct PlanReviewView: View {
                 } else if showingKeptCopies {
                     Text(onlyTrash ? "These copies stay where they are. Open To Trash to review the copies that will move." :
                             "These copies stay where they are. Open In review to check the proposed actions.")
+                } else if readingAppLocations {
+                    Text("These locations stay in place. Return to Review items to confirm the proposed actions.")
                 } else if let note = actions.recoveryNote {
                     Text(note).foregroundStyle(actions.needsCaution ? EbbTheme.warning : EbbTheme.secondary)
                 } else {
@@ -314,7 +314,7 @@ struct PlanReviewView: View {
                     if !finished && !approvedElsewhere {
                         Toggle(actions.acknowledgement, isOn: $confirmed)
                             .toggleStyle(.checkbox).lineLimit(2)
-                            .disabled(busy || showingKeptCopies || reviewExpired || invalidReview || sourceChanged || locationIssue != nil || searchIsPending)
+                            .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || sourceChanged || locationIssue != nil || searchIsPending)
                     }
                     Spacer(minLength: 0)
                 }.frame(height: 36)
@@ -326,7 +326,7 @@ struct PlanReviewView: View {
                         .disabled(busy || invalidReview || !store.supportsReviewLifecycle)
                         .help("Forget this review. Files and your selections stay unchanged.")
                 }
-                if !finished && searchIsPending && !showingKeptCopies {
+                if !finished && searchIsPending && !readingKeptLocations {
                     Text("Checking hidden actions…").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                     clearItemSearch
                 } else if canOfferConfirmation, let filter, let scope = actionsOutsideSearch(filter) {
@@ -356,7 +356,7 @@ struct PlanReviewView: View {
                         .disabled(store.client !== resultClient)
                 }
                 if !finished && !approvedElsewhere {
-                    if actions.movesToTrash && !approveOnly && !searchIsActive && !showingKeptCopies {
+                    if actions.movesToTrash && !approveOnly && !searchIsActive && !readingKeptLocations {
                         confirmButton(actions).keyboardShortcut(.defaultAction)
                     } else {
                         confirmButton(actions)
@@ -523,7 +523,6 @@ struct PlanReviewView: View {
         switch previous {
         case .item(let index): focusedDetailButton = index
         case .trashResult(let operation, _): focusedTrashResult = operation.id
-        case .outsideAppReview: outsideAppReviewFocused = true
         case nil: break
         }
     }
@@ -531,6 +530,12 @@ struct PlanReviewView: View {
     private func selectDuplicateScope(_ kept: Bool) {
         showingKeptCopies = kept
         if !kept { duplicateScopeFocused = false }
+    }
+
+    private func selectAppReviewPage(_ page: PlanAppReviewPage) {
+        guard !busy, !readingDetails, page != (appReviewPage ?? .items) else { return }
+        appReviewPage = page
+        if page == .items { appReviewFocused = .items }
     }
 
     private func columnHeadings(showingResult: Bool) -> some View {

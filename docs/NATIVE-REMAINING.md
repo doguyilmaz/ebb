@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.472 /718** keeps the app, proposed outcome and confirmation footer visible while switching between planned items and protected or unselected locations. The mounted keyboard replay verifies fixed controls, restored search and scroll position and zero confirmation writes in the outside view. Signed helper tests verify exact review, Trash, Undo and configuration-reference paths. [Verification and comparison](qa/native-app-review-scopes-718.md).
+
 Checkpoint **0.8.471 /717** collects exact duplicate candidates directly from the recorded tree, with cancellation checks inside wide directories. The signed 55,279-directory comparison lowers the engine's median search from 16.47 to 10.33 ms and verifies saved-node equality, content digests, file stamps and Trash/Undo. The probe records per-operation helper resources and separate desktop and helper launch observations. [Measurements and comparison](qa/native-saved-scan-duplicates-717.md).
 
 Checkpoint **0.8.470 /716** adds a draggable Overlay in Similar images. The mounted comparison keeps the labels and divider control in place while both verified photos arrive. The signed helper refuses changed or retired pairs. [Verification and comparison](qa/native-photo-wipe-716.md). The [local comparison catalog](qa/native-comparison-catalog.md) preserves design families, reference pairs and the latest five Native builds.
@@ -780,6 +782,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 - [x] Build 569 uses the recorded scan path across supported macOS aliases. Verified reopening a 568 snapshot with no new scan, native chart cache reuse, small-file detail, refusal of custom aliases and preservation of the saved chart after a bound source is replaced. [Verification](qa/native-browse-path-aliases-569.md).
 
 ## 4. Apps, removal and reference parity — open
+
+- [x] Build 718 keeps both removal-review lists in the same native sheet. The protected-location view makes the effect and pending approval visible with confirmation disabled. Compact and long light/dark comparisons verify the decision layout and list continuity. [Verification and limits](qa/native-app-review-scopes-718.md).
 
 - [x] Build 692 makes matching app and service evidence searchable in the outside locations of a live app removal review. The signed replay and helper verify that both protected fixture locations stay outside its one bundle target. The overlap check's bench measures the size of the scope projection separately from scanning. [Verification and measurements](qa/native-app-review-evidence-692.md).
 

@@ -168,10 +168,10 @@ final class AppReviewPresentationTests: XCTestCase {
                 let (host, window) = AppLibraryFixture.mount(view, size: size,
                     appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
                 defer { window.contentView = nil }
-                let labels = [outcome, "Partial check", "1 outside this review", "File and location"]
+                let labels = [outcome, "Partial check", "Review items", "Outside this review", "File and location"]
                 let frames = try RenderedViewText.frames(in: host, labels: labels)
                 for label in labels { XCTAssertNotNil(frames[label], label) }
-                let outside = try XCTUnwrap(frames["1 outside this review"])
+                let outside = try XCTUnwrap(frames["Outside this review"])
                 XCTAssertLessThan(outside.maxX, size.width - 20)
                 XCTAssertLessThan(try XCTUnwrap(frames[outcome]).maxX, outside.minX)
                 let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first)
@@ -191,6 +191,118 @@ final class AppReviewPresentationTests: XCTestCase {
         let labels = ["Back to items", "Outside this review", "Copy location", kept.path, kept.reason]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertNotNil(frames[label], label) }
+    }
+
+    func testAppReviewSwitchesListsInPlaceAndKeepsConfirmationWithTheProposedItems() async throws {
+        let app = "/SampleDisk/Applications/Harbor Studio.app"
+        let protected = AppReviewLocation(path: "/SampleDisk/Library/Groups/Harbor Shared", reason: "Used by Harbor Archive.", disposition: "kept")
+        let skipped = AppReviewLocation(path: "/SampleDisk/Library/Preferences/Harbor Settings.plist", reason: "Left unchecked when review was prepared.", disposition: "unselected")
+        let scope = AppReviewScope(name: "Harbor Studio", path: app, applicationMissing: false, complete: true, outside: [protected, skipped])
+        let bundle = PlanItem(path: app, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        let items = [bundle] + (1...16).map {
+            PlanItem(path: "/SampleDisk/Studio Footage/Clip-\($0).mov", bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        }
+        let plan = Plan(id: "app-review-scope", created: "", expires: "2100-01-01T00:00:00Z", source: "native-apps",
+                        items: items, bytes: 69632, needsApproval: false, appReview: scope)
+        for scheme in [ColorScheme.light, .dark] {
+            let token = "app-review-scope-\(UUID())"
+            await ReviewFixtureTransport.shared.register(token, reviews: [PendingReview(plan: plan, state: "review")],
+                                                         execution: PlanResult(planId: plan.id, done: items.count))
+            addTeardownBlock { await ReviewFixtureTransport.shared.unregister(token) }
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [ReviewURLProtocol.self]
+            let session = URLSession(configuration: config)
+            defer { session.invalidateAndCancel() }
+            let store = EbbStore()
+            store.connection = .ready(try EbbClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:47439/api/v1")), token: token, session: session))
+            let (host, window) = AppLibraryFixture.mount(
+                PlanReviewView(store: store, plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                size: CGSize(width: 820, height: 640), appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let stableLabels = ["Review the removal", "The app moves to Trash", "Review later", "Move 17 items to Trash"]
+            let before = try RenderedViewText.frames(in: host, labels: stableLabels)
+            XCTAssertEqual(before.count, stableLabels.count)
+
+            try sendKey("2", code: 19, modifiers: .command, window: window)
+            try await Task.sleep(for: .milliseconds(20))
+            host.layoutSubtreeIfNeeded()
+            let protectedLabels = ["Locations and reasons", protected.reason, skipped.reason, "Kept by ebb", "Not selected"]
+            let outside = try RenderedViewText.frames(in: host, labels: stableLabels + protectedLabels + ["File and location"])
+            for label in protectedLabels { XCTAssertNotNil(outside[label], label) }
+            XCTAssertNil(outside["File and location"])
+            for label in stableLabels {
+                XCTAssertEqual(try XCTUnwrap(before[label]).midY, try XCTUnwrap(outside[label]).midY, accuracy: 2)
+            }
+            try sendKey("\r", code: 36, window: window)
+            try await Task.sleep(for: .milliseconds(20))
+            let writes = await ReviewFixtureTransport.shared.writes(token)
+            XCTAssertTrue(writes.isEmpty, "Return must not approve or execute from the excluded locations")
+
+            let outsideField = try searchField("Find locations or evidence", in: host)
+            try search("Harbor Archive", using: outsideField)
+            try sendKey("\u{1b}", code: 53, window: window)
+            try await Task.sleep(for: .milliseconds(20))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["File and location"])["File and location"])
+            let find = try searchField("Find a file or location", in: host)
+            try search("Studio Footage", using: find)
+            try await Task.sleep(for: .milliseconds(30))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["16 shown"])["16 shown"])
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first { view in
+                (view.documentView?.bounds.height ?? 0) > view.contentView.bounds.height + 32
+            })
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: 54))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            let offset = scroll.documentVisibleRect.minY
+            XCTAssertGreaterThan(offset, 20)
+            try await Task.sleep(for: .milliseconds(20))
+            XCTAssertEqual(scroll.documentVisibleRect.minY, offset, accuracy: 1, "The scroll position must settle before switching")
+            try sendKey("2", code: 19, modifiers: .command, window: window)
+            try await Task.sleep(for: .milliseconds(20))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(try searchField("Find locations or evidence", in: host).stringValue, "Harbor Archive")
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["1 of 2 locations"])["1 of 2 locations"])
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let file = "app-review-retained-locations-\(scheme == .dark ? "dark" : "light").png"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(file))
+            }
+            try sendKey("\u{1b}", code: 53, window: window)
+            try await Task.sleep(for: .milliseconds(20))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(try searchField("Find a file or location", in: host).stringValue, "Studio Footage")
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
+            XCTAssertEqual(scroll.documentVisibleRect.minY, offset, accuracy: 1)
+            try search("", using: find)
+            host.layoutSubtreeIfNeeded()
+            try sendKey("\r", code: 36, window: window)
+            for _ in 0..<50 {
+                if await ReviewFixtureTransport.shared.writes(token) == ["approve", "execute"], !store.cleaning { break }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            let controlWrites = await ReviewFixtureTransport.shared.writes(token)
+            XCTAssertEqual(controlWrites, ["approve", "execute"])
+        }
+    }
+
+    private func sendKey(_ key: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [], window: NSWindow) throws {
+        let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+        if modifiers == .command || code == 53 { XCTAssertTrue(window.performKeyEquivalent(with: event)) }
+        else { window.sendEvent(event) }
+    }
+
+    private func searchField(_ prompt: String, in host: NSView) throws -> NSSearchField {
+        try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first {
+            $0.placeholderAttributedString?.string == prompt
+        })
+    }
+
+    private func search(_ query: String, using field: NSSearchField) throws {
+        field.stringValue = query
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(field.action), to: field.target, from: field))
     }
 
     func testOutsideReviewSeparatesProtectionFromSelectionAndSearchesRecordedEvidence() throws {
