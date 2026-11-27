@@ -1,4 +1,5 @@
 #include "inspection_location_darwin.h"
+#include "scan_root_darwin.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -9,7 +10,7 @@
 
 /* Descriptor metadata only, including native File Provider sync-root flags.
    No file contents are opened for reading. A replaced parent link is refused. */
-int ebb_inspection_location_stat(const char *path, ebb_inspection_location *out) {
+int ebb_inspection_location_stat(const char *path, int bind_volume, ebb_inspection_location *out) {
     int fd = open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW_ANY);
     if (fd < 0) return errno;
     struct stat before;
@@ -28,6 +29,14 @@ int ebb_inspection_location_stat(const char *path, ebb_inspection_location *out)
         int err = errno;
         close(fd);
         return err;
+    }
+    unsigned char volume[16] = {0};
+    if (bind_volume) {
+        int result = ebb_read_volume_uuid(fd, volume);
+        if (result != 0) {
+            close(fd);
+            return result == EBB_SCAN_ROOT_NO_VOLUME_ID ? ENOTSUP : result;
+        }
     }
     close(fd);
     uint32_t length;
@@ -57,5 +66,6 @@ int ebb_inspection_location_stat(const char *path, ebb_inspection_location *out)
         .mode = before.st_mode, .flags = flags, .mount = (mount & DIR_MNTSTATUS_MNTPOINT) != 0,
         .owner = before.st_uid, .group = before.st_gid
     };
+    memcpy(out->volume, volume, sizeof volume);
     return 0;
 }

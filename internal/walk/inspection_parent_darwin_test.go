@@ -87,8 +87,8 @@ func TestInspectionParentStillRefusesNativeCloudAndDatalessFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, cloud := range []bool{false, true} {
-		stat := func(path string) (inspectionLocationStamp, error) {
-			s, err := inspectionLocationStat(path)
+		stat := func(path string, bindVolume bool) (inspectionLocationStamp, error) {
+			s, err := inspectionLocationProofStat(path, bindVolume)
 			if path == real {
 				if cloud {
 					s.extended |= efIsSyncRoot

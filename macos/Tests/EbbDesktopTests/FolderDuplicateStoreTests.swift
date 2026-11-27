@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import EbbCore
 import Foundation
@@ -7,6 +8,97 @@ import XCTest
 @MainActor
 final class FolderDuplicateStoreTests: XCTestCase {
     private let capabilities = ["independent-folder-duplicates-v1", "independent-folder-duplicate-removal-v1"]
+
+    func testAnUnmountKeepsFolderMatchesAndRevokesTheSearchAndReview() async throws {
+        let store = try await makeStore()
+        addTeardownBlock { await store.stop() }
+        let notifications = NotificationCenter()
+        store.observeStorageVolumes(notifications)
+        let mount = "/Volumes/Working Disk"
+        store.duplicateChoices.independentFolder = mount + "/Media"
+        let ready = try await search(store)
+        let group = try XCTUnwrap(ready.result.groups.first)
+        let keeper = try XCTUnwrap(group.copies.last?.path)
+        store.duplicateChoices.keep(keeper, in: group)
+        let command = try XCTUnwrap(store.duplicateSearchActions(minimum: 10).primary)
+
+        await notify(NSWorkspace.didUnmountNotification, mount: "/Volumes/Working", on: notifications)
+        XCTAssertEqual(store.folderDuplicateSearch.phase.ready?.id, ready.id)
+        await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+        XCTAssertNil(store.folderDuplicateSearch.phase.ready)
+        XCTAssertEqual(store.displayedDuplicates?.result, ready.result)
+        XCTAssertEqual(store.duplicateChoices.kept[group.id], keeper)
+        XCTAssertNil(store.duplicateSearchActions(minimum: 10).primary)
+
+        await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
+        XCTAssertNil(store.duplicateSearchActions(minimum: 10).primary)
+        await store.runDuplicateSearch(command)
+        await store.findDuplicates(minSize: 1 << 20)
+        await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
+        let searches = await DesktopTransport.shared.count("folders")
+        let plans = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(searches, 1)
+        XCTAssertEqual(plans, 0)
+
+        await store.folderDuplicateSearch.stop()
+        store.duplicateChoices.chooseIndependentFolder(ready.result.root)
+        XCTAssertNotNil(store.duplicateSearchActions(minimum: 10).primary)
+        await store.runDuplicateSearch(command)
+        let stillOneSearch = await DesktopTransport.shared.count("folders")
+        XCTAssertEqual(stillOneSearch, 1, "A captured command cannot restart after reselection at the same path")
+        let fresh = try await search(store)
+        XCTAssertNotEqual(fresh.id, ready.id)
+        XCTAssertTrue(store.duplicateChoices.kept.isEmpty)
+    }
+
+    func testAnOpenFolderReviewStopsBeforeSendingApprovalOnUnmount() async throws {
+        let store = try await makeStore()
+        addTeardownBlock { await store.stop() }
+        let notifications = NotificationCenter()
+        store.observeStorageVolumes(notifications)
+        let mount = "/Volumes/Working Disk"
+        let folder = mount + "/Media"
+        let expiry = Date.ISO8601FormatStyle().format(Date().addingTimeInterval(900))
+        let plan = Plan(id: "open-folder-review", created: "", expires: expiry, source: "ui", folderLocation: folder)
+        store.reviewPlan = plan
+        XCTAssertNil(store.reviewLocationIssue(for: plan, observedIssue: nil))
+        await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+        XCTAssertEqual(store.reviewLocationIssue(for: plan, observedIssue: nil), .searchFolderUnmounted(folder))
+        do {
+            _ = try await store.execute(plan, approveOnly: false)
+            XCTFail("The detached folder review must not ask for approval")
+        } catch PlanReviewError.location(let issue) {
+            XCTAssertEqual(issue, .searchFolderUnmounted(folder))
+        }
+        let approvals = await DesktopTransport.shared.count("approve")
+        let executions = await DesktopTransport.shared.count("execute")
+        XCTAssertEqual(approvals, 0)
+        XCTAssertEqual(executions, 0)
+    }
+
+    func testAReviewArrivingAfterFolderUnmountIsDiscarded() async throws {
+        let store = try await makeStore()
+        addTeardownBlock { await store.stop() }
+        let notifications = NotificationCenter()
+        store.observeStorageVolumes(notifications)
+        let mount = "/Volumes/Working Disk"
+        store.duplicateChoices.independentFolder = mount + "/Media"
+        let ready = try await search(store)
+        await DesktopTransport.shared.holdPlan()
+        let review = Task { await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), draft: store.duplicateChoices.reviewDraft) }
+        await DesktopTransport.shared.waitUntilHeld()
+        await notify(NSWorkspace.didUnmountNotification, mount: mount, on: notifications)
+        await DesktopTransport.shared.release()
+        await review.value
+        XCTAssertNil(store.reviewPlan)
+        let discarded = await DesktopTransport.shared.count("discard")
+        XCTAssertEqual(discarded, 1)
+    }
+
+    private func notify(_ name: Notification.Name, mount: String, on center: NotificationCenter) async {
+        center.post(name: name, object: nil, userInfo: [NSWorkspace.volumeURLUserInfoKey: URL(fileURLWithPath: mount)])
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+    }
 
     func testIndependentSearchWorksWithoutAScanAndSharedEventsCannotReplaceIt() async throws {
         let store = try await makeStore()

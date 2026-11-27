@@ -22,10 +22,11 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
     public let duplicateKeepPaths: [String]
     public let appReview: AppReviewScope?
     public let scanLocation: ScanLocation?
+    public let folderLocation: String?
 
     public init(id: String, created: String, expires: String, source: String, items: [PlanItem] = [], bytes: UInt64 = 0,
                 needsApproval: Bool = false, approved: Bool = false, duplicateKeepPaths: [String] = [], appReview: AppReviewScope? = nil,
-                scanLocation: ScanLocation? = nil) {
+                scanLocation: ScanLocation? = nil, folderLocation: String? = nil) {
         self.id = id
         self.created = created
         self.expires = expires
@@ -37,9 +38,10 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
         self.duplicateKeepPaths = duplicateKeepPaths
         self.appReview = appReview
         self.scanLocation = scanLocation
+        self.folderLocation = folderLocation
     }
 
-    private enum CodingKeys: String, CodingKey { case id, created, expires, source, items, bytes, needsApproval, approved, duplicateKeepPaths, appReview, scanLocation }
+    private enum CodingKeys: String, CodingKey { case id, created, expires, source, items, bytes, needsApproval, approved, duplicateKeepPaths, appReview, scanLocation, folderLocation }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,5 +56,6 @@ public struct Plan: Codable, Sendable, Equatable, Identifiable {
         duplicateKeepPaths = try decodeArray(String.self, from: c, forKey: .duplicateKeepPaths)
         appReview = try c.decodeIfPresent(AppReviewScope.self, forKey: .appReview)
         scanLocation = try c.decodeIfPresent(ScanLocation.self, forKey: .scanLocation)
+        folderLocation = try c.decodeIfPresent(String.self, forKey: .folderLocation)
     }
 }

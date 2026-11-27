@@ -20,9 +20,13 @@ final class DuplicateChoices: ObservableObject {
     @Published var order: DuplicateMatchOrder = .space
     @Published var scopePath: String?
     @Published var scopeRoot: String?
+    @Published private(set) var independentFolderDisconnected = false
     @Published var independentFolder: String? {
         didSet {
-            if oldValue != independentFolder { resetResultChoices() }
+            if oldValue != independentFolder {
+                independentFolderDisconnected = false
+                resetResultChoices()
+            }
         }
     }
     @Published var referencePath: String?
@@ -47,6 +51,24 @@ final class DuplicateChoices: ObservableObject {
     var resultFilter: DuplicateResultFilter { .init(query: filter, category: category, order: order) }
     var reviewDraft: DuplicateReviewDraft {
         .init(revision: resultRevision, filter: resultFilter, keepers: kept, skippedGroups: skippedGroups, leftCopies: leftCopies)
+    }
+
+    func markIndependentFolderUnmounted(at mount: String) -> Bool {
+        guard let folder = independentFolder, !independentFolderDisconnected,
+              DuplicateSearchScope.contains(folder, in: mount) else { return false }
+        independentFolderDisconnected = true
+        return true
+    }
+
+    func chooseIndependentFolder(_ folder: String) {
+        if independentFolder == folder {
+            if independentFolderDisconnected {
+                independentFolderDisconnected = false
+                resetResultChoices()
+            }
+        } else {
+            independentFolder = folder
+        }
     }
 
     func resetResultChoices(for result: DuplicateResult? = nil, replacing previous: DuplicateResult? = nil) {

@@ -25,6 +25,7 @@ func (p *Planner) PlanFolderDuplicates(ctx context.Context, proof *dupes.FolderS
 	if err == nil {
 		plan.NeedsApproval = true
 		plan.DuplicateKeepPaths = proof.RetainedPaths()
+		plan.FolderLocation = proof.RootPath()
 	}
 	return plan, err
 }

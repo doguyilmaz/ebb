@@ -13,3 +13,4 @@ enum {
 
 int ebb_scan_root_open(const char *path, int metadata_only);
 int ebb_scan_root_stat(int fd, ebb_scan_root *out);
+int ebb_read_volume_uuid(int fd, unsigned char volume[16]);

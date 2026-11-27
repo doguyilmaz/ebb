@@ -13,7 +13,7 @@ func (location InspectionLocation) ObservationRevision() string {
 		return ""
 	}
 	h := sha256.New()
-	h.Write([]byte("ebb-inspection-location-v1\x00"))
+	h.Write([]byte("ebb-inspection-location-v2\x00"))
 	var buffer [11 * 8]byte
 	writePath := func(path string) {
 		binary.LittleEndian.PutUint64(buffer[:8], uint64(len(path)))
@@ -34,6 +34,7 @@ func (location InspectionLocation) ObservationRevision() string {
 			binary.LittleEndian.PutUint64(buffer[index*8:], value)
 		}
 		h.Write(buffer[:])
+		h.Write(stamp.volume[:])
 	}
 	var digest [sha256.Size]byte
 	return hex.EncodeToString(h.Sum(digest[:0]))

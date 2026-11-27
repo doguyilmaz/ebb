@@ -931,6 +931,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 736 retains Exact copies matches when the selected independent folder's volume is removed. It retires the search, discards a review that returns late, and requires an explicit folder choice for fresh work. The helper checks the folder identity before approval. [Verification and limits](qa/native-folder-volume-disconnect-736.md).
+
 - [ ] Optional iCloud, Google Drive, Dropbox, Mega and other mounted provider/external locations.
 - [x] Build 693 shows read gaps separately from online-only counts and preserves them across a reconnect or a partial change check. An ordinary folder review keeps unread contents and their ancestor. An owned APFS fixture verifies the refusal, restored access and updated native coverage. [Verification and provider limits](qa/native-scan-read-coverage-693.md).
 - [x] Build 694 carries scan coverage into the expanded Storage details and qualifies the recorded size differences when either scan had gaps. History ties the notice to the selected From and To pair and retains the table frame across loading and swapping the pair. [Verification and remaining limits](qa/native-scan-comparison-coverage-694.md).

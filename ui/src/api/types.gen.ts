@@ -544,6 +544,7 @@ export interface Plan {
   duplicateKeepPaths?: string[] | null;
   appReview?: AppReviewScope | null;
   scanLocation?: PlanScanLocation | null;
+  folderLocation?: string;
 }
 
 export interface PendingPlans {

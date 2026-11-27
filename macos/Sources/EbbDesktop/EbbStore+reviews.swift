@@ -12,6 +12,10 @@ extension EbbStore {
     }
 
     func reviewLocationIssue(for plan: Plan, observedIssue: SavedLocationIssue?) -> SavedLocationIssue? {
+        if let folder = plan.folderLocation {
+            let isSelectedFolder = duplicateChoices.independentFolder == folder && duplicateChoices.independentFolderDisconnected
+            return disconnectedFolderReview == plan.id || isSelectedFolder ? .searchFolderUnmounted(folder) : nil
+        }
         guard let source = plan.scanLocation else { return nil }
         guard let saved = status?.last else { return .unavailable(source.path) }
         guard saved.root == source.path, saved.rootIdentity == source.identity else { return .changed(source.path) }

@@ -100,6 +100,29 @@ func TestFolderDuplicateReviewTrashAndUndoWithoutGlobalScan(t *testing.T) {
 	}
 }
 
+func TestFolderDuplicateApprovalRejectsMissingOrReplacedRoot(t *testing.T) {
+	a, req, paths := folderReviewFixture(t, false)
+	plan := readyFolderPlan(t, a, req)
+	root := filepath.Dir(paths[0])
+	detached := root + "-detached"
+	if err := os.Rename(root, detached); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Approve(plan.ID); !errors.Is(err, ErrFolderDuplicatesChanged) {
+		t.Errorf("missing root accepted approval: %v", err)
+	}
+	for _, path := range paths {
+		write(t, path, 2<<20)
+	}
+	if _, err := a.Approve(plan.ID); !errors.Is(err, ErrFolderDuplicatesChanged) {
+		t.Errorf("replacement root accepted approval: %v", err)
+	}
+	review, err := a.Review(plan.ID)
+	if err != nil || review.Plan.Approved {
+		t.Fatalf("invalid source changed approval state: %+v %v", review, err)
+	}
+}
+
 func editFolderCopy(t *testing.T, path string) {
 	t.Helper()
 	info, err := os.Stat(path)

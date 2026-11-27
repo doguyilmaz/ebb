@@ -192,6 +192,10 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 	defer access.Close()
 	a.mu.Lock()
 	entry := a.plans[id]
+	var folderProof *dupes.FolderSelection
+	if entry != nil {
+		folderProof = entry.folderDuplicates
+	}
 	a.mu.Unlock()
 	if entry != nil && entry.scanSource.path != "" {
 		current, err := a.last(ctx)
@@ -201,6 +205,10 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 		if err := a.verifyCleanupSource(ctx, entry.scanSource, current, onlyKeptOrManual(entry.plan.Items)); err != nil {
 			return nil, err
 		}
+	}
+	var folderLocationErr error
+	if folderProof != nil {
+		folderLocationErr = folderProof.RevalidateLocation(ctx)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -229,6 +237,12 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 	if e.folderOwner != nil {
 		if err := a.folderReviewOwnerLocked(e.folderOwner.state.ID, e.folderOwner); err != nil {
 			return nil, err
+		}
+		if e.folderDuplicates != folderProof {
+			return nil, clean.ErrExpired
+		}
+		if folderLocationErr != nil {
+			return nil, fmt.Errorf("%w: %v", ErrFolderDuplicatesChanged, folderLocationErr)
 		}
 	}
 	e.plan.Approved = true

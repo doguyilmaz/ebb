@@ -156,7 +156,10 @@ final class EbbStore: ObservableObject {
     let pdfSearch = ImageSearch()
     private var imageSearchChanges: AnyCancellable?
     private var folderDuplicateChanges: AnyCancellable?
-    @Published var reviewPlan: Plan?
+    @Published var reviewPlan: Plan? {
+        didSet { if oldValue?.id != reviewPlan?.id { disconnectedFolderReview = nil } }
+    }
+    @Published var disconnectedFolderReview: Plan.ID?
     @Published var reviewOnly = false
     @Published var cleaning = false
     @Published var loading = false
@@ -676,6 +679,7 @@ final class EbbStore: ObservableObject {
     func findDuplicates(minSize: UInt64, path: String? = nil, referencePath: String? = nil) async {
         guard !Task.isCancelled, let client, !working else { return }
         if let folder = duplicateChoices.independentFolder {
+            guard !duplicateChoices.independentFolderDisconnected else { return }
             guard supportsFolderDuplicates else { error = "Reconnect to an updated ebb engine to search a folder directly."; return }
             folderDuplicateSearch.search(.init(path: folder, minSize: referencePath == nil ? minSize : nil, referencePath: referencePath), client: client)
             return

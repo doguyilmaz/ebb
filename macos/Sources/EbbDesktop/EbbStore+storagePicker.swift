@@ -128,7 +128,12 @@ extension EbbStore {
     }
 
     private func volumeUnmounted(at mount: String) {
-        guard client != nil, mount.hasPrefix("/"), mount != "/",
+        guard mount.hasPrefix("/"), mount != "/" else { return }
+        if duplicateChoices.markIndependentFolderUnmounted(at: mount) { folderDuplicateSearch.cancel() }
+        if let plan = reviewPlan, let folder = plan.folderLocation, DuplicateSearchScope.contains(folder, in: mount) {
+            disconnectedFolderReview = plan.id
+        }
+        guard client != nil,
               scanRoots(in: status).contains(where: { contains($0, inVolume: mount) }) else { return }
         unmountedScanVolumes.insert(mount)
         if let saved = status?.last, saved.rootIdentity != nil, contains(saved.root, inVolume: mount) {

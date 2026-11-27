@@ -137,7 +137,9 @@ struct PlanReviewView: View {
             .task(id: expirationCheck) { await observeExpiration() }
             .onReceive(store.liveScan.$savedLocationIssue) { issue in
                 savedLocationIssue = issue
-                if store.reviewLocationIssue(for: plan, observedIssue: issue) != nil { confirmed = false }
+            }
+            .onChange(of: locationIssue) { issue in
+                if issue != nil { confirmed = false }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange).receive(on: DispatchQueue.main)) { _ in
                 expirationCheck &+= 1
@@ -343,7 +345,13 @@ struct PlanReviewView: View {
                 }
                 Spacer()
                 Button(finished || reviewExpired ? "Close" : "Review later") { dismiss() }.disabled(busy)
-                if locationIssue != nil && !finished {
+                if plan.folderLocation != nil && (locationIssue != nil || invalidReview) && !finished {
+                    Button("Back to Duplicates") {
+                        store.duplicateMode = .exact
+                        store.section = .duplicates
+                        dismiss()
+                    }.disabled(busy || store.working)
+                } else if locationIssue != nil && !finished {
                     Button("Choose location…") {
                         store.reviewLocationOwner = store.client
                         dismiss()
@@ -613,7 +621,8 @@ struct PlanReviewView: View {
         } catch EbbClientError.http(_, let message, let code) {
             error = message
             sourceChanged = code == "scan-location-changed" || code == "scan-location-protected"
-            invalidReview = ["no-plan", "plan-expired", "plan-finished", "plan-running"].contains(code ?? "")
+            invalidReview = ["no-plan", "plan-expired", "plan-finished", "plan-running",
+                             "folder-search-expired", "folder-duplicates-changed"].contains(code ?? "")
             await store.refreshReviews()
         } catch { self.error = error.localizedDescription }
     }

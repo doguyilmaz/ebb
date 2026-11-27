@@ -62,6 +62,48 @@ final class FolderDuplicateLayoutTests: XCTestCase {
         }
     }
 
+    func testUnmountOffersFolderChoiceAndKeepsTheNativeComparisonInPlace() async throws {
+        for dark in [false, true] {
+            let store = try OverviewFixture.store()
+            let client = FolderDuplicateFixtureClient()
+            let mountPath = "/Volumes/Field Archive"
+            let root = mountPath + "/Media"
+            let notifications = NotificationCenter()
+            store.observeStorageVolumes(notifications)
+            store.section = .duplicates
+            store.engineCapabilities = ["independent-folder-duplicates-v1", "independent-folder-duplicate-removal-v1"]
+            store.duplicateChoices.independentFolder = root
+            await store.folderDuplicateSearch.search(.init(path: root, minSize: 10_000_000), client: client).value
+            addTeardownBlock { await store.stop() }
+            let (host, window) = mount(store, width: 1112, dark: dark)
+            defer { window.contentView = nil }
+            let outline = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSOutlineView }.first)
+            let scroll = try XCTUnwrap(outline.enclosingScrollView)
+            let visibleFrame = scroll.convert(scroll.bounds, to: host)
+            let appearance = dark ? "dark" : "light"
+            try render(host, name: "folder-unmount-ready-\(appearance)")
+
+            let retired = expectation(description: "Folder search owner retired")
+            let observer = store.folderDuplicateSearch.$phase.sink { phase in
+                if case .stopped = phase { retired.fulfill() }
+            }
+            notifications.post(name: NSWorkspace.didUnmountNotification, object: nil,
+                               userInfo: [NSWorkspace.volumeURLUserInfoKey: URL(fileURLWithPath: mountPath)])
+            await fulfillment(of: [retired], timeout: 2)
+            observer.cancel()
+            host.layoutSubtreeIfNeeded()
+
+            let labels = ["Search folder disconnected", "Choose folder", "Earlier matches", "2 identical copies"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === outline })
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), visibleFrame)
+            XCTAssertFalse(store.working)
+            XCTAssertNil(store.duplicateSearchActions(minimum: 10).primary)
+            try render(host, name: "folder-unmount-recorded-\(appearance)")
+        }
+    }
+
     private func mount(_ store: EbbStore, width: Double, dark: Bool) -> (NSHostingView<some View>, NSWindow) {
         let (host, window) = AppLibraryFixture.mount(DuplicatesView(store: store).buttonStyle(EbbButtonStyle())
             .environment(\.colorScheme, dark ? .dark : .light).background(EbbTheme.paper), size: CGSize(width: width, height: 704))

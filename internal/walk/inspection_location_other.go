@@ -4,6 +4,6 @@ package walk
 
 import "errors"
 
-func inspectionLocationStat(string) (inspectionLocationStamp, error) {
+func inspectionLocationProofStat(string, bool) (inspectionLocationStamp, error) {
 	return inspectionLocationStamp{}, errors.New("native inspection ancestry is only available on macOS")
 }

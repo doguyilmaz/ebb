@@ -23,15 +23,22 @@ extension EbbStore {
             error = "Choose a folder inside \(DiskFormat.locationName(root ?? "this scan")), or scan the other location first."
             return
         }
-        if let reference = duplicateChoices.reference(for: contextRoot), !DuplicateSearchScope.contains(reference, in: path) {
+        let wasDisconnected = duplicateChoices.independentFolderDisconnected
+        let reference = wasDisconnected ? nil : duplicateChoices.reference(for: contextRoot)
+        if let reference, !DuplicateSearchScope.contains(reference, in: path) {
             error = "Choose a folder containing the selected file, or switch to All duplicates first."
             return
         }
         if supportsFolderDuplicates {
-            let reference = duplicateChoices.reference(for: contextRoot)
             await folderDuplicateSearch.stop()
-            guard self.client === client, section == .duplicates, !Task.isCancelled else { return }
-            duplicateChoices.independentFolder = path
+            guard self.client === client, section == .duplicates, !Task.isCancelled,
+                  duplicateChoices.independentFolder == originalFolder,
+                  duplicateChoices.independentFolderDisconnected == wasDisconnected else { return }
+            guard case .idle = folderDuplicateSearch.phase else {
+                error = "The earlier folder search could not be retired. Reconnect and choose the folder again."
+                return
+            }
+            duplicateChoices.chooseIndependentFolder(path)
             duplicateChoices.referenceRoot = path; duplicateChoices.referencePath = reference
         } else {
             duplicateChoices.scopeRoot = root

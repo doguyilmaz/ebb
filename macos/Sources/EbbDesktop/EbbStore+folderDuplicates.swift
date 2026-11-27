@@ -13,8 +13,13 @@ extension EbbStore {
     var duplicateSavedLocationIssue: SavedLocationIssue? {
         duplicateChoices.independentFolder == nil ? currentSavedLocationIssue : nil
     }
+    var duplicateFolderLocationIssue: SavedLocationIssue? {
+        guard duplicateChoices.independentFolderDisconnected, let folder = duplicateChoices.independentFolder else { return nil }
+        return .searchFolderUnmounted(folder)
+    }
     var duplicateReferenceSupported: Bool {
-        duplicateChoices.independentFolder == nil ? supportsReferenceDuplicates : supportsFolderDuplicates
+        duplicateChoices.independentFolder == nil ? supportsReferenceDuplicates :
+            supportsFolderDuplicates && !duplicateChoices.independentFolderDisconnected
     }
 
     private var duplicateSearchSource: DuplicateSearchSource? {
@@ -29,7 +34,9 @@ extension EbbStore {
         let result = displayedDuplicates?.result
         let selection = DuplicateSearchSelection(path: path, minimum: minimum, reference: duplicateChoices.reference(for: duplicateContextRoot))
         let recorded = result.flatMap(DuplicateSearchSelection.init)
-        let current = canSearch(selection, source: source) ? DuplicateSearchCommand(selection: selection, source: source, client: client) : nil
+        let folderRevision = duplicateChoices.independentFolder.map { _ in duplicateChoices.resultRevision }
+        let current = canSearch(selection, source: source) ? DuplicateSearchCommand(selection: selection, source: source, client: client,
+                                                                                     resultRevision: folderRevision) : nil
         let repeatLast = recorded.flatMap { saved in
             canSearch(saved, source: source) ? DuplicateSearchCommand(selection: saved, source: source, client: client,
                 resultRevision: duplicateChoices.resultRevision) : nil
@@ -51,7 +58,7 @@ extension EbbStore {
 
     private func canSearch(_ selection: DuplicateSearchSelection, source: DuplicateSearchSource) -> Bool {
         if case .disk = source, duplicateSavedLocationIssue != nil { return false }
-        if case .folder = source, !supportsFolderDuplicates { return false }
+        if case .folder = source, !supportsFolderDuplicates || duplicateChoices.independentFolderDisconnected { return false }
         guard source.contains(selection.path) else { return false }
         guard let reference = selection.target.reference else { return true }
         guard let path = DuplicateSearchScope.pathInScan(reference, root: selection.path) else { return false }
@@ -61,7 +68,7 @@ extension EbbStore {
     func useDiskScanForDuplicates() async {
         guard !working, let client, status?.last != nil else { return }
         await folderDuplicateSearch.stop()
-        guard self.client === client, !Task.isCancelled else { return }
+        guard self.client === client, !Task.isCancelled, case .idle = folderDuplicateSearch.phase else { return }
         duplicateChoices.independentFolder = nil
         duplicateChoices.scopePath = nil; duplicateChoices.scopeRoot = nil
         duplicateChoices.clearReference()
@@ -74,7 +81,8 @@ extension EbbStore {
             leaving: draft.leftCopies)
         guard selection.hasTargets else { return }
         if duplicateChoices.independentFolder != nil {
-            guard let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
+            guard !duplicateChoices.independentFolderDisconnected,
+                  let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
             await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection), duplicateDraft: draft)
         } else {
             await plan(.init(source: "ui", duplicates: selection), duplicateDraft: draft)

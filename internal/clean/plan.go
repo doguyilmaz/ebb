@@ -62,6 +62,7 @@ type Plan struct {
 	DuplicateKeepPaths []string          `json:"duplicateKeepPaths,omitempty"`
 	AppReview          *AppReviewScope   `json:"appReview,omitempty"`
 	ScanLocation       *PlanScanLocation `json:"scanLocation,omitempty"`
+	FolderLocation     string            `json:"folderLocation,omitempty"` // Display only. Execution verifies the private folder proof.
 }
 
 // PlanScanLocation describes the bound scan for display. Execution verifies the

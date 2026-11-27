@@ -107,6 +107,11 @@ func (p *FolderSelection) RetainedPaths() []string  { return slices.Clone(p.reta
 // only the derived extras and independently verifies their selected keepers.
 func (p *FolderSelection) RootPath() string { return p.root.Path() }
 
+// RevalidateLocation checks the folder identity without reopening its files.
+func (p *FolderSelection) RevalidateLocation(ctx context.Context) error {
+	return p.root.Revalidate(ctx)
+}
+
 // CheckTarget is repeated immediately before each action. Previously removed
 // extras need not exist, but this target and its keeper must both be unchanged.
 func (p *FolderSelection) CheckTarget(ctx context.Context, path string) error {
@@ -117,7 +122,7 @@ func (p *FolderSelection) CheckTarget(ctx context.Context, path string) error {
 	if !ok {
 		return errors.New("file is not an extra in this folder selection")
 	}
-	if err := p.root.Revalidate(ctx); err != nil {
+	if err := p.RevalidateLocation(ctx); err != nil {
 		return err
 	}
 	target := p.targets[n]

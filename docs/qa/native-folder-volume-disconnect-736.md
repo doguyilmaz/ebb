@@ -1,0 +1,17 @@
+# Retain independent duplicate matches after a volume disconnect
+
+Build **0.8.490 /736** takes macOS volume removal into account when Exact copies is searching a separately chosen folder. The view keeps the earlier matches, keeper and native comparison viewport. It shows **Search folder disconnected** and offers **Choose folder…** after the previous search has stopped. An unrelated mount path leaves the current choice alone.
+
+The disconnected selection disables new searches and new removal reviews. Reattachment at the same path leaves the choice pending. Choosing that folder explicitly after the earlier search retires clears the earlier draft. The next search establishes a new owner. A captured command from before reselection cannot start work against the new choice.
+
+The 735 tests reproduced an available search command after unplug and a review sheet opening from a response held until after unplug. In 736, the store rejects the command, discards that review and prevents the open sheet from sending approval when its folder disconnects. The plan's optional folder location supplies the scope for this presentation check. The helper revalidates the original directory identity before approval and still verifies the full selection before execution.
+
+An APFS pilot exposed reuse of the device and inode numbers after replacing a disk image at the same mount path. The preliminary approval check accepted the replacement. The location proof now reads the volume UUID on the same open metadata descriptor as the selected object. It includes the UUID in object, containment and observation checks. The metadata-only storage catalogue keeps its existing discovery probes. [Apple's descriptor attribute contract](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getattrlist.2).
+
+## Verification
+
+49 native XCTest cases and 23 Swift Testing cases passed across independent folder search, Browse and saved-disk connection, and review. The mounted light and dark comparison retained its native outline and viewport while showing the recovery controls. All 30 Go packages with tests passed. Focused location, app inspection and folder review races passed in the walk, app, apps and server packages. [Light and dark comparison](../../dist/native/Comparisons/735-736/folder-disconnect.html).
+
+The final signed helper used two owned APFS disk images with different UUIDs at the same mount point. The selected subfolder reused the earlier device and inode numbers. The held review could not be approved while the original volume was detached or after the replacement mounted. The previously approved plan returned the typed refusal before file operations on that replacement. After search retirement the old plan was unavailable. An explicit fresh search on the replacement produced an approvable review. Both images retained the original file hashes and the test generated no global scan. [Recorded APFS probe](native-folder-volume-disconnect-736.json).
+
+The package passed strict local signature verification. The packaged folder integration verified PNG and PDF previews, the keeper, Trash and Undo in an owned fixture. The packaged app inspection probe also passed including configuration references, removal and Undo. The native presentation tests inject a removal notification and the APFS probe exercises the helper separately. The Finder selection and live transitions on physical devices and cloud providers remain open. Independent search accepts a subfolder in the APFS fixture. Whole-disk search uses a saved disk scan.

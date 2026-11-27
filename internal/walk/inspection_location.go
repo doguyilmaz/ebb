@@ -27,6 +27,7 @@ type inspectionLocationStamp struct {
 	mode, flags       uint32
 	owner, group      uint32
 	extended          uint64
+	volume            [16]byte
 	mount             bool
 	size              int64
 	modified, changed int64
@@ -36,21 +37,25 @@ type inspectionLocationStamp struct {
 // a selected target is measured. Parent aliases may resolve within the local
 // namespace; their resolution and every ancestor identity are bound on reread.
 func ReadInspectionLocation(ctx context.Context, path string) (InspectionLocation, error) {
-	return readInspectionLocation(ctx, path, inspectionLocationStat)
+	return readInspectionLocation(ctx, path, inspectionLocationProofStat)
 }
 
 // ReadInspectionParent records an available parent namespace for an absent
 // child. It permits a containing volume root, follows/binds a parent alias and
 // ignores sibling-driven timestamps. It is never a selected removal target.
 func ReadInspectionParent(ctx context.Context, path string) (InspectionLocation, error) {
-	return readInspectionLocationWithPurpose(ctx, path, inspectionLocationStat, true)
+	return readInspectionLocationWithPurpose(ctx, path, inspectionLocationProofStat, true)
 }
 
-func readInspectionLocation(ctx context.Context, path string, stat func(string) (inspectionLocationStamp, error)) (InspectionLocation, error) {
+func inspectionLocationStat(path string) (inspectionLocationStamp, error) {
+	return inspectionLocationProofStat(path, false)
+}
+
+func readInspectionLocation(ctx context.Context, path string, stat func(string, bool) (inspectionLocationStamp, error)) (InspectionLocation, error) {
 	return readInspectionLocationWithPurpose(ctx, path, stat, false)
 }
 
-func readInspectionLocationWithPurpose(ctx context.Context, path string, stat func(string) (inspectionLocationStamp, error), parent bool) (InspectionLocation, error) {
+func readInspectionLocationWithPurpose(ctx context.Context, path string, stat func(string, bool) (inspectionLocationStamp, error), parent bool) (InspectionLocation, error) {
 	if err := ctx.Err(); err != nil {
 		return InspectionLocation{}, err
 	}
@@ -91,7 +96,7 @@ func readInspectionLocationWithPurpose(ctx context.Context, path string, stat fu
 		if len(proof.chain) == 256 {
 			return errors.New("inspection path has too many ancestors")
 		}
-		stamp, err := stat(current)
+		stamp, err := stat(current, first)
 		if err != nil {
 			return fmt.Errorf("verify inspection location: %w", err)
 		}
@@ -175,7 +180,10 @@ func (location InspectionLocation) Device() uint64 {
 }
 
 func (location InspectionLocation) SameObject(other InspectionLocation) bool {
-	return len(location.chain) > 0 && len(other.chain) > 0 && location.chain[0].device == other.chain[0].device && location.chain[0].inode == other.chain[0].inode
+	return len(location.chain) > 0 && len(other.chain) > 0 &&
+		location.chain[0].device == other.chain[0].device &&
+		location.chain[0].inode == other.chain[0].inode &&
+		location.chain[0].volume == other.chain[0].volume
 }
 
 func (location InspectionLocation) MatchesObject(device, inode uint64) bool {
@@ -186,6 +194,9 @@ func (location InspectionLocation) MatchesObject(device, inode uint64) bool {
 // contains a chosen alias would also remove that application path.
 func (location InspectionLocation) Contains(other InspectionLocation) bool {
 	if len(location.chain) == 0 || len(other.chain) == 0 {
+		return false
+	}
+	if location.Device() == other.Device() && location.chain[0].volume != other.chain[0].volume {
 		return false
 	}
 	for _, ancestor := range other.chain {

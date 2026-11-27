@@ -36,7 +36,7 @@ struct ExactDuplicatesView: View {
         let scope = DuplicateReviewScope(current, skipping: draft.skippedGroups, keeping: draft.keepers, leaving: draft.leftCopies)
         let changedCount = choices.changedMatches.isEmpty ? 0 : visible.lazy.filter { choices.changedMatches.contains($0.id) }.count
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
-        let locationIssue = store.duplicateSavedLocationIssue
+        let locationIssue = store.duplicateFolderLocationIssue ?? store.duplicateSavedLocationIssue
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
             independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil,
@@ -72,22 +72,25 @@ struct ExactDuplicatesView: View {
                 .background(EbbTheme.raised, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Results view")
-                if store.folderDuplicateSearch.isBusy {
+                if let locationIssue {
+                    Label(locationIssue.title, systemImage: "externaldrive.badge.exclamationmark")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
+                        .help(locationIssue.recoveryAdvice ?? locationIssue.root)
+                    if case .searchFolderUnmounted = locationIssue {
+                        Button("Choose folder…") { Task { await store.chooseDuplicateFolder() } }
+                            .fixedSize().disabled(store.working || choices.choosingFolder || store.client == nil)
+                    } else if locationIssue.canRecheck {
+                        SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation).fixedSize()
+                    } else {
+                        Button("Choose location…") { store.showStoragePicker = true }.fixedSize()
+                    }
+                } else if store.folderDuplicateSearch.isBusy {
                     FolderDuplicateProgressView(phase: store.folderDuplicateSearch.phase).frame(width: 300, alignment: .leading)
                 } else if store.busyAction == "Starting duplicate search…" {
                     ProgressView().controlSize(.small)
                     Text("Starting search…").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary)
                 } else if store.duplicateRunning {
                     DuplicateSearchProgress(state: store.liveOperations).frame(width: 240, alignment: .leading)
-                } else if let locationIssue {
-                    Label(locationIssue.title, systemImage: "externaldrive.badge.exclamationmark")
-                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
-                        .help(locationIssue.recoveryAdvice ?? locationIssue.root)
-                    if locationIssue.canRecheck {
-                        SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation).fixedSize()
-                    } else {
-                        Button("Choose location…") { store.showStoragePicker = true }.fixedSize()
-                    }
                 } else if let message = display?.error, !message.isEmpty {
                     Label("Search needs attention", systemImage: "exclamationmark.circle")
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.orange).lineLimit(1)
@@ -103,7 +106,8 @@ struct ExactDuplicatesView: View {
                 }
                 if let result, locationIssue != nil {
                     let record = DuplicateSearchRecord(result)
-                    Text("Saved matches").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
+                    Text(choices.independentFolderDisconnected ? "Earlier matches" : "Saved matches")
+                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                         .accessibilityLabel(record.title).help(record.detail)
                 } else if let result {
                     let record = DuplicateSearchRecord(result)
@@ -141,7 +145,7 @@ struct ExactDuplicatesView: View {
                 let result = request.result
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !presentation.updating && !store.working && review.canReview,
-                    canChangeReviewScope: !presentation.updating && !store.working,
+                    canChangeReviewScope: !presentation.updating && !store.working && locationIssue == nil,
                     updatingMatches: presentation.updating, filterHits: current.filterHits,
                     scanDetails: store.scanDetailsPresentation, supportsCopyReview: store.supportsDuplicateCopySelection) { group in
                         requestReview(presentation.reviewRequest, groups: [group.id], draft: draft)
@@ -175,7 +179,7 @@ struct ExactDuplicatesView: View {
                             startsCollapsed: request?.usesBackgroundFiltering == true, root: result?.root,
                             openComparison: { openComparison(presentation.reviewRequest) }, filterHits: current.filterHits,
                             supportsCopyReview: store.supportsDuplicateCopySelection,
-                            canChangeCopyReview: !presentation.updating && !store.working)
+                            canChangeCopyReview: !presentation.updating && !store.working && locationIssue == nil)
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -193,13 +197,14 @@ struct ExactDuplicatesView: View {
                     Text(presentation.updating ? "Updating matches…" : summary)
                         .font(EbbTheme.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                     let note = presentation.updating ? "Review is available when the matches are ready." :
-                        scopeNote(scope, changedCount: changedCount, filtered: resultFiltered, readiness: review)
+                        store.duplicateFolderLocationIssue?.recoveryAdvice ??
+                            scopeNote(scope, changedCount: changedCount, filtered: resultFiltered, readiness: review)
                     Text(note)
                         .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1).help(note)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if !comparison, !visible.isEmpty {
                     DuplicateReviewToggle(choices: choices, group: visible.first { $0.id == choices.selectedGroupID },
-                        enabled: !presentation.updating && !store.working)
+                        enabled: !presentation.updating && !store.working && locationIssue == nil)
                 }
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
                 if result != nil && !presentation.updating {

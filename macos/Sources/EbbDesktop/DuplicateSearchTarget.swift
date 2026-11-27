@@ -31,6 +31,6 @@ struct DuplicateSearchTarget: View {
                 }.labelsHidden().pickerStyle(.segmented).frame(width: 180)
             }
         }.font(.system(size: 13)).frame(maxWidth: reference == nil ? nil : 365, alignment: .leading)
-            .disabled(store.duplicateContextRoot == nil || store.working || choices.choosingFolder)
+            .disabled(store.duplicateContextRoot == nil || store.working || choices.choosingFolder || choices.independentFolderDisconnected)
     }
 }

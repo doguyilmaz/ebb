@@ -159,8 +159,8 @@ func TestInspectionLocationRefusesNativeCloudDatalessMountAndUnknownMetadata(t *
 	parent := filepath.Dir(resolved)
 	for _, kind := range []string{"cloud-ancestor", "dataless-ancestor", "target-mount", "unknown-ancestor", "ancestor-mount"} {
 		t.Run(kind, func(t *testing.T) {
-			proof, err := readInspectionLocation(context.Background(), path, func(current string) (inspectionLocationStamp, error) {
-				stamp, err := inspectionLocationStat(current)
+			proof, err := readInspectionLocation(context.Background(), path, func(current string, bindVolume bool) (inspectionLocationStamp, error) {
+				stamp, err := inspectionLocationProofStat(current, bindVolume)
 				if err != nil {
 					return stamp, err
 				}
@@ -207,13 +207,42 @@ func TestInspectionLocationCancellationAndInputBounds(t *testing.T) {
 	ctx, cancel = context.WithCancel(context.Background())
 	defer cancel()
 	calls := 0
-	if _, err := readInspectionLocation(ctx, path, func(current string) (inspectionLocationStamp, error) {
+	if _, err := readInspectionLocation(ctx, path, func(current string, bindVolume bool) (inspectionLocationStamp, error) {
 		calls++
-		stamp, err := inspectionLocationStat(current)
+		stamp, err := inspectionLocationProofStat(current, bindVolume)
 		cancel()
 		return stamp, err
 	}); !errors.Is(err, context.Canceled) || calls != 1 {
 		t.Fatalf("cancellation between native calls: %v calls=%d", err, calls)
+	}
+}
+
+func TestInspectionLocationDistinguishesVolumesWithTheSameObjectNumbers(t *testing.T) {
+	_, path := inspectionFixture(t)
+	ctx := context.Background()
+	observed, err := ReadInspectionLocation(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if observed.chain[0].volume == ([16]byte{}) {
+		t.Fatal("selected descriptor has no bound volume UUID")
+	}
+	replacement, err := readInspectionLocation(ctx, path, func(current string, bindVolume bool) (inspectionLocationStamp, error) {
+		stamp, err := inspectionLocationProofStat(current, bindVolume)
+		if bindVolume {
+			stamp.volume[0] ^= 1
+		}
+		return stamp, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replacement.SameObject(observed) || replacement.Contains(observed) ||
+		replacement.ObservationRevision() == observed.ObservationRevision() {
+		t.Fatal("a replacement volume matched the previous filesystem object")
+	}
+	if err := replacement.Revalidate(ctx); err == nil {
+		t.Fatal("provenance accepted a different volume UUID with the same object numbers")
 	}
 }
 
@@ -255,8 +284,8 @@ func TestInspectionLocationRetainsCloudNamespaceBeforeParentAliasResolution(t *t
 		t.Fatal(err)
 	}
 	chosen := filepath.Join(alias, filepath.Base(path))
-	if _, err := readInspectionLocation(context.Background(), chosen, func(current string) (inspectionLocationStamp, error) {
-		stamp, err := inspectionLocationStat(current)
+	if _, err := readInspectionLocation(context.Background(), chosen, func(current string, bindVolume bool) (inspectionLocationStamp, error) {
+		stamp, err := inspectionLocationProofStat(current, bindVolume)
 		if current == resolvedCloud {
 			stamp.extended |= efIsSyncRoot
 		}

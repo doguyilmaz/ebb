@@ -21,6 +21,11 @@ int ebb_scan_root_stat(int fd, ebb_scan_root *out) {
     if (fstat(fd, &st) != 0) return errno;
     if (!S_ISDIR(st.st_mode)) return ENOTDIR;
     if (st.st_flags & SF_DATALESS) return EBB_SCAN_ROOT_DATALESS;
+    *out = (ebb_scan_root){.device = st.st_dev, .inode = st.st_ino, .generation = st.st_gen};
+    return ebb_read_volume_uuid(fd, out->volume);
+}
+
+int ebb_read_volume_uuid(int fd, unsigned char volume[16]) {
     struct attrlist attrs = {0};
     attrs.bitmapcount = ATTR_BIT_MAP_COUNT;
     attrs.commonattr = ATTR_CMN_RETURNED_ATTRS;
@@ -38,7 +43,6 @@ int ebb_scan_root_stat(int fd, ebb_scan_root *out) {
     unsigned char nonzero = 0;
     for (int i = 0; i < 16; i++) nonzero |= data.uuid[i];
     if (!nonzero) return EBB_SCAN_ROOT_NO_VOLUME_ID;
-    *out = (ebb_scan_root){.device = st.st_dev, .inode = st.st_ino, .generation = st.st_gen};
-    memcpy(out->volume, data.uuid, sizeof out->volume);
+    memcpy(volume, data.uuid, sizeof data.uuid);
     return 0;
 }
