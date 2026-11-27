@@ -752,6 +752,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Three isolated pairs of 753 and 754 measure startup and short idle on the same 28-file saved scan. Opening-time ranges overlap, and the recorded source fingerprints and helper shutdown checks pass. The foreground probe stopped before input when a system notification overlapped the window. [Measurements and limits](qa/native-browse-map-readability-754.md#isolated-startup-and-idle-resources).
+
 - [x] Build 751 reuses one verified Similar PDFs reference raster across same-page candidate changes. In five paired 24-switch batches, native CPU medians were 62.1 and 47.3 ms. A live helper fixture verifies cache retirement and changed-file rejection. [Measurements and limits](qa/native-pdf-reference-reuse-751.md).
 
 - [x] Build 717 has stage-specific helper CPU, RSS, physical footprint, disk bytes and wakeup observations for exact copies, review, Trash and Undo. Signed paired workloads compare the complete saved nodes and restored files across three local APFS layouts. [Measurements and limits](qa/native-saved-scan-duplicates-717.md).

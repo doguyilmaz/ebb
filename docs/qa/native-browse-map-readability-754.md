@@ -18,7 +18,9 @@ The same Debug fixture sampled 2,000 synchronous actions per mode. This includes
 
 [Action chart](../../dist/native/Comparisons/753-754/map-action.html) · [Raw component timings](../../dist/native/Comparisons/753-754/component-timing.json)
 
-The final run passed 43 XCTest and 31 Swift Testing cases. The suite includes both appearances, color affinity, age-color restoration, compact-label bounds, contrast, map action retirement, and the measured navigation handoff to Contents.
+The focused run passed 43 XCTest and 31 Swift Testing cases. It covers both appearances, color affinity, age-color restoration, compact-label bounds, contrast, map action retirement, and the measured navigation handoff to Contents.
+
+The full Swift package run passed 1,171 XCTest and 356 Swift Testing cases. Seven opt-in XCTest cases were skipped. They require a visible-popover flag, an authored signed universal binary, or the separate owned-helper integration fixtures.
 
 ## Prepared package and foreground replay
 
@@ -27,3 +29,18 @@ Both prepared builds opened the same 25-file scan in isolated profiles, displaye
 The dedicated synthetic hover did not update the caption in this foreground replay. Mounted tests cover hover and exact item resolution. Physical trackpad input, frame pacing and release resource use remain open.
 
 [Foreground comparison](../../dist/native/Comparisons/753-754/map-comparison.html) · [Live verification results](../../dist/native/Comparisons/753-754/live-checks.json)
+
+## Isolated startup and idle resources
+
+Each prepared build ran three measured launches after one warmup on the same Mac14,9 with macOS 26.7.1 on AC power. The launches alternated order and opened the same 28-file saved scan with warm OS caches. Startup times use in-process application milestones. Idle resources came from a five-second sample after the startup settle period, without Accessibility polling.
+
+| Median measurement | Build 753 | Build 754 |
+| --- | ---: | ---: |
+| Workspace mounted | 397.6 ms | 415.5 ms |
+| Folder map mounted | 514.9 ms | 548.6 ms |
+| Desktop CPU time / RSS / physical footprint | 12.4 ms / 113.9 MiB / 37.8 MiB | 12.9 ms / 113.8 MiB / 37.8 MiB |
+| Helper CPU time / RSS / physical footprint | 1.9 ms / 22.1 MiB / 7.9 MiB | 0.8 ms / 22.4 MiB / 8.3 MiB |
+
+The launch ranges overlap. This small sample shows no dependable change in opening time. The helper exited after each run, and the source and saved scan fingerprints matched. A macOS notification window overlapped the app in the separate foreground trial, so that probe aborted before input. Sustained resource use, physical trackpad replay and display frame intervals remain open.
+
+[Raw samples and resource distributions](../../dist/native/Comparisons/753-754/startup-idle-resources.json)
