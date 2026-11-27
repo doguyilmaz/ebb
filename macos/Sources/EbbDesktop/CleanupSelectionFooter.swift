@@ -12,6 +12,9 @@ struct CleanupSelectionFooter: View {
 
     var body: some View {
         let hidden = selected.filter { !visibleIDs.contains($0.id) }.count
+        let cleanupOnly = !store.selectedPaths.isEmpty && !selected.isEmpty
+        let reviewTitle = cleanupOnly ? "Review \(selected.count.formatted()) cleanup \(selected.count == 1 ? "item" : "items")…" :
+            hidden > 0 && selected.count > 1 ? "Review all \(selected.count.formatted())…" : "Review selected…"
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
@@ -20,7 +23,7 @@ struct CleanupSelectionFooter: View {
                     if !store.selectedFindings.isEmpty {
                         Button("Clear") { store.selectedFindings.removeAll() }
                             .font(.system(size: 12)).buttonStyle(.borderless)
-                            .accessibilityLabel("Clear selection").help("Clear the checked cleanup items, including those outside this filter")
+                            .accessibilityLabel("Clear cleanup selection").help("Clear the checked cleanup items, including those outside this filter")
                     }
                 }
                 HStack(spacing: 8) {
@@ -43,7 +46,7 @@ struct CleanupSelectionFooter: View {
                     .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.client == nil || store.working)
             } else {
                 CleanupReviewButton(store: store, selection: CleanupReviewSelection(selected), scope: scope,
-                                    title: hidden > 0 && selected.count > 1 ? "Review all \(selected.count.formatted())…" : "Review selected…",
+                                    title: reviewTitle,
                                     checkedIDs: store.selectedFindings)
                     .buttonStyle(EbbButtonStyle(tone: .primary))
             }

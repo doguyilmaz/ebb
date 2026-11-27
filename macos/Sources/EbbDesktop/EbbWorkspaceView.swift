@@ -116,10 +116,14 @@ struct EbbWorkspaceView: View {
                     .disabled(!store.canReconnect)
             }
             ReviewQueueButton(store: store).fixedSize()
-            let selected = store.selectedPaths.count + store.selectedFindings.count
-            let reviewInPane = detailTarget != nil || store.displayedSection == .explore && store.expandedChart == nil
-            if selected > 0 && !reviewInPane {
-                selectedAction(count: selected)
+            let paths = store.selectedPaths.count
+            let findings = store.selectedFindings.count
+            let unavailable = savedLocationIssue.map { $0.root == store.status?.last?.root } ?? false
+            let cleanup = store.displayedSection == .findings
+            let reviewInPane = detailTarget != nil || store.displayedSection == .explore && store.expandedChart == nil ||
+                cleanup && paths == 0 && !unavailable
+            if paths + findings > 0 && !reviewInPane {
+                selectedAction(paths: paths, findings: findings, unavailable: unavailable)
             } else if let last = store.status?.last {
                 Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.caption).fixedSize()
                 Circle().fill(EbbTheme.line).frame(width: 3, height: 3)
@@ -130,19 +134,36 @@ struct EbbWorkspaceView: View {
             .overlay(alignment: .top) { WorkspaceDivider() }
     }
 
-    @ViewBuilder private func selectedAction(count: Int) -> some View {
-        let unavailable = savedLocationIssue.map { $0.root == store.status?.last?.root } ?? false
+    @ViewBuilder private func selectedAction(paths: Int, findings: Int, unavailable: Bool) -> some View {
+        let count = paths + findings
         if unavailable && store.displayedSection == .findings {
             Text("\(count.formatted()) selected · Saved scan").font(EbbTheme.caption).monospacedDigit()
+        } else if unavailable {
+            Button("Choose location…") { store.showStoragePicker = true }
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide)
+                .disabled(store.working || store.client == nil)
         } else {
-            Button(unavailable ? "Choose location…" : "Review \(count.formatted()) selected") {
-                if store.currentSavedLocationIssue != nil {
-                    store.showStoragePicker = true
-                } else {
-                    let request = store.cleanupSelection
-                    Task { await store.plan(request) }
+            let browseScope = "\(paths.formatted()) Browse \(paths == 1 ? "item" : "items")"
+            let cleanupScope = "\(findings.formatted()) cleanup \(findings == 1 ? "item" : "items")"
+            let combined = paths > 0 && findings > 0
+            let scope = combined ? browseScope + " · " + cleanupScope : paths > 0 ? browseScope : cleanupScope
+            HStack(spacing: 10) {
+                if combined {
+                    Text(scope).font(EbbTheme.caption).monospacedDigit().lineLimit(1).accessibilityHidden(true)
                 }
-            }.font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide).disabled(store.working)
+                Button(combined ? "Review all \(count.formatted()) selected…" : "Review \(scope)…") {
+                    guard let client = store.client else { return }
+                    let request = store.cleanupSelection
+                    Task {
+                        guard store.client === client, store.cleanupSelection == request, store.reviewPlan == nil,
+                              request.findingIds.isEmpty || store.canReviewCleanupFindings else { return }
+                        await store.plan(request)
+                    }
+                }.font(.system(size: 13, weight: .semibold)).foregroundStyle(EbbTheme.tide)
+                    .fixedSize().accessibilityValue(scope).accessibilityIdentifier("workspace.review-selection")
+                    .disabled(store.working || store.client == nil || store.reviewPlan != nil ||
+                              findings > 0 && !store.canReviewCleanupFindings)
+            }
         }
     }
 
