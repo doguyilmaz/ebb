@@ -51,7 +51,7 @@ struct EbbWorkspaceView: View {
             .environment(\.browseDetailDismiss, covered ? dismissNativeCover : nil)
             .overlay {
                 if let detailTarget {
-                    PathDetailView(store: store, target: detailTarget, openedByKeyboard: detailOpenedByKeyboard,
+                    PathDetailView(store: store, target: detailTarget, source: store.section, openedByKeyboard: detailOpenedByKeyboard,
                                    close: closeDetail).id(detailTarget.id)
                 }
             }
@@ -62,7 +62,7 @@ struct EbbWorkspaceView: View {
         if target != nil && detailTarget == nil {
             detailOpenedByKeyboard = NSApp.currentEvent?.type == .keyDown
             if let view = store.workspaceWindow?.firstResponder as? NSView,
-               view is NativeFileTableView || view is DiskMapNSView {
+               view is NativeFileTableView || view is DiskMapNSView || view is OverviewMapItemButton {
                 let branch = (view as? DiskMapNSView).flatMap { map in
                     map.hovered.map { map.regions[$0].part.hoverItem }
                 }
@@ -84,11 +84,12 @@ struct EbbWorkspaceView: View {
     private func closeDetail() {
         guard store.exploreState.detailTarget != nil else { return }
         let restore = returnDetailFocus
+        let source = store.section
         store.exploreState.detailTarget = nil
         if let restore {
             // Restore the AppKit responder after SwiftUI uncovers the workspace.
             DispatchQueue.main.async { [weak store] in
-                guard let store, store.section == .explore, store.exploreState.detailTarget == nil,
+                guard let store, store.section == source, store.exploreState.detailTarget == nil,
                       store.reviewPlan == nil else { return }
                 restore()
             }
@@ -116,8 +117,8 @@ struct EbbWorkspaceView: View {
             }
             ReviewQueueButton(store: store).fixedSize()
             let selected = store.selectedPaths.count + store.selectedFindings.count
-            let reviewsInBrowse = store.displayedSection == .explore && (store.expandedChart == nil || detailTarget != nil)
-            if selected > 0 && !reviewsInBrowse {
+            let reviewInPane = detailTarget != nil || store.displayedSection == .explore && store.expandedChart == nil
+            if selected > 0 && !reviewInPane {
                 selectedAction(count: selected)
             } else if let last = store.status?.last {
                 Text("\(last.files.formatted()) \(last.files == 1 ? "file" : "files")").font(EbbTheme.caption).fixedSize()

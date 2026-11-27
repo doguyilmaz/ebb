@@ -4,6 +4,7 @@ import SwiftUI
 struct PathDetailView: View {
     @ObservedObject var store: EbbStore
     let target: PathDetailTarget
+    let source: SidebarSection
     let openedByKeyboard: Bool
     let close: () -> Void
     private var path: String { target.path }
@@ -13,8 +14,9 @@ struct PathDetailView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TogglePaneButton(title: "Back to Browse", symbol: "chevron.left", focused: backFocused, action: close)
-                .focused($backFocused).keyboardShortcut(.cancelAction).accessibilityIdentifier("browse.close-path-detail")
+            TogglePaneButton(title: "Back to \(source.rawValue)", symbol: "chevron.left", focused: backFocused, action: close)
+                .focused($backFocused).keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(source == .overview ? "storage.close-path-detail" : "browse.close-path-detail")
                 .padding(.horizontal, 16)
             PathDetailPanel(store: store, state: state, path: path, layout: target.layout,
                 dismiss: close, retry: { revision += 1 }, review: prepareReview, recordedOnly: target.recordedItem != nil)
@@ -35,7 +37,7 @@ struct PathDetailView: View {
     private func prepareReview() {
         guard target.recordedItem == nil, let review = BrowseDetailReview(store: store, path: path) else { return }
         Task {
-            guard store.section == .explore, store.exploreState.detailTarget == target else { return }
+            guard store.section == source, store.exploreState.detailTarget == target else { return }
             await review.open(in: store)
         }
     }

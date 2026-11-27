@@ -102,14 +102,7 @@ struct DashboardMapView: View {
     }
 
     private func inspect(_ path: String, root: DiskNode, source: SavedScanSource) {
-        let target = PathDetailTarget(path: path, root: root, base: snapshot.root)
-        let folder = FolderBreadcrumb.parent(path: path, root: snapshot.root) ?? snapshot.root
-        Task {
-            guard canNavigate(source) else { return }
-            await store.openFolder(folder)
-            guard source.owns(store), !Task.isCancelled, store.section == .explore,
-                  store.pendingFolderPath == folder || store.path == folder else { return }
-            store.exploreState.detailTarget = target
-        }
+        guard canNavigate(source) else { return }
+        store.exploreState.detailTarget = PathDetailTarget(path: path, root: root, base: snapshot.root)
     }
 }

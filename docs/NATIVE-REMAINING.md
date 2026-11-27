@@ -2,6 +2,8 @@
 
 Authoritative remaining-work index, November 18, 2026. Preserve this list across sessions; update evidence and status in place. A focused fix does not complete its parent workstream. Earlier requirements remain in NATIVE-REDESIGN.md and detailed feature boundaries in NATIVE-COVERAGE.md; this index does not replace or narrow them.
 
+Checkpoint **0.8.434 /680** keeps file details in their original Storage map. The signed app verified exact-file review and Discard, return to both map layouts and normal Browse navigation from a folder. [Verification and limits](qa/native-storage-file-detail-680.md).
+
 Checkpoint **0.8.433 /679** opens a task search from the selected Quick Actions group. A signed foreground replay verified direct PDF task navigation and the return to an existing Files search, including opening the exact selected copy. [Verification and limits](qa/native-quick-action-task-search-679.md).
 
 Checkpoint **0.8.432 /678** reports observed online-only file and folder counts in Scan details. The signed app replay verifies the coverage explanation and the scanner tests verify local allocation, skipped directories and saved metadata. [Verification and resource measurements](qa/native-online-only-scan-678.md).
@@ -477,6 +479,7 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 ## 1. UI and UX — open
 
 - [ ] Verify the whole first-use journey as a product. Use the same local fixture to open ebb, find why a disk is full, inspect a folder, review an item and return to the same context. Compare the native window at minimum and default sizes in light and dark, during updates as well as at rest. Check that the next decision, source, expected effect and recovery are visible where they are needed. Replace the primary web screenshot on the product page with this real native journey when the corresponding package is ready to distribute. [Product direction](NATIVE-REDESIGN.md#product-direction).
+- [x] Build 680 keeps the normal or expanded Storage chart open behind exact file details. The signed flow verifies review, discard and return without changing the data. Mounted tests verify unchanged chart geometry and restored native focus. [Verification and limits](qa/native-storage-file-detail-680.md).
 - [x] Build 617 displays permanent deletion, Trash and app-tool proposals as distinct rows in Clean up. The mounted mixed-finding fixture fits both appearances. Two native runs inspect another checked item and return to the original recorded path and Locations tab. [Evidence](qa/native-cleanup-decision-summary-617.md).
 - [x] Build 623 filters the outline by proposed action and keeps review admission tied to the full checked selection. Two native passes verify the exact mixed review and independent checked-view filter. [Verification](qa/native-cleanup-action-filter-623.md).
 - [x] Build 624 gives the removal consequence priority in narrow Cleanup rows. The safety category remains readable on a second line when needed, and the checked outline refreshes its reviewable size. [Verification](qa/native-cleanup-row-caption-624.md).

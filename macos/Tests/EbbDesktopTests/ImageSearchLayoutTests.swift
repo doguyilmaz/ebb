@@ -182,18 +182,24 @@ final class ImageSearchLayoutTests: XCTestCase {
                 choices: choices, owner: ImageSearch(), reveal: { _ in }).buttonStyle(EbbButtonStyle()).background(EbbTheme.paper),
                 size: CGSize(width: 852, height: 470), appearance: NSAppearance(named: appearance))
             defer { window.contentView = nil }
-            let first = try RenderedViewText.frames(in: host, labels: ["Candidate", "Candidate 1 of 2", "Page 1 of 12"])
-            XCTAssertNotNil(first["Candidate 1 of 2"])
+            let first = try RenderedViewText.frames(in: host, labels: ["Candidate 1 of 2", "Page 1 of 12"])
+            let candidateCount = try XCTUnwrap(first["Candidate 1 of 2"])
+            // Take only letters from the unchanged prefix. Vision can report
+            // different substring boxes for the two complete counter strings.
+            let candidatePrefix = CGRect(x: candidateCount.minX, y: candidateCount.minY,
+                                         width: candidateCount.width * 0.36, height: candidateCount.height)
+                .insetBy(dx: -4, dy: -3)
+            let originalCandidate = try RenderedViewPixels.bytes(in: host, region: candidatePrefix)
             let pageRegion = try XCTUnwrap(first["Page 1 of 12"]).insetBy(dx: -3, dy: -3)
             let originalPage = try RenderedViewPixels.bytes(in: host, region: pageRegion)
             choices.stepCandidate(forward: true, in: projection)
             host.layoutSubtreeIfNeeded()
-            let next = try RenderedViewText.frames(in: host, labels: ["Candidate", "Candidate 2 of 2", "Page 1 of 12"])
+            let next = try RenderedViewText.frames(in: host, labels: ["Candidate 2 of 2", "Page 1 of 12"])
             let candidate = try XCTUnwrap(next["Candidate 2 of 2"])
             let page = try XCTUnwrap(next["Page 1 of 12"])
             XCTAssertLessThan(candidate.maxX, page.minX)
-            // Compare a fixed word's painted origin across the two ordinals.
-            XCTAssertEqual(try XCTUnwrap(next["Candidate"]).minX, try XCTUnwrap(first["Candidate"]).minX, accuracy: 2)
+            XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: candidatePrefix) == originalCandidate,
+                          "The candidate label must stay in place when its ordinal changes")
             XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: pageRegion) == originalPage,
                           "The page readout must not move when the largest-change shortcut appears")
             XCTAssertTrue(host.bounds.contains(page))
@@ -227,7 +233,8 @@ final class ImageSearchLayoutTests: XCTestCase {
         choices.selectPDFPage(7, in: original)
         host.layoutSubtreeIfNeeded()
         let before = try RenderedViewText.frames(in: host, labels: ["Page 7 of 12"])
-        XCTAssertNotNil(before["Page 7 of 12"])
+        let pageRegion = try XCTUnwrap(before["Page 7 of 12"]).insetBy(dx: -5, dy: -3)
+        let originalPage = try RenderedViewPixels.bytes(in: host, region: pageRegion)
         let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }.first)
         let scroll = try XCTUnwrap(table.enclosingScrollView)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: table.rect(ofRow: 22).minY + 7))
@@ -242,7 +249,8 @@ final class ImageSearchLayoutTests: XCTestCase {
         let earlier = "Earlier"
         let changedOptions = try RenderedViewText.frames(in: host, labels: [earlier, "Page 7 of 12", "Compare PDFs"])
         for label in [earlier, "Page 7 of 12", "Compare PDFs"] { XCTAssertNotNil(changedOptions[label], label) }
-        XCTAssertEqual(changedOptions["Page 7 of 12"], before["Page 7 of 12"])
+        XCTAssertTrue(try RenderedViewPixels.bytes(in: host, region: pageRegion) == originalPage,
+                      "Changing options must keep the displayed page readout in place")
         XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
         XCTAssertEqual(scroll.contentView.bounds.minY, offset, accuracy: 1)
         XCTAssertTrue(owner.canLoadPreviews(for: original.id))

@@ -128,7 +128,77 @@ final class BrowsePathWorkspaceTests: XCTestCase {
         await store.stop()
     }
 
-    private func makeStore(root: String) throws -> EbbStore {
+    func testStorageFileDetailsReturnToTheSameMapInBothLayouts() async throws {
+        let name = "Final-v12-" + String(repeating: "Đặng-東京-", count: 9) + ".bin"
+        let path = "/SampleDisk/" + name
+        let tree = """
+        {"path":"/SampleDisk","root":{"id":0,"name":"SampleDisk","kind":0,"alloc":8192,"unique":8192,"files":2,"children":[
+          {"id":1,"name":"\(name)","kind":1,"alloc":4096,"unique":4096,"files":1},
+          {"id":2,"name":"Archive","kind":0,"alloc":4096,"unique":4096,"files":1}]}}
+        """
+        for expanded in [false, true] {
+            await DesktopTransport.shared.reset()
+            let store = try makeStore(root: "/SampleDisk", section: .overview)
+            store.overviewSlice = try JSONDecoder().decode(DiskSlice.self, from: Data(tree.utf8))
+            store.expandedChart = expanded ? .overviewMap : nil
+            let size = expanded ? CGSize(width: 1380, height: 900) : CGSize(width: 1200, height: 740)
+            let (host, window) = try mount(store, mode: .sunburst, size: size, dark: !expanded)
+            defer { window.contentView = nil }
+            let views = AppLibraryFixture.views(host)
+            let map = try XCTUnwrap(views.compactMap { $0 as? DiskMapNSView }.first { $0.isInteractive })
+            let chartFrame = map.convert(map.bounds, to: host)
+            let windowFrame = window.frame
+            let builds = map.geometryBuilds
+            let source: NSView
+            let selectedRegion = try XCTUnwrap(map.regions.firstIndex { $0.part.path == path })
+            if expanded {
+                source = map
+                XCTAssertTrue(window.makeFirstResponder(source))
+                map.highlight(selectedRegion, animated: false, controlsCursor: false)
+                XCTAssertTrue(map.handleKey(try key(in: window, code: 36, text: "\r")))
+            } else {
+                let row = try XCTUnwrap(views.compactMap { $0 as? OverviewMapItemButton }.first { $0.part.path == path })
+                source = row
+                XCTAssertTrue(window.makeFirstResponder(source))
+                row.performClick(nil)
+            }
+
+            XCTAssertEqual(store.section, .overview)
+            XCTAssertEqual(store.exploreState.detailTarget?.path, path)
+            XCTAssertNil(store.pendingFolderPath)
+            await settle(host) {
+                !map.isInteractive && (try? RenderedViewText.frames(in: host, labels: ["Copy location"]))?["Copy location"] != nil
+            }
+            XCTAssertFalse(map.isInteractive)
+            let detail = try RenderedViewText.frames(in: host, labels: ["Back to Storage", "Copy location", "Add to cleanup"])
+            for label in ["Back to Storage", "Copy location", "Add to cleanup"] {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(detail[label], label)))
+            }
+            let treeReads = await DesktopTransport.shared.count("tree")
+            XCTAssertEqual(treeReads, 0)
+
+            window.sendEvent(try key(in: window, code: 53, text: "\u{1b}"))
+            await settle(host) {
+                store.exploreState.detailTarget == nil && map.isInteractive && window.firstResponder === source &&
+                    (!expanded || map.hovered == selectedRegion)
+            }
+            XCTAssertNil(store.exploreState.detailTarget)
+            XCTAssertTrue(window.firstResponder === source)
+            XCTAssertTrue(map.isInteractive)
+            XCTAssertEqual(map.convert(map.bounds, to: host), chartFrame)
+            XCTAssertEqual(window.frame, windowFrame)
+            XCTAssertEqual(map.geometryBuilds, builds)
+            XCTAssertEqual(store.expandedChart, expanded ? .overviewMap : nil)
+            if expanded { XCTAssertEqual(map.hovered, selectedRegion) }
+
+            store.exploreState.detailTarget = PathDetailTarget(path: path)
+            store.section = .explore
+            XCTAssertNil(store.exploreState.detailTarget, "Explicitly switching sections should retire the open Storage detail")
+            await store.stop()
+        }
+    }
+
+    private func makeStore(root: String, section: SidebarSection = .explore) throws -> EbbStore {
         let store = try OverviewFixture.store()
         store.status = Status(version: "1.0.0", scan: .init(running: false),
             last: Meta(id: "owned", time: "2026-11-15T12:00:00Z", root: root), defaultRoot: root,
@@ -137,7 +207,7 @@ final class BrowsePathWorkspaceTests: XCTestCase {
         store.connection = .ready(try client())
         store.engineCapabilities = ["directory-list-v1", "browse-review-scan-v1"]
         store.supportsReviewLifecycle = true
-        store.section = .explore
+        store.section = section
         return store
     }
 

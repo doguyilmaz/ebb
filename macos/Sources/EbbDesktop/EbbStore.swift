@@ -31,9 +31,9 @@ final class EbbStore: ObservableObject {
         didSet {
             guard oldValue != section else { return }
             expandedChart = nil
+            if exploreState.detailTarget != nil { exploreState.detailTarget = nil }
             if section != .explore {
                 exploreState.mapFocusRequest = nil
-                exploreState.detailTarget = nil
             }
             cancelPageLoad()
             if section != .explore { pendingFolderPath = nil }
