@@ -3,7 +3,7 @@ import SwiftUI
 struct BrewOperationStatus: View {
     @ObservedObject var state: BrewState
     let unavailable: String?
-    let showPackage: () -> Void
+    let showPackage: (String) -> Void
     @State private var showError = false
 
     var body: some View {
@@ -20,7 +20,7 @@ struct BrewOperationStatus: View {
                     .accessibilityLabel(state.statusDetail)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if let package = state.operationPackage, state.selected?.id != package.id {
-                Button("View package", action: showPackage).buttonStyle(.borderless)
+                Button("View package") { showPackage(package.id) }.buttonStyle(.borderless)
                     .foregroundStyle(EbbTheme.tide).help(package.name)
             }
             if let phase = state.phase {

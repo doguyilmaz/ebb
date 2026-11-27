@@ -17,6 +17,7 @@ final class BrewState: ObservableObject {
     @Published private(set) var phase: BrewExecutionPhase?
     @Published private(set) var noticeDetail = "Review each change before it runs."
     @Published private(set) var hasUnreadResult = false
+    @Published private(set) var operationRevealRequest: UUID?
     @Published private(set) var notice = "Read Homebrew to see what’s installed on this Mac."
     @Published private(set) var inventoryNeedsRefresh = false
     @Published var review: BrewReview?
@@ -76,6 +77,19 @@ final class BrewState: ObservableObject {
     }
 
     func installedPackage(_ id: String) -> BrewPackage? { inventory?.packages.first { $0.id == id } }
+
+    func showOperationPackage(_ id: String) {
+        guard operationPackage?.id == id else { return }
+        selectedID = id
+        operationRevealRequest = listing.contains { $0.id == id } ? UUID() : nil
+    }
+
+    func takeOperationRevealRequest() -> UUID? {
+        guard let request = operationRevealRequest else { return nil }
+        operationRevealRequest = nil
+        guard let id = selectedID, operationPackage?.id == id, listing.contains(where: { $0.id == id }) else { return nil }
+        return request
+    }
 
     func revealSelection() {
         if filter != .all { filter = .all }
@@ -195,6 +209,7 @@ final class BrewState: ObservableObject {
         guard !isRunning, !Task.isCancelled else { return }
         cancelReview()
         let id = UUID(); owner = id; phase = nil; error = nil; hasUnreadResult = false
+        if operationRevealRequest != nil { operationRevealRequest = nil }
         operationPackage = reviewed?.package ?? package ?? verification?.package
         activePackageName = operationPackage?.name
         packageResultHeading = nil

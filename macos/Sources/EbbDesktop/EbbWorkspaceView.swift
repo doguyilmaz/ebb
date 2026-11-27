@@ -177,15 +177,14 @@ private struct WorkspaceStatusLocation: View {
             if let activity {
                 Text(activity).monospacedDigit().help(activePath ?? "")
             } else if store.brewState.work != nil {
-                Button(store.brewState.statusTitle) { store.section = .homebrew }.help("Show the active Homebrew operation")
+                brewActivityLink(active: true)
             } else if let work = store.backgroundItemsState.work {
                 Button(work.title) { store.section = .background }.help("Show the active helper request")
             } else if store.folderDuplicateSearch.isBusy {
                 Button("Finding duplicates · " + (store.duplicateSearchPath.map(DiskFormat.locationName) ?? "Selected folder")) { store.section = .duplicates }
                     .help("Show the active folder search")
             } else if store.brewState.hasUnreadResult && store.section != .homebrew && !store.working {
-                Button(store.brewState.notice) { store.section = .homebrew }
-                    .help("Show the Homebrew result: " + store.brewState.noticeDetail)
+                brewActivityLink(active: false)
             } else {
                 Text(statusLocation).help(statusPath ?? "")
             }
@@ -195,6 +194,31 @@ private struct WorkspaceStatusLocation: View {
         }.font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
             .onAppear { loadingGate.update(loading: store.loading) }
             .onChange(of: store.loading) { loadingGate.update(loading: $0) }
+    }
+
+    private func brewActivityLink(active: Bool) -> some View {
+        let state = store.brewState
+        let package = state.operationPackage
+        let activity = state.packageActivity
+        let title = active ? state.statusTitle : state.notice
+        let detail = active ? state.statusDetail : state.noticeDetail
+        let destination = package.map { "Show Homebrew package \($0.name)" } ?? "Show Homebrew"
+        return Button {
+            if let package { state.showOperationPackage(package.id) }
+            store.section = .homebrew
+        } label: {
+            if let activity, let package {
+                HStack(spacing: 5) {
+                    Text(activity.title).fixedSize()
+                    Text("·").accessibilityHidden(true)
+                    Text(verbatim: package.name).truncationMode(.middle)
+                }
+                .accessibilityLabel("\(activity.title) · \(package.name)")
+            } else {
+                Text(title)
+            }
+        }
+        .help("\(destination)\n\(title)\n\(detail)")
     }
 
     private var activePath: String? {

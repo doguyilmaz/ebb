@@ -29,7 +29,7 @@ struct BrewView: View {
                     .disabled(!allowed || state.inventoryNeedsRefresh)
             }.padding(.horizontal, 24).frame(height: 78)
             VStack(spacing: 0) {
-                BrewOperationStatus(state: state, unavailable: unavailable, showPackage: showOperationPackage)
+                BrewOperationStatus(state: state, unavailable: unavailable, showPackage: state.showOperationPackage)
                 WorkspaceDivider()
                 HStack(spacing: 0) {
                     packageList.frame(width: 345)
@@ -41,12 +41,16 @@ struct BrewView: View {
             }.modifier(StorageWorkspacePanel())
                 .padding(.horizontal, StorageWorkspaceLayout.inset)
                 .padding(.bottom, StorageWorkspaceLayout.bottomInset)
-        }.onAppear { state.acknowledgeResult() }
+        }.onAppear {
+            state.acknowledgeResult()
+            revealOperationPackage()
+        }
             .task(id: store.status?.sandboxed) {
                 guard store.status?.sandboxed == false else { return }
                 await state.loadInstallations()
             }
             .onChange(of: state.hasUnreadResult) { if $0 { state.acknowledgeResult() } }
+            .onChange(of: state.operationRevealRequest) { if $0 != nil { revealOperationPackage() } }
     }
 
     private var inventoryAction: String {
@@ -54,12 +58,8 @@ struct BrewView: View {
         return state.inventory == nil ? "Read inventory" : "Read again"
     }
 
-    private func showOperationPackage() {
-        guard let package = state.operationPackage else { return }
-        state.selectedID = package.id
-        if state.listing.contains(where: { $0.id == package.id }) {
-            listRevealRequest = UUID()
-        }
+    private func revealOperationPackage() {
+        if let request = state.takeOperationRevealRequest() { listRevealRequest = request }
     }
 
     private var packageList: some View {

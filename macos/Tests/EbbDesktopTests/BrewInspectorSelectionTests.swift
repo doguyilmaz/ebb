@@ -6,6 +6,58 @@ import XCTest
 
 @MainActor
 final class BrewInspectorSelectionTests: XCTestCase {
+    func testOperationLinkFollowsTheReviewedPackageWithoutChangingTheFilter() async throws {
+        let inventory = try BrewFixture.inventory(count: 8, long: true)
+        let updated = try BrewFixture.inventory(count: 8, long: true, firstVersions: ["2.0.0"])
+        let gate = ReviewResponseGate(endpoint: "apply")
+        let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) },
+                              performWithProgress: { _, progress in
+            await progress(.applying)
+            await gate.pause("apply")
+            return updated
+        })
+        let store = BrewFixture.store(state)
+        store.section = .settings
+        let size = CGSize(width: 1050, height: 740)
+        let (host, window) = AppLibraryFixture.mount(EbbWorkspaceView(store: store), size: size)
+        defer { window.contentView = nil }
+        await state.read()
+        let package = try XCTUnwrap(state.listing.first { $0.token == "studio/tools/tool-0" })
+        let other = try XCTUnwrap(state.listing.first { $0.id != package.id })
+        await state.prepare(package)
+        let review = try XCTUnwrap(state.review)
+        let task = Task { await state.perform(review) }
+        await gate.waitUntilHeld()
+        host.layoutSubtreeIfNeeded()
+        let footer = CGRect(x: 0, y: host.isFlipped ? size.height - 36 : 0, width: size.width, height: 36)
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Updating"], region: footer)["Updating"])
+
+        state.selectedID = other.id
+        state.showOperationPackage(other.id)
+        XCTAssertEqual(state.selected?.id, other.id)
+        XCTAssertNil(state.takeOperationRevealRequest())
+        state.showOperationPackage(package.id)
+        XCTAssertEqual(state.selected?.id, package.id)
+        XCTAssertNotNil(state.takeOperationRevealRequest())
+        XCTAssertNil(state.takeOperationRevealRequest(), "A later visit must not replay the scroll")
+
+        state.showOperationPackage(package.id)
+        state.selectedID = other.id
+        XCTAssertNil(state.takeOperationRevealRequest(), "A selection change cancels the pending reveal")
+        await gate.release()
+        await task.value
+        host.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Updated"], region: footer)["Updated"])
+
+        state.showOperationPackage(package.id)
+        XCTAssertEqual(state.selected?.id, package.id)
+        XCTAssertEqual(state.selected?.installed, ["2.0.0"])
+        XCTAssertTrue(state.selectedOutsideResults)
+        XCTAssertEqual(state.filter, .updates)
+        XCTAssertFalse(state.listing.contains { $0.id == package.id })
+        XCTAssertNil(state.takeOperationRevealRequest(), "A filtered package must not scroll the list")
+    }
+
     func testExplicitPackageRevealScrollsToAnOffscreenRowOnlyOnce() async throws {
         let state = BrewFixture.state(try BrewFixture.inventory(count: 80))
         await state.read()
