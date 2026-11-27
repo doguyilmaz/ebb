@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 from urllib.parse import quote
 
 
@@ -14,14 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 CATALOG = DIST / "Compare Apps"
 ARCHIVED = "04 Arşivdeki Native"
+PAIRS = "05 Önce ve sonra"
 
 
 def link(path, label):
     return f'<a href="{quote(path)}">{escape(label)}</a>'
 
 
-def copy_shortcut(row, label):
-    path = escape(str(DIST / row["shortcut"]))
+def copy_path(path, label):
+    path = escape(str(path))
     return f'<button type="button" data-path="{path}">{escape(label)}</button>'
 
 
@@ -56,6 +58,45 @@ def app_rows(index):
     return rows
 
 
+def pair_folder(before, after):
+    if any(not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", build) for build in (before, after)):
+        raise ValueError(f"Invalid build numbers for Finder pair: {before}, {after}")
+    return CATALOG / PAIRS / f"{before}-{after}"
+
+
+def sync_pair_shortcuts(index, apps, check):
+    folders = {}
+    for pair in index["comparisons"]:
+        before, after = str(pair["before"]), str(pair["after"])
+        folder = pair_folder(before, after)
+        folders[folder] = {
+            folder / f'{prefix} · {Path(apps[build]["shortcut"]).name}': DIST / apps[build]["app"]
+            for prefix, build in (("Önce", before), ("Sonra", after))
+        }
+
+    for folder in (CATALOG / PAIRS, *folders):
+        if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
+            raise ValueError(f"Cannot use as a Finder pair folder: {folder}")
+    for folder, shortcuts in folders.items():
+        for shortcut in shortcuts:
+            if shortcut.exists() and not shortcut.is_symlink():
+                raise ValueError(f"Cannot replace an existing file with a shortcut: {shortcut}")
+        if folder.exists() and set(folder.glob("*.app")) - shortcuts.keys():
+            raise ValueError(f"Unexpected app in Finder pair: {folder}")
+    for folder, shortcuts in folders.items():
+        if not check:
+            folder.mkdir(parents=True, exist_ok=True)
+        for shortcut, bundle in shortcuts.items():
+            target = os.path.relpath(bundle, folder)
+            if shortcut.is_symlink() and os.readlink(shortcut) == target:
+                continue
+            if check:
+                raise ValueError(f"Finder pair shortcut needs regeneration: {shortcut}")
+            if shortcut.is_symlink():
+                shortcut.unlink()
+            shortcut.symlink_to(target, target_is_directory=True)
+
+
 def pair_rows(index, apps):
     rows = []
     for pair in reversed(index["comparisons"]):
@@ -87,9 +128,8 @@ def pair_rows(index, apps):
 <li data-search="{search}">
   <div><strong>{escape(name)}</strong><p>{context}</p></div>
   <div class="actions">
-    <div aria-label="Uygulama kısayolları">
-      {copy_shortcut(earlier, f'Önce {before}')}
-      {copy_shortcut(later, f'Sonra {after}')}
+    <div aria-label="Finder kısayolları">
+      {copy_path(pair_folder(before, after), f'{before} → {after} · Finder klasörü')}
     </div>
     <div>{' '.join(references)}</div>
   </div>
@@ -110,7 +150,7 @@ def app_sections(apps):
 <li data-search="{escape(group)}">
   <div><strong>{escape(row['family'])} <span class="version">{label}</span></strong>
     <p>{escape(row['reason'])}</p></div>
-  {copy_shortcut(row, "Kısayol yolu")}
+  {copy_path(DIST / row["shortcut"], "Kısayol yolu")}
 </li>""")
         visible = " open" if group != ARCHIVED else ""
         sections.append(f"""
@@ -178,7 +218,8 @@ def render(index, apps):
 <body><main>
 <header>
   <h1>ebb sürüm karşılaştırmaları</h1>
-  <p>Aynı veri, pencere boyutu ve görünümle karşılaştır. Build değiştirirken ebb’den tamamen çık.</p>
+  <p>Aynı veri, pencere boyutu ve görünümle karşılaştır. Her çiftin iki uygulaması Finder’da aynı klasörde.</p>
+  <p>Build değiştirirken ebb’den tamamen çık ve About ebb’den açılan build’i kontrol et.</p>
   <nav aria-label="Katalog">
     <a href="#comparisons">Ekran ve işlem çiftleri</a>
     <a href="#builds">Uygulama paketleri</a>
@@ -204,10 +245,10 @@ def render(index, apps):
   <nav>{archive_index} {archive_note}</nav>
 </section>
 <dialog aria-labelledby="path-title">
-  <h2 id="path-title">Finder kısayolu</h2>
+  <h2 id="path-title">Finder yolu</h2>
   <p id="copy-feedback"></p>
-  <input aria-label="Kısayolun tam yolu" id="shortcut" readonly>
-  <p>Finder’da ⌘⇧G ile yolu açabilirsin. Build numarasını About ebb üzerinden doğrula.</p>
+  <input aria-label="Finder’daki tam yol" id="shortcut" readonly>
+  <p>Finder’da ⌘⇧G’ye bas ve bu yolu yapıştır.</p>
   <form method="dialog"><button>Kapat</button></form>
 </dialog>
 </main>
@@ -251,7 +292,7 @@ def render(index, apps):
     if (!button) return;
     shortcut.value = button.dataset.path;
     if (typeof dialog.showModal !== "function") {{
-      window.prompt("Finder kısayolu", shortcut.value);
+      window.prompt("Finder yolu", shortcut.value);
       return;
     }}
     feedback.textContent = "Seçili yolu ⌘C ile kopyalayabilirsin.";
@@ -259,7 +300,7 @@ def render(index, apps):
     shortcut.select();
     try {{
       await navigator.clipboard.writeText(shortcut.value);
-      feedback.textContent = "Kısayol yolu kopyalandı.";
+      feedback.textContent = "Finder yolu kopyalandı.";
     }} catch {{
       // Local pages can lack clipboard access. Keep the selected path available.
     }}
@@ -277,6 +318,7 @@ def main():
         index = json.loads((CATALOG / "index.json").read_text(encoding="utf-8"))
         apps = app_rows(index)
         page = render(index, apps)
+        sync_pair_shortcuts(index, apps, arguments.check)
         destination = CATALOG / "Compare.html"
         if arguments.check:
             if not destination.is_file() or destination.read_text(encoding="utf-8") != page:
