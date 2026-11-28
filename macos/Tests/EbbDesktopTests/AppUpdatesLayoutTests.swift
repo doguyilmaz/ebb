@@ -109,6 +109,85 @@ struct AppUpdatesLayoutTests {
         }
     }
 
+    @Test func updateProgressKeepsItsTargetAndStopsOnlyTheResultCheck() async throws {
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let executable = BrewInstallation.appleSilicon.executable
+            let inventory = try AppUpdateFixture.inventory(count: 12, long: true, executable: executable)
+            let updated = try AppUpdateFixture.inventory(count: 12, long: true, updated: [0], executable: executable)
+            let phases: [BrewExecutionPhase] = [.validating, .applying, .checkingInventory]
+            let gates = phases.map { _ in ReviewResponseGate(endpoint: "phase") }
+            var reads = 0
+            var runs = 0
+            let catalog = BrewState(read: {
+                reads += 1
+                return reads == 1 ? inventory : updated
+            }, prepare: { BrewReview(executable: executable, package: $0) }, performWithProgress: { _, report in
+                runs += 1
+                for (phase, gate) in zip(phases, gates) {
+                    await report(phase)
+                    await gate.pause("phase")
+                    try Task.checkCancellation()
+                }
+                return updated
+            })
+            let store = BrewFixture.store(catalog)
+            store.showAppsPage(.updates)
+            await catalog.read()
+            let target = try #require(store.appUpdates.listing.first { $0.token == "studio-0" })
+            store.appUpdates.selectedID = target.id
+            let view = InstalledAppsView(store: store, activity: AppActivity(runningPaths: []))
+                .font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme).background(EbbTheme.paper)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 900, height: 704),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let table = try #require(SourcesFixture.views(host).compactMap { $0 as? NSTableView }.first { $0.tableColumns.first?.identifier.rawValue == "brew" })
+            let scroll = try #require(table.enclosingScrollView)
+            let frame = host.convert(scroll.bounds, from: scroll)
+            await catalog.prepare(target)
+            let review = try #require(catalog.review)
+            let work = Task { await catalog.perform(review) }
+            let steps = ["Check setup", "Run command", "Verify result"]
+            let headings = ["Checking setup", "Updating", "Verifying result"]
+            var stopMidY: CGFloat?
+            do {
+                for index in phases.indices {
+                    await gates[index].waitUntilHeld()
+                    host.layoutSubtreeIfNeeded()
+                    let stop = phases[index] == .checkingInventory ? "Stop check" : "Stop"
+                    let painted = try RenderedViewText.frames(in: host, labels: steps + [headings[index], stop])
+                    for label in steps + [headings[index], stop] { #expect(painted[label] != nil) }
+                    if let stopFrame = painted[stop] {
+                        if let stopMidY { #expect(abs(stopFrame.midY - stopMidY) <= 3) }
+                        else { stopMidY = stopFrame.midY }
+                    }
+                    #expect(catalog.phase == phases[index] && catalog.inventory == inventory)
+                    #expect(host.convert(scroll.bounds, from: scroll) == frame)
+                    try render(host, name: "app-updates-phase-\(index)-\(appearance)")
+                    if phases[index] == .checkingInventory {
+                        catalog.requestStop()
+                        host.layoutSubtreeIfNeeded()
+                        let stopping = try RenderedViewText.frames(in: host, labels: ["Stopping verification", "The command finished"])
+                        #expect(stopping.count == 2)
+                    }
+                    await gates[index].release()
+                }
+            } catch {
+                catalog.requestStop()
+                for gate in gates { await gate.release() }
+                await work.value
+                throw error
+            }
+            await work.value
+            #expect(catalog.needsResultVerification && catalog.packageActivity?.title == "Verification stopped")
+            #expect(catalog.operationPackage?.id == target.id && catalog.inventory == inventory)
+            #expect(host.convert(scroll.bounds, from: scroll) == frame)
+            await catalog.read()
+            #expect(reads == 2 && runs == 1 && catalog.resultConfirmed == true)
+            #expect(catalog.inventory == updated && store.appUpdates.selected?.id == target.id)
+            #expect(SourcesFixture.views(host).contains { $0 === table } && host.convert(scroll.bounds, from: scroll) == frame)
+        }
+    }
+
     @Test func verifiedAppStaysReadableWhenItLeavesTheFilteredNativeList() async throws {
         for (appearance, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
             let executable = BrewInstallation.appleSilicon.executable

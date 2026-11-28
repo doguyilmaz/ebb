@@ -18,10 +18,8 @@ struct AppUpdatesView: View {
                     HStack(spacing: 8) {
                         if catalog.work != nil { ProgressView().controlSize(.small).frame(width: 16) }
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(updateStatus).help(catalog.statusTitle)
-                                .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(catalog.packageActivity == nil ? 2 : 1)
-                                .truncationMode(.middle)
-                            if catalog.packageActivity != nil {
+                            statusHeading
+                            if catalog.work != nil || catalog.packageActivity != nil {
                                 Text(catalog.statusDetail).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
                                     .lineLimit(1).help(catalog.statusDetail)
                             }
@@ -42,7 +40,14 @@ struct AppUpdatesView: View {
                         Button("Check for updates…") { Task { if allowed { await catalog.prepare(nil) } } }
                             .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(!allowed || catalog.inventoryNeedsRefresh)
                     }.opacity(catalog.isRunning ? 0 : 1).allowsHitTesting(!catalog.isRunning).accessibilityHidden(catalog.isRunning)
-                    if catalog.isRunning { Button(catalog.work == .stopping ? "Stopping…" : "Stop") { catalog.requestStop() }.disabled(catalog.work == .stopping) }
+                    if catalog.isRunning {
+                        VStack(alignment: .trailing, spacing: 5) {
+                            BrewStopButton(state: catalog)
+                            if let phase = catalog.phase {
+                                BrewExecutionSteps(phase: phase, stopping: catalog.work == .stopping)
+                            }
+                        }.frame(height: 48, alignment: .topTrailing)
+                    }
                 }.frame(width: 338, alignment: .trailing)
             }.padding(.horizontal, 24).frame(height: 68)
             Divider()
@@ -148,13 +153,30 @@ struct AppUpdatesView: View {
             state.selected?.id == app.id && state.installedPackage(app.id) == app
     }
 
+    private var statusHeading: some View {
+        Group {
+            if store.status?.sandboxed == false || catalog.work != nil,
+               let heading = catalog.work == nil ? catalog.packageResultHeading : catalog.packageStatusHeading,
+               let package = catalog.operationPackage {
+                HStack(spacing: 6) {
+                    Text(heading).fontWeight(.semibold).fixedSize()
+                    Text("·").accessibilityHidden(true)
+                    Text(verbatim: package.name).lineLimit(1).truncationMode(.middle)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(heading) · \(package.name)")
+            } else {
+                Text(updateStatus).lineLimit(catalog.work == nil ? 2 : 1).truncationMode(.middle)
+            }
+        }
+        .font(EbbTheme.caption)
+        .foregroundStyle(EbbTheme.secondary)
+        .help(catalog.statusTitle)
+    }
+
     private var updateStatus: String {
         if catalog.work == nil && store.status?.sandboxed != false {
             return "App update actions are unavailable in Demo or before connecting."
-        }
-        let heading = catalog.work == nil ? catalog.packageResultHeading : catalog.packageStatusHeading
-        if let heading, let package = catalog.operationPackage {
-            return "\(heading) · \(package.name)"
         }
         if catalog.work == nil && !state.hasInventory && catalog.error == nil && !catalog.inventoryNeedsRefresh {
             return "Choose how to read update information."

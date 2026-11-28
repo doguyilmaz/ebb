@@ -31,9 +31,7 @@ struct BrewOperationStatus: View {
                     Button("Details") { showError = true }.popover(isPresented: $showError) { MaintenanceFailureDetails(message: state.error ?? "") }
                 }
                 if state.isRunning {
-                    Button { state.requestStop() } label: { Label(stopButtonTitle, systemImage: "stop.fill") }
-                        .disabled(state.work == .stopping)
-                        .help(state.isReadingOperationResult ? "Stop checking the installed inventory." : "Stop the current Homebrew task.")
+                    BrewStopButton(state: state)
                 }
             }.frame(width: 104, height: 36)
         }.padding(.horizontal, 18).frame(height: 62)
@@ -65,11 +63,6 @@ struct BrewOperationStatus: View {
         return unavailable == nil ? state.packageResultHeading : nil
     }
 
-    private var stopButtonTitle: String {
-        if state.work == .stopping { return "Stopping…" }
-        return state.isReadingOperationResult ? "Stop check" : "Stop"
-    }
-
     private var detail: String {
         guard let phase = state.phase else { return state.statusDetail }
         if state.work == .stopping {
@@ -92,5 +85,20 @@ struct BrewOperationStatus: View {
     }
     private var tint: Color {
         state.error != nil || state.needsResultVerification || state.resultConfirmed == false ? EbbTheme.orange : EbbTheme.tide
+    }
+}
+
+struct BrewStopButton: View {
+    @ObservedObject var state: BrewState
+
+    var body: some View {
+        Button { state.requestStop() } label: { Label(title, systemImage: "stop.fill") }
+            .disabled(state.work == .stopping)
+            .help(state.isReadingOperationResult ? "Stop checking the installed inventory." : "Stop the current Homebrew task.")
+    }
+
+    private var title: String {
+        if state.work == .stopping { return "Stopping…" }
+        return state.isReadingOperationResult ? "Stop check" : "Stop"
     }
 }
