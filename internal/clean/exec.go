@@ -51,9 +51,9 @@ type Executor struct {
 	Guard     Guard
 	Links     volume.Firmlinks
 	AllowRoot bool
-	// CheckSource can stop a batch before an item if its selected source is no longer current.
-	CheckSource func(context.Context) error
-	euid        func() int
+	// CheckLocation can stop a batch before an item if its source or target is no longer current.
+	CheckLocation func(context.Context, Item) error
+	euid          func() int
 }
 
 // Execute carries out an approved plan. Every item is checked again right
@@ -99,8 +99,8 @@ func (e *Executor) Execute(ctx context.Context, p *Plan, fn func(Event)) (Result
 			continue
 		}
 		fn(Event{Item: i, Path: it.Path, State: "running"})
-		if e.CheckSource != nil {
-			if err := e.CheckSource(ctx); err != nil {
+		if e.CheckLocation != nil {
+			if err := e.CheckLocation(ctx, it); err != nil {
 				return res, err
 			}
 		}

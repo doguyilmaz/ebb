@@ -3,6 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/doguyilmaz/ebb/internal/clean"
@@ -10,7 +13,7 @@ import (
 	"github.com/doguyilmaz/ebb/internal/walk"
 )
 
-var ErrReviewSyncScope = errors.New("macOS reports this scan location as synced. Scan it again to update protection, or choose a local folder to clean.")
+var ErrReviewSyncScope = errors.New("macOS reports a synced location in this review. Scan again to update protection, or choose a local folder to clean.")
 
 func onlyKeptOrManual(items []clean.Item) bool {
 	return !slices.ContainsFunc(items, func(item clean.Item) bool { return item.Blocked == "" && item.Action.Kind != "manual" })
@@ -28,16 +31,56 @@ func (a *App) verifyCleanupSource(ctx context.Context, source reviewScanSource, 
 		}
 		return ErrReviewSyncScope
 	}
-	observe := a.readReviewSyncScope
-	if observe == nil {
-		observe = walk.ObserveScanSyncScope
-	}
-	synced := observe(ctx, source.path)
+	synced := a.observeReviewSyncScope(ctx, source.path)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if synced {
 		return ErrReviewSyncScope
+	}
+	return nil
+}
+
+func (a *App) observeReviewSyncScope(ctx context.Context, path string) bool {
+	if a.readReviewSyncScope != nil {
+		return a.readReviewSyncScope(ctx, path)
+	}
+	return walk.ObserveScanSyncScope(ctx, path)
+}
+
+func (a *App) verifyCleanupTargets(ctx context.Context, source reviewScanSource, items []clean.Item) error {
+	checked := make(map[string]struct{})
+	for _, item := range items {
+		if err := a.verifyCleanupTarget(ctx, source, item, checked); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
+func (a *App) verifyCleanupTarget(ctx context.Context, source reviewScanSource, item clean.Item, checked map[string]struct{}) error {
+	if err := ctx.Err(); err != nil || item.Blocked != "" || item.Action.Kind == "manual" {
+		return err
+	}
+	real := a.Links.Real(item.Path)
+	location := filepath.Dir(real)
+	// A directory can be a sync root itself. For a file or a leaf link,
+	// cleanup changes an entry in the containing directory's namespace.
+	if info, err := os.Lstat(real); err == nil && info.IsDir() {
+		location = real
+	}
+	if _, found := checked[location]; found || location == source.path {
+		return ctx.Err()
+	}
+	synced := a.observeReviewSyncScope(ctx, location)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if synced {
+		return fmt.Errorf("%w (%s)", ErrReviewSyncScope, a.Links.Display(location))
+	}
+	if checked != nil {
+		checked[location] = struct{}{}
 	}
 	return nil
 }

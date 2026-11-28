@@ -12,6 +12,125 @@ import (
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
 
+func TestReviewRechecksANewSyncBoundaryBelowTheSavedRoot(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	folder := filepath.Join(root, "Projects", "Studio Archive")
+	file := filepath.Join(folder, "current.bin")
+	write(t, file, 2<<20)
+	if _, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	synced := false
+	a.readReviewSyncScope = func(_ context.Context, observed string) bool {
+		return synced && filepath.Base(observed) == filepath.Base(folder)
+	}
+	request := clean.Request{Paths: []string{file}, Source: "ui"}
+	pending, err := a.PlanContext(ctx, request)
+	if err != nil || len(pending.Items) != 1 || pending.Items[0].Blocked != "" {
+		t.Fatalf("initial review did not select the local fixture: %v", err)
+	}
+	synced = true
+	if plan, err := a.PlanContext(ctx, request); plan != nil || !errors.Is(err, ErrReviewSyncScope) {
+		t.Errorf("a new review accepted a newly synced target: %v", err)
+	}
+	if plan, err := a.Approve(pending.ID); plan != nil || !errors.Is(err, ErrReviewSyncScope) {
+		t.Errorf("approved a target after it became synced: %v", err)
+	}
+	if ops, err := a.Ops(10); err != nil || len(ops) != 0 {
+		t.Fatalf("review changed the log: %+v %v", ops, err)
+	}
+	if content, err := os.ReadFile(file); err != nil || !bytes.Equal(content, make([]byte, 2<<20)) {
+		t.Fatalf("review changed the fixture bytes: %v", err)
+	}
+}
+
+func TestReviewKeepsEarlierReceiptWhenANestedTargetStartsSyncing(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	local := filepath.Join(root, "A Local", "first.bin")
+	folder := filepath.Join(root, "Projects", "Studio Archive")
+	target := filepath.Join(folder, "current.bin")
+	write(t, local, 2<<20)
+	write(t, target, 3<<20)
+	previous, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	synced := false
+	a.readReviewSyncScope = func(_ context.Context, observed string) bool {
+		return synced && filepath.Base(observed) == filepath.Base(folder)
+	}
+	// Review the directory itself along with the separate local file.
+	plan, err := a.PlanContext(ctx, clean.Request{Paths: []string{local, folder}, Source: "ui"})
+	if err != nil || len(plan.Items) != 2 {
+		t.Fatalf("initial local review: %v", err)
+	}
+	if _, err := a.Approve(plan.ID); err != nil {
+		t.Fatal(err)
+	}
+	receipt, err := a.Execute(ctx, plan.ID, func(event clean.Event) {
+		if event.Item == 1 && event.State == "running" {
+			synced = true
+		}
+	})
+	if !errors.Is(err, ErrReviewSyncScope) || receipt.Done != 1 || receipt.Unprocessed != 1 || len(receipt.Ops) != 1 ||
+		receipt.Ops[0].Path != local || receipt.Ops[0].TrashURL == "" {
+		t.Fatalf("incorrect partial result: %+v, %v", receipt, err)
+	}
+	if content, err := os.ReadFile(target); err != nil || !bytes.Equal(content, make([]byte, 3<<20)) {
+		t.Fatalf("newly protected folder changed: %v", err)
+	}
+	if last, err := a.Last(); err != nil || last.Meta != previous.Meta {
+		t.Fatalf("partial result replaced the saved scan: %v", err)
+	}
+	if saved, err := a.Ops(10); err != nil || len(saved) != 1 || saved[0].ID != receipt.Ops[0].ID {
+		t.Fatalf("completed receipt was lost: %+v, %v", saved, err)
+	}
+	if _, err := a.Execute(ctx, plan.ID, nil); !errors.Is(err, ErrPlanFinished) {
+		t.Fatalf("partial review can replay: %v", err)
+	}
+	if err := a.Undo(receipt.Ops[0].ID); err != nil {
+		t.Fatalf("the completed receipt could not restore the local file: %v", err)
+	}
+	if content, err := os.ReadFile(local); err != nil || !bytes.Equal(content, make([]byte, 2<<20)) {
+		t.Fatalf("local file did not return intact: %v", err)
+	}
+}
+
+func TestReviewSyncScopeChecksTheDirectoryContainingALeafLink(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	synced := filepath.Join(root, "Projects", "Studio Archive")
+	file := filepath.Join(synced, "current.bin")
+	write(t, file, 2<<20)
+	local := filepath.Join(root, "Local", "Archive shortcut")
+	if err := os.MkdirAll(filepath.Dir(local), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(synced, local); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkedLocal := false
+	a.readReviewSyncScope = func(_ context.Context, observed string) bool {
+		if filepath.Base(observed) == filepath.Base(local) {
+			t.Fatalf("scope check followed the leaf link %q", observed)
+		}
+		checkedLocal = checkedLocal || filepath.Base(observed) == filepath.Base(filepath.Dir(local))
+		return filepath.Base(observed) == filepath.Base(synced)
+	}
+	if err := a.verifyCleanupTarget(ctx, saved.reviewSource(), clean.Item{Path: local}, nil); err != nil || !checkedLocal {
+		t.Fatalf("the scope check did not use the shortcut's containing directory: %v", err)
+	}
+	if plan, err := a.PlanContext(ctx, clean.Request{Paths: []string{file}, Source: "ui"}); plan != nil || !errors.Is(err, ErrReviewSyncScope) {
+		t.Fatalf("the file under the synced folder was reviewable: %+v, %v", plan, err)
+	}
+}
+
 func TestLegacyReviewRechecksSyncAtPreparationApprovalAndExecution(t *testing.T) {
 	a, root := testApp(t)
 	ctx := context.Background()
@@ -24,7 +143,7 @@ func TestLegacyReviewRechecksSyncAtPreparationApprovalAndExecution(t *testing.T)
 	synced := false
 	a.readReviewSyncScope = func(_ context.Context, observed string) bool {
 		if observed != previous.Tree.RootPath() {
-			t.Fatalf("read unexpected scope %q", observed)
+			return false
 		}
 		return synced
 	}
@@ -60,7 +179,10 @@ func TestLegacyReviewRechecksSyncAtPreparationApprovalAndExecution(t *testing.T)
 		t.Fatalf("the saved scan changed on refusal: %+v %v", last, err)
 	}
 	reads := 0
-	a.readReviewSyncScope = func(context.Context, string) bool {
+	a.readReviewSyncScope = func(_ context.Context, observed string) bool {
+		if observed != previous.Tree.RootPath() {
+			return false
+		}
 		reads++
 		return reads == 2
 	}

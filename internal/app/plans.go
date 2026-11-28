@@ -116,6 +116,9 @@ func (a *App) PlanContext(ctx context.Context, req clean.Request) (*clean.Plan, 
 	if err := a.verifyCleanupSource(ctx, source, r, onlyKeptOrManual(p.Items)); err != nil {
 		return nil, err
 	}
+	if err := a.verifyCleanupTargets(ctx, source, p.Items); err != nil {
+		return nil, err
+	}
 	if source.identity != "" {
 		p.ScanLocation = &clean.PlanScanLocation{Path: r.Meta.Root, Identity: source.identity}
 	}
@@ -207,6 +210,9 @@ func (a *App) ApproveContext(ctx context.Context, id string) (*clean.Plan, error
 			return nil, err
 		}
 		if err := a.verifyCleanupSource(ctx, entry.scanSource, current, onlyKeptOrManual(entry.plan.Items)); err != nil {
+			return nil, err
+		}
+		if err := a.verifyCleanupTargets(ctx, entry.scanSource, entry.plan.Items); err != nil {
 			return nil, err
 		}
 	}
@@ -346,8 +352,13 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	}
 	ex := &clean.Executor{Env: a.Env, Log: a.OpLog(), Trash: clean.NewTrasher(a.Env), Guard: a.guard(r), Links: a.Links}
 	if e.scanSource.path != "" {
-		ex.CheckSource = func(ctx context.Context) error {
-			return a.verifyCleanupSource(ctx, e.scanSource, r, allowRecordedProtection)
+		ex.CheckLocation = func(ctx context.Context, item clean.Item) error {
+			if err := a.verifyCleanupSource(ctx, e.scanSource, r, allowRecordedProtection); err != nil {
+				return err
+			}
+			// Reobserve each target before it runs. A provider can change
+			// scope after the review or between items in the same folder.
+			return a.verifyCleanupTarget(ctx, e.scanSource, item, nil)
 		}
 	}
 	res, err := ex.Execute(ctx, &plan, fn)
