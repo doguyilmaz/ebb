@@ -20,10 +20,10 @@ struct BoundScanCommandTests {
         await store.stop(); await ReviewFixtureTransport.shared.unregister(token)
     }
 
-    private func notify(_ name: Notification.Name, mount: String, on center: NotificationCenter) async {
+    private func notify(_ name: Notification.Name, mount: String? = nil, on center: NotificationCenter) async {
         let key = NSWorkspace.volumeURLUserInfoKey
         await Task.detached {
-            center.post(name: name, object: nil, userInfo: [key: URL(fileURLWithPath: mount)])
+            center.post(name: name, object: nil, userInfo: mount.map { [key: URL(fileURLWithPath: $0)] })
         }.value
         await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
@@ -511,6 +511,65 @@ struct BoundScanCommandTests {
             #expect(store.currentSavedLocationIssue == nil && !store.liveScan.checkingSavedLocation)
             let requests = await transport.requests(token)
             #expect(requests.count == 3 && requests.allSatisfy { $0.path == "/api/v1/storage/selection" })
+        }
+    }
+
+    @Test func mountRechecksTheSavedSourceEvenWhenNoEjectWasObserved() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            let saved = try #require(store.status?.last)
+            let checked = saved.root + "/checked.txt"
+            store.selectedPaths = [checked]
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            let center = NotificationCenter()
+            store.observeStorageVolumes(center)
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                data: Data(#"{"code":"scan-location-changed","error":"Replacement fixture"}"#.utf8))
+            await notify(NSWorkspace.didMountNotification, mount: saved.root + "-other", on: center)
+            #expect(store.savedLocationCheck == nil)
+            await notify(NSWorkspace.didMountNotification, mount: saved.root, on: center)
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == .changed(saved.root))
+            #expect(!store.canReviewCleanupFindings)
+            #expect(store.status?.last == saved && store.selectedPaths == [checked])
+
+            let revision = store.exploreState.directoryRevision
+            let original = try JSONSerialization.data(withJSONObject: ["path": saved.root, "identity": "saved-identity"])
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", data: original)
+            await notify(NSWorkspace.didMountNotification, mount: saved.root, on: center)
+            await (try #require(store.savedLocationCheck)).value
+            #expect(store.currentSavedLocationIssue == nil)
+            #expect(store.exploreState.directoryRevision == revision + 1)
+            #expect(store.status?.last == saved && store.selectedPaths == [checked])
+            #expect(await transport.writes(token) == ["selection", "selection"])
+        }
+    }
+
+    @Test func wakeSupersedesAPreSleepCheckAndKeepsTheOfflineProviderDraft() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            let saved = try #require(store.status?.last)
+            let checked = saved.root + "/checked.txt"
+            store.selectedPaths = [checked]
+            store.engineCapabilities.insert("bound-scan-root-v1")
+            let center = NotificationCenter()
+            store.observeStorageVolumes(center)
+            await transport.respondWith(token, method: "POST", path: "/storage/selection", status: 409,
+                data: Data(#"{"code":"scan-location-online-only","error":"Provider folder is online only"}"#.utf8))
+            let gate = await transport.hold(token, endpoint: "selection")
+            store.revalidateSavedLocationOnActivation()
+            let beforeSleep = try #require(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+            await notify(NSWorkspace.didWakeNotification, on: center)
+            let afterWake = store.savedLocationCheck
+            let retired = beforeSleep.isCancelled
+            await gate.release()
+            await beforeSleep.value
+            await afterWake?.value
+            #expect(retired)
+            #expect(store.currentSavedLocationIssue == .diagnosed(saved.root, .onlineOnly))
+            #expect(store.status?.last == saved && store.selectedPaths == [checked])
+            #expect(await transport.requests(token).map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
         }
     }
 

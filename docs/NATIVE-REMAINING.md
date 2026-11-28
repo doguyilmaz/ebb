@@ -955,6 +955,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 758 rechecks a saved source after a matching mount even without an earlier eject. The open chooser retires an affected prepared choice, and wake supersedes checks that began before sleep. The signed helper refuses a replacement APFS image at the same path and accepts the original again. Saved results and fixture files survive both transitions. [Verification and limits](qa/native-storage-event-recheck-758.md).
+
 - [x] Build 746 projects the current read-only mount status into Browse rows, maps, details and Clean up findings. Earlier draft choices can be removed and the location remains inspectable. The signed helper comparison covers both modes of the same APFS image and the unchanged review check. [Verification and timing](qa/native-read-only-browse-746.md).
 
 - [x] Build 736 retains Exact copies matches when the selected independent folder's volume is removed. It retires the search, discards a review that returns late, and requires an explicit folder choice for fresh work. The helper checks the folder identity before approval. [Verification and limits](qa/native-folder-volume-disconnect-736.md).

@@ -49,10 +49,16 @@ struct StorageLocationPicker: View {
             }
             .onReceive(StorageVolumeEvent.publisher(in: NSWorkspace.shared.notificationCenter)) { event in
                 switch event {
-                case .unmounted(let mount): state.volumeUnmounted(at: mount)
+                case .unmounted(let mount):
+                    state.volumeUnmounted(at: mount)
+                    return
                 case .mounted(let mount):
-                    if state.volumeMounted(at: mount) { reload = UUID() }
+                    guard state.volumeMounted(at: mount) else { return }
+                case .woke:
+                    state.retireChecksForRefresh()
                 }
+                scanAttempt = nil
+                reload = UUID()
             }
             .onDisappear { state.invalidate() }
     }

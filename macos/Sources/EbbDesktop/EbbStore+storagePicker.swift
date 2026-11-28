@@ -119,10 +119,13 @@ extension EbbStore {
             switch event {
             case .unmounted(let mount): self?.volumeUnmounted(at: mount)
             case .mounted(let mount):
-                guard let self, let client, let issue = currentSavedLocationIssue,
-                      issue.canRecheck, contains(issue.root, inVolume: mount) else { return }
-                // A manual check begun before this mount may still report it absent.
-                checkSavedLocation(on: client, recovering: issue)
+                guard let self, let client, let saved = status?.last, contains(saved.root, inVolume: mount) else { return }
+                // A completed mount can arrive without an earlier eject. The
+                // newly attached filesystem must still prove the saved identity.
+                checkSavedLocation(on: client, recovering: currentSavedLocationIssue)
+            case .woke:
+                guard let self, let client else { return }
+                checkSavedLocation(on: client, recovering: currentSavedLocationIssue)
             }
         }
     }

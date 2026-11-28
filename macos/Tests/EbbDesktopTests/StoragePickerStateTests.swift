@@ -608,6 +608,37 @@ final class StoragePickerStateTests: XCTestCase {
         await transport.unregister(token)
     }
 
+    func testMountAtThePreparedPathRetiresTheOldChoiceWithoutAnEject() async throws {
+        let token = "ebb.storage-prepared-remount.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        addTeardownBlock { await transport.unregister(token) }
+        let (client, session) = try client(token); defer { session.invalidateAndCancel() }
+        let state = StoragePickerState()
+        let mount = "/Volumes/Studio Archive"
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data())
+        await state.load(client: client)
+        let current = try XCTUnwrap(state.phase.sources.first { $0.path == mount })
+        let identity = try XCTUnwrap(current.rootIdentity)
+        state.selectedID = current.id
+        await transport.respondWith(token, method: "POST", path: "/storage/selection",
+            data: try JSONSerialization.data(withJSONObject: ["path": mount, "identity": identity]))
+        await state.inspectSelection(client: client)
+        let attempt = try XCTUnwrap(state.scanAttempt(client: client))
+        XCTAssertTrue(state.volumeMounted(at: mount))
+        XCTAssertNil(state.preparedSelection(client: client))
+        XCTAssertEqual(state.selected, current, "The current row stays visible while the catalog reloads")
+        let confirmation = await state.confirmSelection(attempt)
+        XCTAssertNil(confirmation)
+
+        await transport.respondWith(token, path: "/storage/locations", data: try StoragePickerFixture.data(diskIdentity: "mac1:1:2:0:replacement"))
+        await state.load(client: client)
+        XCTAssertNil(state.selectedID)
+        XCTAssertTrue(state.actionMessage?.contains("changed") == true)
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["selection"])
+    }
+
     func testNewMountRetiresAnEarlierCatalogReadAndRevalidatesTheCurrentChoice() async throws {
         let token = "ebb.storage-read-before-mount.\(UUID())"
         let transport = ReviewFixtureTransport.shared
