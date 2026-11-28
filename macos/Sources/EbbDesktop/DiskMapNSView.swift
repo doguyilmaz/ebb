@@ -51,6 +51,7 @@ final class DiskMapNSView: NSView {
     private var accessibilityChanged = false
     private(set) var pathMorph: UUID?
     let centerReadout = DiskMapCenterReadout()
+    private(set) var focusLabel: DiskMapFocusLabel?
     let hoverOwner = UUID()
     var hoverBinding: DiskMapHoverBinding?
     var linkedFocus: DiskMapHoverFocus?
@@ -117,6 +118,7 @@ final class DiskMapNSView: NSView {
             highlight(index, animated: false, controlsCursor: false)
         }
         updateCenterReadout()
+        updateFocusLabel()
         if readyForInteraction, window != nil, let focus = keyboardFocusOnLayout {
             keyboardFocusOnLayout = nil
             focus(self)
@@ -164,7 +166,7 @@ final class DiskMapNSView: NSView {
         lastSize = bounds.size; renderedLayout = configuration.layoutKey
         appearanceChanged = false; geometryBuilds += 1
         let clearedHover = hovered != nil
-        hovered = nil; toolTip = nil
+        hovered = nil; toolTip = nil; focusLabel?.isHidden = true
         regions = DiskMapGeometry.regions(configuration, size: bounds.size)
         hitIndex = DiskMapHitIndex(regions, height: bounds.height)
         hierarchy = DiskMapHierarchy(regions)
@@ -265,6 +267,23 @@ final class DiskMapNSView: NSView {
     func renderingLayer(for path: String) -> CALayer? {
         guard let region = regions.first(where: { $0.part.path == path && $0.part.node.kind < 3 }) else { return nil }
         return layersByPath[region.part.layerKey]
+    }
+
+    func updateFocusLabel() {
+        guard let configuration, configuration.mode != .sunburst, isInteractive, let hovered,
+              regions.indices.contains(hovered), regionLayers[hovered].nameText?.isHidden != false else {
+            focusLabel?.isHidden = true
+            return
+        }
+        let region = regions[hovered]
+        let node = region.part.node
+        let label = focusLabel ?? DiskMapFocusLabel()
+        if focusLabel == nil {
+            focusLabel = label
+            addSubview(label)
+        }
+        label.show(name: node.mapTitle, size: DiskFormat.bytes(configuration.unique ? node.unique : node.alloc),
+                   color: regionLayers[hovered].fillColor, beside: region.shapeBounds, in: bounds)
     }
     private func color(_ region: DiskMapRegion, configuration: DiskMapConfiguration) -> NSColor {
         let part = region.part
@@ -421,6 +440,7 @@ final class DiskMapNSView: NSView {
         hitIndex = DiskMapHitIndex()
         hierarchy = DiskMapHierarchy()
         hovered = nil; toolTip = nil; keyboardNavigation = nil
+        focusLabel?.isHidden = true
         keyboardFocusOnLayout = nil
         hoverIndices.removeAll()
         pathMorph = nil

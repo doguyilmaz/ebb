@@ -40,6 +40,7 @@ extension DiskMapNSView {
             }
             CATransaction.commit()
             updateCenterReadout()
+            updateFocusLabel()
         }
         // Paint before notifying the link. It sends the same focus back to
         // this map, where it should preserve the caller's animation choice.

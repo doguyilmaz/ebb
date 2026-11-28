@@ -6,6 +6,72 @@ import XCTest
 
 @MainActor
 final class NativeMapHoverTests: XCTestCase {
+    func testAThinFocusedTileGetsAReadoutWithoutChangingEitherHitTarget() throws {
+        let folders = (1...30).map { "Production \($0) · İzmir 東京" }
+        let slice = try DenseDiskMapFixture.slice(folders: folders)
+        let root = try XCTUnwrap(slice.root)
+        for (mode, appearance) in [(ExplorerMode.treemap, NSAppearance.Name.aqua), (.icicle, .darkAqua)] {
+            let map = DiskMapNSView(frame: CGRect(x: 0, y: 0, width: 660, height: 470))
+            let window = NSWindow(contentRect: map.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: appearance)
+            window.contentView = map
+            defer { window.contentView = nil; map.detach() }
+            let configuration = DiskMapConfiguration(root: root, base: slice.path, mode: mode, unique: false,
+                age: false, now: 0, canGoUp: false, reduceMotion: true)
+            map.configure(configuration)
+            map.layoutSubtreeIfNeeded()
+            let narrowTiles = map.regions.indices.filter { index in
+                let rect = map.regions[index].shapeBounds
+                return map.regionLayers[index].nameText?.isHidden != false &&
+                    map.region(at: CGPoint(x: rect.midX, y: rect.midY)) == index
+            }.sorted { map.regions[$0].shapeBounds.minY < map.regions[$1].shapeBounds.minY }
+            let first = try XCTUnwrap(narrowTiles.first), last = try XCTUnwrap(narrowTiles.last)
+            XCTAssertNotEqual(first, last)
+            XCTAssertNil(map.focusLabel)
+            let builds = map.geometryBuilds
+            let selection: Set<String> = [slice.path + "/Keep this"]
+            map.cleanupSelection = Binding(get: { selection }, set: { _ in XCTFail("Focus cannot change selection") })
+
+            map.highlight(first, animated: false, controlsCursor: false)
+            let label = try XCTUnwrap(map.focusLabel)
+            for index in [first, last, first] {
+                let region = map.regions[index], tile = region.shapeBounds
+                map.highlight(index, animated: false, controlsCursor: false)
+                XCTAssertTrue(map.focusLabel === label)
+                XCTAssertFalse(label.isHidden)
+                XCTAssertEqual(label.name.stringValue, region.part.node.mapTitle)
+                XCTAssertEqual(label.size.stringValue, DiskFormat.bytes(region.part.node.alloc))
+                XCTAssertTrue(map.bounds.contains(label.frame))
+                XCTAssertFalse(label.frame.intersects(tile))
+                XCTAssertNil(label.hitTest(CGPoint(x: label.frame.midX, y: label.frame.midY)))
+                let coveredPoint = CGPoint(x: label.frame.midX, y: label.frame.midY)
+                let underlying = map.regions.indices.reversed().first { map.regions[$0].contains(coveredPoint) }
+                XCTAssertEqual(map.region(at: coveredPoint), underlying)
+                let frame = label.frame
+                for _ in 0..<200 { map.highlight(index, animated: false, controlsCursor: false) }
+                XCTAssertEqual(label.frame, frame)
+                XCTAssertEqual(map.geometryBuilds, builds)
+            }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_FOCUS_LABEL_DIR"] {
+                let render = { (name: String) in
+                    let bitmap = try XCTUnwrap(map.bitmapImageRepForCachingDisplay(in: map.bounds))
+                    map.cacheDisplay(in: map.bounds, to: bitmap)
+                    let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("\(mode.rawValue)-\(name).png"))
+                }
+                try render("readout")
+                label.isHidden = true
+                try render("outline")
+            }
+
+            map.highlight(nil, animated: false, controlsCursor: false)
+            XCTAssertTrue(label.isHidden)
+            map.highlight(first, animated: false, controlsCursor: false)
+            map.setInteractive(false)
+            XCTAssertTrue(label.isHidden)
+        }
+    }
+
     func testEnteringRegionUpdatesTheMapAndCaptionWithoutWaitingForAnotherMove() throws {
         let slice = try DiskMapHoverTestFixture.slice(), root = try XCTUnwrap(slice.root)
         for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
