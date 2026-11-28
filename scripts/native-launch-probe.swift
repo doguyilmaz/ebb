@@ -19,6 +19,13 @@ struct NativeLaunchProbe {
         var navigation: [NativeNavigationProbe.Observation]?
         var navigationResources: [ProcessObservation]?
         var appTimingMS: [String: Double]?
+
+        mutating func recordWindow(bounds: [Int], at milliseconds: Double) {
+            if windowMS == nil { windowMS = milliseconds }
+            if bounds != windowFrames.last?.bounds {
+                windowFrames.append(WindowObservation(ms: milliseconds, bounds: bounds))
+            }
+        }
     }
 
     private struct WindowObservation: Encodable {
@@ -123,7 +130,8 @@ struct NativeLaunchProbe {
             try checkForeground()
             return
         }
-        let timingOnly = args.count == 9 && args[8] == "app-timing-only"
+        let observeWindow = args.count == 9 && args[8] == "app-timing-window"
+        let timingOnly = observeWindow || (args.count == 9 && args[8] == "app-timing-only")
         let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
         let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
@@ -134,6 +142,7 @@ struct NativeLaunchProbe {
               !(duplicateNavigation || pointerNavigation) || navigationCycles > 0,
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
+        if observeWindow { try checkDisplay() }
         if !timingOnly { try checkForeground() }
 
         let app = URL(fileURLWithPath: args[1], isDirectory: true)
@@ -179,8 +188,19 @@ struct NativeLaunchProbe {
         var helperPID: Int32?
         var completeAt: Double?
         if timingOnly {
-            // Let the app report its milestones without requesting AX or window state during startup.
-            try await Task.sleep(for: .seconds(3))
+            // Let the app report its milestones without requesting Accessibility during startup.
+            if observeWindow {
+                let observeUntil = ProcessInfo.processInfo.systemUptime + 3
+                while process.isRunning, ProcessInfo.processInfo.systemUptime < observeUntil {
+                    if let bounds = windowFrame(pid: process.pid) {
+                        sample.recordWindow(bounds: bounds, at: elapsed(since: start))
+                    }
+                    try await Task.sleep(for: .milliseconds(12))
+                }
+                guard sample.windowMS != nil else { throw Failure.missingMilestone("on-screen workspace window") }
+            } else {
+                try await Task.sleep(for: .seconds(3))
+            }
             while process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
                 if let pid = recordedHelper(at: record, port: port) {
                     helperPID = pid
@@ -196,11 +216,7 @@ struct NativeLaunchProbe {
                 sample.helperRecordMS = elapsed(since: start)
             }
             if let frame = windowFrame(pid: process.pid) {
-                let observed = elapsed(since: start)
-                if sample.windowMS == nil { sample.windowMS = observed }
-                if frame != sample.windowFrames.last?.bounds {
-                    sample.windowFrames.append(WindowObservation(ms: observed, bounds: frame))
-                }
+                sample.recordWindow(bounds: frame, at: elapsed(since: start))
             }
             let beforeRead = ProcessInfo.processInfo.systemUptime
             if let completeAt, beforeRead >= completeAt + 0.16 { break }
@@ -282,10 +298,14 @@ struct NativeLaunchProbe {
     }
 
     private static func checkForeground() throws {
+        try checkDisplay()
+        guard AXIsProcessTrusted() else { throw Failure.accessibilityUnavailable }
+    }
+
+    private static func checkDisplay() throws {
         let display = CGMainDisplayID()
         guard !NSScreen.screens.isEmpty, CGDisplayIsActive(display) != 0, CGDisplayIsAsleep(display) == 0
         else { throw Failure.displayUnavailable }
-        guard AXIsProcessTrusted() else { throw Failure.accessibilityUnavailable }
     }
 
     private static func recordedHelper(at record: URL, port: Int) -> Int32? {

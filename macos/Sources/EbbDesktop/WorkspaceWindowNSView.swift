@@ -8,6 +8,8 @@ final class WorkspaceWindowNSView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard let window else { return }
+        // Show the workspace at its placed size while the opening mark animates inside it.
+        window.animationBehavior = .none
         // Resizing from this callback re-enters the layout that attaches the anchor.
         // SwiftUI owns the window's initial placement and restoration.
         store?.workspaceWindow = window

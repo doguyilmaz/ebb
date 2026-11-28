@@ -706,6 +706,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 784 places the opening window at its final size from its first observed frame. Both launch routes removed the reproduced window enlargement across 10 launches. Mounted light and dark opening renders and 24 foreground Duplicates actions pass. [Comparison and limits](qa/native-opening-window-784.md).
+
 - [x] Build 773 keeps Apps outside and cleared-selection search at the correct reading position and prevents Duplicates kept locations from going blank while a filter is pending. Mounted replays verify the first result, the following scroll and a retired duplicate query. [Verification and comparison](qa/native-kept-location-filter-773.md).
 
 - [x] Build 772 fixes a reproduced late scroll reset after filtering an Apps removal review. The first filtered frame starts at its first match, and the mounted keyboard replay keeps the same viewport and reading position through a visit to protected locations. [Verification and comparison](qa/native-review-scroll-scope-772.md).

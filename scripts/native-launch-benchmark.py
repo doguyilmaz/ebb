@@ -136,6 +136,7 @@ def app_timing_summary(samples):
         ("initialization", None, "appInitialized"),
         ("processToEntry", None, "entryPoint"),
         ("entryToAppInit", "entryPoint", "appInitialized"),
+        ("mountOpening", "appInitialized", "openingAppeared"),
         ("startConnection", "appInitialized", "connectionStarted"),
         ("connectEngine", "connectionStarted", "engineConnected"),
         ("fetchAndDecodeStatus", "engineConnected", "statusDecoded"),
@@ -207,7 +208,7 @@ def stage_app(app, scratch, bundle_id, scenarios):
 
 
 def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
-            without_accessibility=False, navigation_route="browse"):
+            without_accessibility=False, navigation_route="browse", observe_window=False):
     expected_navigation = ["Browse", "Storage"] * navigation_cycles
     if navigation_cycles and navigation_route == "duplicates":
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
@@ -220,7 +221,9 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
     with tempfile.TemporaryDirectory(prefix="ebb-launch-benchmark-") as directory:
         scratch = Path(directory).resolve()
         bundle_ids = [f"com.doguyilmaz.ebb.launchqa.{uuid.uuid4().hex}" for _ in apps]
-        timing_mode = "app-timing-only" if without_accessibility else "app-timing"
+        timing_mode = "app-timing"
+        if without_accessibility:
+            timing_mode = "app-timing-window" if observe_window else "app-timing-only"
         probe = scratch / "launch-probe"
         run_command("/usr/bin/xcrun", "swiftc", "-parse-as-library", "-O",
                     Path(__file__).with_name("native-launch-probe.swift"),
@@ -298,6 +301,7 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
         "macOS": run_command("/usr/bin/sw_vers", "-productVersion").decode().strip(),
         "launch": "fresh app and helper processes with warm OS caches",
         "accessibilityPolling": not without_accessibility,
+        "windowServerPolling": not without_accessibility or observe_window,
         "sourceFingerprintChecked": True, "helperExitedAfterEachQuit": True,
         "idleSampling": {
             "seconds": idle_seconds,
@@ -328,6 +332,8 @@ if __name__ == "__main__":
                         help="record in-process startup phases for both prepared apps")
     parser.add_argument("--without-accessibility", action="store_true",
                         help="use in-process startup timing without polling Accessibility or window state")
+    parser.add_argument("--observe-window", action="store_true",
+                        help="in timing-only mode, also record on-screen window bounds without Accessibility queries")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least one")
@@ -350,5 +356,7 @@ if __name__ == "__main__":
         parser.error("in-process startup timing requires direct process launch, without --navigation-cycles")
     if args.without_accessibility and timed_apps != len(apps):
         parser.error("--without-accessibility requires in-process timing for all apps")
+    if args.observe_window and not args.without_accessibility:
+        parser.error("--observe-window requires --without-accessibility")
     print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, timed_apps,
-                             args.without_accessibility, args.navigation_route), indent=2))
+                             args.without_accessibility, args.navigation_route, args.observe_window), indent=2))
