@@ -10,7 +10,7 @@ struct DuplicateComparisonCopy: View {
     let compactActions: Bool
     var review: Binding<Bool>?
     var canChangeReview = false
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     let showLocation: () -> Void
     let keep: () -> Void
     private var kept: Bool { disposition == .keeper }
@@ -42,10 +42,10 @@ struct DuplicateComparisonCopy: View {
                     .foregroundStyle(EbbTheme.secondary)
                     .accessibilityLabel(kept ? "Show exact location of kept copy" : "Show exact location of comparison copy")
                     .help("Show the full recorded path")
-                    Button { reveal(copy.path) } label: {
+                    Button { reveal?(copy.path) } label: {
                         Image(systemName: "arrow.up.forward.square").frame(width: 20, height: 20)
                     }
-                    .buttonStyle(.borderless).help("Show in Finder")
+                    .buttonStyle(.borderless).disabled(reveal == nil).help("Show in Finder")
                     .accessibilityLabel("Show \(URL(fileURLWithPath: copy.path).lastPathComponent) in Finder")
                     .accessibilityHint(copy.path)
                 }

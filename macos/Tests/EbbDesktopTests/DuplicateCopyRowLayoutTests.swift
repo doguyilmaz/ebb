@@ -47,6 +47,25 @@ final class DuplicateCopyRowLayoutTests: XCTestCase {
             XCTAssertEqual(choices.kept[group.id], paths[1])
             XCTAssertTrue(choices.leftCopies.isEmpty)
 
+            coordinator.canChangeKeeper = false
+            coordinator.reveal = nil
+            coordinator.update([group], root: root)
+            XCTAssertFalse(cells[0].keepCell.button.isEnabled)
+            XCTAssertFalse(cells[0].finderCell.button.isEnabled)
+            let menu = try XCTUnwrap(coordinator.menu(row: offset))
+            XCTAssertFalse(try XCTUnwrap(menu.item(withTitle: "Keep this copy")).isEnabled)
+            XCTAssertTrue(try XCTUnwrap(menu.item(withTitle: "Copy location")).isEnabled)
+            XCTAssertFalse(try XCTUnwrap(menu.item(withTitle: "Show in Finder")).isEnabled)
+            table.selectRowIndexes(IndexSet(integer: offset), byExtendingSelection: false)
+            coordinator.keepCurrent()
+            XCTAssertEqual(choices.kept[group.id], paths[1])
+            XCTAssertEqual(revealed, [paths[1]])
+            coordinator.canChangeKeeper = true
+            coordinator.reveal = { revealed.append($0) }
+            coordinator.update([group], root: root)
+            XCTAssertTrue(cells[0].keepCell.button.isEnabled)
+            XCTAssertTrue(cells[0].finderCell.button.isEnabled)
+
             window.setContentSize(CGSize(width: 760, height: 300))
             window.layoutIfNeeded(); scroll.layoutSubtreeIfNeeded()
             let widened = try XCTUnwrap(table.view(atColumn: 0, row: offset + 1, makeIfNecessary: false) as? DuplicateCopyRowCell)

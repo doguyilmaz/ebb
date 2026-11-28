@@ -6,7 +6,7 @@ struct DuplicateComparisonWorkspace: View {
     let result: DuplicateResult
     let matches: [DuplicateGroup]
     @ObservedObject var choices: DuplicateChoices
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     var canReview = false
     var canChangeReviewScope = true
     var updatingMatches = false
@@ -247,7 +247,7 @@ struct DuplicateComparisonWorkspace: View {
                                reviewCount: Int, revealOnMount: Bool = false) -> some View {
         DuplicateFilesOutline(groups: [group], choices: choices, reveal: reveal, showsGroups: false,
             revealComparisonOnMount: revealOnMount, comparisonCardPath: compared, root: result.root, filterHits: filterHits,
-            supportsCopyReview: supportsCopyReview, canChangeCopyReview: canChangeReviewScope,
+            supportsCopyReview: supportsCopyReview, canChangeCopyReview: canChangeReviewScope, canChangeKeeper: canChangeReviewScope,
             copyListFilter: filter.scope == .all ? nil : filter)
         .overlay {
             if filter.scope == .inReview && reviewCount == 0 {
@@ -268,8 +268,9 @@ struct DuplicateComparisonWorkspace: View {
                             .font(EbbTheme.body.weight(.semibold)).lineLimit(2)
                             .truncationMode(.middle).help(path)
                         PathDetailLocation(path: path)
-                        Button { reveal(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
-                            .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                        Button { reveal?(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
+                            .buttonStyle(.borderless).foregroundStyle(reveal == nil ? EbbTheme.muted : EbbTheme.tide)
+                            .disabled(reveal == nil)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
             }

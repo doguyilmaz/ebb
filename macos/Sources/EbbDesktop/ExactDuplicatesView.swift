@@ -38,6 +38,7 @@ struct ExactDuplicatesView: View {
         let previewChanged = !choices.previewChangedMatches.isEmpty && visible.contains { choices.previewChangedMatches.contains($0.id) }
         let resultFiltered = result?.referencePath == nil && choices.resultFilter.isActive
         let locationIssue = store.duplicateFolderLocationIssue ?? store.duplicateSavedLocationIssue
+        let reveal: ((String) -> Void)? = locationIssue == nil ? { store.revealDuplicatePath($0) } : nil
         let review = DuplicateReviewReadiness(checking: store.loading || store.duplicateRunning,
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
             independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil,
@@ -76,17 +77,7 @@ struct ExactDuplicatesView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Results view")
                 if let locationIssue {
-                    Label(locationIssue.title, systemImage: "externaldrive.badge.exclamationmark")
-                        .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
-                        .help(locationIssue.recoveryAdvice ?? locationIssue.root)
-                    if case .searchFolderUnmounted = locationIssue {
-                        Button("Choose folder…") { Task { await store.chooseDuplicateFolder() } }
-                            .fixedSize().disabled(store.working || choices.choosingFolder || store.client == nil)
-                    } else if locationIssue.canRecheck {
-                        SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation).fixedSize()
-                    } else {
-                        Button("Choose location…") { store.showStoragePicker = true }.fixedSize()
-                    }
+                    locationStatus(locationIssue)
                 } else if store.folderDuplicateSearch.isBusy {
                     FolderDuplicateProgressView(phase: store.folderDuplicateSearch.phase).frame(width: 300, alignment: .leading)
                 } else if store.busyAction == "Starting duplicate search…" {
@@ -159,7 +150,7 @@ struct ExactDuplicatesView: View {
                 EmptyState(title: outcome.title, message: outcome.message, symbol: "doc.on.doc") { EmptyView() }
             } else if comparison, let request {
                 let result = request.result
-                DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
+                DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: reveal,
                     canReview: !presentation.updating && !store.working && review.canReview,
                     canChangeReviewScope: canChangeReviewScope,
                     updatingMatches: presentation.updating, filterHits: current.filterHits,
@@ -191,11 +182,11 @@ struct ExactDuplicatesView: View {
                             .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: store.reveal,
+                        DuplicateFilesOutline(groups: visible, choices: choices, reveal: reveal,
                             startsCollapsed: request?.usesBackgroundFiltering == true, root: result?.root,
                             openComparison: { openComparison(presentation.reviewRequest) }, filterHits: current.filterHits,
                             supportsCopyReview: store.supportsDuplicateCopySelection,
-                            canChangeCopyReview: canChangeReviewScope)
+                            canChangeCopyReview: canChangeReviewScope, canChangeKeeper: canChangeReviewScope)
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -213,7 +204,7 @@ struct ExactDuplicatesView: View {
                     Text(presentation.updating ? "Updating matches…" : summary)
                         .font(EbbTheme.caption.weight(.semibold)).monospacedDigit().lineLimit(1)
                     let note = presentation.updating ? "Review is available when the matches are ready." :
-                        store.duplicateFolderLocationIssue?.recoveryAdvice ??
+                        locationIssue?.recoveryAdvice ??
                             scopeNote(scope, changedCount: changedCount, previewChanged: previewChanged,
                                       filtered: resultFiltered, readiness: review)
                     Text(note)
@@ -245,6 +236,26 @@ struct ExactDuplicatesView: View {
         }.task(id: request) {
             if let request, request.usesBackgroundFiltering {
                 await projection.load(request, keeping: choices.kept)
+            }
+        }
+    }
+
+    @ViewBuilder private func locationStatus(_ issue: SavedLocationIssue) -> some View {
+        if issue.isChecking {
+            ProgressView().controlSize(.small).accessibilityHidden(true)
+            Text(issue.title).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                .lineLimit(1).help(issue.root)
+        } else {
+            Label(issue.title, systemImage: "externaldrive.badge.exclamationmark")
+                .font(EbbTheme.caption).foregroundStyle(EbbTheme.warning).lineLimit(1)
+                .help(issue.recoveryAdvice ?? issue.root)
+            if case .searchFolderUnmounted = issue {
+                Button("Choose folder…") { Task { await store.chooseDuplicateFolder() } }
+                    .fixedSize().disabled(store.working || choices.choosingFolder || store.client == nil)
+            } else if issue.canRecheck {
+                SavedLocationRetryButton(live: live, recheck: store.recheckSavedLocation).fixedSize()
+            } else {
+                Button("Choose location…") { store.showStoragePicker = true }.fixedSize()
             }
         }
     }

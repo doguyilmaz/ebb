@@ -11,7 +11,8 @@ extension EbbStore {
         duplicateChoices.independentFolder == nil ? duplicates : folderDuplicateSearch.phase.displayState
     }
     var duplicateSavedLocationIssue: SavedLocationIssue? {
-        duplicateChoices.independentFolder == nil ? currentSavedLocationIssue : nil
+        guard duplicateChoices.independentFolder == nil, let saved = status?.last else { return nil }
+        return currentSavedLocationIssue ?? (liveScan.checkingSavedLocation ? .checking(saved.root) : nil)
     }
     var duplicateFolderLocationIssue: SavedLocationIssue? {
         guard duplicateChoices.independentFolderDisconnected, let folder = duplicateChoices.independentFolder else { return nil }
@@ -49,6 +50,7 @@ extension EbbStore {
 
     func runDuplicateSearch(_ command: DuplicateSearchCommand) async {
         guard !Task.isCancelled, !working, section == .duplicates, !duplicateChoices.choosingFolder else { return }
+        if case .disk = command.source, duplicateSearchSource == command.source, liveScan.checkingSavedLocation { return }
         guard client === command.client, duplicateSearchSource == command.source,
               command.resultRevision.map({ $0 == duplicateChoices.resultRevision }) ?? true,
               canSearch(command.selection, source: command.source) else {
@@ -79,7 +81,8 @@ extension EbbStore {
 
     func reviewDuplicateMatches(_ result: DuplicateResult, groups: Set<String>, draft: DuplicateReviewDraft) async {
         guard !Task.isCancelled, !working, duplicateChoices.reviewDraft == draft, displayedDuplicates?.result == result,
-              staleDuplicateResultTime != result.time else { return }
+              staleDuplicateResultTime != result.time, duplicateSavedLocationIssue == nil,
+              duplicateFolderLocationIssue == nil else { return }
         let included = groups.subtracting(draft.skippedGroups)
         let selection = result.removalSelection(keeping: draft.keepers, including: included, leaving: draft.leftCopies)
         guard selection.hasTargets else { return }
@@ -88,12 +91,16 @@ extension EbbStore {
             return
         }
         if duplicateChoices.independentFolder != nil {
-            guard !duplicateChoices.independentFolderDisconnected,
-                  let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
+            guard let ready = folderDuplicateSearch.phase.ready, ready.result == result else { return }
             await plan(.init(folderSearch: ready.id, source: "ui", duplicates: selection), duplicateDraft: draft,
                        duplicateExpectation: expected)
         } else {
             await plan(.init(source: "ui", duplicates: selection), duplicateDraft: draft, duplicateExpectation: expected)
         }
+    }
+
+    func revealDuplicatePath(_ path: String) {
+        guard duplicateSavedLocationIssue == nil, duplicateFolderLocationIssue == nil else { return }
+        reveal(path)
     }
 }

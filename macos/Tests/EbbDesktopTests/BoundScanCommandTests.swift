@@ -624,6 +624,50 @@ struct BoundScanCommandTests {
         }
     }
 
+    @Test func exactCopiesWaitForTheRecordedDiskButIndependentFoldersStayAvailable() async throws {
+        try await fixture { store, _, token in
+            let transport = ReviewFixtureTransport.shared
+            let saved = try #require(store.status?.last)
+            let result = DuplicateResult(root: saved.root, time: "saved", groups: [
+                DuplicateGroup(size: 2 << 20, copies: [.init(path: "/chosen/one.mov"), .init(path: "/chosen/two.mov")])
+            ], minSize: 1 << 20, verification: "stable-files-v1")
+            store.section = .duplicates
+            store.duplicates = .init(result: result)
+            store.engineCapabilities.formUnion(["bound-scan-root-v1", "independent-folder-duplicates-v1"])
+            let captured = try #require(store.duplicateSearchActions(minimum: 1).primary)
+            await transport.respondWith(token, method: "POST", path: "/duplicates", status: 202,
+                data: try JSONEncoder().encode(DuplicatesState(result: result)))
+            await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
+            let gate = await transport.hold(token, endpoint: "selection")
+            store.revalidateSavedLocationOnActivation()
+            let check = try #require(store.savedLocationCheck)
+            await gate.waitUntilHeld()
+
+            #expect(store.currentSavedLocationIssue == nil)
+            #expect(store.duplicateSavedLocationIssue == .checking(saved.root))
+            #expect(store.duplicateSearchActions(minimum: 1).current == nil)
+            #expect(store.duplicateSearchActions(minimum: 1).repeatLast == nil)
+            await store.runDuplicateSearch(captured)
+            await store.findDuplicates(minSize: 1 << 20)
+            #expect(await transport.requests(token).allSatisfy { $0.path == "/api/v1/storage/selection" })
+            #expect(store.displayedDuplicates?.result == result && store.error == nil)
+
+            store.duplicateChoices.independentFolder = "/separate-folder"
+            #expect(store.duplicateSavedLocationIssue == nil)
+            #expect(store.duplicateSearchActions(minimum: 1).primary != nil)
+            store.duplicateChoices.independentFolder = nil
+
+            await gate.release()
+            await check.value
+            #expect(store.duplicateSavedLocationIssue == nil)
+            #expect(store.displayedDuplicates?.result == result)
+            let restored = try #require(store.duplicateSearchActions(minimum: 1).primary)
+            await store.runDuplicateSearch(restored)
+            #expect(await transport.writes(token).filter { $0 == "duplicates" }.count == 1)
+        }
+    }
+
     @Test func activationRechecksAProviderFolderWithoutMountEventsAndPreservesTheDraft() async throws {
         try await fixture { store, _, token in
             let transport = ReviewFixtureTransport.shared

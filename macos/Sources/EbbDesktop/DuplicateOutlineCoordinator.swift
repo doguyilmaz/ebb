@@ -5,7 +5,7 @@ import EbbCore
 @MainActor
 final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate {
     let choices: DuplicateChoices
-    var reveal: (String) -> Void = { _ in }
+    var reveal: ((String) -> Void)?
     var openComparison: (() -> Bool)?
     weak var table: DuplicateOutlineView?
     weak var scroll: DuplicateOutlineScrollView?
@@ -17,6 +17,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     private var leftCopies: [String: Set<String>] = [:]
     var supportsCopyReview = false
     var canChangeCopyReview = false
+    var canChangeKeeper = true
     var showsGroups = true
     var startsCollapsed = false
     var revealComparisonOnMount = false
@@ -95,9 +96,6 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             presentedRevision = choices.resultRevision
             updateComparisonRow()
             table?.setAccessibilityLabel(showsGroups ? "Duplicate groups and copies" : copyListFilter?.scope.title ?? "Copies of the selected file")
-            table?.setAccessibilityHelp(showsGroups
-                ? "Expand a group to see its files. Return opens the selected match in Compare. Space keeps the selected copy."
-                : "Select a copy to compare it. Press Space to keep the selected copy instead.")
             if showsGroups {
                 filteredCopyRows = [:]
                 roots = groups.enumerated().map { DuplicateOutlineNode(group: $0.element, index: $0.offset + 1) }
@@ -183,6 +181,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
                 }
             }
         }
+        let readingHelp = showsGroups ? "Expand a group to see its files. Return opens the selected match in Compare."
+            : "Select a copy to compare it."
+        let keepHelp = showsGroups ? " Space keeps the selected copy." : " Press Space to keep the selected copy instead."
+        let help = canChangeKeeper ? readingHelp + keepHelp : readingHelp
+        if table?.accessibilityHelp() != help { table?.setAccessibilityHelp(help) }
         refreshVisibleChoices()
         if !showsGroups, requestedCopy != nil || (reload && revealComparisonOnMount && !sameComparison) {
             revealComparedRow(requestedCopy, cardPath: comparisonCardPath)
@@ -325,6 +328,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             finder.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
             finder.contentTintColor = .secondaryLabelColor
             finder.action = #selector(revealCopy(_:))
+            finder.isEnabled = reveal != nil
             finder.toolTip = "Show in Finder"
             finder.setAccessibilityLabel("Show \(url.lastPathComponent) in Finder")
             finder.setAccessibilityHelp(copy.path)
@@ -359,7 +363,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
     }
 
     func keep(_ node: DuplicateOutlineNode) {
-        guard let (group, copy) = currentSelection(node), let copy else { return }
+        guard canChangeKeeper, let (group, copy) = currentSelection(node), let copy else { return }
         choices.keep(copy.path, in: group, filterHit: filterHits[group.id])
     }
 
@@ -381,7 +385,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
             item.target = self
             item.representedObject = node
-            item.isEnabled = selector != #selector(keepMenu(_:)) || !choices.previewChangedMatches.contains(groupID)
+            if selector == #selector(keepMenu(_:)) {
+                item.isEnabled = canChangeKeeper && !choices.previewChangedMatches.contains(groupID)
+            } else if selector == #selector(revealMenu(_:)) {
+                item.isEnabled = reveal != nil
+            }
             menu.addItem(item)
         }
         return menu
@@ -394,7 +402,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         button.state = kept ? .on : .off
         button.title = kept ? "Kept" : "Keep this"
         let needsSearch = (changedPreviews ?? choices.previewChangedMatches).contains(groupID)
-        button.isEnabled = !needsSearch
+        button.isEnabled = canChangeKeeper && !needsSearch
         let indicator = NSImage(systemSymbolName: kept ? "largecircle.fill.circle" : "circle", accessibilityDescription: nil)
         button.image = indicator
         button.alternateImage = indicator
@@ -447,6 +455,7 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
             guard let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? DuplicateCopyRowCell,
                   let node = cell.keepCell.button.node, case let .copy(groupID, copy) = node.content else { continue }
             configure(cell.keepCell.button, node: node, changedPreviews: changedPreviews)
+            cell.finderCell.button.isEnabled = reveal != nil
             configureReview(cell, node: node)
             cell.metadataCell.updateSavings(for: copy, disposition: disposition(for: copy, in: groupID))
             cell.comparisonMarker.isHidden = node.rowIdentity != comparisonRow
@@ -479,11 +488,11 @@ final class DuplicateOutlineCoordinator: NSObject, NSOutlineViewDataSource, NSOu
         choices.includeCopy(sender.state == .on, path: copy.path, in: group, revision: revision)
     }
     @objc private func revealCopy(_ sender: DuplicateFileButton) {
-        if let node = sender.node, let (_, copy) = currentSelection(node), let copy { reveal(copy.path) }
+        if let node = sender.node, let (_, copy) = currentSelection(node), let copy { reveal?(copy.path) }
     }
     @objc private func keepMenu(_ item: NSMenuItem) { if let node = item.representedObject as? DuplicateOutlineNode { keep(node) } }
     @objc private func copyMenu(_ item: NSMenuItem) { if let node = item.representedObject as? DuplicateOutlineNode { copyLocation(node) } }
     @objc private func revealMenu(_ item: NSMenuItem) {
-        if let node = item.representedObject as? DuplicateOutlineNode, let (_, copy) = currentSelection(node), let copy { reveal(copy.path) }
+        if let node = item.representedObject as? DuplicateOutlineNode, let (_, copy) = currentSelection(node), let copy { reveal?(copy.path) }
     }
 }

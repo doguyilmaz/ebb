@@ -53,6 +53,20 @@ final class DuplicateSearchActionsTests: XCTestCase {
         let (host, window) = AppLibraryFixture.mount(ExactDuplicatesView(store: store).buttonStyle(EbbButtonStyle())
             .background(EbbTheme.paper), size: .init(width: 900, height: 638))
         defer { window.contentView = nil }
+        let file = "Harbor.mov"
+        let heading = "Matching files"
+        let before = try XCTUnwrap(RenderedViewText.frames(in: host, labels: [heading])[heading])
+        store.liveScan.checkingSavedLocation = true
+        host.layoutSubtreeIfNeeded()
+        let checking = try RenderedViewText.frames(in: host, labels: ["Checking scan location", "Saved matches", file, heading, "Choose location…"])
+        XCTAssertNotNil(checking["Checking scan location"])
+        XCTAssertNotNil(checking["Saved matches"])
+        XCTAssertNil(checking["Choose location…"])
+        XCTAssertNotNil(checking[file])
+        let retained = try XCTUnwrap(checking[heading])
+        XCTAssertEqual(retained.minX, before.minX, accuracy: 1)
+        XCTAssertEqual(retained.minY, before.minY, accuracy: 1)
+        store.liveScan.checkingSavedLocation = false
         store.liveScan.savedLocationIssue = .unmounted("/SampleDisk")
         host.layoutSubtreeIfNeeded()
         XCTAssertNil(store.duplicateSearchActions(minimum: 1).primary)

@@ -8,7 +8,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
 
     let groups: [DuplicateGroup]
     let choices: DuplicateChoices
-    let reveal: (String) -> Void
+    let reveal: ((String) -> Void)?
     var showsGroups = true
     var startsCollapsed = false
     var revealComparisonOnMount = false
@@ -18,6 +18,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
     var filterHits: [String: DuplicateFilterHit] = [:]
     var supportsCopyReview = false
     var canChangeCopyReview = false
+    var canChangeKeeper = true
     var copyListFilter: DuplicateCopyListFilter?
 
     func makeCoordinator() -> DuplicateOutlineCoordinator { DuplicateOutlineCoordinator(choices: choices) }
@@ -32,6 +33,7 @@ struct DuplicateFilesOutline: NSViewRepresentable {
         context.coordinator.openComparison = openComparison
         context.coordinator.supportsCopyReview = supportsCopyReview
         context.coordinator.canChangeCopyReview = canChangeCopyReview
+        context.coordinator.canChangeKeeper = canChangeKeeper
         context.coordinator.update(groups, root: root, filterHits: filterHits, comparisonCardPath: comparisonCardPath,
                                    copyListFilter: copyListFilter)
     }
