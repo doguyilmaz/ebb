@@ -21,6 +21,7 @@ final class PlanReviewResultSearchTests: XCTestCase {
         let source = PlanReviewFilter.Source.results(results)
         XCTAssertEqual(source.count, 4)
         XCTAssertEqual(results.attentionIndices, [1, 3])
+        XCTAssertEqual(results.initialScope, .attention)
         XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.indices, [0, 2, 3])
         XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.attentionIndices, [3])
         XCTAssertEqual(results.scopedIndices(.outcome(.kept)), [2])
@@ -51,6 +52,7 @@ final class PlanReviewResultSearchTests: XCTestCase {
         let result = PlanResult(planId: "receipt", done: 1, ops: [receipt])
         let rows = PlanReviewResults(result: result, items: [item])
         XCTAssertEqual(rows.attentionIndices, [0])
+        XCTAssertEqual(rows.initialScope, .all, "A one-row result needs no attention filter")
         XCTAssertEqual(PlanReviewFilter(query: "Archive", source: .results(rows))?.attentionIndices, [0])
         XCTAssertEqual(PlanReviewTally.completed(result).first?.title, "In Trash")
         XCTAssertEqual(rows.scopedIndices(.outcome(.trashed)), [0])
@@ -112,7 +114,7 @@ final class PlanReviewResultSearchTests: XCTestCase {
         await status.waitUntilHeld()
 
         host.layoutSubtreeIfNeeded()
-        let labels = ["Cleanup result", "In Trash", "Open Removed files", "Close", "Preparing cleanup"]
+        let labels = ["Cleanup result", "In Trash", "Trashed item size", "Open Removed files", "Close", "Preparing cleanup"]
         let frames = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels.dropLast() { XCTAssertNotNil(frames[label], label) }
         XCTAssertNil(frames["Preparing cleanup"])
@@ -166,8 +168,21 @@ final class PlanReviewResultSearchTests: XCTestCase {
             let field = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSSearchField }.first)
             let action = try XCTUnwrap(field.action)
             XCTAssertEqual(field.placeholderAttributedString?.string, "Find in results")
+            let toggle = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSButton }
+                .first { $0.accessibilityIdentifier() == "review.results.attention" })
+            XCTAssertEqual(toggle.state, .on)
+            let initialLabels = ["2 of 14 results", "Take-1.mov", "Take-2.mov", "Not processed", "Outcome", "Close"]
+            let initial = try RenderedViewText.frames(in: host, labels: initialLabels)
+            for label in initialLabels where label != "Take-2.mov" { XCTAssertNotNil(initial[label], label) }
+            XCTAssertNil(initial["Take-2.mov"])
+            toggle.performClick(nil)
+            host.layoutSubtreeIfNeeded()
+            XCTAssertEqual(toggle.state, .off)
             let baseline = try RenderedViewText.frames(in: host, labels: ["Outcome", "Close", "14 results", "Needs attention (2)"])
             for label in ["Outcome", "Close", "14 results", "Needs attention (2)"] { XCTAssertNotNil(baseline[label], label) }
+            for label in ["Outcome", "Close"] {
+                XCTAssertEqual(try XCTUnwrap(initial[label]).midY, try XCTUnwrap(baseline[label]).midY, accuracy: 2)
+            }
             field.stringValue = "South Footage"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
@@ -180,8 +195,6 @@ final class PlanReviewResultSearchTests: XCTestCase {
             field.stringValue = "North Footage"
             XCTAssertTrue(NSApp.sendAction(action, to: field.target, from: field))
             host.layoutSubtreeIfNeeded()
-            let toggle = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSButton }
-                .first { $0.accessibilityIdentifier() == "review.results.attention" })
             XCTAssertEqual(toggle.state, .off)
             toggle.performClick(nil)
             host.layoutSubtreeIfNeeded()

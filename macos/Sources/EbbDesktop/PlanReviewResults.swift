@@ -76,6 +76,9 @@ struct PlanReviewResults: Sendable {
     }
 
     var indices: Range<Int> { 0..<(operations.count + manualIndices.count + (items.count - processed)) }
+    var initialScope: Scope {
+        !attentionIndices.isEmpty && attentionIndices.count < indices.count ? .attention : .all
+    }
 
     func scopedIndices(_ scope: Scope) -> [Int]? {
         switch scope {

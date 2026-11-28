@@ -13,6 +13,18 @@ struct PlanReviewSummary: View {
     @FocusState private var focusedTally: String?
     @StateObject private var input = WindowKeyboardInput.State()
 
+    private var trashSize: Bool {
+        if completed {
+            return tallies.contains { $0.outcome == .trashed } && !tallies.contains { $0.outcome == .completed }
+        }
+        return tallies.contains { $0.action == .trash } && tallies.allSatisfy { $0.action == .trash || $0.action == .kept }
+    }
+
+    private var sizeTitle: String {
+        if trashSize { return completed ? "Trashed item size" : "Size going to Trash" }
+        return completed ? "Completed item size" : "Planned item size"
+    }
+
     var body: some View {
         HStack(spacing: 18) {
             if tallies.isEmpty {
@@ -32,13 +44,14 @@ struct PlanReviewSummary: View {
             WorkspaceDivider(axis: .vertical).frame(height: 36)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(DiskFormat.bytes(bytes)).font(EbbTheme.number)
-                Text(completed ? "Completed item size" : "Planned item size")
+                Text(sizeTitle)
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
             .frame(width: 142, alignment: .trailing)
             .accessibilityElement(children: .combine)
-            .help(completed ? "Reported sizes for completed actions, including files moved to Trash."
-                  : "Estimated size of the files in planned actions.")
+            .help(trashSize ? "These files still use disk space in Trash." :
+                  completed ? "Reported sizes for completed actions, including files moved to Trash." :
+                  "Estimated size of the files in planned actions.")
         }
         .padding(.horizontal, 16)
         .frame(height: 66)

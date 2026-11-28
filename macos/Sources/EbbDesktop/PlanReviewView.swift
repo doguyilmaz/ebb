@@ -156,7 +156,8 @@ struct PlanReviewView: View {
     private var subtitle: String {
         if finished {
             if approveOnly { return "The requesting client can now run this approved review." }
-            if (result?.unprocessed ?? 0) > 0 { return "Cleanup stopped. Completed actions and files left unprocessed are shown below." }
+            if (result?.unprocessed ?? 0) > 0 { return "Cleanup stopped. Completed actions and unprocessed files are in the results." }
+            if resultScope == .attention { return "These items need a closer look. Turn off Needs attention to see every result." }
             return "The result for each selected item is shown below."
         }
         if approvedElsewhere && !reviewExpired {
@@ -579,7 +580,8 @@ struct PlanReviewView: View {
             let resultCount = resultRows.scopedIndices(resultScope)?.count.formatted() ?? total
             let matchCount = filter?.resultIndices(resultScope).count
             state = searching ? "Searching results… · Showing previous rows" :
-                matchCount.map { "\($0.formatted()) of \(resultCount) results" } ?? "\(resultCount) results"
+                matchCount.map { "\($0.formatted()) of \(resultCount) results" } ??
+                    (resultScope == .attention ? "\(resultCount) of \(total) results" : "\(resultCount) results")
         } else {
             state = searching ? "Searching… · Showing previous items" :
                 filter.map { "\($0.indices.count.formatted()) shown · All \(total) remain in this review" } ?? "\(total) items in review"
@@ -723,7 +725,9 @@ struct PlanReviewView: View {
     }
 
     private func showResult(_ outcome: PlanExecutionOutcome, from client: EbbClient?) {
-        resultRows = PlanReviewResults(result: outcome.result, items: plan.items)
+        let rows = PlanReviewResults(result: outcome.result, items: plan.items)
+        resultRows = rows
+        resultScope = rows.initialScope
         itemQuery = ""
         backgroundFilter = nil
         execution = outcome

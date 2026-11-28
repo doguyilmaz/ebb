@@ -40,21 +40,27 @@ struct FindingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 20) {
                 EbbPageHeading(title: "Clean up", subtitle: subtitle(hasRows: !all.isEmpty))
-                if let preparation = store.currentCleanupReviewPreparation {
-                    CleanupReviewProgress(preparation: preparation) {
-                        store.cancelCleanupReviewPreparation(preparation.draft.id)
-                    }.frame(width: 298)
-                }
-                VStack(alignment: .trailing, spacing: 4) {
-                    if pathRequest != nil {
-                        Text(findingLocations ? "—" : listed.count.formatted()).font(EbbTheme.number)
-                        Text("Matching items").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                Group {
+                    if let preparation = store.currentCleanupReviewPreparation {
+                        CleanupReviewProgress(preparation: preparation) {
+                            store.cancelCleanupReviewPreparation(preparation.draft.id)
+                        }
                     } else {
-                        Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
-                            DiskFormat.bytes(listed.reduce(0) { $0 + (state.showsSelection ? $1.reviewBytes : $1.bytes) })).font(EbbTheme.number)
-                        Text(state.showsSelection ? "Estimated size for review" : "Recorded size shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            if state.showsSelection {
+                                Text(selected.count.formatted()).font(EbbTheme.number)
+                                Text("Checked for review").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                            } else if pathRequest != nil {
+                                Text(findingLocations ? "—" : listed.count.formatted()).font(EbbTheme.number)
+                                Text("Matching items").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                            } else {
+                                Text(listed.isEmpty && (!store.cleanupFindingsAreCurrent || state.read.error != nil) ? "—" :
+                                    DiskFormat.bytes(listed.reduce(0) { $0 + $1.bytes })).font(EbbTheme.number)
+                                Text("Recorded size shown").font(EbbTheme.caption).foregroundStyle(EbbTheme.muted)
+                            }
+                        }.fixedSize().accessibilityElement(children: .combine)
                     }
-                }.fixedSize()
+                }.frame(width: 298, alignment: .trailing)
             }.frame(height: 56).padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             HStack(spacing: 16) {
                 if state.showsSelection {

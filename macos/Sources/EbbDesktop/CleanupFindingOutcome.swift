@@ -2,7 +2,7 @@ import EbbCore
 import SwiftUI
 
 enum CleanupFindingOutcome: String, CaseIterable {
-    case permanent, trash, tool, other, kept, guidance, ignored
+    case permanent, tool, other, trash, kept, guidance, ignored
 
     init(finding: FindingView) {
         if finding.ignored { self = .ignored }

@@ -361,6 +361,38 @@ struct CleanupWorkspaceLayoutTests {
                 let png = try #require(bitmap.representation(using: .png, properties: [:]))
                 try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-action-filter-\(appearance.rawValue).png"))
             }
+
+            store.section = .findings
+            store.selectedFindings = [build.id, mixed.id, tool.id]
+            store.findingsState.showsSelection = true
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let actionSizes = [build.reviewBytes, tool.reviewBytes, mixed.reviewBytes].map { DiskFormat.bytes($0) }
+            let sizeFrames = try RenderedViewText.frames(in: host, labels: actionSizes, region: actionArea)
+            for size in actionSizes { #expect(sizeFrames[size] != nil, "\(size) · \(appearance)") }
+            let cards = try RenderedViewText.frames(in: host, labels: ["Estimated size for review", "1 protected location"], region: area)
+            #expect(cards.count == 2)
+            #expect(outline.numberOfRows == 3)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-checked-actions-\(appearance.rawValue).png"))
+            }
+
+            let client = try #require(store.client)
+            let draft = CleanupReviewDraft(store: store, client: client, scope: store.cleanupReviewScope,
+                                           checkedIDs: store.selectedFindings, inspectionKey: nil)
+            store.cleanupReviewPreparation = .init(draft: draft, itemCount: 3,
+                itemTitle: String(repeating: "Arşiv 東京 — ", count: 60))
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+            let header = try RenderedViewText.frames(in: host, labels: ["Checking 3 cleanup items", "Cancel", "Checked for review"])
+            #expect(header["Checking 3 cleanup items"] != nil)
+            #expect(header["Cancel"] != nil)
+            #expect(header["Checked for review"] == nil)
+            #expect(outlineScroll.frame == before)
+            #expect(store.selectedFindings == [build.id, mixed.id, tool.id])
         }
     }
 
