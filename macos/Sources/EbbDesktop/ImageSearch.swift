@@ -9,6 +9,7 @@ import Foundation
 final class ImageSearch: ObservableObject {
     typealias Compare = @Sendable (ImageCatalogState, ImageCatalogRequest, String, any ImageCatalogClient, @escaping @Sendable (ImageCatalogComparisonProgress) async -> Void) async throws -> ImageCatalogComparisonResult
     @Published private(set) var phase: ImageSearchPhase = .idle
+    @Published private(set) var disconnectedResultID: String?
     private let compare: Compare
     private var job: ImageSearchJob?
     private var pendingRetirement: ImageSearchJob?
@@ -35,7 +36,7 @@ final class ImageSearch: ObservableObject {
         let display = phase.displayed.flatMap {
             displayClient === client && ($0.comparison.pdfPageCount != nil) == (request.kind == .pdf) ? $0 : nil
         }
-        if display == nil { displayClient = nil }
+        if display == nil { displayClient = nil; disconnectedResultID = nil }
         previousWork?.cancel(); expiry?.cancel()
         let previews = retirePreviews()
         let token = UUID(), next = ImageSearchJob(client: client, request: request), compare = compare
@@ -93,9 +94,30 @@ final class ImageSearch: ObservableObject {
 
     @discardableResult
     func cancel(clear: Bool = false) -> Task<Void, Never> {
+        cancel(clear: clear, disconnectedFolder: nil)
+    }
+
+    @discardableResult
+    func volumeUnmounted(at mount: String) -> Task<Void, Never>? {
+        if let result = phase.displayed, result.id != disconnectedResultID,
+           DuplicateSearchScope.contains(result.summary.root, in: mount) {
+            disconnectedResultID = result.id
+        }
+        let folder: String?
+        switch phase {
+        case .discovering(let request, _, _): folder = request.path
+        case .comparing: folder = job?.request.path
+        case .ready(let result): folder = result.summary.root
+        default: folder = nil
+        }
+        guard let folder, DuplicateSearchScope.contains(folder, in: mount) else { return nil }
+        return cancel(clear: false, disconnectedFolder: folder)
+    }
+
+    private func cancel(clear: Bool, disconnectedFolder: String?) -> Task<Void, Never> {
         let request = pendingRetirement ?? job, previousWork = worker
         let display = clear ? nil : phase.displayed
-        if clear { displayClient = nil }
+        if clear { displayClient = nil; disconnectedResultID = nil }
         previousWork?.cancel(); expiry?.cancel()
         let previews = retirePreviews()
         let token = UUID(); revision = token
@@ -107,7 +129,13 @@ final class ImageSearch: ObservableObject {
             guard self?.revision == token else { return }
             self?.pendingRetirement = released ? nil : request
             self?.job = nil
-            self?.phase = released ? (clear ? .idle : .stopped(display)) : .failed(display, "The image search couldn’t be stopped. Reconnect to check its status.")
+            if !released {
+                self?.phase = .failed(display, "The image search couldn’t be stopped. Reconnect to check its status.")
+            } else if let disconnectedFolder {
+                self?.phase = .disconnected(display, folder: disconnectedFolder)
+            } else {
+                self?.phase = clear ? .idle : .stopped(display)
+            }
         }
         worker = task
         return task
@@ -180,6 +208,8 @@ final class ImageSearch: ObservableObject {
 
     func canLoadPreviews(for id: String) -> Bool { activePreviewCatalog(id: id) != nil }
 
+    func canRevealResult(_ id: String) -> Bool { phase.displayed?.id == id && id != disconnectedResultID }
+
     func verifyForExactSearch(_ request: DuplicatePreviewRequest, resultID: String, client: EbbClient) async throws {
         let (job, result) = try previewOwner([request], id: resultID)
         guard job.client === client else { throw DuplicatePreviewError.unverified }
@@ -188,7 +218,7 @@ final class ImageSearch: ObservableObject {
     }
 
     private func activePreviewCatalog(id: String) -> (ImageSearchJob, ImageCatalogComparisonResult)? {
-        guard case .ready(let result) = phase, result.id == id, result.expires > Date(),
+        guard id != disconnectedResultID, case .ready(let result) = phase, result.id == id, result.expires > Date(),
               let job, job.request.id == id else { return nil }
         return (job, result)
     }
@@ -231,6 +261,7 @@ final class ImageSearch: ObservableObject {
         phase = .comparing(progress, previous: previous)
     }
     private func accept(_ result: ImageCatalogComparisonResult, client: any ImageCatalogClient, token: UUID) {
+        if disconnectedResultID != nil { disconnectedResultID = nil }
         displayClient = client
         phase = .ready(result)
         expiry = Task { [weak self] in

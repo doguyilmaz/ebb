@@ -145,11 +145,15 @@ struct ImageComparisonWorkspace: View {
                              pdfFrame: PDFComparisonPreviewFrame?, pdfLoading: Bool, canInspectPDF: Bool,
                              photoPreviewActive: Bool) -> some View {
         let folder = ImageComparisonFileDetails.folder(for: request.path, comparedWith: comparedWith, root: result.summary.root, width: width)
+        let canRead = owner.disconnectedResultID != result.id
         return ImageSearchPreviewCard(request: request, role: role, folder: folder, cache: choices.previews, owner: owner,
-            resultID: result.id, reveal: reveal, showLocation: {
+            resultID: result.id, reveal: { path in
+                if owner.canRevealResult(result.id) { reveal(path) }
+            }, showLocation: {
                 location = .init(path: request.path, title: role + " file")
             }, viewportLink: !isPDF && comparedWith != nil ? inspection : nil,
             pdfFrame: pdfFrame, pdfLoading: pdfLoading, canInspectPDF: canInspectPDF, photoPreviewActive: photoPreviewActive,
+            allowsLiveReads: canRead,
             invalidatePDF: { [weak pdfPreview] request, message in
                 pdfPreview?.invalidate(request, resultID: result.id, message: message)
             })

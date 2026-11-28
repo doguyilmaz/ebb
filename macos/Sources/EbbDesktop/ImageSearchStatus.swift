@@ -1,5 +1,6 @@
 import EbbRuntime
 
+@MainActor
 struct ImageSearchStatus {
     let title: String
     let detail: String
@@ -26,6 +27,9 @@ struct ImageSearchStatus {
             detail = "Compared " + result.completedAt.formatted(date: .abbreviated, time: .shortened) + ". " + explanation
         case .expired: title = "Earlier comparison · search again to refresh"; detail = "This inventory expired. Existing results remain visible; new previews need a fresh search."
         case .stopped(let result): title = result == nil ? "Search stopped" : "Search stopped · earlier comparison kept"; detail = "No files were moved or removed."
+        case .disconnected(let result, let folder):
+            title = result == nil ? "Search disk disconnected" : "Search disk disconnected · earlier comparison kept"
+            detail = "Reconnect the disk for \(DiskFormat.locationName(folder)), then choose the search folder again."
         case .failed(_, let message): title = isPDF ? "PDF search needs attention" : "Image search needs attention"; detail = message
         }
     }

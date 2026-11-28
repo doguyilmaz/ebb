@@ -128,4 +128,44 @@ final class ImageSearchTests: XCTestCase {
         XCTAssertTrue(starts.isEmpty); XCTAssertTrue(cancellations.isEmpty)
         guard case .idle = state.phase else { return XCTFail("Clear should restore idle") }
     }
+
+    func testEjectStopsHeldComparisonAndIgnoresItsLateResult() async throws {
+        let client = ImageSearchFixtureClient(), probe = ImageSearchComparisonProbe(), owner = search(probe)
+        addTeardownBlock { await probe.release(); await owner.stop() }
+        let original = request("/Volumes/Photos/Folder")
+        await owner.search(original, referencePath: original.path + "/ref.png", client: client).value
+        await probe.holdNext()
+        let next = request(original.path)
+        let analysis = owner.search(next, referencePath: next.path + "/other.png", client: client)
+        await probe.waitForComparison()
+        let retirement = try XCTUnwrap(owner.volumeUnmounted(at: "/Volumes/Photos"))
+        XCTAssertEqual(owner.phase.displayed?.id, original.id)
+        XCTAssertFalse(owner.canRevealResult(original.id))
+        await probe.release()
+        await analysis.value; await retirement.value
+        guard case .disconnected(let display, let folder) = owner.phase else { return XCTFail("Expected disconnected comparison") }
+        XCTAssertEqual(display?.id, original.id)
+        XCTAssertEqual(folder, original.path)
+        let cancelled = await client.cancelledIDs()
+        XCTAssertEqual(Set(cancelled), [original.id, next.id])
+    }
+
+    func testEjectOfEarlierResultDoesNotStopSearchOnAnotherVolume() async {
+        let client = ImageSearchFixtureClient(), probe = ImageSearchComparisonProbe(), owner = search(probe)
+        addTeardownBlock { await probe.release(); await owner.stop() }
+        let earlier = request("/Volumes/Media/Archive")
+        await owner.search(earlier, referencePath: earlier.path + "/ref.png", client: client).value
+        await probe.holdNext()
+        let current = request("/Volumes/Media backup/Archive")
+        let analysis = owner.search(current, referencePath: current.path + "/ref.png", client: client)
+        await probe.waitForComparison()
+        XCTAssertNil(owner.volumeUnmounted(at: "/Volumes/Media"))
+        XCTAssertTrue(owner.isBusy)
+        XCTAssertEqual(owner.phase.displayed?.id, earlier.id)
+        XCTAssertFalse(owner.canRevealResult(earlier.id))
+        await probe.release(); await analysis.value
+        XCTAssertTrue(owner.canRevealResult(current.id))
+        XCTAssertTrue(owner.canLoadPreviews(for: current.id))
+        XCTAssertFalse(owner.canRevealResult(earlier.id))
+    }
 }

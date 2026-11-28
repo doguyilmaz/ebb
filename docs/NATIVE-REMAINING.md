@@ -1009,6 +1009,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 799 retires photo and PDF file actions when their search disk ejects. A real APFS disk-image replay preserves the comparison, requires separate explicit reselection for each mode and retains all four fixture hashes. [Screens, tests and limits](qa/native-visual-volume-disconnect-799.md).
+
 - [x] Build 793 carries online-only and missing-volume-identity diagnoses from an interrupted bound scan to Scan details. A paired signed replay swaps an owned APFS location for a read-only ISO and verifies preserved snapshots and exact original-identity recovery. The online-only transition uses a controlled response. [Verification and limits](qa/native-interrupted-source-793.md).
 
 - [x] Build 786 refreshes Connections after mount, eject and wake and disables old disk actions during verification. The signed APFS walkthrough shows a removed row and a same-path replacement without manual refresh. Hidden-tab and late-response tests preserve the safe scope. [Comparison and limits](qa/native-connections-volume-events-786.md).

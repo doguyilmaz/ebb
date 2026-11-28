@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import EbbCore
 import Foundation
@@ -74,5 +75,57 @@ final class ImageSearchStoreTests: XCTestCase {
         XCTAssertNil(store.imageSearch.phase.displayed)
         let cancellations = await DesktopTransport.shared.count("image-cancel")
         XCTAssertEqual(cancellations, 1)
+    }
+
+    func testUnmountRetainsVisualMetadataButRequiresAFreshFolderAndReference() async throws {
+        let store = try await makeStore(ImageSearchComparisonProbe())
+        addTeardownBlock { await store.stop() }
+        let events = NotificationCenter()
+        store.observeStorageVolumes(events)
+        let mount = "/Volumes/Archive disk", folder = mount + "/Media", reference = folder + "/ref.png"
+        store.imageChoices.chooseFolder(folder)
+        store.imageChoices.reference = reference
+        store.pdfChoices.chooseFolder(folder)
+        store.pdfChoices.reference = folder + "/doc.pdf"
+        let owner = store.imageSearch
+        let client = try XCTUnwrap(store.client)
+        let ready = ImageCatalogRequest(id: String(repeating: "a", count: 32), path: folder)
+        await owner.search(ready, referencePath: reference, client: client).value
+        XCTAssertTrue(owner.canLoadPreviews(for: ready.id))
+        XCTAssertTrue(owner.canRevealResult(ready.id))
+        await notify(NSWorkspace.didUnmountNotification, path: "/Volumes/Archive", on: events)
+        XCTAssertTrue(owner.canLoadPreviews(for: ready.id))
+
+        let disconnected = expectation(description: "The ejected catalog is released")
+        let observer = owner.$phase.sink { if case .disconnected = $0 { disconnected.fulfill() } }
+        await notify(NSWorkspace.didUnmountNotification, path: mount, on: events)
+        await fulfillment(of: [disconnected], timeout: 3); observer.cancel()
+        XCTAssertEqual(owner.phase.displayed?.id, ready.id)
+        XCTAssertEqual(owner.phase.displayed?.comparison.reference.path, reference)
+        XCTAssertFalse(owner.canLoadPreviews(for: ready.id))
+        XCTAssertFalse(owner.canRevealResult(ready.id))
+        XCTAssertNil(store.imageChoices.reference)
+        XCTAssertNil(store.pdfChoices.reference)
+        XCTAssertTrue(store.imageChoices.needsFolderReselection)
+        XCTAssertTrue(store.pdfChoices.needsFolderReselection)
+
+        await notify(NSWorkspace.didMountNotification, path: mount, on: events)
+        store.findSimilarImages(in: folder, referencePath: reference)
+        XCTAssertEqual(store.error, "Choose the search folder again after reconnecting its disk.")
+        let originalReads = await DesktopTransport.shared.count("images")
+        XCTAssertEqual(originalReads, 1)
+        store.imageChoices.chooseFolder(folder)
+        XCTAssertFalse(store.imageChoices.needsFolderReselection)
+        XCTAssertNil(store.imageChoices.reference)
+        XCTAssertFalse(owner.canRevealResult(ready.id))
+        let replacement = ImageCatalogRequest(id: String(repeating: "b", count: 32), path: folder)
+        await owner.search(replacement, referencePath: reference, client: client).value
+        XCTAssertTrue(owner.canLoadPreviews(for: replacement.id))
+        XCTAssertFalse(owner.canRevealResult(ready.id))
+    }
+
+    private func notify(_ name: Notification.Name, path: String, on center: NotificationCenter) async {
+        center.post(name: name, object: nil, userInfo: [NSWorkspace.volumeURLUserInfoKey: URL(fileURLWithPath: path)])
+        await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
     }
 }

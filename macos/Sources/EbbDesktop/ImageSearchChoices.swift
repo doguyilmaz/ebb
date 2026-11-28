@@ -6,12 +6,25 @@ final class ImageSearchChoices: ObservableObject {
     @Published var folder: String?
     @Published var reference: String?
     @Published var choosing = false
+    @Published private(set) var needsFolderReselection = false
     @Published var selectedPath: String?
     @Published var filter = ""
     @Published var expanded = false
     @Published private var readingPage: PDFComparisonPage?
     let previews = DuplicatePreviewCache()
     private var projected: ImageCandidateProjection?
+
+    func chooseFolder(_ path: String) {
+        folder = path
+        if let reference { self.reference = DuplicateSearchScope.pathInScan(reference, root: path) }
+        needsFolderReselection = false
+    }
+
+    func volumeUnmounted(at mount: String) {
+        guard !needsFolderReselection, let folder, DuplicateSearchScope.contains(folder, in: mount) else { return }
+        needsFolderReselection = true
+        reference = nil
+    }
 
     func projection(for result: ImageCatalogComparisonResult) -> ImageCandidateProjection {
         if let projected, projected.resultID == result.id, projected.query == filter { return projected }
@@ -52,6 +65,7 @@ final class ImageSearchChoices: ObservableObject {
 
     func reset() {
         folder = nil; reference = nil; choosing = false; filter = ""; expanded = false
+        needsFolderReselection = false
         resetInspection()
         projected = nil
     }

@@ -17,15 +17,15 @@ extension EbbStore {
         panel.message = mode == .pdfs ? "Choose a local folder containing PDFs." : "Choose a local folder containing still images."
         guard await panel.begin() == .OK, let url = panel.url, self.client === client, !Task.isCancelled,
               section == .duplicates, duplicateMode == mode, !working else { return }
-        choices.folder = url.path
-        if let reference = choices.reference { choices.reference = DuplicateSearchScope.pathInScan(reference, root: url.path) }
+        choices.chooseFolder(url.path)
     }
 
     func chooseImageReference(kind: ImageCatalogRequest.Kind? = nil) async {
         let mode: DuplicateMode = kind == .pdf ? .pdfs : .images
         let choices = mode == .pdfs ? pdfChoices : imageChoices
         let type = mode == .pdfs ? "PDF" : "image"
-        guard !working, !imageChoices.choosing, !pdfChoices.choosing, let client, let folder = choices.folder else { return }
+        guard !working, !imageChoices.choosing, !pdfChoices.choosing, !choices.needsFolderReselection,
+              let client, let folder = choices.folder else { return }
         choices.choosing = true
         defer { choices.choosing = false }
         let panel = NSOpenPanel()
@@ -35,7 +35,7 @@ extension EbbStore {
         panel.prompt = "Use reference \(type)"
         panel.message = "Choose a \(type) file inside the search folder."
         guard await panel.begin() == .OK, let url = panel.url, self.client === client, !Task.isCancelled,
-              section == .duplicates, duplicateMode == mode, !working, choices.folder == folder else { return }
+              section == .duplicates, duplicateMode == mode, !working, !choices.needsFolderReselection, choices.folder == folder else { return }
         guard let path = DuplicateSearchScope.pathInScan(url.path, root: folder) else {
             error = "Choose a \(type) file inside this folder, or change the folder first."
             return

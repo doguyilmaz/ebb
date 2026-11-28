@@ -12,17 +12,20 @@ struct ImageSearchPreviewCard: View {
     let pdfLoading: Bool
     let canInspectPDF: Bool
     let photoPreviewActive: Bool
+    let allowsLiveReads: Bool
     @StateObject private var preview: DuplicatePreviewState
     init(request: DuplicatePreviewRequest, role: String, folder: String, cache: DuplicatePreviewCache, owner: ImageSearch,
          resultID: String, reveal: @escaping (String) -> Void, showLocation: @escaping () -> Void,
          viewportLink: DuplicateImageViewportLink? = nil, pdfFrame: PDFComparisonPreviewFrame? = nil,
          pdfLoading: Bool = false, canInspectPDF: Bool = false, photoPreviewActive: Bool = true,
+         allowsLiveReads: Bool = true,
          invalidatePDF: (@MainActor (DuplicatePreviewRequest, String) -> Void)? = nil) {
         self.request = request; self.role = role; self.folder = folder; self.reveal = reveal
         self.showLocation = showLocation
         self.viewportLink = viewportLink
         self.pdfFrame = pdfFrame; self.pdfLoading = pdfLoading; self.canInspectPDF = canInspectPDF
         self.photoPreviewActive = photoPreviewActive
+        self.allowsLiveReads = allowsLiveReads
         _preview = StateObject(wrappedValue: DuplicatePreviewState(load: { [weak owner] request in
             guard let owner else { throw CancellationError() }
             do { return try await owner.loadPreview(request, resultID: resultID) }
@@ -45,6 +48,7 @@ struct ImageSearchPreviewCard: View {
                     .accessibilityLabel("Show recorded location of \(role.lowercased()) file")
                 Button { reveal(request.path) } label: { Image(systemName: "arrow.up.forward.square") }
                     .buttonStyle(.borderless).help("Show in Finder").accessibilityLabel("Show \(role.lowercased()) file in Finder")
+                    .disabled(!allowsLiveReads)
             }.frame(height: 24)
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(EbbTheme.paper)
@@ -60,15 +64,17 @@ struct ImageSearchPreviewCard: View {
                     }
                 } else {
                     switch preview.phase {
-                    case .idle, .loading: ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) preview")
+                    case .idle, .loading:
+                        if allowsLiveReads { ProgressView().controlSize(.small).accessibilityLabel("Reading \(role.lowercased()) preview") }
+                        else { Label("Disk disconnected", systemImage: "externaldrive.badge.xmark").font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary) }
                     case .ready(let image, _):
-                        DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: { preview.improveDetail() },
+                        DuplicatePreviewCanvas(image: image, role: role, contentID: preview.contentID, inspect: allowsLiveReads ? { preview.improveDetail() } : nil,
                             viewportLink: viewportLink, viewportRequest: viewportLink == nil ? nil : request).padding(8)
                     case let .failed(message, retry):
                         VStack(spacing: 10) {
                             Image(systemName: "photo.badge.exclamationmark").font(.system(size: 26))
                             Text(message).font(.system(size: 13)).multilineTextAlignment(.center)
-                            if retry != nil {
+                            if retry != nil, allowsLiveReads {
                                 Button("Try preview again") { preview.retryPreview() }.buttonStyle(.borderless)
                             }
                         }.foregroundStyle(EbbTheme.secondary).padding(18)
@@ -77,7 +83,7 @@ struct ImageSearchPreviewCard: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
                     if preview.isLoadingDetail { ProgressView().controlSize(.small).padding(10) }
-                    else if let failure = preview.detailFailure, !request.isPDF || canInspectPDF {
+                    else if let failure = preview.detailFailure, allowsLiveReads && (!request.isPDF || canInspectPDF) {
                         Button { preview.retryDetail() } label: { Image(systemName: "exclamationmark.circle") }.buttonStyle(.borderless).padding(10).help(failure)
                     }
                 }
@@ -91,13 +97,14 @@ struct ImageSearchPreviewCard: View {
             }
             .onChange(of: request) { _ in updatePhotoPreview() }
             .onChange(of: photoPreviewActive) { _ in updatePhotoPreview() }
+            .onChange(of: allowsLiveReads) { _ in updatePhotoPreview() }
             .onChange(of: pdfFrame?.id) { _ in preview.acceptVerifiedPDFFrame(pdfFrame) }
             .onDisappear { preview.cancel() }
     }
 
     private func updatePhotoPreview() {
         guard !request.isPDF else { return }
-        if photoPreviewActive { preview.start(request) }
+        if photoPreviewActive && allowsLiveReads { preview.start(request) }
         else { preview.stopIndependentRead() }
     }
 

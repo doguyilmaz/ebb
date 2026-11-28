@@ -132,6 +132,10 @@ extension EbbStore {
 
     private func volumeUnmounted(at mount: String) {
         guard mount.hasPrefix("/"), mount != "/" else { return }
+        imageChoices.volumeUnmounted(at: mount)
+        pdfChoices.volumeUnmounted(at: mount)
+        imageSearch.volumeUnmounted(at: mount)
+        pdfSearch.volumeUnmounted(at: mount)
         if duplicateChoices.markIndependentFolderUnmounted(at: mount) { folderDuplicateSearch.cancel() }
         if let plan = reviewPlan, let folder = plan.folderLocation, DuplicateSearchScope.contains(folder, in: mount) {
             disconnectedFolderReview = plan.id

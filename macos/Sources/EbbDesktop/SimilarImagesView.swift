@@ -24,7 +24,7 @@ struct SimilarImagesView: View {
             HStack(spacing: 12) {
                 selection(title: "Folder", value: choices.folder.map(DiskFormat.locationName) ?? "Choose a folder", symbol: "folder", disabled: !canChoose) { Task { await store.chooseImageFolder(kind: kind) } }
                 selection(title: "Reference " + type, value: choices.reference.map { URL(fileURLWithPath: $0).lastPathComponent } ?? (isPDF ? "Choose a PDF" : "Choose an image"),
-                          symbol: isPDF ? "doc.richtext" : "photo", disabled: !canChoose || choices.folder == nil) { Task { await store.chooseImageReference(kind: kind) } }
+                          symbol: isPDF ? "doc.richtext" : "photo", disabled: !canChoose || choices.folder == nil || choices.needsFolderReselection) { Task { await store.chooseImageReference(kind: kind) } }
                 if owner.isBusy {
                     Button("Stop search") {
                         if case .cancelling = owner.phase { return }
@@ -34,12 +34,12 @@ struct SimilarImagesView: View {
                     Button(result == nil || earlier ? "Compare " + plural : "Compare again") {
                         if let folder = choices.folder, let reference = choices.reference { store.findSimilarVisuals(in: folder, referencePath: reference, kind: kind) }
                     }.buttonStyle(EbbButtonStyle(tone: .primary)).frame(width: 140)
-                        .disabled(!canChoose || choices.folder == nil || choices.reference == nil)
+                        .disabled(!canChoose || choices.needsFolderReselection || choices.folder == nil || choices.reference == nil)
                 }
             }.frame(height: 68).padding(.horizontal, 24)
             HStack(spacing: 10) {
                 if owner.isBusy { ProgressView().controlSize(.small).frame(width: 16) }
-                Text(supported ? status.title : "Reconnect to an updated ebb engine to compare \(plural).")
+                Text(supported ? (choices.needsFolderReselection && !owner.isBusy ? "Disk disconnected · choose the folder again" : status.title) : "Reconnect to an updated ebb engine to compare \(plural).")
                     .font(.system(size: 13)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 Spacer(minLength: 8)
                 if earlier, let result {
@@ -59,6 +59,10 @@ struct SimilarImagesView: View {
                         WorkspaceScrollView {
                             VStack(alignment: .leading, spacing: 14) {
                                 Text(status.detail).font(.system(size: 14)).textSelection(.enabled)
+                                if let result, result.id == owner.disconnectedResultID {
+                                    Text("This comparison is from a disconnected disk. Already loaded previews and recorded locations remain available.")
+                                        .font(.system(size: 14)).foregroundStyle(EbbTheme.secondary)
+                                }
                                 if let result {
                                     PathDetailLocation(path: result.summary.root, showsFullPath: true, title: "Compared folder")
                                     PathDetailLocation(path: result.comparison.reference.path, showsFullPath: true, title: "Compared reference")
