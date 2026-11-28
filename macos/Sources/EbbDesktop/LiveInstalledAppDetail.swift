@@ -37,7 +37,8 @@ struct LiveInstalledAppDetail: View {
             showEvidence(nil)
             evidenceFocus = page
         }) {
-            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working,
+            AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory, isCurrent: phase.ready != nil && !store.working && store.client != nil,
+                draft: .init(selected: selection, change: changeEvidenceSelection),
                 helpers: .init(store: store, appPath: app.path, appName: displayedApp.name), files: fileWorkspace)
         }.onChange(of: app) { _ in
             showsIdentity = false
@@ -48,6 +49,13 @@ struct LiveInstalledAppDetail: View {
             .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
                 if missing, evidencePage == .selectionChanges { showEvidence(nil) }
             }
+    }
+
+    private func changeEvidenceSelection(_ node: AppFileNode, _ included: Bool) {
+        guard !store.working, store.reviewPlan == nil, store.client != nil, store.ownsAppLibraryEntry(.live(app)),
+              let ready = phase.ready, ready.expires > Date(), app.matchesInspection(of: ready.report.application),
+              let next = ready.inventory.changingSelection(inspection.selected, file: node, included: included) else { return }
+        inspection.selected = next
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {

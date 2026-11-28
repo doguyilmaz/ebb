@@ -861,6 +861,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 4. Apps, removal and reference parity — open
 
+- [x] Build 783 shows whether the exact app file will be reviewed and lets the user change that choice from its evidence. The foreground Library walkthrough verifies one bundle in the preview, its excluded preference file and discard without approval. Both appearances keep the same mounted viewport when the prior result becomes read-only. [Comparison and limits](qa/native-app-file-draft-783.md).
+
 - [x] Build 759 verifies a prepared app review against the exact selected paths and Trash effect. A mismatching review is suppressed in the current desktop process even when discard fails. A manual-only bundle review identifies Finder permission and offers the exact location. Native tests and the signed helper verify current review and Left behind Trash/Undo. [Verification and captures](qa/native-app-selection-review-759.md).
 
 - [x] Build 756 retires changed application reviews and returns from the exact recorded installation to a fresh check. Reopened Left behind reviews retain local confirmation. The bundled helper refuses stale reopening, reapproval and replay after restoration. The native store reopens a separate review and restores its exact preference through the receipt. [Comparison and evidence](qa/native-app-review-retirement-756.md).

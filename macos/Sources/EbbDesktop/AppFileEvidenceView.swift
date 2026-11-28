@@ -7,6 +7,14 @@ struct AppFileEvidenceView: View {
     var isCurrent = true
     var embedded = false
     var showsLocationCopyAction = true
+    var selection: Bool? = nil
+
+    private var status: String {
+        if node.keptReason != nil { return "Kept on your Mac" }
+        if !isCurrent { return "Read-only results" }
+        if let selection { return selection ? "Selected for review" : "Not selected for review" }
+        return "Available for review"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -16,7 +24,7 @@ struct AppFileEvidenceView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(node.title).font(EbbTheme.heading).lineLimit(2).truncationMode(.middle).help(node.title)
                         .accessibilityAddTraits(.isHeader)
-                    Text(node.keptReason != nil ? "Kept on your Mac" : isCurrent ? "Available for review" : "Read-only results")
+                    Text(status)
                         .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.secondary)
                 }
             }

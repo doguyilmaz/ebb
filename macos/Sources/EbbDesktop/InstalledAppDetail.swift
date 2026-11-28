@@ -21,9 +21,17 @@ struct InstalledAppDetail: View {
     private var selected: Set<String> { removal.selected.intersection(removal.inventory.removablePaths) }
 
     var body: some View {
-        AppFileEvidenceWorkspace(inventory: removal.inventory, isCurrent: !store.working,
+        AppFileEvidenceWorkspace(inventory: removal.inventory, isCurrent: !store.working && store.client != nil,
+            draft: .init(selected: selected, change: changeEvidenceSelection),
             helpers: .init(store: store, appPath: app.path, appName: app.name), files: fileWorkspace)
             .onChange(of: app) { removal.update($0) }
+    }
+
+    private func changeEvidenceSelection(_ node: AppFileNode, _ included: Bool) {
+        guard !app.apple, !store.working, store.reviewPlan == nil, store.client != nil,
+              store.ownsAppLibraryEntry(.scanned(app)),
+              let next = removal.inventory.changingSelection(removal.selected, file: node, included: included) else { return }
+        removal.selected = next
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {

@@ -7,7 +7,33 @@ import XCTest
 
 @MainActor
 final class AppFileEvidenceWorkspaceTests: XCTestCase {
+    func testDraftChangeRequiresAnExactRemovableLeafFromTheCurrentInventory() throws {
+        let app = ApplicationMetadata(name: "Harbor", bundleId: "org.fixture.Harbor", path: "/Owned/Harbor.app")
+        let path = "/Owned/Library/Preferences/org.fixture.Harbor.plist"
+        let protectedPath = "/Owned/Library/Preferences/org.fixture.Harbor.shared.plist"
+        let report = ApplicationInspectionReport(application: app, locations: [
+            .init(path: path, relation: "identifier", role: "data", state: "measured", bytes: 42, alloc: 42),
+            .init(path: protectedPath, relation: "identifier", role: "data", state: "kept", reason: "Shared with another app")
+        ], complete: true)
+        let inventory = AppFileInventory(report: report)
+        let group = try XCTUnwrap(inventory.roots.first)
+        let file = try XCTUnwrap(group.children.first { $0.path == path })
+        let kept = try XCTUnwrap(group.children.first { $0.path == protectedPath })
+        let other: Set<String> = [app.path]
+        XCTAssertEqual(inventory.changingSelection(other, file: file, included: true), other.union([path]))
+        XCTAssertEqual(inventory.changingSelection(other.union([path]), file: file, included: false), other)
+        XCTAssertNil(inventory.changingSelection(other, file: file, included: false))
+        XCTAssertNil(inventory.changingSelection(other, file: kept, included: true))
+        XCTAssertNil(inventory.changingSelection(other, file: group, included: true))
+        XCTAssertNil(AppFileInventory(report: report).changingSelection(other, file: file, included: true))
+    }
+
     func testRetiringTheEvidenceRestoresTheSameOutlineAndDraft() throws {
+        try verifyEvidence(in: .light, appearance: .aqua, name: "light")
+        try verifyEvidence(in: .dark, appearance: .darkAqua, name: "dark")
+    }
+
+    private func verifyEvidence(in scheme: ColorScheme, appearance: NSAppearance.Name, name: String) throws {
         let app = ApplicationMetadata(name: "Harbor Studio", bundleId: "org.fixture.Harbor", path: "/Owned/Applications/Harbor Studio.app")
         let path = "/Owned/Library/Containers/12345678-ABCD-1234-ABCD-123456789ABC"
         let metadata = ApplicationContainerMetadata(identifier: "org.fixture." + String(repeating: "HarborArchive.", count: 12) + "Studio",
@@ -26,12 +52,16 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         let binding = Binding(get: { selection }, set: { selection = $0 })
         let size = CGSize(width: 610, height: 540)
         func workspace(_ inventory: AppFileInventory, isCurrent: Bool = true) -> AnyView {
-            AnyView(AppFileEvidenceWorkspace(inventory: inventory, isCurrent: isCurrent) { covered, inspect, _ in
+            AnyView(AppFileEvidenceWorkspace(inventory: inventory, isCurrent: isCurrent,
+                draft: .init(selected: selection, change: { node, included in
+                    if let next = inventory.changingSelection(selection, file: node, included: included) { selection = next }
+                })) { covered, inspect, _ in
                 AppFilesOutline(inventory: inventory, selection: binding, reveal: { _ in }, covered: covered, inspect: inspect)
-            }.frame(width: size.width, height: size.height))
+            }.environment(\.colorScheme, scheme).frame(width: size.width, height: size.height))
         }
         let host = NSHostingView(rootView: workspace(initial))
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: appearance)
         window.contentView = host
         defer { window.contentView = nil }
         host.layoutSubtreeIfNeeded()
@@ -49,10 +79,11 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden)
         XCTAssertFalse(coordinator.selectionEnabled)
-        let labels = ["App files", "File details", "Copy location", "Container identity match", "Available for review",
+        let labels = ["App files", "File details", "Copy location", "Container identity match", "Selected for review", "Remove from selection",
                       "If removed", "documents and settings", "Recorded identifier", "Identity metadata"]
         let painted = try RenderedViewText.frames(in: host, labels: labels)
         for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(painted[label], label))) }
+        try capture(host, name: "selected-" + name)
         let effect = try XCTUnwrap(painted["documents and settings"])
         let relationship = try XCTUnwrap(painted["Container identity match"])
         if host.isFlipped { XCTAssertLessThan(effect.maxY, relationship.minY) }
@@ -60,12 +91,32 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         coordinator.toggleCurrent()
         XCTAssertEqual(selection, checked)
 
+        let node = try XCTUnwrap(outline.item(atRow: row) as? AppFileNode)
+        selection = try XCTUnwrap(initial.changingSelection(selection, file: node, included: false))
+        XCTAssertEqual(selection, [app.path])
+        host.rootView = workspace(initial)
+        host.layoutSubtreeIfNeeded()
+        let unchecked = try RenderedViewText.frames(in: host, labels: ["Not selected for review", "Include in review"])
+        XCTAssertNotNil(unchecked["Not selected for review"])
+        XCTAssertNotNil(unchecked["Include in review"])
+        let viewport = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }
+            .first { !$0.isHiddenOrHasHiddenAncestor })
+        let viewportFrame = viewport.convert(viewport.bounds, to: host)
+        selection = try XCTUnwrap(initial.changingSelection(selection, file: node, included: true))
+
         host.rootView = workspace(initial, isCurrent: false)
         host.layoutSubtreeIfNeeded()
         XCTAssertTrue(scroll.isHidden, "The same earlier evidence can still be read while it is refreshed")
-        XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["Read-only results"])["Read-only results"])
+        let earlier = try RenderedViewText.frames(in: host, labels: ["Read-only results", "Remove from selection", "Include in review"])
+        XCTAssertNotNil(earlier["Read-only results"])
+        XCTAssertNil(earlier["Remove from selection"])
+        XCTAssertNil(earlier["Include in review"])
+        XCTAssertEqual(viewport.convert(viewport.bounds, to: host), viewportFrame)
+        try capture(host, name: "read-only-" + name)
 
-        host.rootView = workspace(AppFileInventory(report: report))
+        let replacement = AppFileInventory(report: report)
+        XCTAssertNil(replacement.changingSelection(selection, file: node, included: false))
+        host.rootView = workspace(replacement)
         host.layoutSubtreeIfNeeded()
         XCTAssertFalse(scroll.isHidden, "A replacement report must retire old evidence even at the same path")
         XCTAssertTrue(coordinator.selectionEnabled)
@@ -74,6 +125,14 @@ final class AppFileEvidenceWorkspaceTests: XCTestCase {
         XCTAssertEqual(scroll.contentView.bounds.minY, position, accuracy: 1)
         XCTAssertEqual((outline.item(atRow: outline.selectedRow) as? AppFileNode)?.path, path)
         XCTAssertEqual(selection, checked)
+    }
+
+    private func capture(_ host: NSView, name: String) throws {
+        guard let directory = ProcessInfo.processInfo.environment["EBB_APP_EVIDENCE_RENDER_DIR"] else { return }
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let image = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        try image.write(to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
     }
 
     func testHelpersBlockTheOutlineAndRetireWhenTheAppChanges() async throws {

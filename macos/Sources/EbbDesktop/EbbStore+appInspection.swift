@@ -16,14 +16,18 @@ extension EbbStore {
 
     func ownsAppReview(_ request: PlanRequest, entry: ApplicationLibraryEntry?) -> Bool {
         if let entry {
-            guard request.app == entry.path, section == .apps, appsState.page == .library,
-                  appsState.selectedPath == entry.path, appsState.entry(at: entry.path) == entry else { return false }
+            guard request.app == entry.path, ownsAppLibraryEntry(entry) else { return false }
         }
         if let id = request.appInspection {
             guard let ready = appInspection.phase.ready, ready.id == id, ready.report.application.path == request.app else { return false }
             if case .live(let app) = entry, !app.matchesInspection(of: ready.report.application) { return false }
         }
         return true
+    }
+
+    func ownsAppLibraryEntry(_ entry: ApplicationLibraryEntry) -> Bool {
+        section == .apps && appsState.page == .library && appsState.selectedPath == entry.path &&
+            appsState.entry(at: entry.path) == entry
     }
 
     func showApplicationFromReview(_ scope: AppReviewScope) {

@@ -84,6 +84,18 @@ struct AppFileInventory {
         selection.intersection(removablePaths).reduce(0) { $0 + (bytesByPath[$1] ?? 0) }
     }
 
+    func contains(_ node: AppFileNode) -> Bool {
+        roots.contains { $0 === node || $0.children.contains { $0 === node } }
+    }
+
+    func changingSelection(_ selected: Set<String>, file node: AppFileNode, included: Bool) -> Set<String>? {
+        guard let path = node.path, node.children.isEmpty, node.removablePaths.contains(path),
+              removablePaths.contains(path), contains(node), selected.contains(path) != included else { return nil }
+        var next = selected
+        if included { next.insert(path) } else { next.remove(path) }
+        return next
+    }
+
     private static func location(of path: String) -> String {
         let parent = URL(fileURLWithPath: path).deletingLastPathComponent().path
         if let library = parent.range(of: "/Library", options: .backwards) {

@@ -38,6 +38,7 @@ struct RemovedAppDetail: View {
         }) {
             AppFileEvidenceWorkspace(inventory: phase.displayed?.inventory,
                 isCurrent: current && phase.ready != nil && !store.working && store.client != nil,
+                draft: .init(selected: selection, change: changeEvidenceSelection),
                 helpers: .init(store: store, appPath: app.path, appName: app.name, context: .earlier(identifier: app.bundleId)),
                 files: fileWorkspace)
         }.onChange(of: entry.id) { _ in showsIdentity = false; evidencePage = nil }
@@ -45,6 +46,13 @@ struct RemovedAppDetail: View {
             .onChange(of: phase.displayed?.selectionChangeNotice == nil) { missing in
                 if missing, evidencePage == .selectionChanges { showEvidence(nil) }
             }
+    }
+
+    private func changeEvidenceSelection(_ node: AppFileNode, _ included: Bool) {
+        guard current, store.section == .apps, store.appsState.page == .leftovers,
+              !store.working, store.reviewPlan == nil, store.client != nil, let ready = phase.ready, ready.expires > Date(),
+              let next = ready.inventory.changingSelection(inspection.selected, file: node, included: included) else { return }
+        inspection.selected = next
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
