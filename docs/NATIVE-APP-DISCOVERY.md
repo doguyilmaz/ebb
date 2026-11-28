@@ -16,6 +16,8 @@ Installer discovery session, prepared **0.8.365 /611**: closing discovery retain
 
 ## Reference revisions and review boundary
 
+Build 798 distinguishes the selected Steam shortcut's size and the exact default-library manifest and game folder. The latter two are informational. Custom libraries and game management remain open. [Verification](qa/native-steam-shortcut-798.md).
+
 GitHub's `main` commit and complete tree responses were read directly. Pearcleaner is still `7724df7111bff82ae243301cf701992ef05ecf19`; Mole is now `ee7be609c70a568d7bc386b1442963f47c6a33ed`, 24 commits after the earlier `4abf105` review. In the compared uninstall/protection/receipt paths, only `lib/core/app_protection.sh` changed. Its added rule protects Claude conversation/file-history data; it is not a newly added uninstall discovery mechanism. The gaps below were present at the reference revision even when the earlier ebb matrix did not itemize them.
 
 The [reference manifest](qa/native-app-discovery-review.json) records exact URLs, hashes, reviewed ranges and unreviewed retrieved files. No reference source, asset or executable is incorporated into ebb. No reference code, target build, test, launchd command or user's configuration was executed/read as a runtime probe. This is focused source/feature analysis using security-audit guidance, not the six-phase full security audit or a claim of exhaustive repository coverage.

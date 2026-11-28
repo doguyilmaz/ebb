@@ -14,6 +14,9 @@ enum ApplicationIdentityObservation {
     var components: ApplicationEmbeddedComponents? {
         switch self { case .notChecked: nil; case .checked(let report), .previous(let report): report.components }
     }
+    var steamShortcut: ApplicationSteamShortcut? {
+        switch self { case .notChecked: nil; case .checked(let report), .previous(let report): report.steamShortcut }
+    }
     var isPrevious: Bool { if case .previous = self { true } else { false } }
     var wasChecked: Bool { if case .notChecked = self { false } else { true } }
 }

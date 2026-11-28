@@ -56,6 +56,25 @@ final class ApplicationIdentityObservationTests: XCTestCase {
             }
         }
     }
+
+    func testSteamShortcutDetailsShowTheExactGameAndKeepEarlierEvidenceDated() throws {
+        let shortcut = ApplicationSteamShortcut(appId: "12345", manifestPath: "/owned/Steam/appmanifest_12345.acf",
+                                                gamePath: "/owned/Steam/common/Studio")
+        let report = ApplicationInspectionReport(application: old, locations: [], complete: true, steamShortcut: shortcut)
+        let checked = try ready(report)
+        let observation = AppInspectionPhase.expired(checked).identity(for: current)
+        XCTAssertEqual(observation.steamShortcut, shortcut)
+        XCTAssertEqual(try JSONDecoder().decode(ApplicationInspectionReport.self, from: JSONEncoder().encode(report)).steamShortcut, shortcut)
+        for dark in [false, true] {
+            let view = ApplicationIdentityDetails(observation: observation, isDemo: true)
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 450, height: 390))
+            defer { window.contentView = nil }
+            let labels = ["Steam shortcut", "Earlier check", "Steam app ID", "12345", "Game folder"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertTrue(host.bounds.contains(try XCTUnwrap(frames[label], label))) }
+        }
+    }
     func testIncompleteCatalogueAbsenceKeepsACheckAndAnObservedReplacementRetiresIt() async throws {
         let state = AppInspectionState()
         let client = AppInspectionFixtureClient(report: report(old, revision: "catalogue-before"))

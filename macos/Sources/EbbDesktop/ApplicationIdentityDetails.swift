@@ -74,6 +74,22 @@ struct ApplicationIdentityDetails: View {
         }
     }
     @ViewBuilder private var details: some View {
+        if let shortcut = observation.steamShortcut {
+            VStack(alignment: .leading, spacing: 9) {
+                Label("Steam shortcut", systemImage: "gamecontroller").font(EbbTheme.heading)
+                Text("The size in Apps covers the shortcut bundle. Manage the game and its saves in Steam.")
+                    .foregroundStyle(EbbTheme.secondary).fixedSize(horizontal: false, vertical: true)
+                field("Steam app ID", shortcut.appId)
+                if let gamePath = shortcut.gamePath { field("Game folder", gamePath) }
+                else if shortcut.manifestPath != nil {
+                    Text("The manifest matched. Its game folder couldn’t be verified.").foregroundStyle(EbbTheme.secondary)
+                } else {
+                    Text("No matching manifest was verified in the default Steam library.").foregroundStyle(EbbTheme.secondary)
+                }
+                if let manifestPath = shortcut.manifestPath { field("Matching manifest", manifestPath) }
+            }
+            Divider()
+        }
         AppInstallerReceiptDetails(app: app, previous: observation.isPrevious, isDemo: isDemo)
             .id(ApplicationArchitectureReadKey(app, previous: observation.isPrevious))
         Divider()

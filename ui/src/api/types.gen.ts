@@ -428,6 +428,12 @@ export interface EmbeddedComponents {
   issues?: CatalogueIssue[] | null;
 }
 
+export interface SteamShortcut {
+  appId: string;
+  manifestPath?: string;
+  gamePath?: string;
+}
+
 export interface InspectionSummary {
   applicationMissing?: boolean;
   catalogueRevision?: string;
@@ -437,6 +443,7 @@ export interface InspectionSummary {
   complete: boolean;
   issues?: CatalogueIssue[] | null;
   components?: EmbeddedComponents | null;
+  steamShortcut?: SteamShortcut | null;
 }
 
 export interface AppInspectionState {

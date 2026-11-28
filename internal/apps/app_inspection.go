@@ -49,6 +49,7 @@ type InspectionSummary struct {
 	Complete           bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
 	Issues             []CatalogueIssue    `json:"issues,omitempty"`
 	Components         *EmbeddedComponents `json:"components,omitempty"`
+	SteamShortcut      *SteamShortcut      `json:"steamShortcut,omitempty"`
 }
 
 // Inspection retains private measured scopes. Report copies never expose the
@@ -228,6 +229,7 @@ func inspectRelatedApplication(ctx context.Context, opt InspectionOptions, bundl
 	}
 	if related.absent == nil && selected == nil {
 		i.report.Components = observeEmbeddedComponents(ctx, bundle)
+		i.report.SteamShortcut = observeSteamShortcut(ctx, bundle, related)
 	}
 	if err := related.Revalidate(ctx); err != nil {
 		return nil, err
@@ -257,6 +259,10 @@ func (i *Inspection) Summary() InspectionSummary {
 		components.Items = slices.Clone(components.Items)
 		components.Issues = slices.Clone(components.Issues)
 		report.Components = &components
+	}
+	if report.SteamShortcut != nil {
+		shortcut := *report.SteamShortcut
+		report.SteamShortcut = &shortcut
 	}
 	for index := range report.Locations {
 		location := &report.Locations[index]

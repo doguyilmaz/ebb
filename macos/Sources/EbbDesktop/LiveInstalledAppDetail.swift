@@ -82,7 +82,7 @@ struct LiveInstalledAppDetail: View {
             iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version) {
             let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
             VStack(spacing: 7) {
-                sizeLine("App", value: sizes.app, color: EbbTheme.tide)
+                sizeLine(phase.displayed?.report.steamShortcut == nil ? "App" : "Shortcut", value: sizes.app, color: EbbTheme.tide)
                 sizeLine("Data", value: sizes.data, color: EbbTheme.secondary)
             }.frame(width: 148)
                 .help("Measured app and related data, including kept files when measured. ≥ means some data is not measured. Your selection is totaled below.")
@@ -171,6 +171,9 @@ struct LiveInstalledAppDetail: View {
         if phase.ready == nil { return "Check files before reviewing removal" }
         if selection.isEmpty { return "Select files to review" }
         if !selection.contains(app.path) { return "App stays · selected data to Trash" }
+        if phase.ready?.report.steamShortcut != nil {
+            return selection.count == 1 ? "Steam shortcut to Trash" : "Shortcut and selected data to Trash"
+        }
         return selection.count == 1 ? "App to Trash" : "App and selected data to Trash"
     }
 

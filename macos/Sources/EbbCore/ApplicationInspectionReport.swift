@@ -9,15 +9,17 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
     public let catalogueRevision: String?
     public let applicationMissing: Bool
     public let components: ApplicationEmbeddedComponents?
+    public let steamShortcut: ApplicationSteamShortcut?
 
-    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil, catalogueRevision: String? = nil, applicationMissing: Bool = false, components: ApplicationEmbeddedComponents? = nil) {
+    public init(application: ApplicationMetadata, locations: [ApplicationInspectionLocation], complete: Bool, issues: [ApplicationCatalogueIssue] = [], signature: ApplicationSignature? = nil, catalogueRevision: String? = nil, applicationMissing: Bool = false, components: ApplicationEmbeddedComponents? = nil, steamShortcut: ApplicationSteamShortcut? = nil) {
         self.signature = signature; self.application = application; self.locations = locations; self.complete = complete; self.issues = issues
         self.catalogueRevision = catalogueRevision
         self.applicationMissing = applicationMissing
         self.components = components
+        self.steamShortcut = steamShortcut
     }
 
-    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature, catalogueRevision, applicationMissing, components }
+    private enum CodingKeys: String, CodingKey { case application, locations, complete, issues, signature, catalogueRevision, applicationMissing, components, steamShortcut }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         signature = try c.decodeIfPresent(ApplicationSignature.self, forKey: .signature)
@@ -28,5 +30,6 @@ public struct ApplicationInspectionReport: Codable, Sendable, Equatable {
         catalogueRevision = try ApplicationRevisionDecoder.decode(from: c, key: .catalogueRevision)
         applicationMissing = try c.decodeIfPresent(Bool.self, forKey: .applicationMissing) ?? false
         components = try c.decodeIfPresent(ApplicationEmbeddedComponents.self, forKey: .components)
+        steamShortcut = try c.decodeIfPresent(ApplicationSteamShortcut.self, forKey: .steamShortcut)
     }
 }
