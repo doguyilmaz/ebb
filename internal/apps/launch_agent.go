@@ -23,7 +23,7 @@ type LaunchAgentReference struct {
 	Label        string `json:"label,omitempty"`
 	Target       string `json:"target,omitempty"`
 	TargetKind   string `json:"targetKind,omitempty"` // program | bundle-relative
-	Match        string `json:"match"`                // recorded | earlier-path | verified | verified-earlier
+	Match        string `json:"match"`                // recorded | program-path | earlier-path | verified | verified-earlier
 	ObservedAt   string `json:"observedAt,omitempty"` // earlier verified configuration
 	Registration string `json:"registration,omitempty"`
 	ConflictPath string `json:"conflictPath,omitempty"`
@@ -166,7 +166,7 @@ func readLaunchAgent(ctx context.Context, path string, readBudget *int64) (launc
 // historical observation, which carries no invocation for stopping a service.
 func (d launchAgentDefinition) verify(ctx context.Context, bundle Bundle, program string) (launchAgentProof, string) {
 	if program == "" || d.reference == nil || !launchAgentLabelMatches(d.reference.Label, bundle.BundleID) {
-		return launchAgentProof{}, "The filename matches, but the LaunchAgent’s label or program could not be verified. It stays kept."
+		return launchAgentProof{}, "The service label or program could not be verified for this app. The configuration stays kept."
 	}
 	relative, ok := relatedProgramPath(bundle, program)
 	if !ok {

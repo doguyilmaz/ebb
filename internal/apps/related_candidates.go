@@ -232,11 +232,14 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 				issue(path, "This LaunchAgent’s label could not be checked safely.")
 			}
 			_, inside := relatedProgramPath(bundle, agent.referencedProgram)
-			if additionalAgent && (absent == nil || agentErr != nil || !inside) {
+			if additionalAgent && (agentErr != nil || !inside) {
 				if errors.Is(agentErr, errRelatedBudget) {
 					return errRelatedBudget
 				}
 				return nil
+			}
+			if additionalAgent && absent == nil {
+				agent.reference.Match = "program-path"
 			}
 			if absent != nil && inside {
 				agent.reference.Match = "earlier-path"
@@ -455,7 +458,9 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 			return RelatedCandidates{}, err
 		}
 	}
-	if !limited && (absent != nil || len(agentLabels) != 0) {
+	// A matching program may live in a differently named plist even if
+	// none of the first pass's filenames matched this application.
+	if !limited {
 		err := list(launchAgentDirectory, func(name string) (string, bool) {
 			return "launch-agent-reference", strings.EqualFold(filepath.Ext(name), ".plist")
 		}, false)
@@ -533,6 +538,9 @@ func (c *RelatedCandidates) keepAmbiguousLaunchAgents(labels launchAgentLabels, 
 		kept[location.Path] = true
 		if agent.Match == "verified" {
 			agent.Match = "recorded"
+			if location.Relation == "launch-agent-reference" {
+				agent.Match = "program-path"
+			}
 		}
 	}
 	return kept

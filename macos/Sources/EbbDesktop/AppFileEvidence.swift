@@ -50,11 +50,12 @@ struct AppFileEvidence {
             effect = location.canSelectForRemoval
                 ? "ebb checks the registration and stops a registered helper only if it matches this file. Undo restores the file."
                 : nil
-            selectionNote = "Not selected by default. Review this configuration before including it."
+            selectionNote = location.canSelectForRemoval ? "Select this configuration individually to include it in your review." : nil
             source = "Selected-app check"
             title = agent.scope == "shared" ? "LaunchAgent for all users" : "LaunchAgent configuration"
             switch agent.match {
             case "verified": explanation = "The service label matches, and the executable was verified inside the selected app."
+            case "program-path": explanation = "The plist points to a program inside this app. See why the configuration stays in place."
             case "earlier-path": explanation = "The configured program refers to this app’s earlier location."
             default: explanation = "These values come from the configuration file."
             }

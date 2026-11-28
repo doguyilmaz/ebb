@@ -135,12 +135,16 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
     other_executable.chmod(0o700)
     agents = home / "Library/LaunchAgents"
     agents.mkdir(parents=True, mode=0o700)
-    launch_agent = agents / "com.example.ebbInspectionFixture.helper.plist"
+    launch_agent = agents / "daily-render-worker.plist"
     conflicting_agent = agents / "com.example.ebbInspectionFixture.other.plist"
+    personal_agent = agents / "scheduled-project-export.plist"
+    other_agent = agents / "other-application-worker.plist"
     launch_agent.write_bytes(plistlib.dumps({"Label": "com.example.ebbInspectionFixture.helper", "ProgramArguments": [str(executable)]}))
     conflicting_agent.write_bytes(plistlib.dumps({"Label": "com.example.ebbInspectionFixture.other", "Program": str(other_executable)}))
+    personal_agent.write_bytes(plistlib.dumps({"Label": "org.fixture.PersonalSchedule", "Program": str(executable)}))
+    other_agent.write_bytes(plistlib.dumps({"Label": "org.fixture.Other.worker", "Program": str(other_executable)}))
     sign([declared_group])
-    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, personal_document, unrelated_history, global_history, launch_agent, conflicting_agent, other_executable, *history_lists, *group_files]}
+    expected = {path: path.read_bytes() for path in [payload, preferences, cached_file, executable, registration, unrelated_registration, container_metadata, container_document, personal_document, unrelated_history, global_history, launch_agent, conflicting_agent, personal_agent, other_agent, other_executable, *history_lists, *group_files]}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -198,8 +202,16 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
                           else "observationRevision" not in item for item in locations), "location observations did not match eligible measurements")
                 kept_agent = next((item for item in locations if item["path"] == str(conflicting_agent)), None)
                 check(kept_agent is not None and kept_agent.get("state") == "kept" and kept_agent.get("uncertain") is True, "a filename match admitted a LaunchAgent for another app")
+                schedule = next((item for item in locations if item["path"] == str(personal_agent)), None)
+                check(schedule is not None and schedule.get("state") == "kept" and schedule.get("uncertain") is True
+                      and schedule.get("launchAgent", {}).get("match") == "program-path",
+                      "a program reference did not stay visible as kept with its independent label")
+                check(all(item["path"] != str(other_agent) for item in locations), "unrelated program appeared in the selected app's file check")
                 if label_conflict is None:
-                    check(str(launch_agent) in measured, "a LaunchAgent with a verified app program became unavailable for review")
+                    verified = next((item for item in locations if item["path"] == str(launch_agent)), {})
+                    check(str(launch_agent) in measured and verified.get("relation") == "launch-agent-reference"
+                          and verified.get("launchAgent", {}).get("match") == "verified",
+                          "differently named LaunchAgent did not match its verified program and label")
                 else:
                     ambiguous = next(item for item in locations if item["path"] == str(launch_agent))
                     check(ambiguous.get("state") == "kept" and ambiguous.get("uncertain") is True
@@ -265,8 +277,9 @@ def run_owned(engine, scratch, owner, configuration_references=False, other_inst
             code, refused_group = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(group_files[0].parent)], "source": "native-app-smoke"})
             check(code == 400 and "not measured as an eligible application item" in refused_group.get("error", ""), "shared group selection was not refused at the API boundary")
             result["checks"].append("native declared signature and kept group locations; group plan refused")
-            code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(conflicting_agent)], "source": "native-app-smoke"})
-            check(code == 400, "mismatched LaunchAgent could be selected through the review API")
+            for kept_plist in (conflicting_agent, personal_agent, other_agent):
+                code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier, "appPaths": [str(kept_plist)], "source": "native-app-smoke"})
+                check(code == 400, "a mismatched or unrelated LaunchAgent entered review")
             agent_review = review(identifier, [launch_agent])
             launch_agent.write_bytes(plistlib.dumps({"Label": "com.example.ebbInspectionFixture.helper", "Program": str(other_executable)}))
             code, stale_agent = request(base, token, "POST", "/plans/" + agent_review["id"] + "/execute")

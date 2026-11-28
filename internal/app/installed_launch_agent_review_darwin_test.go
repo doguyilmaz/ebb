@@ -13,12 +13,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/doguyilmaz/ebb/internal/apps"
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/sys"
 )
 
 func TestInstalledLaunchAgentReviewAtTheTrashBoundary(t *testing.T) {
-	for _, scenario := range []string{"stop-confirmed", "already-inactive", "stop-failed", "still-registered",
+	for _, scenario := range []string{"stop-confirmed", "already-inactive", "different-filename", "stop-failed", "still-registered",
 		"wrong-configuration", "wrong-program", "wrong-arguments", "another-domain", "unrecognized-session",
 		"late-conflict", "late-configuration-change", "failed-full-review", "successful-full-review",
 		"unsupported-option", "writable-configuration"} {
@@ -38,6 +39,9 @@ func checkInstalledLaunchAgentReview(t *testing.T, scenario string) {
 		t.Fatal(err)
 	}
 	configuration := filepath.Join(env.Home(), "Library", "LaunchAgents", label+".plist")
+	if scenario == "different-filename" {
+		configuration = filepath.Join(filepath.Dir(configuration), "automation-worker.plist")
+	}
 	if err := os.MkdirAll(filepath.Dir(configuration), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -129,6 +133,12 @@ func checkInstalledLaunchAgentReview(t *testing.T, scenario string) {
 	}
 	id := strings.Repeat("7", 32)
 	report := readyInspection(t, a, app, id).Report
+	if scenario == "different-filename" && !slices.ContainsFunc(report.Locations, func(item apps.InspectedLocation) bool {
+		return item.Path == configuration && item.State == "measured" && item.Relation == "launch-agent-reference" &&
+			item.LaunchAgent != nil && item.LaunchAgent.Match == "verified"
+	}) {
+		t.Fatalf("the checked program did not connect the service file to the app: %+v", report.Locations)
+	}
 	selection := []string{configuration}
 	full := strings.HasSuffix(scenario, "-full-review")
 	if full {
@@ -171,7 +181,7 @@ func checkInstalledLaunchAgentReview(t *testing.T, scenario string) {
 		t.Fatalf("operation lost the reviewed helper identity: %+v", recorded)
 	}
 	switch scenario {
-	case "stop-confirmed", "already-inactive", "successful-full-review":
+	case "stop-confirmed", "already-inactive", "successful-full-review", "different-filename":
 		wantStops := 1
 		if scenario == "already-inactive" {
 			wantStops = 0

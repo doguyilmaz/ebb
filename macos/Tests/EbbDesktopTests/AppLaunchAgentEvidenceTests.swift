@@ -144,6 +144,35 @@ final class AppLaunchAgentEvidenceTests: XCTestCase {
         }
     }
 
+    func testProgramReferenceWithIndependentLabelExplainsWhyItStays() throws {
+        let agent = ApplicationLaunchAgentReference(label: "org.example.PersonalSchedule",
+            target: "/Applications/Studio.app/Contents/MacOS/RenderWorker", targetKind: "program", match: "program-path")
+        XCTAssertFalse(location(agent, kept: false).canSelectForRemoval)
+        let item = ApplicationInspectionLocation(path: "/Users/sample/Library/LaunchAgents/scheduled-export.plist",
+            relation: "launch-agent-reference", uncertain: true, keptBecause: "The service label could not be verified for this app.",
+            role: "data", state: "kept", launchAgent: agent)
+        let report = ApplicationInspectionReport(application: app, locations: [item], complete: true)
+        let presentation = AppKeptFilesPresentation(report: report, query: "RenderWorker")
+        XCTAssertEqual(presentation.visible, [item])
+        let node = presentation.node(for: item)
+        XCTAssertNil(node.evidence.effect)
+        XCTAssertNil(node.evidence.selectionNote)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let (host, window) = AppLibraryFixture.mount(AppFileEvidenceView(node: node, embedded: true),
+                size: CGSize(width: 414, height: 478), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let labels = ["Why it stays", "Service label", "Configured program", "RenderWorker", "program inside this app"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], label) }
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let file = URL(fileURLWithPath: directory).appendingPathComponent("launch-agent-program-\(appearance.rawValue).png")
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: file)
+            }
+        }
+    }
+
     func testSharedConfigurationReadsAsAppEvidenceAndStaysKept() throws {
         let data = Data(#"{"path":"/Library/LaunchAgents/another-name.plist","relation":"launch-agent-reference","shared":true,"uncertain":true,"keptBecause":"This LaunchAgent is configured for all users. Its plist stays kept.","role":"data","state":"kept","launchAgent":{"label":"org.example.shared","target":"/Applications/Studio.app/Contents/MacOS/Agent","targetKind":"program","match":"recorded","scope":"shared"}}"#.utf8)
         let item = try JSONDecoder().decode(ApplicationInspectionLocation.self, from: data)

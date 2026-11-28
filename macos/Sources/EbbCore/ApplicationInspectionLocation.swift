@@ -21,6 +21,7 @@ public struct ApplicationInspectionLocation: Codable, Sendable, Equatable, Ident
         state == "measured" && bytes != nil && alloc != nil && !shared && !uncertain && otherApplication == nil && (reason?.isEmpty ?? true)
             && nativeHost?.scope != "system" && nativeHost?.historical != true
             && launchAgent?.match != "earlier-path"
+            && launchAgent?.match != "program-path"
             && (launchAgent?.match != "verified-earlier" || launchAgent?.registration == "not-registered")
     }
 
