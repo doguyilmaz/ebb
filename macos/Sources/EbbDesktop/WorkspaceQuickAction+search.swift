@@ -17,13 +17,13 @@ extension WorkspaceQuickAction {
         switch self {
         case .cleanup: "Review before removing anything"
         case .apps: "Choose an app and its related files"
-        case .largeFiles: "Browse the biggest files from your scan"
-        case .developer: "Build artifacts, packages and developer tools"
-        case .leftovers: "Review leftover data from your disk scan"
-        case .duplicates: "Compare identical files and choose what to keep"
+        case .largeFiles: "Largest files from your last scan"
+        case .developer: "Build files, package caches and SDKs"
+        case .leftovers: "Review candidates from a disk scan"
+        case .duplicates: "Choose which identical copy to keep"
         case .background: "Launch agents and app helpers"
-        case .maintenance: "Finder previews · Folder search"
-        case .systemActivity: "Live CPU, memory, disk and network activity"
+        case .maintenance: "Finder previews and folder search"
+        case .systemActivity: "Live CPU, memory, disk and network"
         }
     }
 }

@@ -8,7 +8,7 @@ enum QuickActionDestination {
         switch self {
         case .task(let action): action.perform(in: store)
         case .related(let destination): destination.perform(in: store)
-        case .chooseScanLocation: if !store.working { store.showStoragePicker = true }
+        case .chooseScanLocation: if SavedScanSource.scanActionAvailable(in: store) { store.showStoragePicker = true }
         case .changes(let source): Task { await source.checkChanges(in: store) }
         case .refresh: Task { await store.refresh() }
         case .service: if store.reviewPlan == nil { store.showServiceSettings = true }

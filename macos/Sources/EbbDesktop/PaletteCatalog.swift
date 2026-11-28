@@ -6,13 +6,13 @@ enum PaletteCatalog {
     static let appUpdates = PaletteCommand(id: "app-updates", title: "App updates", symbol: "arrow.down.app",
         hint: "Review updates for managed apps", keywords: ["update apps", "application updates", "new versions", "upgrade apps"], destination: .appUpdates)
     static let similarImages = PaletteCommand(id: "similar-images", title: DuplicateMode.images.title, symbol: "photo.on.rectangle",
-        hint: "Compare photos against a reference image", keywords: ["compare photos", "similar photos", "visual image comparison"], destination: .duplicateMode(.images))
+        hint: "Compare photos with a reference", keywords: ["compare photos", "similar photos", "visual image comparison"], destination: .duplicateMode(.images))
     static let similarPDFs = PaletteCommand(id: "similar-pdfs", title: DuplicateMode.pdfs.title, symbol: "doc.on.doc",
-        hint: "Compare PDF pages against a reference file", keywords: ["compare pdfs", "compare pdf pages", "similar pdf documents"], destination: .duplicateMode(.pdfs))
+        hint: "Compare pages with a reference PDF", keywords: ["compare pdfs", "compare pdf pages", "similar pdf documents"], destination: .duplicateMode(.pdfs))
     static let appLeftBehind = PaletteCommand(id: "app-left-behind", title: "Files left behind by apps", symbol: "shippingbox",
         hint: "Review files from earlier installations", keywords: ["removed apps", "uninstalled apps", "left behind", "find files left behind", "earlier app files"], destination: .appLeftBehind)
     static let brewUpdates = PaletteCommand(id: "homebrew-updates", title: "Homebrew updates", symbol: "shippingbox",
-        hint: "See which installed packages have updates", keywords: ["brew updates", "update homebrew packages", "upgrade brew packages"], destination: .brewUpdates)
+        hint: "See which packages can be updated", keywords: ["brew updates", "update homebrew packages", "upgrade brew packages"], destination: .brewUpdates)
     static let settings = PaletteCommand(id: "open-settings", title: "Open Settings", symbol: SidebarSection.settings.symbol,
         hint: "Change scan and cleanup preferences", keywords: SidebarSection.settings.searchKeywords, destination: .page(.settings))
 

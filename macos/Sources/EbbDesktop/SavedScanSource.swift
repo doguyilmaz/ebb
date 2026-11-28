@@ -20,12 +20,16 @@ struct SavedScanSource: Equatable {
 
     @MainActor func owns(_ store: EbbStore) -> Bool { self == Self(store: store) }
 
+    @MainActor static func scanActionAvailable(in store: EbbStore) -> Bool {
+        !store.working && !store.liveScan.command.isPending && !store.liveScan.checkingSavedLocation
+    }
+
     @MainActor func canCheckChanges(in store: EbbStore) -> Bool {
-        client != nil && scan != nil && !store.working
+        client != nil && scan != nil && Self.scanActionAvailable(in: store)
     }
 
     @MainActor func checkChanges(in store: EbbStore) async {
-        guard !Task.isCancelled, !store.working else { return }
+        guard !Task.isCancelled, Self.scanActionAvailable(in: store) else { return }
         guard owns(store) else {
             store.error = "The last scan changed. Open quick actions or search again to check its current location."
             return

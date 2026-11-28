@@ -75,6 +75,20 @@ final class QuickActionsCoordinatorTests: XCTestCase {
         XCTAssertNil(store.commandSearchGroup)
     }
 
+    func testChoosingLocationWaitsWhileScanIsStartingOrAccessIsBeingChecked() {
+        let store = EbbStore()
+        store.liveScan.command = .starting(.full, root: "/Volumes/Studio")
+        QuickActionDestination.chooseScanLocation.perform(in: store)
+        XCTAssertFalse(store.showStoragePicker)
+        store.liveScan.command = .idle
+        store.liveScan.checkingSavedLocation = true
+        QuickActionDestination.chooseScanLocation.perform(in: store)
+        XCTAssertFalse(store.showStoragePicker)
+        store.liveScan.checkingSavedLocation = false
+        QuickActionDestination.chooseScanLocation.perform(in: store)
+        XCTAssertTrue(store.showStoragePicker)
+    }
+
     func testPopoverAnchorStaysInsideItsPositioningViewAndTheWindowAtTheTrailingEdge() throws {
         let store = EbbStore(), popover = ReviewTestPopover()
         let window = QuickActionTestWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 600), styleMask: [.titled], backing: .buffered, defer: true)
