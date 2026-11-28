@@ -47,6 +47,11 @@ struct PlanReviewView: View {
         case trashResult(EbbCore.Operation, TrashOutcome)
     }
 
+    private struct ItemListScope: Hashable {
+        let query: String?
+        let attentionOnly: Bool
+    }
+
     init(store: EbbStore, plan: Plan, approveOnly: Bool) {
         self.store = store
         duplicateChoices = store.duplicateChoices
@@ -247,7 +252,7 @@ struct PlanReviewView: View {
             .padding(.bottom, 8)
             VStack(spacing: 0) {
                 ZStack {
-                    items(matching: filter, searching: searching, scroll: scroll)
+                    items(matching: filter, searching: searching)
                         .opacity(readingKeptLocations ? 0 : 1)
                         .allowsHitTesting(!readingKeptLocations)
                         .disabled(readingKeptLocations)
@@ -450,8 +455,9 @@ struct PlanReviewView: View {
         return "\(hidden.total.formatted()) hidden · \(consequence)"
     }
 
-    private func items(matching filter: PlanReviewFilter?, searching: Bool, scroll: ScrollViewProxy) -> some View {
-        VStack(spacing: 0) {
+    private func items(matching filter: PlanReviewFilter?, searching: Bool) -> some View {
+        let scope = ItemListScope(query: filter?.query, attentionOnly: showingAttentionOnly)
+        return VStack(spacing: 0) {
             if showingKeptCopies {
                 Color.clear.frame(height: showsItemSearch ? 70 : 32).accessibilityHidden(true)
             } else {
@@ -465,9 +471,6 @@ struct PlanReviewView: View {
             }
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if showsItemSearch || resultRows != nil {
-                        Color.clear.frame(height: 1).id("reviewItemsTop").accessibilityHidden(true)
-                    }
                     if let resultRows, let result {
                         if showingAttentionOnly {
                             resultList(filter?.attentionIndices ?? resultRows.attentionIndices, rows: resultRows, result: result,
@@ -506,14 +509,16 @@ struct PlanReviewView: View {
                 }
                 .disabled(searching)
                 .padding(.horizontal, 24)
-                .background(RetainedScrollVisibility(visible: !readingDetails && !showingKeptCopies).frame(width: 0, height: 0))
+                // A new result starts a new list. SwiftUI otherwise anchors
+                // common rows while applying the filter and can move the clip.
+                .id(scope)
+                .background(RetainedScrollVisibility(visible: !readingDetails && !readingKeptLocations,
+                    topOnChangeOf: scope).frame(width: 0, height: 0))
             }
             // The first result frame must render new outcome rows, even where
             // the plan used the same index for a proposed action.
             .id(result != nil)
             .frame(maxHeight: .infinity)
-                .onChange(of: filter?.query) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
-                .onChange(of: showingAttentionOnly) { _ in scroll.scrollTo("reviewItemsTop", anchor: .top) }
         }
     }
 

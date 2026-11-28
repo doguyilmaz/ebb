@@ -292,13 +292,16 @@ final class AppReviewPresentationTests: XCTestCase {
             host.layoutSubtreeIfNeeded()
             XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["File and location"])["File and location"])
             let find = try searchField("Find a file or location", in: host)
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first { view in
+                !view.isHiddenOrHasHiddenAncestor && (view.documentView?.bounds.height ?? 0) > view.contentView.bounds.height + 32
+            })
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: 108))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            XCTAssertGreaterThan(scroll.documentVisibleRect.minY, 60)
             try search("Studio Footage", using: find)
-            try await Task.sleep(for: .milliseconds(30))
             host.layoutSubtreeIfNeeded()
             XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["16 shown"])["16 shown"])
-            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.first { view in
-                (view.documentView?.bounds.height ?? 0) > view.contentView.bounds.height + 32
-            })
+            XCTAssertEqual(scroll.documentVisibleRect.minY, 0, accuracy: 1, "The first filtered frame starts at the first match")
             scroll.contentView.scroll(to: CGPoint(x: 0, y: 54))
             scroll.reflectScrolledClipView(scroll.contentView)
             try await Task.sleep(for: .milliseconds(20))

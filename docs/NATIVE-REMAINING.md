@@ -704,6 +704,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 772 fixes a reproduced late scroll reset after filtering an Apps removal review. The first filtered frame starts at its first match, and the mounted keyboard replay keeps the same viewport and reading position through a visit to protected locations. [Verification and comparison](qa/native-review-scroll-scope-772.md).
+
 - [x] Build 771 shows the branch just left when Browse List returns to an ancestor several levels up. Mounted live and recorded responses retain the prior table while loading, reveal the exact branch on arrival and keep the cleanup draft separate from row navigation. [Verification and comparison](qa/native-browse-list-ancestor-771.md).
 
 - [x] Build 749 uses the inactive search area for the failed folder name and recovery actions. At 1050 points **Archive Studio** fits in live, recorded and Large files. The mounted table and selection remain in place and the earlier rows return without a new read. [Evidence and comparison](qa/native-browse-failure-toolbar-749.md).
