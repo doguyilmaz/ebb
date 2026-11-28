@@ -6,11 +6,66 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/doguyilmaz/ebb/internal/apps"
 	"github.com/doguyilmaz/ebb/internal/clean"
 )
+
+func TestAppRemovalReviewDistinguishesInstallationsWithoutRelatedFiles(t *testing.T) {
+	a, application, preferences := inspectionApp(t)
+	if err := os.Remove(preferences); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.ReadFile(filepath.Join(application, "Contents", "Info.plist"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyPath := filepath.Join(filepath.Dir(application), "Archives", "Notely.app")
+	neighborPath := filepath.Join(filepath.Dir(application), "Workspace", "Notely.app")
+	fixtures := map[string][]byte{
+		copyPath:     info,
+		neighborPath: []byte(strings.ReplaceAll(string(info), "com.example.Notely", "com.example.Other")),
+	}
+	for path, contents := range fixtures {
+		dir := filepath.Join(path, "Contents")
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "Info.plist"), contents, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	catalogue, err := a.AppCatalogue(context.Background(), nil)
+	if err != nil || !slices.ContainsFunc(catalogue.Bundles, func(bundle apps.Bundle) bool {
+		return bundle.Path == neighborPath && bundle.Name == "Notely" && bundle.BundleID == "com.example.Other"
+	}) {
+		t.Fatalf("same-name fixture was not in the catalogue: %v", err)
+	}
+	id := strings.Repeat("e", 32)
+	report := readyInspection(t, a, application, id).Report
+	if len(report.Locations) != 1 || len(report.OtherInstallations) != 1 ||
+		report.OtherInstallations[0].Path != copyPath || report.OtherInstallations[0].BundleID != "com.example.Notely" {
+		t.Fatalf("wrong independently recorded installations: %+v; locations: %+v", report.OtherInstallations, report.Locations)
+	}
+	paths := []string{application}
+	plan, err := a.Plan(clean.Request{App: application, AppInspection: id, AppPaths: &paths, Source: "native-apps"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.AppReview == nil || len(plan.AppReview.Outside) != 0 || !slices.Equal(plan.AppReview.OtherInstallations, report.OtherInstallations) ||
+		len(plan.Items) != 1 || plan.Items[0].Path != application {
+		t.Fatalf("review presented the wrong installations or targets: %+v", plan)
+	}
+	for _, path := range []string{copyPath, neighborPath} {
+		requested := []string{path}
+		if _, err := a.Plan(clean.Request{App: application, AppInspection: id, AppPaths: &requested, Source: "native-apps"}); err == nil {
+			t.Fatalf("unselected installation unexpectedly became a review target: %s", path)
+		}
+	}
+}
 
 func TestAppReviewContextPreservesExactAssociationsWithoutGrantingAuthority(t *testing.T) {
 	a, application, preferences := inspectionApp(t)

@@ -57,6 +57,12 @@ func appReviewScope(plan *clean.Plan, report apps.InspectionSummary, links volum
 		}
 	}
 	slices.Sort(targets)
+	for _, installation := range report.OtherInstallations {
+		path := key(installation.Path)
+		if !listed[path] && !overlapsAppReviewTarget(path, targets) {
+			scope.OtherInstallations = append(scope.OtherInstallations, installation)
+		}
+	}
 	for _, location := range report.Locations {
 		path := key(location.Path)
 		if listed[path] || overlapsAppReviewTarget(path, targets) {

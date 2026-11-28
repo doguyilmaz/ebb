@@ -445,6 +445,7 @@ export interface InspectionSummary {
   issues?: CatalogueIssue[] | null;
   components?: EmbeddedComponents | null;
   steamShortcut?: SteamShortcut | null;
+  otherInstallations?: RelatedApplicationMatch[] | null;
 }
 
 export interface AppInspectionState {
@@ -540,6 +541,7 @@ export interface AppReviewScope {
   applicationMissing: boolean;
   complete: boolean;
   outside?: AppReviewLocation[] | null;
+  otherInstallations?: RelatedApplicationMatch[] | null;
 }
 
 export interface PlanScanLocation {

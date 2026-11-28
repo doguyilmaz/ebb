@@ -37,7 +37,8 @@ struct PlanAppReviewHeader: View {
             return ("Finder removal required", "folder", EbbTheme.warning)
         }
         if applicationItem.action.kind == "trash" {
-            return ("The app moves to Trash", "trash", EbbTheme.warning)
+            let title = scope.otherInstallations.isEmpty ? "The app moves to Trash" : "This copy moves to Trash"
+            return (title, "trash", EbbTheme.warning)
         }
         return ("Review the app and its data", "doc.text.magnifyingglass", EbbTheme.ink)
     }
@@ -71,6 +72,11 @@ struct PlanAppReviewHeader: View {
                     .focused($copyFocused).modifier(QuietFocusStyle()).foregroundStyle(EbbTheme.tide)
                     .help("Copy app location").accessibilityLabel("Copy app location")
                     .disabled(unavailable)
+                    if !scope.otherInstallations.isEmpty {
+                        AppOtherInstallationsButton(installations: scope.otherInstallations,
+                                                    showsKeyboardFocus: showsKeyboardFocus)
+                            .disabled(unavailable)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

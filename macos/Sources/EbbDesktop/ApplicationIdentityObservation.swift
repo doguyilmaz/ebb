@@ -17,6 +17,9 @@ enum ApplicationIdentityObservation {
     var steamShortcut: ApplicationSteamShortcut? {
         switch self { case .notChecked: nil; case .checked(let report), .previous(let report): report.steamShortcut }
     }
+    var otherInstallations: [ApplicationRelatedMatch] {
+        switch self { case .notChecked: []; case .checked(let report), .previous(let report): report.otherInstallations }
+    }
     var isPrevious: Bool { if case .previous = self { true } else { false } }
     var wasChecked: Bool { if case .notChecked = self { false } else { true } }
 }

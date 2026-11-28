@@ -213,6 +213,71 @@ final class AppReviewPresentationTests: XCTestCase {
         }
     }
 
+    func testAppReviewDistinguishesTheSelectedCopyWithoutRelatedFiles() throws {
+        let name = "Northwind Studio"
+        let selected = "/SampleDisk/Applications/\(name).app"
+        let installations = [
+            ApplicationRelatedMatch(name: name, path: "/SampleDisk/Archives/\(name).app",
+                                    bundleId: "org.example.northwind", kind: "same-identifier"),
+            ApplicationRelatedMatch(name: "Northwind Studio 音声編集・制作 – Extended Production Workspace and Recording Suite",
+                                    path: "/SampleDisk/Studio Recordings and Media Production/Backup Applications/Northwind Studio.app",
+                                    bundleId: "org.example.northwind", kind: "same-identifier")
+        ]
+        let item = PlanItem(path: selected, bytes: 4096, safety: "caution", action: .init(kind: "trash"))
+        for scheme in [ColorScheme.light, .dark] {
+            let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+            let size = CGSize(width: 820, height: 502)
+            var baseline: CGFloat?
+            for matches in [[ApplicationRelatedMatch](), installations] {
+                let scope = AppReviewScope(name: name, path: selected, applicationMissing: false,
+                                           complete: true, otherInstallations: matches)
+                let plan = Plan(id: "copies", created: "", expires: "2100-01-01T00:00:00Z", source: "native-apps",
+                                items: [item], bytes: item.bytes, needsApproval: true, appReview: scope)
+                let (host, window) = AppLibraryFixture.mount(
+                    PlanReviewView(store: EbbStore(), plan: plan, approveOnly: false).environment(\.colorScheme, scheme),
+                    size: size, appearance: appearance)
+                defer { window.contentView = nil }
+                try recordReview(host, name: matches.isEmpty ? "single-installation" : "multiple-installations", scheme: scheme)
+                let outcome = matches.isEmpty ? "The app moves to Trash" : "This copy moves to Trash"
+                let labels = try RenderedViewText.frames(in: host,
+                    labels: [outcome, "Other installs", "Move 1 item to Trash"])
+                XCTAssertNotNil(labels[outcome])
+                let confirm = try XCTUnwrap(labels["Move 1 item to Trash"])
+                if let baseline { XCTAssertEqual(confirm.midY, baseline, accuracy: 1) }
+                else { baseline = confirm.midY }
+                if matches.isEmpty {
+                    XCTAssertNil(labels["Other installs"])
+                } else {
+                    let other = try XCTUnwrap(labels["Other installs"])
+                    let header = CGRect(x: 24, y: host.isFlipped ? 58 : size.height - 124, width: 772, height: 66)
+                    let pathLabel = "SampleDisk/Applications"
+                    let headerLabels = try RenderedViewText.frames(in: host, labels: [pathLabel], region: header)
+                    let path = try XCTUnwrap(headerLabels[pathLabel], "\(scheme) selected app location")
+                    XCTAssertLessThan(path.maxX, other.minX)
+                    XCTAssertEqual(path.midY, other.midY, accuracy: 2)
+                }
+            }
+            let (host, window) = AppLibraryFixture.mount(
+                AppOtherInstallationsContent(installations: installations).environment(\.colorScheme, scheme),
+                size: CGSize(width: 390, height: 213), appearance: appearance)
+            defer { window.contentView = nil }
+            let labels = ["Other installations", "outside this review", "/SampleDisk/Archives/", "/SampleDisk/Studio Recordings"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels { XCTAssertNotNil(frames[label], "\(scheme) \(label)") }
+            try recordReview(host, name: "other-installations", scheme: scheme)
+
+            let app = ApplicationMetadata(name: name, bundleId: "org.example.northwind", path: selected)
+            let report = ApplicationInspectionReport(application: app, locations: [], complete: true, otherInstallations: installations)
+            let (details, detailsWindow) = AppLibraryFixture.mount(
+                ApplicationIdentityDetails(observation: .previous(report), isDemo: true).environment(\.colorScheme, scheme),
+                size: CGSize(width: 450, height: 390), appearance: appearance)
+            defer { detailsWindow.contentView = nil }
+            let detailsLabels = ["Earlier check", "Other installations", "/SampleDisk/Archives/"]
+            let detailsFrames = try RenderedViewText.frames(in: details, labels: detailsLabels)
+            for label in detailsLabels { XCTAssertNotNil(detailsFrames[label], "\(scheme) \(label)") }
+        }
+    }
+
     func testAppReviewShowsItsOutcomeAndOutsideLocationsInBothAppearances() throws {
         let name = "Northwind Studio 編集・記録 " + String(repeating: "Extended Production Workspace ", count: 7)
         let app = "/SampleDisk/Apps/Harbor Studio.app"

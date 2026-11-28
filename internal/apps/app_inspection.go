@@ -41,15 +41,16 @@ type InspectedLocation struct {
 }
 
 type InspectionSummary struct {
-	ApplicationMissing bool                `json:"applicationMissing,omitempty"` // historical identity; app is absent from checked known locations
-	CatalogueRevision  string              `json:"catalogueRevision,omitempty"`  // UI observation link; the private proof remains owned here
-	Signature          *AppSignature       `json:"signature,omitempty"`
-	Application        Bundle              `json:"application"`
-	Locations          []InspectedLocation `json:"locations"`
-	Complete           bool                `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
-	Issues             []CatalogueIssue    `json:"issues,omitempty"`
-	Components         *EmbeddedComponents `json:"components,omitempty"`
-	SteamShortcut      *SteamShortcut      `json:"steamShortcut,omitempty"`
+	ApplicationMissing bool                      `json:"applicationMissing,omitempty"` // historical identity; app is absent from checked known locations
+	CatalogueRevision  string                    `json:"catalogueRevision,omitempty"`  // UI observation link; the private proof remains owned here
+	Signature          *AppSignature             `json:"signature,omitempty"`
+	Application        Bundle                    `json:"application"`
+	Locations          []InspectedLocation       `json:"locations"`
+	Complete           bool                      `json:"complete"` // all inspectable locations settled; kept paths may deliberately be unmeasured
+	Issues             []CatalogueIssue          `json:"issues,omitempty"`
+	Components         *EmbeddedComponents       `json:"components,omitempty"`
+	SteamShortcut      *SteamShortcut            `json:"steamShortcut,omitempty"`
+	OtherInstallations []RelatedApplicationMatch `json:"otherInstallations,omitempty"`
 }
 
 // Inspection retains private measured scopes. Report copies never expose the
@@ -90,6 +91,7 @@ func inspectAbsentApplication(ctx context.Context, opt InspectionOptions, absent
 func inspectRelatedApplication(ctx context.Context, opt InspectionOptions, bundle Bundle, related RelatedCandidates, selected map[string]bool, progress func(walk.Progress)) (*Inspection, error) {
 	signature := cloneAppSignature(related.signature)
 	i := &Inspection{options: opt, related: related, report: InspectionSummary{CatalogueRevision: hex.EncodeToString(related.catalogue.digest[:]), Signature: &signature, Application: bundle, Locations: []InspectedLocation{}, ApplicationMissing: related.absent != nil, Complete: related.Complete, Issues: slices.Clone(related.Issues)}, proofs: map[string]walk.InspectionLocation{}, scopes: map[string]*tree.Tree{}}
+	i.report.OtherInstallations = related.otherInstallations
 	if related.absent == nil {
 		i.report.Locations = append(i.report.Locations, InspectedLocation{RelatedLocation: RelatedLocation{Path: bundle.Path}, Role: "application"})
 	}
@@ -254,6 +256,7 @@ func (i *Inspection) Summary() InspectionSummary {
 	}
 	report.Locations = slices.Clone(i.report.Locations)
 	report.Issues = slices.Clone(i.report.Issues)
+	report.OtherInstallations = slices.Clone(i.report.OtherInstallations)
 	if report.Components != nil {
 		components := *report.Components
 		components.Items = slices.Clone(components.Items)

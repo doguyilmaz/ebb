@@ -54,6 +54,7 @@ type RelatedCandidates struct {
 	bundle                 Bundle
 	catalogue              CatalogueProof
 	signature              AppSignature
+	otherInstallations     []RelatedApplicationMatch
 	matchEvidenceBytes     int
 	absent                 *AbsentApplication
 	nativeHosts            []nativeHostProof
@@ -161,6 +162,16 @@ func discoverRelated(ctx context.Context, roots relatedRoots, bundle Bundle, cat
 		issue(bundle.Path, "Some declared app groups could not be read; additional shared data may exist.")
 	}
 	claims := compileRelatedClaims(home, bundle, catalogue.Bundles)
+	// Copies are useful review evidence even when no related files were found.
+	// Keep the displayed list bounded independently of shared-file protection.
+	for _, claim := range claims {
+		if claim.sameBundle {
+			out.otherInstallations = append(out.otherInstallations, *claim.match("same-identifier"))
+			if len(out.otherInstallations) == 12 {
+				break
+			}
+		}
+	}
 	names := relatedNames(bundle)
 	id := strings.ToLower(bundle.BundleID)
 	remaining, retained := 32768, 0

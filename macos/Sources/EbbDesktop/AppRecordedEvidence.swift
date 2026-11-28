@@ -42,6 +42,7 @@ struct AppRecordedEvidenceValue: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(title).fontWeight(.medium).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(1).truncationMode(.middle).help(title)
                 Spacer(minLength: 4)
                 Button {
                     NSPasteboard.general.clearContents()

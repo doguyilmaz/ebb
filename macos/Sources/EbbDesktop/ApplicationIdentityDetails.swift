@@ -74,6 +74,16 @@ struct ApplicationIdentityDetails: View {
         }
     }
     @ViewBuilder private var details: some View {
+        if !observation.otherInstallations.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Other installations").font(EbbTheme.heading).accessibilityAddTraits(.isHeader)
+                Text("These locations share this app’s bundle identifier.")
+                    .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                AppOtherInstallationsList(installations: observation.otherInstallations)
+            }
+            Divider()
+        }
         if let shortcut = observation.steamShortcut {
             VStack(alignment: .leading, spacing: 9) {
                 Label("Steam shortcut", systemImage: "gamecontroller").font(EbbTheme.heading)

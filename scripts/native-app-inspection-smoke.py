@@ -37,14 +37,14 @@ def request(base, token, method, path, body=None):
         return response.status, json.loads(raw) if raw else None
 
 
-def run(engine, output, configuration_references=False):
+def run(engine, output, configuration_references=False, other_installations=False):
     # The reference reader reports canonical paths, including under macOS /var.
     scratch = Path(tempfile.mkdtemp(prefix="ebb-native-app-inspection-")).resolve()
     identity = scratch.stat()
     owner = {"safeToRemove": True}
     result = None
     try:
-        result = run_owned(engine, scratch, owner, configuration_references)
+        result = run_owned(engine, scratch, owner, configuration_references, other_installations)
     finally:
         if owner["safeToRemove"]:
             current = scratch.lstat()
@@ -57,7 +57,7 @@ def run(engine, output, configuration_references=False):
     print("all packaged app inspection, review, reset, removal and undo checks passed")
 
 
-def run_owned(engine, scratch, owner, configuration_references=False):
+def run_owned(engine, scratch, owner, configuration_references=False, other_installations=False):
     home = scratch / "home"
     home.mkdir(mode=0o700)
     temporary = scratch / "tmp"
@@ -449,6 +449,16 @@ def run_owned(engine, scratch, owner, configuration_references=False):
             locations = {item["path"]: item for item in checked["report"]["locations"]}
             match = {"name": "Ebb Inspection Fixture", "bundleId": "com.example.ebbInspectionFixture",
                      "path": str(second), "kind": "same-identifier"}
+            if other_installations:
+                check(checked["report"].get("otherInstallations") == [match], "inspection did not record the other installation independently")
+                code, plan = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier,
+                                     "appPaths": [str(app)], "source": "native-app-smoke"})
+                check(code == 200 and [item["path"] for item in plan["items"]] == [str(app)] and
+                      plan["appReview"].get("otherInstallations") == [match], "app-only review did not distinguish the two installations")
+                code, _ = request(base, token, "POST", "/plans", {"app": str(app), "appInspection": identifier,
+                                  "appPaths": [str(second)], "source": "native-app-smoke"})
+                check(code == 400, "the copy outside the review acquired removal authority")
+                result["checks"].append("review targets only the selected installation and records the other copy")
             for shared in [preferences, container, registration]:
                 item = locations.get(str(shared), {})
                 check(item.get("state") == "kept" and item.get("shared") is True and item.get("otherApplication") == match,
@@ -482,7 +492,8 @@ if __name__ == "__main__":
     parser.add_argument("engine", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--check-configuration-references", action="store_true")
+    parser.add_argument("--check-other-installations", action="store_true")
     arguments = parser.parse_args()
     engine = arguments.engine.resolve(strict=True)
     check(engine.is_file() and os.access(engine, os.X_OK), "engine must be an executable file")
-    run(engine, arguments.output, arguments.check_configuration_references)
+    run(engine, arguments.output, arguments.check_configuration_references, arguments.check_other_installations)

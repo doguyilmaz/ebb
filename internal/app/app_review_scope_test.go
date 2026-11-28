@@ -68,6 +68,19 @@ func TestAppReviewScopeOmitsLocationsCoveredByPlannedActions(t *testing.T) {
 	}
 }
 
+func TestAppReviewScopeDoesNotPromiseToKeepAnInstallationInAPlannedFolder(t *testing.T) {
+	const installation = "/Volumes/Studio/Backups/Apps/Harbor.app"
+	const sibling = "/Volumes/Studio/Backups/Apps Archive/Harbor.app"
+	plan := &clean.Plan{Items: []clean.Item{{
+		Path: "/Volumes/Studio/Backups/Apps", Action: finding.Action{Kind: "trash"},
+	}}}
+	report := apps.InspectionSummary{OtherInstallations: []apps.RelatedApplicationMatch{{Path: installation}, {Path: sibling}}}
+	scope := appReviewScope(plan, report, volume.Firmlinks{})
+	if len(scope.OtherInstallations) != 1 || scope.OtherInstallations[0].Path != sibling {
+		t.Fatalf("outside installations = %+v", scope.OtherInstallations)
+	}
+}
+
 func TestAppReviewScopeKeepsRecordedEvidenceInExclusions(t *testing.T) {
 	match := &apps.RelatedApplicationMatch{Name: "Harbor Studio", Path: "/Applications/Harbor Archive.app",
 		BundleID: "org.example.harbor", Kind: "same-identifier"}
