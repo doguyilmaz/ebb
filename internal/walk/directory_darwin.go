@@ -55,14 +55,20 @@ func visitDirectory(ctx context.Context, unbound *os.Root, f *os.File, visit fun
 	}
 	// A per-request fixed scratch avoids retaining one entire directory and
 	// bounds memory even when clients browse different folders concurrently.
-	return visitDirectoryEntries(ctx, f, newDirectoryScratch(), true, visit)
+	return visitDirectoryMetadata(ctx, f, newDirectoryScratch(), true, func(name []byte, entry DirectoryEntry) error {
+		entry.Name = string(name)
+		return visit(entry)
+	})
 }
 
 func newDirectoryScratch() *scratch {
 	return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
 }
 
-func visitDirectoryEntries(ctx context.Context, f *os.File, sc *scratch, readClones bool, visit func(DirectoryEntry) error) error {
+// Name bytes are borrowed for the duration of the callback.
+type directoryMetadataVisitor func(name []byte, entry DirectoryEntry) error
+
+func visitDirectoryMetadata(ctx context.Context, f *os.File, sc *scratch, readClones bool, visit directoryMetadataVisitor) error {
 	var wantClone C.int
 	if readClones {
 		wantClone = 1
@@ -88,14 +94,16 @@ func visitDirectoryEntries(ctx context.Context, f *os.File, sc *scratch, readClo
 				return err
 			}
 			ce := &sc.out[i]
-			e := DirectoryEntry{Name: string(sc.names[int(ce.name_off) : int(ce.name_off)+int(ce.name_len)]), Kind: tree.Kind(ce.kind), Alloc: uint64(ce.alloc), Logical: uint64(ce.logical), Ino: uint64(ce.ino), Modified: int64(ce.mtime), Nlink: uint32(ce.nlink), Shared: uint32(ce.ext)&efMayShareBlocks != 0 && (wantClone == 0 || ce.clone_refs != 1)}
+			e := DirectoryEntry{Kind: tree.Kind(ce.kind), Alloc: uint64(ce.alloc), Logical: uint64(ce.logical), Ino: uint64(ce.ino), Modified: int64(ce.mtime), Nlink: uint32(ce.nlink), Shared: uint32(ce.ext)&efMayShareBlocks != 0 && (wantClone == 0 || ce.clone_refs != 1)}
 			e.mount = ce.mount != 0
 			e.dataless = uint32(ce.flags)&sfDataless != 0
 			e.syncRoot = uint32(ce.ext)&efIsSyncRoot != 0
 			if ce.err != 0 {
 				e.Err = syscall.Errno(ce.err)
 			}
-			if err := visit(e); err != nil {
+			start := int(ce.name_off)
+			name := sc.names[start : start+int(ce.name_len)]
+			if err := visit(name, e); err != nil {
 				return err
 			}
 		}

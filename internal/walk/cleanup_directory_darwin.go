@@ -1,10 +1,10 @@
 package walk
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"unicode/utf8"
 
@@ -15,11 +15,11 @@ import (
 // CheckCleanupDirectory checks the current metadata of an entire reviewed
 // folder before it can be moved or removed as one item.
 func CheckCleanupDirectory(ctx context.Context, path string, device, inode uint64) error {
-	return checkCleanupDirectory(ctx, path, device, inode, visitDirectoryEntries)
+	return checkCleanupDirectory(ctx, path, device, inode, visitDirectoryMetadata)
 }
 
 func checkCleanupDirectory(ctx context.Context, path string, device, inode uint64,
-	visit func(context.Context, *os.File, *scratch, bool, func(DirectoryEntry) error) error,
+	visit func(context.Context, *os.File, *scratch, bool, directoryMetadataVisitor) error,
 ) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -72,22 +72,22 @@ func checkCleanupDirectory(ctx context.Context, path string, device, inode uint6
 		if buffers == nil {
 			buffers = newDirectoryScratch()
 		}
-		if err := visit(ctx, file, buffers, false, func(entry DirectoryEntry) error {
+		if err := visit(ctx, file, buffers, false, func(name []byte, entry DirectoryEntry) error {
 			if entry.Err != nil {
 				return entry.Err
 			}
-			name := entry.Name
-			if name == "" || name == "." || name == ".." || !utf8.ValidString(name) || strings.ContainsAny(name, "/\x00") {
+			if len(name) == 0 || string(name) == "." || string(name) == ".." ||
+				!utf8.Valid(name) || bytes.ContainsAny(name, "/\x00") {
 				return os.ErrInvalid
 			}
 			if entry.syncRoot || entry.dataless {
-				return &os.PathError{Op: "check folder", Path: filepath.Join(file.Name(), name), Err: ErrCleanupDirectorySynced}
+				return &os.PathError{Op: "check folder", Path: filepath.Join(file.Name(), string(name)), Err: ErrCleanupDirectorySynced}
 			}
 			if entry.mount {
 				return syscall.EXDEV
 			}
 			if entry.Kind == tree.KindDir {
-				pending = append(pending, folder{filepath.Join(current.relative, name), entry.Ino})
+				pending = append(pending, folder{filepath.Join(current.relative, string(name)), entry.Ino})
 			}
 			return nil
 		}); err != nil {
