@@ -14,6 +14,10 @@ struct NativeLaunchProbe {
         var accessibilityReads = 0
         var longestAccessibilityReadMS = 0.0
         var idle: [ProcessObservation]?
+        var minimizedIdle: [ProcessObservation]?
+        var closedIdle: [ProcessObservation]?
+        var reopenedResources: ProcessObservation?
+        var reopenedWorkspaceMS: Double?
         var afterNavigationIdle: [ProcessObservation]?
         var cpuTimebase: CPUTimebase?
         var navigation: [NativeNavigationProbe.Observation]?
@@ -67,8 +71,10 @@ struct NativeLaunchProbe {
         let interruptWakeups: UInt64
         let diskBytesRead: UInt64
         let diskBytesWritten: UInt64
+        let openDescriptors: Int?
+        let threadCount: Int32?
 
-        init(pid: Int32) throws {
+        init(pid: Int32, includeLifetimeCounts: Bool) throws {
             var usage = rusage_info_v4()
             let result = withUnsafeMutablePointer(to: &usage) {
                 $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
@@ -87,6 +93,23 @@ struct NativeLaunchProbe {
             interruptWakeups = usage.ri_interrupt_wkups
             diskBytesRead = usage.ri_diskio_bytesread
             diskBytesWritten = usage.ri_diskio_byteswritten
+            if includeLifetimeCounts {
+                var task = proc_taskinfo()
+                let taskSize = Int32(MemoryLayout<proc_taskinfo>.stride)
+                let descriptorSize = MemoryLayout<proc_fdinfo>.stride
+                var descriptors = [proc_fdinfo](repeating: proc_fdinfo(), count: 512)
+                let descriptorBytes = descriptors.withUnsafeMutableBytes { buffer in
+                    Int(proc_pidinfo(pid, PROC_PIDLISTFDS, 0, buffer.baseAddress, Int32(buffer.count)))
+                }
+                guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize,
+                      descriptorBytes > 0, descriptorBytes < descriptors.count * descriptorSize,
+                      descriptorBytes % descriptorSize == 0 else { throw Failure.processCountersUnavailable(pid) }
+                openDescriptors = descriptorBytes / descriptorSize
+                threadCount = task.pti_threadnum
+            } else {
+                openDescriptors = nil
+                threadCount = nil
+            }
         }
     }
 
@@ -114,6 +137,7 @@ struct NativeLaunchProbe {
         case missingMilestone(String), unexpectedWorkspace, appDidNotExit, helperDidNotExit
         case cpuTimebaseUnavailable, processCountersUnavailable(Int32), processChangedDuringSampling
         case invalidAppTiming, missingAppTiming(String)
+        case windowActionFailed(String), wrongWindowState(String), menuBarUnavailable, reopenedDifferentProcess
     }
 
     static func main() async {
@@ -135,11 +159,13 @@ struct NativeLaunchProbe {
         let recordAppTiming = timingOnly || (args.count == 9 && args[8] == "app-timing")
         let duplicateNavigation = args.count == 9 && args[8] == "duplicates"
         let pointerNavigation = args.count == 9 && args[8] == "browse-pointer"
-        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || pointerNavigation),
+        let windowIdle = args.count == 9 && args[8] == "window-idle"
+        guard ((6...8).contains(args.count) || recordAppTiming || duplicateNavigation || pointerNavigation || windowIdle),
               let port = Int(args[3]), (1...65535).contains(port), ["empty", "saved"].contains(args[4]),
               let idleSeconds = args.count >= 7 ? Int(args[6]) : 0, idleSeconds >= 0,
               let navigationCycles = args.count >= 8 ? Int(args[7]) : 0, (0...20).contains(navigationCycles),
               !(duplicateNavigation || pointerNavigation) || navigationCycles > 0,
+              !windowIdle || (idleSeconds > 0 && navigationCycles == 0 && args[4] == "saved"),
               navigationCycles == 0 || (!recordAppTiming && args[4] == "saved")
         else { throw Failure.usage }
         if observeWindow { try checkDisplay() }
@@ -150,7 +176,8 @@ struct NativeLaunchProbe {
         let record = home.appendingPathComponent(".local/state/ebb/server.json")
         guard !FileManager.default.fileExists(atPath: record.path) else { throw Failure.helperAlreadyRunning }
 
-        let arguments = ["-ApplePersistenceIgnoreState", "YES"]
+        var arguments = ["-ApplePersistenceIgnoreState", "YES"]
+        if windowIdle { arguments += ["-showMenuBar", "YES"] }
         let environment = ProcessInfo.processInfo.environment.merging([
             "EBB_HOME": home.path, "EBB_SANDBOX": "1", "EBB_PORT": String(port), "TMPDIR": args[5],
             "EBB_STARTUP_TIMING": recordAppTiming ? "1" : "0"
@@ -159,7 +186,7 @@ struct NativeLaunchProbe {
         let appOutput = recordAppTiming ? Pipe() : nil
         let start = ProcessInfo.processInfo.systemUptime
         let process: DesktopProcess
-        if navigationCycles > 0 {
+        if navigationCycles > 0 || windowIdle {
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.arguments = arguments
             configuration.environment = environment
@@ -254,8 +281,37 @@ struct NativeLaunchProbe {
         }
         if idleSeconds > 0, let completeAt {
             sample.cpuTimebase = try CPUTimebase()
+            if windowIdle, let accessibility {
+                try await expectWorkspace(.visible, process: process, accessibility: accessibility)
+            }
             sample.idle = try sampleIdle(process, helperPID: helperPID, startAt: completeAt + 3,
-                                         seconds: idleSeconds, launchAt: start)
+                                         seconds: idleSeconds, launchAt: start, includeLifetimeCounts: windowIdle)
+        }
+        if windowIdle, let accessibility, let visible = sample.idle?.first {
+            try await expectWorkspace(.visible, process: process, accessibility: accessibility)
+            try pressWindowButton(kAXMinimizeButtonAttribute, in: accessibility)
+            sample.minimizedIdle = try await sampleWindowIdle(.minimized, process: process, accessibility: accessibility,
+                                                              helperPID: helperPID, seconds: idleSeconds, start: start)
+            guard let minimized = workspaceWindows(accessibility)?.first,
+                  AXUIElementSetAttributeValue(minimized, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
+            else { throw Failure.windowActionFailed("restore minimized workspace") }
+            try await expectWorkspace(.visible, process: process, accessibility: accessibility)
+            try pressWindowButton(kAXCloseButtonAttribute, in: accessibility)
+            sample.closedIdle = try await sampleWindowIdle(.closed, process: process, accessibility: accessibility,
+                                                           helperPID: helperPID, seconds: idleSeconds, start: start)
+            let reopenAt = ProcessInfo.processInfo.systemUptime
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.addsToRecentItems = false
+            let reopened = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
+            guard reopened.processIdentifier == process.pid else { throw Failure.reopenedDifferentProcess }
+            try await expectWorkspace(.visible, process: process, accessibility: accessibility, requiresSavedMap: true)
+            sample.reopenedWorkspaceMS = elapsed(since: reopenAt)
+            let reopenedResources = try observeProcesses(process, helperPID: helperPID, launchAt: start, includeLifetimeCounts: true)
+            guard reopenedResources.matchesProcesses(in: visible),
+                  sample.minimizedIdle?.first?.matchesProcesses(in: visible) == true,
+                  sample.closedIdle?.first?.matchesProcesses(in: visible) == true
+            else { throw Failure.processChangedDuringSampling }
+            sample.reopenedResources = reopenedResources
         }
         if navigationCycles > 0 {
             let route: NativeNavigationProbe.Route
@@ -351,21 +407,79 @@ struct NativeLaunchProbe {
         return timings
     }
 
-    private static func observeProcesses(_ process: DesktopProcess, helperPID: Int32, launchAt: Double) throws -> ProcessObservation {
+    private static func observeProcesses(_ process: DesktopProcess, helperPID: Int32, launchAt: Double,
+                                         includeLifetimeCounts: Bool = false) throws -> ProcessObservation {
         guard process.isRunning else { throw Failure.processChangedDuringSampling }
-        return ProcessObservation(ms: elapsed(since: launchAt), desktop: try ProcessCounters(pid: process.pid),
-                                  helper: try ProcessCounters(pid: helperPID))
+        return ProcessObservation(ms: elapsed(since: launchAt),
+                                  desktop: try ProcessCounters(pid: process.pid, includeLifetimeCounts: includeLifetimeCounts),
+                                  helper: try ProcessCounters(pid: helperPID, includeLifetimeCounts: includeLifetimeCounts))
+    }
+
+    private enum WorkspaceState: String { case visible, minimized, closed }
+
+    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+    }
+
+    private static func workspaceWindows(_ app: AXUIElement) -> [AXUIElement]? {
+        var value: CFTypeRef?
+        let result = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
+        if result == .noValue { return [] }
+        return result == .success ? value as? [AXUIElement] : nil
+    }
+
+    private static func pressWindowButton(_ name: String, in app: AXUIElement) throws {
+        guard let window = workspaceWindows(app)?.first, let button = attribute(window, name), CFGetTypeID(button) == AXUIElementGetTypeID(),
+              AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success
+        else { throw Failure.windowActionFailed(name) }
+    }
+
+    private static func expectWorkspace(_ expected: WorkspaceState, process: DesktopProcess, accessibility: AXUIElement,
+                                        requiresSavedMap: Bool = false) async throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 5
+        while process.isRunning, ProcessInfo.processInfo.systemUptime < deadline {
+            try checkDisplay()
+            let windows = workspaceWindows(accessibility)
+            let minimized = windows?.first.flatMap { attribute($0, kAXMinimizedAttribute) as? Bool }
+            let onScreen = windowFrame(pid: process.pid) != nil
+            let correct = switch expected {
+            case .visible: minimized == false && onScreen
+            case .minimized: minimized == true && !onScreen
+            case .closed: windows?.isEmpty == true && !onScreen
+            }
+            if correct {
+                if !requiresSavedMap { return }
+                let labels = windowLabels(accessibility, deadline: ProcessInfo.processInfo.systemUptime + 0.12)
+                if labels.contains("What is taking up space"), labels.contains("Open full folder map") { return }
+            }
+            try await Task.sleep(for: .milliseconds(80))
+        }
+        throw Failure.wrongWindowState(expected.rawValue)
+    }
+
+    private static func sampleWindowIdle(_ state: WorkspaceState, process: DesktopProcess, accessibility: AXUIElement,
+                                         helperPID: Int32, seconds: Int, start: Double) async throws -> [ProcessObservation] {
+        try await expectWorkspace(state, process: process, accessibility: accessibility)
+        guard let bar = attribute(accessibility, kAXExtrasMenuBarAttribute as String), CFGetTypeID(bar) == AXUIElementGetTypeID(),
+              let items = attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement], !items.isEmpty
+        else { throw Failure.menuBarUnavailable }
+        let samples = try sampleIdle(process, helperPID: helperPID, startAt: ProcessInfo.processInfo.systemUptime + 3,
+                                     seconds: seconds, launchAt: start, includeLifetimeCounts: true)
+        try await expectWorkspace(state, process: process, accessibility: accessibility)
+        return samples
     }
 
     private static func sampleIdle(_ process: DesktopProcess, helperPID: Int32, startAt: Double,
-                                   seconds: Int, launchAt: Double) throws -> [ProcessObservation] {
+                                   seconds: Int, launchAt: Double, includeLifetimeCounts: Bool = false) throws -> [ProcessObservation] {
         var observations: [ProcessObservation] = []
         for offset in 0...seconds {
             let nextSample = startAt + Double(offset)
             while process.isRunning, ProcessInfo.processInfo.systemUptime < nextSample {
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: min(0.1, nextSample - ProcessInfo.processInfo.systemUptime)))
             }
-            let observation = try observeProcesses(process, helperPID: helperPID, launchAt: launchAt)
+            let observation = try observeProcesses(process, helperPID: helperPID, launchAt: launchAt,
+                                                   includeLifetimeCounts: includeLifetimeCounts)
             if let first = observations.first, !observation.matchesProcesses(in: first) {
                 throw Failure.processChangedDuringSampling
             }

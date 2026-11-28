@@ -183,6 +183,9 @@ def resource_summary(samples, phase):
             "diskBytesRead": distribution(deltas("diskBytesRead")),
             "diskBytesWritten": distribution(deltas("diskBytesWritten")),
         }
+        if "openDescriptors" in runs[0][0]:
+            for count in ("openDescriptors", "threadCount"):
+                summary[process][count] = distribution([point[count] for run in runs for point in run])
     return summary
 
 
@@ -208,7 +211,7 @@ def stage_app(app, scratch, bundle_id, scenarios):
 
 
 def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_cycles=0, timed_apps=0,
-            without_accessibility=False, navigation_route="browse", observe_window=False):
+            without_accessibility=False, navigation_route="browse", observe_window=False, window_idle=False):
     expected_navigation = ["Browse", "Storage"] * navigation_cycles
     if navigation_cycles and navigation_route == "duplicates":
         expected_navigation = ["Duplicates", "Read kept preview", "Read comparison preview",
@@ -254,10 +257,16 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                         probe_options = (timing_mode,) if fixture_app in timed_copies else ()
                         if navigation_route in ("duplicates", "browse-pointer"):
                             probe_options = (navigation_route,)
+                        if window_idle:
+                            probe_options = ("window-idle",)
                         sample = json.loads(run_command(probe, fixture_app, home, available_port(), mode, scratch,
                                                         str(idle_seconds), str(navigation_cycles), *probe_options))
                         if idle_seconds and len(sample.get("idle", [])) != idle_seconds + 1:
                             raise RuntimeError("incomplete idle observations")
+                        if window_idle and (any(len(sample.get(phase, [])) != idle_seconds + 1
+                                               for phase in ("minimizedIdle", "closedIdle"))
+                                            or "reopenedWorkspaceMS" not in sample or "reopenedResources" not in sample):
+                            raise RuntimeError("incomplete minimized, closed or reopened workspace observations")
                         if [point["destination"] for point in sample.get("navigation", [])] != expected_navigation:
                             raise RuntimeError("incomplete navigation observations")
                         if navigation_cycles and len(sample.get("navigationResources", [])) != 2:
@@ -287,6 +296,11 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
                         result["appTimingSummaryMS"] = app_timing_summary(result["samples"])
                     if idle_seconds:
                         result["idleSummary"] = resource_summary(result["samples"], "idle")
+                        if window_idle:
+                            for phase in ("minimizedIdle", "closedIdle"):
+                                result[phase + "Summary"] = resource_summary(result["samples"], phase)
+                            result["reopenedWorkspaceSummaryMS"] = distribution(
+                                [sample["reopenedWorkspaceMS"] for sample in result["samples"]])
                         if navigation_cycles:
                             result["afterNavigationIdleSummary"] = resource_summary(result["samples"], "afterNavigationIdle")
                     if navigation_cycles:
@@ -308,6 +322,8 @@ def measure(apps, runs, scenarios=tuple(SCENARIOS), idle_seconds=0, navigation_c
             "settleSeconds": 3,
             "intervalSeconds": 1,
             "anchor": "helper record observed after at least three seconds" if without_accessibility else "accessibility milestone",
+            **({"windowStates": ["visible", "minimized", "closed"], "menuBarEnabled": True,
+                "appAndHelperIdentityPreservedThroughReopen": True} if window_idle else {}),
         } if idle_seconds else None,
         **({"navigationCycles": navigation_cycles, "navigationRoute": navigation_route} if navigation_cycles else {}),
         "builds": [build for _, build in staged],
@@ -322,6 +338,8 @@ if __name__ == "__main__":
     parser.add_argument("--scenario", choices=SCENARIOS, action="append", help="choose a fixture, repeat for more (default: all)")
     parser.add_argument("--idle-seconds", type=int, default=0,
                         help="sample both processes after startup and again after any requested navigation")
+    parser.add_argument("--window-idle", action="store_true",
+                        help="sample minimized and closed idle, then reopen the saved workspace in the same process")
     parser.add_argument("--navigation-cycles", type=int, default=0, help="capture visible round trips from Storage per launch")
     parser.add_argument("--navigation-route", choices=("browse", "browse-pointer", "duplicates"), default="browse",
                         help="visit Browse, point at and open Browse regions, or revisit Duplicates photo previews")
@@ -358,5 +376,7 @@ if __name__ == "__main__":
         parser.error("--without-accessibility requires in-process timing for all apps")
     if args.observe_window and not args.without_accessibility:
         parser.error("--observe-window requires --without-accessibility")
+    if args.window_idle and (not args.idle_seconds or "empty" in scenarios or args.navigation_cycles or timed_apps):
+        parser.error("--window-idle requires --idle-seconds and a saved scenario, without navigation or startup stages")
     print(json.dumps(measure(apps, args.runs, scenarios, args.idle_seconds, args.navigation_cycles, timed_apps,
-                             args.without_accessibility, args.navigation_route, args.observe_window), indent=2))
+                             args.without_accessibility, args.navigation_route, args.observe_window, args.window_idle), indent=2))
