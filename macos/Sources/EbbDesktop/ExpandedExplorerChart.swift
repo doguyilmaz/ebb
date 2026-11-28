@@ -19,7 +19,7 @@ struct ExpandedExplorerChart: View {
             if let root = store.browseChartSlice?.root {
                 VStack(spacing: 14) {
                     ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age,
-                        revision: store.resultsRevision, expanded: true, escape: { store.expandedChart = nil })
+                        revision: store.browseChartRevision, expanded: true, escape: { store.expandedChart = nil })
                     ExplorerChartFooter(root: root, path: path, mode: mode, unique: unique, age: age,
                         now: DiskFormat.timestamp(store.status?.last?.time), parent: store.browseParentPath,
                         hover: store.exploreState.mapHover, open: open)

@@ -95,9 +95,8 @@ extension EbbStore {
         return overviewSlice
     }
 
-    var browseChartIsStale: Bool {
-        slice?.root != nil && browseSliceRevision != resultsRevision
-    }
+    var browseChartRevision: Int { slice?.root == nil ? resultsRevision : browseSliceRevision }
+    var browseChartIsStale: Bool { browseChartRevision != resultsRevision }
 
     func updateBrowseHover() {
         // The chart can already display the verified Storage map while its

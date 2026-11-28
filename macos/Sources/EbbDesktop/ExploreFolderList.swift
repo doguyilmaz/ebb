@@ -13,7 +13,7 @@ struct ExploreFolderList: View {
     let open: (String) -> Void
     var body: some View {
         let base = store.browsePath
-        let revision = store.resultsRevision
+        let revision = store.browseChartRevision
         let filter = state.contentsFilter(at: base)
         let sort = ContentsSort(order: state.folderOrder, unique: unique)
         let rows = state.contentsRows(root: root, at: base, sort: sort, filter: filter)

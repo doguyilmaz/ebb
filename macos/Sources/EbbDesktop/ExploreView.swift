@@ -233,13 +233,13 @@ struct ExploreView: View {
             Group {
                 if let root {
                     ExplorerChartSurface(store: store, root: root, base: path, mode: mode, unique: unique, age: age,
-                        revision: store.resultsRevision)
+                        revision: store.browseChartRevision)
                 } else {
                     folderPlaceholder
                 }
             }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity)
             WorkspaceDivider(axis: .vertical)
-            let folder = path, revision = store.resultsRevision
+            let folder = path, revision = store.browseChartRevision
             ExploreFolderList(store: store, state: state, root: root, mode: mode, unique: unique, age: age, now: scanTime,
                               allowsLiveFileActions: sourceIssue == nil) { destination in
                 Task { if store.canUseBrowseChart(at: folder, revision: revision) { await store.openFolder(destination) } }

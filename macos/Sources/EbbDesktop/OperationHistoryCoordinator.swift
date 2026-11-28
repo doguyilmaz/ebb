@@ -40,9 +40,9 @@ final class OperationHistoryCoordinator: NSObject, NSTableViewDataSource, NSTabl
         let selected = rows.firstIndex { $0.id == state.selectedID }
         let indexes = selected.map { IndexSet(integer: $0) } ?? []
         if table?.selectedRowIndexes != indexes { updating = true; table?.selectRowIndexes(indexes, byExtendingSelection: false); updating = false }
-        if revealSelection, let selected, let table, let scroll {
+        if revealSelection, let selected, let scroll {
             revealSelection = false
-            scroll.restore(to: scroll.retainedPosition, revealing: table.rect(ofRow: selected))
+            scroll.restore(to: scroll.retainedPosition, revealingRow: selected)
         }
     }
     func didScroll(_ position: CGFloat) { if !updating && !isDetached { state.position = position } }

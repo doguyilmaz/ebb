@@ -706,6 +706,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 801 brings the branch highlighted on a return to any ancestor into the same visible Contents list. The mounted test reproduces the gap in all three chart modes and verifies a complete row, fixed layout, preserved filters and no stale reveal after replacing the scan. [Comparison and verification](qa/native-browse-contents-return-801.md).
+
 - [x] Build 784 places the opening window at its final size from its first observed frame. Both launch routes removed the reproduced window enlargement across 10 launches. Mounted light and dark opening renders and 24 foreground Duplicates actions pass. [Comparison and limits](qa/native-opening-window-784.md).
 
 - [x] Build 773 keeps Apps outside and cleared-selection search at the correct reading position and prevents Duplicates kept locations from going blank while a filter is pending. Mounted replays verify the first result, the following scroll and a retired duplicate query. [Verification and comparison](qa/native-kept-location-filter-773.md).

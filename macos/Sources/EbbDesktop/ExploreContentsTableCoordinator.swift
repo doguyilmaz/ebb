@@ -32,8 +32,9 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
         if rowsChanged {
             replacingRows = true
             let position = viewportChanged ? savedPosition(for: next) : scroll.retainedPosition
+            let returnRow = previous.flatMap { departedBranchRow(from: $0, in: next) }
             table.reloadData()
-            scroll.restore(to: position)
+            scroll.restore(to: position, revealingRow: returnRow, bottomClearance: scroll.contentInsets.bottom)
             if scroll.window != nil {
                 scroll.layoutSubtreeIfNeeded()
                 let visible = table.rows(in: scroll.documentVisibleRect)
@@ -50,6 +51,13 @@ final class ExploreContentsTableCoordinator: NSObject, NSTableViewDataSource, NS
                 self.configure(cell, at: index, with: next)
             }
         }
+    }
+
+    private func departedBranchRow(from previous: ExploreContentsScroll, in next: ExploreContentsScroll) -> Int? {
+        guard previous.reading.revision == next.reading.revision, previous.reading.emptyMessage != nil,
+              let branch = FolderBreadcrumb.branch(containing: previous.reading.path, under: next.reading.path)
+        else { return nil }
+        return next.rows.firstIndex { $0.path == branch && $0.node.kind == 0 }
     }
 
     private func savedPosition(for contents: ExploreContentsScroll) -> CGFloat {

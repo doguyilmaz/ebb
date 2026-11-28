@@ -103,7 +103,7 @@ final class NativeFileTableCoordinator: NSObject, NSTableViewDataSource, NSTable
             table?.reloadData()
             let departedRow = pendingReturnBranch.flatMap { path in rows.firstIndex { $0.path == path && $0.kind == "dir" } }
             if let departedRow { highlightedPaths = [rows[departedRow].path] }
-            scroll?.restore(to: position, revealing: departedRow.flatMap { table?.rect(ofRow: $0) })
+            scroll?.restore(to: position, revealingRow: departedRow)
             updating = false
             restoreHighlight()
             refreshChecks(force: true)

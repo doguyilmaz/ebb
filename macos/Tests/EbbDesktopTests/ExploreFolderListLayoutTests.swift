@@ -296,6 +296,130 @@ final class ExploreFolderListLayoutTests: XCTestCase {
         }
     }
 
+    func testReturningFromADeepChartBranchRevealsItsContentsRow() async throws {
+        let parent = "/SampleDisk"
+        let branch = "Zürich Studio — Präsentationen und bearbeitete Projektarchive"
+        let branchPath = parent + "/" + branch
+        let childPath = branchPath + "/Raw captures"
+        let ordinary = (1...27).map { index in
+            ["id": index, "name": "Archive \(index).mov", "kind": 1, "alloc": 400_000_000,
+             "unique": 400_000_000, "files": 1] as [String: Any]
+        }
+        let root: [String: Any] = ["id": 0, "name": "SampleDisk", "kind": 0,
+            "alloc": 23_200_000_000 as UInt64, "unique": 23_200_000_000 as UInt64, "files": 29,
+            "children": ordinary + [["id": 28, "name": branch, "kind": 0, "alloc": 12_000_000_000 as UInt64,
+                                     "unique": 12_000_000_000 as UInt64, "files": 1],
+                                    ["id": 29, "name": "zzz Export archive.zip", "kind": 1, "alloc": 400_000_000,
+                                     "unique": 400_000_000, "files": 1]]]
+        let parentTree = try JSONDecoder().decode(DiskSlice.self, from:
+            JSONSerialization.data(withJSONObject: ["path": parent, "root": root]))
+        let childTree = try OverviewFixture.map(at: childPath)
+        let suite = "ebb.contents-ancestor." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        for mode in [ExplorerMode.sunburst, .treemap, .icicle] {
+            let store = try OverviewFixture.store(slice: parentTree)
+            store.section = .explore
+            store.exploreState.folderOrder = .name
+            store.slice = parentTree
+            let checked = parent + "/Archive 2.mov"
+            store.selectedPaths = [checked]
+            defaults.set(mode.rawValue, forKey: "explore.mode")
+            let view = EbbWorkspaceView(store: store).defaultAppStorage(defaults)
+                .environment(\.colorScheme, mode == .treemap ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: 1112, height: 704),
+                appearance: NSAppearance(named: mode == .treemap ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+
+            func settle() async {
+                host.layoutSubtreeIfNeeded()
+                await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
+                host.layoutSubtreeIfNeeded()
+            }
+            await settle()
+            let table = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NSTableView }
+                .first { $0.accessibilityLabel() == "Map contents" })
+            let scroll = try XCTUnwrap(table.enclosingScrollView)
+            let viewport = scroll.convert(scroll.bounds, to: host)
+            let map = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? DiskMapNSView }.first)
+            let mapFrame = map.convert(map.bounds, to: host)
+            let branchIndex = 27
+            XCTAssertEqual(table.numberOfRows, 29)
+            XCTAssertFalse(scroll.documentVisibleRect.intersects(table.rect(ofRow: branchIndex)))
+
+            for expanded in [false, true] {
+                let sort = ContentsSort(order: .name, unique: false)
+                store.exploreState.rememberContentsPosition(0, at: parent, sort: sort)
+                store.slice = childTree
+                if expanded { store.expandedChart = .explorer }
+                await settle()
+                store.pendingFolderPath = parent
+                await settle()
+                XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
+                XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+                XCTAssertEqual(map.convert(map.bounds, to: host), mapFrame)
+                XCTAssertEqual(map.configuration?.base, childPath)
+
+                store.slice = parentTree
+                store.pendingFolderPath = nil
+                if expanded {
+                    await settle()
+                    XCTAssertEqual(store.expandedChart, .explorer)
+                    store.expandedChart = nil
+                }
+                await settle()
+                XCTAssertEqual(scroll.convert(scroll.bounds, to: host), viewport)
+                var visible = scroll.documentVisibleRect.insetBy(dx: 0, dy: -1)
+                visible.size.height -= scroll.contentInsets.bottom
+                XCTAssertTrue(visible.contains(table.rect(ofRow: branchIndex)),
+                    "\(mode.rawValue) · expanded \(expanded) should reveal the exact departing branch")
+                let top = table.row(at: NSPoint(x: table.bounds.midX, y: scroll.documentVisibleRect.minY))
+                if top >= 0 {
+                    XCTAssertEqual(table.rect(ofRow: top).minY, scroll.documentVisibleRect.minY, accuracy: 1,
+                        "A settled return should start with a readable row")
+                }
+                let row = table.view(atColumn: 0, row: branchIndex, makeIfNecessary: false)
+                let open = row.flatMap { AppLibraryFixture.views($0).compactMap { $0 as? ExploreContentsButton }
+                    .first { $0.toolTip == branchPath } }
+                XCTAssertNotNil(open, "The visible two-line row retains the full folder path")
+                XCTAssertEqual(store.selectedPaths, [checked])
+                if !expanded {
+                    let highlight = row.flatMap { AppLibraryFixture.views($0).compactMap { $0 as? DiskMapRowHighlightView }.first }
+                    XCTAssertEqual(highlight?.representedItem?.path, branchPath)
+                    XCTAssertTrue(highlight?.linkedHighlight == true)
+                }
+                if mode == .treemap && !expanded,
+                   let directory = ProcessInfo.processInfo.environment["EBB_BROWSE_RETURN_RENDER_DIR"] {
+                    let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                    host.cacheDisplay(in: host.bounds, to: bitmap)
+                    try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to:
+                        URL(fileURLWithPath: directory).appendingPathComponent("browse-contents-return.png"))
+                }
+            }
+
+            store.exploreState.setContentsFilter("Archive 2.mov", at: parent)
+            store.slice = childTree
+            await settle()
+            store.slice = parentTree
+            await settle()
+            XCTAssertEqual(table.numberOfRows, 1)
+            XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1)
+            XCTAssertEqual(store.exploreState.contentsFilter(at: parent), "Archive 2.mov")
+
+            store.exploreState.setContentsFilter("", at: parent)
+            store.exploreState.rememberContentsPosition(0, at: parent, sort: .init(order: .name, unique: false))
+            store.slice = childTree
+            await settle()
+            store.resultsRevision += 1
+            await settle()
+            store.slice = parentTree
+            await settle()
+            XCTAssertEqual(scroll.contentView.bounds.minY, 0, accuracy: 1, "A replacement scan has no departure branch")
+            XCTAssertEqual(store.selectedPaths, [checked])
+        }
+    }
+
     func testChartSideListKeepsNamesValuesSelectionAndSummariesInBothAppearances() throws {
         let root = try DiskMapRefinementFixture.configuration().root
         for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
