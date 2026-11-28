@@ -14,6 +14,7 @@ import (
 )
 
 var ErrReviewSyncScope = errors.New("macOS reports a synced location in this review. Scan again to update protection, or choose a local folder to clean.")
+var ErrReviewDirectoryChanged = errors.New("A folder in this review could not be verified. Scan it again before reviewing the whole folder.")
 
 func onlyKeptOrManual(items []clean.Item) bool {
 	return !slices.ContainsFunc(items, func(item clean.Item) bool { return item.Blocked == "" && item.Action.Kind != "manual" })
@@ -66,21 +67,41 @@ func (a *App) verifyCleanupTarget(ctx context.Context, source reviewScanSource, 
 	location := filepath.Dir(real)
 	// A directory can be a sync root itself. For a file or a leaf link,
 	// cleanup changes an entry in the containing directory's namespace.
-	if info, err := os.Lstat(real); err == nil && info.IsDir() {
+	info, err := os.Lstat(real)
+	isDirectory := err == nil && info.IsDir()
+	if isDirectory {
 		location = real
 	}
-	if _, found := checked[location]; found || location == source.path {
+	if _, found := checked[location]; !found && location != source.path {
+		synced := a.observeReviewSyncScope(ctx, location)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if synced {
+			return fmt.Errorf("%w (%s)", ErrReviewSyncScope, a.Links.Display(location))
+		}
+		if checked != nil {
+			checked[location] = struct{}{}
+		}
+	}
+	if !isDirectory || (item.Action.Kind != "trash" && item.Action.Kind != "delete") {
 		return ctx.Err()
 	}
-	synced := a.observeReviewSyncScope(ctx, location)
-	if err := ctx.Err(); err != nil {
+	check := a.readReviewDirectory
+	if check == nil {
+		check = walk.CheckCleanupDirectory
+	}
+	err = check(ctx, real, uint64(item.Dev), item.Ino)
+	switch {
+	case err == nil, errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
-	}
-	if synced {
+	case errors.Is(err, walk.ErrCleanupDirectorySynced):
+		var child *os.PathError
+		if errors.As(err, &child) {
+			location = child.Path
+		}
 		return fmt.Errorf("%w (%s)", ErrReviewSyncScope, a.Links.Display(location))
+	default:
+		return fmt.Errorf("%w (%s)", ErrReviewDirectoryChanged, a.Links.Display(location))
 	}
-	if checked != nil {
-		checked[location] = struct{}{}
-	}
-	return nil
 }

@@ -39,6 +39,7 @@ type App struct {
 	Links   volume.Firmlinks
 
 	readReviewSyncScope func(context.Context, string) bool
+	readReviewDirectory func(context.Context, string, uint64, uint64) error
 
 	mu sync.Mutex
 	// Operation registration and the shutdown gate share mu: once shutdown

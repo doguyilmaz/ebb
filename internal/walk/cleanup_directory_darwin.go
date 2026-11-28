@@ -1,0 +1,125 @@
+package walk
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"unicode/utf8"
+
+	"github.com/doguyilmaz/ebb/internal/tree"
+	"golang.org/x/sys/unix"
+)
+
+// CheckCleanupDirectory checks the current metadata of an entire reviewed
+// folder before it can be moved or removed as one item.
+func CheckCleanupDirectory(ctx context.Context, path string, device, inode uint64) error {
+	return checkCleanupDirectory(ctx, path, device, inode, visitDirectoryEntries)
+}
+
+func checkCleanupDirectory(ctx context.Context, path string, device, inode uint64,
+	visit func(context.Context, *os.File, *scratch, bool, func(DirectoryEntry) error) error,
+) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := preventMaterialization(); err != nil {
+		return err
+	}
+	// Resolve mount aliases in the parent. The reviewed leaf and all child
+	// opens must remain directories and contain no symlink components.
+	parent, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	flags := openFlags | syscall.O_NONBLOCK
+	fd, err := unix.Open(filepath.Join(parent, filepath.Base(path)), flags, 0)
+	if err != nil {
+		return err
+	}
+	root := os.NewFile(uintptr(fd), path)
+	defer root.Close()
+	type folder struct {
+		relative string
+		inode    uint64
+	}
+	pending := []folder{{relative: ".", inode: inode}}
+	var buffers *scratch
+	readFolder := func(current folder) error {
+		file := root
+		if current.relative != "." {
+			child, err := unix.Openat(fd, current.relative, flags, 0)
+			if err != nil {
+				return err
+			}
+			file = os.NewFile(uintptr(child), filepath.Join(path, current.relative))
+			defer file.Close()
+		}
+		fileDescriptor := int(file.Fd())
+		var before, after syscall.Stat_t
+		if err := syscall.Fstat(fileDescriptor, &before); err != nil {
+			return err
+		}
+		if uint64(before.Dev) != device || before.Ino != current.inode {
+			return syscall.ESTALE
+		}
+		if before.Flags&sfDataless != 0 {
+			return &os.PathError{Op: "check folder", Path: file.Name(), Err: ErrCleanupDirectorySynced}
+		}
+		if buffers == nil {
+			buffers = newDirectoryScratch()
+		}
+		if err := visit(ctx, file, buffers, false, func(entry DirectoryEntry) error {
+			if entry.Err != nil {
+				return entry.Err
+			}
+			name := entry.Name
+			if name == "" || name == "." || name == ".." || !utf8.ValidString(name) || strings.ContainsAny(name, "/\x00") {
+				return os.ErrInvalid
+			}
+			if entry.syncRoot || entry.dataless {
+				return &os.PathError{Op: "check folder", Path: filepath.Join(file.Name(), name), Err: ErrCleanupDirectorySynced}
+			}
+			if entry.mount {
+				return syscall.EXDEV
+			}
+			if entry.Kind == tree.KindDir {
+				pending = append(pending, folder{filepath.Join(current.relative, name), entry.Ino})
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if err := syscall.Fstat(fileDescriptor, &after); err != nil {
+			return err
+		}
+		if before.Mtimespec != after.Mtimespec || before.Ctimespec != after.Ctimespec || before.Flags != after.Flags {
+			return syscall.ESTALE
+		}
+		return nil
+	}
+	for len(pending) != 0 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		index := len(pending) - 1
+		current := pending[index]
+		pending[index] = folder{}
+		pending = pending[:index]
+		if err := readFolder(current); err != nil {
+			return err
+		}
+	}
+	current, err := inspectionLocationStat(path)
+	if err != nil {
+		return err
+	}
+	if current.device != device || current.inode != inode || current.mode&syscall.S_IFMT != syscall.S_IFDIR {
+		return syscall.ESTALE
+	}
+	if current.flags&sfDataless != 0 || current.extended&efIsSyncRoot != 0 {
+		return &os.PathError{Op: "check folder", Path: path, Err: ErrCleanupDirectorySynced}
+	}
+	return ctx.Err()
+}

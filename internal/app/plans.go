@@ -368,7 +368,7 @@ func (a *App) Execute(ctx context.Context, id string, fn func(clean.Event)) (cle
 	a.mu.Lock()
 	e.ran = true
 	a.mu.Unlock()
-	if !errors.Is(err, walk.ErrScanRootChanged) && !errors.Is(err, ErrReviewSyncScope) {
+	if !errors.Is(err, walk.ErrScanRootChanged) && !errors.Is(err, ErrReviewSyncScope) && !errors.Is(err, ErrReviewDirectoryChanged) {
 		if uerr := a.afterClean(r, res); uerr != nil {
 			err = errors.Join(err, fmt.Errorf("cleanup results could not be saved to the scan; scan again to refresh the displayed files: %w", uerr))
 		}

@@ -55,8 +55,18 @@ func visitDirectory(ctx context.Context, unbound *os.Root, f *os.File, visit fun
 	}
 	// A per-request fixed scratch avoids retaining one entire directory and
 	// bounds memory even when clients browse different folders concurrently.
-	sc := scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
-	wantClone := C.int(1)
+	return visitDirectoryEntries(ctx, f, newDirectoryScratch(), true, visit)
+}
+
+func newDirectoryScratch() *scratch {
+	return &scratch{attr: make([]byte, attrBufSize), names: make([]byte, attrBufSize), out: make([]C.ebb_entry, maxEntries)}
+}
+
+func visitDirectoryEntries(ctx context.Context, f *os.File, sc *scratch, readClones bool, visit func(DirectoryEntry) error) error {
+	var wantClone C.int
+	if readClones {
+		wantClone = 1
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -79,6 +89,9 @@ func visitDirectory(ctx context.Context, unbound *os.Root, f *os.File, visit fun
 			}
 			ce := &sc.out[i]
 			e := DirectoryEntry{Name: string(sc.names[int(ce.name_off) : int(ce.name_off)+int(ce.name_len)]), Kind: tree.Kind(ce.kind), Alloc: uint64(ce.alloc), Logical: uint64(ce.logical), Ino: uint64(ce.ino), Modified: int64(ce.mtime), Nlink: uint32(ce.nlink), Shared: uint32(ce.ext)&efMayShareBlocks != 0 && (wantClone == 0 || ce.clone_refs != 1)}
+			e.mount = ce.mount != 0
+			e.dataless = uint32(ce.flags)&sfDataless != 0
+			e.syncRoot = uint32(ce.ext)&efIsSyncRoot != 0
 			if ce.err != 0 {
 				e.Err = syscall.Errno(ce.err)
 			}

@@ -6,11 +6,103 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/clean"
 	"github.com/doguyilmaz/ebb/internal/tree"
+	"github.com/doguyilmaz/ebb/internal/walk"
 )
+
+func TestReviewChecksForNewlySyncedDescendantsOfASelectedFolder(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	folder := filepath.Join(root, "Projects")
+	file := filepath.Join(folder, "Studio Archive", "current.bin")
+	write(t, file, 2<<20)
+	if _, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	newlySynced := false
+	a.readReviewDirectory = func(_ context.Context, path string, device, inode uint64) error {
+		if path != a.Links.Real(folder) || device == 0 || inode == 0 {
+			t.Fatalf("unexpected directory check %q", path)
+		}
+		if newlySynced {
+			return &os.PathError{Op: "check folder", Path: filepath.Dir(file), Err: walk.ErrCleanupDirectorySynced}
+		}
+		return nil
+	}
+	request := clean.Request{Paths: []string{folder}, Source: "ui"}
+	pending, err := a.PlanContext(ctx, request)
+	if err != nil || len(pending.Items) != 1 || pending.Items[0].Blocked != "" {
+		t.Fatalf("initial review did not select the local folder: %v", err)
+	}
+	newlySynced = true
+	if plan, err := a.PlanContext(ctx, request); plan != nil || !errors.Is(err, ErrReviewSyncScope) || !strings.Contains(err.Error(), filepath.Dir(file)) {
+		t.Errorf("a new review accepted the enclosing folder: %v", err)
+	}
+	if plan, err := a.Approve(pending.ID); plan != nil || !errors.Is(err, ErrReviewSyncScope) {
+		t.Errorf("approved the enclosing folder after a descendant changed: %v", err)
+	}
+	if ops, err := a.Ops(10); err != nil || len(ops) != 0 {
+		t.Fatalf("read-only review changed the log: %+v %v", ops, err)
+	}
+}
+
+func TestReviewKeepsCompletedReceiptWhenASelectedFolderCannotBeRechecked(t *testing.T) {
+	a, root := testApp(t)
+	ctx := context.Background()
+	first := filepath.Join(root, "A Local", "first.bin")
+	folder := filepath.Join(root, "Projects")
+	file := filepath.Join(folder, "Studio Archive", "current.bin")
+	write(t, first, 2<<20)
+	write(t, file, 3<<20)
+	previous, err := a.Scan(ctx, ScanOptions{Root: root, Full: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	available := true
+	a.readReviewDirectory = func(_ context.Context, path string, _, _ uint64) error {
+		if path != a.Links.Real(folder) {
+			t.Fatalf("checked an unexpected folder: %q", path)
+		}
+		if !available {
+			return os.ErrPermission
+		}
+		return nil
+	}
+	p, err := a.PlanContext(ctx, clean.Request{Paths: []string{first, folder}, Source: "ui"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Approve(p.ID); err != nil {
+		t.Fatal(err)
+	}
+	result, err := a.Execute(ctx, p.ID, func(event clean.Event) {
+		if event.Item == 1 && event.State == "running" {
+			available = false
+		}
+	})
+	if !errors.Is(err, ErrReviewDirectoryChanged) || result.Done != 1 || result.Unprocessed != 1 || len(result.Ops) != 1 || result.Ops[0].Path != first {
+		t.Fatalf("incorrect partial result: %+v, %v", result, err)
+	}
+	if last, err := a.Last(); err != nil || last.Meta != previous.Meta {
+		t.Fatalf("an unverified result changed the saved scan: %v", err)
+	}
+	if content, err := os.ReadFile(file); err != nil || !bytes.Equal(content, make([]byte, 3<<20)) {
+		t.Fatalf("the unverified folder changed: %v", err)
+	}
+	if _, err := a.Execute(ctx, p.ID, nil); !errors.Is(err, ErrPlanFinished) {
+		t.Fatalf("the result can replay: %v", err)
+	}
+	if err := a.Undo(result.Ops[0].ID); err != nil {
+		t.Fatalf("the completed receipt could not restore the local file: %v", err)
+	}
+	if content, err := os.ReadFile(first); err != nil || !bytes.Equal(content, make([]byte, 2<<20)) {
+		t.Fatalf("the restored file differs: %v", err)
+	}
+}
 
 func TestReviewRechecksANewSyncBoundaryBelowTheSavedRoot(t *testing.T) {
 	a, root := testApp(t)

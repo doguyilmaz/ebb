@@ -971,6 +971,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 770 checks newly synced descendants of an entire selected folder before ordinary review, approval and removal. A stopped batch preserves its earlier receipt and keeps unchecked folders unprocessed. [Verification and provider limits](qa/native-cleanup-subtree-sync-770.md).
+
 - [x] Build 769 rechecks the target's directory when a nested macOS sync boundary appears after the scan. Preparation and approval reject the stale target, and a mid-batch change preserves the earlier receipt and the remaining files. [Verification and limits](qa/native-nested-sync-protection-769.md).
 
 - [x] Build 758 rechecks a saved source after a matching mount even without an earlier eject. The open chooser retires an affected prepared choice, and wake supersedes checks that began before sleep. The signed helper refuses a replacement APFS image at the same path and accepts the original again. Saved results and fixture files survive both transitions. [Verification and limits](qa/native-storage-event-recheck-758.md).

@@ -2,12 +2,16 @@ package walk
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"unicode/utf8"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
 )
+
+// ErrCleanupDirectorySynced means a whole-folder action may affect synced children.
+var ErrCleanupDirectorySynced = errors.New("folder contains a sync boundary or online-only entry")
 
 // DirectoryEntry is metadata only: visiting never opens a file's contents.
 // Shared blocks and hard links conservatively contribute no reclaimable bytes.
@@ -18,6 +22,8 @@ type DirectoryEntry struct {
 	Modified            int64
 	Nlink               uint32
 	Shared              bool
+	mount, dataless     bool
+	syncRoot            bool
 	Err                 error
 }
 

@@ -42,9 +42,11 @@ func TestReviewQueueIncludesLocalAndApprovedRequestsAndCanDiscard(t *testing.T) 
 }
 
 func TestReviewSyncScopeConflictOffersARescan(t *testing.T) {
-	var response *httpError
-	if !errors.As(planError(app.ErrReviewSyncScope), &response) || response.status != http.StatusConflict ||
-		response.code != "scan-location-protected" || response.msg != app.ErrReviewSyncScope.Error() {
-		t.Fatalf("sync scope refusal lost its conflict and recovery message: %+v", response)
+	for _, cause := range []error{app.ErrReviewSyncScope, app.ErrReviewDirectoryChanged} {
+		var response *httpError
+		if !errors.As(planError(cause), &response) || response.status != http.StatusConflict ||
+			response.code != "scan-location-protected" || response.msg != cause.Error() {
+			t.Fatalf("scope refusal lost its conflict and recovery message: %+v", response)
+		}
 	}
 }
