@@ -206,7 +206,7 @@ final class AppFileFilterTests: XCTestCase {
                 var initialFrame: CGRect?
                 for (name, filter) in [("all", AppFileFilter()), ("kept", .init(scope: .kept)), ("selected", .init(scope: .selected)), ("search", .init(query: "ByHost")), ("empty", .init(query: "no matching file"))] {
                     let view = VStack(spacing: 0) {
-                        AppFileFilterBar(filter: .constant(filter), selection: .constant(selection), inventory: inventory, canSelect: true)
+                        AppFileFilterBar(filter: .constant(filter), selection: selection, inventory: inventory, canSelect: true) { _ in }
                         AppFilesFilteredView(inventory: inventory, selection: .constant(selection), filter: filter, reveal: { _ in })
                     }.environment(\.colorScheme, scheme).background(EbbTheme.paper)
                     let (host, window) = AppLibraryFixture.mount(view, size: CGSize(width: width, height: 400))

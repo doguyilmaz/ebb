@@ -3,9 +3,10 @@ import SwiftUI
 
 struct AppFileFilterBar: View {
     @Binding var filter: AppFileFilter
-    @Binding var selection: Set<String>
+    let selection: Set<String>
     let inventory: AppFileInventory?
     let canSelect: Bool
+    let choose: (AppSelectionPreset?) -> Void
     @State private var showsSelection = false
     @StateObject private var selectionInput = WindowKeyboardInput.State()
 
@@ -13,25 +14,25 @@ struct AppFileFilterBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            EbbSegmentedControl(label: "Show app files", selection: $filter.scope, options: AppFileScope.allCases) {
+                $0 == .all ? "All files" : $0.rawValue
+            }.frame(width: 218)
             EbbSearchField(prompt: "Find a file or location", text: $filter.query)
-                .frame(minWidth: 160, maxWidth: .infinity)
-            Picker("Show app files", selection: $filter.scope) {
-                ForEach(AppFileScope.allCases) { Text($0.rawValue).tag($0) }
-            }.labelsHidden().pickerStyle(.segmented).frame(width: 208)
+                .frame(minWidth: 120, maxWidth: .infinity)
             Button {
                 guard canChoose else { return }
                 selectionInput.usesKeyboard = NSApp.currentEvent?.type == .keyDown || NSApp.currentEvent?.type == .keyUp
                 showsSelection.toggle()
             } label: {
-                Label("Select…", systemImage: "checklist")
+                Label("Choose files…", systemImage: "checklist")
             }.buttonStyle(EbbButtonStyle()).fixedSize().disabled(!canChoose)
-                .help("Choose files to check together before reviewing.")
+                .help("Choose whether to review the app, its data or both.")
                 .accessibilityIdentifier("apps.selection.open")
                 .popover(isPresented: $showsSelection, arrowEdge: .bottom) {
                     if canChoose, let inventory {
                         AppSelectionPanel(inventory: inventory, selection: selection, input: selectionInput) { preset in
                             guard showsSelection, canChoose else { return }
-                            selection = preset?.paths(in: inventory) ?? []
+                            choose(preset)
                             showsSelection = false
                         }
                     }

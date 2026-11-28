@@ -25,10 +25,15 @@ struct AppDetailHeader<Storage: View, Actions: View, Status: View>: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 storage()
             }.frame(height: AppWorkspaceMetrics.identityHeight)
-            HStack(spacing: 8) {
+            HStack(spacing: 15) {
                 actions()
                 Spacer(minLength: 0)
-            }.font(.system(size: 13)).frame(height: 24)
+            }
+            .font(EbbTheme.caption)
+            .buttonStyle(EbbButtonStyle(tone: .quiet))
+            .tint(EbbTheme.tide)
+            .foregroundStyle(EbbTheme.tide)
+            .frame(height: 24)
             status().frame(height: 36)
         }.padding(.horizontal, AppWorkspaceMetrics.inset).padding(.vertical, 5)
     }

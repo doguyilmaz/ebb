@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 834 starts a live Apps review with only the verified installation selected. Separate application and related-file measures, shared selectors and named file presets distinguish the available choices from the current Trash scope. Signed replays verify the one-path default, explicit three-path routine-data choice, recheck continuity and an excluded preference file belonging to another installation. [Verification and light/dark comparison](qa/native-app-removal-default-834.md).
+
 - [x] Build 832 opens folders and file details from visible native Browse row actions. The detail places the exact location and size before the cleanup action and keeps the file's evidence panel visible while notes and folder ages scroll. Live light and dark fixtures open two same-named files separately and verify the one-path review and return without an operation. [Verification and comparison](qa/native-browse-direct-details-832.md).
 
 - [x] Build 816 connects Clean up result counts to the exact recorded outcome rows. The signed same-name fixture verifies the kept and trashed paths, retained search, stable sheet geometry and exact Undo. The result list reclaims the empty approval slot. [Verification and comparison](qa/native-cleanup-outcome-scopes-816.md).

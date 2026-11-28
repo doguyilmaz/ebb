@@ -24,9 +24,11 @@ final class AppInitialSelectionTests: XCTestCase {
         ], complete: false, applicationMissing: missing)
     }
 
-    func testInitialSelectionExcludesNameUnknownSharedAndUnmeasuredLocations() {
+    func testOnlyTheAppIsSelectedUntilTheUserChoosesRelatedFiles() {
         let inventory = AppFileInventory(report: report())
-        XCTAssertEqual(inventory.initialSelection, [app.path, identified, "/Users/sample/Library/Application Support/Known/Archive"])
+        XCTAssertEqual(inventory.initialSelection, [app.path])
+        XCTAssertEqual(AppSelectionPreset.applicationAndData.paths(in: inventory),
+            [app.path, identified, "/Users/sample/Library/Application Support/Known/Archive"])
         XCTAssertTrue(inventory.removablePaths.contains(named), "Name associations stay available for deliberate review")
         XCTAssertFalse(inventory.resetPaths.contains(named))
         XCTAssertTrue(inventory.removablePaths.contains("/Users/sample/Library/Caches/Unknown"))
@@ -49,7 +51,7 @@ final class AppInitialSelectionTests: XCTestCase {
     func testLiveDefaultsStayNarrowAndManualNameSelectionSurvivesARecheck() async throws {
         let state = AppInspectionState(), client = AppInspectionFixtureClient(report: report())
         try await inspect(state, client: client)
-        XCTAssertEqual(state.selected, state.phase.ready?.inventory.initialSelection)
+        XCTAssertEqual(state.selected, [app.path])
         XCTAssertFalse(state.selected.contains(named))
         state.selected = [named]
         try await inspect(state, client: client)

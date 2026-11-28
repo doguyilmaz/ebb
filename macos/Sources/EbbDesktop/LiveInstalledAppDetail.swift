@@ -28,6 +28,9 @@ struct LiveInstalledAppDetail: View {
     }
     private var selection: Set<String> { inspection.selected.intersection(phase.displayed?.inventory.removablePaths ?? []) }
     private var selectedBytes: UInt64 { phase.displayed?.inventory.bytes(in: selection) ?? 0 }
+    private var canChooseFiles: Bool {
+        phase.ready != nil && !store.working && store.client != nil && store.reviewPlan == nil
+    }
 
     var body: some View {
         AppInspectionDetailSurface(keptReport: evidencePage == nil ? nil : phase.displayed?.report,
@@ -75,10 +78,15 @@ struct LiveInstalledAppDetail: View {
     }
 
     private func fileWorkspace(covered: Bool, inspect: @escaping (AppFileEvidenceRoute) -> Void, openHelpers: @escaping () -> Void) -> some View {
-        VStack(spacing: 0) {
+        let checkID = phase.ready?.id
+        return VStack(spacing: 0) {
             header(openHelpers: openHelpers)
             WorkspaceDivider()
-            AppFileFilterBar(filter: $fileNavigation.filter, selection: $inspection.selected, inventory: phase.displayed?.inventory, canSelect: phase.ready != nil && !store.working)
+            AppFileFilterBar(filter: $fileNavigation.filter, selection: selection, inventory: phase.displayed?.inventory, canSelect: canChooseFiles) { preset in
+                guard canChooseFiles, store.ownsAppLibraryEntry(.live(app)), let ready = phase.ready,
+                      ready.id == checkID, ready.expires > Date(), app.matchesInspection(of: ready.report.application) else { return }
+                inspection.selected = preset?.paths(in: ready.inventory) ?? []
+            }
             WorkspaceDivider()
             if let displayed = phase.displayed {
                 AppFilesFilteredView(inventory: displayed.inventory, selection: $inspection.selected, filter: fileNavigation.filter,
@@ -97,12 +105,9 @@ struct LiveInstalledAppDetail: View {
         AppDetailHeader(path: app.path, name: displayedApp.name, version: displayedApp.version, bundleID: displayedApp.bundleId,
             iconRevision: app.metadataRevision ?? displayedApp.metadataRevision ?? app.version ?? displayedApp.version,
             installationHint: store.appsState.listing.installationHint(for: app.path)) {
-            let sizes = AppInspectionStorageSummary(report: phase.displayed?.report)
-            VStack(spacing: 7) {
-                sizeLine(phase.displayed?.report.steamShortcut == nil ? "App" : "Shortcut", value: sizes.app, color: EbbTheme.tide)
-                sizeLine("Data", value: sizes.data, color: EbbTheme.secondary)
-            }.frame(width: 148)
-                .help("Measured app and related data, including kept files when measured. ≥ means some data is not measured. Your selection is totaled below.")
+            let report = phase.displayed?.report
+            let sizes = AppInspectionStorageSummary(report: report)
+            AppDetailStorage(appLabel: report?.steamShortcut == nil ? "Application" : "Shortcut", app: sizes.app, data: sizes.data)
         } actions: {
             Button("Show in Finder") { store.reveal(app.path) }
             AppUpdateLink(store: store, path: app.path)
@@ -121,17 +126,6 @@ struct LiveInstalledAppDetail: View {
         } status: {
             statusLine
         }
-    }
-
-    private func sizeLine(_ title: String, value: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            HStack(spacing: 8) {
-                Circle().fill(color).frame(width: 5, height: 5).accessibilityHidden(true)
-                Text(title).font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
-            }
-            Spacer(minLength: 2)
-            Text(value).font(EbbTheme.heading.weight(.medium)).monospacedDigit().fixedSize()
-        }.accessibilityElement(children: .combine)
     }
 
     private var statusLine: some View {
@@ -191,7 +185,7 @@ struct LiveInstalledAppDetail: View {
         if phase.ready?.report.steamShortcut != nil {
             return selection.count == 1 ? "Steam shortcut to Trash" : "Shortcut and selected data to Trash"
         }
-        return selection.count == 1 ? "App to Trash" : "App and selected data to Trash"
+        return selection.count == 1 ? "App only to Trash" : "App and selected data to Trash"
     }
 
     private var statusColor: Color {

@@ -19,6 +19,7 @@ struct InstalledAppDetail: View {
 
     private var running: Bool { activity.runningPaths.contains(app.path) }
     private var selected: Set<String> { removal.selected.intersection(removal.inventory.removablePaths) }
+    private var canChooseFiles: Bool { !app.apple && !store.working && store.client != nil && store.reviewPlan == nil }
 
     var body: some View {
         AppFileEvidenceWorkspace(inventory: removal.inventory, isCurrent: !store.working && store.client != nil,
@@ -38,10 +39,7 @@ struct InstalledAppDetail: View {
         VStack(spacing: 0) {
             AppDetailHeader(path: app.path, name: app.name, version: app.version, bundleID: app.bundleId, iconRevision: app.version,
                             installationHint: store.appsState.listing.installationHint(for: app.path)) {
-                VStack(alignment: .trailing, spacing: 5) {
-                    Text(DiskFormat.bytes(app.bytes + app.leftoverBytes)).font(EbbTheme.number).fixedSize()
-                    Text("App + files").font(.system(size: 12)).foregroundStyle(EbbTheme.muted)
-                }
+                AppDetailStorage(app: DiskFormat.bytes(app.bytes), data: DiskFormat.bytes(app.leftoverBytes))
             } actions: {
                 Button("Show in Finder") { store.reveal(app.path) }
                 AppUpdateLink(store: store, app: app)
@@ -64,7 +62,10 @@ struct InstalledAppDetail: View {
                 }
             }
             WorkspaceDivider()
-            AppFileFilterBar(filter: $fileNavigation.filter, selection: $removal.selected, inventory: removal.inventory, canSelect: !app.apple && !store.working)
+            AppFileFilterBar(filter: $fileNavigation.filter, selection: selected, inventory: removal.inventory, canSelect: canChooseFiles) { preset in
+                guard canChooseFiles, store.ownsAppLibraryEntry(.scanned(app)) else { return }
+                removal.selected = preset?.paths(in: removal.inventory) ?? []
+            }
             WorkspaceDivider()
             AppFilesFilteredView(inventory: removal.inventory, selection: $removal.selected, filter: fileNavigation.filter,
                                  reveal: store.reveal, selectionEnabled: !store.working, covered: covered, inspect: inspect)

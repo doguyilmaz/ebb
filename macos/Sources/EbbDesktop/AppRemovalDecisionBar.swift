@@ -49,6 +49,7 @@ struct AppRemovalDecisionBar<Extras: View, Evidence: View>: View {
             extras()
             Button(includesApp || selectedCount == 0 ? "Review removal…" : "Review app data…", action: review)
                 .buttonStyle(EbbButtonStyle(tone: .primary)).controlSize(.large)
+                .accessibilityHint("Shows the selected locations and their outcomes before any files move.")
                 .disabled(!reviewEnabled)
         }.padding(.horizontal, 20).frame(height: AppWorkspaceMetrics.footerHeight).background(EbbTheme.panel)
     }

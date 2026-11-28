@@ -73,7 +73,7 @@ struct AppFileInventory {
         removablePaths = roots.reduce(into: Set<String>()) { $0.formUnion($1.removablePaths) }
         applicationPaths = Set(applications.flatMap(\.removablePaths)).intersection([report.application.path])
         let reset = Set(roots.dropFirst(applications.count).lazy.flatMap(\.groupSelectionPaths))
-        initialSelection = report.applicationMissing ? [] : applicationPaths.union(reset)
+        initialSelection = report.applicationMissing ? [] : applicationPaths
         personalHistoryPaths = Set((groups[.personalHistory] ?? []).flatMap(\.removablePaths))
         resetPaths = reset
         cachePaths = Set((groups[.caches] ?? []).lazy.flatMap(\.groupSelectionPaths))
