@@ -80,6 +80,52 @@ final class PlanReviewResultSearchTests: XCTestCase {
         XCTAssertEqual(search?.resultIndices(.attention), [])
     }
 
+    func testReceiptIsVisibleWhileCleanupRefreshIsStillWaiting() async throws {
+        let item = PlanItem(path: "/Studio/North/Master.mov", bytes: 4096,
+                            safety: "caution", action: .init(kind: "trash"))
+        let plan = Plan(id: "receipt", created: "", expires: "2100-01-01T00:00:00Z", source: "ui",
+                        items: [item], bytes: 4096, needsApproval: false)
+        let moved = EbbCore.Operation(id: "receipt-0", planId: plan.id, path: item.path, action: "trash",
+            time: "2026-11-28T00:00:00Z", bytes: 4096, result: "done", trashUrl: "/Studio/.Trash/Master.mov",
+            trashIdentity: "owned-fixture")
+        let result = PlanResult(planId: plan.id, freed: 4096, done: 1, ops: [moved])
+        let transport = ReviewFixtureTransport.shared
+        let token = "result-before-refresh-" + UUID().uuidString
+        await transport.register(token, reviews: [PendingReview(plan: plan, state: "review")], execution: result)
+        defer { Task { await transport.unregister(token) } }
+        let status = await transport.hold(token, endpoint: "status")
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ReviewURLProtocol.self]
+        let client = try EbbClient(baseURL: URL(string: "http://127.0.0.1:47439/api/v1")!, token: token,
+                                   session: URLSession(configuration: configuration))
+        let store = EbbStore()
+        store.connection = .ready(client)
+        store.selectedPaths = [item.path]
+        let (host, window) = AppLibraryFixture.mount(PlanReviewView(store: store, plan: plan, approveOnly: false),
+                                                     size: CGSize(width: 820, height: 450))
+        defer { window.contentView = nil }
+        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+            isARepeat: false, keyCode: 36))
+        window.sendEvent(enter)
+        await status.waitUntilHeld()
+
+        host.layoutSubtreeIfNeeded()
+        let labels = ["Cleanup result", "In Trash", "Open Removed files", "Close", "Preparing cleanup"]
+        let frames = try RenderedViewText.frames(in: host, labels: labels)
+        for label in labels.dropLast() { XCTAssertNotNil(frames[label], label) }
+        XCTAssertNil(frames["Preparing cleanup"])
+        XCTAssertTrue(store.cleaning, "The operation still owns refresh and admission")
+        XCTAssertTrue(store.selectedPaths.isEmpty, "A completed file leaves the checked draft before the result appears")
+        let writes = await transport.writes(token)
+        XCTAssertEqual(writes, ["approve", "execute"])
+
+        await status.release()
+        for _ in 0..<100 where store.cleaning { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(store.cleaning)
+    }
+
     func testSearchRunsOnTheCompletedSheetAndKeepsOriginalOutcomeTotals() async throws {
         let items = (0..<14).map { index in
             let location = index == 13 ? "South Footage" : "North Footage"

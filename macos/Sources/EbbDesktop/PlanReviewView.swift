@@ -681,15 +681,13 @@ struct PlanReviewView: View {
         error = nil
         defer { running = false }
         do {
-            let outcome = try await store.execute(plan, approveOnly: approveOnly)
-            if let outcome {
-                resultRows = PlanReviewResults(result: outcome.result, items: plan.items)
-                itemQuery = ""
-                backgroundFilter = nil
+            let outcome = try await store.execute(plan, approveOnly: approveOnly) { outcome, owner in
+                showResult(outcome, from: owner)
             }
-            execution = outcome
-            resultClient = client
-            finished = true
+            if !finished {
+                if let outcome { showResult(outcome, from: client) }
+                else { finished = true }
+            }
         } catch PlanReviewError.location(let issue) where issue.isChecking {
             // A check can start between the click and the store's next admission.
         } catch EbbClientError.http(_, let message, let code) where code == "app-inspection-changed" || code == "app-inspection-expired" {
@@ -703,6 +701,16 @@ struct PlanReviewView: View {
                              "folder-search-expired", "folder-duplicates-changed"].contains(code ?? "")
             await store.refreshReviews()
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func showResult(_ outcome: PlanExecutionOutcome, from client: EbbClient?) {
+        resultRows = PlanReviewResults(result: outcome.result, items: plan.items)
+        itemQuery = ""
+        backgroundFilter = nil
+        execution = outcome
+        resultClient = client
+        finished = true
+        running = false
     }
 
     private func discard() async {

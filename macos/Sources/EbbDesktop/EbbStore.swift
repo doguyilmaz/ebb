@@ -687,7 +687,8 @@ final class EbbStore: ObservableObject {
         }
     }
 
-    func execute(_ plan: Plan, approveOnly: Bool) async throws -> PlanExecutionOutcome? {
+    func execute(_ plan: Plan, approveOnly: Bool,
+                 onResult: ((PlanExecutionOutcome, EbbClient) -> Void)? = nil) async throws -> PlanExecutionOutcome? {
         guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
         guard plan.isUnexpired else { throw PlanReviewError.unavailable }
@@ -721,6 +722,8 @@ final class EbbStore: ObservableObject {
             return !items.allSatisfy { completedPaths.contains($0.path) }
         }
         invalidateResults()
+        // The helper's file outcomes are final. The workspace may still need to reread its scan and findings.
+        onResult?(outcome, client)
         await refresh()
         return outcome
     }

@@ -252,6 +252,7 @@ struct OperationReceiptInspector: View {
                 } else if receipt.canRestore, let client = store.client {
                     Button { Task { await store.restoreReceipt(receipt, from: client) } } label: { Label("Put back", systemImage: "arrow.uturn.backward") }
                         .buttonStyle(EbbButtonStyle(tone: .primary)).disabled(store.working || !history.canRestore(receipt, client: client))
+                        .help(store.cleaning ? "Wait while ebb finishes updating after cleanup." : "Restore this item to its original location.")
                 }
             }
         }.font(EbbTheme.caption).padding(.horizontal, 18).frame(maxWidth: .infinity)
