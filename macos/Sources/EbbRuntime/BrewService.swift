@@ -97,6 +97,23 @@ public actor BrewService {
         return value
     }
     public func perform(_ reviewed: BrewReview, progress: @Sendable (BrewExecutionPhase) async -> Void = { _ in }) async throws -> BrewInventory {
+        let result = try await performAndReadInventory(reviewed, progress: progress)
+        if let package = reviewed.package {
+            let observed = result.packages.first { $0.id == package.id }
+            switch reviewed.action {
+            case .pin: guard observed?.pinned == true else { throw BrewError.outcomeUnconfirmed }
+            case .unpin: guard observed?.pinned == false else { throw BrewError.outcomeUnconfirmed }
+            case .remove: guard observed == nil else { throw BrewError.outcomeUnconfirmed }
+            default: break
+            }
+        }
+        return result
+    }
+
+    /// Performs the approved command and reads its installed inventory. The
+    /// returned inventory is an observation, independent of the desired effect.
+    public func performAndReadInventory(_ reviewed: BrewReview,
+        progress: @Sendable (BrewExecutionPhase) async -> Void = { _ in }) async throws -> BrewInventory {
         guard !running else { throw BrewError.busy }
         guard review == reviewed, reviewed.expiresAt > Date(), reviewed.action.canPerform else { throw BrewError.staleReview }
         review = nil; running = true; defer { running = false }
@@ -143,20 +160,9 @@ public actor BrewService {
             refreshedAt[executable] = Date()
         }
         await progress(.checkingInventory)
-        let result: BrewInventory
-        do { result = try await read(executable) }
+        do { return try await read(executable) }
         catch is CancellationError { throw CancellationError() }
         catch { throw BrewError.followUpFailed(error.localizedDescription) }
-        if let package = reviewed.package {
-            let observed = result.packages.first { $0.id == package.id }
-            switch reviewed.action {
-            case .pin: guard observed?.pinned == true else { throw BrewError.outcomeUnconfirmed }
-            case .unpin: guard observed?.pinned == false else { throw BrewError.outcomeUnconfirmed }
-            case .remove: guard observed == nil else { throw BrewError.outcomeUnconfirmed }
-            default: break
-            }
-        }
-        return result
     }
     private func supports(_ operation: BrewPackageOperation, package: BrewPackage) -> Bool {
         switch operation {

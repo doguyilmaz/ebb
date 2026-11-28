@@ -7,6 +7,88 @@ import XCTest
 
 @MainActor
 final class BrewProgressLayoutTests: XCTestCase {
+    func testPartialRemovalShowsTheFreshInventoryAndExactPackage() async throws {
+        let initial = try BrewFixture.inventoryData(count: 60, firstVersions: ["0.9.0", "1.0.0"])
+        let observed = try BrewFixture.inventoryData(count: 60, firstVersions: ["1.0.0"])
+        for (appearance, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
+            let executor = PartialRemovalExecutor(initial: initial, observed: observed)
+            let service = BrewService(executable: BrewInstallation.appleSilicon.executable, home: "/owned/home",
+                                      execute: executor.run, installations: { [.appleSilicon] })
+            let suite = "ebb.brew.partial-removal." + UUID().uuidString
+            let preferences = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { preferences.removePersistentDomain(forName: suite) }
+            let state = BrewState(service: service, preferences: preferences)
+            let store = BrewFixture.store(state)
+            await state.read()
+            let target = try XCTUnwrap(state.inventory?.packages.first { $0.token == "studio/tools/tool-0" })
+            XCTAssertEqual(target.installed, ["0.9.0", "1.0.0"])
+            state.selectedID = target.id
+            let (host, window) = AppLibraryFixture.mount(
+                BrewView(store: store).font(EbbTheme.body).buttonStyle(EbbButtonStyle()).environment(\.colorScheme, scheme)
+                    .background(EbbTheme.paper), size: CGSize(width: 900, height: 704),
+                appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            let scroll = try XCTUnwrap(AppLibraryFixture.views(host).compactMap { $0 as? NativeFileScrollView }.first)
+            let frame = scroll.convert(scroll.bounds, to: host)
+
+            await state.prepare(.remove, for: target)
+            await state.perform(try XCTUnwrap(state.review))
+            host.layoutSubtreeIfNeeded()
+            try capture(host, name: "brew-partial-removal-\(appearance)")
+            XCTAssertEqual(scroll.convert(scroll.bounds, to: host), frame)
+            XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === scroll })
+            XCTAssertEqual(state.selected?.id, target.id)
+            XCTAssertEqual(state.selected?.installed, ["1.0.0"])
+            XCTAssertEqual(state.packageActivity?.title, "Some versions remain")
+            XCTAssertEqual(state.resultConfirmed, false)
+            XCTAssertNil(state.error)
+            XCTAssertFalse(state.needsResultVerification)
+            XCTAssertEqual(state.lastPackageChange?.package.id, target.id)
+            XCTAssertEqual(state.lastPackageChange?.needsAttention, true)
+            let calls = await executor.calls
+            XCTAssertEqual(calls.filter { $0 == ["info", "--json=v2", "--installed"] }.count, 2)
+            XCTAssertEqual(calls.filter { $0.first == "uninstall" && !$0.contains("--dry-run") }.count, 1)
+            let y = host.isFlipped ? 78.0 : host.bounds.height - 140
+            let labels = ["Some versions remain", "Still installed", "1.0.0", target.name]
+            let frames = try RenderedViewText.frames(in: host, labels: labels,
+                region: CGRect(x: 0, y: y, width: 900, height: 62))
+            for label in labels { XCTAssertNotNil(frames[label], "\(appearance) · \(label)") }
+            state.selectedID = try XCTUnwrap(state.listing.first { $0.id != target.id }).id
+            host.layoutSubtreeIfNeeded()
+            XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["View package"],
+                region: CGRect(x: 0, y: y, width: 900, height: 62))["View package"])
+            state.showOperationPackage(target.id)
+            let remaining = try XCTUnwrap(state.selected)
+            XCTAssertEqual(remaining.installed, ["1.0.0"])
+            await state.prepare(.remove, for: remaining)
+            XCTAssertEqual(state.review?.package?.installed, ["1.0.0"])
+            state.cancelReview()
+        }
+    }
+
+    private actor PartialRemovalExecutor {
+        let initial: Data
+        let observed: Data
+        private(set) var calls: [[String]] = []
+        private var finished = false
+
+        init(initial: Data, observed: Data) { self.initial = initial; self.observed = observed }
+
+        func run(_ executable: String, _ arguments: [String], _ environment: [String: String], _ timeout: Double) async throws -> OwnedProcessOutput {
+            calls.append(arguments)
+            let output: Data
+            switch arguments.first {
+            case "info": output = finished ? observed : initial
+            case "uses": output = Data()
+            case "uninstall" where arguments.contains("--dry-run"):
+                output = Data("Would uninstall tool-0000 0.9.0 and 1.0.0".utf8)
+            case "uninstall": finished = true; output = Data()
+            default: throw BrewError.invalidInventory
+            }
+            return OwnedProcessOutput(status: 0, output: output, diagnostic: "")
+        }
+    }
+
     func testSameWorkspaceKeepsItsListDuringRealPhaseChangesAndFollowUpFailure() async throws {
         for (width, long) in [(900.0, false), (900.0, true), (1112.0, false)] {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {

@@ -82,7 +82,7 @@ final class BrewState: ObservableObject {
     private var inventoryRecovery: [String: InventoryRecovery] = [:]
     private var lastPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
     private var lastAppPackageChanges: [BrewInstallation: BrewLastPackageChange] = [:]
-    private var recoveredConfirmation: Bool?
+    private var observedConfirmation: Bool?
     private var feedbackBeforePreparation: FeedbackBeforePreparation?
     private var operationRevealPackageID: String?
     private var currentRecovery: InventoryRecovery? { inventoryExecutable.flatMap { inventoryRecovery[$0] } }
@@ -90,7 +90,7 @@ final class BrewState: ObservableObject {
     var isVerifyingResult: Bool { work == .reading && readingVerification != nil }
     var isReadingOperationResult: Bool { phase == .checkingInventory || readingVerification != nil }
     var needsResultVerification: Bool { currentRecovery?.verification != nil }
-    var resultConfirmed: Bool? { recoveredConfirmation ?? upgradeResult?.confirmed }
+    var resultConfirmed: Bool? { observedConfirmation ?? upgradeResult?.confirmed }
     var lastPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastPackageChanges[$0] } }
     var lastAppPackageChange: BrewLastPackageChange? { selectedInstallation.flatMap { lastAppPackageChanges[$0] } }
     var isRunning: Bool { owner != nil }
@@ -157,7 +157,7 @@ final class BrewState: ObservableObject {
 
     convenience init(service: BrewService = BrewService(), preferences: UserDefaults = .standard) {
         self.init(read: { try await service.inventory() }, prepare: { try await service.prepare(package: $0) },
-                  performWithProgress: { try await service.perform($0, progress: $1) }, manage: { try await service.prepare($0, for: $1) },
+                  performWithProgress: { try await service.performAndReadInventory($0, progress: $1) }, manage: { try await service.prepare($0, for: $1) },
                   discover: { await service.installations() }, choose: { try await service.selectInstallation($0) }, preferences: preferences)
     }
     convenience init(read: @escaping InventoryReader, prepare: @escaping ReviewPreparer, perform: @escaping @MainActor (BrewReview) async throws -> BrewInventory, manage: @escaping ManagementPreparer = { _, _ in throw BrewError.unsupportedManagement }) {
@@ -279,7 +279,7 @@ final class BrewState: ObservableObject {
             // failed or cancelled attempt. Preparing a review changes no package.
             feedbackBeforePreparation = feedbackBeforePreparation ?? FeedbackBeforePreparation(
                 package: operationPackage, heading: packageResultHeading, title: notice, detail: noticeDetail,
-                error: error, upgrade: upgradeResult, confirmation: recoveredConfirmation, unread: hasUnreadResult)
+                error: error, upgrade: upgradeResult, confirmation: observedConfirmation, unread: hasUnreadResult)
         } else {
             feedbackBeforePreparation = nil
         }
@@ -289,7 +289,7 @@ final class BrewState: ObservableObject {
         activePackageName = operationPackage?.name
         packageResultHeading = nil
         upgradeResult = nil
-        recoveredConfirmation = nil
+        observedConfirmation = nil
         self.work = work
         let task = Task { [weak self] in
             guard let self else { return }
@@ -307,12 +307,7 @@ final class BrewState: ObservableObject {
                     if selectedInstallation != installation { selectedInstallation = installation }
                     inventory = value; rebuild(resetPosition: false)
                     if let verification = readingVerification {
-                        let outcome = verification.check(value)
-                        notice = outcome.title
-                        noticeDetail = outcome.detail
-                        packageResultHeading = outcome.heading
-                        recoveredConfirmation = outcome.confirmed
-                        upgradeResult = outcome.upgrade
+                        present(verification.check(value))
                         verifiedResult = true
                     } else if case .upgrade(let package) = reviewed?.action {
                         let result = BrewUpgradeResult(reviewed: package, inventory: value)
@@ -320,10 +315,12 @@ final class BrewState: ObservableObject {
                         notice = result.title(for: package.name)
                         noticeDetail = result.detail
                         packageResultHeading = result.heading(observationOnly: false)
+                    } else if let verification = BrewPendingVerification(review: reviewed, commandFinished: true) {
+                        let outcome = verification.check(value)
+                        if outcome.confirmed { presentCompletion(work, inventory: value) }
+                        else { present(outcome) }
                     } else {
-                        notice = work.completion
-                        noticeDetail = "Inventory checked " + value.readAt.formatted(date: .abbreviated, time: .shortened)
-                        packageResultHeading = work.packageCompletionHeading
+                        presentCompletion(work, inventory: value)
                     }
                 case .review(let value):
                     if inventoryExecutable == nil { inventoryExecutable = value.executable }
@@ -406,7 +403,7 @@ final class BrewState: ObservableObject {
                 noticeDetail = feedback.detail
                 error = feedback.error
                 upgradeResult = feedback.upgrade
-                recoveredConfirmation = feedback.confirmation
+                observedConfirmation = feedback.confirmation
                 hasUnreadResult = feedback.unread
                 feedbackBeforePreparation = nil
             } else {
@@ -418,6 +415,20 @@ final class BrewState: ObservableObject {
         }
         owned = task
         await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+    }
+
+    private func present(_ outcome: BrewPendingVerification.Outcome) {
+        notice = outcome.title
+        noticeDetail = outcome.detail
+        packageResultHeading = outcome.heading
+        observedConfirmation = outcome.confirmed
+        upgradeResult = outcome.upgrade
+    }
+
+    private func presentCompletion(_ work: BrewWork, inventory: BrewInventory) {
+        notice = work.completion
+        noticeDetail = "Inventory checked " + inventory.readAt.formatted(date: .abbreviated, time: .shortened)
+        packageResultHeading = work.packageCompletionHeading
     }
 
     private func recordLastPackageChange(_ package: BrewPackage, executable: String) {

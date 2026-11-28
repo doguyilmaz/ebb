@@ -25,9 +25,10 @@ struct BrewManagementStateTests {
     }
 
     @Test func managementUsesItsOwnedWorkAndReportsTheNamedOutcome() async throws {
-        let inventory = try BrewFixture.inventory(), package = try #require(inventory.packages.first { $0.canPin })
+        let inventory = try BrewFixture.inventory(), package = try #require(inventory.packages.first { $0.token == "studio/tools/tool-0" && $0.canPin })
+        let pinned = try BrewFixture.inventory(firstPinned: true)
         let gate = ReviewResponseGate(endpoint: "perform")
-        let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in await gate.pause("perform"); return inventory }, manage: { operation, package in
+        let state = BrewState(read: { inventory }, prepare: { BrewReview(executable: inventory.executable, package: $0) }, perform: { _ in await gate.pause("perform"); return pinned }, manage: { operation, package in
             #expect(operation == .pin)
             return BrewReview(executable: inventory.executable, action: .pin(package))
         })

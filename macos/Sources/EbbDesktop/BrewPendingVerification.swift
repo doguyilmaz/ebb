@@ -49,6 +49,12 @@ struct BrewPendingVerification {
             }
         case .remove:
             confirmed = observed == nil
+            if let versions = observed?.installed, !versions.isEmpty,
+               Set(versions).isStrictSubset(of: Set(package.installed)) {
+                return Outcome(title: "\(package.name) · some versions remain",
+                    detail: "Still installed · \(versions.joined(separator: ", "))", confirmed: false,
+                    heading: "Some versions remain")
+            }
             detail = confirmed ? "The package is absent from the current inventory." : "The package is still installed in the current inventory."
         case .upgrade:
             preconditionFailure("Upgrade observations are handled above.")
