@@ -279,7 +279,8 @@ struct CleanupAnnotationTests {
                 for label in checking { #expect(ready[label] != nil) }
                 let categories = try #require(AppLibraryFixture.views(host).compactMap { $0 as? NSSegmentedControl }.first { $0.segmentCount == 4 })
                 #expect(categories.convert(categories.bounds, to: host).minX >= 20)
-                if let select = ready["Select"] { #expect(select.maxX <= host.bounds.maxX - 24) }
+                // Vision reports fractional glyph bounds rather than the control frame.
+                if let select = ready["Select"] { #expect(select.maxX <= host.bounds.maxX - 23.5) }
                 #expect(scroll.convert(scroll.bounds, to: host) == frame)
                 try captureCleanupPreparation(host, dark: dark, state: "checking")
 

@@ -30,6 +30,25 @@ enum CleanupFindingOutcome: String, CaseIterable {
         }
     }
 
+    var isReviewable: Bool {
+        switch self {
+        case .permanent, .trash, .tool, .other: true
+        case .kept, .guidance, .ignored: false
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .permanent: "Cannot be undone"
+        case .trash: "Still uses disk space in Trash"
+        case .tool: "Ebb cannot undo tool changes"
+        case .other: "Check the effect before confirming"
+        case .kept: "Protected locations"
+        case .guidance: "Handle in the owning app or macOS"
+        case .ignored: "Excluded from review"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .permanent: "trash.slash"

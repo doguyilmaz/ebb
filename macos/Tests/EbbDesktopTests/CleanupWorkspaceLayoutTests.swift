@@ -265,8 +265,12 @@ struct CleanupWorkspaceLayoutTests {
             store.findings.insert(build, at: 0)
             store.findingsState.all.insert(build, at: 0)
             let (mixed, kept) = CleanupWorkspaceFixture.protectedFindings()
-            let supplemental = [mixed, kept, FindingView(id: "tool", ruleId: "app-tool", title: "Index cleanup", category: "app-cache",
-                safety: "caution", bytes: 4096, alloc: 4096, why: "Generated index.", impact: "It can be rebuilt.", actions: [.init(kind: "command")])]
+            let tool = FindingView(id: "tool", ruleId: "app-tool", title: "Index cleanup", category: "app-cache",
+                safety: "caution", bytes: 4096, alloc: 4096, why: "Generated index.", impact: "It can be rebuilt.", actions: [.init(kind: "command")])
+            let future = FindingView(id: "future", ruleId: "app-metadata", title: "Generated metadata", category: "app-cache",
+                safety: "caution", bytes: 4096, alloc: 4096, why: "The app generated this metadata.",
+                impact: "The app can rebuild it.", actions: [.init(kind: "compact")])
+            let supplemental = [mixed, kept, tool, future]
             store.findings.append(contentsOf: supplemental)
             store.findingsState.all.append(contentsOf: supplemental)
             let (host, window) = AppLibraryFixture.mount(FindingsView(store: store).buttonStyle(EbbButtonStyle())
@@ -276,17 +280,33 @@ struct CleanupWorkspaceLayoutTests {
             let outline = try #require(nativeViews(in: host).compactMap { $0 as? CleanupOutlineView }.first)
             let area = CGRect(x: 435, y: 112, width: 670, height: 582)
             let labels = ["Cleanup summary", "Available to review", "Guidance only", "Ignored", "Review this item"]
-            let actionLabels = ["Delete permanently", "Move to Trash", "Use an app cleanup tool", "Kept in place", "Protected locations within"]
-            let initial = try RenderedViewText.frames(in: host, labels: labels + actionLabels, region: area)
+            let actionLabels = ["Proposed actions", "Delete permanently", "Cannot be undone", "Move to Trash",
+                                "Still uses disk space", "Use an app cleanup tool", "Action explained in review",
+                                "Stays in place", "Kept in place", "Excluded from review"]
+            let initial = try RenderedViewText.frames(in: host, labels: labels + ["1 protected location"], region: area)
+            let actionArea = CGRect(x: 640, y: area.minY, width: 440, height: 489)
+            let actions = try RenderedViewText.frames(in: host, labels: actionLabels, region: actionArea)
             #expect(outline.selectedRow == -1)
             #expect(store.selectedFindings.isEmpty)
             for label in labels.prefix(4) { #expect(initial[label] != nil, "\(label) · \(appearance)") }
-            for label in actionLabels { #expect(initial[label] != nil, "\(label) · \(appearance)") }
-            let permanent = try #require(initial["Delete permanently"])
-            let trash = try #require(initial["Move to Trash"])
+            #expect(initial["1 protected location"] != nil)
+            for label in actionLabels { #expect(actions[label] != nil, "\(label) · \(appearance)") }
+            let permanent = try #require(actions["Delete permanently"])
+            let trash = try #require(actions["Move to Trash"])
+            let proposed = try #require(actions["Proposed actions"])
+            let unchanged = try #require(actions["Stays in place"])
+            let keptLocation = try #require(actions["Kept in place"])
+            #expect(proposed.maxY < permanent.minY)
             #expect(permanent.maxY < trash.minY)
+            #expect(trash.maxY < unchanged.minY && unchanged.maxY < keptLocation.minY)
             #expect(area.contains(permanent) && area.contains(trash))
             #expect(initial["Review this item"] == nil)
+            if let directory = ProcessInfo.processInfo.environment["EBB_QA_RENDER_DIR"] {
+                let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let png = try #require(bitmap.representation(using: .png, properties: [:]))
+                try png.write(to: URL(fileURLWithPath: directory).appendingPathComponent("cleanup-proposed-kept-\(appearance.rawValue).png"))
+            }
             let outlineScroll = try #require(outline.enclosingScrollView)
             let before = outlineScroll.frame
             let root = try #require(outline.item(atRow: 0) as? CleanupOutlineNode)
