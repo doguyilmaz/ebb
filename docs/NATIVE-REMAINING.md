@@ -769,6 +769,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 3. Measured performance and resources — open
 
+- [x] Builds 782 and 783 replay 120 foreground Duplicates actions across image previews and repeated Storage round trips. Endpoint geometry and fixture fingerprints match. Desktop CPU and physical-footprint ranges overlap. The first-window readings are later on 783 in this series and startup attribution remains open. [Measurements and limits](qa/native-app-file-draft-783.md#repeated-exact-copy-image-previews).
+
 - [x] Build 775 updates only affected Duplicates estimates for indexed keeper changes and leaves valid existing rank order in place. A differential fixture checks exact ordering and bytes, and paired optimized probes measure stable and moving ranks in a 16,384-group result. [Measurements and limits](qa/native-duplicate-keeper-ranking-775.md).
 
 - [x] Build 768 avoids building a full path for a live Browse row that cannot enter the requested top results. Six alternating Go benchmark pairs record 54.8% fewer allocated bytes for 120 rows from 12,000 small files. The wall-time ranges overlap. [Measurements and verification](qa/native-directory-ranked-paths-768.md).

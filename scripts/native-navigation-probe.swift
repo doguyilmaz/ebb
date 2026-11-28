@@ -115,11 +115,12 @@ enum NativeNavigationProbe {
         let accessibility = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(accessibility, 0.25)
         try await bringToFront(app, accessibility: accessibility, destination: "Storage")
+        if case .duplicates = route { try positionFixtureWindow(accessibility) }
         var initialPointer: CGPoint?
         var lastInjectedPointer: CGPoint?
         if case .browsePointer = route {
             guard CGPreflightPostEventAccess() else { throw Failure.permission }
-            try positionPointerFixture(accessibility)
+            try positionFixtureWindow(accessibility)
             initialPointer = CGEvent(source: nil)?.location
         }
         defer {
@@ -279,7 +280,7 @@ enum NativeNavigationProbe {
         throw Failure.destination("Pointer parking", "The branch did not clear before input")
     }
 
-    private static func positionPointerFixture(_ accessibility: AXUIElement) throws {
+    private static func positionFixtureWindow(_ accessibility: AXUIElement) throws {
         guard let window = mainWindow(accessibility), let rect = geometry(window) else { throw Failure.window }
         let screen = CGDisplayBounds(CGMainDisplayID())
         // Keep the owned window left of the notification stack without
