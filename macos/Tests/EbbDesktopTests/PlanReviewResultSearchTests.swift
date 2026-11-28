@@ -23,6 +23,10 @@ final class PlanReviewResultSearchTests: XCTestCase {
         XCTAssertEqual(results.attentionIndices, [1, 3])
         XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.indices, [0, 2, 3])
         XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.attentionIndices, [3])
+        XCTAssertEqual(results.scopedIndices(.outcome(.kept)), [2])
+        XCTAssertEqual(results.scopedIndices(.outcome(.unprocessed)), [3])
+        XCTAssertEqual(PlanReviewFilter(query: "Master.mov", source: source)?.resultIndices(.outcome(.trashed)), [0])
+        XCTAssertEqual(PlanReviewFilter(query: "North/Master", source: source)?.resultIndices(.outcome(.unprocessed)), [])
         XCTAssertEqual(PlanReviewFilter(query: "Recorded Remainder", source: source)?.indices, [1])
         let south = await PlanReviewFilter.searchInBackground(query: "South/Master", source: source)
         XCTAssertEqual(south?.attentionIndices, [3])
@@ -49,6 +53,31 @@ final class PlanReviewResultSearchTests: XCTestCase {
         XCTAssertEqual(rows.attentionIndices, [0])
         XCTAssertEqual(PlanReviewFilter(query: "Archive", source: .results(rows))?.attentionIndices, [0])
         XCTAssertEqual(PlanReviewTally.completed(result).first?.title, "In Trash")
+        XCTAssertEqual(rows.scopedIndices(.outcome(.trashed)), [0])
+    }
+
+    func testResultsDistinguishPartialTrashFromFailureAndKeptFromUnprocessed() {
+        let states = [
+            ("trash", "done"), ("delete", "done"), ("trash", "refused"),
+            ("empty-trash", "failed"), ("delete", "failed"), ("manual", ""), ("trash", "")
+        ]
+        let items = states.enumerated().map { index, state in
+            PlanItem(path: "/Fixture/Section \(index)/Master.mov", safety: "caution", action: .init(kind: state.0))
+        }
+        let ops = states.prefix(5).enumerated().map { index, state in
+            EbbCore.Operation(id: "mixed-\(index)", planId: "mixed", path: items[index].path, action: state.0,
+                time: "", result: state.1, trashOutcome: index == 3 ? .init(removed: 1, entries: []) : nil)
+        }
+        let result = PlanResult(planId: "mixed", done: 2, refused: 1, failed: 2, manual: 1, unprocessed: 1, ops: ops)
+        let rows = PlanReviewResults(result: result, items: items)
+        XCTAssertEqual(rows.outcomeIndices, [
+            .trashed: [0], .completed: [1], .kept: [2, 5], .partial: [3], .failed: [4], .unprocessed: [6]
+        ])
+        XCTAssertEqual(rows.tallies.compactMap(\.outcome), [.trashed, .completed, .kept, .partial, .failed, .unprocessed])
+        XCTAssertEqual(rows.tallies.map(\.count), [1, 1, 2, 1, 1, 1])
+        let search = PlanReviewFilter(query: "Section 5", source: .results(rows))
+        XCTAssertEqual(search?.resultIndices(.outcome(.kept)), [5])
+        XCTAssertEqual(search?.resultIndices(.attention), [])
     }
 
     func testSearchRunsOnTheCompletedSheetAndKeepsOriginalOutcomeTotals() async throws {
@@ -125,6 +154,28 @@ final class PlanReviewResultSearchTests: XCTestCase {
                 host.cacheDisplay(in: host.bounds, to: bitmap)
                 let name = scheme == .dark ? "cleanup-result-dark.png" : "cleanup-result-light.png"
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: directory).appendingPathComponent(name))
+            }
+        }
+    }
+
+    func testSixResultOutcomesRemainReadableInsideTheSummary() throws {
+        let outcomes: [PlanReviewOutcome] = [.trashed, .completed, .kept, .partial, .failed, .unprocessed]
+        let tallies = outcomes.enumerated().map { index, outcome in
+            PlanReviewTally(title: outcome.title, count: 12_128 + index * 16,
+                            tone: outcome.tone, outcome: outcome)
+        }
+        for (scheme, appearance) in [(ColorScheme.light, NSAppearance.Name.aqua), (.dark, .darkAqua)] {
+            let (host, window) = AppLibraryFixture.mount(
+                PlanReviewSummary(tallies: tallies, bytes: 20_000_000_000, completed: true, selectOutcome: { _ in },
+                                  selectedOutcome: .unprocessed, availableOutcomes: Set(outcomes)).environment(\.colorScheme, scheme),
+                size: CGSize(width: 772, height: 66), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let labels = outcomes.map(\.title) + ["Completed item size"]
+            let frames = try RenderedViewText.frames(in: host, labels: labels, exact: true)
+            let row = try labels.map { try XCTUnwrap(frames[$0], $0) }
+            XCTAssertTrue(row.allSatisfy(host.bounds.contains))
+            for (left, right) in zip(row, row.dropFirst()) {
+                XCTAssertLessThan(left.maxX, right.minX)
             }
         }
     }

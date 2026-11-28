@@ -1,7 +1,7 @@
 import EbbCore
 
-struct PlanReviewTally: Equatable {
-    enum Tone {
+struct PlanReviewTally: Equatable, Sendable {
+    enum Tone: Sendable {
         case action, kept, caution
     }
 
@@ -9,18 +9,27 @@ struct PlanReviewTally: Equatable {
     let count: Int
     var tone: Tone = .action
     var action: PlanReviewAction? = nil
+    var outcome: PlanReviewOutcome? = nil
 
     static func completed(_ result: PlanResult) -> [Self] {
-        let trashed = result.ops.lazy.filter { $0.result == "done" && $0.action == "trash" }.count
-        let partial = result.ops.lazy.filter { $0.result == "failed" && $0.trashOutcome?.didRemoveItems == true }.count
-        return [
-            Self(title: "In Trash", count: trashed),
-            Self(title: "Completed", count: max(0, result.done - trashed)),
-            Self(title: "Kept", count: result.refused + result.manual, tone: .kept),
-            Self(title: "Partial", count: partial, tone: .caution),
-            Self(title: "Failed", count: max(0, result.failed - partial), tone: .caution),
-            Self(title: "Unprocessed", count: result.unprocessed, tone: .caution)
-        ].filter { $0.count > 0 }
+        var trashed = 0
+        var partial = 0
+        for operation in result.ops {
+            switch PlanReviewOutcome(operation: operation) {
+            case .trashed: trashed += 1
+            case .partial: partial += 1
+            default: break
+            }
+        }
+        let counts: [(PlanReviewOutcome, Int)] = [
+            (.trashed, trashed), (.completed, max(0, result.done - trashed)),
+            (.kept, result.refused + result.manual), (.partial, partial),
+            (.failed, max(0, result.failed - partial)), (.unprocessed, result.unprocessed)
+        ]
+        return counts.compactMap { outcome, count in
+            guard count > 0 else { return nil }
+            return Self(title: outcome.title, count: count, tone: outcome.tone, outcome: outcome)
+        }
     }
 }
 

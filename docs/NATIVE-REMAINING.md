@@ -586,6 +586,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 1. UI and UX — open
 
+- [x] Build 816 connects Clean up result counts to the exact recorded outcome rows. The signed same-name fixture verifies the kept and trashed paths, retained search, stable sheet geometry and exact Undo. The result list reclaims the empty approval slot. [Verification and comparison](qa/native-cleanup-outcome-scopes-816.md).
+
 - [x] Build 810 shows permanent deletion and other actions without Undo first in mixed Cleanup reviews. The foreground pair verifies that the exact permanent path appears before scrolling, Tab draws the action shortcut focus, search still gates hidden permanent targets, and discard preserves the fixture. [Verification and comparison](qa/native-cleanup-review-priority-810.md).
 
 - [x] Build 809 shows the bulk selection scope before checking Cleanup findings. The native panel names the new checks, findings outside the current view and permanent or tool proposals. In both appearances the signed app prepares and discards the exact three-path mixed review, retains the checks and fixture data, and shows keyboard focus when Tab moves between choices. [Verification and comparison](qa/native-cleanup-selection-809.md).

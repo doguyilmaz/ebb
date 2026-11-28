@@ -30,13 +30,14 @@ final class PlanActionSummaryTests: XCTestCase {
             Operation(id: "delete", planId: "fixture", path: "/owned/cache", action: "delete", time: "", bytes: 10, result: "done")
         ])
         XCTAssertEqual(PlanReviewTally.completed(result), [
-            .init(title: "In Trash", count: 1),
-            .init(title: "Completed", count: 1),
-            .init(title: "Kept", count: 2, tone: .kept),
-            .init(title: "Failed", count: 1, tone: .caution),
-            .init(title: "Unprocessed", count: 1, tone: .caution)
+            .init(title: "In Trash", count: 1, outcome: .trashed),
+            .init(title: "Completed", count: 1, outcome: .completed),
+            .init(title: "Kept", count: 2, tone: .kept, outcome: .kept),
+            .init(title: "Failed", count: 1, tone: .caution, outcome: .failed),
+            .init(title: "Unprocessed", count: 1, tone: .caution, outcome: .unprocessed)
         ])
-        XCTAssertEqual(PlanReviewTally.completed(.init(planId: "legacy", done: 1)), [.init(title: "Completed", count: 1)])
+        XCTAssertEqual(PlanReviewTally.completed(.init(planId: "legacy", done: 1)),
+                       [.init(title: "Completed", count: 1, outcome: .completed)])
         XCTAssertTrue(PlanReviewTally.completed(.init(planId: "empty")).isEmpty)
     }
 

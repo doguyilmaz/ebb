@@ -1,4 +1,3 @@
-import EbbCore
 import SwiftUI
 
 struct DuplicatePlanScopeBar: View {
@@ -9,7 +8,7 @@ struct DuplicatePlanScopeBar: View {
     let keeperPath: String?
     var primaryKeeperCount: Int? = nil
     let bytes: UInt64
-    var completion: PlanResult? = nil
+    var completedTallies: [PlanReviewTally]?
     let showingKept: Bool
     let disabled: Bool
     let focus: FocusState<Bool?>.Binding
@@ -18,14 +17,14 @@ struct DuplicatePlanScopeBar: View {
     var body: some View {
         HStack(spacing: 12) {
             scope(kept: false, count: itemCount, title: resultTitle, caption: resultCaption,
-                  symbol: completion != nil ? "list.bullet" : movesToTrash ? "trash" : "list.bullet")
-            scope(kept: true, count: keptCount, title: completion == nil ? "Stay in place" : "Left out of cleanup",
+                  symbol: completedTallies != nil ? "list.bullet" : movesToTrash ? "trash" : "list.bullet")
+            scope(kept: true, count: keptCount, title: completedTallies == nil ? "Stay in place" : "Left out of cleanup",
                   caption: keptCaption,
                   symbol: "checkmark.circle")
             WorkspaceDivider(axis: .vertical).frame(height: 38)
             VStack(alignment: .trailing, spacing: 3) {
                 Text(DiskFormat.bytes(bytes)).font(EbbTheme.number).monospacedDigit()
-                Text(completion != nil ? "Completed item size" : movesToTrash ? "Size going to Trash" : "Planned item size")
+                Text(completedTallies != nil ? "Completed item size" : movesToTrash ? "Size going to Trash" : "Planned item size")
                     .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
             }
             .frame(width: 136, alignment: .trailing)
@@ -37,7 +36,7 @@ struct DuplicatePlanScopeBar: View {
         .modifier(StorageWorkspacePanel())
     }
 
-    private var resultTitle: String { completion != nil ? "Results" : movesToTrash ? "To Trash" : "In review" }
+    private var resultTitle: String { completedTallies != nil ? "Results" : movesToTrash ? "To Trash" : "In review" }
 
     private var keptCaption: String {
         if let keeperLocation { return keeperLocation }
@@ -45,12 +44,11 @@ struct DuplicatePlanScopeBar: View {
             let title = primaryKeeperCount == 1 ? "keeper" : "keepers"
             return "\(primaryKeeperCount.formatted()) \(title) · \((keptCount - primaryKeeperCount).formatted()) left unchecked"
         }
-        return completion == nil ? "Kept copies and their locations" : "Locations from the review"
+        return completedTallies == nil ? "Kept copies and their locations" : "Locations from the review"
     }
 
     private var resultCaption: String {
-        guard let completion else { return movesToTrash ? "Moves after confirmation" : "Proposed actions" }
-        let tallies = PlanReviewTally.completed(completion)
+        guard let tallies = completedTallies else { return movesToTrash ? "Moves after confirmation" : "Proposed actions" }
         return tallies.isEmpty ? "No completed actions" : tallies.map { "\($0.count.formatted()) \($0.title.lowercased())" }.joined(separator: " · ")
     }
 

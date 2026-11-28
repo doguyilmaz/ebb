@@ -2,6 +2,15 @@ import EbbCore
 import Foundation
 
 struct PlanReviewResults: Sendable {
+    enum Scope: Hashable {
+        case all, attention, outcome(PlanReviewOutcome)
+
+        var outcome: PlanReviewOutcome? {
+            if case .outcome(let outcome) = self { return outcome }
+            return nil
+        }
+    }
+
     enum Row: Sendable {
         case receipt(EbbCore.Operation)
         case planned(index: Int, item: PlanItem, unprocessed: Bool)
@@ -10,6 +19,13 @@ struct PlanReviewResults: Sendable {
             switch self {
             case .receipt(let operation): OperationReceipt(operation: operation, restored: false).needsAttention
             case .planned(_, _, let unprocessed): unprocessed
+            }
+        }
+
+        var outcome: PlanReviewOutcome? {
+            switch self {
+            case .receipt(let operation): PlanReviewOutcome(operation: operation)
+            case .planned(_, _, let unprocessed): unprocessed ? .unprocessed : .kept
             }
         }
 
@@ -30,6 +46,8 @@ struct PlanReviewResults: Sendable {
     private let manualIndices: [Int]
     private let processed: Int
     let attentionIndices: [Int]
+    let outcomeIndices: [PlanReviewOutcome: [Int]]
+    let tallies: [PlanReviewTally]
 
     init(result: PlanResult, items: [PlanItem]) {
         let processed = items.count - min(items.count, max(0, result.unprocessed))
@@ -39,11 +57,33 @@ struct PlanReviewResults: Sendable {
         let manual = (0..<processed).filter { items[$0].action.kind == "manual" }
         manualIndices = manual
         let tailStart = result.ops.count + manual.count
-        attentionIndices = result.ops.indices.filter { Row.receipt(result.ops[$0]).needsAttention }
-            + (tailStart..<(tailStart + items.count - processed))
+        let unprocessed = tailStart..<(tailStart + items.count - processed)
+        var attention: [Int] = []
+        var outcomes: [PlanReviewOutcome: [Int]] = [:]
+        for (index, operation) in result.ops.enumerated() {
+            let row = Row.receipt(operation)
+            if row.needsAttention { attention.append(index) }
+            if let outcome = row.outcome { outcomes[outcome, default: []].append(index) }
+        }
+        if !manual.isEmpty { outcomes[.kept, default: []].append(contentsOf: result.ops.count..<tailStart) }
+        if !unprocessed.isEmpty {
+            outcomes[.unprocessed] = Array(unprocessed)
+            attention.append(contentsOf: unprocessed)
+        }
+        attentionIndices = attention
+        outcomeIndices = outcomes
+        tallies = PlanReviewTally.completed(result)
     }
 
     var indices: Range<Int> { 0..<(operations.count + manualIndices.count + (items.count - processed)) }
+
+    func scopedIndices(_ scope: Scope) -> [Int]? {
+        switch scope {
+        case .all: nil
+        case .attention: attentionIndices
+        case .outcome(let outcome): outcomeIndices[outcome] ?? []
+        }
+    }
 
     subscript(index: Int) -> Row {
         if index < operations.count { return .receipt(operations[index]) }

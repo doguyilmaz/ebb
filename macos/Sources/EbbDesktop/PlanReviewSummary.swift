@@ -7,7 +7,10 @@ struct PlanReviewSummary: View {
     var jump: ((PlanReviewAction) -> Void)?
     var jumpDisabled = false
     var unavailableActions: Set<PlanReviewAction> = []
-    @FocusState private var focusedAction: PlanReviewAction?
+    var selectOutcome: ((PlanReviewOutcome) -> Void)?
+    var selectedOutcome: PlanReviewOutcome?
+    var availableOutcomes: Set<PlanReviewOutcome> = []
+    @FocusState private var focusedTally: String?
     @StateObject private var input = WindowKeyboardInput.State()
 
     var body: some View {
@@ -41,38 +44,54 @@ struct PlanReviewSummary: View {
         .frame(height: 66)
         .modifier(StorageWorkspacePanel())
         .background {
-            if jump != nil { WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true) }
+            if jump != nil || selectOutcome != nil {
+                WindowKeyboardInput(state: input).frame(width: 0, height: 0).accessibilityHidden(true)
+            }
         }
     }
 
     @ViewBuilder private func tallyView(_ tally: PlanReviewTally) -> some View {
         let label = "\(tally.count.formatted()) \(tally.title)"
         if let jump, let action = tally.action {
-            Button { jump(action) } label: {
-                tallyLabel(tally, navigates: true)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-            }
-            .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, focused: input.usesKeyboard && focusedAction == action))
-            .focused($focusedAction, equals: action)
-            .modifier(QuietFocusStyle())
-            .disabled(jumpDisabled || unavailableActions.contains(action))
-            .accessibilityLabel(label)
-            .accessibilityHint(unavailableActions.contains(action) ? "No matches in this group." : "Show these items in the list below.")
-            .accessibilityIdentifier("review.action.\(action.rawValue)")
+            let unavailable = unavailableActions.contains(action)
+            tallyButton(tally, label: label, id: "review.action.\(action.rawValue)", symbol: "chevron.down",
+                        disabled: jumpDisabled || unavailable,
+                        hint: unavailable ? "No matches in this group." : "Show these items in the list below.") { jump(action) }
+        } else if let selectOutcome, let outcome = tally.outcome, availableOutcomes.contains(outcome) {
+            let selected = selectedOutcome == outcome
+            tallyButton(tally, label: label, id: "review.outcome.\(outcome.rawValue)",
+                        symbol: selected ? "checkmark" : "line.3.horizontal.decrease", selected: selected, disabled: jumpDisabled,
+                        hint: selected ? "Show all results." : "Show only results with this outcome.") { selectOutcome(outcome) }
         } else {
-            tallyLabel(tally, navigates: false)
+            tallyLabel(tally, symbol: nil)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
         }
     }
 
-    private func tallyLabel(_ tally: PlanReviewTally, navigates: Bool) -> some View {
+    private func tallyButton(_ tally: PlanReviewTally, label: String, id: String, symbol: String, selected: Bool = false,
+                             disabled: Bool, hint: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            tallyLabel(tally, symbol: symbol).padding(.horizontal, 7).padding(.vertical, 3)
+        }
+        .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 6, selected: selected, focused: input.usesKeyboard && focusedTally == id))
+        .focused($focusedTally, equals: id)
+        .modifier(QuietFocusStyle())
+        .disabled(disabled)
+        .accessibilityLabel(label)
+        .accessibilityHint(hint)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(id)
+    }
+
+    private func tallyLabel(_ tally: PlanReviewTally, symbol: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(tally.count.formatted()).font(EbbTheme.heading).monospacedDigit()
-                if navigates {
-                    Image(systemName: "chevron.down")
+                if let symbol {
+                    Image(systemName: symbol)
                         .font(.system(size: 9, weight: .semibold)).foregroundStyle(EbbTheme.tide)
+                        .frame(width: 12)
                         .accessibilityHidden(true)
                 }
             }

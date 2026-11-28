@@ -40,7 +40,7 @@ struct PlanReviewView: View {
     @State private var appReviewPage: PlanAppReviewPage?
     @FocusState private var appReviewFocused: PlanAppReviewPage?
     @State private var showingExecutionIssue = false
-    @State private var showingAttentionOnly = false
+    @State private var resultScope: PlanReviewResults.Scope = .all
 
     private enum Details {
         case item(Int)
@@ -49,7 +49,7 @@ struct PlanReviewView: View {
 
     private struct ItemListScope: Hashable {
         let query: String?
-        let attentionOnly: Bool
+        let resultScope: PlanReviewResults.Scope
     }
 
     init(store: EbbStore, plan: Plan, approveOnly: Bool) {
@@ -237,16 +237,21 @@ struct PlanReviewView: View {
                                           keptCount: plan.duplicateKeepPaths.count, keeperLocation: keeperLocation,
                                           keeperPath: keeperLocation == nil ? nil : plan.duplicateKeepPaths.first,
                                           primaryKeeperCount: duplicateKeepers?.count,
-                                          bytes: result?.freed ?? plan.bytes, completion: result,
+                                          bytes: result?.freed ?? plan.bytes, completedTallies: resultRows?.tallies,
                                           showingKept: showingKeptCopies, disabled: busy || readingDetails,
                                           focus: $duplicateScopeFocused, select: selectDuplicateScope)
                     .accessibilityHidden(readingDetails)
                 } else {
-                    PlanReviewSummary(tallies: result.map(PlanReviewTally.completed) ?? actions.tallies,
+                    PlanReviewSummary(tallies: resultRows?.tallies ?? actions.tallies,
                                       bytes: result?.freed ?? plan.bytes, completed: result != nil,
                                       jump: groupsActions && result == nil ? { action in
                                           EbbMotion.disclose(reduceMotion: reduceMotion) { scroll.scrollTo(action, anchor: .top) }
-                                      } : nil, jumpDisabled: busy || readingDetails || readingAppLocations || searching, unavailableActions: unavailableActions)
+                                      } : nil, jumpDisabled: busy || readingDetails || readingAppLocations || searching,
+                                      unavailableActions: unavailableActions,
+                                      selectOutcome: resultRows.map { $0.outcomeIndices.count > 1 } == true ? { outcome in
+                                          resultScope = resultScope.outcome == outcome ? .all : .outcome(outcome)
+                                      } : nil, selectedOutcome: resultScope.outcome,
+                                      availableOutcomes: resultRows.map { Set($0.outcomeIndices.keys) } ?? [])
                 }
             }
             .padding(.horizontal, 24)
@@ -364,14 +369,12 @@ struct PlanReviewView: View {
             }.font(.system(size: 13)).foregroundStyle(EbbTheme.secondary)
                 .lineLimit(2).frame(height: 36, alignment: .leading)
 
-            if plan.needsApproval && actions.runnableCount > 0 {
+            if plan.needsApproval && actions.runnableCount > 0 && !finished && !approvedElsewhere {
                 HStack(spacing: 10) {
-                    if !finished && !approvedElsewhere {
-                        Toggle(actions.acknowledgement, isOn: $confirmed)
-                            .toggleStyle(.checkbox).lineLimit(2)
-                            .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || appReviewRejection != nil ||
-                                      sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending)
-                    }
+                    Toggle(actions.acknowledgement, isOn: $confirmed)
+                        .toggleStyle(.checkbox).lineLimit(2)
+                        .disabled(busy || readingKeptLocations || reviewExpired || invalidReview || appReviewRejection != nil ||
+                                  sourceChanged || locationIssue != nil || duplicatePreviewChanged || searchIsPending)
                     Spacer(minLength: 0)
                 }.frame(height: 36)
             }
@@ -457,7 +460,7 @@ struct PlanReviewView: View {
     }
 
     private func items(matching filter: PlanReviewFilter?, searching: Bool) -> some View {
-        let scope = ItemListScope(query: filter?.query, attentionOnly: showingAttentionOnly)
+        let scope = ItemListScope(query: filter?.query, resultScope: resultScope)
         return VStack(spacing: 0) {
             if showingKeptCopies {
                 Color.clear.frame(height: showsItemSearch ? 70 : 32).accessibilityHidden(true)
@@ -473,11 +476,8 @@ struct PlanReviewView: View {
             WorkspaceScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if let resultRows, let result {
-                        if showingAttentionOnly {
-                            resultList(filter?.attentionIndices ?? resultRows.attentionIndices, rows: resultRows, result: result,
-                                       searching: searching)
-                        } else if let filter {
-                            resultList(filter.indices, rows: resultRows, result: result, searching: searching)
+                        if let indices = filter?.resultIndices(resultScope) ?? resultRows.scopedIndices(resultScope) {
+                            resultList(indices, rows: resultRows, result: result, searching: searching)
                         } else {
                             resultList(resultRows.indices, rows: resultRows, result: result, searching: searching)
                         }
@@ -559,8 +559,8 @@ struct PlanReviewView: View {
         let total = searchSource.count.formatted()
         let state: String
         if let resultRows {
-            let resultCount = showingAttentionOnly ? resultRows.attentionIndices.count.formatted() : total
-            let matchCount = showingAttentionOnly ? filter?.attentionIndices.count : filter?.indices.count
+            let resultCount = resultRows.scopedIndices(resultScope)?.count.formatted() ?? total
+            let matchCount = filter?.resultIndices(resultScope).count
             state = searching ? "Searching results… · Showing previous rows" :
                 matchCount.map { "\($0.formatted()) of \(resultCount) results" } ?? "\(resultCount) results"
         } else {
@@ -632,9 +632,15 @@ struct PlanReviewView: View {
             HStack(spacing: 10) {
                 Text("File and location").accessibilityAddTraits(.isHeader)
                 if !showingResult, let safety = actions.uniformSafety { EbbBadge(text: safety) }
-                if let resultRows, !resultRows.attentionIndices.isEmpty, resultRows.attentionIndices.count < resultRows.indices.count {
+                if resultScope.outcome != nil {
                     Spacer(minLength: 4)
-                    PlanReviewAttentionToggle(count: resultRows.attentionIndices.count, isOn: $showingAttentionOnly)
+                    Button("All results") { resultScope = .all }
+                        .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide).fixedSize()
+                        .accessibilityIdentifier("review.results.all")
+                } else if let resultRows, !resultRows.attentionIndices.isEmpty, resultRows.attentionIndices.count < resultRows.indices.count {
+                    Spacer(minLength: 4)
+                    PlanReviewAttentionToggle(count: resultRows.attentionIndices.count, isOn: Binding(
+                        get: { resultScope == .attention }, set: { resultScope = $0 ? .attention : .all }))
                         .fixedSize()
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
