@@ -116,6 +116,10 @@ func TestDirectoryRanksDirectFirmlinksByTheirDisplayedPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	live := []string{"Aardvark Local.txt", "Late Local.txt", "Zürich Local.txt"}
+	for _, name := range live {
+		write(t, filepath.Join(data, name), 0)
+	}
 	saved, err := a.Scan(ctx, ScanOptions{Root: data, Full: true}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +138,9 @@ func TestDirectoryRanksDirectFirmlinksByTheirDisplayedPaths(t *testing.T) {
 	if len(expected) != 4 {
 		t.Fatalf("expected four recorded child folders, got %+v", expected)
 	}
+	for _, name := range live {
+		expected = append(expected, api.Item{Path: filepath.Join(recordedRoot, name)})
+	}
 	slices.SortFunc(expected, func(a, b api.Item) int {
 		if directoryBefore(a, b) {
 			return -1
@@ -143,9 +150,9 @@ func TestDirectoryRanksDirectFirmlinksByTheirDisplayedPaths(t *testing.T) {
 		}
 		return 0
 	})
-	for _, limit := range []int{1, 2, 4} {
+	for _, limit := range []int{1, 2, 4, len(expected)} {
 		got, err := a.Directory(ctx, recordedRoot, "", limit)
-		if err != nil || len(got.Items) != limit || got.Total != 4 || got.Matched != 4 || got.Truncated != (limit < 4) {
+		if err != nil || len(got.Items) != limit || got.Total != len(expected) || got.Matched != len(expected) || got.Truncated != (limit < len(expected)) {
 			t.Fatalf("directory limit %d: %+v, %v", limit, got, err)
 		}
 		for index, item := range got.Items {

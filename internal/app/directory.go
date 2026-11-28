@@ -25,6 +25,7 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 	limit = max(1, min(limit, 5000))
 	real := r.Tree.Path(id)
 	out := api.DirectoryResponse{Path: a.Links.Display(real), Items: []api.Item{}}
+	livePrefix := strings.TrimSuffix(filepath.Clean(out.Path), "/") + "/"
 	query = strings.ToLower(query)
 	kept := &directoryHeap{}
 	matches := func(name string) bool {
@@ -44,8 +45,23 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 			heap.Fix(kept, 0)
 		}
 	}
-	canRank := func(alloc uint64) bool {
-		return kept.Len() < limit || alloc >= (*kept)[0].Alloc
+	canRank := func(alloc uint64, liveName string) bool {
+		if kept.Len() < limit {
+			return true
+		}
+		last := (*kept)[0].Item
+		if alloc != last.Alloc {
+			return alloc > last.Alloc
+		}
+		if liveName != "" {
+			// A direct entry's name gives the same path order when both
+			// paths share this prefix. A firmlink can map a stored row
+			// outside it, so those ties still use the full displayed path.
+			if lastName, common := strings.CutPrefix(last.Path, livePrefix); common {
+				return liveName < lastName
+			}
+		}
+		return true
 	}
 	notes := a.Notes()
 	children := r.Tree.Children(id)
@@ -64,7 +80,7 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 		}
 		n := r.Tree.Node(child)
 		stored[n.Name] = struct{}{}
-		if matches(n.Name) && canRank(n.Alloc) {
+		if matches(n.Name) && canRank(n.Alloc, "") {
 			add(api.Item{Path: a.Links.Display(recordedPrefix + n.Name), Alloc: n.Alloc}, child)
 		}
 	}
@@ -84,7 +100,7 @@ func (a *App) Directory(ctx context.Context, path, query string, limit int) (api
 			out.Changed++
 			return nil
 		}
-		if matches(e.Name) && canRank(e.Alloc) {
+		if matches(e.Name) && canRank(e.Alloc, e.Name) {
 			add(api.Item{Path: filepath.Join(out.Path, e.Name), Name: e.Name, Kind: "file", Alloc: e.Alloc, Bytes: e.Reclaimable(), Files: 1, Modified: e.Modified}, tree.None)
 		}
 		return nil
