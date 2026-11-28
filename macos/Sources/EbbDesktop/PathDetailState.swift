@@ -20,7 +20,7 @@ final class PathDetailState: ObservableObject {
         guard !Task.isCancelled else { return }
         let request = UUID()
         detailRequest = request
-        let current = detailOwner === client && phase.details?.item.path == path ? phase.details : nil
+        let current = detailOwner === client && phase.details?.item.path.utf8.elementsEqual(path.utf8) == true ? phase.details : nil
         detailOwner = client
         if current == nil {
             ageRequest = UUID()
@@ -32,6 +32,7 @@ final class PathDetailState: ObservableObject {
             let value: PathExplanation = try await client.get(DiskFormat.query("/explain", ["path": path]))
             try Task.checkCancellation()
             guard detailRequest == request else { return }
+            guard value.item.path.utf8.elementsEqual(path.utf8) else { throw PathDetailReadError.otherLocation }
             phase = .loaded(value)
         } catch {
             guard detailRequest == request else { return }
@@ -41,13 +42,18 @@ final class PathDetailState: ObservableObject {
         }
     }
 
+    func ownsCurrentDetails(client: EbbClient?, path: String) -> Bool {
+        guard let client else { return false }
+        return detailOwner === client && phase.isCurrent && phase.details?.item.path.utf8.elementsEqual(path.utf8) == true
+    }
+
     func canEdit(_ finding: FindingView, client: EbbClient, path: String) -> Bool {
-        detailOwner === client && phase.isCurrent && phase.details?.item.path == path &&
+        ownsCurrentDetails(client: client, path: path) &&
             phase.details?.findings.contains(finding) == true
     }
 
     func applySavedIgnore(_ ignored: Bool, findingID: String, client: EbbClient, path: String) {
-        guard detailOwner === client, let details = phase.details, details.item.path == path,
+        guard detailOwner === client, let details = phase.details, details.item.path.utf8.elementsEqual(path.utf8),
               let index = details.findings.firstIndex(where: { $0.id == findingID }) else { return }
         var findings = details.findings
         findings[index] = findings[index].settingIgnored(ignored)
@@ -63,14 +69,17 @@ final class PathDetailState: ObservableObject {
     }
 
     func loadAges(client: EbbClient?, path: String) async {
-        guard !Task.isCancelled, let client, phase.details?.item.path == path, phase.details?.item.kind == "dir" else { return }
+        guard !Task.isCancelled, let client, detailOwner === client,
+              let item = phase.details?.item, item.path.utf8.elementsEqual(path.utf8), item.kind == "dir" else { return }
         let request = UUID()
         ageRequest = request
         ages = .loading
         do {
             let value: AgeDistribution = try await client.get(DiskFormat.query("/ages", ["path": path]))
             try Task.checkCancellation()
-            guard ageRequest == request, phase.details?.item.path == path else { return }
+            guard ageRequest == request, detailOwner === client,
+                  phase.details?.item.path.utf8.elementsEqual(path.utf8) == true else { return }
+            guard value.path.utf8.elementsEqual(path.utf8) else { throw PathDetailReadError.otherLocation }
             ages = .loaded(value)
         } catch {
             guard ageRequest == request else { return }

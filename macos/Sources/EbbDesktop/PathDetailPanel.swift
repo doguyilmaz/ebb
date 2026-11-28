@@ -31,15 +31,18 @@ struct PathDetailPanel: View {
     private var protection: CleanupProtection? { item?.cleanupProtection }
     private var name: String { item?.name ?? DiskFormat.locationName(path) }
     private var selected: Bool { store.selectedPaths.contains(path) }
+    private var selectionCount: Int { store.selectedPaths.count + store.selectedFindings.count }
     private var showingSavedData: Bool {
         recordedOnly || store.currentSavedLocationIssue != nil || savedLocationIssue.map { $0.root == store.status?.last?.root } == true
+    }
+    private var allowsLiveActions: Bool {
+        !showingSavedData && state.ownsCurrentDetails(client: store.client, path: path)
     }
     private var subtitle: String {
         if recordedOnly { return "Saved scan · Recorded details" }
         if showingSavedData { return "Saved scan · Location unavailable" }
         if state.phase.refreshError != nil { return "Showing last details · Refresh failed" }
         guard let details = state.phase.details else { return "Details" }
-        if selected, protection == nil { return selectionSubtitle }
         let kind = details.item.kind == "dir" ? "Folder details" : "File details"
         let count = details.findings.count
         return count == 0 ? kind : "\(kind) · \(count) \(count == 1 ? "finding" : "findings")"
@@ -56,6 +59,7 @@ struct PathDetailPanel: View {
         let paths = store.selectedPaths.count
         let suggestions = store.selectedFindings.count
         let browse = "\(paths.formatted()) Browse \(paths == 1 ? "item" : "items")"
+        if paths == 0 { return "\(suggestions.formatted()) cleanup \(suggestions == 1 ? "suggestion" : "suggestions")" }
         if suggestions == 0 { return browse + " selected for cleanup" }
         return browse + " · \(suggestions.formatted()) cleanup \(suggestions == 1 ? "suggestion" : "suggestions")"
     }
@@ -63,16 +67,17 @@ struct PathDetailPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            actions
+            WorkspaceDivider().padding(.horizontal, 24)
+            selectionBar
             WorkspaceDivider().padding(.horizontal, 24)
             WorkspaceScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: layout == .file ? 12 : 16) {
                     if let details = state.phase.details {
                         contents(details)
                     } else {
                         statusPanel
                     }
-                }.padding(.horizontal, 24).padding(.vertical, 12)
+                }.padding(.horizontal, 24).padding(.vertical, layout == .file ? 10 : 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -126,7 +131,7 @@ struct PathDetailPanel: View {
                 ForEach(details.findings) { finding in
                     DisclosureGroup {
                         FindingDetailView(store: store, finding: finding, changeIgnore: changeIgnore(for: finding),
-                            sourceUnavailable: showingSavedData).padding(.top, 14)
+                            sourceUnavailable: !allowsLiveActions).padding(.top, 14)
                     } label: {
                         HStack(spacing: 12) {
                             Text(finding.title).fontWeight(.medium).lineLimit(2).truncationMode(.middle)
@@ -164,31 +169,29 @@ struct PathDetailPanel: View {
         }
     }
 
-    @ViewBuilder private func evidence(_ item: FileItem) -> some View {
-        if item.kind == "dir" && !recordedOnly {
-            let summaryWidth: CGFloat = 230
-            HStack(alignment: .top, spacing: 0) {
-                detailsSummary(item, stacked: true)
-                    .frame(width: summaryWidth, alignment: .leading)
-                PathFolderAnalysis(state: state, client: store.client, path: path, resultsRevision: store.resultsRevision)
-                    .padding(16)
+    private func evidence(_ item: FileItem) -> some View {
+        let openFolder: (() -> Void)? = item.kind == "dir" ? { browseFolder() } : nil
+        return VStack(alignment: .leading, spacing: 0) {
+            PathDetailLocation(path: path, showInFinder: { if allowsLiveActions { store.revealSavedPath(path) } },
+                openFolder: openFolder,
+                canReveal: allowsLiveActions, canBrowse: canBrowseFolder)
+                .padding(.horizontal, 16).padding(.vertical, 12)
+            WorkspaceDivider().padding(.horizontal, 16)
+            if item.kind == "dir" && !recordedOnly {
+                let summaryWidth: CGFloat = 230
+                HStack(alignment: .top, spacing: 0) {
+                    PathDetailSummary(item: item, stacked: true).padding(16)
+                        .frame(width: summaryWidth, alignment: .leading)
+                    PathFolderAnalysis(state: state, client: store.client, path: path, resultsRevision: store.resultsRevision)
+                        .padding(16)
+                }
+                .overlay(alignment: .leading) {
+                    WorkspaceDivider(axis: .vertical).offset(x: summaryWidth)
+                }
+            } else {
+                PathDetailSummary(item: item).padding(.horizontal, 16).padding(.vertical, 14)
             }
-            .overlay(alignment: .leading) {
-                WorkspaceDivider(axis: .vertical).offset(x: summaryWidth)
-            }
-            .modifier(StorageWorkspacePanel())
-        } else {
-            detailsSummary(item, stacked: false)
-                .modifier(StorageWorkspacePanel())
-        }
-    }
-
-    private func detailsSummary(_ item: FileItem, stacked: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            PathDetailSummary(item: item, stacked: stacked)
-            WorkspaceDivider()
-            PathDetailLocation(path: path)
-        }.padding(16)
+        }.modifier(StorageWorkspacePanel())
     }
 
     private var statusPanel: some View {
@@ -218,45 +221,60 @@ struct PathDetailPanel: View {
                         Text(DiskFormat.bytes(child.alloc)).monospacedDigit().foregroundStyle(EbbTheme.muted)
                         Button { store.revealSavedPath(child.path) } label: { Image(systemName: "arrow.up.forward.square") }
                             .buttonStyle(.borderless).accessibilityLabel("Show \(child.name) in Finder")
-                            .disabled(showingSavedData || state.phase.refreshError != nil)
+                            .disabled(!allowsLiveActions)
                     }
                 }
             }.padding(.top, 14)
         }
     }
 
-    private var actions: some View {
+    private var selectionBar: some View {
         HStack(spacing: 12) {
-            Button { store.revealSavedPath(path) } label: { Label("Show in Finder", systemImage: "arrow.up.forward.square") }
-                .disabled(item == nil || showingSavedData || state.phase.refreshError != nil)
-            if item?.kind == "dir" {
-                Button("Browse folder") { dismiss(); Task { await store.openFolder(path) } }
-                    .disabled(state.phase.refreshError != nil)
-            }
-            Spacer(minLength: 16)
             if selected {
                 Button("Remove from cleanup") {
                     store.togglePath(path, isProtected: protection != nil)
                 }.disabled(item == nil)
+            } else if selectionCount > 0, protection == nil {
+                Button(item?.kind == "dir" ? "Add this folder" : "Add this file", action: addToCleanup)
+                    .disabled(!allowsLiveActions || store.working)
             }
-            if protection == nil {
-                if selected {
-                    let count = store.selectedPaths.count + store.selectedFindings.count
-                    Button(action: review) {
-                        Text("Review \(count.formatted()) selected").frame(minWidth: 144)
-                    }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(showingSavedData || !state.phase.isCurrent || store.client == nil || store.status?.last == nil ||
-                                  store.working || store.reviewPlan != nil || suggestionsNeedCheck)
-                        .accessibilityValue(subtitle)
-                        .help("See every selected item and its cleanup action before confirming.")
-                } else {
-                    Button { store.togglePath(path, isProtected: protection != nil) } label: {
-                        Text("Add to cleanup").frame(minWidth: 144)
-                    }.buttonStyle(EbbButtonStyle(tone: .primary))
-                        .disabled(showingSavedData || !state.phase.isCurrent)
+            Spacer(minLength: 12)
+            VStack(alignment: .trailing, spacing: 2) {
+                let scope = selectionCount > 0 ? selectionSubtitle : ""
+                Text(scope).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
+                    .lineLimit(1).help(scope).frame(height: 16).accessibilityHidden(selectionCount == 0)
+                Group {
+                    if selectionCount > 0, !selected || protection == nil {
+                        Button(action: review) {
+                            Text("Review \(selectionCount.formatted()) selected").frame(minWidth: 144)
+                        }.disabled(!allowsLiveActions || store.status?.last == nil ||
+                            store.working || store.reviewPlan != nil || suggestionsNeedCheck)
+                            .accessibilityValue(scope)
+                            .help("See every selected item and its cleanup action before confirming.")
+                    } else if selectionCount == 0, protection == nil {
+                        Button(action: addToCleanup) {
+                            Text("Add to cleanup").frame(minWidth: 144)
+                        }.disabled(!allowsLiveActions || store.working)
+                    } else {
+                        Color.clear.frame(height: 24).accessibilityHidden(true)
+                    }
                 }
+                .buttonStyle(EbbButtonStyle(tone: .primary)).fixedSize()
             }
-        }.padding(.horizontal, 24).frame(height: 52)
+        }.padding(.horizontal, 24).frame(height: 60).background(EbbTheme.panel)
+    }
+
+    private func addToCleanup() {
+        guard allowsLiveActions, protection == nil, !store.working else { return }
+        store.togglePath(path)
+    }
+
+    private var canBrowseFolder: Bool { state.phase.refreshError == nil && (showingSavedData || allowsLiveActions) }
+
+    private func browseFolder() {
+        guard canBrowseFolder else { return }
+        dismiss()
+        Task { await store.openFolder(path) }
     }
 
     private func message(_ title: String, description: String) -> some View {

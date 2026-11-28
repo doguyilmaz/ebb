@@ -95,6 +95,44 @@ final class PathDetailStateTests: XCTestCase {
         }
     }
 
+    func testWrongFileResponseCannotReplaceTheCurrentDetails() async throws {
+        try await withFinding { state, owner, token, path in
+            let before = try XCTUnwrap(state.phase.details)
+            let finding = try XCTUnwrap(before.findings.first)
+            let transport = ReviewFixtureTransport.shared
+            await transport.respondWith(token, path: "/explain", data: try self.explanation(at: "/scan/Other.tmp", finding: finding))
+            await state.load(client: owner, path: path)
+            XCTAssertFalse(state.phase.isCurrent)
+            XCTAssertEqual(state.phase.details, before)
+            XCTAssertNotNil(state.phase.refreshError)
+            XCTAssertFalse(state.canEdit(finding, client: owner, path: path))
+            let freshState = PathDetailState()
+            await freshState.load(client: owner, path: path)
+            XCTAssertNil(freshState.phase.details)
+            await transport.respondWith(token, path: "/explain", data: try self.explanation(at: path, finding: finding))
+            await state.load(client: owner, path: path)
+            XCTAssertTrue(state.canEdit(finding, client: owner, path: path))
+        }
+    }
+
+    func testAnAgeResponseForAnotherFolderIsRefused() async throws {
+        try await withFinding { state, owner, token, _ in
+            let path = "/scan/Archive"
+            let folder = FileItem(path: path, name: "Archive", kind: "dir", alloc: 4096, bytes: 4096, files: 3, modified: 0)
+            let transport = ReviewFixtureTransport.shared
+            let item = try JSONSerialization.jsonObject(with: JSONEncoder().encode(folder))
+            await transport.respondWith(token, path: "/explain", data: try JSONSerialization.data(withJSONObject: ["item": item]))
+            await state.load(client: owner, path: path)
+            await transport.respondWith(token, path: "/ages", data: Data(#"{"path":"/scan/Other","buckets":[]}"#.utf8))
+            await state.loadAges(client: owner, path: path)
+            guard case .failed = state.ages else { return XCTFail("Different folder ages cannot be shown") }
+            await transport.respondWith(token, path: "/ages", data: Data(#"{"path":"/scan/Archive","buckets":[]}"#.utf8))
+            await state.loadAges(client: owner, path: path)
+            guard case .loaded(let ages) = state.ages else { return XCTFail("The exact path should recover") }
+            XCTAssertEqual(ages.path, path)
+        }
+    }
+
     private func withFinding(_ run: (PathDetailState, EbbClient, String, String) async throws -> Void) async throws {
         let token = "path-finding-" + UUID().uuidString
         let configuration = URLSessionConfiguration.ephemeral
@@ -152,6 +190,8 @@ final class PathDetailStateTests: XCTestCase {
         XCTAssertNotEqual(PathDetailRequestID(path: "/scan/folder", client: first), PathDetailRequestID(path: "/scan/folder", client: second))
         await state.load(client: first, path: "/scan/folder")
         XCTAssertEqual(state.phase.details?.item.path, "/scan/folder")
+            XCTAssertTrue(state.ownsCurrentDetails(client: first, path: "/scan/folder"))
+            XCTAssertFalse(state.ownsCurrentDetails(client: second, path: "/scan/folder"))
     }
 
     func testClosingInvalidatesAnInFlightDetailResponse() async throws {

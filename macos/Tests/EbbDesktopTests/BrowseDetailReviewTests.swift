@@ -44,6 +44,23 @@ final class BrowseDetailReviewTests: XCTestCase {
         }
     }
 
+    func testAnUnselectedDetailCanReviewTheExistingDraftWithoutAddingItsFile() async throws {
+        try await fixture { store, token in
+            store.selectedPaths = [other]
+            let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))
+            await draft.open(in: store)
+            let requests = await ReviewFixtureTransport.shared.requests(token)
+            XCTAssertEqual(requests.map(\.path), ["/api/v1/plans"])
+            let request = try XCTUnwrap(requests.first)
+            let selection = try JSONDecoder().decode(PlanRequest.self, from: request.body)
+            XCTAssertEqual(selection.paths, [other])
+            XCTAssertEqual(selection.findingIds, ["cache"])
+            XCTAssertEqual(store.exploreState.detailTarget?.path, file)
+            XCTAssertEqual(store.selectedPaths, [other])
+            XCTAssertEqual(store.reviewPlan?.id, "detail-review")
+        }
+    }
+
     func testAChangedDraftScanOrConnectionDoesNotOpenTheDetailReview() async throws {
         try await fixture { store, token in
             let draft = try XCTUnwrap(BrowseDetailReview(store: store, path: file))

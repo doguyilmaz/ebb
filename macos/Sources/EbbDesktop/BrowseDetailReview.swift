@@ -13,8 +13,9 @@ struct BrowseDetailReview {
 
     init?(store: EbbStore, path: String) {
         guard let client = store.client, let scanID = store.status?.last?.id,
-              let target = store.exploreState.detailTarget, target.path == path, target.recordedItem == nil,
-              store.selectedPaths.contains(path), !store.working, store.currentSavedLocationIssue == nil,
+              let target = store.exploreState.detailTarget, target.path.utf8.elementsEqual(path.utf8), target.recordedItem == nil,
+              !store.selectedPaths.isEmpty || !store.selectedFindings.isEmpty,
+              !store.working, store.currentSavedLocationIssue == nil,
               store.selectedFindings.isEmpty || store.canReviewCleanupFindings else { return nil }
         self.client = client
         self.scanID = scanID

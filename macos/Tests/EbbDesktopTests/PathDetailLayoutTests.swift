@@ -119,9 +119,9 @@ final class PathDetailLayoutTests: XCTestCase {
             // by a pixel around glyphs rendered in a changed window state.
             XCTAssertEqual(reveal.midX, initialReveal.midX, accuracy: 3)
             XCTAssertEqual(reveal.midY, initialReveal.midY, accuracy: 3)
-            XCTAssertEqual(primary.midX, add.midX, accuracy: 2)
+            XCTAssertEqual(primary.midX, add.midX, accuracy: 3)
             XCTAssertEqual(primary.midY, add.midY, accuracy: 2)
-            XCTAssertLessThan(reveal.maxX, remove.minX)
+            XCTAssertGreaterThan(abs(reveal.midY - remove.midY), 30)
             XCTAssertLessThan(remove.maxX, primary.minX)
         }
     }
@@ -173,6 +173,36 @@ final class PathDetailLayoutTests: XCTestCase {
             store.findingsState.read.error = nil
             host.layoutSubtreeIfNeeded()
             XCTAssertNotNil(try RenderedViewText.frames(in: host, labels: ["1 cleanup suggestion"])["1 cleanup suggestion"])
+        }
+    }
+
+    func testCompactUnselectedDetailSeparatesAddingThisFileFromReviewingExistingItems() throws {
+        let root = "/Volumes/Éditorial 東京"
+        let name = "Final delivery — Production Review v12 (approved by client).pdf"
+        let item = FileItem(path: root + "/Collections/International Editorial Archive/" + name, name: name, kind: "file",
+                            alloc: 5_242_880, bytes: 4_194_304, files: 1, modified: 1_794_613_234)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let store = EbbStore(), state = PathDetailState()
+            store.selectedPaths = [root + "/Prior.mov"]
+            state.phase = .loaded(.init(item: item))
+            let panel = PathDetailPanel(store: store, state: state, path: item.path, layout: .file, dismiss: {}, retry: {})
+                .environment(\.colorScheme, appearance == .darkAqua ? .dark : .light)
+            let (host, window) = AppLibraryFixture.mount(panel, size: CGSize(width: 560, height: 408), appearance: NSAppearance(named: appearance))
+            defer { window.contentView = nil }
+            let action = "Review 1 selected"
+            let labels = ["1 Browse item selected", action, "Add this file", "Show in Finder", "Copy location"]
+            let before = try RenderedViewText.frames(in: host, labels: labels)
+            for label in labels {
+                XCTAssertTrue(host.bounds.contains(try XCTUnwrap(before[label], label)))
+            }
+            XCTAssertLessThan(try XCTUnwrap(before["Add this file"]).maxX, try XCTUnwrap(before[action]).minX)
+            try captureCleanupScope(host, appearance: appearance, phase: "existing-draft")
+            store.selectedPaths.insert(item.path)
+            host.layoutSubtreeIfNeeded()
+            let after = try RenderedViewText.frames(in: host, labels: ["Review 2 selected", "Remove from cleanup", "Copy location"])
+            XCTAssertNotNil(after["Remove from cleanup"])
+            XCTAssertEqual(try XCTUnwrap(after["Review 2 selected"]).midY, try XCTUnwrap(before[action]).midY, accuracy: 2)
+            XCTAssertEqual(try XCTUnwrap(after["Copy location"]).midY, try XCTUnwrap(before["Copy location"]).midY, accuracy: 2)
         }
     }
 

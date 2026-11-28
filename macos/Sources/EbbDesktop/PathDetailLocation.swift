@@ -6,6 +6,10 @@ struct PathDetailLocation: View {
     var showsFullPath = false
     var title = "Location"
     var annotation: String? = nil
+    var showInFinder: (() -> Void)? = nil
+    var openFolder: (() -> Void)? = nil
+    var canReveal = true
+    var canBrowse = true
     @State private var expanded = false
 
     var body: some View {
@@ -15,11 +19,17 @@ struct PathDetailLocation: View {
                     if showsFullPath { locationLabel }
                     else { DisclosureGroup(isExpanded: $expanded) { fullPath.padding(.top, 8) } label: { locationLabel } }
                 }.frame(maxWidth: .infinity, alignment: .leading)
+                if let openFolder {
+                    Button("Browse folder", action: openFolder).disabled(!canBrowse).padding(.top, 3)
+                }
+                if let showInFinder {
+                    Button("Show in Finder", action: showInFinder).disabled(!canReveal).padding(.top, 3)
+                }
                 Button("Copy location") { copy(to: .general) }
-                    .buttonStyle(.borderless).font(EbbTheme.caption).foregroundStyle(EbbTheme.tide)
-                    .padding(.top, 3).help("Copy the full recorded path")
+                    .foregroundStyle(EbbTheme.tide).padding(.top, 3).help("Copy the full recorded path")
                     .accessibilityHint(path)
             }
+            .font(EbbTheme.caption).buttonStyle(.borderless)
             if showsFullPath { fullPath }
             else if !expanded {
                 Text(path).font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary)
