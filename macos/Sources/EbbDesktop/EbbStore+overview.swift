@@ -13,6 +13,12 @@ extension EbbStore {
         return required.allSatisfy { overviewPhase($0) != .pending }
     }
 
+    var isOverviewReadyToPresent: Bool {
+        guard status?.last != nil else { return false }
+        if previousDashboard != nil { return isOverviewInitialReady }
+        return overviewPhase(.map) != .pending
+    }
+
     func overviewPhase(_ part: OverviewReadPart) -> OverviewReadPhase { overviewReads[part] ?? .pending }
 
     func retryOverviewComparison() {
@@ -43,11 +49,14 @@ extension EbbStore {
             return true
         }
         StartupTiming.mark(.overviewReadsStarted)
+        // The first dashboard can open as soon as its map settles. Keep the
+        // previous dashboard together when refreshing an already visible scan.
+        let initialSet: Set<OverviewReadPart> = previousDashboard == nil
+            ? [.map] : [.capacity, .findings, .ages, .map]
         return await withTaskGroup(of: OverviewGroupEvent.self, returning: Bool.self) { group in
             for part in parts {
                 group.addTask { .part(part, await OverviewReadResult.read(part, client: client, snapshot: snapshot)) }
             }
-            let initialSet: Set<OverviewReadPart> = [.capacity, .findings, .ages, .map]
             var pendingInitial = Set(parts).intersection(initialSet)
             var buffered: [(OverviewReadPart, OverviewReadResult)] = []
             var flushed = pendingInitial.isEmpty

@@ -40,7 +40,7 @@ struct OverviewView: View {
 
     private var activeReading: StorageDashboardReading? {
         guard let latest = store.status?.last else { return nil }
-        if store.client != nil, !store.isOverviewInitialReady, releasedLoad != dashboardLoad {
+        if store.client != nil, !store.isOverviewReadyToPresent, releasedLoad != dashboardLoad {
             guard let presentedSnapshot else { return nil }
             if let previous = store.previousDashboard, previous.snapshot == presentedSnapshot {
                 return previous
@@ -99,7 +99,7 @@ struct OverviewView: View {
                 showDetails = false
                 presentedSnapshot = nil
                 releasedLoad = nil
-            } else if store.client == nil || store.isOverviewInitialReady {
+            } else if store.client == nil || store.isOverviewReadyToPresent {
                 presentedSnapshot = latest
             }
         }
@@ -110,7 +110,7 @@ struct OverviewView: View {
                 store.previousDashboard = nil
             }
         }
-        .onChange(of: store.isOverviewInitialReady) { ready in
+        .onChange(of: store.isOverviewReadyToPresent) { ready in
             if ready, store.status?.last != nil {
                 presentedSnapshot = store.status?.last
                 store.previousDashboard = nil
@@ -121,7 +121,7 @@ struct OverviewView: View {
         }
         .task(id: dashboardLoad) { [load = dashboardLoad] in
             guard !Task.isCancelled, dashboardLoad == load, let latest = load.snapshot else { return }
-            if store.client == nil || store.isOverviewInitialReady {
+            if store.client == nil || store.isOverviewReadyToPresent {
                 presentedSnapshot = latest
                 store.previousDashboard = nil
                 return

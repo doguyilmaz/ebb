@@ -126,7 +126,7 @@ extension EbbStore {
         if pages.loadedSections.contains(target) { return true }
         switch target {
         case .overview:
-            return status?.last == nil || isOverviewInitialReady
+            return status?.last == nil || isOverviewReadyToPresent
         case .explore, .background, .maintenance, .systemActivity, .homebrew:
             return true
         case .findings:

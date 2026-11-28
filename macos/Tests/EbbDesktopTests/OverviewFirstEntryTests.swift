@@ -101,6 +101,57 @@ final class OverviewFirstEntryTests: XCTestCase {
         XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSScrollView })
     }
 
+    func testFirstScanOpensItsFolderMapWhileTheAgeReadIsStillPending() async throws {
+        let transport = DesktopTransport.shared
+        for (scheme, size) in [(ColorScheme.light, CGSize(width: 1112, height: 704)),
+                               (.dark, CGSize(width: 1292, height: 812))] {
+            await transport.reset()
+            await transport.holdOverviewRead("ages")
+            let store = try fixture()
+            let scanned = try XCTUnwrap(store.status)
+            store.accept(Status(version: scanned.version, scan: .init(running: false), defaultRoot: scanned.defaultRoot,
+                                fullDiskAccess: true, access: .init(kind: "full"), askAvailable: false, sandboxed: true))
+            store.sectionHoldNanoseconds = 8_000_000_000
+            let (host, window) = AppLibraryFixture.mount(OverviewView(store: store).buttonStyle(EbbButtonStyle())
+                .environment(\.colorScheme, scheme).transaction { $0.disablesAnimations = true }.background(EbbTheme.paper),
+                size: size, appearance: NSAppearance(named: scheme == .dark ? .darkAqua : .aqua))
+            defer { window.contentView = nil }
+            addTeardownBlock { await transport.release(); await store.stop() }
+            store.accept(scanned)
+
+            let mapReady = expectation(description: "The first scan map publishes independently")
+            let observation = store.$overviewReads.first { $0[.map] == .ready }.sink { _ in mapReady.fulfill() }
+            let page = Task { await store.load() }
+            await transport.waitUntilHeld()
+            await fulfillment(of: [mapReady], timeout: 3)
+            observation.cancel()
+            let labels = ["What is taking up space", "How old the data is", "More about this scan"]
+            let waiting = try capture(host, labels: labels + ["Preparing your results"], stage: "first-scan-map-\(scheme)")
+            let map = AppLibraryFixture.views(host).compactMap { $0 as? OverviewMapNSView }.first
+            let frame = map.map { host.convert($0.bounds, from: $0) }
+            XCTAssertEqual(store.overviewPhase(.ages), .pending)
+            XCTAssertNil(waiting.labels["Preparing your results"])
+            XCTAssertEqual(map?.map.isInteractive, true)
+            XCTAssertFalse(AppLibraryFixture.views(host).contains { $0 is NSScrollView })
+
+            await transport.release()
+            await page.value
+            let settled = try capture(host, labels: labels, stage: "first-scan-settled-\(scheme)")
+            XCTAssertEqual(store.overviewPhase(.ages), .ready)
+            if let map {
+                XCTAssertTrue(AppLibraryFixture.views(host).contains { $0 === map })
+                XCTAssertEqual(host.convert(map.bounds, from: map), frame)
+            }
+            for label in labels {
+                let region = try XCTUnwrap(settled.labels[label], label).insetBy(dx: -2, dy: -2)
+                XCTAssertNotNil(waiting.labels[label], label)
+                XCTAssertEqual(try RenderedViewPixels.bytes(in: waiting.bitmap, pointSize: size, topRect: region),
+                               try RenderedViewPixels.bytes(in: settled.bitmap, pointSize: size, topRect: region), label)
+            }
+            await store.stop()
+        }
+    }
+
     func testAnAgeReadFailureDoesNotDiscardHealthyStorageData() async throws {
         await DesktopTransport.shared.reset()
         await DesktopTransport.shared.failAges(true)
