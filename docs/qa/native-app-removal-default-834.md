@@ -16,6 +16,6 @@ The mounted regression suite passed **99 XCTest and 22 Swift Testing cases**. It
 
 The signed 834 helper passed **17 checks**, including app and data review, reset, Trash and Undo on owned fixtures, and retained configuration references. Both bundles passed strict, deep signature verification. Spoken VoiceOver, large real app libraries and end-to-end performance remain separate acceptance runs.
 
-The pointer replay also exposed two later refinements. The preset popover extended 67 points past the 1200-point window, and macOS drew a blue initial focus ring on the first preset and on the review header’s location-copy button.
+The pointer replay also exposed two issues. The preset popover extended past the 1200-point window, and macOS drew a blue initial focus ring on the first preset and on the review header’s location-copy button.
 
 [Light and dark captures](../../dist/native/Comparisons/833-834/comparison.html) · [Live checks in light appearance](../../dist/native/Comparisons/833-834/834-light.json) · [Packaged-helper checks](../../dist/native/Comparisons/833-834/helper.json)

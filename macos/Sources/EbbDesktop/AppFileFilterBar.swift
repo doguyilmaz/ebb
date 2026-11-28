@@ -21,6 +21,7 @@ struct AppFileFilterBar: View {
                 .frame(minWidth: 120, maxWidth: .infinity)
             Button {
                 guard canChoose else { return }
+                selectionInput.forwardingWindow = NSApp.keyWindow
                 selectionInput.usesKeyboard = NSApp.currentEvent?.type == .keyDown || NSApp.currentEvent?.type == .keyUp
                 showsSelection.toggle()
             } label: {
@@ -28,7 +29,8 @@ struct AppFileFilterBar: View {
             }.buttonStyle(EbbButtonStyle()).fixedSize().disabled(!canChoose)
                 .help("Choose whether to review the app, its data or both.")
                 .accessibilityIdentifier("apps.selection.open")
-                .popover(isPresented: $showsSelection, arrowEdge: .bottom) {
+                .onChange(of: showsSelection) { if !$0 { selectionInput.forwardingWindow = nil } }
+                .popover(isPresented: $showsSelection, arrowEdge: .leading) {
                     if canChoose, let inventory {
                         AppSelectionPanel(inventory: inventory, selection: selection, input: selectionInput) { preset in
                             guard showsSelection, canChoose else { return }

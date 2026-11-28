@@ -215,7 +215,8 @@ struct PlanReviewView: View {
                             applicationItem: applicationItem,
                             itemCount: plan.items.count, page: appReviewPage ?? .items,
                             unavailable: busy || readingDetails, focus: $appReviewFocused,
-                            select: selectAppReviewPage, requiresFreshCheck: appReviewRejection != nil)
+                            select: selectAppReviewPage, requiresFreshCheck: appReviewRejection != nil,
+                            showsKeyboardFocus: input.usesKeyboard)
                             .accessibilityHidden(readingDetails)
                     } else if !finished, let retainedApplication {
                         VStack(alignment: .leading, spacing: 2) {

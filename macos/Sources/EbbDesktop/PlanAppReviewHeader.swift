@@ -17,6 +17,8 @@ struct PlanAppReviewHeader: View {
     let focus: FocusState<PlanAppReviewPage?>.Binding
     let select: (PlanAppReviewPage) -> Void
     var requiresFreshCheck = false
+    var showsKeyboardFocus = false
+    @FocusState private var copyFocused: Bool
 
     private var outcome: (title: String, symbol: String, tint: Color) {
         if requiresFreshCheck {
@@ -65,7 +67,8 @@ struct PlanAppReviewHeader: View {
                     } label: {
                         Image(systemName: "document.on.document").font(.system(size: 12)).frame(width: 22, height: 20)
                     }
-                    .buttonStyle(.borderless).foregroundStyle(EbbTheme.tide)
+                    .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 5, focused: showsKeyboardFocus && copyFocused))
+                    .focused($copyFocused).modifier(QuietFocusStyle()).foregroundStyle(EbbTheme.tide)
                     .help("Copy app location").accessibilityLabel("Copy app location")
                     .disabled(unavailable)
                 }

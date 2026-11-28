@@ -723,6 +723,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 
 ## 2. Stable layout and interaction — active
 
+- [x] Build 835 opens the Apps file selector within the native window and keeps a visible focus cue for keyboard input. Paired foreground runs cover the selection popover and copy-location control at 1200 × 792 light and 1380 × 900 dark, with the same exact three review scopes. [Window and keyboard verification](qa/native-app-review-focus-835.md).
+
 - [x] Build 801 brings the branch highlighted on a return to any ancestor into the same visible Contents list. The mounted test reproduces the gap in all three chart modes and verifies a complete row, fixed layout, preserved filters and no stale reveal after replacing the scan. [Comparison and verification](qa/native-browse-contents-return-801.md).
 
 - [x] Build 784 places the opening window at its final size from its first observed frame. Both launch routes removed the reproduced window enlargement across 10 launches. Mounted light and dark opening renders and 24 foreground Duplicates actions pass. [Comparison and limits](qa/native-opening-window-784.md).

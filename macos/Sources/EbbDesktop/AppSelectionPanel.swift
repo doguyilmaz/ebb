@@ -72,7 +72,7 @@ struct AppSelectionPanel: View {
         }
         .buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 8, selected: current,
                                           focused: input.usesKeyboard && focusedPreset == preset))
-        .focused($focusedPreset, equals: preset)
+        .focused($focusedPreset, equals: preset).modifier(QuietFocusStyle())
         .accessibilityLabel(preset.title)
         .accessibilityValue(current ? amount + ", currently checked" : amount)
         .accessibilityHint(preset.detail)
