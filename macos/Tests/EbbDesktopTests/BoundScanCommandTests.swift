@@ -472,8 +472,14 @@ struct BoundScanCommandTests {
                 #expect(selection["reportLocationReason"] as? Bool == true)
                 if reply == "different" {
                     store.recheckSavedLocation()
-                    await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
+                    #expect(store.savedLocationCheck == nil)
                     #expect(await transport.requests(token).count == 1)
+
+                    await notify(NSWorkspace.didMountNotification, mount: mount, on: notifications)
+                    await store.savedLocationCheck?.value
+                    #expect(await transport.requests(token).map(\.path) == ["/api/v1/storage/selection", "/api/v1/storage/selection"])
+                    #expect(store.currentSavedLocationIssue == .changed(root))
+                    #expect(store.status?.last == saved && store.selectedPaths == [checked])
                 }
             }
         }
