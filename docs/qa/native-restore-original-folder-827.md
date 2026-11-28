@@ -1,0 +1,13 @@
+# Verify the original folder before Put back
+
+Build **0.8.581 / 827** records the original containing directory’s filesystem identity alongside the Trash item’s identity. Put back opens both directories. It checks the original folder and Trash item before a directory-relative rename that refuses to replace an existing entry. It leaves the Trash item in place if the original folder is missing or a different folder occupies its path. The native receipt shows how to reconnect the original location or check Finder. The action can be retried when the original folder returns.
+
+Receipts from earlier builds with a Trash item identity can still use Put back when the recorded containing folder is available. Those records carry no historical folder identity. Put back no longer creates missing destination folders. Receipts without a Trash item identity retain the Finder path. In Demo, the two directories must open below the Demo home.
+
+The signed 827 helper scanned a bound local fixture, moved one reviewed file to the owned Trash and reread its receipt after a helper restart. Restoring with the original folder absent or replaced produced the same refusal and left the result history and Trash file intact. Once the original folder returned, an occupied destination still refused to restore. After clearing the test collision, the original file and its sibling had matching inodes and SHA-256 digests. History contained one Trash and one Put back record. A separate 826 → 827 upgrade run restored an existing 826 receipt into its available original folder and preserved both files’ identities and digests.
+
+In independently staged dark and light launches, **Removed files** showed the original-folder refusal beside the recorded file. Returning the original directory let a second Put back restore the same file. The packaged helper exited with each staged app. The seven packaged-helper checks also cover bound selection, duplicate matching, mixed review discard and selected-location replacement.
+
+The Go run passed all 30 test packages. Cleanup, app and HTTP race suites passed. Five focused tests ran ten times without network access, using a private temporary directory and no user home reads. The cleanup package cross-compiled for Linux arm64. The live runs cover a local APFS folder on this Mac. Physical external-disk reattachment and real cloud-provider recovery retain separate checks.
+
+[Native refusal and recovery](../../dist/native/Comparisons/826-827/restore-location.html) · [Verification records](../../dist/native/Comparisons/826-827/checks.json) · [Finder comparison](<../../dist/Compare Apps/05 Önce ve sonra/826-827>)

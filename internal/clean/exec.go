@@ -251,6 +251,17 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 			return "", refuse("folder duplicate changed or expired: %v", err)
 		}
 	}
+	var restoreParent string
+	if it.Action.Kind == "trash" {
+		parentInfo, err := parent.Stat(".")
+		if err != nil {
+			return "", refuse("the original folder could not be verified")
+		}
+		restoreParent, err = identityForInfo(parentInfo)
+		if err != nil {
+			return "", refuse("the original folder could not be verified: %v", err)
+		}
+	}
 	serviceMayHaveStopped := false
 	if it.historicalLaunchAgentCheck != nil {
 		if it.Action.Kind != "trash" || it.Action.Unload {
@@ -289,6 +300,9 @@ func (e *Executor) runWithApplications(ctx context.Context, it Item, appSnapshot
 		url, err := e.Trash.Trash(filepath.Join(dir, name))
 		if err != nil && serviceMayHaveStopped {
 			return "", fmt.Errorf("the service may have stopped, but moving its configuration to Trash failed: %w", err)
+		}
+		if err == nil && url != "" {
+			op.RestoreParentIdentity = restoreParent
 		}
 		return url, err
 	case "empty-trash":

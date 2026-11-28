@@ -905,6 +905,7 @@ export interface Op {
   trashUrl?: string;
   retainedPath?: string;
   trashIdentity?: string;
+  restoreParentIdentity?: string;
   logError?: string;
   appContext?: AppReviewContext | null;
   trashOutcome?: TrashOutcome | null;

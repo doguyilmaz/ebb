@@ -9,5 +9,9 @@ func renameNoReplace(from, to string) error {
 }
 
 func renameNoReplaceAt(dir int, from, to string) error {
-	return unix.RenameatxNp(dir, from, dir, to, unix.RENAME_EXCL)
+	return renameNoReplaceBetween(dir, from, dir, to)
+}
+
+func renameNoReplaceBetween(fromDir int, from string, toDir int, to string) error {
+	return unix.RenameatxNp(fromDir, from, toDir, to, unix.RENAME_EXCL)
 }

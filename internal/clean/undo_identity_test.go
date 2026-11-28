@@ -2,12 +2,66 @@ package clean
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/doguyilmaz/ebb/internal/finding"
 )
+
+func TestUndoWaitsForOriginalContainingDirectory(t *testing.T) {
+	env, home := sandboxEnv(t)
+	parent := filepath.Join(home, "Projects")
+	path := filepath.Join(parent, "archive.bin")
+	mkfile(t, path, 1024)
+	original, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := findingFor(path, finding.Caution, finding.Action{Kind: "trash"})
+	plan, err := planner(env, f).Plan(Request{FindingIDs: []string{f.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Approved = true
+	ex := executor(env)
+	result, err := ex.Execute(context.Background(), plan, nil)
+	if err != nil || result.Done != 1 || result.Ops[0].RestoreParentIdentity == "" {
+		t.Fatalf("original folder was not recorded with the Trash item: %+v %v", result, err)
+	}
+	receipt := result.Ops[0]
+	held := parent + " moved"
+	if err := os.Rename(parent, held); err != nil {
+		t.Fatal(err)
+	}
+	if err := Undo(env, ex.Log, receipt.ID); !errors.Is(err, errRestoreParentUnavailable) || exists(parent) {
+		t.Fatalf("Undo should wait without recreating the moved folder: %v", err)
+	}
+	if err := os.Mkdir(parent, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Undo(env, ex.Log, receipt.ID); !errors.Is(err, errRestoreParentUnavailable) || exists(path) {
+		t.Fatalf("Undo should wait with a different folder at the same path: %v", err)
+	}
+	ops, err := ex.Log.List(0)
+	if err != nil || len(ops) != 1 || !exists(receipt.TrashURL) {
+		t.Fatalf("refused restores changed the receipt or Trash item: %+v %v", ops, err)
+	}
+	if err := os.Remove(parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(held, parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := Undo(env, ex.Log, receipt.ID); err != nil {
+		t.Fatal(err)
+	}
+	current, err := os.Lstat(path)
+	if err != nil || !os.SameFile(original, current) || exists(receipt.TrashURL) {
+		t.Fatalf("returning the original folder should allow restoring the exact item: %v", err)
+	}
+}
 
 func TestUndoDoesNotRestoreANewItemThatReusedATrashName(t *testing.T) {
 	env, home := sandboxEnv(t)
@@ -59,6 +113,31 @@ func TestLegacyReceiptRequiresManualRestore(t *testing.T) {
 	}
 	if !exists(trash) || exists(op.Path) {
 		t.Fatal("legacy receipt changed files")
+	}
+}
+
+func TestTrashIdentityOnlyReceiptUsesAnExistingDestination(t *testing.T) {
+	env, home := sandboxEnv(t)
+	trash := filepath.Join(home, ".Trash", "previous-build")
+	mkfile(t, trash, 1024)
+	identity, err := trashIdentity(trash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := OpenOpLog(filepath.Join(home, "state"))
+	path := filepath.Join(home, "Projects", "previous-build")
+	op := Op{ID: "previous", Path: path, Action: "trash", Result: "done", TrashURL: trash, TrashIdentity: identity}
+	if err := log.Append(op); err != nil {
+		t.Fatal(err)
+	}
+	if err := Undo(env, log, op.ID); !errors.Is(err, errRestoreParentUnavailable) || exists(filepath.Dir(path)) {
+		t.Fatalf("an older receipt must not create a missing destination: %v", err)
+	}
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Undo(env, log, op.ID); err != nil || !exists(path) || exists(trash) {
+		t.Fatalf("an older receipt still supports Put back to an available folder: %v", err)
 	}
 }
 

@@ -27,6 +27,8 @@ type Op struct {
 	// Identity belongs to the final Trash entry, including cross-volume moves.
 	// Older receipts deliberately cannot authorize an automatic restore.
 	TrashIdentity string `json:"trashIdentity,omitempty"`
+	// RestoreParentIdentity belongs to the original containing directory.
+	RestoreParentIdentity string `json:"restoreParentIdentity,omitempty"`
 	// LogError is returned with an in-memory receipt when Append failed. Such
 	// a receipt cannot promise an automatic restore through the saved history.
 	LogError string `json:"logError,omitempty"`

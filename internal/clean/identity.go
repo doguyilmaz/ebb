@@ -13,9 +13,13 @@ func trashIdentity(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return identityForInfo(fi)
+}
+
+func identityForInfo(fi os.FileInfo) (string, error) {
 	st, ok := fi.Sys().(*syscall.Stat_t)
 	if !ok {
-		return "", fmt.Errorf("file identity unavailable for %s", path)
+		return "", fmt.Errorf("file identity unavailable for %s", fi.Name())
 	}
 	return objectIdentity(st), nil
 }
