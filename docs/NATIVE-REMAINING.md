@@ -705,7 +705,8 @@ Previous checkpoint: **0.8.125 /371**, sources `f2ce09b` / `943a005`: Blocks/Col
 - [ ] November 17 opening feedback: larger, distinctive ebb loading animation using the liked logo/rings; no artificial launch delay or window/layout jump. Source `54a4771` /374 implements a fixed crescent and counter-rotating original bands; component/lifecycle and scoped live launch checks pass ([evidence](qa/native-opening-motion.md)). Actual system Reduce Motion toggle and instrumented frame pacing remain open; offer alternative directions if visual confidence is insufficient.
 
 - [x] November 17 rendering investigation: a minimal nonshipping production-component harness reproduces duplicate trailing-content omissions without the engine or file/preview I/O. Layer exports contain the missing content; all measured windows are inactive/non-key/occluded and fit the screen. Native380 reference chooser selection now passes on owned media. [New evidence](qa/native-duplicate-composition.md).
-- [ ] Duplicate rendering acceptance now requires a measured **foreground, non-occluded** transition and independent presentation/frame-time evidence. Current occluded captures do not prove the same defect in visible use; the gate is not closed and no speculative repaint workaround was retained.
+- [x] Build 805 records 16 foreground exact-copy result transitions in independent window and display-region streams. At both window sizes and appearances, the first captured new result includes the copy controls and both preview buttons. This accepts the tested saved-scan result swaps. [Evidence and timing](qa/native-duplicate-visible-transitions-805.md).
+- [ ] Exercise the native chooser and Search action, loaded photo and PDF previews across a mode switch, and physical frame pacing. The build 805 fixture started searches through the saved-scan route.
 
 ## 2. Stable layout and interaction — active
 
