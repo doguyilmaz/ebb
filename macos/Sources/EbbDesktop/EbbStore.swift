@@ -436,7 +436,7 @@ final class EbbStore: ObservableObject {
             if bindChosenLocation {
                 busyAction = "Checking location…"
                 let request = StorageSelectionRequest(path: location, expectedRootIdentity: reconnecting?.rootIdentity,
-                    reportLocationReason: true, acceptRemountedRoot: reconnecting == nil ? nil : true)
+                    reportLocationReason: true, acceptRemountedRoot: reconnecting == nil ? nil : true, requireReadable: true)
                 let selection: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
                 guard self.client === client, !Task.isCancelled else { return }
                 if let reconnecting, status?.last != reconnecting { return }

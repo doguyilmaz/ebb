@@ -20,7 +20,7 @@ struct StoragePickerDetail: View {
                         .lineLimit(2).truncationMode(.middle).textSelection(.enabled).help(source.path)
                 }
                 Text(availability.title ?? source.summary).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(availability == .listed ? EbbTheme.tide : EbbTheme.orange)
+                    .foregroundStyle(availability == .listed && source.canScan ? EbbTheme.tide : EbbTheme.orange)
                     .frame(height: 20, alignment: .leading)
                 Text(source.explanation(for: availability))
                     .font(.system(size: 14)).foregroundStyle(EbbTheme.ink)

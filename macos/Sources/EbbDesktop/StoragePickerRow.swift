@@ -15,7 +15,8 @@ struct StoragePickerRow: View {
                     .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary).frame(width: 30)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(source.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                    Text(summary).font(.system(size: 12)).foregroundStyle(availability == .listed ? EbbTheme.secondary : EbbTheme.orange).lineLimit(1)
+                    Text(summary).font(.system(size: 12))
+                        .foregroundStyle(availability == .listed && source.canScan ? EbbTheme.secondary : EbbTheme.orange).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? EbbTheme.tide : EbbTheme.line).frame(width: 16)

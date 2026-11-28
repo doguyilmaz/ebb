@@ -19,6 +19,7 @@ func TestStorageSelectionReportsSpecificNativeFailuresOnlyWhenRequested(t *testi
 	}{
 		{walk.ErrScanRootDataless, "scan-location-online-only"},
 		{walk.ErrScanRootNoVolumeID, "scan-location-identity-unavailable"},
+		{walk.ErrScanRootAccessDenied, "scan-location-access-denied"},
 		{errors.New("metadata could not be opened"), "scan-location-unavailable"},
 	} {
 		for _, report := range []bool{false, true} {

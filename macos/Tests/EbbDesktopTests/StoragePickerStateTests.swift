@@ -78,8 +78,9 @@ final class StoragePickerStateTests: XCTestCase {
             XCTAssertEqual(body["path"] as? String, folder.path)
             XCTAssertEqual(body["expectedObjectIdentity"] as? String, folder.objectIdentity)
             XCTAssertEqual(body["reportLocationReason"] as? Bool, true)
+            XCTAssertEqual(body["requireReadable"] as? Bool, true)
             XCTAssertEqual(body["expectedRootIdentity"] as? String, index == 0 ? nil : "mac1:1:2:0:fixture")
-            XCTAssertEqual(body.count, index == 0 ? 3 : 4)
+            XCTAssertEqual(body.count, index == 0 ? 4 : 5)
         }
         let writes = await ReviewFixtureTransport.shared.writes(token)
         XCTAssertEqual(writes, ["selection", "selection"])
@@ -527,6 +528,61 @@ final class StoragePickerStateTests: XCTestCase {
         await transport.unregister(token)
     }
 
+    func testCloudFolderKeepsItsDetailsWhileAccessIsDeniedAndRechecksTheOriginalBinding() async throws {
+        let token = "ebb.storage-access.\(UUID())"
+        let transport = ReviewFixtureTransport.shared
+        await transport.register(token, reviews: [])
+        let (client, session) = try client(token)
+        addTeardownBlock { session.invalidateAndCancel(); await transport.unregister(token) }
+        let catalog = try StoragePickerFixture.data(count: 1, cleanupProtected: true)
+        let denied = try StoragePickerFixture.data(state: "unverified", count: 1, cleanupProtected: true,
+                                                   reason: "permission-required")
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        let state = StoragePickerState()
+        await state.load(client: client)
+        let folder = try XCTUnwrap(state.phase.sources.last)
+        let observation = try XCTUnwrap(folder.objectIdentity)
+        state.selectedID = folder.id
+        let identity = "mac1:1:2:0:original"
+        let captured = try JSONSerialization.data(withJSONObject: [
+            "path": folder.path, "identity": identity, "objectIdentity": observation, "readable": true
+        ])
+        await transport.respondWith(token, method: "POST", path: "/storage/selection", data: captured)
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.prepared?.identity, identity)
+
+        await transport.respondWith(token, path: "/storage/locations", data: denied)
+        await state.load(client: client)
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.selectedID, folder.id)
+        XCTAssertEqual(state.selected?.summary, "Access needed")
+        XCTAssertEqual(state.selected?.canScan, false)
+        XCTAssertNil(state.scanAttempt(client: client))
+        let deniedAttempts = await transport.writes(token)
+        XCTAssertEqual(deniedAttempts, ["selection"])
+
+        await transport.respondWith(token, path: "/storage/locations", data: catalog)
+        await state.load(client: client)
+        XCTAssertEqual(state.selectedID, folder.id)
+        XCTAssertNil(state.prepared, "The catalog alone cannot restore scan admission")
+        await state.inspectSelection(client: client)
+        XCTAssertEqual(state.prepared?.identity, identity)
+        let requests = await transport.requests(token)
+        let recheck = try XCTUnwrap(requests.last)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: recheck.body) as? [String: Any])
+        XCTAssertEqual(body["expectedRootIdentity"] as? String, identity)
+        XCTAssertEqual(body["expectedObjectIdentity"] as? String, observation)
+        XCTAssertEqual(body["requireReadable"] as? Bool, true)
+
+        await transport.respondWith(token, path: "/storage/locations", data: denied)
+        await state.load(client: client)
+        await transport.respondWith(token, path: "/storage/locations",
+            data: try StoragePickerFixture.data(identity: "9:9", count: 1, cleanupProtected: true))
+        await state.load(client: client)
+        XCTAssertNil(state.selectedID, "A new directory at the earlier path needs an explicit choice")
+        XCTAssertNil(state.scanAttempt(client: client))
+    }
+
     func testAbsentEjectedVolumeStillRefreshesOnMountAndNeedsAnExplicitNewChoice() async throws {
         let token = "ebb.storage-absent-volume.\(UUID())"
         let transport = ReviewFixtureTransport.shared
@@ -590,7 +646,8 @@ final class StoragePickerStateTests: XCTestCase {
             XCTAssertEqual(body["path"] as? String, disk.path)
             XCTAssertEqual(body["expectedRootIdentity"] as? String, listedIdentity)
             XCTAssertEqual(body["reportLocationReason"] as? Bool, true)
-            XCTAssertEqual(body.count, 3)
+            XCTAssertEqual(body["requireReadable"] as? Bool, true)
+            XCTAssertEqual(body.count, 4)
         }
         await ReviewFixtureTransport.shared.unregister(token)
     }

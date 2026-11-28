@@ -56,6 +56,9 @@ enum StoragePickerSource: Equatable, Identifiable {
             return "Keep this disk connected while scanning. A scan reads its contents to show what takes up space."
         case .folder(let value):
             if value.state == "placeholder" { return "Download this folder in Finder first, then refresh this list. ebb does not download files to populate this list." }
+            if value.reason == "permission-required" {
+                return "Check access to this folder in Finder or macOS settings, then refresh locations."
+            }
             if !canScan { return "Open the location in Finder to check access, or choose a folder yourself. Refresh after resolving access." }
             if value.cleanupProtected == true {
                 return "Scan downloaded contents to see their local disk use. Online-only items may be skipped."
@@ -108,6 +111,14 @@ enum StoragePickerSource: Equatable, Identifiable {
         case (.disk(let before), .disk(let after)):
             return before.path == after.path && before.scanIdentity == after.scanIdentity
         default: return false
+        }
+    }
+
+    func matchesBinding(_ selection: StorageSelection?) -> Bool {
+        guard let selection, path == selection.path else { return false }
+        switch self {
+        case .disk: return rootIdentity == selection.identity
+        case .folder: return objectIdentity != nil && objectIdentity == selection.objectIdentity
         }
     }
 }

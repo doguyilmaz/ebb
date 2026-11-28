@@ -39,4 +39,10 @@ func TestLocalReadersStopBeforeOpeningStorageWhenPolicyFails(t *testing.T) {
 	if _, err := ObserveStorageFolder(ctx, root); !errors.Is(err, unavailable) {
 		t.Fatalf("storage location discovery: %v", err)
 	}
+	if _, err := CaptureScanRootIdentity(ctx, root); !errors.Is(err, unavailable) || errors.Is(err, ErrScanRootAccessDenied) {
+		t.Fatalf("metadata capture continued past a refused policy: %v", err)
+	}
+	if err := VerifyReadableScanRoot(ctx, root, "earlier-identity"); !errors.Is(err, ErrScanRootChanged) || errors.Is(err, ErrScanRootAccessDenied) {
+		t.Fatalf("readable capture continued past a refused policy: %v", err)
+	}
 }

@@ -145,7 +145,8 @@ final class ScanDetailsLayoutTests: XCTestCase {
             defaultRoot: root, fullDiskAccess: true, access: Access(kind: "app"), askAvailable: false, sandboxed: true)
         store.engineCapabilities.insert("bound-scan-root-v1")
         for (failure, advice) in [(ScanLocationFailure.onlineOnly, "Download this folder in Finder"),
-                                  (.identityUnavailable, "Reconnect the original disk")] {
+                                  (.identityUnavailable, "Reconnect the original disk"),
+                                  (.accessDenied, "Check access to this location")] {
             store.liveScan.savedLocationIssue = .diagnosed(root, failure)
             for scheme in [ColorScheme.light, .dark] {
                 let details = ScanDetailsView(store: store, root: root, chooseLocation: {})

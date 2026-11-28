@@ -25,6 +25,7 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 		ExpectedRootIdentity   string `json:"expectedRootIdentity,omitempty"`
 		ReportLocationReason   bool   `json:"reportLocationReason,omitempty"`
 		AcceptRemountedRoot    bool   `json:"acceptRemountedRoot,omitempty"`
+		RequireReadable        bool   `json:"requireReadable,omitempty"`
 	}
 	if err := decode(r, &req); err != nil {
 		return nil, err
@@ -56,11 +57,17 @@ func (s *Server) storageSelection(_ http.ResponseWriter, r *http.Request) (any, 
 			return nil, coded(http.StatusConflict, "scan-location-remounted", "this location reconnected with a new device identity; scan it again")
 		}
 	}
+	if req.RequireReadable {
+		if err := walk.VerifyReadableScanRoot(r.Context(), req.Path, identity); err != nil {
+			return nil, storageSelectionError(err, req.ReportLocationReason)
+		}
+	}
 	return struct {
 		Path           string `json:"path"`
 		Identity       string `json:"identity"`
 		ObjectIdentity string `json:"objectIdentity"`
-	}{req.Path, identity, object}, nil
+		Readable       bool   `json:"readable,omitempty"`
+	}{req.Path, identity, object, req.RequireReadable}, nil
 }
 
 func storageSelectionError(err error, reportReason bool) error {
@@ -70,6 +77,8 @@ func storageSelectionError(err error, reportReason bool) error {
 			return coded(http.StatusConflict, "scan-location-online-only", "Download this folder in Finder before scanning it.")
 		case errors.Is(err, walk.ErrScanRootNoVolumeID):
 			return coded(http.StatusConflict, "scan-location-identity-unavailable", "This disk did not supply a verifiable identity. Choose another location.")
+		case errors.Is(err, walk.ErrScanRootAccessDenied):
+			return coded(http.StatusConflict, "scan-location-access-denied", "Access to this location was denied. Check its permissions before trying again.")
 		}
 	}
 	return coded(http.StatusConflict, "scan-location-unavailable", "this location could not be bound for scanning; check its availability and choose it again")

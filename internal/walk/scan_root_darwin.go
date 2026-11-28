@@ -7,6 +7,7 @@ package walk
 import "C"
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"syscall"
@@ -16,6 +17,9 @@ import (
 )
 
 func scanRootOpen(path string, metadata bool) (int, error) {
+	if err := preventMaterialization(); err != nil {
+		return -1, fmt.Errorf("%w: %w", ErrStorageMetadataUnavailable, err)
+	}
 	name := C.CString(path)
 	defer C.free(unsafe.Pointer(name))
 	mode := C.int(0)
@@ -24,9 +28,16 @@ func scanRootOpen(path string, metadata bool) (int, error) {
 	}
 	fd := C.ebb_scan_root_open(name, mode)
 	if fd < 0 {
-		return -1, syscall.Errno(-fd)
+		return -1, scanRootAccessError(syscall.Errno(-fd))
 	}
 	return int(fd), nil
+}
+
+func scanRootAccessError(err error) error {
+	if errors.Is(err, os.ErrPermission) {
+		return fmt.Errorf("%w: %w", ErrScanRootAccessDenied, err)
+	}
+	return err
 }
 
 func scanRootIdentity(fd int) (string, uint64, error) {
@@ -38,7 +49,7 @@ func scanRootIdentity(fd int) (string, uint64, error) {
 	case C.EBB_SCAN_ROOT_NO_VOLUME_ID:
 		return "", 0, ErrScanRootNoVolumeID
 	default:
-		return "", 0, syscall.Errno(code)
+		return "", 0, scanRootAccessError(syscall.Errno(code))
 	}
 	volume := C.GoBytes(unsafe.Pointer(&value.volume[0]), 16)
 	return fmt.Sprintf("mac1:%x:%x:%x:%x", uint64(value.device), uint64(value.inode), uint32(value.generation), volume), uint64(value.device), nil
@@ -54,7 +65,7 @@ func captureScanRoot(path string, mountID *[2]int32) (MountedScanRoot, error) {
 	if mountID != nil {
 		var fs unix.Statfs_t
 		if err := unix.Fstatfs(fd, &fs); err != nil {
-			return value, err
+			return value, scanRootAccessError(err)
 		}
 		if fs.Fsid.Val != *mountID || unix.ByteSliceToString(fs.Mntonname[:]) != path ||
 			fs.Flags&unix.MNT_LOCAL == 0 || fs.Flags&unix.MNT_DONTBROWSE != 0 && path != "/System/Volumes/Data" {
@@ -79,6 +90,9 @@ func openBoundScanRoot(path, expected string) (*boundScanRoot, error) {
 		// that the selected folder is online only. Retry metadata only.
 		if _, reason := captureScanRoot(path, nil); hasSpecificScanRootReason(reason) {
 			return nil, rejectedScanRoot(reason)
+		}
+		if hasSpecificScanRootReason(err) {
+			return nil, rejectedScanRoot(err)
 		}
 		return nil, fmt.Errorf("%w: %v", ErrScanRootChanged, err)
 	}

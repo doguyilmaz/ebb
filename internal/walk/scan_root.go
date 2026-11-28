@@ -13,10 +13,11 @@ var ErrScanRootChanged = errors.New("the selected scan location changed or is no
 var ErrScanRootBindingUnsupported = errors.New("this reader cannot bind a scan to the selected location")
 var ErrScanRootDataless = errors.New("the selected folder is online only")
 var ErrScanRootNoVolumeID = errors.New("the selected volume did not provide a verifiable identity")
+var ErrScanRootAccessDenied = errors.New("access to the selected scan location was denied")
 var ErrBoundUpdateNeedsFull = errors.New("a changed folder needs a full scan")
 
 func hasSpecificScanRootReason(err error) bool {
-	return errors.Is(err, ErrScanRootDataless) || errors.Is(err, ErrScanRootNoVolumeID)
+	return errors.Is(err, ErrScanRootDataless) || errors.Is(err, ErrScanRootNoVolumeID) || errors.Is(err, ErrScanRootAccessDenied)
 }
 
 func rejectedScanRoot(reason error) error {
@@ -125,4 +126,23 @@ func VerifyScanRootIdentity(ctx context.Context, path, expected string) error {
 		return ErrScanRootChanged
 	}
 	return nil
+}
+
+// VerifyReadableScanRoot checks that the same directory can be opened for a
+// bound scan. It reads no entries and never opens file contents.
+func VerifyReadableScanRoot(ctx context.Context, path, expected string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if expected == "" {
+		return ErrScanRootChanged
+	}
+	root, err := openBoundScanRoot(path, expected)
+	if root != nil {
+		root.close()
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return err
 }

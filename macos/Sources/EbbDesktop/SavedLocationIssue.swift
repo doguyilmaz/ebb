@@ -48,6 +48,7 @@ enum SavedLocationIssue: Equatable {
         switch failure {
         case .onlineOnly: return "Download this folder in Finder, then check its connection."
         case .identityUnavailable: return "Reconnect the original disk and check its connection, or choose another location."
+        case .accessDenied: return failure?.advice
         case .remounted: return failure?.advice
         case nil: return nil
         }

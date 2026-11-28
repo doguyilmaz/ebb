@@ -69,9 +69,11 @@ extension EbbStore {
             }
             let issue: SavedLocationIssue?
             do {
-                let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity, reportLocationReason: true)
+                let needsReadCheck = earlierIssue?.failure == .accessDenied
+                let request = StorageSelectionRequest(path: saved.root, expectedRootIdentity: identity,
+                    reportLocationReason: true, requireReadable: needsReadCheck ? true : nil)
                 let observed: StorageSelection = try await owner.post("/storage/selection", body: request, timeout: 12)
-                if observed.path != saved.root || observed.identity.isEmpty {
+                if observed.path != saved.root || observed.identity.isEmpty || (needsReadCheck && observed.readable != true) {
                     issue = .unverified(saved.root)
                 } else {
                     issue = observed.identity == identity ? nil : .changed(saved.root)

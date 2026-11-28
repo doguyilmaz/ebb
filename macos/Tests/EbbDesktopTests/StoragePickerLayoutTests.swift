@@ -334,7 +334,8 @@ final class StoragePickerLayoutTests: XCTestCase {
             }
 
             for (failure, advice) in [(ScanLocationFailure.onlineOnly, "Download this folder in Finder"),
-                                      (.identityUnavailable, "Choose another location")] {
+                                      (.identityUnavailable, "Choose another location"),
+                                      (.accessDenied, "Check access to this location")] {
                 host.rootView = AnyView(panel(unavailable: true, advice: failure.advice).frame(width: 740, height: 548))
                 host.layoutSubtreeIfNeeded()
                 let specific = try RenderedViewText.frames(in: host, labels: [advice, "Choose folder"])

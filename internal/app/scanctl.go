@@ -102,6 +102,8 @@ func (a *App) ScanState() api.ScanState {
 			state.ErrorCode = "scan-location-online-only"
 		case errors.Is(a.scanErr, walk.ErrScanRootNoVolumeID):
 			state.ErrorCode = "scan-location-identity-unavailable"
+		case errors.Is(a.scanErr, walk.ErrScanRootAccessDenied):
+			state.ErrorCode = "scan-location-access-denied"
 		case errors.Is(a.scanErr, walk.ErrScanRootChanged):
 			state.ErrorCode = "scan-location-changed"
 		}

@@ -9,6 +9,76 @@ import (
 	"time"
 )
 
+func TestStorageAccessDenialKeepsTheSavedScanAndRecoversTheSameRoot(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can read directories regardless of their mode")
+	}
+	c, root := scanned(t)
+	t.Cleanup(func() { <-c.app.BeginShutdown() })
+	root, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, err := c.app.Last()
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(path string, values map[string]any) (int, map[string]any) {
+		body, err := json.Marshal(values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.post(path, "", true, string(body))
+	}
+	const endpoint = "/api/v1/storage/selection"
+	code, selected := post(endpoint, map[string]any{"path": root})
+	identity, _ := selected["identity"].(string)
+	if code != 200 || identity == "" || selected["readable"] != nil {
+		t.Fatalf("expected a metadata-only selection: %d %+v", code, selected)
+	}
+	check := map[string]any{"path": root, "expectedRootIdentity": identity,
+		"reportLocationReason": true, "requireReadable": true}
+	if code, result := post(endpoint, check); code != 200 || result["readable"] != true || result["identity"] != identity {
+		t.Fatalf("expected readable bound directory: %d %+v", code, result)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mode := info.Mode().Perm()
+	if err := os.Chmod(root, 0111); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, mode) })
+	if code, result := post(endpoint, check); code != 409 || result["code"] != "scan-location-access-denied" {
+		t.Fatalf("expected a specific permission refusal: %d %+v", code, result)
+	}
+	if code, result := post(endpoint, map[string]any{"path": root}); code != 409 || result["code"] != "scan-location-unavailable" {
+		t.Fatalf("expected the legacy diagnosis: %d %+v", code, result)
+	}
+	if code, result := post("/api/v1/storage/scans", map[string]any{
+		"root": root, "expectedRootIdentity": identity, "full": true,
+	}); code != 202 {
+		t.Fatalf("unexpected bound scan admission: %d %+v", code, result)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for c.app.ScanState().Running && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if state := c.app.ScanState(); state.Running || state.ErrorCode != "scan-location-access-denied" {
+		t.Fatalf("scan lost its permission diagnosis: %+v", state)
+	}
+	if err := os.Chmod(root, mode); err != nil {
+		t.Fatal(err)
+	}
+	if code, result := post(endpoint, check); code != 200 || result["readable"] != true || result["identity"] != identity {
+		t.Fatalf("restored access lost the original identity: %d %+v", code, result)
+	}
+	if last, err := c.app.Last(); err != nil || last.Meta.ID != previous.Meta.ID || c.app.ScanState().Running {
+		t.Fatalf("permission failure or recovery changed the last scan: %v", err)
+	}
+}
+
 func TestBoundScanHTTPSelectionRejectsReplacementWithoutChangingLast(t *testing.T) {
 	c, root := scanned(t)
 	t.Cleanup(func() { <-c.app.BeginShutdown() })

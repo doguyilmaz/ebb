@@ -15,6 +15,7 @@ func TestScanStatePreservesSpecificBindingRefusals(t *testing.T) {
 	}{
 		{fmt.Errorf("%w: %w", walk.ErrScanRootChanged, walk.ErrScanRootDataless), "scan-location-online-only"},
 		{fmt.Errorf("%w: %w", walk.ErrScanRootChanged, walk.ErrScanRootNoVolumeID), "scan-location-identity-unavailable"},
+		{fmt.Errorf("%w: %w", walk.ErrScanRootChanged, walk.ErrScanRootAccessDenied), "scan-location-access-denied"},
 		{walk.ErrScanRootChanged, "scan-location-changed"},
 	} {
 		a := &App{scanRoot: root, running: true}

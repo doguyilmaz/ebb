@@ -60,11 +60,9 @@ final class StoragePickerState: ObservableObject {
             phase = loaded
             if let previous {
                 if let current = sources.first(where: { $0.id == previous.id }) {
-                    if !previous.matchesCurrent(current) {
+                    if current.canScan, !previous.matchesCurrent(current), !current.matchesBinding(capturedSelection) {
                         selectedID = nil
-                        actionMessage = current.canScan
-                            ? "This location changed. Select it again after checking the details."
-                            : "This location is unavailable. Check its details or choose another location."
+                        actionMessage = "This location changed. Select it again after checking the details."
                     }
                 } else {
                     selectedID = nil
@@ -105,7 +103,7 @@ final class StoragePickerState: ObservableObject {
         defer { if selectionRequest == current { checking = false } }
         do {
             let request = StorageSelectionRequest(path: selected.path, expectedObjectIdentity: expectedObject,
-                expectedRootIdentity: expectedRoot, reportLocationReason: true)
+                expectedRootIdentity: expectedRoot, reportLocationReason: true, requireReadable: true)
             let captured: StorageSelection = try await client.post("/storage/selection", body: request, timeout: 12)
             try Task.checkCancellation()
             guard selectionRequest == current else { return nil }

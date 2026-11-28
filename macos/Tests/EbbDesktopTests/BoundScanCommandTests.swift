@@ -234,7 +234,7 @@ struct BoundScanCommandTests {
         }
     }
 
-    @Test(arguments: [ScanLocationFailure.onlineOnly, .identityUnavailable])
+    @Test(arguments: [ScanLocationFailure.onlineOnly, .identityUnavailable, .accessDenied])
     func failedBoundCompletionKeepsItsDiagnosisUntilIdentityReturns(_ failure: ScanLocationFailure) async throws {
         try await fixture { store, client, token in
             let transport = ReviewFixtureTransport.shared
@@ -262,13 +262,23 @@ struct BoundScanCommandTests {
                 data: Data(#"{"path":"/chosen","identity":"saved-identity"}"#.utf8))
             store.recheckSavedLocation()
             await (try #require(store.savedLocationCheck)).value
+            if failure == .accessDenied {
+                #expect(store.currentSavedLocationIssue == unavailable)
+                #expect(!store.canReviewCleanupFindings)
+                await transport.respondWith(token, method: "POST", path: "/storage/selection",
+                    data: Data(#"{"path":"/chosen","identity":"saved-identity","readable":true}"#.utf8))
+                store.recheckSavedLocation()
+                await (try #require(store.savedLocationCheck)).value
+            }
             #expect(store.currentSavedLocationIssue == nil && store.liveScan.notice == nil)
             #expect(store.status?.last == saved && store.selectedPaths == [selected])
             let requests = await transport.requests(token)
-            #expect(requests.map(\.path) == ["/api/v1/status", "/api/v1/storage/selection", "/api/v1/storage/selection"])
+            let selections = failure == .accessDenied ? 3 : 2
+            #expect(requests.map(\.path) == ["/api/v1/status"] + Array(repeating: "/api/v1/storage/selection", count: selections))
             for request in requests.dropFirst() {
                 let body = try #require(JSONSerialization.jsonObject(with: request.body) as? [String: Any])
                 #expect(body["expectedRootIdentity"] as? String == saved.rootIdentity)
+                #expect(body["requireReadable"] as? Bool == (failure == .accessDenied ? true : nil))
             }
         }
     }
