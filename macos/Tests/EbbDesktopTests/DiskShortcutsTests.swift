@@ -110,6 +110,66 @@ final class DiskShortcutsTests: XCTestCase {
         }
     }
 
+    func testConnectionsRetiresDiskActionsWhileHiddenOrWhileAMountReadIsPending() async throws {
+        try await withClient { client, token in
+            let state = ConnectionDisksState()
+            let store = EbbStore()
+            store.connection = .ready(client)
+            await respond(token, identity: original)
+            await state.load(from: client, visible: true)
+            let earlier = try XCTUnwrap(state.ready(for: client))
+            let disk = try XCTUnwrap(earlier.shortcuts.rows.first)
+
+            state.invalidate()
+            await state.load(from: client, visible: false)
+            await state.activate(disk, readingID: earlier.id, in: store)
+            let hiddenRequests = await ReviewFixtureTransport.shared.requests(token)
+            XCTAssertEqual(hiddenRequests.map(\.path), ["/api/v1/storage/disks"])
+            XCTAssertEqual(state.phase.displayed?.rows.first?.scanIdentity, original)
+            XCTAssertTrue(state.phase.isReading)
+            XCTAssertNil(state.ready(for: client))
+
+            let gate = await ReviewFixtureTransport.shared.hold(token, endpoint: "disks")
+            let pending = Task { await state.load(from: client, visible: true) }
+            defer { Task { await gate.release() } }
+            await gate.waitUntilHeld()
+            state.invalidate()
+            await respond(token, identity: replacement)
+            await state.load(from: client, visible: true)
+            let fresh = try XCTUnwrap(state.ready(for: client))
+            XCTAssertEqual(fresh.shortcuts.rows.first?.scanIdentity, replacement)
+
+            await respond(token, identity: original)
+            await gate.release()
+            await pending.value
+            await state.activate(disk, readingID: earlier.id, in: store)
+            await state.activate(disk, readingID: fresh.id, in: store)
+            XCTAssertEqual(state.ready(for: client)?.id, fresh.id)
+            XCTAssertEqual(state.ready(for: client)?.shortcuts.rows.first?.scanIdentity, replacement)
+            let writes = await ReviewFixtureTransport.shared.writes(token)
+            XCTAssertTrue(writes.isEmpty)
+            XCTAssertFalse(store.showStoragePicker)
+        }
+    }
+
+    func testConnectionsKeepsEarlierRowsWhenRefreshFailsAndRetriesWhenVisible() async throws {
+        try await withClient { client, token in
+            let state = ConnectionDisksState()
+            await respond(token, identity: original)
+            await state.load(from: client, visible: true)
+            state.invalidate()
+            await ReviewFixtureTransport.shared.respondWith(token, path: "/storage/disks", status: 503, data: Data())
+            await state.load(from: client, visible: true)
+            XCTAssertTrue(state.phase.didFail)
+            XCTAssertEqual(state.phase.displayed?.rows.first?.scanIdentity, original)
+            XCTAssertNil(state.ready(for: client))
+
+            await respond(token, identity: replacement)
+            await state.load(from: client, visible: true)
+            XCTAssertEqual(state.ready(for: client)?.shortcuts.rows.first?.scanIdentity, replacement)
+        }
+    }
+
     private func respond(_ token: String, identity: String, network: Bool = false, endpoint: String = "/storage/disks") async {
         let data = Data("""
             [{"name":"Archive","path":"\(path)","capacity":1024,"free":512,"boot":false,

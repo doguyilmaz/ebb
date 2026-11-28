@@ -1,3 +1,4 @@
+import AppKit
 import EbbCore
 import EbbRuntime
 import SwiftUI
@@ -5,15 +6,14 @@ import SwiftUI
 struct ServiceSettingsView: View {
     @ObservedObject var store: EbbStore
     var serviceOnly = false
+    private let showsDiskInventory: Bool
     @StateObject private var reviewState: ServiceReviewState
     @State private var daemon: DaemonState?
     @State private var web: WebAccess?
     @State private var ignored: [FindingView] = []
     @State private var ignoredLoaded = false
-    @State private var disks: DiskShortcuts?
+    @StateObject private var diskList = ConnectionDisksState()
     @State private var diskRefresh = UUID()
-    @State private var diskRead: UUID?
-    @State private var diskReadFailed = false
     @State private var action: String?
     @State private var error: String?
     @State private var serviceError: String?
@@ -23,8 +23,10 @@ struct ServiceSettingsView: View {
     @State private var actionClient: EbbClient?
     @State private var webRequest: UUID?
     private let service: ServiceSettingsService
-    init(store: EbbStore, serviceOnly: Bool = false, service: ServiceSettingsService = .live, initialDaemon: DaemonState? = nil, initialChange: ServiceChange? = nil) {
+    init(store: EbbStore, serviceOnly: Bool = false, showsDiskInventory: Bool = true, service: ServiceSettingsService = .live,
+         initialDaemon: DaemonState? = nil, initialChange: ServiceChange? = nil) {
         self.store = store; self.serviceOnly = serviceOnly; self.service = service
+        self.showsDiskInventory = showsDiskInventory
         _daemon = State(initialValue: initialDaemon); _serviceChange = State(initialValue: initialChange)
         _reviewState = StateObject(wrappedValue: ServiceReviewState(inspect: service.review))
     }
@@ -48,7 +50,9 @@ struct ServiceSettingsView: View {
     }
 
     var body: some View {
-        let diskShortcuts = disks?.owner === store.client ? disks : nil
+        let displayedDisks = diskList.phase.displayed
+        let diskShortcuts = displayedDisks?.owner === store.client ? displayedDisks : nil
+        let diskReading = diskList.ready(for: store.client)
         let clientID = store.client.map(ObjectIdentifier.init)
         Group {
             if serviceOnly { serviceCard }
@@ -66,15 +70,17 @@ struct ServiceSettingsView: View {
                             Task { await deny(origin) }
                         }
                         ConnectionDisksCard(disks: diskShortcuts?.rows ?? [], loaded: diskShortcuts != nil,
-                            connected: store.client != nil, failed: diskReadFailed, busy: store.working, refreshing: diskRead != nil,
+                            connected: store.client != nil, failed: diskList.phase.didFail, busy: store.working,
+                            refreshing: diskList.phase.isReading,
                             canScan: { diskShortcuts?.identity(for: $0) != nil },
-                            refresh: { diskRefresh = UUID() },
+                            refresh: refreshDisks,
                             scan: { disk in
-                                guard let diskShortcuts else { return }
-                                Task { await diskShortcuts.activate(disk, in: store) }
+                                guard let diskReading else { return }
+                                Task { await diskList.activate(disk, readingID: diskReading.id, in: store) }
                             })
                     }.frame(maxWidth: .infinity, alignment: .topLeading)
                 }.fixedSize(horizontal: false, vertical: true)
+                    .onReceive(StorageVolumeEvent.publisher(in: NSWorkspace.shared.notificationCenter)) { _ in refreshDisks() }
             }
         }.font(EbbTheme.body).task(id: clientID) {
             reviewState.close()
@@ -82,8 +88,8 @@ struct ServiceSettingsView: View {
             if action == "web" { webRequest = nil; action = nil }
             await load()
         }
-            .task(id: DiskReadKey(client: clientID, refresh: diskRefresh)) {
-                if !serviceOnly { await loadDisks() }
+            .task(id: DiskReadKey(client: clientID, refresh: diskRefresh, visible: showsDiskInventory)) {
+                if !serviceOnly { await diskList.load(from: store.client, visible: showsDiskInventory) }
             }
             .onDisappear { reviewState.close() }
             .sheet(item: Binding(get: { reviewState.request }, set: { if $0 == nil { reviewState.close() } })) { request in
@@ -173,27 +179,15 @@ struct ServiceSettingsView: View {
         } catch { if !Task.isCancelled, store.client === client { self.error = error.localizedDescription } }
     }
 
-    private func loadDisks() async {
-        guard !Task.isCancelled else { return }
-        let request = UUID()
-        diskRead = request
-        diskReadFailed = false
-        defer { if diskRead == request { diskRead = nil } }
-        if disks?.owner !== store.client { disks = nil }
-        guard let client = store.client else { return }
-        do {
-            let result = try await DiskShortcuts.load(from: client)
-            guard !Task.isCancelled, diskRead == request, store.client === client else { return }
-            disks = result
-        } catch {
-            guard !Task.isCancelled, diskRead == request, store.client === client else { return }
-            diskReadFailed = true
-        }
+    private func refreshDisks() {
+        diskList.invalidate()
+        diskRefresh = UUID()
     }
 
     private struct DiskReadKey: Equatable {
         let client: ObjectIdentifier?
         let refresh: UUID
+        let visible: Bool
     }
 
     private func perform(_ name: String) {

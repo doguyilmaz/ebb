@@ -18,7 +18,7 @@ struct ConnectionDisksCard: View {
                 Image(systemName: "externaldrive").foregroundStyle(EbbTheme.tide).accessibilityHidden(true)
                 Text("Available disks").font(EbbTheme.heading)
                 Spacer()
-                Text(failed && loaded ? "Refresh needed" : loaded ? "\(disks.count) connected" : "—")
+                Text(summary)
                     .font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                 Button(action: refresh) {
                     ZStack {
@@ -54,5 +54,12 @@ struct ConnectionDisksCard: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.frame(height: 140)
         }.frame(height: 218)
+    }
+
+    private var summary: String {
+        guard loaded else { return "—" }
+        if refreshing { return "Checking disks…" }
+        if failed { return "Refresh needed" }
+        return "\(disks.count) connected"
     }
 }

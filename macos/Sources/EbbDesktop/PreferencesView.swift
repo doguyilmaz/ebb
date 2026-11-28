@@ -76,7 +76,7 @@ struct PreferencesView: View {
         ZStack {
             if hasVisitedConnections {
                 WorkspaceScrollView {
-                    ServiceSettingsView(store: store, service: service)
+                    ServiceSettingsView(store: store, showsDiskInventory: page == .connections, service: service)
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .frame(maxWidth: 1200, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RetainedScrollVisibility(visible: page == .connections).frame(width: 0, height: 0))

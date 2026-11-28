@@ -49,6 +49,10 @@ final class ConnectionCardsLayoutTests: XCTestCase {
                     host.layoutSubtreeIfNeeded()
                     let viewports = AppLibraryFixture.views(host).compactMap { $0 as? NSScrollView }.map { $0.convert($0.bounds, to: host) }
                     XCTAssertEqual(viewports, before, "Refreshing or recovering the disk list must not move either card")
+                    let state = refreshing ? "Checking disks" : "Refresh needed"
+                    let transition = try RenderedViewText.frames(in: host, labels: [state, "12 connected"])
+                    XCTAssertNotNil(transition[state])
+                    XCTAssertNil(transition["12 connected"], "The old list must not appear to be verified")
                 }
             }
         }

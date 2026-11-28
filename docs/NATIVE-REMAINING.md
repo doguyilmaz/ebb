@@ -998,6 +998,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 6. Cloud and external storage — open
 
+- [x] Build 786 refreshes Connections after mount, eject and wake and disables old disk actions during verification. The signed APFS walkthrough shows a removed row and a same-path replacement without manual refresh. Hidden-tab and late-response tests preserve the safe scope. [Comparison and limits](qa/native-connections-volume-events-786.md).
+
 - [x] Build 770 checks newly synced descendants of an entire selected folder before ordinary review, approval and removal. A stopped batch preserves its earlier receipt and keeps unchecked folders unprocessed. [Verification and provider limits](qa/native-cleanup-subtree-sync-770.md).
 
 - [x] Build 769 rechecks the target's directory when a nested macOS sync boundary appears after the scan. Preparation and approval reject the stale target, and a mid-batch change preserves the earlier receipt and the remaining files. [Verification and limits](qa/native-nested-sync-protection-769.md).
