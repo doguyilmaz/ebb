@@ -32,7 +32,7 @@ struct EbbCommandPalette: View {
                 Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(EbbTheme.tide)
                     .frame(width: 30, height: 30).background(EbbTheme.selected, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
-                PaletteSearchInput(text: $state.query, submit: { chooseCurrent(in: choices) }, move: move, cancel: close,
+                PaletteSearchInput(text: $state.query, submit: { chooseCurrent(in: choices) }, move: { state.move($0, in: choices) }, cancel: close,
                     placeholder: state.scope.placeholder)
                     .frame(height: 32)
                 Group {
@@ -45,7 +45,12 @@ struct EbbCommandPalette: View {
                     ForEach(PaletteScope.allCases) { scope in Text(scope.rawValue).tag(scope) }
                 }.pickerStyle(.segmented).labelsHidden().frame(width: 340)
                 Spacer(minLength: 0)
-                if state.scope.searchesFiles, let scan = source.scan {
+                if state.scope == .tasks, let taskGroup,
+                   state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Label(taskGroup.rawValue, systemImage: taskGroup.symbol)
+                        .font(EbbTheme.caption.weight(.medium)).foregroundStyle(EbbTheme.tide).lineLimit(1)
+                        .accessibilityLabel("Suggested tasks for " + taskGroup.rawValue)
+                } else if state.scope.searchesFiles, let scan = source.scan {
                     Label(URL(fileURLWithPath: scan.root).lastPathComponent, systemImage: "folder")
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1).truncationMode(.middle)
                         .help("Last scan folder: " + scan.root).accessibilityLabel("Search files from " + scan.root)
@@ -145,7 +150,6 @@ struct EbbCommandPalette: View {
         }
     }
 
-    private func move(_ direction: Int) { state.move(direction, in: commands) }
     private func close() { store.showCommands = false }
     private func chooseCurrent(in choices: [PaletteCommand]) {
         if let id = state.selection(in: choices) { choose(id, in: choices) }

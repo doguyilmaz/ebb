@@ -61,7 +61,7 @@ final class PaletteSearchState: ObservableObject {
 
     func move(_ direction: Int, in commands: [PaletteCommand]) {
         guard !commands.isEmpty else { selectedID = nil; return }
-        let current = commands.firstIndex(where: { $0.id == selection(in: commands) }) ?? 0
+        let current = commands.firstIndex(where: { $0.id == selectedID }) ?? 0
         selectedID = commands[min(max(0, current + direction), commands.count - 1)].id
     }
 

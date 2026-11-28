@@ -79,6 +79,34 @@ final class PaletteNativeControlsTests: XCTestCase {
         XCTAssertEqual(chosen, commands[18].id)
     }
 
+    func testReorderingKeepsTheSameSelectedResultVisible() throws {
+        let coordinator = PaletteResultsCoordinator()
+        let scroll = PaletteResultsList.makeScrollView(coordinator: coordinator)
+        let table = try XCTUnwrap(coordinator.table)
+        let frame = CGRect(x: 0, y: 0, width: 640, height: 420)
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        defer { window.contentView = nil }
+        window.contentView = scroll
+        scroll.frame = frame
+        window.layoutIfNeeded()
+        let commands = (0..<20).map { index in
+            PaletteCommand(id: "command-\(index)", title: "Action \(index)", symbol: "doc", destination: .help)
+        }
+        let selection = try XCTUnwrap(commands.first)
+        coordinator.update(commands, selectedID: selection.id)
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertTrue(scroll.documentVisibleRect.contains(table.rect(ofRow: 1)))
+
+        coordinator.update(Array(commands.dropFirst()) + [selection], selectedID: selection.id)
+        scroll.layoutSubtreeIfNeeded()
+        XCTAssertEqual(table.selectedRow, commands.count)
+        XCTAssertTrue(scroll.documentVisibleRect.contains(table.rect(ofRow: table.selectedRow)))
+        var opened: String?
+        coordinator.choose = { opened = $0 }
+        coordinator.chooseSelected()
+        XCTAssertEqual(opened, selection.id)
+    }
+
     func testRecreatingTheNativePaletteRetainsTheSearchField() throws {
         let store = EbbStore()
         store.paletteSearch.query = "Archive Studio"

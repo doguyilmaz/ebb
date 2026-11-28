@@ -10,9 +10,9 @@ enum QuickActionGroup: String, CaseIterable, Identifiable {
     }
     var guidance: String {
         switch self {
-        case .space: "Find what takes up space, then decide what to keep."
-        case .apps: "Review installed apps, their leftovers and background helpers."
-        case .care: "Understand activity, repair previews or review developer files."
+        case .space: "See what’s using space and choose what to keep."
+        case .apps: "Review installed apps and files from earlier installations."
+        case .care: "Check Mac activity, previews and developer files."
         }
     }
     var actions: [WorkspaceQuickAction] {
@@ -20,6 +20,13 @@ enum QuickActionGroup: String, CaseIterable, Identifiable {
         case .space: [.cleanup, .largeFiles, .duplicates]
         case .apps: [.apps, .leftovers, .background]
         case .care: [.systemActivity, .maintenance, .developer]
+        }
+    }
+    @MainActor var relatedCommands: [PaletteCommand] {
+        switch self {
+        case .space: [PaletteCatalog.similarImages, PaletteCatalog.similarPDFs]
+        case .apps: [PaletteCatalog.appLeftBehind, PaletteCatalog.appUpdates]
+        case .care: [PaletteCatalog.brewUpdates, PaletteCatalog.settings]
         }
     }
 }

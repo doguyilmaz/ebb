@@ -3,19 +3,23 @@ import SwiftUI
 struct QuickActionGroupButton: View {
     let group: QuickActionGroup
     let selected: Bool
+    let usesKeyboard: Bool
+    let focus: FocusState<QuickActionGroup?>.Binding
     let choose: () -> Void
-    @FocusState private var focused: Bool
 
     var body: some View {
         Button(action: choose) {
-            HStack(spacing: 8) {
-                Image(systemName: group.symbol).font(.system(size: 15))
-                Text(group.rawValue).font(.system(size: 13, weight: .semibold))
+            HStack(spacing: 6) {
+                Image(systemName: group.symbol).font(.system(size: 13, weight: .medium)).frame(width: 16)
+                    .accessibilityHidden(true)
+                Text(group.rawValue).font(EbbTheme.caption.weight(selected ? .semibold : .medium)).lineLimit(1)
             }.foregroundStyle(selected ? EbbTheme.tide : EbbTheme.secondary)
-                .frame(maxWidth: .infinity).frame(height: 42)
-        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 9, selected: selected, selectedFillOpacity: 0.1, showsBorder: true, focused: focused))
-            .focused($focused).modifier(QuietFocusStyle())
+                .padding(.horizontal, 7).frame(maxWidth: .infinity, alignment: .leading).frame(height: 37)
+        }.buttonStyle(EbbSurfaceButtonStyle(cornerRadius: 7, selected: selected, selectedFillOpacity: 0.11, focused: usesKeyboard && focus.wrappedValue == group))
+            .focused(focus, equals: group).modifier(QuietFocusStyle())
             .accessibilityLabel(group.rawValue).accessibilityValue(selected ? "Selected" : "Not selected")
             .accessibilityHint("Show tasks to " + group.rawValue.lowercased())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("quick-actions.group." + group.symbol)
     }
 }

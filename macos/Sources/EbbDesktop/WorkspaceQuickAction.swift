@@ -9,7 +9,7 @@ enum WorkspaceQuickAction: String, CaseIterable, Identifiable {
         case .apps: "Remove or reset an app"
         case .largeFiles: "Find large files"
         case .developer: "Review developer files"
-        case .leftovers: "Review app leftovers"
+        case .leftovers: "Find leftovers in the scan"
         case .duplicates: "Find duplicate files"
         case .background: "Review background helpers"
         case .maintenance: "Fix previews and search"

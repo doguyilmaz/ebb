@@ -108,6 +108,42 @@ final class QuickActionsCoordinatorTests: XCTestCase {
         XCTAssertEqual(store.section, .duplicates, "A duplicate close callback must not replay the action")
     }
 
+    func testRelatedTasksUseTheExactWorkflowAfterDismissal() throws {
+        let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
+        let coordinator = QuickActionsCoordinator(store: store, popover: popover)
+        defer { coordinator.detach(); window.contentView = nil }
+        let button = NSButton(); window.contentView = button
+        let panel = try XCTUnwrap(popover.contentViewController as? NSHostingController<QuickActionsPanel>).rootView
+        for command in QuickActionGroup.allCases.flatMap(\.relatedCommands) {
+            store.section = .overview
+            coordinator.toggle(button)
+            panel.choose(.related(command.destination))
+            XCTAssertEqual(store.section, .overview, command.id)
+            popover.finishClosing()
+            switch command.id {
+            case "similar-images":
+                XCTAssertEqual(store.section, .duplicates)
+                XCTAssertEqual(store.duplicateMode, .images)
+            case "similar-pdfs":
+                XCTAssertEqual(store.section, .duplicates)
+                XCTAssertEqual(store.duplicateMode, .pdfs)
+            case "app-left-behind":
+                XCTAssertEqual(store.section, .apps)
+                XCTAssertEqual(store.appsState.page, .leftovers)
+            case "app-updates":
+                XCTAssertEqual(store.section, .apps)
+                XCTAssertEqual(store.appsState.page, .updates)
+            case "homebrew-updates":
+                XCTAssertEqual(store.section, .homebrew)
+                XCTAssertEqual(store.brewState.filter, .updates)
+            case "open-settings":
+                XCTAssertEqual(store.section, .settings)
+            default:
+                XCTFail("Missing route assertion for " + command.id)
+            }
+        }
+    }
+
     func testRetiredWindowCannotOpenASheetAfterDismissal() throws {
         let store = EbbStore(), window = QuickActionTestWindow(), popover = ReviewTestPopover()
         let coordinator = QuickActionsCoordinator(store: store, popover: popover)

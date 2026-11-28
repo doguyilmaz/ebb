@@ -2,7 +2,12 @@ import Foundation
 
 extension PaletteCommand {
     func matchScore(_ query: String) -> Int? {
-        let query = Self.taskPhrase(Self.fold(query))
+        matchScore(normalizedQuery: Self.normalizedMatchQuery(query))
+    }
+
+    static func normalizedMatchQuery(_ query: String) -> String { taskPhrase(fold(query)) }
+
+    func matchScore(normalizedQuery query: String) -> Int? {
         guard !query.isEmpty else { return 0 }
         let title = Self.fold(title)
         let terms = query.split(whereSeparator: \.isWhitespace)

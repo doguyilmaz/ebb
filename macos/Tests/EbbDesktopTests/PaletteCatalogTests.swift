@@ -25,7 +25,9 @@ final class PaletteCatalogTests: XCTestCase {
         let store = EbbStore()
         for group in QuickActionGroup.allCases {
             let entries = PaletteCatalog.commands(in: store, disks: nil, query: "", taskGroup: group)
-            XCTAssertEqual(Array(entries.prefix(3).map(\.id)), group.actions.map { "action:" + $0.rawValue })
+            let groupIDs = group.actions.map { "action:" + $0.rawValue } + group.relatedCommands.map(\.id)
+            XCTAssertEqual(Array(entries.filter { $0.group == .tasks }.prefix(groupIDs.count).map(\.id)), groupIDs)
+            XCTAssertEqual(Set(entries.map(\.id)).count, entries.count)
             for id in ["similar-images", "similar-pdfs", "app-left-behind", "homebrew-updates"] {
                 XCTAssertTrue(entries.contains { $0.id == id })
             }

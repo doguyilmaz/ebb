@@ -2,10 +2,12 @@ import Foundation
 
 enum QuickActionDestination {
     case task(WorkspaceQuickAction), chooseScanLocation, changes(SavedScanSource), refresh, service, help, search(QuickActionGroup)
+    case related(PaletteDestination)
 
     @MainActor func perform(in store: EbbStore) {
         switch self {
         case .task(let action): action.perform(in: store)
+        case .related(let destination): destination.perform(in: store)
         case .chooseScanLocation: if !store.working { store.showStoragePicker = true }
         case .changes(let source): Task { await source.checkChanges(in: store) }
         case .refresh: Task { await store.refresh() }

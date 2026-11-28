@@ -13,6 +13,7 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
     func update(_ commands: [PaletteCommand], selectedID: String?) {
         guard let table else { return }
         let next = commands.flatMap { [$0.id, $0.title, $0.hint, $0.symbol, $0.group.rawValue, $0.file.map { String($0.alloc) } ?? ""] }
+        let previousRow = table.selectedRow
         applying = true
         if signature != next {
             rows = PaletteResultRow.rows(commands)
@@ -22,8 +23,10 @@ final class PaletteResultsCoordinator: NSObject, NSTableViewDataSource, NSTableV
         let moved = self.selectedID != selectedID
         self.selectedID = selectedID
         if let row = rows.firstIndex(where: { if case .command(let entry) = $0 { entry.id == selectedID } else { false } }) {
-            table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
-            if moved {
+            if table.selectedRow != row {
+                table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            }
+            if moved || previousRow != row {
                 let scroll = table.enclosingScrollView as? NativeFileScrollView
                 if table.visibleRect.height > 0 {
                     scroll?.cancelRestoration()
