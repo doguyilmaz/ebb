@@ -100,7 +100,7 @@ func (a *App) StartFolderDuplicatesContext(requestCtx context.Context, req api.F
 			}
 		}
 		publish(&api.Progress{Phase: "discovering", Path: req.Path}, nil, nil)
-		inventory, workErr := dupes.InspectFolder(ctx, req.Path, func(p walk.Progress) {
+		inventory, workErr := dupes.InspectFolderForReference(ctx, req.Path, req.ReferencePath, func(p walk.Progress) {
 			publish(&api.Progress{Phase: "discovering", Path: p.Path, Dirs: p.Dirs, Files: p.Files, Bytes: p.Bytes, Problems: p.Problems, ElapsedMs: p.Elapsed.Milliseconds()}, nil, nil)
 		})
 		var result *dupes.FolderMatches

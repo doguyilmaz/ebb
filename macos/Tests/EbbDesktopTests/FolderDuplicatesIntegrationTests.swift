@@ -182,6 +182,9 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
         let referenceReady = try await search(store, reference: reference)
         XCTAssertEqual(referenceReady.result.referencePath, reference)
         XCTAssertEqual(referenceReady.result.groups.count, 1)
+        if store.engineCapabilities.contains("small-folder-reference-duplicates-v1") {
+            try await checkSmallReferences(in: selected, store: store, load: loader)
+        }
         let final: Status = try await client.get("/status")
         XCTAssertNil(final.last); XCTAssertFalse(final.scan.running)
         await store.stop()
@@ -198,6 +201,36 @@ final class FolderDuplicatesIntegrationTests: XCTestCase {
             XCTAssertEqual(code, 410); XCTAssertEqual(reason, "folder-search-expired")
         }
         print("ok    native folder search, guarded PNG/PDF previews, exact-keeper review, Trash/Undo and no global scan")
+    }
+
+    private func checkSmallReferences(in folder: URL, store: EbbStore, load: DuplicatePreviewLoader) async throws {
+        for (fileType, data) in try FolderIntegrationMedia.files(side: 96) {
+            XCTAssertLessThan(data.count, 1 << 20)
+            let reference = folder.appendingPathComponent("Small original." + fileType)
+            let copy = folder.appendingPathComponent("Small copy." + fileType)
+            try data.write(to: reference)
+            try data.write(to: copy)
+            let ready = try await search(store, reference: reference.path)
+            XCTAssertEqual(ready.result.minSize, UInt64(data.count))
+            XCTAssertEqual(ready.result.referencePath, reference.path)
+            XCTAssertEqual(ready.result.groups.count, 1)
+            let group = try XCTUnwrap(ready.result.groups.first)
+            XCTAssertEqual(group.copies.map(\.path), [reference.path, copy.path])
+            let keeper = try XCTUnwrap(group.copies.first)
+            let request = DuplicatePreviewRequest(path: keeper.path, logicalBytes: group.size, modified: keeper.mtime,
+                resultTime: ready.result.time, stamp: keeper.stamp)
+            let preview = try await load.load(request)
+            XCTAssertGreaterThan(preview.image.width, 0)
+            await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
+            let plan = try XCTUnwrap(store.reviewPlan)
+            XCTAssertTrue(plan.needsApproval)
+            XCTAssertEqual(plan.items.map(\.path), [copy.path])
+            XCTAssertEqual(plan.duplicateKeepPaths, [reference.path])
+            try await store.discardReview(plan)
+            XCTAssertEqual(try Data(contentsOf: reference), data)
+            XCTAssertEqual(try Data(contentsOf: copy), data)
+        }
+        print("ok    sub-MiB PNG and PDF exact references, native previews and exact unapproved review")
     }
 
     private func search(_ store: EbbStore, reference: String? = nil) async throws -> FolderDuplicateReady {

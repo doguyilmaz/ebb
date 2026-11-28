@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/doguyilmaz/ebb/internal/tree"
@@ -23,6 +24,13 @@ type FolderInventory struct {
 	files, directories uint64
 	problems           int
 	elapsed            time.Duration
+	reference          *folderReference
+}
+
+type folderReference struct {
+	path   string
+	stamp  FileStamp
+	parent walk.InspectionLocation
 }
 
 type FolderInventorySummary struct {
@@ -51,10 +59,16 @@ func (i *FolderInventory) Revalidate(ctx context.Context) error {
 // current provenance policy admits local folders; cloud/mount admission needs
 // its separate explicit workflow and is not inferred from a path picker.
 func InspectFolder(ctx context.Context, path string, progress func(walk.Progress)) (*FolderInventory, error) {
-	return inspectFolder(ctx, path, false, progress)
+	return inspectFolder(ctx, path, "", false, progress)
 }
 
-func inspectFolder(ctx context.Context, path string, retainFiles bool, progress func(walk.Progress)) (*FolderInventory, error) {
+// InspectFolderForReference also keeps individually recorded candidates of the
+// reference's exact logical size, including files below the broad threshold.
+func InspectFolderForReference(ctx context.Context, path, referencePath string, progress func(walk.Progress)) (*FolderInventory, error) {
+	return inspectFolder(ctx, path, referencePath, false, progress)
+}
+
+func inspectFolder(ctx context.Context, path, referencePath string, retainFiles bool, progress func(walk.Progress)) (*FolderInventory, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -78,16 +92,54 @@ func inspectFolder(ctx context.Context, path string, retainFiles bool, progress 
 	if !info.IsDir() {
 		return nil, ErrInvalidScope
 	}
-	result, err := walk.InspectWithPolicy(ctx, walk.Options{Root: path, Threads: 4}, []string{path}, walk.InspectionPolicy{
+	policy := walk.InspectionPolicy{
 		SkipNames: skipNames, SkipExtensions: bundleExts, SkipHiddenDirectories: true, SkipSyncedDirectories: true,
 		RetainIndividualFiles: retainFiles,
 		MaxEntries:            folderInventoryEntries, MaxNameBytes: folderInventoryNameBytes,
-	}, 100*time.Millisecond, progress)
+	}
+	var reference *folderReference
+	if referencePath != "" {
+		reference, err = captureFolderReference(ctx, location, referencePath)
+		if err != nil {
+			return nil, err
+		}
+		policy.RetainLogicalSize = uint64(reference.stamp.Size)
+	}
+	result, err := walk.InspectWithPolicy(ctx, walk.Options{Root: path, Threads: 4}, []string{path}, policy, 100*time.Millisecond, progress)
 	if err != nil {
 		return nil, err
 	}
 	if err := location.Revalidate(ctx); err != nil {
 		return nil, err
 	}
-	return &FolderInventory{tree: result.Tree, location: location, files: result.Files, directories: result.Dirs, problems: len(result.Problems), elapsed: result.Elapsed}, nil
+	return &FolderInventory{tree: result.Tree, location: location, files: result.Files, directories: result.Dirs, problems: len(result.Problems), elapsed: result.Elapsed, reference: reference}, nil
+}
+
+func captureFolderReference(ctx context.Context, root walk.InspectionLocation, path string) (*folderReference, error) {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || path == root.Path() {
+		return nil, ErrReferenceUnavailable
+	}
+	parent, err := proveFolderParent(ctx, root, filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, ErrReferenceUnavailable
+	}
+	file, ok := stamp(info)
+	if !ok || !file.Verifiable() || file.Size == 0 || file.Links != 1 || uint64(file.Dev) != root.Device() || !locallyAvailable(info) {
+		return nil, ErrReferenceUnavailable
+	}
+	return &folderReference{path: path, stamp: file, parent: parent}, nil
+}
+
+func (r *folderReference) verify(ctx context.Context) error {
+	if err := r.parent.Revalidate(ctx); err != nil {
+		return err
+	}
+	if r.stamp.Check(r.path) != nil {
+		return ErrReferenceUnavailable
+	}
+	return nil
 }

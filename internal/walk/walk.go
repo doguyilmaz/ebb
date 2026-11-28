@@ -613,7 +613,8 @@ func (s *Session) apply(b *batch) {
 			}
 			// Explicitly selected small files need their own evidence nodes.
 			big := e.alloc >= s.threshold || !complete || flags&tree.FlagPartial != 0 ||
-				s.opt.inspectionPolicy != nil && s.opt.inspectionPolicy.RetainIndividualFiles
+				s.opt.inspectionPolicy != nil && (s.opt.inspectionPolicy.RetainIndividualFiles ||
+					e.kind == tree.KindFile && e.logical != 0 && e.logical == s.opt.inspectionPolicy.RetainLogicalSize)
 			linked := e.nlink > 1 && e.kind == tree.KindFile
 			if linked && shared(true, e.ino) {
 				alloc = 0

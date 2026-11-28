@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/doguyilmaz/ebb/internal/walk"
@@ -34,17 +33,8 @@ func (r *folderReader) parent(ctx context.Context, path string) (walk.Inspection
 	if exists {
 		return proof, nil
 	}
-	proof, err := walk.ReadInspectionParent(ctx, directory)
+	proof, err := proveFolderParent(ctx, r.root, directory)
 	if err != nil {
-		return walk.InspectionLocation{}, err
-	}
-	relative, err := filepath.Rel(r.root.Path(), directory)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) ||
-		proof.ResolvedPath() != filepath.Join(r.root.ResolvedPath(), relative) ||
-		proof.Device() != r.root.Device() || !r.root.Contains(proof) {
-		return walk.InspectionLocation{}, errChanged
-	}
-	if err := CheckSearchFolder(proof.ResolvedPath()); err != nil {
 		return walk.InspectionLocation{}, err
 	}
 	r.mu.Lock()
@@ -59,6 +49,28 @@ func (r *folderReader) parent(ctx context.Context, path string) (walk.Inspection
 	}
 	r.parents[directory] = proof
 	r.bytes += charge
+	return proof, nil
+}
+
+func proveFolderParent(ctx context.Context, root walk.InspectionLocation, directory string) (walk.InspectionLocation, error) {
+	relative, err := filepath.Rel(root.Path(), directory)
+	if err != nil || !filepath.IsLocal(relative) {
+		return walk.InspectionLocation{}, errChanged
+	}
+	if err := CheckSearchFolder(directory); err != nil {
+		return walk.InspectionLocation{}, err
+	}
+	proof, err := walk.ReadInspectionParent(ctx, directory)
+	if err != nil {
+		return walk.InspectionLocation{}, err
+	}
+	if proof.ResolvedPath() != filepath.Join(root.ResolvedPath(), relative) ||
+		proof.Device() != root.Device() || !root.Contains(proof) {
+		return walk.InspectionLocation{}, errChanged
+	}
+	if err := CheckSearchFolder(proof.ResolvedPath()); err != nil {
+		return walk.InspectionLocation{}, err
+	}
 	return proof, nil
 }
 

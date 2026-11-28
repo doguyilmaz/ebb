@@ -18,7 +18,8 @@ type InspectionPolicy struct {
 	SkipNames, SkipExtensions []string
 	SkipHiddenDirectories     bool
 	SkipSyncedDirectories     bool
-	RetainIndividualFiles     bool // retain even empty/zero-allocation entries within the same budgets
+	RetainIndividualFiles     bool   // retain even empty/zero-allocation entries within the same budgets
+	RetainLogicalSize         uint64 // also retain regular files of this nonzero exact size
 	MaxEntries, MaxNameBytes  uint64
 }
 

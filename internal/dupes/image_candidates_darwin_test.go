@@ -271,7 +271,7 @@ func TestImageCandidatesRecaptureFreshMetadataAndRejectChangedParents(t *testing
 	root := t.TempDir()
 	path := filepath.Join(root, "Pictures", "Nested", "one.png")
 	write(t, path, candidatePNG(t))
-	inventory, err := inspectFolder(context.Background(), root, true, nil)
+	inventory, err := inspectFolder(context.Background(), root, "", true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

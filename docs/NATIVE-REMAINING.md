@@ -939,6 +939,8 @@ Keep raw measurements and budget outcomes with the signed build's QA record. Inc
 
 ## 5. Duplicate discovery and comparison — partial
 
+- [x] Build 794 finds exact copies of a nonempty sub-MiB reference in a selected local folder. A paired signed replay rejects a same-size edit and preserves the broad minimum. The native flow verifies chooser guidance, previews and an exact unapproved review. [Verification and measured inventory cost](qa/native-small-reference-794.md).
+
 - [x] Build 792 makes All, In review and Staying directly selectable with counts in Compare. Mounted tests check list geometry and exact scope, and a foreground fixture verifies pointer selection without changing the compared paths. The signed helper passes the targeted-folder workflow through Trash and Undo. [Verification and comparison](qa/native-duplicate-scope-picker-792.md).
 
 - [x] Build 785 shows the original encoded pixel dimensions beside both Similar images previews and in Overlay. The comparison reuses the dimensions from the verified file observation. The signed foreground replay checks both views and a new same-named candidate. Narrow mounted replays cover both appearances and an unavailable preview. [Verification and comparison](qa/native-photo-dimensions-785.md).

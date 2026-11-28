@@ -32,6 +32,16 @@ func (i *FolderInventory) Find(ctx context.Context, minSize uint64, referencePat
 	defer cancel(nil)
 	reader := &folderReader{root: i.location, cancel: cancel, parents: map[string]walk.InspectionLocation{}}
 	reference := tree.None
+	read := reader.read
+	minSize = max(minSize, 1<<20)
+	if i.reference != nil {
+		if referencePath != i.reference.path {
+			return nil, ErrReferenceUnavailable
+		}
+		if err := i.reference.verify(ctx); err != nil {
+			return nil, err
+		}
+	}
 	if referencePath != "" {
 		id, ok := i.tree.Lookup(referencePath)
 		if !ok || i.tree.Node(id).Kind != tree.KindFile {
@@ -39,10 +49,19 @@ func (i *FolderInventory) Find(ctx context.Context, minSize uint64, referencePat
 		}
 		reference = id
 		minSize = 1 << 20
+		if i.reference != nil {
+			minSize = min(minSize, uint64(i.reference.stamp.Size))
+			// The content read must match this same observation even when a
+			// replacement kept the logical size unchanged during discovery.
+			read = func(ctx context.Context, c *cand, sampled bool) (string, error) {
+				if c.id == id {
+					c.stamp = &i.reference.stamp
+				}
+				return reader.read(ctx, c, sampled)
+			}
+		}
 	}
-	// The private inventory retains individual files at the existing 1 MiB
-	// threshold. Smaller-file support needs a separately measured inventory.
-	result, err := findWithReader(ctx, i.tree, volume.Firmlinks{}, i.tree.Root(), max(minSize, 1<<20), reference, progress, reader.read)
+	result, err := findWithReader(ctx, i.tree, volume.Firmlinks{}, i.tree.Root(), minSize, reference, progress, read)
 	if cause := context.Cause(ctx); cause != nil {
 		return nil, cause
 	}
@@ -51,6 +70,11 @@ func (i *FolderInventory) Find(ctx context.Context, minSize uint64, referencePat
 	}
 	if err := i.Revalidate(ctx); err != nil {
 		return nil, err
+	}
+	if i.reference != nil {
+		if err := i.reference.verify(ctx); err != nil {
+			return nil, err
+		}
 	}
 	parents := make(map[string]walk.InspectionLocation)
 	for _, group := range result.Groups {

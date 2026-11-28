@@ -57,7 +57,11 @@ extension EbbStore {
         panel.allowsMultipleSelection = false; panel.treatsFilePackagesAsDirectories = false
         panel.directoryURL = URL(fileURLWithPath: scope)
         panel.prompt = "Find copies of this file"
-        panel.message = "Choose a local file in this folder (at least 1 MiB). Content will be checked when you start the search."
+        if duplicateChoices.independentFolder != nil, engineCapabilities.contains("small-folder-reference-duplicates-v1") {
+            panel.message = "Choose a nonempty local file. ebb checks files of the same size for exact copies."
+        } else {
+            panel.message = "Choose a local file in this folder (at least 1 MiB). Content will be checked when you start the search."
+        }
         guard await panel.begin() == .OK, let url = panel.url, self.client === client, duplicateReferenceSupported,
               section == .duplicates, !working, duplicateContextRoot == root, duplicateSearchPath == scope else { return }
         guard let path = DuplicateSearchScope.pathInScan(url.path, root: scope) else {

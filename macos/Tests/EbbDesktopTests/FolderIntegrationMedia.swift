@@ -3,8 +3,8 @@ import Foundation
 import XCTest
 
 enum FolderIntegrationMedia {
-    static func files() throws -> [(String, Data)] {
-        let side = 768, row = side * 4
+    static func files(side: Int = 768) throws -> [(String, Data)] {
+        let row = side * 4
         var bytes = Data(count: side * row), value: UInt32 = 0x13f67a91
         bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
             for pixel in 0..<(side * side) {

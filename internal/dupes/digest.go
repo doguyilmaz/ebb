@@ -79,7 +79,7 @@ func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled
 	if sampled {
 		// Both end samples reuse the same 64 KiB buffer. Allocating the full
 		// streaming buffer here spent 1 MiB even on rejected size peers.
-		bufferSize = sample
+		bufferSize = int(min(int64(sample), checked.Size))
 	}
 	buf := make([]byte, bufferSize)
 	if !sampled {

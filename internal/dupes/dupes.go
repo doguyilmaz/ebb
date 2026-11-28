@@ -204,6 +204,9 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 				skipped.Add(1)
 				return "", err
 			}
+			if c.id == reference {
+				referenceChecked = true
+			}
 			return c.hash, nil
 		}
 		hash, err := check(c, false)

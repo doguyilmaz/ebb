@@ -100,6 +100,48 @@ func TestFolderMatchingChecksFullContentAndOwnsItsReport(t *testing.T) {
 	}
 }
 
+func TestFolderReferenceRetainsSmallSizePeersAndRejectsAnEditedReference(t *testing.T) {
+	ctx, root := context.Background(), t.TempDir()
+	data := content(3, 48<<10)
+	reference := filepath.Join(root, "Original/photo.png")
+	copy := filepath.Join(root, "Exports/photo.png")
+	write(t, reference, data)
+	write(t, copy, data)
+	other := bytes.Clone(data)
+	other[len(other)/2] ^= 0xff
+	write(t, filepath.Join(root, "Exports/different.png"), other)
+	write(t, filepath.Join(root, "Exports/empty.png"), nil)
+	for i := range 128 {
+		write(t, filepath.Join(root, fmt.Sprintf("Notes/note-%03d.txt", i)), []byte("unrelated small file"))
+	}
+	inventory, err := InspectFolderForReference(ctx, root, reference, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, kept := inventory.tree.Lookup(filepath.Join(root, "Notes/note-000.txt")); kept || inventory.Summary().Files != 132 {
+		t.Fatal("unrelated small entries should count toward discovery without individual retention")
+	}
+	matches, err := inventory.Find(ctx, 0, reference, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := matches.Snapshot()
+	if result.MinSize != uint64(len(data)) || len(result.Groups) != 1 || len(result.Groups[0].Copies) != 2 ||
+		result.Groups[0].Copies[0].Path != reference || result.Groups[0].Copies[1].Path != copy {
+		t.Fatalf("wrong exact small-file result: %+v", result)
+	}
+	if err := matches.RevalidateSelection(ctx, []string{reference}); err != nil {
+		t.Fatal(err)
+	}
+	write(t, reference, other)
+	if _, err := inventory.Find(ctx, 0, reference, nil); !errors.Is(err, ErrReferenceUnavailable) {
+		t.Fatalf("same-size edit was accepted as the pinned reference: %v", err)
+	}
+	if _, err := InspectFolderForReference(ctx, root, filepath.Join(root, "Exports/empty.png"), nil); !errors.Is(err, ErrReferenceUnavailable) {
+		t.Fatalf("empty reference was accepted: %v", err)
+	}
+}
+
 func TestFolderSelectionRejectsChangedKeeperExtraAndAmbiguousRequests(t *testing.T) {
 	for _, which := range []int{0, 1} {
 		t.Run([]string{"keeper", "extra"}[which], func(t *testing.T) {
@@ -274,4 +316,40 @@ func BenchmarkFolderMatching(b *testing.B) {
 			b.ReportMetric(float64(matches.RetainedBytes()), "retained-B")
 		}
 	})
+}
+
+func BenchmarkSmallFolderReferenceInventory(b *testing.B) {
+	ctx, root := context.Background(), b.TempDir()
+	reference := filepath.Join(root, "Original.png")
+	data := content(4, 48<<10)
+	for _, path := range []string{reference, filepath.Join(root, "Copy.png")} {
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for index := range 8_000 {
+		path := filepath.Join(root, fmt.Sprintf("note-%d.txt", index))
+		if err := os.WriteFile(path, []byte("unrelated small entry"), 0600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for _, scenario := range []struct {
+		name string
+		keep bool
+	}{{"size-peers", false}, {"all-individual-files", true}} {
+		b.Run(scenario.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for range b.N {
+				inventory, err := inspectFolder(ctx, root, reference, scenario.keep, nil)
+				if err != nil {
+					b.Fatal(err)
+				}
+				result, err := inventory.Find(ctx, 0, reference, nil)
+				if err != nil || len(result.result.Groups) != 1 || len(result.result.Groups[0].Copies) != 2 {
+					b.Fatal("exact reference search failed", err)
+				}
+				b.ReportMetric(float64(inventory.tree.Len()), "tree-nodes")
+			}
+		})
+	}
 }
