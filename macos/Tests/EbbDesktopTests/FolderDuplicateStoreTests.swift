@@ -178,6 +178,59 @@ final class FolderDuplicateStoreTests: XCTestCase {
         await store.stop()
     }
 
+    func testRefusedExecutionRetiresTheOwningSearchAndKeepsItsComparison() async throws {
+        let store = try await makeStore(), ready = try await search(store)
+        addTeardownBlock { await store.stop() }
+        let plan = try await prepareFolderReview(ready, store: store)
+        await DesktopTransport.shared.rejectExecution(status: 409, code: "folder-duplicates-changed")
+        await executeRejectedReview(plan, store: store, code: "folder-duplicates-changed")
+
+        XCTAssertNil(store.folderDuplicateSearch.phase.ready)
+        XCTAssertEqual(store.displayedDuplicates?.result, ready.result)
+        XCTAssertNotNil(store.duplicateSearchActions(minimum: 10).repeatLast)
+        await store.reviewDuplicateMatches(ready.result, groups: Set(ready.result.groups.map(\.id)), draft: store.duplicateChoices.reviewDraft)
+        let preparations = await DesktopTransport.shared.count("plans")
+        XCTAssertEqual(preparations, 1, "The rejected proof must not prepare another review")
+        do {
+            _ = try await store.execute(plan, approveOnly: false)
+            XCTFail("The retired review was retried")
+        } catch PlanReviewError.unavailable { }
+        let approvals = await DesktopTransport.shared.count("approve")
+        XCTAssertEqual(approvals, 1, "The refused plan must not be approved again")
+    }
+
+    func testRefusalFromAnOlderReviewDoesNotRetireTheNewSearchInTheSameFolder() async throws {
+        let store = try await makeStore(), older = try await search(store)
+        addTeardownBlock { await store.stop() }
+        let plan = try await prepareFolderReview(older, store: store)
+        store.reviewPlan = nil
+        let fresh = try await search(store)
+        XCTAssertNotEqual(older.id, fresh.id)
+        await DesktopTransport.shared.rejectExecution(status: 410, code: "folder-search-expired")
+        await executeRejectedReview(plan, store: store, code: "folder-search-expired")
+        XCTAssertEqual(store.folderDuplicateSearch.phase.ready?.id, fresh.id)
+    }
+
+    private func prepareFolderReview(_ ready: FolderDuplicateReady, store: EbbStore) async throws -> Plan {
+        let group = try XCTUnwrap(ready.result.groups.first)
+        let keeper = try XCTUnwrap(group.copyToKeep())
+        let items = group.copies.filter { $0.path != keeper.path }.map {
+            PlanItem(path: $0.path, safety: "caution", action: .init(kind: "trash"))
+        }
+        await DesktopTransport.shared.setPlanResponse(Plan(id: "review-plan", created: "", expires: "2100-01-01T00:00:00Z",
+            source: "ui", items: items, needsApproval: true, duplicateKeepPaths: [keeper.path], folderLocation: ready.result.root))
+        await store.reviewDuplicateMatches(ready.result, groups: [group.id], draft: store.duplicateChoices.reviewDraft)
+        return try XCTUnwrap(store.reviewPlan)
+    }
+
+    private func executeRejectedReview(_ plan: Plan, store: EbbStore, code: String) async {
+        do {
+            _ = try await store.execute(plan, approveOnly: false)
+            XCTFail("Executed an invalidated folder review")
+        } catch EbbClientError.http(_, _, let received) { XCTAssertEqual(received, code) }
+        catch { XCTFail("Unexpected error: \(error)") }
+    }
+
     func testLatePlanIsDiscardedWhenItsConnectionChanges() async throws {
         let store = try await makeStore(), ready = try await search(store)
         await DesktopTransport.shared.holdPlan()

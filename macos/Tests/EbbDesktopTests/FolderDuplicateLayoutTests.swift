@@ -94,6 +94,10 @@ final class FolderDuplicateLayoutTests: XCTestCase {
                 let currentScroll = try XCTUnwrap(currentOutline.enclosingScrollView)
                 XCTAssertEqual(currentScroll.convert(currentScroll.bounds, to: host), initial)
                 XCTAssertNil(store.folderDuplicateSearch.phase.ready)
+                let earlier = try RenderedViewText.frames(in: host, labels: ["Earlier matches", "Search this folder again", "Search again"])
+                XCTAssertNotNil(earlier["Earlier matches"])
+                XCTAssertNotNil(earlier["Search this folder again"])
+                XCTAssertNotNil(earlier["Search again"])
                 if width == 1112 { try render(host, name: "folder-expired-\(dark ? "dark" : "light")") }
                 await store.stop()
             }

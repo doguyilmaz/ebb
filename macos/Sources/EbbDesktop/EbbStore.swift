@@ -647,6 +647,7 @@ final class EbbStore: ObservableObject {
                 }
                 return
             }
+            if let searchID = request.folderSearch { folderDuplicateSearch.recordReview(prepared.id, searchID: searchID) }
             reviewPlan = prepared
             reviews.removeAll { $0.id == prepared.id }
             reviews.append(PendingReview(plan: prepared))
@@ -691,22 +692,31 @@ final class EbbStore: ObservableObject {
                  onResult: ((PlanExecutionOutcome, EbbClient) -> Void)? = nil) async throws -> PlanExecutionOutcome? {
         guard !cleaning else { throw PlanReviewError.busy }
         guard let client else { throw URLError(.notConnectedToInternet) }
-        guard plan.isUnexpired else { throw PlanReviewError.unavailable }
+        guard plan.isUnexpired, rejectedPreparedReviews[plan.id] == nil else { throw PlanReviewError.unavailable }
         guard !duplicateChoices.previewInvalidatedReview(plan) else { throw PlanReviewError.duplicatePreviewChanged }
         if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
         cleaning = true
         liveOperations.cleanup = nil
         defer { cleaning = false }
-        let _: Plan = try await client.post("/plans/\(plan.id)/approve")
-        guard self.client === client else { throw CancellationError() }
-        guard !duplicateChoices.previewInvalidatedReview(plan) else { throw PlanReviewError.duplicatePreviewChanged }
-        if approveOnly {
-            await refreshReviews()
-            return nil
+        let outcome: PlanExecutionOutcome
+        do {
+            let _: Plan = try await client.post("/plans/\(plan.id)/approve")
+            guard self.client === client else { throw CancellationError() }
+            guard !duplicateChoices.previewInvalidatedReview(plan) else { throw PlanReviewError.duplicatePreviewChanged }
+            if approveOnly {
+                await refreshReviews()
+                return nil
+            }
+            guard plan.isUnexpired else { throw PlanReviewError.unavailable }
+            if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
+            outcome = try await client.executePlan(plan.id)
+        } catch let failure as EbbClientError {
+            if case .http(_, _, let code) = failure, FolderDuplicateReviewIssue(rawValue: code ?? "") != nil, self.client === client {
+                folderDuplicateSearch.invalidate(reviewID: plan.id)
+                rejectPreparedReview(plan)
+            }
+            throw failure
         }
-        guard plan.isUnexpired else { throw PlanReviewError.unavailable }
-        if let issue = reviewLocationIssue(for: plan, observedIssue: currentSavedLocationIssue) { throw PlanReviewError.location(issue) }
-        let outcome = try await client.executePlan(plan.id)
         guard self.client === client else { return outcome }
         folderDuplicateSearch.invalidate()
         reviews.removeAll { $0.id == plan.id }

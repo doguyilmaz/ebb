@@ -2,14 +2,16 @@ import EbbCore
 
 @MainActor
 struct DuplicateSearchRecord {
+    let headline: String
     let location: String
     let minimum: String?
     let completed: String
     let detail: String
 
-    var title: String { ["Last search", location, minimum, completed].compactMap { $0 }.joined(separator: " · ") }
+    var title: String { [headline, location, minimum, completed].compactMap { $0 }.joined(separator: " · ") }
 
-    init(_ result: DuplicateResult) {
+    init(_ result: DuplicateResult, headline: String) {
+        self.headline = headline
         let folder = DiskFormat.locationName(result.root)
         let target: String
         if let reference = result.referencePath {

@@ -21,6 +21,7 @@ actor DesktopTransport {
     private var holdsStatus = false
     private var stalePlan = false
     private var stalePlanCode = "duplicates-changed"
+    private var executionRejection: (status: Int, code: String)?
     private var holdsPlan = false
     private var holdsPaletteSearch = false
     private var scanFailure: (status: Int, code: String)?
@@ -37,7 +38,7 @@ actor DesktopTransport {
     private var listingFailureCode: String?
     private var listingResponsePath: String?
 
-    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; planResponse = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
+    func reset() { held?.resume(); held = nil; counts = [:]; isHeld = false; holdsComparison = false; comparisonFailure = false; scanRequest = nil; planRequest = nil; planResponse = nil; duplicateRequest = nil; folderDuplicateRequest = nil; imageCatalogRequest = nil; retainsOldScan = false; duplicatesRunning = false; capabilities = nil; holdsStatus = false; stalePlan = false; stalePlanCode = "duplicates-changed"; executionRejection = nil; holdsPlan = false; holdsPaletteSearch = false; scanFailure = nil; heldDetailEndpoint = nil; heldOverviewEndpoint = nil; ageFailure = false; treeFailure = false; treeResponsePath = nil; failedFilesPath = nil; filesResponsePath = nil; emptyDirectoryPath = nil; failedListingPath = nil; listingFailureCode = nil; listingResponsePath = nil; directoryItems = [:] }
     func holdDetail(_ endpoint: String) { heldDetailEndpoint = endpoint }
     func holdOverviewRead(_ endpoint: String) {
         if held == nil { isHeld = false }
@@ -66,8 +67,10 @@ actor DesktopTransport {
     func lastDuplicateRequest() -> DuplicatesRequest? { duplicateRequest }
     func lastFolderDuplicateRequest() -> FolderDuplicatesRequest? { folderDuplicateRequest }
     func rejectStalePlan(code: String = "duplicates-changed") { stalePlan = true; stalePlanCode = code }
+    func rejectExecution(status: Int, code: String) { executionRejection = (status, code) }
     func holdPlan() { holdsPlan = true }
     func statusCode(for request: URLRequest) -> Int {
+        if request.httpMethod == "POST", request.url?.lastPathComponent == "execute", let executionRejection { return executionRejection.status }
         if request.url?.lastPathComponent == "diff", comparisonFailure { return 503 }
         if request.url?.lastPathComponent == "ages", ageFailure { return 503 }
         if request.url?.lastPathComponent == "tree", treeFailure { return 503 }
@@ -157,6 +160,11 @@ actor DesktopTransport {
             return try JSONEncoder().encode(PendingPlans())
         case "discard": return Data("{}".utf8)
         case "approve": return try JSONEncoder().encode(Plan(id: "review-plan", created: "", expires: "", source: "ui", approved: true))
+        case "execute":
+            if let executionRejection {
+                return try JSONSerialization.data(withJSONObject: ["code": executionRejection.code, "error": "The reviewed folder search is no longer current."])
+            }
+            throw URLError(.badURL)
         case "apps": return try JSONEncoder().encode(AppsResponse())
         case "volume": return try JSONEncoder().encode(StorageBreakdown(capacity: 1000, used: 400, free: 600, scanned: 100))
         case "findings": return try JSONEncoder().encode(FindingsResponse())

@@ -42,6 +42,8 @@ struct ExactDuplicatesView: View {
             supported: choices.independentFolder == nil ? store.supportsVerifiedDuplicateRemoval : store.supportsFolderDuplicateRemoval, result: result, staleResultTime: store.staleDuplicateResultTime,
             independentOwnerAvailable: choices.independentFolder == nil ? nil : store.folderDuplicateSearch.phase.ready != nil,
             locationUnavailable: locationIssue != nil)
+        let earlierFolderMatches = choices.independentFolder != nil && store.folderDuplicateSearch.phase.ready == nil
+        let canChangeReviewScope = !presentation.updating && !store.working && !earlierFolderMatches && locationIssue == nil
         VStack(spacing: 0) {
             DuplicateSearchControls(store: store, choices: choices, minimum: $minimum, search: search)
             HStack(spacing: 14) {
@@ -106,14 +108,15 @@ struct ExactDuplicatesView: View {
                     Text("Search stopped").font(.system(size: 12)).foregroundStyle(EbbTheme.secondary).fixedSize()
                 }
                 if let result, locationIssue != nil {
-                    let record = DuplicateSearchRecord(result)
-                    Text(choices.independentFolderDisconnected ? "Earlier matches" : "Saved matches")
+                    let record = DuplicateSearchRecord(result, headline: choices.independentFolderDisconnected ? "Earlier matches" : "Saved matches")
+                    Text(record.headline)
                         .font(EbbTheme.caption).foregroundStyle(EbbTheme.secondary).lineLimit(1)
                         .accessibilityLabel(record.title).help(record.detail)
                 } else if let result {
-                    let record = DuplicateSearchRecord(result)
+                    let record = DuplicateSearchRecord(result,
+                        headline: earlierFolderMatches && !store.folderDuplicateSearch.isBusy ? "Earlier matches" : "Last search")
                     HStack(spacing: 5) {
-                        Text("Last search ·").fixedSize()
+                        Text(record.headline + " ·").fixedSize()
                         Text(record.location).lineLimit(1).truncationMode(.middle)
                         if let minimum = record.minimum { Text("· " + minimum).fixedSize() }
                         Text("· " + record.completed).lineLimit(1)
@@ -158,7 +161,7 @@ struct ExactDuplicatesView: View {
                 let result = request.result
                 DuplicateComparisonWorkspace(result: result, matches: visible, choices: choices, reveal: store.reveal,
                     canReview: !presentation.updating && !store.working && review.canReview,
-                    canChangeReviewScope: !presentation.updating && !store.working && locationIssue == nil,
+                    canChangeReviewScope: canChangeReviewScope,
                     updatingMatches: presentation.updating, filterHits: current.filterHits,
                     scanDetails: store.scanDetailsPresentation, supportsCopyReview: store.supportsDuplicateCopySelection) { group in
                         requestReview(presentation.reviewRequest, groups: [group.id], draft: draft)
@@ -192,7 +195,7 @@ struct ExactDuplicatesView: View {
                             startsCollapsed: request?.usesBackgroundFiltering == true, root: result?.root,
                             openComparison: { openComparison(presentation.reviewRequest) }, filterHits: current.filterHits,
                             supportsCopyReview: store.supportsDuplicateCopySelection,
-                            canChangeCopyReview: !presentation.updating && !store.working && locationIssue == nil)
+                            canChangeCopyReview: canChangeReviewScope)
                     }
                 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -218,7 +221,7 @@ struct ExactDuplicatesView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 if !comparison, !visible.isEmpty {
                     DuplicateReviewToggle(choices: choices, group: visible.first { $0.id == choices.selectedGroupID },
-                        enabled: !presentation.updating && !store.working && locationIssue == nil)
+                        enabled: canChangeReviewScope)
                 }
                 if review.offersReconnect { Button("Reconnect") { Task { await store.reconnect() } }.disabled(store.working) }
                 if result != nil && !presentation.updating {

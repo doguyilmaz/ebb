@@ -14,3 +14,15 @@ enum PlanReviewError: LocalizedError {
         }
     }
 }
+
+enum FolderDuplicateReviewIssue: String {
+    case expired = "folder-search-expired"
+    case changed = "folder-duplicates-changed"
+
+    var message: String {
+        switch self {
+        case .expired: "This search expired. No files moved. Search this folder again."
+        case .changed: "The reviewed copies changed. No files moved. Search this folder again."
+        }
+    }
+}

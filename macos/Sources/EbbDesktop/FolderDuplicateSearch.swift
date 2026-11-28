@@ -10,6 +10,7 @@ final class FolderDuplicateSearch: ObservableObject {
     private var worker: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
     private var revision = UUID()
+    private var reviewIDs: Set<String> = []
 
     var isBusy: Bool { phase.isBusy }
 
@@ -21,7 +22,7 @@ final class FolderDuplicateSearch: ObservableObject {
         let token = UUID(), next = FolderDuplicateJob(client: client, request: request)
         // A queued replacement must not overwrite the owner still being retired.
         // Another search/cancel can arrive while DELETE is awaiting its response.
-        revision = token; phase = .searching(request, snapshot: nil, previous: display)
+        revision = token; reviewIDs.removeAll(); phase = .searching(request, snapshot: nil, previous: display)
         let task = Task { [weak self] in
             let released = await previous?.release() ?? true
             await previousWork?.value
@@ -83,6 +84,7 @@ final class FolderDuplicateSearch: ObservableObject {
         let display = clear ? nil : phase.displayed
         previousWork?.cancel(); expiry?.cancel()
         let token = UUID(); revision = token
+        reviewIDs.removeAll()
         phase = request == nil ? .idle : .cancelling(display)
         let task = Task { [weak self] in
             let released = await request?.release() ?? true
@@ -101,6 +103,15 @@ final class FolderDuplicateSearch: ObservableObject {
     func invalidate(id: String? = nil) {
         guard case .ready(let ready) = phase, id == nil || ready.id == id else { return }
         expiry?.cancel(); phase = .expired(ready)
+    }
+
+    func recordReview(_ reviewID: String, searchID: String) {
+        guard phase.ready?.id == searchID else { return }
+        reviewIDs.insert(reviewID)
+    }
+
+    func invalidate(reviewID: String) {
+        if reviewIDs.contains(reviewID) { invalidate() }
     }
 
     func owns(id: String, resultTime: String) -> Bool {
