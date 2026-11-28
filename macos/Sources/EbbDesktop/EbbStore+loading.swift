@@ -230,7 +230,7 @@ extension EbbStore {
             loading = false
             pages.task = nil
             pages.activeSection = nil
-            pendingFolderPath = nil
+            if pendingFolderPath != nil { pendingFolderPath = nil }
             revealDisplayedSectionIfReady()
         }
     }
@@ -254,6 +254,9 @@ extension EbbStore {
                 if pages.request == request && section == requested && self.client === client {
                     cacheFolder(tree)
                     path = tree.path
+                    // Retire opening feedback in the same display update as the
+                    // verified map, without waiting for the parent task to resume.
+                    if pendingFolderPath == tree.path { pendingFolderPath = nil }
                     slice = tree
                 }
             case .findings:

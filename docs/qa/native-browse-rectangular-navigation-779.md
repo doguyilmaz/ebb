@@ -26,6 +26,8 @@ The medians describe synthetic pointer events and sampled WindowServer frames. S
 
 A separate wide pair and its warm-up sampled the chart interior and the Contents rows independently. In both 779 launches, the sampled Contents band changed once, with the chart's first frame. The chart band then kept changing for about 200–216 ms after that first frame. In the measured pair the chart band changed in five frames on 779 and thirteen on 778. The native regression shows the rectangular folder morph is absent, so the remaining chart-area changes need their own attribution. [Band samples](../../dist/native/Comparisons/778-779/frame-bands.json) · [Settled wide Blocks in 779](../../dist/native/Comparisons/778-779/blocks-wide-779.png)
 
+The 780 follow-up measured those later map pixels at only one level per 8-bit channel. It also identified and removed a separate toolbar update that cleared the opening text after the destination map appeared. [Frame comparison and limits](native-browse-opening-feedback-780.md).
+
 | Fixture | Desktop route CPU (ms) | Helper route CPU (ms) | Desktop lifetime peak (MiB) | Helper lifetime peak (MiB) |
 | --- | ---: | ---: | ---: | ---: |
 | 28 files | 1065.1 → 1061.7 | 0.7 → 0.8 | 55.1 → 55.2 | 8.3 → 8.3 |

@@ -61,8 +61,16 @@ final class DesktopStateTests: XCTestCase {
         XCTAssertEqual(store.path, "/scan/first")
         XCTAssertEqual(store.slice, previous)
         XCTAssertEqual(store.pendingFolderPath, "/scan/slow")
+        var publishedDestination = false
+        let publication = store.$slice.sink { [weak store] slice in
+            guard slice?.path == "/scan/slow" else { return }
+            publishedDestination = true
+            XCTAssertNil(store?.pendingFolderPath, "The ready map must not still present its opening feedback.")
+        }
+        defer { publication.cancel() }
         await DesktopTransport.shared.release()
         await pending.value
+        XCTAssertTrue(publishedDestination)
         XCTAssertEqual(store.path, "/scan/slow")
         XCTAssertEqual(store.slice?.path, "/scan/slow")
         XCTAssertNil(store.pendingFolderPath)
