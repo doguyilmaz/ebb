@@ -12,12 +12,23 @@ import (
 
 var errChanged = errors.New("file changed while duplicate content was being checked")
 
-func digestCandidate(ctx context.Context, c *cand, sampled bool) (string, error) {
-	return digestCandidateWithOpener(ctx, c, sampled, nil)
+// A matching worker owns one buffer for its current pass. It allocates only
+// after admitting a read and keeps no storage between passes or searches.
+type digestBuffer struct{ bytes []byte }
+
+func (b *digestBuffer) sized(size int) []byte {
+	if cap(b.bytes) < size {
+		b.bytes = make([]byte, size)
+	}
+	return b.bytes[:size]
 }
 
-func digestCandidateWithOpener(ctx context.Context, c *cand, sampled bool, open func(string) (*os.File, error)) (string, error) {
-	hash, checked, err := readDigestWithOpener(ctx, c.path, c.size, sampled, open)
+func digestCandidate(ctx context.Context, c *cand, sampled bool, buffer *digestBuffer) (string, error) {
+	return digestCandidateWithOpener(ctx, c, sampled, buffer, nil)
+}
+
+func digestCandidateWithOpener(ctx context.Context, c *cand, sampled bool, buffer *digestBuffer, open func(string) (*os.File, error)) (string, error) {
+	hash, checked, err := readDigestWithOpener(ctx, c.path, c.size, sampled, buffer, open)
 	if err != nil {
 		return "", err
 	}
@@ -37,10 +48,11 @@ func digest(ctx context.Context, path string, size uint64, sampled bool) (string
 // writer. Only a regular file of the candidate size can be hashed, and both
 // the descriptor and the path must still match after the bounded read.
 func readDigest(ctx context.Context, path string, size uint64, sampled bool) (string, FileStamp, error) {
-	return readDigestWithOpener(ctx, path, size, sampled, nil)
+	var buffer digestBuffer
+	return readDigestWithOpener(ctx, path, size, sampled, &buffer, nil)
 }
 
-func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled bool, open func(string) (*os.File, error)) (string, FileStamp, error) {
+func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled bool, buffer *digestBuffer, open func(string) (*os.File, error)) (string, FileStamp, error) {
 	if err := ctx.Err(); err != nil {
 		return "", FileStamp{}, err
 	}
@@ -81,7 +93,7 @@ func readDigestWithOpener(ctx context.Context, path string, size uint64, sampled
 		// streaming buffer here spent 1 MiB even on rejected size peers.
 		bufferSize = int(min(int64(sample), checked.Size))
 	}
-	buf := make([]byte, bufferSize)
+	buf := buffer.sized(bufferSize)
 	if !sampled {
 		n, err := io.CopyBuffer(h, io.LimitReader(ctxReader{ctx, f}, checked.Size), buf)
 		if err != nil {

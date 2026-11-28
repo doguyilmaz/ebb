@@ -27,8 +27,8 @@ func FindBound(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root t
 			return open(relative)
 		}
 		var err error
-		result, err = findWithReader(ctx, t, links, root, minSize, reference, progress, func(ctx context.Context, candidate *cand, sampled bool) (string, error) {
-			return digestCandidateWithOpener(ctx, candidate, sampled, openCandidate)
+		result, err = findWithReader(ctx, t, links, root, minSize, reference, progress, func(ctx context.Context, candidate *cand, sampled bool, buffer *digestBuffer) (string, error) {
+			return digestCandidateWithOpener(ctx, candidate, sampled, buffer, openCandidate)
 		})
 		return err
 	})

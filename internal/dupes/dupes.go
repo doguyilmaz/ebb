@@ -84,6 +84,12 @@ type cand struct {
 	hash  string
 }
 
+type sizeCandidate struct {
+	id    tree.ID
+	group uint32 // One-based index in sized; each group needs at least two tree IDs.
+	mtime int64
+}
+
 // Find looks below root (a folder in the tree) for files at least minSize
 // big that share their content. Hardlinks and pure clones share their data
 // already and are left out.
@@ -105,7 +111,7 @@ func find(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.I
 	return findWithReader(ctx, t, links, root, minSize, reference, progress, digestCandidate)
 }
 
-func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, reference tree.ID, progress func(Progress), read func(context.Context, *cand, bool) (string, error)) (Result, error) {
+func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, root tree.ID, minSize uint64, reference tree.ID, progress func(Progress), read func(context.Context, *cand, bool, *digestBuffer) (string, error)) (Result, error) {
 	start := time.Now()
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -116,7 +122,8 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 	if progress == nil {
 		progress = func(Progress) {}
 	}
-	bySize := map[uint64][]cand{}
+	bySize := map[uint64]sizeCandidate{}
+	var sized [][]cand
 	var selected *cand
 	var referenceSize uint64
 	if reference != tree.None {
@@ -128,11 +135,22 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 			return
 		}
 		candidate := cand{id: file.ID, size: file.Logical, mtime: file.Mtime}
-		bySize[file.Logical] = append(bySize[file.Logical], candidate)
 		if file.ID == reference {
 			selected = new(cand)
 			*selected = candidate
 		}
+		first, exists := bySize[file.Logical]
+		if !exists {
+			bySize[file.Logical] = sizeCandidate{id: file.ID, mtime: file.Mtime}
+			return
+		}
+		if first.group == 0 {
+			sized = append(sized, []cand{{id: first.id, size: file.Logical, mtime: first.mtime}, candidate})
+			bySize[file.Logical] = sizeCandidate{group: uint32(len(sized))}
+			return
+		}
+		group := first.group - 1
+		sized[group] = append(sized[group], candidate)
 	})
 	if err != nil {
 		return Result{}, err
@@ -142,29 +160,26 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 			return Result{}, ErrReferenceUnavailable
 		}
 		selected.path = t.Path(reference)
-		if _, err := read(ctx, selected, true); err != nil {
+		var buffer digestBuffer
+		if _, err := read(ctx, selected, true, &buffer); err != nil {
 			if ctx.Err() != nil {
 				return Result{}, ctx.Err()
 			}
 			return Result{}, ErrReferenceUnavailable
 		}
 	}
-	var sized [][]cand
 	total := 0
-	for _, cs := range bySize {
-		if len(cs) > 1 {
-			for i := range cs {
-				cs[i].path = t.Path(cs[i].id)
-				cs[i].bytes = t.Reclaimable(cs[i].id)
-			}
-			sized = append(sized, cs)
-			total += len(cs)
+	for _, cs := range sized {
+		for i := range cs {
+			cs[i].path = t.Path(cs[i].id)
+			cs[i].bytes = t.Reclaimable(cs[i].id)
 		}
+		total += len(cs)
 	}
 	res := Result{Root: links.Display(t.Path(root)), Time: start, MinSize: minSize}
 	var skipped atomic.Int64
-	check := func(c *cand, sampled bool) (string, error) {
-		hash, err := read(ctx, c, sampled)
+	check := func(c *cand, sampled bool, buffer *digestBuffer) (string, error) {
+		hash, err := read(ctx, c, sampled, buffer)
 		if err != nil {
 			skipped.Add(1)
 		}
@@ -173,12 +188,12 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 	if selected != nil {
 		res.ReferencePath = links.Display(selected.path)
 	}
-	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c *cand) (string, error) {
+	sampled, err := regroup(ctx, sized, total, "sample", progress, func(c *cand, buffer *digestBuffer) (string, error) {
 		if selected != nil && c.id == reference {
 			c.stamp, c.hash, c.mtime = selected.stamp, selected.hash, selected.mtime
 			return c.hash, nil
 		}
-		return check(c, true)
+		return check(c, true, buffer)
 	})
 	if err != nil {
 		return res, err
@@ -193,7 +208,7 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 		total += len(g)
 	}
 	referenceChecked := len(sampled) == 0
-	full, err := regroup(ctx, sampled, total, "hash", progress, func(c *cand) (string, error) {
+	full, err := regroup(ctx, sampled, total, "hash", progress, func(c *cand, buffer *digestBuffer) (string, error) {
 		// A file of at most two samples was read whole already.
 		if c.size <= 2*sample {
 			if c.stamp == nil {
@@ -209,7 +224,7 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 			}
 			return c.hash, nil
 		}
-		hash, err := check(c, false)
+		hash, err := check(c, false, buffer)
 		// Exactly one candidate has this ID; regroup joins all workers before
 		// referenceChecked is read below.
 		if selected != nil && c.id == reference && err == nil {
@@ -272,7 +287,10 @@ func findWithReader(ctx context.Context, t *tree.Tree, links volume.Firmlinks, r
 
 // regroup splits each group by key, keeping groups of two or more; files
 // that cannot be read drop out.
-func regroup(ctx context.Context, groups [][]cand, total int, phase string, progress func(Progress), key func(*cand) (string, error)) ([][]cand, error) {
+func regroup(ctx context.Context, groups [][]cand, total int, phase string, progress func(Progress), key func(*cand, *digestBuffer) (string, error)) ([][]cand, error) {
+	if total == 0 {
+		return nil, ctx.Err()
+	}
 	type job struct {
 		g, i int
 	}
@@ -281,10 +299,11 @@ func regroup(ctx context.Context, groups [][]cand, total int, phase string, prog
 	var mu sync.Mutex
 	done := 0
 	var wg sync.WaitGroup
-	for range 4 {
+	for range min(4, total) {
 		wg.Go(func() {
+			var buffer digestBuffer
 			for j := range jobs {
-				k, err := key(&groups[j.g][j.i])
+				k, err := key(&groups[j.g][j.i], &buffer)
 				if err != nil {
 					k = ""
 				}

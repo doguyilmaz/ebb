@@ -74,7 +74,7 @@ func proveFolderParent(ctx context.Context, root walk.InspectionLocation, direct
 	return proof, nil
 }
 
-func (r *folderReader) read(ctx context.Context, c *cand, sampled bool) (string, error) {
+func (r *folderReader) read(ctx context.Context, c *cand, sampled bool, buffer *digestBuffer) (string, error) {
 	proof, err := r.parent(ctx, c.path)
 	if err != nil {
 		return "", err
@@ -82,7 +82,7 @@ func (r *folderReader) read(ctx context.Context, c *cand, sampled bool) (string,
 	if err := proof.Revalidate(ctx); err != nil {
 		return "", err
 	}
-	hash, err := digestCandidate(ctx, c, sampled)
+	hash, err := digestCandidate(ctx, c, sampled, buffer)
 	if err != nil {
 		return "", err
 	}

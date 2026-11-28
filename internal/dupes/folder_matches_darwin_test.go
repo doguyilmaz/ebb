@@ -245,7 +245,7 @@ func TestFolderReaderProofQuotaCancelsBeforeContentRead(t *testing.T) {
 	defer cancel(nil)
 	reader := folderReader{root: inventory.location, cancel: cancel, parents: map[string]walk.InspectionLocation{}, bytes: folderProofBytes}
 	candidate := cand{path: paths[0], size: 2 << 20}
-	if _, err := reader.read(ctx, &candidate, true); !errors.Is(err, ErrFolderProofLimit) || !errors.Is(context.Cause(ctx), ErrFolderProofLimit) || candidate.stamp != nil {
+	if _, err := reader.read(ctx, &candidate, true, &digestBuffer{}); !errors.Is(err, ErrFolderProofLimit) || !errors.Is(context.Cause(ctx), ErrFolderProofLimit) || candidate.stamp != nil {
 		t.Fatalf("proof budget did not stop content work: %v", err)
 	}
 }

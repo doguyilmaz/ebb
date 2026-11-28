@@ -15,9 +15,12 @@ func BenchmarkSavedScanCandidates(b *testing.B) {
 	for _, layout := range []struct {
 		name           string
 		folders, files int
+		minSize        uint64
 	}{
-		{"wide", 1, 250_000},
-		{"many-folders", 50_000, 5},
+		{"wide", 1, 250_000, 3 << 20},
+		{"many-folders", 50_000, 5, 3 << 20},
+		{"eligible-wide", 1, 250_000, 2 << 20},
+		{"eligible-many-folders", 50_000, 5, 2 << 20},
 	} {
 		b.Run(layout.name, func(b *testing.B) {
 			tr := tree.New("/SampleDisk")
@@ -36,8 +39,8 @@ func BenchmarkSavedScanCandidates(b *testing.B) {
 			tr.Finish()
 			b.ReportAllocs()
 			for b.Loop() {
-				result, err := findWithReader(context.Background(), tr, volume.Firmlinks{}, tr.Root(), 3<<20, tree.None, nil,
-					func(_ context.Context, candidate *cand, _ bool) (string, error) {
+				result, err := findWithReader(context.Background(), tr, volume.Firmlinks{}, tr.Root(), layout.minSize, tree.None, nil,
+					func(_ context.Context, candidate *cand, _ bool, _ *digestBuffer) (string, error) {
 						candidate.hash = "fixture"
 						return candidate.hash, nil
 					})

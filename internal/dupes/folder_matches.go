@@ -53,11 +53,11 @@ func (i *FolderInventory) Find(ctx context.Context, minSize uint64, referencePat
 			minSize = min(minSize, uint64(i.reference.stamp.Size))
 			// The content read must match this same observation even when a
 			// replacement kept the logical size unchanged during discovery.
-			read = func(ctx context.Context, c *cand, sampled bool) (string, error) {
+			read = func(ctx context.Context, c *cand, sampled bool, buffer *digestBuffer) (string, error) {
 				if c.id == id {
 					c.stamp = &i.reference.stamp
 				}
-				return reader.read(ctx, c, sampled)
+				return reader.read(ctx, c, sampled, buffer)
 			}
 		}
 	}
